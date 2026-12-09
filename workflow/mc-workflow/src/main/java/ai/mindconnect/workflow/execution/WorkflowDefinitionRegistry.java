@@ -11,6 +11,5 @@ public interface WorkflowDefinitionRegistry {
     /** Returns the workflow definition for the given id, or null if not found. */
     WorkflowData getWorkflowDefinition(String workflowDefinitionId);
 
-    /** Registers a workflow definition programmatically. */
     void putWorkflowDefinition(String id, WorkflowData workflowData);
 }

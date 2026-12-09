@@ -1,6 +1,6 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 

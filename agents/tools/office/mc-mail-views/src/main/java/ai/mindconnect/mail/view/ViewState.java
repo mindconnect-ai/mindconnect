@@ -16,7 +16,7 @@ import java.util.Set;
  * the search survive the pager, the ticks survive a trip to the calendar,
  * and an agent read the same selection the screen shows.
  *
- * @param selected the ticked rows, by {@link ai.mindconnect.mail.MailMessage.Ref#rowId()}
+ * @param selected the ticked rows, by {@link ai.mindconnect.mail.domain.MailMessage.Ref#rowId()}
  * @param query    the search, or null for none
  * @param page     the page they are on, from 1
  * @param extra    anything else — {@code unreadOnly}, {@code sort}, a

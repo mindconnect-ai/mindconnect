@@ -3,19 +3,19 @@ package ai.mindconnect.office.tools;
 
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.TimeZones;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.calendar.CalendarAccounts;
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.CalendarStore;
-import ai.mindconnect.calendar.CalendarStoreException;
-import ai.mindconnect.calendar.ConnectedCalendar;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.EventTime;
-import ai.mindconnect.calendar.ReminderSupport;
-import ai.mindconnect.calendar.Reminders;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.port.out.CalendarStore;
+import ai.mindconnect.calendar.domain.CalendarStoreException;
+import ai.mindconnect.calendar.domain.ConnectedCalendar;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
+import ai.mindconnect.calendar.domain.ReminderSupport;
+import ai.mindconnect.calendar.domain.Reminders;
+import ai.mindconnect.calendar.domain.UserCalendar;
 
+import ai.mindconnect.common.TestOnly;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -54,28 +54,34 @@ final class CalendarTools {
 
     private final CalendarAccounts calendars;
     /** The zone a time without an offset is read in, and times are shown in: the calling user's, asked per call. */
-    private final TimeZones zones;
+    private final UserTimeZone userTimeZone;
+    /** Where the host shows one appointment, when it has a screen for it: every listed one then carries its link. */
+    private final EventLink link;
 
     /** One zone for everyone — for a host without users, and for tests. */
+    @TestOnly
     CalendarTools(CalendarAccounts calendars, ZoneId zone) {
-        this(calendars, TimeZones.fixed(zone));
+        this(calendars, UserTimeZone.fixed(zone), null);
     }
 
-    CalendarTools(CalendarAccounts calendars, TimeZones zones) {
+    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone, EventLink link) {
         this.calendars = calendars;
-        this.zones = zones;
+        this.userTimeZone = userTimeZone;
+        this.link = link;
     }
 
+    /** The tool of this name for {@code user}; for no user, one with no calendar to choose, to look at. */
     Optional<Tool> create(String name, UserId user) {
-        Accounts<ConnectedCalendar> accounts = new Accounts<>(calendars.of(user), ConnectedCalendar::id,
+        Accounts<ConnectedCalendar> accounts = new Accounts<>(user == null ? List.of() : calendars.of(user), ConnectedCalendar::id,
                 ConnectedCalendar::key, ConnectedCalendar::describe, ConnectedCalendar::usable);
+        // Reading runs; what changes an appointment — and may tell its attendees — asks first.
         return Optional.ofNullable(switch (name) {
             case CALENDARS -> calendarList(user, accounts);
             case EVENTS -> events(user, accounts);
             case READ -> read(user, accounts);
-            case CREATE -> createEvent(user, accounts);
-            case UPDATE -> updateEvent(user, accounts);
-            case DELETE -> deleteEvent(user, accounts);
+            case CREATE -> Tool.needingApproval(createEvent(user, accounts));
+            case UPDATE -> Tool.needingApproval(updateEvent(user, accounts));
+            case DELETE -> Tool.needingApproval(deleteEvent(user, accounts));
             default -> null;
         });
     }
@@ -94,7 +100,7 @@ final class CalendarTools {
                     StringBuilder out = new StringBuilder();
                     for (ConnectedCalendar account : accounts.pick(args, true)) {
                         out.append("Calendars of ").append(account.id()).append(" (").append(account.describe()).append("):\n");
-                        try (CalendarStore store = calendars.open(user, account.id())) {
+                        try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                             for (UserCalendar c : store.calendars()) {
                                 out.append("- ").append(c.id()).append(" — ").append(c.name())
                                         .append(c.primary() ? " (main)" : "")
@@ -111,7 +117,8 @@ final class CalendarTools {
     private Tool events(UserId user, Accounts<ConnectedCalendar> accounts) {
         return new OfficeTool(EVENTS,
                 "List appointments in a time window, earliest first — every calendar of the account, or of "
-                        + "all accounts with \"all\", unless a calendar is named.",
+                        + "all accounts with \"all\", unless a calendar is named."
+                        + (link == null ? "" : OfficeTool.LINKED),
                 object(props(
                         "account", account(accounts, true),
                         "calendar", string("One calendar id from " + CALENDARS + "; every calendar when omitted."),
@@ -120,7 +127,7 @@ final class CalendarTools {
                         "to", string("End of the window; seven days after the start when omitted."),
                         "limit", integer("At most this many (default 50, at most 200)."))),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     Instant from = Optional.ofNullable(instant(args, "from", zone))
                             .orElse(LocalDate.now(zone).atStartOfDay(zone).toInstant());
                     Instant to = Optional.ofNullable(instant(args, "to", zone)).orElse(from.plus(7, ChronoUnit.DAYS));
@@ -130,7 +137,7 @@ final class CalendarTools {
                     List<Row> rows = new ArrayList<>();
                     List<String> silent = new ArrayList<>();
                     for (ConnectedCalendar account : accounts.pick(args, true)) {
-                        try (CalendarStore store = calendars.open(user, account.id())) {
+                        try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                             for (UserCalendar c : store.calendars()) {
                                 if (only != null && !c.id().equals(only)) continue;
                                 for (CalendarEvent e : store.events(c.id(), from, to, limit)) {
@@ -161,10 +168,10 @@ final class CalendarTools {
                         "id", string("The appointment id from " + EVENTS + ".")), "calendar", "id"),
                 args -> {
                     ConnectedCalendar account = accounts.one(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         CalendarEvent e = store.read(required(args, "calendar"), required(args, "id"));
                         StringBuilder out = new StringBuilder(line(new Row(account.id(), e.calendarId(), e),
-                                zones.zoneOf(user)));
+                                userTimeZone.zoneOf(user)));
                         if (e.organiser() != null) out.append("  organiser: ").append(e.organiser()).append('\n');
                         if (e.attendees() != null && !e.attendees().isEmpty()) {
                             out.append("  attendees: ").append(String.join(", ", e.attendees())).append('\n');
@@ -197,7 +204,7 @@ final class CalendarTools {
                                 + "reminder applies. Some calendars keep fewer — the result says what was set.")),
                         "title", "start"),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     ConnectedCalendar account = accounts.one(args);
                     String start = required(args, "start");
                     EventTime when;
@@ -212,19 +219,19 @@ final class CalendarTools {
                         when = EventTime.at(begins, ends);
                     }
                     List<Integer> asked = reminders(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         if (!store.canCreate()) throw new Refused(account.id() + " cannot create appointments.");
                         String calendar = Optional.ofNullable(str(args, "calendar")).orElseGet(() ->
                                 store.calendars().stream().filter(c -> c.primary() && c.writable()).findFirst()
                                         .or(() -> store.calendars().stream().filter(UserCalendar::writable).findFirst())
                                         .map(UserCalendar::id)
                                         .orElseThrow(() -> new Refused(account.id() + " has no calendar to write to.")));
-                        Fitted reminders = fit(account, store, asked);
+                        Fitted reminderFit = fit(account, store, asked);
                         String id = store.create(new EventDraft(calendar, required(args, "title"), when,
                                 str(args, "location"), str(args, "notes"), list(args, "attendees"),
-                                reminders.write()));
+                                reminderFit.minutes()));
                         return "Created \"" + str(args, "title") + "\" in " + account.id() + " (id " + id + ")."
-                                + reminders.says();
+                                + reminderFit.says();
                     }
                 });
     }
@@ -252,12 +259,12 @@ final class CalendarTools {
                                 + "reminder; leave it out and the reminders stay as they are.")),
                         "calendar", "id"),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     ConnectedCalendar account = accounts.one(args);
                     String calendar = required(args, "calendar");
                     List<Integer> asked = reminders(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
-                        Fitted reminders = fit(account, store, asked);
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
+                        Fitted reminderFit = fit(account, store, asked);
                         CalendarEvent was = store.read(calendar, required(args, "id"));
                         EventTime when = was.when();
                         String start = str(args, "start");
@@ -284,40 +291,80 @@ final class CalendarTools {
                                 args.containsKey("notes") ? str(args, "notes") : was.notes(),
                                 args.containsKey("attendees") ? list(args, "attendees")
                                         : was.attendees() == null ? List.of() : was.attendees(),
-                                reminders.write());
+                                reminderFit.minutes());
                         store.update(calendar, was.id(), draft);
-                        return "Changed \"" + draft.title() + "\"." + reminders.says();
+                        return "Changed \"" + draft.title() + "\"." + reminderFit.says();
                     }
                 });
     }
 
     private Tool deleteEvent(UserId user, Accounts<ConnectedCalendar> accounts) {
         return new OfficeTool(DELETE,
-                "Delete an appointment. For a meeting the user organised, the attendees are told it is cancelled.",
+                "Delete an appointment. For a meeting the user organised, the attendees are told it is cancelled. "
+                        + "An appointment that repeats needs occurrence (just that one) or series=true (all of it).",
                 object(props(
                         "account", account(accounts, false),
                         "calendar", string("The calendar id it is in."),
-                        "id", string("The appointment id from " + EVENTS + ".")), "calendar", "id"),
+                        "id", string("The appointment id from " + EVENTS + "."),
+                        "occurrence", string("For an appointment that repeats: the start of the one occurrence to "
+                                + "delete, as " + EVENTS + " lists it — 2026-09-25 for an all-day one, else "
+                                + "2026-09-25 10:00. The other occurrences stay."),
+                        "series", bool("For an appointment that repeats: true deletes every occurrence.")),
+                        "calendar", "id"),
                 args -> {
                     ConnectedCalendar account = accounts.one(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
-                        CalendarEvent was = store.read(required(args, "calendar"), required(args, "id"));
-                        store.delete(required(args, "calendar"), was.id());
-                        return "Deleted \"" + was.title() + "\".";
+                    ZoneId zone = userTimeZone.zoneOf(user);
+                    String calendar = required(args, "calendar");
+                    String asked = str(args, "occurrence");
+                    try (CalendarStore store = calendars.open(user, account.id(), zone)) {
+                        CalendarEvent was = store.read(calendar, required(args, "id"));
+                        if (asked != null) {
+                            if (!was.recurring()) {
+                                throw new Refused("\"" + was.title() + "\" does not repeat; delete it without occurrence.");
+                            }
+                            store.deleteOccurrence(calendar, was.id(), occurrence(store, calendar, was, asked, zone));
+                            return "Deleted the occurrence of \"" + was.title() + "\" on " + asked
+                                    + "; the others stay.";
+                        }
+                        if (was.recurring() && !flag(args, "series", false)) {
+                            throw new Refused("\"" + was.title() + "\" is a recurring appointment. Pass occurrence "
+                                    + "with the start of the one to delete, as " + EVENTS + " lists it, or "
+                                    + "series=true to delete every occurrence.");
+                        }
+                        store.delete(calendar, was.id());
+                        return "Deleted \"" + was.title() + "\"" + (was.recurring() ? " with every occurrence." : ".");
                     }
                 });
     }
 
+    /** When the occurrence of {@code series} that starts as {@code asked} says is, as the store lists it. */
+    private static EventTime occurrence(CalendarStore store, String calendar, CalendarEvent series, String asked,
+                                        ZoneId zone) {
+        String text = asked.strip().replace(' ', 'T');
+        Instant at = instant(Map.of("occurrence", text), "occurrence", zone);
+        LocalDate day = at.atZone(zone).toLocalDate();
+        boolean wholeDay = text.length() == 10;
+        for (CalendarEvent e : store.events(calendar, day.atStartOfDay(zone).toInstant(),
+                day.plusDays(1).atStartOfDay(zone).toInstant(), 200)) {
+            if (!e.id().equals(series.id())) continue;
+            EventTime t = e.when();
+            if (wholeDay ? t.dayIn(zone).equals(day) : !t.allDay() && t.start().equals(at)) return t;
+        }
+        throw new Refused("\"" + series.title() + "\" has no occurrence starting " + asked + ". Pass its start as "
+                + EVENTS + " lists it.");
+    }
+
     private record Row(String account, String calendar, CalendarEvent event) { }
 
-    private static String line(Row row, ZoneId zone) {
+    private String line(Row row, ZoneId zone) {
         CalendarEvent e = row.event();
         EventTime t = e.when();
         String time = t.allDay()
                 ? t.startDate() + (t.endDate() != null && !t.endDate().equals(t.startDate()) ? " – " + t.endDate() : "")
                 + " (all day)"
                 : when(t.start(), zone) + " – " + when(t.end(), zone).substring(11);
-        StringBuilder out = new StringBuilder("- ").append(time).append("  ").append(e.title()).append('\n')
+        StringBuilder out = new StringBuilder("- ").append(time).append("  ").append(e.title())
+                .append(e.recurring() ? "  [repeats]" : "").append('\n')
                 .append("  id ").append(e.id()).append(" · account ").append(row.account())
                 .append(" · calendar ").append(e.calendarId()).append('\n');
         if (e.hasLocation()) out.append("  where: ").append(e.location()).append('\n');
@@ -325,10 +372,11 @@ final class CalendarTools {
             out.append("  reminders: ").append(Reminders.describe(e.reminders()))
                     .append(" (").append(e.reminders()).append(" minutes)\n");
         }
+        if (link != null) {
+            out.append("  link: ").append(link.open(row.account(), e.calendarId(), t.dayIn(zone), e.id())).append('\n');
+        }
         return out.toString();
     }
-
-    // ── reminders ───────────────────────────────────────────────────────────
 
     /** The schema of a list of minutes. */
     static Map<String, Object> minutes(String description) {
@@ -380,10 +428,10 @@ final class CalendarTools {
      * What to write of the reminders asked for, and the sentence that says
      * what became of them.
      *
-     * @param write the minutes for the draft; null leaves the reminders alone
+     * @param minutes the minutes for the draft; null leaves the reminders alone
      * @param says  appended to the result, empty when nothing was asked
      */
-    record Fitted(List<Integer> write, String says) { }
+    record Fitted(List<Integer> minutes, String says) { }
 
     /**
      * Asked before the entry is written, so a refusal leaves nothing behind.

@@ -1,0 +1,58 @@
+@startuml
+component "mc-llm-builder"
+component "mc-llm-demo"
+component "mc-llm-gateway"
+component "mc-llm-gateway-api"
+component "mc-llm-gateway-app"
+component "mc-llm-jackson"
+component "mc-llm-management-api"
+component "mc-llm-management-file"
+component "mc-llm-management-pg"
+component "mc-llm-model-api"
+component "mc-llm-model-catalog"
+component "mc-llm-model-standard"
+
+"mc-llm-builder" ..> "mc-llm-gateway"
+"mc-llm-builder" ..> "mc-llm-management-api"
+"mc-llm-builder" ..> "mc-llm-gateway-api"
+"mc-llm-builder" ..> "mc-llm-model-standard"
+"mc-llm-builder" ..> "mc-llm-management-file"
+"mc-llm-builder" ..> "mc-llm-management-pg"
+"mc-llm-builder" ..> "mc-llm-jackson"
+"mc-llm-demo" ..> "mc-llm-builder"
+"mc-llm-demo" ..> "mc-llm-model-api"
+"mc-llm-demo" ..> "mc-llm-gateway"
+"mc-llm-demo" ..> "mc-llm-model-standard"
+"mc-llm-gateway" ..> "mc-llm-model-api"
+"mc-llm-gateway" ..> "mc-llm-gateway-api"
+"mc-llm-gateway" ..> "mc-llm-management-api"
+"mc-llm-gateway-api" ..> "mc-llm-model-api"
+"mc-llm-gateway-app" ..> "mc-llm-gateway-api"
+"mc-llm-gateway-app" ..> "mc-llm-management-api"
+"mc-llm-gateway-app" ..> "mc-llm-jackson"
+"mc-llm-gateway-app" ..> "mc-llm-gateway"
+"mc-llm-gateway-app" ..> "mc-llm-model-standard"
+"mc-llm-gateway-app" ..> "mc-llm-management-pg"
+"mc-llm-jackson" ..> "mc-llm-management-api"
+"mc-llm-management-api" ..> "mc-llm-model-api"
+"mc-llm-management-file" ..> "mc-llm-management-api"
+"mc-llm-management-pg" ..> "mc-llm-management-api"
+"mc-llm-model-catalog" ..> "mc-llm-management-api"
+"mc-llm-model-standard" ..> "mc-llm-model-api"
+' @layout:begin
+' "mc-llm-builder" x=608 y=-50
+' "mc-llm-demo" x=1200 y=20
+' "mc-llm-gateway" x=817 y=85
+' "mc-llm-gateway-api" x=940 y=210
+' "mc-llm-gateway-app" x=802 y=-40
+' "mc-llm-jackson" x=1240 y=110
+' "mc-llm-management-api" x=576 y=210
+' "mc-llm-management-file" x=272 y=160
+' "mc-llm-management-pg" x=273 y=260
+' "mc-llm-model-api" x=811 y=395
+' "mc-llm-model-catalog" x=584 y=85
+' "mc-llm-model-standard" x=490 y=395
+' hide "mc-llm-demo" "mc-llm-jackson"
+' viewport x=791 y=110 zoom=1.06
+' @layout:end
+@enduml

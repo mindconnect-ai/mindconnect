@@ -39,10 +39,12 @@
              repo-wide base at the root; each area's own parent lives INSIDE
              that area so an area can move to its own repo wholesale. -->
         <module>mc-java-parent</module>
+        <!-- The BOM a program imports: the versions of every module below that it may use. -->
+        <module>mc-bom</module>
         <module>agents/mc-agents-parent</module>
-        <module>agents/core/mc-agent-domain</module>
-        <module>agents/core/mc-agent-scope</module>
-        <module>agents/core/mc-agent-jackson</module>
+        <module>agents/shared/mc-agent-domain</module>
+        <module>agents/shared/mc-agent-scope</module>
+        <module>agents/shared/mc-agent-jackson</module>
         <module>workflow/mc-workflow-parent</module>
 
         <!-- common -->
@@ -50,31 +52,38 @@
         <module>agents/vectorstore/mc-vector-store</module>
         <module>agents/vectorstore/mc-vector-store-pgvector</module>
         <module>agents/tools/vector/mc-vector-store-tools</module>
-        <module>agents/core/mc-file-store-core</module>
-        <module>agents/core/mc-file-store</module>
+        <module>filestore/mc-file-store-api</module>
+        <module>filestore/mc-file-store</module>
+        <module>filestore/mc-file-store-file</module>
         <module>common/mc-pathaccessor</module>
         <module>common/mc-script-mini</module>
-        <module>common/mc-file-manager</module>
         <module>common/mc-webscraper</module>
         <module>common/mc-initial-data</module>
+        <module>common/mc-initial-data-spring</module>
         <module>common/mc-arch-rules</module>
         <module>common/mc-common</module>
         <module>common/mc-jackson</module>
         <module>common/mc-jdbc</module>
         <module>common/mc-file-repo</module>
         <module>common/mc-plugin</module>
+        <module>common/mc-jackson-plugin</module>
+        <module>common/mc-jdbc-plugin</module>
         <module>common/mc-scope</module>
+        <module>common/mc-shared-lock</module>
+        <module>common/mc-shared-lock-file</module>
+        <module>common/mc-shared-lock-pg</module>
 
         <!-- Task queue — its own tree; more modules follow (remote queue, dispatcher UI) -->
         <module>taskqueue/mc-task-queue</module>
         <module>taskqueue/mc-task-queue-schedule</module>
         <module>taskqueue/mc-task-queue-jdbc</module>
+        <module>taskqueue/mc-task-queue-file</module>
         <module>taskqueue/mc-taskqueue-demo-app</module>
         <module>taskqueue/mc-taskqueue-cluster-demo</module>
 
         <!-- semantic-ui lives in its own repo now (mindconnect-ai/mc-semantic-ui);
              the modules here consume its published artifacts — the version is
-             the semantic-ui.version property in mc-java-parent. -->
+             the semantic-ui.version property in mc-bom. -->
 
         <!-- workflow -->
         <module>workflow/mc-workflow</module>
@@ -88,124 +97,173 @@
         <module>workflow/mc-workflow-step-form</module>
         <module>workflow/mc-workflow-dsl-puml</module>
         <module>workflow/mc-workflow-ui-diagram</module>
-        <module>workflow/mc-workflow-ui-diagram-app</module>
         <module>workflow/mc-workflow-spi-lookup</module>
         <module>workflow/mc-workflow-test</module>
-        <module>workflow/mc-workflow-swing-ui</module>
         <module>workflow/mc-workflow-admin-rest</module>
         <module>workflow/mc-workflow-admin-app</module>
 
         <!-- agents -->
         <module>conversation/mc-conversation-pg</module>
-        <module>agents/adapter/postgres/mc-file-store-pg</module>
-        <module>agents/server/core/mc-user-core</module>
-        <module>agents/server/core/mc-user</module>
-        <module>agents/adapter/postgres/mc-user-pg</module>
-        <module>agents/adapter/postgres/mc-credentials-pg</module>
-        <module>agents/server/core/mc-namespace-core</module>
-        <module>agents/server/core/mc-namespace</module>
-        <module>agents/adapter/postgres/mc-namespace-pg</module>
-        <module>agents/server/core/mc-extension-core</module>
-        <module>agents/adapter/postgres/mc-extension-pg</module>
-        <module>agents/server/core/mc-extension</module>
-        <module>agents/springstarter/mc-agent-starter-file</module>
-        <module>agents/springstarter/mc-agent-starter-postgres</module>
-        <module>agents/springstarter/mc-agent-starter-namespace</module>
-        <module>agents/springstarter/mc-agent-starter-registry</module>
-        <module>agents/springstarter/mc-agent-starter-extension</module>
-        <module>agents/springstarter/mc-agent-starter-workflow</module>
-        <module>agents/server/core/mc-credentials</module>
-        <module>llm/mc-llm-runtime-api</module>
+        <module>filestore/mc-file-store-pg</module>
+        <module>agents/management/mc-user-api</module>
+        <module>agents/management/mc-user</module>
+        <module>agents/management/mc-user-file</module>
+        <module>agents/management/mc-user-pg</module>
+        <module>agents/management/mc-credentials-pg</module>
+        <module>agents/management/mc-namespace-api</module>
+        <module>agents/management/mc-namespace</module>
+        <module>agents/management/mc-namespace-file</module>
+        <module>agents/management/mc-namespace-pg</module>
+        <module>agents/management/mc-extension-api</module>
+        <module>agents/management/mc-extension-pg</module>
+        <module>agents/management/mc-extension</module>
+        <module>agents/management/mc-extension-file</module>
+        <module>agents/platform/spring/mc-agent-starter-file</module>
+        <module>agents/platform/spring/mc-agent-starter-postgres</module>
+        <module>agents/platform/spring/mc-agent-starter-namespace</module>
+        <module>agents/platform/spring/mc-agent-starter-registry</module>
+        <module>agents/platform/spring/mc-agent-starter-extension</module>
+        <module>agents/platform/spring/mc-agent-starter-workflow</module>
+        <module>agents/management/mc-credentials-api</module>
+        <module>agents/management/mc-credentials-jackson</module>
+        <module>agents/management/mc-credentials</module>
+        <module>agents/management/mc-credentials-file</module>
+        <module>llm/mc-llm-model-api</module>
+        <module>llm/mc-llm-gateway-api</module>
         <module>llm/mc-llm-management-api</module>
-        <module>llm/mc-llm-provider-spi</module>
-        <module>llm/mc-llm-providers</module>
+        <module>llm/mc-llm-model-standard</module>
+        <module>llm/mc-llm-model-catalog</module>
         <module>llm/mc-llm-gateway</module>
-        <module>llm/mc-llm-store-file</module>
-        <module>llm/mc-llm-store-pg</module>
+        <module>llm/mc-llm-management-file</module>
+        <module>llm/mc-llm-management-pg</module>
+        <module>llm/mc-llm-builder</module>
         <module>llm/mc-llm-jackson</module>
         <module>llm/mc-llm-demo</module>
+        <module>llm/mc-llm-gateway-app</module>
         <module>conversation/mc-conversation-api</module>
+        <module>conversation/mc-conversation-jackson</module>
         <module>conversation/mc-conversation</module>
         <module>conversation/mc-conversation-file</module>
-        <module>agents/responses-api/mc-agent-protocol</module>
-        <module>agents/responses-api/mc-agent-protocol-openai</module>
-        <module>agents/responses-api/mc-agent-protocol-runtime</module>
-        <module>agents/core/mc-agent-tool-spi</module>
+        <module>agents/platform/mc-agent-protocol</module>
+        <module>agents/platform/mc-agent-protocol-openai</module>
+        <module>agents/platform/mc-agent-protocol-runtime</module>
+        <module>agents/tools/core/mc-agent-tool-api</module>
+        <module>agents/tools/core/mc-agent-tool</module>
+        <module>agents/tools/core/mc-agent-tool-file</module>
 
         <!-- The runtime on the plugin kernel. -->
-        <module>agents/core/mc-agent-loop-core</module>
-        <module>agents/core/mc-agent-runtime-api</module>
-        <module>agents/core/mc-agent-runtime-capabilities</module>
-        <module>agents/engine/mc-agent-runtime-adapters</module>
-        <module>agents/engine/mc-agent-migration</module>
-        <module>agents/engine/mc-agent-runtime-engine</module>
-        <module>agents/core/mc-agent-trace</module>
-        <module>agents/adapter/postgres/mc-agent-trace-pg</module>
-        <module>agents/core/mc-agent-skill</module>
+        <module>agents/loop/mc-agent-loop-api</module>
+        <module>agents/loop/mc-agent-loop</module>
+        <module>agents/loop/mc-agent-loop-llm</module>
+        <module>agents/loop/mc-agent-loop-tools</module>
+        <module>agents/session/mc-agent-plugin-toolregistry</module>
+        <module>agents/session/mc-agent-plugin-filestore</module>
+        <module>agents/session/mc-agent-session-api</module>
+        <module>agents/session/mc-agent-session</module>
+        <module>agents/session/mc-agent-plugins-standard</module>
+        <module>agents/session/mc-agent-session-file</module>
+        <module>agents/session/mc-agent-session-directory</module>
+        <module>agents/session/mc-agent-session-directory-builder</module>
+        <module>agents/session/mc-agent-session-view</module>
+        <module>agents/loop/mc-agent-loop-pebble</module>
+        <module>agents/loop/mc-agent-loop-tool-annotation</module>
+        <module>agents/loop/mc-agent-loop-scripted-model</module>
+        <module>agents/loop/mc-agent-loop-builder</module>
+        <module>agents/management/mc-agent-migration</module>
+        <module>agents/session/mc-agent-session-taskqueue</module>
+        <module>agents/session/mc-agent-session-taskqueue-file</module>
+        <module>agents/session/mc-agent-plugin-llmtrace</module>
+        <module>agents/session/mc-agent-plugin-llmtrace-file</module>
+        <module>agents/session/mc-agent-plugin-llmtrace-pg</module>
+        <module>agents/management/mc-agent-management-skill</module>
+        <module>agents/management/mc-agent-management-skill-file</module>
+        <module>agents/management/mc-agent-management-skill-pg</module>
         <module>agents/tools/core/mc-agent-tools-todo</module>
-        <module>agents/adapter/postgres/mc-agent-tools-todo-pg</module>
+        <module>agents/tools/core/mc-agent-tools-todo-pg</module>
         <module>agents/tools/core/mc-agent-tools-usermemory</module>
-        <module>agents/adapter/postgres/mc-agent-tools-usermemory-pg</module>
-        <module>agents/core/mc-agent-management-api</module>
-        <module>agents/engine/mc-agent-management</module>
-        <module>agents/demo/mc-agent-simple-demo</module>
+        <module>agents/tools/core/mc-agent-tools-usermemory-pg</module>
+        <module>agents/management/mc-agent-management-api</module>
+        <module>agents/management/mc-agent-management</module>
+        <module>agents/management/mc-agent-management-file</module>
+        <module>agents/management/mc-agent-management-pg</module>
         <module>agents/demo/mc-extension-demo</module>
-        <module>agents/demo/mc-library-demo</module>
-        <module>agents/demo/mc-harness-demo</module>
-        <module>agents/demo/mc-harness-extension-demo</module>
-        <module>agents/engine/mc-agent-runtime-infrastructure</module>
-        <module>agents/adapter/postgres/mc-agent-runtime-infrastructure-pg</module>
-        <module>agents/adapter/postgres/mc-agent-runtime-engine-pg</module>
-        <module>agents/adapter/postgres/mc-agent-migration-pg</module>
-        <module>agents/adapter/postgres/mc-agent-management-pg</module>
-        <module>agents/client/mc-agent-sdk</module>
-        <module>agents/client/mc-agent-cli-local</module>
-        <module>agents/client/mc-agent-cli</module>
-        <module>agents/springstarter/mc-agent-starter-runtime-engine</module>
+        <module>agents/demo/mc-agent-loop-demo</module>
+        <module>agents/demo/mc-agent-loop-tools-demo</module>
+        <module>agents/demo/mc-agent-mcp-demo</module>
+        <module>agents/demo/mc-agent-session-demo</module>
+        <module>agents/demo/mc-agent-directory-demo</module>
+        <module>agents/demo/mc-agent-management-demo</module>
+        <module>agents/demo/mc-agent-spring-demo</module>
+        <module>agents/demo/mc-agent-settings-demo</module>
+        <module>agents/session/mc-agent-plugin-llm</module>
+        <module>agents/session/mc-agent-plugin-jtokkit</module>
+        <module>agents/session/mc-agent-session-pg</module>
+        <module>agents/management/mc-agent-migration-pg</module>
+        <module>agents/session/mc-agent-session-builder</module>
+        <module>agents/management/mc-agent-management-builder</module>
+        <module>agents/platform/mc-agent-command-app</module>
+        <module>agents/platform/spring/mc-agent-cli</module>
+        <module>agents/platform/spring/mc-agent-starter-session</module>
 
-        <module>agents/tools/core/mc-agent-tools</module>
+        <module>agents/tools/core/mc-agent-tools-builtin</module>
         <module>agents/tools/core/mc-agent-tools-code</module>
         <module>agents/tools/core/mc-agent-tools-virtual-env</module>
         <module>agents/tools/core/mc-agent-tools-document</module>
         <module>agents/tools/core/mc-agent-tools-web</module>
 
         <!-- Office: one port per kind of thing, one module per provider. -->
-        <module>agents/tools/office/mc-mail-core</module>
+        <module>agents/tools/office/mc-mail-api</module>
+        <module>agents/tools/office/mc-mail</module>
         <module>agents/tools/office/mc-mail-imap</module>
         <module>agents/tools/office/mc-mail-views</module>
         <module>agents/tools/office/mc-mail-index</module>
         <module>agents/tools/office/mc-agent-tools-mail</module>
-        <module>agents/tools/office/mc-calendar-core</module>
+        <module>agents/tools/office/mc-calendar-api</module>
         <module>agents/tools/office/mc-calendar-caldav</module>
         <module>agents/tools/office/mc-agent-tools-calendar</module>
         <module>agents/tools/core/mc-agent-tools-web-browser</module>
         <module>agents/tools/core/mc-agent-tools-workflow</module>
-        <module>agents/server/core/mc-agent-registry-core</module>
-        <module>agents/adapter/postgres/mc-agent-registry-pg</module>
-        <module>agents/server/core/mc-agent-registry</module>
-        <module>agents/server/core/mc-agent-registry-workflow</module>
+        <module>agents/management/mc-agent-registry-api</module>
+        <module>agents/management/mc-agent-registry-pg</module>
+        <module>agents/management/mc-agent-registry</module>
+        <module>agents/management/mc-agent-registry-github</module>
+        <module>agents/management/mc-agent-registry-file</module>
+        <module>agents/management/mc-agent-registry-initialdata</module>
+        <module>agents/management/mc-agent-management-initialdata</module>
+        <module>agents/platform/mc-agent-seeds</module>
+        <module>agents/management/mc-agent-registry-workflow</module>
         <module>agents/tools/mcp/mc-mcp-proxy</module>
-        <module>agents/tools/mcp/mc-mcp-gateway-core</module>
-        <module>agents/tools/mcp/mc-mcp-gateway-local</module>
-        <module>agents/adapter/postgres/mc-mcp-gateway-pg</module>
+        <module>agents/tools/mcp/mc-mcp-gateway-api</module>
+        <module>agents/tools/mcp/mc-mcp-gateway</module>
+        <module>agents/platform/spring/mc-agent-starter-mcp</module>
+        <module>agents/platform/spring/mc-agent-starter-virtual-env</module>
+        <module>agents/tools/mcp/mc-mcp-gateway-pg</module>
         <module>agents/tools/mcp/mc-agent-tools-mcp</module>
-        <module>agents/server/ui/mc-mcp-gateway-admin-ui-rest</module>
-        <module>agents/server/rest/mc-agent-api-rest</module>
-        <module>agents/server/core/mc-agent-security</module>
-        <module>agents/server/rest/mc-agent-api-responses-rest</module>
-        <module>agents/server/app/mc-agent-api-app</module>
-        <module>agents/server/ui/mc-agent-chat-ui-rest</module>
-        <module>agents/server/ui/mc-agent-registry-admin-ui-rest</module>
-        <module>agents/server/ui/mc-agent-admin-ui-rest</module>
-        <module>agents/server/app/mc-agent-admin-ui-app</module>
+        <module>agents/platform/spring/mc-mcp-gateway-admin-ui-rest</module>
+        <module>agents/platform/spring/mc-agent-api-rest</module>
+        <module>agents/platform/spring/mc-agent-security</module>
+        <module>agents/platform/spring/mc-agent-api-responses-rest</module>
+        <module>agents/platform/spring/mc-agent-api-app</module>
+        <module>agents/platform/spring/mc-agent-chat-ui-rest</module>
+        <module>agents/platform/spring/mc-agent-registry-admin-ui-rest</module>
+        <module>agents/platform/spring/mc-agent-admin-ui-rest</module>
+        <module>agents/platform/spring/mc-agent-admin-ui-app</module>
+        <module>agents/platform/spring/mc-agent-starter-scripted-model</module>
+        <module>agents/platform/spring/mc-agent-smoke-tests</module>
+
+        <!-- Entry bundles: no code, one dependency per use case or add-on. -->
+        <module>agents/session/mc-agent-bundle</module>
+        <module>agents/management/mc-agent-management-bundle</module>
+        <module>agents/management/mc-agent-mcp-bundle</module>
+        <module>agents/platform/spring/mc-agent-starter-bundle</module>
+
         <module>common/mc-common-arch-tests</module>
         <module>taskqueue/mc-task-queue-arch-tests</module>
         <module>workflow/mc-workflow-arch-tests</module>
         <module>conversation/mc-conversation-arch-tests</module>
+        <module>filestore/mc-file-store-arch-tests</module>
         <module>llm/mc-llm-arch-tests</module>
         <module>agents/mc-agents-arch-tests</module>
-        <!-- Not in llm/pom.xml: it depends on agents/ until the gateway service moves to llm/. -->
-        <module>llm/mc-llm-gateway-app</module>
     </modules>
 
     <build>

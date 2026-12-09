@@ -16,10 +16,10 @@ import java.util.function.Predicate;
 /**
  * One id-keyed live stream: publish events, fan them out to 0..n subscribers,
  * replay the recent past from a ring buffer. Deliberately EPHEMERAL — the
- * channel is delivery, never storage (concept 12): durability lives in domain
+ * channel is delivery, never storage: durability lives in domain
  * records, and a channel can always be rebuilt from them.
  *
- * <p>Two guarantees, both from concept 2:
+ * <p>Two guarantees:
  * <ul>
  *   <li><b>The publisher never blocks.</b> Each subscriber has its own
  *       bounded queue drained by a virtual thread; a slow or broken consumer
@@ -126,6 +126,14 @@ public final class Channel<E> {
 
     public synchronized long lastSeq() {
         return seq;
+    }
+
+    /**
+     * What the buffer keeps now, oldest first: for a subscriber that picks the seq to
+     * {@linkplain #subscribe(long, Predicate, Consumer) subscribe after} from what was said.
+     */
+    public synchronized List<Event<E>> buffered() {
+        return List.copyOf(buffer);
     }
 
     public synchronized long earliestBufferedSeq() {

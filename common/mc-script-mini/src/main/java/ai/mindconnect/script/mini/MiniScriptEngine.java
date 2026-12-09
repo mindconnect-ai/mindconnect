@@ -9,9 +9,7 @@ import java.util.stream.*;
 /**
  * MiniScript — a zero-dependency JSR-223 {@link AbstractScriptEngine}.
  *
- * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()} or
- * through the standard {@link ScriptEngineManager} discovery (when the
- * {@code META-INF/services} entry is present on the classpath).
+ * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()}.
  *
  * Syntax overview:
  * ─────────────────────────────────────────────────────
@@ -82,10 +80,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
         this.restricted = restricted;
     }
 
-    // -----------------------------------------------------------------------
-    // AbstractScriptEngine
-    // -----------------------------------------------------------------------
-
     @Override
     public Object eval(String script, ScriptContext ctx) throws ScriptException {
         try {
@@ -119,10 +113,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
     public ScriptEngineFactory getFactory() {
         return factory;
     }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // LEXER
-    // ─────────────────────────────────────────────────────────────────────────
 
     enum TT {
         NUM, STR, BOOL, NULL, IDENT,
@@ -228,7 +218,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
         }
 
         private Token readString(char quote, int sl) throws ScriptException {
-            pos++; // skip opening quote
+            pos++;
             StringBuilder sb = new StringBuilder();
             while (pos < src.length() && src.charAt(pos) != quote) {
                 char c = src.charAt(pos++);
@@ -243,7 +233,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                 }
             }
             if (pos >= src.length()) throw new ScriptException("Unterminated string literal", null, sl);
-            pos++; // skip closing quote
+            pos++;
             return new Token(TT.STR, sb.toString(), sl);
         }
 
@@ -262,10 +252,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             };
         }
     }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // AST NODES
-    // ─────────────────────────────────────────────────────────────────────────
 
     sealed interface Node permits
             BlockNode, AssignNode, IfNode, ForEachNode, ExprStmtNode,
@@ -306,10 +292,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
     record UnaryOpNode(String op, Node operand) implements Node {}
     record LiteralNode(Object value) implements Node {}
     record IdentNode(String name) implements Node {}
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // PARSER
-    // ─────────────────────────────────────────────────────────────────────────
 
     static class Parser {
         private final List<Token> tokens;
@@ -387,7 +369,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             expect(TT.LPAREN); Node e = parseExpression(); expect(TT.RPAREN); return e;
         }
 
-        // Explicit block parser — only called from if/else, never from parsePrimary.
+        // Explicit block parser — called after if/else/for, never from parsePrimary.
         // Keeps { unambiguous: LBRACE in expression context = map literal.
         private Node parseBlock() throws ScriptException {
             expect(TT.LBRACE);
@@ -557,10 +539,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // EVALUATOR
-    // ─────────────────────────────────────────────────────────────────────────
-
     static class Evaluator {
         private final ScriptContext ctx;
         private final boolean restricted;
@@ -617,8 +595,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             };
         }
 
-        // ── for-each ──────────────────────────────────────────────────────
-
         @SuppressWarnings("unchecked")
         private Object evalForEach(ForEachNode fe) throws ScriptException {
             Object collectionVal = eval(fe.collection());
@@ -654,8 +630,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             return results;
         }
 
-        // ── variable resolution — searches all scopes in JSR-223 order ────
-
+        /** Searches all scopes in JSR-223 order. */
         private Object resolveVariable(String name) throws ScriptException {
             for (int scope : ctx.getScopes()) {
                 Bindings b = ctx.getBindings(scope);
@@ -663,8 +638,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             }
             throw new ScriptException("Undefined variable: '" + name + "'");
         }
-
-        // ── index access ──────────────────────────────────────────────────
 
         @SuppressWarnings("unchecked")
         private Object evalIndex(IndexNode idx) throws ScriptException {
@@ -699,8 +672,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                     "Cannot index into " + target.getClass().getSimpleName() +
                     " — must be a List, Map, or array");
         }
-
-        // ── operators ─────────────────────────────────────────────────────
 
         private Object evalUnary(UnaryOpNode u) throws ScriptException {
             return switch (u.op()) {
@@ -741,8 +712,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             return false;
         }
 
-        // ── method / property dispatch ────────────────────────────────────
-
         @SuppressWarnings("unchecked")
         private Object evalMethodCall(MethodCallNode m) throws ScriptException {
             Object[] argVals = new Object[m.args().size()];
@@ -775,7 +744,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                         } else if (name.equals("println")) System.out.println(out);
                         else System.out.print(out);
                     } catch (IOException e) { throw new ScriptException(e); }
-                    // Return the single argument as-is, or the joined string for multi-arg calls
                     return args.length == 1 ? args[0] : out;
                 }
                 case "str"  -> { return args.length == 1 ? String.valueOf(args[0]) : ""; }
@@ -794,8 +762,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             }
             throw new ScriptException("Undefined function: '" + name + "'");
         }
-
-        // ── reflection ────────────────────────────────────────────────────
 
         private Object invoke(Object target, String methodName, Object[] args) throws ScriptException {
             if (restricted) return invokeRestricted(target, methodName, args);
@@ -905,8 +871,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             if (target == boolean.class || target == Boolean.class)  return isTruthy(val);
             return val;
         }
-
-        // ── helpers ───────────────────────────────────────────────────────
 
         private boolean isTruthy(Object val) {
             return switch (val) {

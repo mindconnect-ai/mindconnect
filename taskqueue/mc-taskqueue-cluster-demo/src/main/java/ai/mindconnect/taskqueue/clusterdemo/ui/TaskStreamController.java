@@ -33,19 +33,19 @@ public class TaskStreamController {
 
     private static final Logger log = LoggerFactory.getLogger(TaskStreamController.class);
 
-    private final ChannelRegistry channels;
+    private final ChannelRegistry channelRegistry;
     private final TasksRenderer board;
     private final ObjectMapper objectMapper;
 
-    public TaskStreamController(ChannelRegistry channels, TasksRenderer board, ObjectMapper objectMapper) {
-        this.channels = channels;
+    public TaskStreamController(ChannelRegistry channelRegistry, TasksRenderer board, ObjectMapper objectMapper) {
+        this.channelRegistry = channelRegistry;
         this.board = board;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping(value = "/tasks/api/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream(@RequestParam(name = "lastSeq", defaultValue = "0") long lastSeq) {
-        Channel<TaskEvent> channel = channels.channel(TaskChannelBridge.ALL_TASKS);
+        Channel<TaskEvent> channel = channelRegistry.channel(TaskChannelBridge.ALL_TASKS);
         SseEmitter emitter = new SseEmitter(0L); // no timeout — crawls run minutes
 
         var subscription = new AtomicReference<Subscription>();

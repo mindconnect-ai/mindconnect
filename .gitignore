@@ -62,8 +62,6 @@ mc.env
 .claude/settings.local.json
 .claude/worktrees/
 .claude/screenshot/
-# Editor harness — runtime-saved workflows (not source)
-workflow/mc-workflow-ui-diagram-app/workflows/
 
 # Large raw screen recordings — keep extracted GIFs/WebP, not the source video
 *.mov

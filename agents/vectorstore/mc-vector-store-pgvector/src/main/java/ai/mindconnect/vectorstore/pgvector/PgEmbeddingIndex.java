@@ -1,10 +1,11 @@
 package ai.mindconnect.vectorstore.pgvector;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChecks;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
@@ -14,16 +15,13 @@ import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataField;
 import ai.mindconnect.vectorstore.embedding.MetadataFields;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +47,7 @@ import java.util.stream.Stream;
  * too few hits — or none — for a selection that is a small share of the table.
  * An exact scan is cheap up to some tens of thousands of chunks per search.
  *
- * <p>A declared {@link MetadataField} is kept in {@value #FIELDS} and gets a
+ * <p>A declared {@link MetadataField} is kept in {@code <table>_field} and gets a
  * partial expression index on {@code (namespace, meta->>'key')} for its entity
  * type — a number cast to {@code numeric}, a timestamp as its fixed UTC text,
  * which sorts the way the instants do.
@@ -84,22 +82,23 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     private static final String KEY = "namespace = ? AND entity_type = ? AND source = ? AND container = ? AND entity_id = ?";
 
     private final Sql sql;
-    private final ScopeSupplier scope;
+    private final TenantScope scope;
     /** Writes a chunk's metadata as the runtime's mapper factory makes mappers. */
     private final ObjectMapper json;
     /** This index's table, and beside it {@code <table>_field} for the declared fields. */
     private final String table;
     private final String fieldsTable;
-    /** The declared fields as last read from {@value #FIELDS}; other processes may declare more. */
+    /** The declared fields as last read from {@code <table>_field}; other processes may declare more. */
     private volatile MetadataFields fields = new MetadataFields();
 
     private volatile boolean schemaReady;
 
-    public PgEmbeddingIndex(DataSource dataSource, ScopeSupplier scope, JsonMapperFactory json) {
+    @TestOnly
+    public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, DEFAULT_TABLE, json);
     }
 
-    public PgEmbeddingIndex(Sql sql, ScopeSupplier scope, JsonMapperFactory json) {
+    public PgEmbeddingIndex(Sql sql, TenantScope scope, JsonMapperFactory json) {
         this(sql, scope, DEFAULT_TABLE, json);
     }
 
@@ -109,7 +108,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
      *
      * @throws IllegalArgumentException for a table name that is not lower case letters, digits and '_'
      */
-    public PgEmbeddingIndex(Sql sql, ScopeSupplier scope, String table, JsonMapperFactory json) {
+    public PgEmbeddingIndex(Sql sql, TenantScope scope, String table, JsonMapperFactory json) {
         this.sql = Objects.requireNonNull(sql, "sql");
         this.scope = Objects.requireNonNull(scope, "scope");
         this.json = json.create();
@@ -121,13 +120,14 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         this.fieldsTable = table + "_field";
     }
 
-    public PgEmbeddingIndex(DataSource dataSource, ScopeSupplier scope, String table, JsonMapperFactory json) {
+    @TestOnly
+    public PgEmbeddingIndex(DataSource dataSource, TenantScope scope, String table, JsonMapperFactory json) {
         this(Sql.of(dataSource), scope, table, json);
     }
 
     /** The namespace of the current call, as its rows carry it. */
     private String namespace() {
-        return scope.namespace().value();
+        return scope.tenant().namespace();
     }
 
     /** The table this index keeps its entries in. */
@@ -153,7 +153,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     }
 
     @Override
-    public void replace(EntityRef ref, UserId owner, String version, String embeddingModel,
+    public void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel,
                         List<EmbeddingChunk> chunks) {
         EmbeddingChecks.checkReplace(ref, version, embeddingModel, chunks);
         Sql db = ready();
@@ -328,8 +328,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         return fields.all();
     }
 
-    // ── query → SQL ────────────────────────────────────────────────────────
-
     /** The candidate selection; null when nothing can pass (an empty ref list). */
     private Where where(EmbeddingQuery query) {
         if (query.refs() != null && query.refs().isEmpty()) {
@@ -354,7 +352,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         }
         if (!query.owners().isEmpty()) {
             where.and(query.shared() ? "(owner_id = ANY(?::text[]) OR owner_id IS NULL)" : "owner_id = ANY(?::text[])",
-                    (Object) query.owners().stream().map(UserId::value).toArray(String[]::new));
+                    (Object) query.owners().stream().map(OwnerId::value).toArray(String[]::new));
         } else if (query.shared()) {
             where.and("owner_id IS NULL");
         }
@@ -424,7 +422,7 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
     /** At most 63 characters, and unique per type and key even where sanitising would collide. */
     private String indexName(MetadataField field) {
         String readable = (field.type().value() + "_" + field.key()).replaceAll("[^a-z0-9_]", "_");
-        String hash = sha256(table + "\u001f" + field.type().value() + "\u001f" + field.key()).substring(0, 8);
+        String hash = Sha256.hex(table + "\u001f" + field.type().value() + "\u001f" + field.key()).substring(0, 8);
         String name = table + "_f_" + readable;
         return (name.length() > 54 ? name.substring(0, 54) : name) + "_" + hash;
     }
@@ -444,8 +442,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         }
     }
 
-    // ── plumbing ───────────────────────────────────────────────────────────
-
     private static EmbeddingHit hit(Row row) throws SQLException {
         // Vectors are not read back — the searcher needs text and provenance.
         EmbeddingChunk chunk = new EmbeddingChunk(row.string("chunk_id"), row.integer("ordinal"),
@@ -458,9 +454,9 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
                 row.string("container"), row.string("entity_id"));
     }
 
-    private static UserId owner(Row row) throws SQLException {
+    private static OwnerId owner(Row row) throws SQLException {
         String owner = row.string("owner_id");
-        return owner == null ? null : UserId.of(owner);
+        return owner == null ? null : OwnerId.of(owner);
     }
 
     private void lock(Sql tx, EntityRef ref) {
@@ -500,14 +496,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         return sb.append(']').toString();
     }
 
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 
     private void loadFields(Sql db) {
         MetadataFields loaded = new MetadataFields();

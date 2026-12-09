@@ -7,10 +7,9 @@ import java.util.List;
  * (outline / read / grep). PDFs and Word are normalised onto the same shape so
  * downstream tools don't need to branch by format.
  * <p>
- * For PDFs each {@link Page#number} is the actual page number. For Word documents
- * the source format has no concept of pages — we synthesise pseudo-pages by
- * grouping paragraphs into ~3000-token chunks so callers can still ask for a
- * "page range" deterministically.
+ * For PDFs each {@link Page#number} is the actual page number. Word and text
+ * have no concept of pages — we synthesise pseudo-pages of about 12,000
+ * characters so callers can still ask for a "page range" deterministically.
  */
 public record DocumentModel(
         String relativePath,    // path relative to baseDir, used for display

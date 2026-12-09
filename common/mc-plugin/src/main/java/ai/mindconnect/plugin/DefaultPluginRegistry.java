@@ -27,24 +27,44 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultPluginRegistry.class);
 
-    /** What is registered at one hook point, each kind in the order registered. */
+    /** A contribution or a hook with the order it stands at. */
+    private record Entry<T>(T value, int order) {
+    }
+
+    /** What is registered at one hook point, each kind in its order; the listeners in the order registered. */
     private static final class Hooks {
-        private final List<BeforeHook<?, ?>> before = new CopyOnWriteArrayList<>();
-        private final List<AfterHook<?, ?>> after = new CopyOnWriteArrayList<>();
-        private final List<AroundHook<?, ?>> around = new CopyOnWriteArrayList<>();
+        private final List<Entry<BeforeHook<?, ?>>> before = new CopyOnWriteArrayList<>();
+        private final List<Entry<AfterHook<?, ?>>> after = new CopyOnWriteArrayList<>();
+        private final List<Entry<AroundHook<?, ?>>> around = new CopyOnWriteArrayList<>();
         private final List<BiConsumer<?, ?>> listeners = new CopyOnWriteArrayList<>();
     }
 
-    private final Map<String, Plugin> plugins = new LinkedHashMap<>();
+    /** In installation order; replaced by each install and never changed, so it is read without a lock. */
+    private volatile Map<String, Plugin> plugins = Map.of();
     private final Set<Class<? extends Plugin>> required = new LinkedHashSet<>();
-    private final Map<Class<?>, Supplier<?>> factories = new ConcurrentHashMap<>();
-    private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
-    private final Map<Class<?>, List<Object>> contributions = new ConcurrentHashMap<>();
+    private final ServiceMaker serviceMaker = new ServiceMaker();
+    /** Which plugin provided each service, to say at the start which one a later one replaced. */
+    private final Map<Class<?>, String> providedBy = new ConcurrentHashMap<>();
+    private final List<String> replaced = new CopyOnWriteArrayList<>();
+    /** Values set from code, by key; ahead of every setting source. */
+    private final Map<String, Object> values = new ConcurrentHashMap<>();
+    /** The plugin whose install runs now; {@code null} for what the host does around them. */
+    private String installing;
+    private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
-    /** The declared settings by key, each with the plugin that declared it first; {@code null} for one only read. */
+    /** The settings declared or read, by key, in the order they came up. */
     private final Map<String, Setting<?>> settings = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, String> declaredBy = new ConcurrentHashMap<>();
+
+    /** The former keys and values a setting was read under, each told once. */
+    private final Set<String> warnedFormerSettings = ConcurrentHashMap.newKeySet();
     private boolean started;
+    private boolean workStarted;
+
+    /** Offers the typed settings on its own values and setting source, unless a host provides others. */
+    public DefaultPluginRegistry() {
+        serviceMaker.provideDefault(SettingService.class, () -> SettingService.of(this));
+    }
 
     @Override
     public synchronized PluginRegistry install(Plugin plugin) {
@@ -57,18 +77,26 @@ public final class DefaultPluginRegistry implements PluginRegistry {
                         plugin.name() + " needs " + dependency.getSimpleName() + " to be installed first");
             }
         }
-        plugins.put(plugin.name(), plugin);
+        Map<String, Plugin> added = new LinkedHashMap<>(plugins);
+        added.put(plugin.name(), plugin);
+        plugins = added;
         for (Setting<?> setting : plugin.settings()) {
             if (settings.putIfAbsent(setting.key(), setting) == null) {
                 declaredBy.put(setting.key(), plugin.name());
             }
         }
-        plugin.install(this);
+        String outer = installing;
+        installing = plugin.name();
+        try {
+            plugin.install(this);
+        } finally {
+            installing = outer;
+        }
         return this;
     }
 
     @Override
-    public synchronized <P extends Plugin> P plugin(Class<P> type) {
+    public <P extends Plugin> P plugin(Class<P> type) {
         return plugins.values().stream().filter(type::isInstance).map(type::cast).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Plugin not installed: " + type.getSimpleName()));
     }
@@ -78,12 +106,24 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         required.add(type);
     }
 
-    // ── services ────────────────────────────────────────────────────────────
-
     @Override
     public <T> void provide(Class<T> type, Supplier<? extends T> factory) {
-        factories.put(type, factory);
-        services.remove(type);
+        String by = installing != null ? installing : "the host";
+        String before = providedBy.put(type, by);
+        if (serviceMaker.chosen(type) && before != null && !before.equals(by)) {
+            replaced.add(type.getSimpleName() + " from " + by + " in place of the one from " + before);
+        }
+        serviceMaker.provide(type, factory);
+    }
+
+    @Override
+    public <T> void provideDefault(Class<T> type, Supplier<? extends T> factory) {
+        serviceMaker.provideDefault(type, factory);
+    }
+
+    @Override
+    public boolean provides(Class<?> type) {
+        return serviceMaker.provides(type);
     }
 
     @Override
@@ -93,24 +133,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public <T> Optional<T> find(Class<T> type) {
-        Object service = services.get(type);
-        if (service == null) {
-            Supplier<?> factory = factories.get(type);
-            if (factory == null) {
-                return Optional.empty();
-            }
-            service = factory.get();
-            services.put(type, service);
-        }
-        return Optional.of(type.cast(service));
+        return serviceMaker.find(type);
     }
 
     @Override
     public <T> Supplier<T> supplier(Class<T> type) {
         return () -> get(type);
     }
-
-    // ── settings ────────────────────────────────────────────────────────────
 
     @Override
     public <T> T setting(Setting<T> setting) {
@@ -126,6 +155,18 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     @Override
+    public <T> Optional<T> findSetting(Setting<T> setting) {
+        settings.putIfAbsent(setting.key(), setting);
+        return read(setting).or(() -> Optional.ofNullable(setting.defaultValue()));
+    }
+
+    @Override
+    public <T> void set(Setting<T> setting, T value) {
+        settings.putIfAbsent(setting.key(), setting);
+        values.put(setting.key(), value);
+    }
+
+    @Override
     public List<Setting<?>> settings() {
         synchronized (settings) {
             return List.copyOf(settings.values());
@@ -133,13 +174,25 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     /** What is set for it, read; empty when nothing is. */
+    @SuppressWarnings("unchecked")
     private <T> Optional<T> read(Setting<T> setting) {
+        if (values.containsKey(setting.key())) {
+            return Optional.of((T) values.get(setting.key()));
+        }
         SettingSource source = find(SettingSource.class).orElse(key -> Optional.empty());
         for (String key : setting.keys()) {
             Optional<String> text = source.get(key);
             if (text.isPresent()) {
+                if (setting.formerKeys().contains(key)) {
+                    warnOnce(key, "Setting " + key + " is set under the key it had before; use " + setting.key());
+                }
+                String value = setting.currentValueOf(text.get()).map(current -> {
+                    warnOnce(key + "=" + text.get(), "Setting " + key + " is '" + text.get().strip()
+                            + "', a value it had before; use '" + current + "'");
+                    return current;
+                }).orElse(text.get());
                 try {
-                    return Optional.of(setting.parser().apply(text.get()));
+                    return Optional.of(setting.parser().apply(value));
                 } catch (IllegalArgumentException e) {
                     throw new IllegalStateException("Setting " + key + " is '" + text.get() + "': "
                             + e.getMessage());
@@ -147,6 +200,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             }
         }
         return Optional.empty();
+    }
+
+    /** Tells once per key or value, whoever reads the setting how often, that a former one is used. */
+    private void warnOnce(String what, String message) {
+        if (warnedFormerSettings.add(what)) {
+            log.warn(message);
+        }
     }
 
     private static String notSet(Setting<?> setting) {
@@ -180,33 +240,43 @@ public final class DefaultPluginRegistry implements PluginRegistry {
                 .filter(key -> !known.contains(key)).sorted().toList();
     }
 
-    // ── contributions ───────────────────────────────────────────────────────
-
     @Override
-    public <T> void contribute(Class<T> type, T contribution) {
-        contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()).add(contribution);
+    public <T> void contribute(Class<T> type, T contribution, int order) {
+        insert(contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()), contribution, order);
     }
 
     @Override
     public <T> List<T> all(Class<T> type) {
-        return contributions.getOrDefault(type, List.of()).stream().map(type::cast).toList();
+        return contributions.getOrDefault(type, List.of()).stream().map(entry -> type.cast(entry.value())).toList();
     }
 
-    // ── hooks ───────────────────────────────────────────────────────────────
-
-    @Override
-    public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook) {
-        hooksAt(point).before.add(hook);
+    /**
+     * Puts {@code value} behind every entry of its order or a lower one: the list stays sorted by order,
+     * and of one order by when each came, without a sort that would have to be stable.
+     */
+    private static <T> void insert(List<Entry<T>> entries, T value, int order) {
+        synchronized (entries) {
+            int at = entries.size();
+            while (at > 0 && entries.get(at - 1).order() > order) {
+                at--;
+            }
+            entries.add(at, new Entry<>(value, order));
+        }
     }
 
     @Override
-    public <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook) {
-        hooksAt(point).after.add(hook);
+    public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order) {
+        insert(hooksAt(point).before, hook, order);
     }
 
     @Override
-    public <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook) {
-        hooksAt(point).around.add(hook);
+    public <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook, int order) {
+        insert(hooksAt(point).after, hook, order);
+    }
+
+    @Override
+    public <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook, int order) {
+        insert(hooksAt(point).around, hook, order);
     }
 
     @Override
@@ -234,8 +304,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         C passed = context;
         R result = null;
         boolean stopped = false;
-        for (BeforeHook<?, ?> hook : registered.before) {
-            switch (((BeforeHook<C, R>) hook).before(passed)) {
+        for (Entry<BeforeHook<?, ?>> hook : registered.before) {
+            switch (((BeforeHook<C, R>) hook.value()).before(passed)) {
                 case BeforeOutcome.Proceed<C, R> proceed -> passed = proceed.context();
                 case BeforeOutcome.Stop<C, R> stop -> {
                     result = stop.result();
@@ -250,13 +320,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         if (!stopped) {
             Function<C, R> wrapped = work;
             for (int i = registered.around.size() - 1; i >= 0; i--) {
-                AroundHook<C, R> hook = (AroundHook<C, R>) registered.around.get(i);
+                AroundHook<C, R> hook = (AroundHook<C, R>) registered.around.get(i).value();
                 Function<C, R> next = wrapped;
                 wrapped = input -> hook.around(input, next);
             }
             result = wrapped.apply(passed);
             for (int i = registered.after.size() - 1; i >= 0; i--) {
-                result = ((AfterHook<C, R>) registered.after.get(i)).after(passed, result);
+                result = ((AfterHook<C, R>) registered.after.get(i).value()).after(passed, result);
             }
         }
 
@@ -272,8 +342,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         return result;
     }
 
-    // ── lifecycle ───────────────────────────────────────────────────────────
-
     @Override
     public synchronized void start() {
         for (Class<? extends Plugin> type : required) {
@@ -286,7 +354,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         List<String> missing = new ArrayList<>();
         for (Plugin plugin : plugins.values()) {
             for (Class<?> service : plugin.requires()) {
-                if (!factories.containsKey(service)) {
+                if (!serviceMaker.provides(service)) {
                     missing.add(plugin.name() + " needs " + service.getSimpleName());
                 }
             }
@@ -295,6 +363,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             throw new IllegalStateException("No plugin provides a required service: "
                     + missing.stream().collect(Collectors.joining("; ")));
         }
+        // Said once, where it is decided: which plugin's service another plugin's took the place of.
+        replaced.forEach(line -> log.info("Service {}", line));
         List<String> problems = settingProblems();
         if (!problems.isEmpty()) {
             throw new IllegalStateException("The settings do not let the host start: "
@@ -308,6 +378,17 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         if (!started) {
             plugins.values().forEach(Plugin::start);
             started = true;
+        }
+    }
+
+    @Override
+    public synchronized void startWork() {
+        if (!started) {
+            throw new IllegalStateException("The registry has not started: its plugins cannot take up their work");
+        }
+        if (!workStarted) {
+            workStarted = true;
+            plugins.values().forEach(Plugin::startWork);
         }
     }
 

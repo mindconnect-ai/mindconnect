@@ -4,6 +4,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
+import ai.mindconnect.common.TestOnly;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -43,6 +44,7 @@ public record MemoryEntry(
     }
 
     /** An entry of the user's own memory, shared by every agent. */
+    @TestOnly
     public MemoryEntry(UserId userId, String name, MemoryType type, String description, String content,
                        SessionId sourceSessionId, Instant createdAt, Instant updatedAt) {
         this(userId, null, name, type, description, content, sourceSessionId, createdAt, updatedAt);

@@ -87,7 +87,7 @@ Under a config's fields — on its detail view and on its edit form — sits a
 
 A price is for **one config and one model**. A config's model changes over
 time: someone edits it, or it is a placeholder such as
-`${OPENAI_MODEL:gpt-5.4-mini}` and the variable is set to another model. A
+`${OPENAI_MODEL:gpt-6-luna}` and the variable is set to another model. A
 price therefore names the model it is for, and **a price applies only to calls
 this config served with that model** — calls of another model stay unpriced
 rather than being charged at the wrong rate. One config can carry prices for
@@ -97,7 +97,7 @@ lists each model's periods together, oldest first.
 Each period has
 
 - **Model** — the model as the provider names it, the name a call reports:
-  `gpt-5.4-mini`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
+  `gpt-6-luna`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
   prefills it with the model the config serves now, a `${VAR:default}`
   placeholder resolved exactly as the server resolves it for a call; any other
   name may be typed — a model the config served before, or one it is about to;
@@ -142,8 +142,11 @@ prices *any* model of its config (the table says *any model*), behind a price
 that names the call's model, and the server logs the first one it reads. Edit
 it to give it a model.
 
-Nothing in the open-source runtime charges anything with the prices; they are
-there for whoever reports on usage. The port, `LlmPriceRepository`, offers
+Nothing in the open-source runtime charges anything with the prices. The admin
+UI prices with them what a session used ([Usage and cost](./agents.md#usage-and-cost))
+and each call in a session's traces; cached input is charged at the cached-input
+rate where the price has one. In code, `LlmCostService` prices a list of usages
+the same way (see [Sessions](../sessions.md#what-a-session-used-and-what-it-cost)). The port, `LlmPriceRepository`, offers
 `priceAt(configName, model, instant)` — the period of that config and model
 valid on that UTC day — and `LlmPrice.cost(inputTokens, cachedInputTokens,
 outputTokens)` does the arithmetic in `BigDecimal`, so a report prices each
@@ -157,16 +160,16 @@ the columns beside it must agree with it:
 
 ```sql
 INSERT INTO mc_llm_price (namespace, id, config_name, model, doc)
-VALUES ('local', 'price-openai-default-gpt-5.4-mini-2026', 'openai-default', 'gpt-5.4-mini',
-        '{"id": "price-openai-default-gpt-5.4-mini-2026",
+VALUES ('local', 'price-openai-default-gpt-6-luna-2026', 'openai-default', 'gpt-6-luna',
+        '{"id": "price-openai-default-gpt-6-luna-2026",
           "configName": "openai-default",
-          "model": "gpt-5.4-mini",
+          "model": "gpt-6-luna",
           "validFrom": "2026-01-01",
           "validTo": null,
           "currency": "USD",
-          "inputPerMillion": 0.40,
-          "outputPerMillion": 1.60,
-          "cachedInputPerMillion": 0.10}'::jsonb);
+          "inputPerMillion": 0.10,
+          "outputPerMillion": 0.50,
+          "cachedInputPerMillion": 0.01}'::jsonb);
 ```
 
 `namespace` is the namespace the config lives in (`local` is the default one).

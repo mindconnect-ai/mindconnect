@@ -3,15 +3,15 @@ package ai.mindconnect.llm.jackson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.api.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RetryConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -40,7 +40,7 @@ class LlmJsonModuleTest {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("reasoning_effort", "low");
         params.put("top_p", 0.9);
-        LlmConfig config = new LlmConfig(LlmConfigId.of("cfg-1"), "agent-default", LlmProvider.OPENAI,
+        LlmConfig config = new LlmConfig(LlmConfigId.of("cfg-1"), "agent-default", StandardLlmModelProvider.OPENAI,
                 "gpt-5.4-mini", "https://api.openai.com/v1", "enc:abc", 0.3, 4096, params, 128000, false, null,
                 new RetryConfig(true, 3, 1000, 20000), new RateLimitConfig(2), LlmConfigType.CHAT,
                 new LinkedHashSet<>(List.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION)),
@@ -56,7 +56,8 @@ class LlmJsonModuleTest {
     void an_alias_and_a_minimal_config_are_written_as_before() throws Exception {
         assertThat(withoutId(mapper.writeValueAsString(LlmConfig.alias("default", "agent-default"))))
                 .isEqualTo("{\"id\":\"ID\",\"name\":\"default\",\"provider\":null,\"model\":null,\"baseUrl\":null,\"apiKey\":null,\"defaultTemperature\":0.0,\"maxOutputTokens\":0,\"additionalParams\":{},\"contextWindowTokens\":null,\"isAlias\":true,\"delegatesTo\":\"agent-default\",\"retry\":null,\"rateLimit\":null,\"type\":\"CHAT\",\"capabilities\":null,\"fallbackModels\":[],\"version\":null}");
-        assertThat(withoutId(mapper.writeValueAsString(LlmConfig.lmStudio("local", "qwen", "http://localhost:1234/v1"))))
+        assertThat(withoutId(mapper.writeValueAsString(LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
+                .withBaseUrl("http://localhost:1234/v1"))))
                 .isEqualTo("{\"id\":\"ID\",\"name\":\"local\",\"provider\":\"LM_STUDIO\",\"model\":\"qwen\",\"baseUrl\":\"http://localhost:1234/v1\",\"apiKey\":\"lm-studio\",\"defaultTemperature\":0.7,\"maxOutputTokens\":2048,\"additionalParams\":{},\"contextWindowTokens\":131072,\"isAlias\":false,\"delegatesTo\":null,\"retry\":null,\"rateLimit\":null,\"type\":\"CHAT\",\"capabilities\":null,\"fallbackModels\":[],\"version\":null}");
     }
 

@@ -2,10 +2,14 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
+import ai.mindconnect.vectorstore.embedding.EmbeddingQuery;
 import ai.mindconnect.vectorstore.embedding.FileEntryStore;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
+import ai.mindconnect.vectorstore.embedding.MetadataField;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -13,6 +17,7 @@ import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.jackson.IdJsonModule;
@@ -45,7 +50,7 @@ class LegacyVectorStoresTest {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
         VectorStores stores = VectorStores.fromEnvironment(TestDb.postgresEnvironment(NS, db, dir,
-                Map.of("vectorStoreBackend", "file"))).orElseThrow();
+                Map.of("vectorStorePersistence", "file"))).orElseThrow();
 
         VectorStore store = stores.store("session-s1");
 
@@ -59,7 +64,7 @@ class LegacyVectorStoresTest {
 
         // A second runtime of the same process finds the work done.
         VectorStores again = VectorStores.fromEnvironment(TestDb.postgresEnvironment(NS, db, dir,
-                Map.of("vectorStoreBackend", "file"))).orElseThrow();
+                Map.of("vectorStorePersistence", "file"))).orElseThrow();
         assertThat(again.store("session-s1").members()).hasSize(2);
     }
 
@@ -68,6 +73,8 @@ class LegacyVectorStoresTest {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
         Sql sql = Sql.of(db);
+        // An installation that kept such a table had the extension; a brand-new database does not yet.
+        sql.execute("CREATE EXTENSION IF NOT EXISTS vector");
         sql.execute("CREATE TABLE vs_legacy_vs__kb (chunk_id text PRIMARY KEY, file_id text NOT NULL, ordinal int NOT NULL,"
                 + " content text NOT NULL, metadata jsonb NOT NULL DEFAULT '{}', embedding vector(3) NOT NULL)");
         sql.update("INSERT INTO vs_legacy_vs__kb VALUES ('doc1:0', 'doc1', 0, 'podman is a container engine',"
@@ -100,18 +107,7 @@ class LegacyVectorStoresTest {
     void anImportThatBreaksOffListsNothing_andTheNextStartImportsTheWholeStore() throws Exception {
         VectorStoreRegistry registry = legacyFile("kb", TWO_DOCUMENTS);
         EmbeddingIndex index = FileEntryStore.index(dir.resolve("embeddings"), new JsonMapperFactory(List.of(new IdJsonModule())));
-        AtomicInteger writes = new AtomicInteger();
-        EmbeddingIndex breaksOnTheSecond = (EmbeddingIndex) java.lang.reflect.Proxy.newProxyInstance(
-                EmbeddingIndex.class.getClassLoader(), new Class<?>[]{EmbeddingIndex.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("replace") && writes.incrementAndGet() == 2) {
-                        throw new IllegalStateException("connection lost");
-                    }
-                    try {
-                        return method.invoke(index, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
+        EmbeddingIndex breaksOnTheSecond = new BreaksOnTheSecondWrite(index, new AtomicInteger());
         LegacyVectorStores legacy = new LegacyVectorStores(dir, null, new JsonMapperFactory(List.of()));
 
         legacy.importInto(NS, registry, i -> breaksOnTheSecond, template, i -> "fake-model");
@@ -134,5 +130,63 @@ class LegacyVectorStoresTest {
         new LegacyVectorStores(dir, null, new JsonMapperFactory(List.of())).importInto(NS, registry, i -> index, template, i -> "fake-model");
 
         assertThat(registry.members("kb")).extracting(EntityRef::id).containsExactlyInAnyOrder("a.md", "b.md");
+    }
+
+    /** The index, whose connection is lost at the second entity written. */
+    private record BreaksOnTheSecondWrite(EmbeddingIndex index, AtomicInteger writes) implements EmbeddingIndex {
+
+        @Override
+        public void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel,
+                            List<EmbeddingChunk> chunks) {
+            if (writes.incrementAndGet() == 2) {
+                throw new IllegalStateException("connection lost");
+            }
+            index.replace(ref, owner, version, embeddingModel, chunks);
+        }
+
+        @Override
+        public void delete(EntityRef ref) {
+            index.delete(ref);
+        }
+
+        @Override
+        public void relocate(EntityRef from, EntityRef to) {
+            index.relocate(from, to);
+        }
+
+        @Override
+        public Optional<String> indexedVersion(EntityRef ref, String embeddingModel) {
+            return index.indexedVersion(ref, embeddingModel);
+        }
+
+        @Override
+        public long chunkCount(EntityRef ref, String embeddingModel) {
+            return index.chunkCount(ref, embeddingModel);
+        }
+
+        @Override
+        public List<EmbeddingHit> search(EmbeddingQuery query, float[] queryEmbedding, int topK) {
+            return index.search(query, queryEmbedding, topK);
+        }
+
+        @Override
+        public List<IndexedEntity> list(EmbeddingQuery query) {
+            return index.list(query);
+        }
+
+        @Override
+        public ChunkPage chunks(EmbeddingQuery query, String text, int offset, int limit) {
+            return index.chunks(query, text, offset, limit);
+        }
+
+        @Override
+        public void declareField(MetadataField field) {
+            index.declareField(field);
+        }
+
+        @Override
+        public List<MetadataField> fields() {
+            return index.fields();
+        }
     }
 }

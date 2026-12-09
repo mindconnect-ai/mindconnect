@@ -1,7 +1,6 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.vectorstore.Vectors;
+import ai.mindconnect.common.TestOnly;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,6 +30,7 @@ public final class MemoryEmbeddingIndex implements EmbeddingIndex {
     private final EntryStore store;
 
     /** Nothing kept across restarts. */
+    @TestOnly
     public MemoryEmbeddingIndex() {
         this(EntryStore.NONE);
     }
@@ -48,7 +48,7 @@ public final class MemoryEmbeddingIndex implements EmbeddingIndex {
     }
 
     @Override
-    public synchronized void replace(EntityRef ref, UserId owner, String version, String embeddingModel,
+    public synchronized void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel,
                                      List<EmbeddingChunk> chunks) {
         EmbeddingChecks.checkReplace(ref, version, embeddingModel, chunks);
         Map<String, EntryStore.Entry> models = new HashMap<>(entities.getOrDefault(ref, Map.of()));

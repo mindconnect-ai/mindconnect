@@ -1,0 +1,63 @@
+package ai.mindconnect.agent.management.builder;
+
+import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.SettingService;
+
+/**
+ * Makes the installation from what the program said: the session runtime with the installation's
+ * plugins and the program's after them, on the program's registry or one of its own, built in the
+ * installation's own namespace, and the data of each namespace migrated before it is first used.
+ */
+final class ManagementRuntimeFactory {
+
+    private ManagementRuntimeFactory() {
+    }
+
+    static PluginManagementRuntime create(SessionRuntimeBuilder sessionRuntimeBuilder, ManagementPart part) {
+        if (part.dataDirectory == null) {
+            throw new IllegalStateException("An installation keeps its sessions and agents on files: "
+                    + "call dataDirectory(Path) before build()");
+        }
+        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        // One runtime for many namespaces: the scope is the calling thread's, the namespace local where none is bound.
+        // One fixed to a namespace still binds the user a call acts for.
+        ScopeSupplier scope = part.scope != null ? FixedNamespaceScope.of(part.scope)
+                : ThreadBoundScopeSupplier.withFallback(Scope.local());
+        registry.provide(ScopeSupplier.class, () -> scope);
+        // Before the plugins are chosen: which stores are on files decides which of them are installed.
+        SettingService settingService = registry.get(SettingService.class);
+        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
+        sessionRuntimeBuilder.registry(registry);
+        if (!part.userHomes) {
+            // In a session, the tools work in the session's working directory; in the users' homes the
+            // tools are the registry's alone, switched on by whoever runs the installation.
+            sessionRuntimeBuilder.builtInTools(BuiltInTools.all());
+        }
+        part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
+        InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);
+        part.plugins.forEach(sessionRuntimeBuilder::plugin);
+        // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
+        // kind the program hands over itself: the session builder would leave that one out as well.
+        part.left.stream().filter(left -> part.plugins.stream().noneMatch(given -> given.getClass() == left))
+                .forEach(sessionRuntimeBuilder::without);
+        // Start-up work — the first look at the stores — runs in the installation's own namespace;
+        // a strict scope would otherwise refuse the unbound thread.
+        Namespace startup = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        // The last to start: after every plugin's own look at the stores.
+        sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
+        sessionRuntimeBuilder.plugin(new SessionRetentionSchedule(scope, startup));
+        SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
+        return new PluginManagementRuntime(runtime, registry, scope);
+    }
+}

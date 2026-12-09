@@ -1,0 +1,1 @@
+{"id":"conn-openai","userId":"david","provider":"openai","key":"arbeit","label":"Arbeit","state":"CONNECTED","stateDetail":null,"credentials":{"@type":"apikey","value":"enc:sk-123"},"settings":{"host":"imap.example.com","user":"david"},"isDefault":true,"createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-01-03T04:05:06.789Z"}

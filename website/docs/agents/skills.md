@@ -1,9 +1,12 @@
 ---
 title: Skills
-sidebar_position: 7
 ---
 
 # Skills
+
+Demo: `SkillDemo` in `agents/demo/mc-agent-session-demo`.
+
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
 
 A **skill** is a piece of know-how written down once and loaded when it is
 needed: how a report is formatted here, what a release involves, the checklist
@@ -70,7 +73,7 @@ tools: file_read, vector_search
 |-------|---------|
 | `name` | what the model passes to the `skill` tool — lower-case letters, digits and dashes. Defaults to the directory (or file) name. |
 | `description` | **the one line the model decides on.** Say *when* to reach for the skill, not what the instructions contain. |
-| `tools` | optional; the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
+| `tools` | optional (`allowed-tools` is read too); the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
 
 The body is Markdown, handed over whole (cut at 50 000 characters). A skill in
 its own directory is handed over with that directory's path, so files beside
@@ -149,19 +152,26 @@ like a project's [`AGENTS.md`](./prompt-renderer.md).
 
 ## Embedding without Spring
 
+`SkillDemo` gives the builder one skill from a directory of `SKILL.md` files and one written in code;
+to the agent they are the same:
+
 ```java
-AgentRuntime runtime = AgentRuntime.builder()          // mc-agent-sdk
-        .model(chat)
-        .skill(new SkillDefinition("weekly-report", "How the weekly report is written here",
-                instructions, List.of()))
-        .build();
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    // One from a file, one in code: to the agent they are the same.
+    .skillDirectory(skills)
+    .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
+        "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
+    .build();
 ```
 
 A skill handed to the builder is one every agent may load, unless the agent's
-metadata names its skills (`skills`, a list of names). Skills from a store,
-the user's directory and the project come with `SkillSourcePlugin`
-(`mc-agent-runtime-infrastructure`), on top of a store plugin — see
-[Embedding](./embedding.md#what-an-installation-adds).
+metadata names its skills (`skills`, a list of names). Skills from the
+user's directory and the project come with `SkillFilePlugin`
+(`mc-agent-session-directory`); `SkillSourcePlugin` (`mc-agent-management`)
+adds the stored ones below them, on top of a store plugin — see
+[Architecture](./architecture.md#what-an-installation-adds).
 
 ## Skills, tools and sub-agents
 

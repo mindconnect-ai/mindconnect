@@ -4,14 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- The agents parent for now: the gateway service and the providers still live in
-         agents/ (steps 2 and 3 of the move). Once they are in llm/, this app takes
-         mc-java-parent and depends on llm/ alone. -->
     <parent>
         <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-agents-parent</artifactId>
+        <artifactId>mc-java-parent</artifactId>
         <version>${revision}${sha1}${changelist}</version>
-        <relativePath>../../agents/mc-agents-parent/pom.xml</relativePath>
+        <relativePath>../../mc-java-parent/pom.xml</relativePath>
     </parent>
 
     <artifactId>mc-llm-gateway-app</artifactId>
@@ -26,40 +23,45 @@
         <!-- A demo server, not a library: stays out of Maven Central. -->
         <skipPublishing>true</skipPublishing>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <!-- Not in the Spring Boot BOM; the 2.8.x line goes with Spring Boot 3.5. -->
+        <springdoc.version>2.8.17</springdoc.version>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-runtime-api</artifactId>
+            <artifactId>mc-llm-gateway-api</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-management-api</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-jackson</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-standard</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-store-pg</artifactId>
+            <artifactId>mc-llm-management-pg</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-core</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -77,6 +79,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

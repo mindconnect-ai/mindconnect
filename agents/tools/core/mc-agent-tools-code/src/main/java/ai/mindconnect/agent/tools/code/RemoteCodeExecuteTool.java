@@ -1,11 +1,15 @@
 package ai.mindconnect.agent.tools.code;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -28,24 +32,7 @@ public class RemoteCodeExecuteTool implements Tool {
         this.timeout = timeout;
     }
 
-    @Override
-    public String name() {
-        return "code_execute";
-    }
-
-    @Override
-    public String description() {
-        return "Executes a program in this session's own Linux container and returns its exit code and output. "
-                + "Languages: " + String.join(", ", languages()) + ". The working directory "
-                + runner.workingDirectory() + " holds the session's files — the same ones bash and the file "
-                + "tools see — and persists for the session. Each call runs a fresh interpreter process, so "
-                + "variables do NOT carry over between calls: write files to " + runner.workingDirectory()
-                + " to pass data along. Packages installed with pip or npm land in the workspace and stay "
-                + "for this session when the template allows network access.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> language = new LinkedHashMap<>();
         language.put("type", "string");
         language.put("enum", languages());
@@ -60,9 +47,30 @@ public class RemoteCodeExecuteTool implements Tool {
         return schema;
     }
 
+    /** Runs a program in the session's container, where the session's files are. */
     @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
+    @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("code_execute", "Executes a program in this session's own Linux container and returns its exit code and output. "
+                + "Languages: " + String.join(", ", languages()) + ". The working directory "
+                + runner.workingDirectory() + " holds the session's files — the same ones bash and the file "
+                + "tools see — and persists for the session. Each call runs a fresh interpreter process, so "
+                + "variables do NOT carry over between calls: write files to " + runner.workingDirectory()
+                + " to pass data along. Packages installed with pip or npm land in the workspace and stay "
+                + "for this session when the template allows network access.", parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
-        String languageName = String.valueOf(arguments.get("language")).toLowerCase();
+        String languageName = String.valueOf(arguments.get("language")).toLowerCase(Locale.ROOT);
         String interpreter = INTERPRETERS.get(languageName);
         if (interpreter == null) {
             return "Error: unknown language '" + languageName + "'. Available: " + String.join(", ", languages());

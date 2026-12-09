@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ConnectionTest;
-import ai.mindconnect.agent.tool.ConnectionTester;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import org.junit.jupiter.api.BeforeEach;

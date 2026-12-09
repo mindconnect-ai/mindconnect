@@ -1,0 +1,3 @@
+ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration
+ai.mindconnect.agent.starter.namespace.McpGatewayPurgeAutoConfiguration
+ai.mindconnect.agent.starter.namespace.VectorStorePurgeAutoConfiguration

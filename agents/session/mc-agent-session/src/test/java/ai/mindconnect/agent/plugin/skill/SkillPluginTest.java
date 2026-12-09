@@ -1,0 +1,99 @@
+package ai.mindconnect.agent.plugin.skill;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.ToolInvocation;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/** A loaded skill is told with where it was found, so whoever follows the session need not read paths. */
+class SkillPluginTest {
+
+    private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
+            Map.of(), Instant.EPOCH);
+    private static final AgentContext CODER = new AgentContext(SESSION,
+            AgentDefinition.of("coder", "any")
+                    .withDescription("Codes.")
+                    .withInstructions("You code."), TurnId.of("t1"));
+
+    private final List<TurnEvent> told = new CopyOnWriteArrayList<>();
+    private final SessionEventPublisher publisher = new SessionEventPublisher() {
+        @Override
+        public void publish(TurnEvent event) {
+            told.add(event);
+        }
+
+        @Override
+        public void publish(SessionLifecycleEvent event) {
+        }
+    };
+
+    @Test
+    void a_loaded_skill_is_told_with_its_origin_and_a_failed_load_not_at_all() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("java-test", "How tests are written.", "Write a main.").withOrigin("this project"))));
+        registry.provide(SessionEventPublisher.class, () -> publisher);
+        registry.install(new SkillPlugin());
+        registry.start();
+
+        load(registry, "java-test", ToolOutput.ok("Write a main."));
+        load(registry, "nothing", ToolOutput.failed("Error: there is no skill named nothing"));
+
+        assertThat(told).singleElement().satisfies(event -> {
+            assertThat(event.sessionId()).isEqualTo(SESSION.id());
+            assertThat(event.as(SkillPlugin.SKILL_LOADED))
+                    .contains(new SkillPlugin.SkillLoaded("java-test", "this project"));
+        });
+    }
+
+    @Test
+    void a_skill_loaded_under_a_bindings_alias_with_its_name_fixed_is_told_too() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("java-test", "How tests are written.", "Write a main."))));
+        registry.provide(SessionEventPublisher.class, () -> publisher);
+        registry.install(new SkillPlugin());
+        registry.start();
+        AgentContext reader = new AgentContext(SESSION, AgentDefinition.of("coder", "any")
+                .withDescription("Codes.")
+                .withInstructions("You code.")
+                .withToolBindings(ToolBinding.of("read_howto").forTool("skill").withFixedParameter("name", "java-test")),
+                TurnId.of("t1"));
+
+        registry.run(SessionHook.TOOL_CALL, new ToolInvocation(reader,
+                new ToolCall("c1", "read_howto", Map.of(), "skill"), Optional.empty()), running -> ToolOutput.ok("Write a main."));
+
+        assertThat(told).singleElement().satisfies(event -> assertThat(event.as(SkillPlugin.SKILL_LOADED))
+                .contains(new SkillPlugin.SkillLoaded("java-test", null)));
+    }
+
+    private static void load(PluginRegistry registry, String skill, ToolOutput output) {
+        registry.run(SessionHook.TOOL_CALL, new ToolInvocation(CODER,
+                ToolCall.of("c1", "skill", Map.of("name", skill)), Optional.empty()), running -> output);
+    }
+}

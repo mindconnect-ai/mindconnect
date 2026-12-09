@@ -1,5 +1,6 @@
 package ai.mindconnect.common.env;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -77,7 +78,7 @@ public interface EnvVarResolver {
         m.reset();
         while (m.find()) {
             String varName = m.group(1);
-            String fallback = m.group(2); // null if no ':default' was given
+            String fallback = m.group(2);
             String envVal = get(varName).orElse(null);
             if (envVal == null && fallback == null) {
                 throw new IllegalStateException(
@@ -150,6 +151,7 @@ public interface EnvVarResolver {
     }
 
     /** {@code sources} in order; the first one that has the name answers. */
+    @TestOnly
     static EnvVarResolver chain(EnvVarResolver... sources) {
         return new ChainedEnvVarResolver(List.of(sources));
     }

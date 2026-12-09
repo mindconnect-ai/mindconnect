@@ -1,9 +1,9 @@
 package ai.mindconnect.llm.gateway.port.out;
 
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceId;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -34,8 +34,10 @@ public abstract class LlmPriceRepositoryContract {
 
     protected static LlmPrice price(String config, String model, String from, String to, String input,
                                     String output, String cached) {
-        return LlmPrice.of(config, model, LocalDate.parse(from), to == null ? null : LocalDate.parse(to), "USD",
-                new BigDecimal(input), new BigDecimal(output), cached == null ? null : new BigDecimal(cached));
+        return LlmPrice.of(config, model, LocalDate.parse(from), new BigDecimal(input), new BigDecimal(output))
+                .withValidTo(to == null ? null : LocalDate.parse(to))
+                .withCurrency("USD")
+                .withCachedInputPerMillion(cached == null ? null : new BigDecimal(cached));
     }
 
     @Test

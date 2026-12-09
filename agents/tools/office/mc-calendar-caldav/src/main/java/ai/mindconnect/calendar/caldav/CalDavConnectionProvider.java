@@ -1,14 +1,15 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.ConnectionSpec;
-import ai.mindconnect.agent.tool.ConnectionTest;
-import ai.mindconnect.agent.tool.ConnectionTester;
-import ai.mindconnect.agent.tool.MultiToolProvider;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
+import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.calendar.domain.UserCalendar;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,21 +23,13 @@ import java.util.Set;
  */
 public class CalDavConnectionProvider implements MultiToolProvider {
 
-    private final CalDavClient dav;
-
-    public CalDavConnectionProvider() {
-        this(new CalDavClient());
-    }
-
-    CalDavConnectionProvider(CalDavClient dav) {
-        this.dav = dav;
-    }
+    private final CalDavClient dav = new CalDavClient();
 
     @Override public String group() { return "calendar"; }
 
     @Override public Set<String> toolNames() { return Set.of(); }
 
-    @Override public ConnectionSpec connectionSpec() { return CalDavAccount.connectionSpec(); }
+    @Override public Optional<ConnectionSpec> connectionSpec() { return Optional.of(CalDavAccount.connectionSpec()); }
 
     /**
      * Signs in and asks what calendars are there — the one check that proves
@@ -48,7 +41,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
             try {
                 CalDavAccount account = CalDavAccount.from(connection);
                 List<UserCalendar> calendars =
-                        new CalDavCalendarStore(dav, account).calendars();
+                        new CalDavCalendarStore(dav, account, ZoneId.systemDefault()).calendars();
                 String names = calendars.stream().map(UserCalendar::name).limit(5)
                         .reduce((a, b) -> a + ", " + b).orElse("");
                 return ConnectionTest.ok(calendars.size() == 1
@@ -64,7 +57,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         return Optional.empty();
     }
 }

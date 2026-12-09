@@ -1,7 +1,7 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.ConnectionSpec;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.schema.Schema;
 
 import java.net.InetAddress;
@@ -73,22 +73,22 @@ public record CalDavAccount(URI url, String user, String password) {
         if (url == null || user == null || password == null) {
             throw new CalDavException("Your calendar \"" + connection.label() + "\" is missing its "
                     + (url == null ? "address" : user == null ? "user" : "password")
-                    + ". Open it under Connections in your profile.");
+                    + ". Open it under Connections in your profile.", 0, null);
         }
         URI uri;
         try {
             uri = URI.create(url.strip());
         } catch (IllegalArgumentException e) {
-            throw new CalDavException("\"" + url + "\" is not a web address.");
+            throw new CalDavException("\"" + url + "\" is not a web address.", 0, null);
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("https") && !scheme.equals("http") || uri.getHost() == null) {
-            throw new CalDavException("The calendar address has to start with https://.");
+            throw new CalDavException("The calendar address has to start with https://.", 0, null);
         }
         if (scheme.equals("http") && !nearby(uri.getHost())) {
             throw new CalDavException("The calendar address has to start with https:// — over http:// the "
                     + "password would cross the internet readable to anyone on the way. Plain http:// is "
-                    + "only accepted for a server on this machine or the local network.");
+                    + "only accepted for a server on this machine or the local network.", 0, null);
         }
         return new CalDavAccount(uri, user, password);
     }
@@ -121,6 +121,19 @@ public record CalDavAccount(URI url, String user, String password) {
         }
     }
 
+    /** Same scheme, host and port — and no user name smuggled in front of the host. */
+    static boolean sameServer(URI uri, URI home) {
+        return uri.getScheme() != null && uri.getHost() != null && uri.getRawUserInfo() == null
+                && uri.getScheme().equalsIgnoreCase(home.getScheme())
+                && uri.getHost().equalsIgnoreCase(home.getHost())
+                && port(uri) == port(home);
+    }
+
+    private static int port(URI uri) {
+        if (uri.getPort() >= 0) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     /** The Authorization header value — CalDAV servers take Basic over TLS. */
     public String authorization() {
         return "Basic " + Base64.getEncoder()
@@ -130,5 +143,11 @@ public record CalDavAccount(URI url, String user, String password) {
     private static String value(ToolConnection connection, String field) {
         String value = connection.value(field);
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /** The password never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "CalDavAccount[" + user + " at " + url + "]";
     }
 }

@@ -1,0 +1,69 @@
+package ai.mindconnect.agent.management.directory;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
+
+/**
+ * Where the sessions of an installation work: each user's home, the
+ * directories a session may be pointed at, a session's own directory and
+ * its removal with the session — and what the model is told about them.
+ */
+public final class DirectoryPlugin implements Plugin {
+
+    /** The template of a user's home, with {@code {user}}; blank: a folder per namespace under the data directory. */
+    public static final Setting<String> USERS_HOME = Setting.text("users.home",
+            "the template of a user's home, with {user}; blank for a folder per namespace under the data directory")
+            .defaultsTo("");
+
+    /** The one tree sessions may work in; blank: each user's home. */
+    public static final Setting<String> WORKING_DIR_ROOT = Setting.text("tools.working-dir-root",
+            "the one tree sessions may work in; blank for each user's home").defaultsTo("");
+
+    /** Whether a user may point a session at another directory. */
+    public static final Setting<Boolean> CHOICE = Setting.flag("working-dirs.choice",
+            "whether a user may point a session at another directory").defaultsTo(true);
+
+    @Override
+    public String name() {
+        return "directories";
+    }
+
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(InstallationSetting.DATA_DIRECTORY, USERS_HOME, WORKING_DIR_ROOT, CHOICE,
+                DirectoryPromptPlugin.USER_INSTRUCTIONS);
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        // Under the namespace the current call works in, so every namespace has its own homes.
+        registry.provide(UserHome.class, () -> {
+            String usersHome = registry.setting(USERS_HOME);
+            Path dataDir = registry.setting(InstallationSetting.DATA_DIRECTORY);
+            return !usersHome.isBlank() ? UserHome.of(usersHome)
+                    : UserHome.underCurrent(() -> dataDir.resolve(registry.get(ScopeSupplier.class).namespace().value())
+                            .toAbsolutePath());
+        });
+        registry.provide(WorkingDirPolicy.class, () -> {
+            String workingDirRoot = registry.setting(WORKING_DIR_ROOT);
+            // The home template is asked per call, not now: there is no namespace yet.
+            WorkingDirPolicy policy = workingDirRoot.isBlank()
+                    ? WorkingDirPolicy.withinCurrent(registry.get(UserHome.class)::template)
+                    : WorkingDirPolicy.within(workingDirRoot);
+            return policy.withChoice(registry.setting(CHOICE));
+        });
+        registry.provide(WorkingDirBrowser.class, () -> new WorkingDirBrowser(registry.get(WorkingDirPolicy.class)));
+        registry.provide(SessionDirectoryPolicy.class, () -> new RootedSessionDirectoryPolicy(
+                registry.get(WorkingDirPolicy.class), registry.get(UserHome.class)));
+        // A deleted session leaves its directory: files are not this plugin's to remove.
+        new DirectoryPromptPlugin().install(registry);
+    }
+}

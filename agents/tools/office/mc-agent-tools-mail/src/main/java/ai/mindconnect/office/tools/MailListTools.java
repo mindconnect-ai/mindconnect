@@ -1,14 +1,14 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.mail.ConnectedMailbox;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
+import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailStoreException;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.view.AgentView;
 import ai.mindconnect.mail.view.CurrentView;
 import ai.mindconnect.mail.view.ListPage;
@@ -38,12 +38,9 @@ import static ai.mindconnect.office.tools.OfficeTool.strings;
  * {@code mail_list_remove}), puts a list on the screen
  * ({@code mail_list_show}) and asks what is on it ({@code mail_view_current}).
  *
- * <p>The gathering is the point. Finding two hundred advertising mails takes
- * a dozen pages, and by the last one the ids from the first are no longer
- * in the model's memory — so a tool that took the whole list as an argument
- * showed the last page and called it the answer. Here every page is put
- * aside as it is found, into an {@link AgentView} that belongs to the chat
- * and outlives it, and showing it needs no ids at all.
+ * <p>Finding two hundred mails takes a dozen pages, and by the last one the
+ * ids from the first are out of the model's memory; so every page is put aside
+ * as found, into an {@link AgentView} owned by the chat.
  *
  * <p>What is on the screen is server state ({@link CurrentView} and the
  * view's own {@link ai.mindconnect.mail.view.ViewState}), so the agent reads
@@ -66,20 +63,21 @@ final class MailListTools {
     /** The window index, when the host has one; a gathered list reads its rows from it first. */
     private final ai.mindconnect.mail.index.MailIndex index;
     private final CurrentView current;
+    /** Where the host shows one mail; null without a screen for it, and the ticked rows carry no links. */
+    private final MailLink link;
 
-    MailListTools(MailAccounts mail, MailListViews views, CurrentView current) {
-        this(mail, views, current, null);
-    }
-
-    MailListTools(MailAccounts mail, MailListViews views, CurrentView current, ai.mindconnect.mail.index.MailIndex index) {
+    MailListTools(MailAccounts mail, MailListViews views, CurrentView current, ai.mindconnect.mail.index.MailIndex index,
+                  MailLink link) {
         this.index = index;
+        this.link = link;
         this.mail = mail;
         this.views = views;
         this.current = current;
     }
 
+    /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
     Optional<Tool> create(String name, UserId user, String sessionId) {
-        Accounts<ConnectedMailbox> accounts = new Accounts<>(mail.of(user), ConnectedMailbox::id,
+        Accounts<ConnectedMailbox> accounts = new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
                 ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
         return Optional.ofNullable(switch (name) {
             case ADD -> add(user, sessionId, accounts);
@@ -89,8 +87,6 @@ final class MailListTools {
             default -> null;
         });
     }
-
-    // ── the chat's own list ─────────────────────────────────────────────────
 
     /** The list this chat gathers into — found by the chat's id among the saved ones, or made now. */
     private AgentView listOf(UserId user, String sessionId) {
@@ -131,9 +127,7 @@ final class MailListTools {
                     String title = str(args, "title");
                     if (title != null) now = now.titled(title);
                     views.save(now);
-                    // Shown at once: a list that exists only after a second
-                    // call is a list the person does not see when the model
-                    // forgets the second call — and it did, often.
+                    // Shown at once: a model often forgets a second call to show it.
                     current.current(user, now.id());
                     String head = now.size() + " in the list on the user's screen now";
                     if (wasFull || now.full()) {
@@ -218,8 +212,6 @@ final class MailListTools {
                 });
     }
 
-    // ── what is on the screen ───────────────────────────────────────────────
-
     private Tool whatIsOnTheScreen(UserId user) {
         return new OfficeTool(CURRENT,
                 "What the user is looking at right now: which list, its search, which page, and which rows "
@@ -250,16 +242,17 @@ final class MailListTools {
                         for (String row : ticked) {
                             if (n++ > 0) out.append(", ");
                             Location where = view.location(row);
-                            out.append(row.substring(where.account().length() + 1))
-                                    .append(" in ").append(where.folderId()).append(" of ").append(where.account());
+                            String messageId = MailMessage.Ref.parseRowId(row).id();
+                            out.append(messageId).append(" in ").append(where.folderId()).append(" of ").append(where.account());
+                            if (link != null) {
+                                out.append(" (link: ").append(link.open(where.account(), where.folderId(), messageId)).append(')');
+                            }
                         }
                         out.append('.');
                     }
                     return out.toString();
                 });
     }
-
-    // ── arguments ───────────────────────────────────────────────────────────
 
     /** The messages named, as references — the account and folder filled in where the agent left them out. */
     private List<MailMessage.Ref> refs(Map<String, Object> args, UserId user, Accounts<ConnectedMailbox> accounts) {
@@ -292,8 +285,7 @@ final class MailListTools {
 
     private String inboxOf(UserId user, String account) {
         try (MailStore store = mail.open(user, account)) {
-            List<MailFolder> folders = store.folders();
-            return folders.isEmpty() ? "INBOX" : folders.get(0).id();
+            return MailFolder.inboxId(store.folders());
         } catch (MailStoreException e) {
             return "INBOX";
         }
@@ -362,15 +354,6 @@ final class MailListTools {
             refs.addAll(fits);
         }
         return refs;
-    }
-
-    /** The view id out of a show tool's answer, for the screen; null when the answer names none. */
-    static ViewId shownIn(String result) {
-        if (result == null) return null;
-        int at = result.lastIndexOf(VIEW_MARK);
-        if (at < 0) return null;
-        int end = result.indexOf(')', at);
-        return end < 0 ? null : ViewId.of(result.substring(at + VIEW_MARK.length(), end));
     }
 
     static String describe(ListPage page) {

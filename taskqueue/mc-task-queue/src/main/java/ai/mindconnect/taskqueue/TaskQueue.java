@@ -6,21 +6,14 @@ import java.util.Optional;
 
 /**
  * The queue port: submit data-only tasks, observe them by id, cancel them
- * cooperatively. Implementations: {@code LocalTaskQueue} (virtual threads,
- * pluggable {@link TaskStore}); a cluster implementation shares the SAME
- * interface and store schema (DB claim via SKIP LOCKED + lease) — callers
- * never notice the difference.
+ * cooperatively. Implementation: {@code LocalTaskQueue}; a cluster swaps the
+ * {@link TaskStore}, not the queue.
  *
- * <p>Sub-agent pattern (concept 11): a worker that needs work done by another
- * task SUBMITS it (with {@code priority = depth}, so children overtake roots)
- * and either {@link #await}s the id (variant a — safe because workers are
- * virtual threads, never a bounded pool) or ends its own task and lets the
- * child's completion re-enqueue the parent (variant b). No handles, no
- * references — the id is the only coupling.
+ * <p>A worker that needs another task's work submits it and either
+ * {@link #await}s the id or suspends until it is done; the id is the only coupling.
  */
 public interface TaskQueue {
 
-    /** Persists the task as QUEUED and returns its id. */
     String submit(TaskSubmission submission);
 
     Optional<TaskRecord> get(String taskId);
@@ -57,7 +50,9 @@ public interface TaskQueue {
     boolean notify(String taskId, TaskNotification notification);
 
     /**
-     * Blocks (cheaply — park a virtual thread) until the task is terminal.
+     * Blocks (cheaply — park a virtual thread) until the task is terminal and, where it ended in
+     * this process, the listeners have heard it. A listener that awaits the very task it is being
+     * told of does not wait for itself.
      *
      * @throws TaskQueueException on timeout or unknown id
      */

@@ -1,9 +1,12 @@
 package ai.mindconnect.office.tools;
 
-import ai.mindconnect.mail.ConnectedMailbox;
-import ai.mindconnect.mail.MailFolder;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -118,7 +121,20 @@ class MailToolsTest {
         OfficeTool breaking = new OfficeTool("x", "x", Map.of(), args -> { throw new IllegalStateException("boom"); });
 
         assertThat(refusing.execute(Map.of())).isEqualTo("Error: No such folder.");
-        assertThat(breaking.execute(null)).isEqualTo("Error: x failed: boom");
+        assertThat(breaking.execute((Map<String, Object>) null)).isEqualTo("Error: x failed: boom");
+    }
+
+    @Test
+    void a_failure_is_a_failed_output_with_the_same_sentence_and_a_success_is_not() {
+        OfficeTool refusing = new OfficeTool("x", "x", Map.of(), args -> { throw new OfficeTool.Refused("No such folder."); });
+        OfficeTool breaking = new OfficeTool("x", "x", Map.of(), args -> { throw new IllegalStateException("boom"); });
+        OfficeTool working = new OfficeTool("x", "x", Map.of(), args -> "Done.");
+
+        assertThat(refusing.execute(ToolCall.of("c", "x", Map.of())))
+                .isEqualTo(new ToolOutput.Completed("Error: No such folder.", true));
+        assertThat(breaking.execute(ToolCall.of("c", "x", Map.of())))
+                .isEqualTo(new ToolOutput.Completed("Error: x failed: boom", true));
+        assertThat(working.execute(ToolCall.of("c", "x", Map.of()))).isEqualTo(new ToolOutput.Completed("Done.", false));
     }
 
     @Test
@@ -128,11 +144,12 @@ class MailToolsTest {
         assertThat(provider.group()).isEqualTo("office");
         assertThat(provider.subgroup("mail_list")).isEqualTo("Mail");
         assertThat(provider.toolNames()).containsExactlyInAnyOrder("mail_folders", "mail_list", "mail_read",
-                        "mail_mark_read", "mail_move", "mail_delete", "mail_send")
+                        "mail_mark_read", "mail_move", "mail_delete", "mail_send",
+                        "mail_attachment_read", "mail_attachment_fetch")
                 // No provider in a name any more: one set for every kind of mailbox.
                 .noneMatch(n -> n.startsWith("outlook_") || n.startsWith("gmail_") || n.startsWith("imap_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("mail_list", null, null)).isEmpty();
+        assertThat(provider.create("mail_list", null, Optional.empty())).isEmpty();
     }
 }

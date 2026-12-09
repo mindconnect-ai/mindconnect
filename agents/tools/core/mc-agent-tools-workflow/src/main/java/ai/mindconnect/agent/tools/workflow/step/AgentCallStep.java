@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
 
 /**
@@ -23,8 +24,6 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
                     + "': a project workflow cannot define an agent inline");
         }
         if (cfg.getAgentSpec() != null && !cfg.getAgentSpec().isEmpty()) {
-            // Inline agent: resolve ${...} in every string of the spec, then
-            // upsert by name — idempotent, a ForEach reuses one definition.
             Object resolved = resolveDeep(cfg.getAgentSpec());
             @SuppressWarnings("unchecked")
             java.util.Map<String, Object> spec = (java.util.Map<String, Object>) resolved;
@@ -45,7 +44,11 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
         }
 
         logDebug("calling agent '%s'", agentName);
-        String answer = AgentInvokers.require().call(agentName, message);
+        // On whose behalf: the host puts the caller's scope on the run; a run
+        // started for nobody in particular has none.
+        ToolCallScope caller = getWorkflowContext() == null ? null
+                : getWorkflowContext().getAttribute(ToolCallScope.class);
+        String answer = AgentInvokers.require().call(agentName, message, caller);
         setResult(answer);
     }
 

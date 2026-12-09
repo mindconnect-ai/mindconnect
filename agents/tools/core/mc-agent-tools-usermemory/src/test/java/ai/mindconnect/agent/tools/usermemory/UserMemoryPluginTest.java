@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.tools.usermemory;
 
+import java.util.Optional;
+
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
@@ -7,15 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.runtime.api.domain.AgentDefinition;
-import ai.mindconnect.agent.runtime.api.domain.ModelSettings;
-import ai.mindconnect.agent.runtime.api.domain.Session;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.api.domain.ToolBinding;
-import ai.mindconnect.agent.runtime.api.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.runtime.api.hook.AgentContext;
-import ai.mindconnect.agent.runtime.api.hook.RuntimeHook;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
@@ -41,14 +43,14 @@ class UserMemoryPluginTest {
 
     @Test
     void an_agent_without_a_memory_tool_reads_no_section() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
 
         assertThat(instructions(List.of(ToolBinding.of("bash")))).isEqualTo("You help.");
     }
 
     @Test
     void an_agent_that_writes_reads_the_entries_and_how_to_keep_them() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
 
         assertThat(instructions(List.of(ToolBinding.of(MemoryWriteTool.NAME))))
                 .startsWith("You help.\n\n## Memory\n").contains("memory_write").contains("Head of purchasing");
@@ -62,8 +64,9 @@ class UserMemoryPluginTest {
 
     @Test
     void the_operators_scope_on_the_binding_decides_whose_entries_are_listed() {
-        service.write(ADA, "role", MemoryType.USER, "Head of purchasing", "c", null);
-        service.write(ADA, AgentId.of(SECRETARY), "calendar", MemoryType.USER, "Keeps Fridays free", "c", null);
+        service.write(NewMemory.of(ADA, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
+        service.write(NewMemory.of(ADA, "calendar", MemoryType.USER, "Keeps Fridays free")
+                .withAgentId(AgentId.of(SECRETARY)).withContent("c"));
         ToolBinding own = new ToolBinding(MemoryWriteTool.NAME, false,
                 Map.of(UserMemoryPlugin.OVERRIDES, Map.of(MemoryReach.OVERRIDE, "agent")));
 
@@ -71,10 +74,14 @@ class UserMemoryPluginTest {
     }
 
     private String instructions(List<ToolBinding> tools) {
-        AgentDefinition agent = new AgentDefinition("secretary", "Helps.", "You help.", ModelSettings.NONE, tools, 5,
-                Map.of(UserMemoryPlugin.AGENT_ID, SECRETARY));
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), null, null, Map.of(), Instant.EPOCH);
-        return registry.run(RuntimeHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
+        AgentDefinition agent = AgentDefinition.of("secretary", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withToolBindings(tools)
+                .withMaxRounds(5)
+                .withMetadata(UserMemoryPlugin.AGENT_ID, SECRETARY);
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
+        return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
                 ignored -> "You help.");
     }
 }

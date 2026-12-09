@@ -1,0 +1,1 @@
+- **spring:** **Upgrade — the beans are `ManagementRuntime` and `ScopedManagement`** (the runtime's `current()`, in the scope of the request) instead of a runtime bean; the `SessionService` and `TurnService` beans stay for work by id.

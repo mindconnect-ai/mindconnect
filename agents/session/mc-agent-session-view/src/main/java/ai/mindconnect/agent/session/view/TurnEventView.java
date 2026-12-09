@@ -1,0 +1,138 @@
+package ai.mindconnect.agent.session.view;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+
+/**
+ * An event of a turn as a client shows it: what {@link TurnEventViewMapper} makes of the events
+ * of a session's stream. The cases carry the names of the events they come from — a question
+ * that of the interruption its message is; what a client does not show has no case.
+ */
+public sealed interface TurnEventView
+        permits TurnEventView.AskingLlm, TurnEventView.TextDelta, TurnEventView.Thinking,
+                TurnEventView.ToolCallStarted, TurnEventView.ToolCallResult, TurnEventView.ToolCallFailed,
+                TurnEventView.InterruptionRequested, TurnEventView.InterruptionResolved, TurnEventView.TurnUsage,
+                TurnEventView.Done, TurnEventView.Failed, TurnEventView.Cancelled, TurnEventView.Steered,
+                TurnEventView.SubAgentStarted,
+                TurnEventView.SubAgentDone, TurnEventView.SubAgentEvent {
+
+    /** The model is asked. */
+    record AskingLlm() implements TurnEventView {}
+
+    /** A fragment of the answer text the model is writing. */
+    record TextDelta(String text) implements TurnEventView {}
+
+    /** A fragment of the model's readable reasoning. */
+    record Thinking(String text) implements TurnEventView {}
+
+    /**
+     * A tool call began. Several may run at once: each is told, and its end names the same
+     * {@code callId} — a {@link ToolCallResult} or a {@link ToolCallFailed}.
+     */
+    record ToolCallStarted(String callId, String toolName, Map<String, Object> arguments) implements TurnEventView {}
+
+    /** @param duration how long the call ran; empty where nobody measured it */
+    record ToolCallResult(String callId, String toolName, String result, Optional<Duration> duration)
+            implements TurnEventView {}
+
+    /** @param duration how long the call ran; empty where nobody measured it, or it never ran */
+    record ToolCallFailed(String callId, String toolName, String error, Optional<Duration> duration)
+            implements TurnEventView {}
+
+    /**
+     * A tool call asks a person and waits for the answer — whether it may run, a question to the
+     * user, what a tool of its own kind asks. Shown with the turn whoever asks: its user answers it.
+     * What its details say reads typed, as on the {@link Interruption} it tells of.
+     *
+     * @param interruptionId what an answer names: the id of the call that waits
+     * @param kind           what is asked ({@code Interruption.kind()})
+     * @param toolName       the tool of the call that waits
+     * @param details        what whoever answers needs to know ({@code Interruption.details()})
+     * @param sessionId      the session the call was made in — a sub-agent's when one asks
+     * @param turnId         the turn whose call waits
+     */
+    record InterruptionRequested(String interruptionId, String kind, String toolName, Map<String, Object> details,
+                                 SessionId sessionId, TurnId turnId) implements TurnEventView {
+
+        /** The arguments the tool runs with, which a person approves; empty where the details name none. */
+        public Map<String, Object> runsWith() {
+            return interruption().runsWith();
+        }
+
+        /** Whether "allow for this session" would count for this approval ({@link Interruption#approvableForSession()}). */
+        public boolean approvableForSession() {
+            return interruption().approvableForSession();
+        }
+
+        /** What the agent asks the user, for a {@link Interruption#USER_INPUT}; empty for every other kind. */
+        public Optional<String> question() {
+            return interruption().question();
+        }
+
+        /** What is told of, to read its details; of the call that waits a view knows no more than its id and its tool. */
+        private Interruption interruption() {
+            return new Interruption(turnId, sessionId, kind, ToolCall.of(interruptionId, toolName, Map.of()), details, null, null);
+        }
+    }
+
+    /** What a call asked no longer waits, so whoever shows the question takes it away. */
+    record InterruptionResolved(String interruptionId, String kind, Resolution resolution) implements TurnEventView {
+
+        /** How the question was settled. */
+        public enum Resolution {
+            /** The call may run. */
+            APPROVED,
+            /** The call may not run. */
+            REJECTED,
+            /** Nobody answered within the time limit: the call was rejected as by a user. */
+            TIMED_OUT,
+            /** A reply in words, which is the call's result. */
+            ANSWERED
+        }
+    }
+
+    /** What the turn has cost; only the turn's own. */
+    record TurnUsage(long inputTokens, long outputTokens) implements TurnEventView {}
+
+    /**
+     * The turn came to its end, as {@code SessionStreamEvent.Done} says it.
+     *
+     * @param text     the answer; empty for a turn that ended without one
+     * @param roundCap the round cap a completed turn reached, answering in a last call that could call
+     *                 no tool; empty when it answered before
+     */
+    record Done(TurnStatus status, String text, Optional<IncompleteReason> incompleteReason,
+                Optional<Integer> roundCap) implements TurnEventView {}
+
+    /** The turn failed; {@code message} says why. */
+    record Failed(String message) implements TurnEventView {}
+
+    /** The turn was cancelled. */
+    record Cancelled() implements TurnEventView {}
+
+    /** A message of the user that entered the running turn, shown as the user's. */
+    record Steered(String messageId, String text) implements TurnEventView {}
+
+    /**
+     * A sub-agent began.
+     *
+     * @param taskId       the task the sub-agent's turn runs as: the same for every event of that turn
+     * @param subSessionId the sub-agent's own session
+     */
+    record SubAgentStarted(String taskId, String agentName, SessionId subSessionId) implements TurnEventView {}
+
+    /** A sub-agent is over; {@code text} is its answer, the one its caller receives. */
+    record SubAgentDone(String taskId, String agentName, SessionId subSessionId, String text)
+            implements TurnEventView {}
+
+    /** What a sub-agent's turn reports, under the task it runs as, however deep it is nested. */
+    record SubAgentEvent(String taskId, TurnEventView inner) implements TurnEventView {}
+}

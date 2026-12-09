@@ -1,0 +1,166 @@
+package ai.mindconnect.agent.starter.namespace;
+
+import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
+import ai.mindconnect.agent.starter.session.export.RegistryExport;
+import java.util.List;
+import org.springframework.core.env.Environment;
+import org.springframework.context.annotation.Import;
+import ai.mindconnect.namespace.domain.Email;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
+import ai.mindconnect.namespace.plugin.NamespacePlugin;
+import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
+import ai.mindconnect.namespace.port.out.NamespacePurge;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import java.util.Optional;
+import ai.mindconnect.namespace.port.out.NamespaceRepository;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.user.domain.User;
+import ai.mindconnect.user.port.in.UserService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Namespaces for a server: where the namespace of a request comes from, who
+ * may work in which, and the {@link ThreadBoundScopeSupplier} every store reads.
+ *
+ * <p>Auto-configured ahead of the persistence starters so that the scope
+ * supplier defined here is the one they route by. The namespace store is
+ * installation-wide and lives in the runtime, as a {@link NamespacePlugin},
+ * because the runtime resolves a namespace's variables.
+ */
+@AutoConfiguration(
+        beforeName = {
+                "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
+                "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
+@Import(NamespaceAutoConfiguration.Exports.class)
+public class NamespaceAutoConfiguration {
+
+    /**
+     * Where this server works: a {@link Scope} bound per request and per queued task.
+     * It is <b>strict</b>: a thread that touches a store without a bound scope fails
+     * instead of quietly working in the default namespace, because on a server that
+     * silence is a leak between namespaces; start-up routines bind
+     * {@code mindconnect.namespace} explicitly.
+     */
+    @Bean
+    @ConditionalOnMissingBean(ScopeSupplier.class)
+    ThreadBoundScopeSupplier scopeSupplier() {
+        return ThreadBoundScopeSupplier.strict();
+    }
+
+    /**
+     * Settings: {@code mindconnect.namespace}, {@code mindconnect.email-domain},
+     * {@code mindconnect.namespace-admins}.
+     */
+    @Bean
+    @ConditionalOnMissingBean(NamespacePlugin.class)
+    NamespacePlugin namespacePlugin() {
+        return new NamespacePlugin();
+    }
+
+    /**
+     * What the host adds to the namespaces: the address behind a user id, and the purges of a
+     * deleted namespace's data. Most purges are made after the runtime, so they are asked at deletion.
+     */
+    @Bean
+    Plugin namespaceHost(UserEmails emails, ObjectProvider<NamespacePurge> purges) {
+        return new Plugin() {
+            @Override
+            public String name() {
+                return "namespace-host";
+            }
+
+            @Override
+            public void install(PluginRegistry registry) {
+                registry.provide(UserEmails.class, () -> emails);
+                registry.contribute(NamespacePurge.class,
+                        namespace -> purges.orderedStream().forEach(purge -> purge.purge(namespace)));
+            }
+        };
+    }
+
+    /** The namespaces on files, under {@code <mindconnect.data.base-dir>/system/namespaces}. */
+    @Bean
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
+    FileNamespacePlugin fileNamespacePlugin() {
+        return new FileNamespacePlugin();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin")
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
+    static class Postgres {
+        /** One row per namespace in {@code mc_namespace}, on the runtime's {@code Sql}. */
+        @Bean
+        PgNamespacePlugin pgNamespacePlugin() {
+            return new PgNamespacePlugin();
+        }
+    }
+
+
+    /**
+     * Namespaces list people by e-mail; a request carries a user id. The user
+     * service is asked per call because it is made after this bean.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    UserEmails userEmails(ObjectProvider<UserService> users) {
+        return id -> Optional.ofNullable(users.getIfAvailable())
+                .flatMap(userService -> userService.findUser(id))
+                .map(User::email)
+                .flatMap(Email::parse);
+    }
+
+    /** Before Spring Security ({@code -100}): matchers must see the path without the prefix. */
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    FilterRegistrationBean<NamespacePathFilter> namespacePathFilter() {
+        FilterRegistrationBean<NamespacePathFilter> registration = new FilterRegistrationBean<>(new NamespacePathFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        registration.setName("namespacePathFilter");
+        return registration;
+    }
+
+    /**
+     * Right after Spring Security: the authentication is known, the scope can be
+     * bound. A {@link HostNamespaces} bean makes the address bar decide where the work happens.
+     */
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService,
+                                                                  ObjectProvider<UserService> users,
+                                                                  ObjectProvider<HostNamespaces> hosts) {
+        FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
+                new ScopeBindingFilter(scope, namespaceService, users.getIfAvailable(),
+                        hosts.getIfAvailable(HostNamespaces::none)));
+        registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
+        registration.setName("scopeBindingFilter");
+        return registration;
+    }
+
+    /** The runtime's namespaces, for the application's own beans. */
+    static final class Exports extends RegistryExportRegistrar {
+
+        @Override
+        protected List<RegistryExport> exports(Environment environment) {
+            return List.of(
+                    RegistryExport.of("namespaceRepository", NamespaceRepository.class),
+                    RegistryExport.of("namespaceService", NamespaceService.class));
+        }
+    }
+}

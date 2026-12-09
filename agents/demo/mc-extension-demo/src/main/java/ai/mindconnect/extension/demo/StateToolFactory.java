@@ -1,10 +1,13 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
+
+import java.util.Optional;
 
 /**
  * Registered in {@code META-INF/services} and named in the manifest like the
@@ -13,17 +16,17 @@ import ai.mindconnect.agent.tool.ToolFactory;
  */
 public final class StateToolFactory implements ToolFactory {
 
-    private DemoStore<Adventure> adventures;
+    private DemoStore<Adventure> demoStore;
 
     @Override
     @SuppressWarnings("unchecked")
     public void bind(ToolEnvironment env) {
-        adventures = env.get(AdventureStore.class).map(AdventureStore::store).orElse(null);
+        demoStore = env.get(AdventureStore.class).map(AdventureStore::store).orElse(null);
     }
 
     @Override
     public boolean isAvailable() {
-        return adventures != null;
+        return demoStore != null;
     }
 
     @Override
@@ -37,8 +40,8 @@ public final class StateToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        String sessionId = scope == null || scope.sessionId() == null ? null : scope.sessionId().value();
-        return new StateTool(adventures, sessionId);
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        String sessionId = caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
+        return new StateTool(demoStore, sessionId);
     }
 }

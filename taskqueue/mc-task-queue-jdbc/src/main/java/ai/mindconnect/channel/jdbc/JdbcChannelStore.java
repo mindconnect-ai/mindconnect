@@ -3,21 +3,19 @@ package ai.mindconnect.channel.jdbc;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import ai.mindconnect.jdbc.Json;
+import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.taskqueue.TaskQueueException;
 
 import javax.sql.DataSource;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 /**
  * Postgres-backed {@link ChannelStore}: the store assigns the seq — an atomic
@@ -25,38 +23,25 @@ import java.util.List;
  * channel across every publishing process. A subscriber on any node replays
  * from here ({@code readAfter}) and mirrors live events into its local
  * {@link Channel} via {@code publishAt}, which is the whole cluster story of
- * the observation plane.
+ * the observation plane. A failure of the database is thrown as a {@link TaskQueueException},
+ * as by the queue's other stores.
  */
 public final class JdbcChannelStore<E> implements ChannelStore<E> {
 
     private final DataSource dataSource;
     private final Class<E> type;
-    private final ObjectMapper mapper;
+    private final Json json;
 
     public JdbcChannelStore(DataSource dataSource, Class<E> type, JsonMapperFactory json) {
         this.dataSource = dataSource;
         this.type = type;
-        this.mapper = json.builder()
-                .addModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build();
+        this.json = Json.of(json);
     }
 
     /** Runs the idempotent DDL ({@code CREATE TABLE IF NOT EXISTS …}). */
     public JdbcChannelStore<E> initSchema() {
-        try (InputStream in = JdbcChannelStore.class.getResourceAsStream(
-                "/ai/mindconnect/taskqueue/jdbc/schema-channel-postgres.sql")) {
-            if (in == null) throw new IllegalStateException("channel schema resource missing");
-            String ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            try (Connection c = dataSource.getConnection();
-                 var statement = c.createStatement()) {
-                statement.execute(ddl);
-            }
-            return this;
-        } catch (IOException | SQLException e) {
-            throw new IllegalStateException("Cannot run channel schema: " + e.getMessage());
-        }
+        Sql.of(dataSource).executeResource(JdbcChannelStore.class, "/ai/mindconnect/taskqueue/jdbc/schema-channel-postgres.sql");
+        return this;
     }
 
     @Override
@@ -79,7 +64,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                         "INSERT INTO mc_channel_event (channel_id, seq, payload) VALUES (?, ?, ?::jsonb)")) {
                     ps.setString(1, channelId);
                     ps.setLong(2, seq);
-                    ps.setString(3, mapper.writeValueAsString(value));
+                    ps.setString(3, json.write(value));
                     ps.executeUpdate();
                 }
                 c.commit();
@@ -91,7 +76,7 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 c.setAutoCommit(true);
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Channel append failed: " + e.getMessage());
+            throw failed("Channel append failed: ", e);
         }
     }
 
@@ -108,12 +93,12 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 List<Channel.Event<E>> events = new ArrayList<>();
                 while (rs.next()) {
                     events.add(new Channel.Event<>(rs.getLong(1),
-                            mapper.readValue(rs.getString(2), type)));
+                            json.read(rs.getString(2), type)));
                 }
                 return events;
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Channel read failed: " + e.getMessage());
+            throw failed("Channel read failed: ", e);
         }
     }
 
@@ -126,20 +111,20 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
             ps.setLong(2, beforeSeq);
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel purge failed: " + e.getMessage());
+            throw failed("Channel purge failed: ", e);
         }
     }
 
     @Override
-    public int purgeOlderThan(String channelId, java.time.Instant before) {
+    public int purgeOlderThan(String channelId, Instant before) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "DELETE FROM mc_channel_event WHERE channel_id = ? AND at < ?")) {
             ps.setString(1, channelId);
-            ps.setObject(2, before.atOffset(java.time.ZoneOffset.UTC));
+            ps.setObject(2, before.atOffset(ZoneOffset.UTC));
             return ps.executeUpdate();
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel purge failed: " + e.getMessage());
+            throw failed("Channel purge failed: ", e);
         }
     }
 
@@ -153,7 +138,12 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
                 return rs.next() ? rs.getLong(1) : 0L;
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Channel lastSeq failed: " + e.getMessage());
+            throw failed("Channel lastSeq failed: ", e);
         }
+    }
+
+    /** The queue's exception, with what the database said as its cause. */
+    private static TaskQueueException failed(String what, Exception e) {
+        return new TaskQueueException(what + e.getMessage(), e);
     }
 }

@@ -25,7 +25,7 @@ public class HttpStepIntegrationTest {
 
     @BeforeAll
     static void startServer() throws Exception {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         port = server.getAddress().getPort();
 
         server.createContext("/api/hello", exchange -> {
@@ -81,7 +81,7 @@ public class HttpStepIntegrationTest {
         if (server != null) server.stop(0);
     }
 
-    private String base() { return "http://localhost:" + port; }
+    private String base() { return "http://127.0.0.1:" + port; }
 
     // -----------------------------------------------------------------------
     // Tests

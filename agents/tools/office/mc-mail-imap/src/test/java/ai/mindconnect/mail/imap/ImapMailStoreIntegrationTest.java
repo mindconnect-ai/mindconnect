@@ -1,17 +1,17 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.MailStoreException;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.Outcome;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailDraft;
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailDraft;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.ConnectedMailbox;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.Connections;
-import ai.mindconnect.agent.tool.ToolConnection;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
+import ai.mindconnect.mail.domain.MailMessage;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;

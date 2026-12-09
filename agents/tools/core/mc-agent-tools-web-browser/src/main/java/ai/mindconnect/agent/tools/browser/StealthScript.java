@@ -6,31 +6,9 @@ package ai.mindconnect.agent.tools.browser;
  * {@link com.microsoft.playwright.BrowserContext#addInitScript(String)}
  * so it executes on every navigation (including iframes) in the context.
  *
- * <p>This is the well-known "puppeteer-extra-plugin-stealth" approach
- * boiled down to the few overrides that move the needle against
- * default-config bot-detectors (Akamai light, Cloudflare-default,
- * Imperva-default):
- * <ul>
- *   <li>{@code navigator.webdriver} — Playwright sets it to {@code true},
- *       this is the #1 single signal. We pretend it's undefined.</li>
- *   <li>{@code navigator.plugins} — headless Chromium returns an empty
- *       PluginArray; we synthesise a couple of plausible entries.</li>
- *   <li>{@code navigator.languages} — we set a realistic list rather
- *       than the single locale Playwright passes through.</li>
- *   <li>{@code window.chrome} — present in real Chrome, missing in
- *       Playwright by default. We attach a minimal stub.</li>
- *   <li>WebGL vendor/renderer — bot-checks query GPU strings; the
- *       headless default ("Google Inc.", "Google SwiftShader") is a
- *       giveaway. We swap in Intel iris values that match Macs in the
- *       wild.</li>
- *   <li>Permissions API — the {@code notifications} permission returns
- *       {@code denied} under automation but is normally {@code prompt}.
- *       We patch the query response.</li>
- * </ul>
- *
- * <p>This won't defeat aggressive setups (Cloudflare Turnstile,
- * DataDome, kasada). For those the {@link WebReadBrowserTool} returns a
- * "BLOCKED:" result so the researcher can move on.
+ * <p>The few "puppeteer-extra-plugin-stealth" overrides that matter against
+ * default-config bot detectors; aggressive setups still block, and then
+ * {@link WebReadBrowserTool} answers with a "BLOCKED:" result.
  */
 final class StealthScript {
 

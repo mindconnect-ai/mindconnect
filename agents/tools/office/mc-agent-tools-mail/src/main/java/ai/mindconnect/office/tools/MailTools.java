@@ -1,19 +1,21 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.TimeZones;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.Outcome;
-import ai.mindconnect.mail.ConnectedMailbox;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.MailDraft;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailStoreException;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.index.MailIndex;
 
 import java.time.ZoneId;
@@ -61,28 +63,33 @@ final class MailTools {
 
     private final MailAccounts mail;
     /** The zone a date is read in and times are shown in: the calling user's, asked per call. */
-    private final TimeZones zones;
+    private final UserTimeZone userTimeZone;
     /** The window index, when the host has one: {@code mail_list} searches it first and says how far that reached. */
     private final MailIndex index;
+    /** Where the host shows one mail, when it has a screen for it: every listed message then carries its link. */
+    private final MailLink link;
 
+    @TestOnly
     MailTools(MailAccounts mail, ZoneId zone) {
         this(mail, zone, null);
     }
 
     /** One zone for everyone — for a host without users, and for tests. */
+    @TestOnly
     MailTools(MailAccounts mail, ZoneId zone, MailIndex index) {
-        this(mail, TimeZones.fixed(zone), index);
+        this(mail, UserTimeZone.fixed(zone), index, null);
     }
 
-    MailTools(MailAccounts mail, TimeZones zones, MailIndex index) {
+    MailTools(MailAccounts mail, UserTimeZone userTimeZone, MailIndex index, MailLink link) {
         this.mail = mail;
-        this.zones = zones;
+        this.userTimeZone = userTimeZone;
         this.index = index;
+        this.link = link;
     }
 
+    /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
     Optional<Tool> create(String name, UserId user) {
-        Accounts<ConnectedMailbox> accounts = new Accounts<>(mail.of(user), ConnectedMailbox::id,
-                ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
+        Accounts<ConnectedMailbox> accounts = accounts(mail, user);
         return Optional.ofNullable(switch (name) {
             case FOLDERS -> folders(user, accounts);
             case LIST -> listing(user, accounts);
@@ -95,13 +102,17 @@ final class MailTools {
         });
     }
 
-    private static Map<String, Object> account(Accounts<?> accounts, boolean withAll) {
+    /** The mailboxes {@code user} connected, as an {@code account} argument names them; none for no user. */
+    static Accounts<ConnectedMailbox> accounts(MailAccounts mail, UserId user) {
+        return new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
+                ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
+    }
+
+    static Map<String, Object> account(Accounts<?> accounts, boolean withAll) {
         return oneOf(accounts.choices(withAll), withAll
                 ? "Which mailbox, as provider.key — or \"all\" for every one. Optional when there is only one."
                 : "Which mailbox, as provider.key. Optional when there is only one.");
     }
-
-    // ── reading ─────────────────────────────────────────────────────────────
 
     private Tool folders(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(FOLDERS,
@@ -134,7 +145,8 @@ final class MailTools {
                         + "Narrow it with from, subject, text, since, before and unread_only; page with offset "
                         + "(the answer says how many matched, so you know whether to ask for the next page). "
                         + "With account \"all\" it lists every mailbox's inbox as one. Each line carries the id, "
-                        + "account and folder that " + READ + " and the other tools take.",
+                        + "account and folder that " + READ + " and the other tools take."
+                        + (link == null ? "" : OfficeTool.LINKED),
                 object(props(
                         "account", account(accounts, true),
                         "folder", string("A folder id or name from " + FOLDERS + "; the inbox when omitted. "
@@ -158,7 +170,7 @@ final class MailTools {
                                 + "messages this installation keeps. Slower and paged; use it only when the "
                                 + "answer said older messages were not searched and the person wants those too."))),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     List<ConnectedMailbox> boxes = accounts.pick(args, true);
                     int limit = Math.max(1, number(args, "limit", DEFAULT_LIMIT, MAX_LIMIT));
                     int offset = number(args, "offset", 0, 10_000);
@@ -189,12 +201,11 @@ final class MailTools {
                                 coverage = found.coverage();
                             }
                             List<MailMessage> all = new ArrayList<>(hits.values());
-                            all.sort(Comparator.comparing((MailMessage m) -> m.receivedAt(),
-                                    Comparator.nullsLast(Comparator.reverseOrder())));
+                            all.sort(MailMessage.NEWEST_FIRST);
                             List<Row> rows = all.stream().skip(offset).limit(limit)
                                     .map(m -> new Row(box.id(), folder, m)).toList();
-                            return listing(rows, offset, all.size(), true, false, List.of(),
-                                    queries.get(0).isEmpty(), coverage, zone);
+                            return answer(new Listing(rows, offset, all.size(), true, false, List.of(),
+                                    queries.get(0).isEmpty(), coverage), zone);
                         } catch (MailStoreException e) {
                             throw new Refused(box.id() + " did not answer: " + e.getMessage());
                         }
@@ -209,7 +220,7 @@ final class MailTools {
                     for (ConnectedMailbox box : boxes) {
                         try (MailStore store = mail.open(user, box.id())) {
                             List<MailFolder> folders = store.folders();
-                            String folder = boxes.size() > 1 ? inbox(folders) : folder(folders, str(args, "folder"));
+                            String folder = boxes.size() > 1 ? MailFolder.inboxId(folders) : folder(folders, str(args, "folder"));
                             for (MailQuery query : queries) {
                                 MailPage page = several
                                         ? store.list(folder, 0, offset + limit, query)
@@ -227,30 +238,50 @@ final class MailTools {
                     List<Row> rows = new ArrayList<>(found.values());
                     if (several) {
                         rows = rows.stream()
-                                .sorted(Comparator.comparing((Row r) -> r.message().receivedAt(),
-                                        Comparator.nullsLast(Comparator.reverseOrder())))
+                                .sorted(Comparator.comparing(Row::message, MailMessage.NEWEST_FIRST))
                                 .skip(offset).limit(limit).toList();
                     }
                     // Two words that find the same message would count it twice.
                     if (queries.size() > 1) counted = false;
-                    return listing(rows, offset, matching, counted, boxes.size() > 1, silent,
-                            queries.get(0).isEmpty(), null, zone);
+                    return answer(new Listing(rows, offset, matching, counted, boxes.size() > 1, silent,
+                            queries.get(0).isEmpty(), null), zone);
                 });
     }
+
+    /**
+     * What one {@code mail_list} call found, before it is written down.
+     *
+     * @param rows       the page
+     * @param offset     where the page starts among the matches
+     * @param matching   how many matched in all; meaningful only when counted
+     * @param counted    false when the total is not known
+     * @param allInboxes true when the rows come from every mailbox's inbox
+     * @param silent     the mailboxes that did not answer
+     * @param plain      true when nothing narrowed the listing
+     * @param coverage   how far a search over the window reached, or null
+     */
+    private record Listing(List<Row> rows, int offset, long matching, boolean counted, boolean allInboxes,
+                           List<String> silent, boolean plain, MailIndex.Coverage coverage) { }
 
     /**
      * The answer of {@code mail_list}: the rows, how many matched, and —
      * when the search ran over a window — how far it reached.
      */
-    private String listing(List<Row> rows, int offset, long matching, boolean counted, boolean allInboxes,
-                           List<String> silent, boolean plain, MailIndex.Coverage coverage, ZoneId zone) {
+    private String answer(Listing listing, ZoneId zone) {
+        List<Row> rows = listing.rows();
+        int offset = listing.offset();
+        long matching = listing.matching();
+        boolean counted = listing.counted();
+        boolean plain = listing.plain();
+        MailIndex.Coverage coverage = listing.coverage();
+        List<String> silent = listing.silent();
         StringBuilder out = new StringBuilder();
         if (rows.isEmpty()) {
             out.append(plain ? "No messages." : "No message matches.").append('\n');
         } else {
             out.append("Messages ").append(offset + 1).append('–').append(offset + rows.size());
             if (counted) out.append(" of ").append(matching);
-            out.append(allInboxes ? ", all inboxes" : "").append(", newest first:\n\n");
+            out.append(listing.allInboxes() ? ", all inboxes" : "").append(", newest first:\n\n");
             boolean preview = rows.size() <= BRIEF_ABOVE;
             for (Row row : rows) out.append(line(row, preview, zone));
             // The listing is for the model's eyes only. A tool that
@@ -290,7 +321,8 @@ final class MailTools {
 
     private Tool read(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(READ,
-                "Read one message in full: sender, recipients, date, attachment names and the text.",
+                "Read one message in full: sender, recipients, date, attachments (with the ids "
+                        + MailAttachmentTools.READ + " takes) and the text.",
                 object(props(
                         "account", account(accounts, false),
                         "folder", string("The folder it was listed in; the inbox when omitted."),
@@ -305,20 +337,38 @@ final class MailTools {
                         String folder = folder(store.folders(), str(args, "folder"));
                         MailMessage m = store.read(folder, id);
                         StringBuilder out = new StringBuilder(line(new Row(box.id(), folder, m), false,
-                                zones.zoneOf(user)));
+                                userTimeZone.zoneOf(user)));
                         if (m.to() != null && !m.to().isEmpty()) out.append("  to: ").append(String.join(", ", m.to())).append('\n');
-                        if (m.attachments() != null && !m.attachments().isEmpty()) {
-                            out.append("  attachments: ").append(String.join(", ", m.attachments())).append('\n');
-                        } else if (m.hasAttachments()) {
-                            out.append("  attachments: yes\n");
-                        }
+                        out.append(attachments(store, folder, m));
                         out.append('\n').append(cut(m.body(), max));
                         return out.toString();
                     }
                 });
     }
 
-    // ── changing ────────────────────────────────────────────────────────────
+    /**
+     * The attachments of a message as {@code mail_read} shows them: each with the id
+     * {@code mail_attachment_read} takes, asked of the store, since a provider such as Graph
+     * names none in the message itself; the names alone when the store cannot tell.
+     */
+    private static String attachments(MailStore store, String folder, MailMessage m) {
+        boolean named = m.attachments() != null && !m.attachments().isEmpty();
+        if (!named && !m.hasAttachments()) return "";
+        List<MailAttachment> files;
+        try {
+            files = store.attachments(folder, m.id());
+        } catch (MailStoreException e) {
+            files = List.of(); // the message still reads; its attachments are named as far as it names them
+        }
+        if (files.isEmpty()) return named ? "  attachments: " + String.join(", ", m.attachments()) + "\n"
+                : "  attachments: yes\n";
+        StringBuilder out = new StringBuilder("  attachments:\n");
+        for (MailAttachment file : files) {
+            out.append("  - id ").append(file.id()).append(" · ").append(file.name()).append(" · ")
+                    .append(file.contentType()).append(" · ").append(bytes(file.size())).append('\n');
+        }
+        return out.toString();
+    }
 
     private Tool markRead(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(MARK_READ,
@@ -417,21 +467,15 @@ final class MailTools {
                 });
     }
 
-    // ── writing through ─────────────────────────────────────────────────────
-
     /**
      * What a move or a delete did, into the window index: the messages that
      * left {@code at} (or were not there any more) are taken out of its
      * window, and a moved one goes into the window of {@code to} under the
      * id it has there.
      *
-     * <p>Without this the window kept listing them. Its comparison with the
-     * provider only reaches the newest page, so an older message that was
-     * deleted stayed in {@code mail_list} for good. A move whose new id the
-     * provider did not say (IMAP without UIDPLUS), or whose head the source
-     * window did not hold, cannot be put into the target's window; that
-     * window is forgotten instead, and filled again the next time somebody
-     * looks.
+     * <p>The window's comparison with the provider only reaches the newest
+     * page, so it would keep listing an older message. A move without a known
+     * new id forgets the target window instead.
      */
     private void gone(UserId user, Location at, Location to, List<Outcome> outcomes) {
         if (index == null) return;
@@ -444,13 +488,13 @@ final class MailTools {
         }
         if (left.isEmpty()) return;
         // The heads, before they leave the window they are in.
-        Map<String, ai.mindconnect.mail.Fetched<MailMessage>> heads =
+        Map<String, ai.mindconnect.mail.domain.Fetched<MailMessage>> heads =
                 to == null ? Map.of() : index.heads(user, at, left);
         writeThrough(user, at, () -> index.removed(user, at, left));
         if (to == null || !index.has(user, to)) return;
         for (Outcome outcome : outcomes) {
             if (!(outcome instanceof Outcome.Moved moved)) continue;
-            ai.mindconnect.mail.Fetched<MailMessage> head = heads.get(moved.id());
+            ai.mindconnect.mail.domain.Fetched<MailMessage> head = heads.get(moved.id());
             if (moved.newId() == null || head == null) {
                 writeThrough(user, to, () -> index.forget(user, to));
                 return;
@@ -480,13 +524,9 @@ final class MailTools {
         }
     }
 
-    // ── the parts ───────────────────────────────────────────────────────────
-
     /**
-     * The words one call looks for. "This is not a query language" is the
-     * whole point: a model that writes Gmail's {@code a OR b} had it searched
-     * for as one string by IMAP and Graph, which find nothing — so the words
-     * are split here and each is a search of its own.
+     * The words one call looks for, each a search of its own: IMAP and Graph
+     * would search Gmail's {@code a OR b} as one string and find nothing.
      */
     static List<String> terms(String text) {
         if (text == null || text.isBlank()) return java.util.Collections.singletonList(null);
@@ -520,7 +560,7 @@ final class MailTools {
 
     private record Row(String account, String folder, MailMessage message) { }
 
-    private static String line(Row row, boolean preview, ZoneId zone) {
+    private String line(Row row, boolean preview, ZoneId zone) {
         MailMessage m = row.message();
         StringBuilder out = new StringBuilder("- id ").append(m.id())
                 .append(" · account ").append(row.account())
@@ -535,6 +575,7 @@ final class MailTools {
             String text = m.body().strip().replaceAll("\\s+", " ");
             out.append("  preview: ").append(text.length() > 160 ? text.substring(0, 160) + "…" : text).append('\n');
         }
+        if (link != null) out.append("  link: ").append(link.open(row.account(), row.folder(), m.id())).append('\n');
         return out.toString();
     }
 
@@ -549,7 +590,7 @@ final class MailTools {
     static String folder(List<MailFolder> folders, String named) {
         // "inbox" is the inbox in every language — Outlook calls it
         // "Posteingang" in a German mailbox.
-        if (named == null || "inbox".equalsIgnoreCase(named)) return inbox(folders);
+        if (named == null || "inbox".equalsIgnoreCase(named)) return MailFolder.inboxId(folders);
         return named(folders, named).orElseThrow(() -> new Refused(noSuchFolder(folders, named)));
     }
 
@@ -588,11 +629,4 @@ final class MailTools {
         return Optional.empty();
     }
 
-    /** The folder called inbox, whatever the case, else the first. */
-    static String inbox(List<MailFolder> folders) {
-        for (MailFolder f : folders) {
-            if ("inbox".equalsIgnoreCase(f.name()) || "inbox".equalsIgnoreCase(f.id())) return f.id();
-        }
-        return folders.isEmpty() ? "INBOX" : folders.get(0).id();
-    }
 }

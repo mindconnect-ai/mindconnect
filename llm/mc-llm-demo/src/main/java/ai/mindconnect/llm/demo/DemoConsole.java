@@ -2,7 +2,7 @@ package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.McEnv;
-import ai.mindconnect.llm.runtime.api.domain.LlmStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 import java.util.Map;
 
@@ -39,10 +39,10 @@ final class DemoConsole {
     }
 
     /** Prints the text as it streams and the usage at the end. */
-    static void print(LlmStreamChunk chunk) {
+    static void print(LlmChatStreamChunk chunk) {
         switch (chunk) {
-            case LlmStreamChunk.TextDelta delta -> System.out.print(delta.text());
-            case LlmStreamChunk.Done done -> System.out.printf("%n[%s, %d tokens in, %d out]%n",
+            case LlmChatStreamChunk.TextDelta delta -> System.out.print(delta.text());
+            case LlmChatStreamChunk.Done done -> System.out.printf("%n[%s, %d tokens in, %d out]%n",
                     done.finishReason(), done.inputTokens(), done.outputTokens());
             default -> { }
         }

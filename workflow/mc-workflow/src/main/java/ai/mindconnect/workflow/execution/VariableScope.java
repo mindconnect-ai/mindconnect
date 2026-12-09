@@ -11,10 +11,6 @@ import java.util.*;
 @Data
 public class VariableScope {
 
-    // -----------------------------------------------------------------------
-    // Inner types
-    // -----------------------------------------------------------------------
-
     @Data
     public static class VariableHistory {
         private Object value;
@@ -41,15 +37,13 @@ public class VariableScope {
             this.created = System.currentTimeMillis();
         }
 
+        /**
+         * Keeps no history: nothing reads one, and a loop that assigns a variable on every pass
+         * would keep every earlier value alive, in memory and in a suspended instance's JSON.
+         */
         public void setValue(Object value) {
-            VariableHistory history = new VariableHistory();
-            history.setPreviousValue(this.value);
-            history.setValue(value);
-            long now = System.currentTimeMillis();
-            history.setCreated(now);
             this.value = value;
-            this.updated = now;
-            this.historyList.add(history);
+            this.updated = System.currentTimeMillis();
         }
 
         public String toShortString() {
@@ -57,17 +51,9 @@ public class VariableScope {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Fields
-    // -----------------------------------------------------------------------
-
     private VariableScope parentScope;
     private String scopeName;
     private Map<String, Variable> variablesMap = new LinkedHashMap<>();
-
-    // -----------------------------------------------------------------------
-    // Constructors
-    // -----------------------------------------------------------------------
 
     /** For deserialization. */
     public VariableScope() {}
@@ -76,10 +62,6 @@ public class VariableScope {
         this.parentScope = parentScope;
         this.scopeName = scopeName;
     }
-
-    // -----------------------------------------------------------------------
-    // Assignment
-    // -----------------------------------------------------------------------
 
     public Variable assignValue(String name, Object value, ExpressionResolver expressionResolver) {
         Variable variable = getVariable(name);
@@ -103,10 +85,6 @@ public class VariableScope {
                 "Cannot assign variable '" + name + "' to parent scope: no parent exists for scope '" + scopeName + "'");
     }
 
-    // -----------------------------------------------------------------------
-    // Lookup
-    // -----------------------------------------------------------------------
-
     /** Walks up the scope chain; returns null when not found anywhere. */
     public Variable getVariable(String name) {
         Variable variable = variablesMap.get(name);
@@ -121,16 +99,11 @@ public class VariableScope {
         return variable == null ? null : variable.getValue();
     }
 
-    /** Convenience alias. */
     public Object get(String name) {
         return getVariableValue(name);
     }
 
-    // -----------------------------------------------------------------------
-    // Views
-    // -----------------------------------------------------------------------
-
-    /** All variables visible in this scope, including those from parent scopes. */
+    /** Includes the variables of parent scopes. */
     public Collection<Variable> getVariables() {
         List<Variable> result = new ArrayList<>();
         if (parentScope != null) {
@@ -140,7 +113,6 @@ public class VariableScope {
         return result;
     }
 
-    /** Flat map of name → value for all visible variables. */
     public Map<String, Object> getVariableValueMap() {
         Map<String, Object> result = new LinkedHashMap<>();
         if (parentScope != null) {

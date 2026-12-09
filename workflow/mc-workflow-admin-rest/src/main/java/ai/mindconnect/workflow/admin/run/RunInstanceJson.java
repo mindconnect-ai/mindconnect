@@ -8,16 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Renders a {@link StepInstance} as JSON for the run view.
- *
- * <p>Deliberately <b>not</b> a serialization of the live object. A step
- * instance is a mix of three things: its definition ({@code config}), the
- * runtime collaborators it borrowed ({@code workflowContext} — script engines,
- * expression resolvers, event listeners, an output {@code Writer}), and the
- * state it actually produced. Only the last two of those mean anything to a
- * reader, and the middle one cannot be written to JSON at all. So this builds
- * an explicit snapshot of the fields worth showing rather than handing the
- * object graph to Jackson and hoping.
+ * Renders a {@link StepInstance} as JSON for the run view: an explicit snapshot
+ * of definition and produced state, because the runtime collaborators it
+ * borrowed cannot be written to JSON at all.
  */
 public final class RunInstanceJson {
 
@@ -54,8 +47,6 @@ public final class RunInstanceJson {
         if (error != null) {
             out.put("error", error.getMessage());
         }
-        // The definition this instance was built from — safe, it is what the
-        // store already holds on disk.
         out.put("config", instance.getConfig());
 
         try {
@@ -65,11 +56,7 @@ public final class RunInstanceJson {
         }
     }
 
-    /**
-     * A value as the run view shows it. Anything can end up in a workflow
-     * variable — a script object, a parsed HTTP body, a stream — so this never
-     * trusts the value to be printable and never lets it be unbounded.
-     */
+    /** Anything can end up in a variable, so the value is never trusted to be printable or bounded. */
     public static String display(Object value) {
         if (value == null) return "null";
         String text;

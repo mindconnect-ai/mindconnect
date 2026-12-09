@@ -1,0 +1,95 @@
+package ai.mindconnect.llm.model.standard.openai;
+
+import ai.mindconnect.llm.model.standard.LlmHttpError;
+import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Embeddings over the OpenAI-compatible {@code /v1/embeddings} endpoint —
+ * the one LM Studio, Ollama (OpenAI mode), OpenAI itself and most gateways
+ * speak.
+ */
+public final class OpenAiEmbeddingModel implements LlmEmbeddingModel {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenAiEmbeddingModel.class);
+    private static final MediaType JSON = MediaType.get("application/json");
+
+    private final OkHttpClient httpClient;
+    private final ObjectMapper objectMapper;
+
+    public OpenAiEmbeddingModel(OkHttpClient httpClient, ObjectMapper objectMapper) {
+        this.httpClient = httpClient;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public List<float[]> embed(LlmModelEndpoint endpoint, String model, List<String> texts) {
+        if (texts.isEmpty()) {
+            return List.of();
+        }
+        String baseUrl = endpoint.baseUrl();
+
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("model", model);
+        var input = body.putArray("input");
+        texts.forEach(input::add);
+
+        long start = System.currentTimeMillis();
+        try {
+            Request request = new Request.Builder()
+                    .url(baseUrl + "/v1/embeddings")
+                    .header("Authorization", "Bearer " + endpoint.apiKey())
+                    .post(RequestBody.create(objectMapper.writeValueAsBytes(body), JSON))
+                    .build();
+            try (Response response = httpClient.newCall(request).execute()) {
+            String payload = response.body() != null ? response.body().string() : "";
+            if (!response.isSuccessful()) {
+                // No retry here, but a 429 still logs as a rate limit.
+                LlmHttpError.logHttpError(log, "OpenAI-compatible embeddings", model,
+                        response.code(), response.header("retry-after"), payload);
+                throw new IllegalStateException("Embeddings call failed (" + response.code() + "): "
+                        + LlmHttpError.compact(payload));
+            }
+            JsonNode data = objectMapper.readTree(payload).path("data");
+            // The API may return entries out of order; "index" is authoritative.
+            float[][] vectors = new float[texts.size()][];
+            for (JsonNode entry : data) {
+                int index = entry.path("index").asInt();
+                JsonNode raw = entry.path("embedding");
+                float[] vector = new float[raw.size()];
+                for (int i = 0; i < raw.size(); i++) {
+                    vector[i] = (float) raw.get(i).asDouble();
+                }
+                vectors[index] = vector;
+            }
+            List<float[]> result = new ArrayList<>(texts.size());
+            for (int i = 0; i < texts.size(); i++) {
+                if (vectors[i] == null) {
+                    throw new IllegalStateException("Embeddings response is missing index " + i);
+                }
+                result.add(vectors[i]);
+            }
+            log.debug("Embedded {} text(s) with {} in {} ms", texts.size(), model,
+                    System.currentTimeMillis() - start);
+            return result;
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Embeddings call to " + baseUrl + " failed: "
+                    + e.getMessage(), e);
+        }
+    }
+}

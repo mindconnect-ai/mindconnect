@@ -1,13 +1,16 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +49,7 @@ class VectorToolsPgVectorTest {
     /** Where every store's chunks live: the embedding index, one table for all namespaces. */
     private static final String TABLE = "mc_embedding";
 
-    private static final LlmEmbedding FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
+    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
             .map(t -> {
                 if (t.contains("container")) return new float[]{1f, 0f, 0f};
                 if (t.contains("finance")) return new float[]{0f, 1f, 0f};
@@ -57,7 +60,8 @@ class VectorToolsPgVectorTest {
         @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
         @Override public Optional<LlmConfig> findByName(String name) {
             return "embeddings".equals(name)
-                    ? Optional.of(LlmConfig.lmStudio("embeddings", "fake-model", "http://unused"))
+                    ? Optional.of(LlmConfig.of("embeddings", StandardLlmModelProvider.LM_STUDIO, "fake-model")
+                            .withBaseUrl("http://unused"))
                     : Optional.empty();
         }
         @Override public List<LlmConfig> findAll() { return List.of(); }
@@ -73,19 +77,19 @@ class VectorToolsPgVectorTest {
     @BeforeEach
     void setUp() throws Exception {
         assumeTrue(reachable(), "no pgvector Postgres reachable — skipping");
-        dropTable();
+        clearRows();
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
                 if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbedding.class) return Optional.of((T) FAKE_EMBEDDINGS);
+                if (type == LlmEmbeddingGateway.class) return Optional.of((T) FAKE_EMBEDDINGS);
                 if (type == LlmConfigRepository.class) return Optional.of((T) FAKE_CONFIGS);
                 if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(NS));
                 return Optional.empty();
             }
             @Override public Optional<String> getString(String key) {
                 return switch (key) {
-                    case "vectorStoreBackend" -> Optional.of("pgvector");
+                    case "vectorStorePersistence" -> Optional.of("postgres");
                     case "vectorStoreUrl" -> Optional.of(URL);
                     case "vectorStoreUser" -> Optional.of(USER);
                     case "vectorStorePassword" -> Optional.of(PASSWORD);
@@ -98,7 +102,7 @@ class VectorToolsPgVectorTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        if (env != null) dropTable();
+        if (env != null) clearRows();
     }
 
     @Test
@@ -107,25 +111,25 @@ class VectorToolsPgVectorTest {
         Tool search = tool(new VectorTools.SearchFactory());
         Tool delete = tool(new VectorTools.DeleteFileFactory());
 
-        String stored = upsert.execute(Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
+        String stored = answer(upsert, Map.of("store", "kb", "file_id", "doc1", "chunks", List.of(
                 Map.of("text", "podman is a container engine", "title", "Intro"),
                 Map.of("text", "the finance report shows growth"))));
         assertThat(stored).contains("Stored 2 chunk(s)");
         assertThat(rowsInTable()).as("the chunks are rows of the embedding index, under the namespace").isEqualTo(2);
 
-        String found = search.execute(Map.of("store", "kb", "query", "how to run a container"));
+        String found = answer(search, Map.of("store", "kb", "query", "how to run a container"));
         assertThat(found).contains("podman").contains("Intro").contains("doc1");
         assertThat(found.indexOf("podman")).isLessThan(found.indexOf("finance"));
 
-        assertThat(delete.execute(Map.of("store", "kb", "file_id", "doc1"))).contains("Removed");
+        assertThat(answer(delete, Map.of("store", "kb", "file_id", "doc1"))).contains("Removed");
         assertThat(rowsInTable()).isZero();
-        assertThat(search.execute(Map.of("store", "kb", "query", "container"))).contains("No results");
+        assertThat(answer(search, Map.of("store", "kb", "query", "container"))).contains("No results");
     }
 
     private Tool tool(VectorTools.BaseFactory factory) {
         factory.bind(env);
         assertThat(factory.isAvailable()).as("the pgvector backend is discovered").isTrue();
-        return factory.create(null, null);
+        return factory.create(null, Optional.empty());
     }
 
     private static boolean reachable() {
@@ -136,10 +140,21 @@ class VectorToolsPgVectorTest {
         }
     }
 
-    private static void dropTable() throws Exception {
+    /** Clears this test's rows; on a fresh database the tables do not exist yet, the stores create them. */
+    private static void clearRows() throws Exception {
         try (Connection c = DriverManager.getConnection(URL, USER, PASSWORD); Statement s = c.createStatement()) {
-            s.execute("DELETE FROM " + TABLE + " WHERE namespace = '" + NS.value() + "'");
-            s.execute("DELETE FROM mc_vector_store_member WHERE namespace = '" + NS.value() + "'");
+            for (String table : List.of(TABLE, "mc_vector_store_member")) {
+                if (exists(s, table)) {
+                    s.execute("DELETE FROM " + table + " WHERE namespace = '" + NS.value() + "'");
+                }
+            }
+        }
+    }
+
+    private static boolean exists(Statement s, String table) throws Exception {
+        try (ResultSet rs = s.executeQuery("SELECT to_regclass('" + table + "') IS NOT NULL")) {
+            rs.next();
+            return rs.getBoolean(1);
         }
     }
 
@@ -149,5 +164,10 @@ class VectorToolsPgVectorTest {
             rs.next();
             return rs.getLong(1);
         }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

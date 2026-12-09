@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.proxy;
 
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 
 import java.util.List;
 import java.util.Map;
@@ -12,7 +12,7 @@ import java.util.Map;
  * without re-spawning.
  *
  * <p>Callers own the lifecycle: obtain a connection via
- * {@link McpProxy#connect(McpStdioSpawn)} or — more typically — via
+ * {@link McpProxy#connect(McpEndpoint)} or — more typically — via
  * {@link McpSessionRegistry#getOrOpen} (which adds caching and idle eviction),
  * and {@link #close()} when done. Closing an already-closed connection is
  * idempotent.

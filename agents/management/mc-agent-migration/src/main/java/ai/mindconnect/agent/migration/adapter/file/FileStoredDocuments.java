@@ -1,0 +1,94 @@
+package ai.mindconnect.agent.migration.adapter.file;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import ai.mindconnect.agent.migration.keys.StoredDocuments;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.filerepo.FileRepo;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * The stored sessions, managed agents and workflows on files, in the namespace's folder under the
+ * data directory: {@code sessions/{id}/runtime-session.json}, {@code managed-agents/{id}.json} and
+ * {@code workflows/{id}.json}, written as their stores write them: compact, a workflow indented.
+ */
+public final class FileStoredDocuments implements StoredDocuments {
+
+    private final Path base;
+    private final ObjectMapper json;
+    private final ScopeSupplier scope;
+
+    public FileStoredDocuments(Path base, ObjectMapper json, ScopeSupplier scope) {
+        this.base = base;
+        this.json = json;
+        this.scope = scope;
+    }
+
+    @Override
+    public int rewrite(Kind kind, Set<String> keys, Change change) {
+        int written = 0;
+        for (Path file : files(kind)) {
+            try {
+                String text = Files.readString(file);
+                if (keys.stream().noneMatch(key -> text.contains("\"" + key + "\""))) {
+                    continue;
+                }
+                JsonNode document = json.readTree(text);
+                if (document instanceof ObjectNode object && change.apply(object)) {
+                    AtomicFiles.writeString(file, kind == Kind.WORKFLOW
+                            ? json.writerWithDefaultPrettyPrinter().writeValueAsString(object)
+                            : json.writeValueAsString(object));
+                    written++;
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot migrate " + file, e);
+            }
+        }
+        return written;
+    }
+
+    private List<Path> files(Kind kind) {
+        Path namespace = FileRepo.open(base, scope.namespace().value()).root();
+        return switch (kind) {
+            case SESSION -> {
+                List<Path> found = new ArrayList<>();
+                for (Path session : list(namespace.resolve("sessions"))) {
+                    Path file = session.resolve("runtime-session.json");
+                    if (Files.isRegularFile(file)) found.add(file);
+                }
+                yield found;
+            }
+            case MANAGED_AGENT -> list(namespace.resolve("managed-agents")).stream()
+                    .filter(FileStoredDocuments::isDocument).toList();
+            case WORKFLOW -> list(namespace.resolve("workflows")).stream()
+                    .filter(FileStoredDocuments::isDocument).toList();
+        };
+    }
+
+    private static List<Path> list(Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return List.of();
+        }
+        try (Stream<Path> children = Files.list(directory)) {
+            return children.sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + directory, e);
+        }
+    }
+
+    private static boolean isDocument(Path file) {
+        String name = file.getFileName().toString();
+        return name.endsWith(".json") && !name.startsWith(".") && Files.isRegularFile(file)
+                && !AtomicFiles.isTemporary(file);
+    }
+}

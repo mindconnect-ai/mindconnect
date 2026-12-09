@@ -24,8 +24,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * The cluster wiring: everything the in-memory demo config provided, backed
- * by Postgres instead. Node identity is role + port — readable in the
+ * The cluster wiring on Postgres. Node identity is role + port — readable in the
  * {@code lease_owner} column, which is half the point of a demo.
  */
 @Configuration
@@ -86,8 +85,8 @@ public class ClusterConfig {
 
     /**
      * The durable channels, retention included: every node keeps the shared
-     * event log bounded to the newest {@code channel-keep-events} — several
-     * sweepers on one store just agree.
+     * event log bounded by count and age — several sweepers on one store just
+     * agree.
      */
     @Bean(destroyMethod = "close")
     public PersistentChannels<TaskEvent> persistentChannels(

@@ -1,11 +1,15 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -130,7 +134,7 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("work")).toAbsolutePath();
         Path docs = Files.createDirectories(dir.resolve("docs")).toAbsolutePath();
 
-        svc.execute("session-w", python(), "none", null, new SessionDirs(work, List.of(docs)), "print(1)");
+        svc.execute("session-w", python(), "none", null, new SessionDirectories(Optional.of(work), List.of(docs)), "print(1)");
 
         String run = calls().stream().filter(c -> c.startsWith("run ")).findFirst().orElseThrow();
         assertThat(run).contains("--workdir " + work)
@@ -147,9 +151,9 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("work"));
         Path docs = Files.createDirectories(dir.resolve("docs"));
 
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of()), "print(1)");
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of()), "print(2)");
-        svc.execute("session-x", python(), "none", null, new SessionDirs(work, List.of(docs)), "print(3)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of()), "print(1)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of()), "print(2)");
+        svc.execute("session-x", python(), "none", null, new SessionDirectories(Optional.of(work), List.of(docs)), "print(3)");
 
         assertThat(calls().stream().filter(c -> c.startsWith("run ")).toList()).hasSize(2);
     }
@@ -158,7 +162,7 @@ class CodeExecutionServiceTest {
     void withoutAWorkingDirectoryTheWorkspaceIsAScratchDirectory() throws IOException {
         var svc = newService(stub(0, ""), Duration.ofSeconds(10));
 
-        svc.execute("session-s", python(), "none", null, SessionDirs.none(), "print(1)");
+        svc.execute("session-s", python(), "none", null, SessionDirectories.NONE, "print(1)");
 
         String run = calls().stream().filter(c -> c.startsWith("run ")).findFirst().orElseThrow();
         assertThat(run).contains("--workdir /workspace")
@@ -171,7 +175,7 @@ class CodeExecutionServiceTest {
         Path work = Files.createDirectories(dir.resolve("described")).toAbsolutePath();
 
         String description = new CodeExecuteTool(svc, CodeLanguages.defaults(), "session-d", "none", null,
-                new SessionDirs(work, List.of())).description();
+                new SessionDirectories(Optional.of(work), List.of())).definition().description();
 
         assertThat(description).contains("python (image " + CodeLanguages.PYTHON_IMAGE + ": the standard library plus python-pptx")
                 .contains("There is no network")
@@ -186,11 +190,11 @@ class CodeExecutionServiceTest {
     void goneRootAndSystemDirectoriesAreNeverMounted() throws IOException {
         Path work = Files.createDirectories(dir.resolve("work")).toAbsolutePath();
 
-        var dirs = new SessionDirs(dir.resolve("gone"),
-                List.of(Path.of("/"), Path.of("/proc"), Path.of("/dev"), work, work));
+        var dirs = CodeExecutionService.mountable(new SessionDirectories(Optional.of(dir.resolve("gone")),
+                List.of(Path.of("/"), Path.of("/proc"), Path.of("/dev"), work, work)));
 
-        assertThat(dirs.workingDir()).isNull();
-        assertThat(dirs.additionalDirs()).containsExactly(work);
+        assertThat(dirs.workingDirectory()).isEmpty();
+        assertThat(dirs.additionalDirectories()).containsExactly(work);
     }
 
     @Test
@@ -204,11 +208,11 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Tool tool = factory.create(AgentTool.of("code_execute"), new ToolCallScope(
-                UserId.of("u"), SessionId.random(), null, null, work.toString(), List.of(docs.toString())));
-        tool.execute(Map.of("language", "python", "code", "print(1)"));
+        Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(
+                UserId.of("u"), SessionId.random(), new SessionDirectories(Optional.of(work), List.of(docs)))));
+        answer(tool, Map.of("language", "python", "code", "print(1)"));
 
-        assertThat(tool.description()).contains(work.toString()).contains(docs.toString());
+        assertThat(tool.definition().description()).contains(work.toString()).contains(docs.toString());
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ")
                 .contains("-v " + work + ":/workspace")
                 .contains("-v " + docs + ":" + docs));
@@ -260,13 +264,13 @@ class CodeExecutionServiceTest {
         var svc = newService(stub(0, ""), Duration.ofSeconds(10));
         Tool tool = new CodeExecuteTool(svc, CodeLanguages.defaults(), "session-e", "none");
 
-        assertThat(tool.execute(Map.of("language", "python", "code", "print(1)")))
+        assertThat(answer(tool, Map.of("language", "python", "code", "print(1)")))
                 .startsWith("exit code: 0")
                 .contains("--- stdout ---")
                 .contains("ran[print(1)]");
-        assertThat(tool.execute(Map.of("language", "cobol", "code", "x")))
+        assertThat(answer(tool, Map.of("language", "cobol", "code", "x")))
                 .startsWith("Error: unknown language");
-        assertThat(tool.execute(Map.of("language", "python", "code", "")))
+        assertThat(answer(tool, Map.of("language", "python", "code", "")))
                 .startsWith("Error: 'code'");
     }
 
@@ -292,17 +296,17 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null; // factory owns its service; nothing extra to close here
 
-        var agentTool = AgentTool.of("code_execute", null, Map.of("network", "bridge"));
-        Tool bridged = factory.create(agentTool,
-                new ToolCallScope(UserId.of("u"), SessionId.random(), null));
-        assertThat(bridged.description()).contains("Network is on");
-        bridged.execute(Map.of("language", "python", "code", "print(1)"));
+        var binding = ToolBinding.of("code_execute").withOverrides(Map.of("network", "bridge"));
+        Tool bridged = factory.create(binding,
+                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
+        assertThat(bridged.definition().description()).contains("Network is on");
+        answer(bridged, Map.of("language", "python", "code", "print(1)"));
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ").contains("--network bridge"));
 
-        var invalid = AgentTool.of("code_execute", null, Map.of("network", "host"));
+        var invalid = ToolBinding.of("code_execute").withOverrides(Map.of("network", "host"));
         Tool fallback = factory.create(invalid,
-                new ToolCallScope(UserId.of("u"), SessionId.random(), null));
-        assertThat(fallback.description()).contains("There is no network");
+                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
+        assertThat(fallback.definition().description()).contains("There is no network");
     }
 
     @Test
@@ -339,8 +343,8 @@ class CodeExecutionServiceTest {
         assertThat(withRuntime.isAvailable()).isTrue();
 
         SessionId sessionId = SessionId.random();
-        Tool tool = withRuntime.create(null, new ToolCallScope(UserId.of("user"), sessionId, null));
-        assertThat(tool.execute(Map.of("language", "node", "code", "console.log(1)")))
+        Tool tool = withRuntime.create(null, Optional.of(ToolCallScope.ofSession(UserId.of("user"), sessionId)));
+        assertThat(answer(tool, Map.of("language", "node", "code", "console.log(1)")))
                 .contains("ran[console.log(1)]");
         // The scratch dir is keyed by the session id's bare value, as before the ids were typed.
         assertThat(dir.resolve("data/code-exec").resolve(sessionId.value())).isDirectory();
@@ -353,5 +357,10 @@ class CodeExecutionServiceTest {
                 return Optional.ofNullable(strings.get(key)).filter(s -> !s.isBlank());
             }
         };
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

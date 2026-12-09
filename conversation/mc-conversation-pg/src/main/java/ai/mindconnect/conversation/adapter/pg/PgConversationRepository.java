@@ -18,8 +18,7 @@ import java.util.Optional;
  * {@code (namespace, id)}: the document with its participants, plus the
  * creation time that {@link #findAll} sorts by — newest first, as the file
  * store lists them. Every statement matches the namespace the scope names for
- * the current call. Not {@code mc_conversation}: there the runtime kept its
- * sessions as conversations before, and those rows stay as they were written.
+ * the current call. Not {@code mc_conversation}, which belongs to the session migrations.
  */
 public final class PgConversationRepository implements ConversationRepository {
 

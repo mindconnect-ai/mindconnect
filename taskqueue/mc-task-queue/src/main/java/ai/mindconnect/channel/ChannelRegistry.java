@@ -9,14 +9,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Id-keyed channels, LAZILY materialized (concept 12): the first publish or
+ * Id-keyed channels, LAZILY materialized: the first publish or
  * subscribe for an id creates the channel; after a crash or on another node
  * it simply materializes again and the subscriber replays the durable truth
  * from domain storage before going live.
  *
  * <p>Convention in the agent runtime: {@code channelId = responseId}.
  * Workers carry the id as DATA and look their emitter up per execution —
- * never holding channel objects across runs (concept 12's one rule).
+ * never holding channel objects across runs.
  *
  * <p><b>No leaks, no persistence:</b> stale channels are EVICTED, never
  * saved — their content is derivable from domain storage, so "sleeping" a

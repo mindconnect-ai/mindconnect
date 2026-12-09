@@ -1,9 +1,9 @@
 package ai.mindconnect.mail.index;
 
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailQuery;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.MailQuery;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -11,7 +11,6 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -95,26 +94,8 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
      */
     public List<MailMessage> search(MailQuery query) {
         if (query == null || query.isEmpty()) return heads;
-        List<MailMessage> out = new ArrayList<>();
-        for (MailMessage head : heads) {
-            if (query.unreadOnly() && head.seen()) continue;
-            if (query.since() != null && (head.receivedAt() == null || head.receivedAt().isBefore(query.since()))) continue;
-            if (query.before() != null && (head.receivedAt() == null || !head.receivedAt().isBefore(query.before()))) continue;
-            if (!contains(head.from(), query.from())) continue;
-            if (!contains(head.subject(), query.subject())) continue;
-            if (query.search() != null && !contains(head.subject(), query.search())
-                    && !contains(head.from(), query.search()) && !contains(head.body(), query.search())) continue;
-            out.add(head);
-        }
-        return out;
+        return heads.stream().filter(query::matches).toList();
     }
-
-    private static boolean contains(String text, String word) {
-        if (word == null || word.isBlank()) return true;
-        return text != null && text.toLowerCase(Locale.ROOT).contains(word.strip().toLowerCase(Locale.ROOT));
-    }
-
-    // ── changing it ─────────────────────────────────────────────────────────
 
     /**
      * The provider's newest {@code fetched} laid over the window: a head the
@@ -138,7 +119,7 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
             if (inside) continue;   // the provider listed that stretch and this one was not in it
             kept.add(head);
         }
-        kept.sort(NEWEST_FIRST);
+        kept.sort(MailMessage.NEWEST_FIRST);
         return new FolderWindow(location, kept, total, at, filledTo);
     }
 
@@ -184,7 +165,7 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
         for (MailMessage head : heads) have.add(head.id());
         List<MailMessage> all = new ArrayList<>(heads);
         for (MailMessage m : older) if (have.add(m.id())) all.add(m);
-        all.sort(NEWEST_FIRST);
+        all.sort(MailMessage.NEWEST_FIRST);
         if (all.size() > cap) all = new ArrayList<>(all.subList(0, cap));
         return new FolderWindow(location, all, total, syncedAt, filledTo);
     }
@@ -202,7 +183,7 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
         if (has(head.id())) return replaced(head);
         List<MailMessage> all = new ArrayList<>(heads);
         all.add(head);
-        all.sort(NEWEST_FIRST);
+        all.sort(MailMessage.NEWEST_FIRST);
         return new FolderWindow(location, all, counted() ? total + 1 : total, syncedAt, filledTo);
     }
 
@@ -211,7 +192,4 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
         for (MailMessage h : heads) all.add(h.id().equals(head.id()) ? head : h);
         return new FolderWindow(location, all, total, syncedAt, filledTo);
     }
-
-    static final java.util.Comparator<MailMessage> NEWEST_FIRST = java.util.Comparator.comparing(
-            (MailMessage m) -> m.receivedAt(), java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()));
 }

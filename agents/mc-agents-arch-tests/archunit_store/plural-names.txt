@@ -1,0 +1,9 @@
+# Plural names for one thing that stay, since renaming them changes an API: record components (and the
+# canonical constructor parameter that mirrors one) are accessors and JSON field names. Read by
+# PluralNameTest; the list may only shrink — remove a line when its variable is gone or renamed.
+agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/in/TurnContext.java: parameter TurnEventListener events
+agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/in/TurnContext.java: record component TurnEventListener events
+agents/platform/mc-agent-command-app/src/main/java/ai/mindconnect/agent/command/SessionUsageSummary.java: record component Usage usageIncludingChildSessions
+agents/platform/spring/mc-agent-admin-ui-rest/src/main/java/ai/mindconnect/adminui/service/UserStream.java: record component Subscription tasks
+agents/platform/spring/mc-agent-admin-ui-rest/src/main/java/ai/mindconnect/adminui/service/UserStream.java: record component ai.mindconnect.agent.session.port.in.Subscription events
+agents/platform/spring/mc-agent-api-rest/src/main/java/ai/mindconnect/agentrest/controller/AgentApiController.java: record component SkillsSetting skills

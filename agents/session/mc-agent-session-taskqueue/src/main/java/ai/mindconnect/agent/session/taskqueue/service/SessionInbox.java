@@ -1,0 +1,97 @@
+package ai.mindconnect.agent.session.taskqueue.service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.taskqueue.TaskQueue;
+
+/**
+ * What waits in a session to be taken up: the steering messages its turns have not taken yet,
+ * kept by the session store, and the follow-ups — turns in the session's line that stand
+ * behind a turn that has not ended. A follow-up is withdrawn by cancelling its turn before it runs; it has written nothing
+ * into the session then, so nothing of it remains.
+ */
+final class SessionInbox {
+
+    private final SessionStore sessionStore;
+    private final TaskQueue queue;
+    private final TurnTaskMapper turnTaskMapper;
+
+    SessionInbox(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper) {
+        this.sessionStore = sessionStore;
+        this.queue = queue;
+        this.turnTaskMapper = turnTaskMapper;
+    }
+
+    /**
+     * Keeps the message for the turn; refused for a turn that has ended. The store refuses it
+     * too once the turn has closed its steering, which covers a turn that ends right now.
+     */
+    Steering steer(Turn turn, List<ContentPart> content) {
+        if (turn.status().isFinal()) {
+            return Steering.TURN_NOT_RUNNING;
+        }
+        WaitingMessage message = new WaitingMessage(UUID.randomUUID().toString(), WaitingMessage.Kind.STEERING,
+                turn.id(), content, Instant.now());
+        boolean kept = sessionStore.updateSteering(turn.sessionId(),
+                        steering -> steering.accepts(turn.id()) ? steering.with(message) : steering)
+                .waiting().stream().anyMatch(waiting -> waiting.id().equals(message.id()));
+        return kept ? Steering.ACCEPTED : Steering.TURN_NOT_RUNNING;
+    }
+
+    /** The steering messages, then the follow-ups, each oldest first. */
+    List<WaitingMessage> waitingMessages(SessionId sessionId) {
+        return Stream.concat(sessionStore.findSteering(sessionId).waiting().stream(),
+                followUps(sessionId).stream()).toList();
+    }
+
+    /** A steering message is taken out of the store in one step; a follow-up is cancelled while it is still queued. */
+    boolean withdraw(SessionId sessionId, String messageId) {
+        AtomicBoolean steering = new AtomicBoolean();
+        sessionStore.updateSteering(sessionId, kept -> {
+            boolean waits = kept.waiting().stream().anyMatch(message -> message.id().equals(messageId));
+            steering.set(waits);
+            return waits ? kept.without(message -> message.id().equals(messageId)) : kept;
+        });
+        return steering.get()
+                || followUps(sessionId).stream().anyMatch(message -> message.id().equals(messageId))
+                && queue.cancel(messageId);
+    }
+
+    int withdrawAll(SessionId sessionId) {
+        int withdrawn = 0;
+        for (WaitingMessage message : waitingMessages(sessionId)) {
+            if (withdraw(sessionId, message.id())) {
+                withdrawn++;
+            }
+        }
+        return withdrawn;
+    }
+
+    /**
+     * The unfinished turns at the end of the session's line that stand behind another, oldest
+     * first. Whether a turn has started is not read from its status: a turn that waits in line is
+     * woken now and then to look whether its way is free, and reads as running meanwhile. A turn
+     * withdrawn then is cancelled once that look is over; it waits no more from the moment it is withdrawn.
+     */
+    private List<WaitingMessage> followUps(SessionId sessionId) {
+        List<WaitingMessage> waiting = new ArrayList<>();
+        // The first is the turn under way, or the one whose way is free: no follow-up any more.
+        turnTaskMapper.unfinishedTurns(sessionId).stream().skip(1).forEach(turn -> queue.get(turn.id().value())
+                .filter(task -> !task.cancelRequested())
+                .ifPresent(task -> waiting.add(new WaitingMessage(task.id(), WaitingMessage.Kind.FOLLOW_UP,
+                        TurnId.of(task.id()), TurnTaskMapper.userMessage(task).content(), task.submittedAt()))));
+        return waiting;
+    }
+}

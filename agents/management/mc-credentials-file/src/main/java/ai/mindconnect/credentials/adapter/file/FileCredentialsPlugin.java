@@ -1,0 +1,44 @@
+package ai.mindconnect.credentials.adapter.file;
+
+import ai.mindconnect.plugin.SharedSetting;
+import java.nio.file.Path;
+import java.util.List;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.credentials.plugin.CredentialsPlugin;
+import ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory;
+import ai.mindconnect.credentials.port.out.ConnectionRepository;
+import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
+
+/** The credentials on files under the data directory; the {@link CredentialsPlugin} serves them. */
+public final class FileCredentialsPlugin implements Plugin {
+
+
+    @Override
+    public String name() {
+        return "credentials-file";
+    }
+
+    @Override
+    public List<Setting<?>> settings() {
+        return List.of(SharedSetting.DATA_DIRECTORY);
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        registry.provide(CredentialsRepositoryFactory.class, () -> {
+            Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+            ObjectMapper json = registry.get(ObjectMapper.class);
+            return new CredentialsRepositoryFactory() {
+                @Override public ConnectionRepository connections() { return new FileConnectionRepository(dataDir, json); }
+                @Override public OAuthProviderRepository oAuthProviders() {
+                    return new FileOAuthProviderRepository(dataDir, json);
+                }
+            };
+        });
+    }
+}

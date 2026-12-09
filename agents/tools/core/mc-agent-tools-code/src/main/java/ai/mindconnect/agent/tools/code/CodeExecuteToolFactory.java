@@ -1,12 +1,15 @@
 package ai.mindconnect.agent.tools.code;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,25 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Wires {@code code_execute} into the runtime. The tool is only offered when a
- * container binary (podman or docker, see {@link ContainerCli#detect}) answers
- * at bind time — no runtime installed simply means no tool, not a broken one.
- *
- * <p>Configuration (all optional, via ToolEnvironment strings):
- * <ul>
- *   <li>{@code codeExecRuntime} — {@code auto} (default) | {@code docker} |
- *       {@code podman} | path to a docker-CLI-compatible binary</li>
- *   <li>{@code codeExecLanguages} — image overrides / extra languages, see
- *       {@link CodeLanguages#parse}</li>
- *   <li>{@code codeExecNetwork} — default container network mode, {@code none}
- *       (default) or {@code bridge}; agents may override per tool via the
- *       {@code network} entry in {@link AgentTool#overrides()}</li>
- *   <li>{@code codeExecMemory} / {@code codeExecCpus} — per-container limits
- *       (default 512m / 1)</li>
- *   <li>{@code codeExecTimeoutSeconds} — per-execution wall clock (default 60)</li>
- *   <li>{@code codeExecIdleSeconds} — session container idle reaping (default 600)</li>
- *   <li>{@code dataBaseDir} — scratch dirs live under {@code <dataBaseDir>/code-exec}</li>
- * </ul>
+ * Offers {@code code_execute} only when a container binary answers at bind
+ * ({@link ContainerCli#detect}): no runtime installed means no tool, not a broken one.
  */
 public final class CodeExecuteToolFactory implements ToolFactory {
 
@@ -127,9 +113,9 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        if (workspaces.isPresent()) {
-            Optional<CommandRunner> runner = workspaces.get().commands(scope, agentTool);
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        if (workspaces.isPresent() && caller.isPresent()) {
+            Optional<CommandRunner> runner = workspaces.get().commands(caller.get(), binding);
             if (runner.isPresent()) {
                 return new RemoteCodeExecuteTool(runner.get(), timeout);
             }
@@ -137,13 +123,10 @@ public final class CodeExecuteToolFactory implements ToolFactory {
         if (service == null) {
             throw new IllegalStateException("code_execute has no container runtime and no workspace provider for this call");
         }
-        // Per-agent opt-in to network access via the agent-tool override
-        // {"network": "bridge"} — the runtime default stays authoritative
-        // for everything unlisted or invalid.
-        String network = agentTool == null ? defaultNetwork
-                : networkOrDefault(String.valueOf(agentTool.overrides().getOrDefault("network", "")), defaultNetwork);
-        return new CodeExecuteTool(service, languages, sessionKey(scope), network, mount(agentTool),
-                dirs(scope));
+        String network = binding == null ? defaultNetwork
+                : networkOrDefault(String.valueOf(binding.overrides().getOrDefault("network", "")), defaultNetwork);
+        return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(binding),
+                dirs(caller));
     }
 
     /**
@@ -152,8 +135,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * and the user's Files dialog look. None without a scope: the container
      * keeps a scratch directory of its own.
      */
-    private static SessionDirs dirs(ToolCallScope scope) {
-        return scope == null ? SessionDirs.none() : SessionDirs.of(scope.workingDir(), scope.additionalDirs());
+    private static SessionDirectories dirs(Optional<ToolCallScope> caller) {
+        return caller.map(ToolCallScope::directories).orElse(SessionDirectories.NONE);
     }
 
     /**
@@ -162,8 +145,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * tool binding. Never a tool argument: a path the model chose is a path
      * that eventually reads {@code /}.
      */
-    private HostMount mount(AgentTool agentTool) {
-        Object raw = agentTool == null ? null : agentTool.overrides().get("mountDir");
+    private HostMount mount(ToolBinding binding) {
+        Object raw = binding == null ? null : binding.overrides().get("mountDir");
         String dir = raw == null || String.valueOf(raw).isBlank()
                 ? defaultMountDir : String.valueOf(raw);
         if (dir == null || dir.isBlank()) {
@@ -174,8 +157,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
             log.warn("code_execute mountDir '{}' is not a directory — mounting nothing", path);
             return null;
         }
-        boolean writable = agentTool != null
-                && Boolean.parseBoolean(String.valueOf(agentTool.overrides().getOrDefault("mountWritable", "false")));
+        boolean writable = binding != null
+                && Boolean.parseBoolean(String.valueOf(binding.overrides().getOrDefault("mountWritable", "false")));
         return new HostMount(path, !writable);
     }
 
@@ -208,8 +191,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * calls within one conversation share warm state; a shared fallback
      * otherwise. Sanitised because it becomes a directory name.
      */
-    private static String sessionKey(ToolCallScope scope) {
-        String raw = scope != null && scope.sessionId() != null ? scope.sessionId().value() : "shared";
+    private static String sessionKey(Optional<ToolCallScope> caller) {
+        String raw = caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse("shared");
         return raw.replaceAll("[^A-Za-z0-9_-]", "-");
     }
 }

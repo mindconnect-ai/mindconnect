@@ -17,9 +17,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedList;
 import java.util.List;
 
-/**
- * Responsible for parsing a single URL
- */
 @RequiredArgsConstructor
 @Slf4j
 @Data
@@ -119,13 +116,7 @@ public class JsoupSingleWebPageScraper implements ISingleWebPageScraper {
     }
 
     private String getPageContent(Document page, String selector) {
-        String html = page.select(selector).html();
-        try {
-            return html;
-        } catch (RuntimeException re) {
-            log.error("could not resolve selector:" + selector, re);
-            return html;
-        }
+        return page.select(selector).html();
     }
 
     public boolean isAnchorLink(String url) {

@@ -1,0 +1,499 @@
+@startuml
+package "port.in" {
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionRuntime.java#SessionRuntime
+  interface SessionRuntime {
+    +sessionService(): SessionService
+    +turnService(): TurnService
+    +close(): void
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionService.java#SessionService
+  interface SessionService {
+    +open(spec: SessionSpec): Session
+    +findSession(sessionId: SessionId): Optional<Session>
+    +getMessages(sessionId: SessionId): List<TurnMessage>
+    +getSessions(user: UserId): List<Session>
+    +changeAgent(sessionId: SessionId, agent: AgentDefinition): Session
+    +listen(sessionId: SessionId, listener: SessionListener): Subscription
+    +getUsage(sessionId: SessionId): SessionUsage
+    +getUsageIncludingChildSessions(sessionId: SessionId): SessionUsage
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnService.java#TurnService
+  interface TurnService {
+    +ask(sessionId: SessionId, message: String): String
+    +run(request: TurnRequest): Turn
+    +submit(request: TurnRequest, listener: TurnListener): TurnId
+    +listen(turnId: TurnId, listener: TurnListener): Subscription
+    +steer(turnId: TurnId, content: List<ContentPart>): Steering
+    +getWaitingMessages(sessionId: SessionId): List<WaitingMessage>
+    +withdrawMessage(sessionId: SessionId, messageId: String): boolean
+    +withdrawAllMessages(sessionId: SessionId): int
+    +findTurn(turnId: TurnId): Optional<Turn>
+    +findUnfinishedTurn(sessionId: SessionId): Optional<Turn>
+    +getMessages(sessionId: SessionId, turnId: TurnId): List<TurnMessage>
+    +resume(turnId: TurnId, answers: InterruptionAnswer...): Turn
+    +submitResume(turnId: TurnId, answers: List<InterruptionAnswer>): AnswerDelivery
+    +getOpenInterruptions(sessionId: SessionId): List<Interruption>
+    +submitResume(sessionId: SessionId, answers: List<InterruptionAnswer>): AnswerDelivery
+    +awaitStandstill(turnId: TurnId): Turn
+    +awaitStandstill(turnId: TurnId, timeout: Duration): Turn
+    +getSessionStatus(sessionId: SessionId): SessionStatus
+    +awaitIdle(sessionId: SessionId): SessionStatus
+    +awaitIdle(sessionId: SessionId, timeout: Duration): SessionStatus
+    +cancel(turnId: TurnId): void
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnListener.java#TurnListener
+  interface TurnListener {
+    +listening(turnId: TurnId, place: Subscription): void
+    +event(event: TurnEvent): void
+    +delta(delta: TurnDelta): void
+    +waiting(turn: Turn): void
+    +ended(turn: Turn): void
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionLifecycleListener.java#SessionLifecycleListener
+  interface SessionLifecycleListener {
+    +session(event: SessionLifecycleEvent): void
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionListener.java#SessionListener
+  interface SessionListener
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/Subscription.java#Subscription
+  interface Subscription {
+    +close(): void
+  }
+}
+package "domain" {
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/Session.java#Session
+  class Session {
+    -id: SessionId
+    -userId: UserId
+    -parentId: Optional<SessionId>
+    -agent: AgentDefinition
+    -metadata: Map<String, Object>
+    -createdAt: Instant
+    {static} +PARENT_TOOL_CALL_ID: String
+    {static} +SUB_AGENT_SESSION_NAME: String
+    {static} +SUB_AGENT_SESSION_NAMES: String
+    {static} +WORKING_DIRECTORY: String
+    {static} +ADDITIONAL_DIRECTORIES: String
+    +subAgentSessionName(): Optional<String>
+    +directories(): SessionDirectories
+    +withoutMetadata(key: String): Session
+    +withAgent(agent: AgentDefinition): Session
+    +withMetadata(key: String, value: Object): Session
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionSpec.java#SessionSpec
+  class SessionSpec {
+    -userId: UserId
+    -parentId: Optional<SessionId>
+    -agent: AgentDefinition
+    -metadata: Map<String, Object>
+    -source: Optional<SessionId>
+    {static} +LOCAL_USER: UserId
+    {static} +of(userId: UserId, agent: AgentDefinition): SessionSpec
+    {static} +of(agent: AgentDefinition): SessionSpec
+    {static} +forkOf(source: Session): SessionSpec
+    +childOf(parent: SessionId): SessionSpec
+    +directories(): SessionDirectories
+    +inDirectory(directory: Path): SessionSpec
+    +withDirectories(directories: SessionDirectories): SessionSpec
+    +withMetadata(key: String, value: Object): SessionSpec
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionStatus.java#SessionStatus
+  enum SessionStatus {
+    IDLE
+    BUSY
+    NEEDS_APPROVAL
+    NEEDS_INPUT
+    +needsAnswer(): boolean
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionUsage.java#SessionUsage
+  class SessionUsage {
+    -total: Usage
+    -byModel: List<ModelUsage>
+    {static} +NONE: SessionUsage
+    {static} +of(messages: List<StoredMessage>): SessionUsage
+    +plus(other: SessionUsage): SessionUsage
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionUsage.java#ModelUsage
+  class ModelUsage {
+    -llmConfigName: String
+    -modelName: String
+    -day: LocalDate
+    -usage: Usage
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionLifecycleEvent.java#SessionLifecycleEvent
+  interface SessionLifecycleEvent {
+    +sessionId(): SessionId
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionLifecycleEvent.java#Opened
+  class Opened {
+    -session: Session
+    +sessionId(): SessionId
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionLifecycleEvent.java#Renamed
+  class Renamed {
+    -sessionId: SessionId
+    -title: String
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionLifecycleEvent.java#StatusChanged
+  class StatusChanged {
+    -sessionId: SessionId
+    -status: SessionStatus
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionLifecycleEvent.java#Deleted
+  class Deleted {
+    -sessionId: SessionId
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnRequest.java#TurnRequest
+  class TurnRequest {
+    -sessionId: SessionId
+    -input: List<ContentPart>
+    -metadata: Map<String, Object>
+    {static} +text(sessionId: SessionId, text: String): TurnRequest
+    +answerAs(answerType: Class<?>): TurnRequest
+    +text(): String
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/Turn.java#Turn
+  class Turn {
+    -id: TurnId
+    -parentId: Optional<TurnId>
+    -sessionId: SessionId
+    -agent: AgentDefinition
+    -status: TurnStatus
+    -interruptions: List<Interruption>
+    -outcome: Optional<TurnOutcome>
+    -failure: Optional<TurnFailure>
+    +waitsForAnswer(): boolean
+    +text(): String
+    +answered(): Turn
+    +answer(type: Class<T>): T
+    +standsStill(): boolean
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnStatus.java#TurnStatus
+  enum TurnStatus {
+    QUEUED
+    RUNNING
+    WAITING
+    INTERRUPTED
+    COMPLETED
+    INCOMPLETE
+    CANCELLED
+    FAILED
+    +isFinal(): boolean
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnEvent.java#TurnEvent
+  class TurnEvent {
+    -kind: String
+    -sessionId: SessionId
+    -turnId: Optional<TurnId>
+    -parentTurnId: Optional<TurnId>
+    -details: Map<String, Object>
+    {static} +of(sessionId: SessionId, turnId: Optional<TurnId>, parentTurnId: Optional<TurnId>, event: StreamEvent): TurnEvent
+    +is(type: EventType<?>): boolean
+    +as(type: EventType<T>): Optional<T>
+    +event(): StreamEvent
+    +endsTurn(): boolean
+    +withStoppedTurns(turns: List<Turn>): TurnEvent
+    +stopOf(turnId: TurnId): Optional<Turn>
+    +stoppedTurns(): List<Turn>
+    +ofSubAgent(): boolean
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnDelta.java#TurnDelta
+  class TurnDelta {
+    -kind: Kind
+    -sessionId: SessionId
+    -turnId: TurnId
+    -parentTurnId: Optional<TurnId>
+    -text: String
+    +ofSubAgent(): boolean
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnDelta.java#Kind
+  enum "TurnDelta.Kind" as TurnDeltaKind {
+    TEXT
+    THINKING
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/AnswerDelivery.java#AnswerDelivery
+  class AnswerDelivery {
+    -turns: List<TurnId>
+    -notDelivered: List<NotDelivered>
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/AnswerDelivery.java#NotDelivered
+  class "AnswerDelivery.NotDelivered" as NotDelivered {
+    -answer: InterruptionAnswer
+    -reason: Reason
+  }
+  enum "AnswerDelivery.NotDelivered.Reason" as NotDeliveredReason {
+    NOT_WAITING
+    WRONG_KIND
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/Steering.java#Steering
+  enum Steering {
+    ACCEPTED
+    TURN_NOT_RUNNING
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/WaitingMessage.java#WaitingMessage
+  class WaitingMessage {
+    -id: String
+    -kind: Kind
+    -turnId: TurnId
+    -content: List<ContentPart>
+    -createdAt: Instant
+    +text(): String
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/WaitingMessage.java#Kind
+  enum "WaitingMessage.Kind" as WaitingMessageKind {
+    STEERING
+    FOLLOW_UP
+  }
+}
+package "hook points" {
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionHook.java#SessionHook
+  class SessionHook {
+    {static} +TURN_INPUT: HookPoint<TurnInput, TurnAdmission>
+    {static} +TURN_AGENT: HookPoint<Session, AgentDefinition>
+    {static} +INSTRUCTIONS: HookPoint<AgentContext, String>
+    {static} +TOOL_OFFER: HookPoint<AgentContext, List<ToolDefinition>>
+    {static} +MODEL_CALL: HookPoint<ModelCall, LlmAnswer>
+    {static} +TOOL_CALL: HookPoint<ToolInvocation, ToolOutput>
+    {static} +ANSWER: HookPoint<AgentContext, TurnMessage>
+    {static} +TURN_END: HookPoint<AgentContext, Turn>
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/AgentContext.java#AgentContext
+  class AgentContext {
+    -session: Session
+    -agent: AgentDefinition
+    -turnId: TurnId
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnInput.java#TurnInput
+  class TurnInput {
+    -session: Session
+    -request: TurnRequest
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAdmission.java#TurnAdmission
+  interface TurnAdmission {
+    {static} +admit(request: TurnRequest): TurnAdmission
+    {static} +refuse(reason: String): TurnAdmission
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAdmission.java#Admitted
+  class Admitted {
+    -request: TurnRequest
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAdmission.java#Refused
+  class Refused {
+    -reason: String
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/ToolInvocation.java#ToolInvocation
+  class ToolInvocation {
+    -context: AgentContext
+    -call: ToolCall
+    -answer: Optional<InterruptionAnswer>
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/ModelCall.java#ModelCall
+  class ModelCall {
+    -context: AgentContext
+    -prompt: LlmPrompt
+    -purpose: String
+    -listener: Consumer<TurnStreamEvent>
+    {static} +TURN: String
+    +with(changed: LlmPrompt): ModelCall
+    +with(changed: Consumer<TurnStreamEvent>): ModelCall
+  }
+}
+package "loop" {
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/Interruption.java#Interruption
+  class Interruption {
+    -turnId: TurnId
+    -sessionId: SessionId
+    -kind: String
+    -call: ToolCall
+    -details: Map<String, Object>
+    -messageId: String
+    {static} +TOOL_APPROVAL: String
+    {static} +USER_INPUT: String
+    {static} +QUESTION: String
+    {static} +ARGUMENTS: String
+    {static} +FOR_SESSION: String
+    +id(): String
+    +toolApproval(): Optional<ToolCall>
+    +runsWith(): Map<String, Object>
+    +approvableForSession(): boolean
+    +question(): Optional<String>
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/InterruptionAnswer.java#InterruptionAnswer
+  class InterruptionAnswer {
+    -interruptionId: String
+    -answer: Map<String, Object>
+    {static} +approve(interruptionId: String): InterruptionAnswer
+    {static} +approveForSession(interruptionId: String): InterruptionAnswer
+    {static} +reject(interruptionId: String, note: String): InterruptionAnswer
+    {static} +approval(interruptionId: String, approved: boolean, remember: boolean): InterruptionAnswer
+    {static} +text(interruptionId: String, text: String): InterruptionAnswer
+    +decidesApproval(): boolean
+    +approved(): boolean
+    +remember(): boolean
+    +refusal(): String
+    +writeOnto(question: TurnMessage, timedOut: boolean, update: BiFunction<String, UnaryOperator<Map<String, Object>>, TurnMessage>): Optional<TurnMessage>
+    +text(): Optional<String>
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/TurnOutcome.java#TurnOutcome
+  class TurnOutcome {
+    -status: Status
+    -incompleteReason: Optional<IncompleteReason>
+    -usage: Usage
+    -rounds: int
+    -waitingFor: Set<String>
+    -interruptions: List<Interruption>
+    -answer: Optional<TurnMessage>
+    {static} +completed(usage: Usage, rounds: int, answer: TurnMessage): TurnOutcome
+    {static} +incomplete(reason: IncompleteReason, usage: Usage, rounds: int): TurnOutcome
+    {static} +cancelled(usage: Usage, rounds: int): TurnOutcome
+    {static} +waiting(callIds: Set<String>, interruptions: List<Interruption>, usage: Usage, rounds: int): TurnOutcome
+    +roundCap(): Optional<Integer>
+    +text(): String
+    +waits(): boolean
+    +waitsForAnswer(): boolean
+    +toString(): String
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/TurnOutcome.java#Status
+  enum "TurnOutcome.Status" as TurnOutcomeStatus {
+    COMPLETED
+    INCOMPLETE
+    CANCELLED
+    WAITING
+    INTERRUPTED
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/TurnOutcome.java#IncompleteReason
+  enum IncompleteReason {
+    MAX_ROUNDS
+    MAX_OUTPUT_TOKENS
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/TurnFailure.java#TurnFailure
+  class TurnFailure {
+    -kind: Kind
+    -message: String
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/TurnFailure.java#Kind
+  enum "TurnFailure.Kind" as TurnFailureKind {
+    RATE_LIMITED
+    MODEL_UNAVAILABLE
+    MODEL_NOT_CONFIGURED
+    ANSWER_NOT_GIVEN
+    OTHER
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolOutput.java#ToolOutput
+  interface ToolOutput {
+    {static} +ok(text: String): ToolOutput
+    {static} +failed(error: String): ToolOutput
+    {static} +interrupt(kind: String, details: Map<String, Object>): ToolOutput
+    {static} +delegate(agentTasks: AgentTask...): ToolOutput
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolOutput.java#Completed
+  class Completed {
+    -text: String
+    -failed: boolean
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolOutput.java#Interrupted
+  class Interrupted {
+    -kind: String
+    -details: Map<String, Object>
+  }
+  ' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolOutput.java#Delegated
+  class Delegated {
+    -agentTasks: List<AgentTask>
+    {static} +together(agentNames: List<String>, answers: List<String>): String
+  }
+}
+
+TurnListener <|-- SessionListener
+SessionLifecycleListener <|-- SessionListener
+SessionLifecycleEvent <|.. Opened
+SessionLifecycleEvent <|.. Renamed
+SessionLifecycleEvent <|.. StatusChanged
+SessionLifecycleEvent <|.. Deleted
+TurnAdmission <|.. Admitted
+TurnAdmission <|.. Refused
+ToolOutput <|.. Completed
+ToolOutput <|.. Interrupted
+ToolOutput <|.. Delegated
+SessionUsage --> "*" ModelUsage : byModel
+Opened --> Session : session
+StatusChanged --> SessionStatus : status
+Turn --> TurnStatus : status
+Turn --> "*" Interruption : interruptions
+Turn --> TurnOutcome : outcome
+Turn --> TurnFailure : failure
+TurnDelta --> TurnDeltaKind : kind
+AnswerDelivery --> "*" NotDelivered : notDelivered
+NotDelivered --> InterruptionAnswer : answer
+NotDelivered --> NotDeliveredReason : reason
+WaitingMessage --> WaitingMessageKind : kind
+SessionHook --> TurnInput : TURN_INPUT
+SessionHook --> TurnAdmission : TURN_INPUT
+SessionHook --> Session : TURN_AGENT
+SessionHook --> AgentContext : INSTRUCTIONS
+SessionHook --> AgentContext : TOOL_OFFER
+SessionHook --> ModelCall : MODEL_CALL
+SessionHook --> ToolInvocation : TOOL_CALL
+SessionHook --> ToolOutput : TOOL_CALL
+SessionHook --> AgentContext : ANSWER
+SessionHook --> AgentContext : TURN_END
+SessionHook --> Turn : TURN_END
+AgentContext --> Session : session
+TurnInput --> Session : session
+TurnInput --> TurnRequest : request
+Admitted --> TurnRequest : request
+ToolInvocation --> AgentContext : context
+ToolInvocation --> InterruptionAnswer : answer
+ModelCall --> AgentContext : context
+TurnOutcome --> TurnOutcomeStatus : status
+TurnOutcome --> IncompleteReason : incompleteReason
+TurnOutcome --> "*" Interruption : interruptions
+TurnFailure --> TurnFailureKind : kind
+SessionRuntime ..> SessionService
+SessionRuntime ..> TurnService
+SessionService ..> Session
+SessionService ..> SessionSpec
+SessionService ..> Subscription
+SessionService ..> SessionListener
+SessionService ..> SessionUsage
+TurnService ..> Turn
+TurnService ..> TurnRequest
+TurnService ..> TurnListener
+TurnService ..> Subscription
+TurnService ..> Steering
+TurnService ..> WaitingMessage
+TurnService ..> InterruptionAnswer
+TurnService ..> AnswerDelivery
+TurnService ..> Interruption
+TurnService ..> SessionStatus
+TurnListener ..> Subscription
+TurnListener ..> TurnEvent
+TurnListener ..> TurnDelta
+TurnListener ..> Turn
+SessionLifecycleListener ..> SessionLifecycleEvent
+TurnAdmission ..> TurnRequest
+' @layout:begin "Method dependencies"
+' only-rel SessionRuntime ..> SessionService
+' only-rel SessionRuntime ..> TurnService
+' only-rel SessionService ..> Session
+' only-rel SessionService ..> SessionSpec
+' only-rel SessionService ..> Subscription
+' only-rel SessionService ..> SessionListener
+' only-rel SessionService ..> SessionUsage
+' only-rel TurnService ..> Turn
+' only-rel TurnService ..> TurnRequest
+' only-rel TurnService ..> TurnListener
+' only-rel TurnService ..> Subscription
+' only-rel TurnService ..> Steering
+' only-rel TurnService ..> WaitingMessage
+' only-rel TurnService ..> InterruptionAnswer
+' only-rel TurnService ..> AnswerDelivery
+' only-rel TurnService ..> Interruption
+' only-rel TurnService ..> SessionStatus
+' only-rel TurnListener ..> Subscription
+' only-rel TurnListener ..> TurnEvent
+' only-rel TurnListener ..> TurnDelta
+' only-rel TurnListener ..> Turn
+' only-rel SessionLifecycleListener ..> SessionLifecycleEvent
+' only-rel TurnAdmission ..> TurnRequest
+' @layout:end
+@enduml

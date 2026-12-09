@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tools.document.DocumentModel;
-import ai.mindconnect.agent.tools.document.DocumentReader;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,14 +16,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Returns the structural outline of a long document so the model can decide
- * which sections to read with {@code read_document} or search with
- * {@code grep_document}, without first loading the whole file into the context
- * window.
- * <p>
- * Supports PDF (bookmarks via PDFBox) and Word .docx (heading styles via POI).
- * Plain text files have no outline; for those the tool reports total pages but
- * an empty outline.
+ * The outline of a long document, so the model can pick what to read without
+ * loading the whole file into its context.
  */
 public class DocumentOutlineTool implements Tool {
 
@@ -33,12 +29,12 @@ public class DocumentOutlineTool implements Tool {
     private final DocumentReader reader;
 
     public DocumentOutlineTool(Path baseDir, DocumentReader reader) {
-        this(FileRoots.of(baseDir), reader);
+        this(FileRoots.basedOn(baseDir), reader);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public DocumentOutlineTool(FileRoots roots, DocumentReader reader) {
-        this(WorkspaceFiles.local(roots), reader);
+        this(new LocalWorkspaceFiles(roots), reader);
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */
@@ -49,23 +45,16 @@ public class DocumentOutlineTool implements Tool {
         this.reader = reader;
     }
 
-    @Override public String name() { return "document_outline"; }
-
     @Override
-    public String description() {
-        return "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("document_outline", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Returns the structural outline of a long document (PDF or Word .docx) — total " +
                "page count, approximate token count, and a tree of headings/bookmarks with their " +
                "page ranges. Use this FIRST when asked about a long document so you can decide " +
                "which section to read or search.\n" +
                "Path is relative to the base directory.\n" +
                "After this, use `read_document` to fetch a specific page range, or " +
-               "`grep_document` to search the full text for a regex.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "`grep_document` to search the full text for a regex.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -74,10 +63,14 @@ public class DocumentOutlineTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object rawPath = arguments.get("path");
         if (rawPath == null || rawPath.toString().isBlank()) {
@@ -88,7 +81,7 @@ public class DocumentOutlineTool implements Tool {
         if (target == null) {
             return roots.outsideError(relative);
         }
-        String fileError = DocBaseDirs.fileError(files, target, relative);
+        String fileError = DocumentFiles.fileError(files, target, relative);
         if (fileError != null) {
             return fileError;
         }

@@ -22,7 +22,7 @@ parts:
    the scope in `../known-gaps.md`; `/rule` adds or sharpens a criterion, as an
    ArchUnit rule when a tool can decide it; `/adr` records a decision.
 
-Next: the first `/tidy` run on a small `-core` module, then decide from its
+Next: the first `/tidy` run on a small `-api` module, then decide from its
 diff what is missing. The fuller harness (hooks, reviewer subagents, a spec
 loop, Jacoco, a numbered quality catalog) is parked on the branch
 `chore/harness-skeleton`; its `doc/agent/README.md` says when each piece
@@ -31,7 +31,7 @@ comes back.
 | File | Content | Read by |
 | --- | --- | --- |
 | `conventions.md` | how code is written here, with good and bad examples; what the build checks | every session that writes code, `/tidy` |
-| `architecture.md` | the architecture as it is: areas, layout, the core/adapter seam, the patterns with a name | every plan that crosses a module, `/tidy` |
+| `architecture.md` | the architecture as it is: areas, layout, the API/adapter seam, the patterns with a name | every plan that crosses a module, `/tidy` |
 
 There is deliberately no code formatter in the build; see
 `../decisions/0006-no-formatter-editorconfig.md`.

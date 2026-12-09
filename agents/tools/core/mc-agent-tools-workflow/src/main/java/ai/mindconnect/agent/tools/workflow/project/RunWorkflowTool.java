@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import java.nio.file.Path;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.CallerLimits;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.schema.Schema;
@@ -14,6 +18,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -39,19 +44,13 @@ final class RunWorkflowTool implements Tool {
 
     RunWorkflowTool(ToolCallScope scope, CallerLimits limits, JsonMapperFactory json) {
         this.scope = scope;
-        this.workingDir = scope == null ? null : scope.workingDir();
+        this.workingDir = scope == null ? null : scope.directories().workingDirectory().map(Path::toString).orElse(null);
         this.limits = limits;
         this.json = json;
         this.listed = ProjectWorkflows.list(workingDir, json);
     }
 
-    @Override
-    public String name() {
-        return ProjectWorkflowFiles.TOOL;
-    }
-
-    @Override
-    public String description() {
+    private String description() {
         StringBuilder sb = new StringBuilder("Runs a workflow this project defines in ")
                 .append(ProjectWorkflowFiles.DIR)
                 .append(" and returns its result. Pass the workflow's name and its inputs as 'input'. ");
@@ -77,7 +76,7 @@ final class RunWorkflowTool implements Tool {
         StringBuilder sb = new StringBuilder();
         params.getProperties().forEach((name, prop) -> {
             if (!sb.isEmpty()) sb.append(", ");
-            sb.append(name).append(" (").append(prop.getType().name().toLowerCase());
+            sb.append(name).append(" (").append(prop.getType().name().toLowerCase(Locale.ROOT));
             if (params.getRequired() != null && params.getRequired().contains(name)) sb.append(", required");
             if (prop.getDefaultValue() != null) sb.append(", default ").append(prop.getDefaultValue());
             sb.append(')');
@@ -86,8 +85,7 @@ final class RunWorkflowTool implements Tool {
         return sb.toString();
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> workflow = new LinkedHashMap<>();
         workflow.put("type", "string");
         List<String> names = listed.stream().filter(ProjectWorkflows.ProjectWorkflow::ok)
@@ -104,7 +102,22 @@ final class RunWorkflowTool implements Tool {
         return schema;
     }
 
+    /** A workflow's steps may do anything, so its run is treated as one that changes things. */
     @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
+    @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition(ProjectWorkflowFiles.TOOL, description(), parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String name = arguments == null ? null : (String) arguments.get("workflow");
         if (name == null || name.isBlank()) {

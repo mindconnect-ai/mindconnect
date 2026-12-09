@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -46,7 +44,7 @@ public record EmbeddingQuery(
         String embeddingModel,
         Set<EntityRef> refs,
         Set<EntityType> types,
-        Set<UserId> owners,
+        Set<OwnerId> owners,
         boolean shared,
         boolean everyOwner,
         String source,
@@ -86,12 +84,12 @@ public record EmbeddingQuery(
     }
 
     /** Only what {@code user} owns. */
-    public EmbeddingQuery owner(UserId user) {
+    public EmbeddingQuery owner(OwnerId user) {
         return new EmbeddingQuery(embeddingModel, refs, types, Set.of(user), false, false, source, container, filters);
     }
 
     /** What {@code user} owns plus what belongs to nobody in particular. */
-    public EmbeddingQuery ownerOrShared(UserId user) {
+    public EmbeddingQuery ownerOrShared(OwnerId user) {
         return new EmbeddingQuery(embeddingModel, refs, types, Set.of(user), true, false, source, container, filters);
     }
 
@@ -167,7 +165,7 @@ public record EmbeddingQuery(
      * non-metadata part of the query. Metadata is compared by the index, which
      * knows the declared fields.
      */
-    public boolean matchesEntity(EntityRef ref, UserId owner) {
+    public boolean matchesEntity(EntityRef ref, OwnerId owner) {
         return (refs == null || refs.contains(ref))
                 && (types.isEmpty() || types.contains(ref.type()))
                 && ownerMatches(owner)
@@ -175,7 +173,7 @@ public record EmbeddingQuery(
                 && (container == null || container.equals(ref.container()));
     }
 
-    private boolean ownerMatches(UserId owner) {
+    private boolean ownerMatches(OwnerId owner) {
         if (owners.isEmpty()) {
             return !shared || owner == null;
         }

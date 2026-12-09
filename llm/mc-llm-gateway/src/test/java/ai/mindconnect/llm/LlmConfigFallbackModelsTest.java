@@ -1,6 +1,7 @@
 package ai.mindconnect.llm;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void aConfigWithoutFallbacksHasAnEmptyListRatherThanNull() {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key");
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key");
 
         assertThat(config.fallbackModels()).isEmpty();
         assertThat(config.hasFallbackModels()).isFalse();
@@ -24,7 +26,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void blankAndDuplicateNamesAreDroppedAndOrderIsKept() {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key")
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key")
                 .withFallbackModels(Arrays.asList(" gpt ", "", null, "gemini", "gpt"));
 
         assertThat(config.fallbackModels()).containsExactly("gpt", "gemini");
@@ -33,7 +36,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void fallbackModelsSurviveAJsonRoundTrip() throws Exception {
-        LlmConfig config = LlmConfig.claude("claude", "claude-sonnet-4-6", "key")
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key")
                 .withFallbackModels(List.of("gpt-default", "gemini-default"));
 
         String serialised = json.writeValueAsString(config);

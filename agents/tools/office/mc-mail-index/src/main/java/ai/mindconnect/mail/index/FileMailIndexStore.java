@@ -1,9 +1,9 @@
 package ai.mindconnect.mail.index;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mail.Location;
-import com.fasterxml.jackson.databind.DeserializationFeature;
+import ai.mindconnect.mail.domain.Location;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -15,7 +15,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -29,11 +28,8 @@ import java.util.stream.Stream;
  * namespace, like every file adapter; the router above picks the one for
  * the request.
  *
- * <p>Every write has a temporary file of its own, and a change of a window
- * ({@link #update}) holds that window's lock from the read to the move: two
- * writers sharing one {@code .tmp} wrote into each other's file, and two
- * changes that each read the window before the other saved lost one of
- * them.
+ * <p>Every write has a temporary file of its own, and {@link #update} holds the
+ * window's lock from read to move, so two concurrent changes cannot lose one.
  */
 public final class FileMailIndexStore implements MailIndexStore {
 
@@ -58,8 +54,7 @@ public final class FileMailIndexStore implements MailIndexStore {
         this.namespace = Objects.requireNonNull(namespace, "namespace");
         this.json = json.create()
                 .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
 
     @Override
@@ -115,16 +110,10 @@ public final class FileMailIndexStore implements MailIndexStore {
         }
     }
 
-    /** Into a temporary file of this write's own, then over the real one in one move. */
     private void write(Path file, FolderWindow window) {
-        Path temporary = null;
         try {
-            Files.createDirectories(file.getParent());
-            temporary = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
-            json.writeValue(temporary.toFile(), window);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.write(file, out -> json.writeValue(out, window));
         } catch (IOException e) {
-            deleteQuietly(temporary);
             throw new UncheckedIOException("Could not save the mail index for " + window.location(), e);
         }
     }
@@ -132,15 +121,6 @@ public final class FileMailIndexStore implements MailIndexStore {
     private java.util.concurrent.locks.ReentrantLock lockOf(Path file) {
         return locks.computeIfAbsent(file.toAbsolutePath().normalize(),
                 k -> new java.util.concurrent.locks.ReentrantLock());
-    }
-
-    private static void deleteQuietly(Path file) {
-        if (file == null) return;
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException ignored) {
-            // Only a leftover; the next write does not need it gone.
-        }
     }
 
     @Override

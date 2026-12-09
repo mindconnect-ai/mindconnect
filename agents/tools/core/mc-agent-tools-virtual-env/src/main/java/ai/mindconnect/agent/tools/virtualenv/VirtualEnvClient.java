@@ -3,7 +3,6 @@ package ai.mindconnect.agent.tools.virtualenv;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -56,15 +55,12 @@ public class VirtualEnvClient {
         this.tokens = tokens;
         this.requestTimeout = requestTimeout;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        this.json = json.create()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.json = json.create();
     }
 
     URI baseUrl() {
         return baseUrl;
     }
-
-    // ---- workspace files ------------------------------------------------------------------------
 
     public Optional<Entry> stat(WorkspaceKey key, String path) throws IOException {
         try {
@@ -101,8 +97,6 @@ public class VirtualEnvClient {
         send(key, "DELETE", workspace(key, "files", path), null, null);
     }
 
-    // ---- environments ---------------------------------------------------------------------------
-
     public Environment acquire(WorkspaceKey key) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("template", key.template());
@@ -127,8 +121,6 @@ public class VirtualEnvClient {
                 json.writeValueAsBytes(body), "application/json", Duration.ofSeconds(timeoutSeconds + 60)),
                 ExecResult.class);
     }
-
-    // ---- plumbing -------------------------------------------------------------------------------
 
     private static String workspace(WorkspaceKey key, String operation, String path) {
         return "/v1/workspaces/" + encode(key.template()) + "/" + encode(key.sessionKey()) + "/" + operation

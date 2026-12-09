@@ -17,6 +17,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 /**
  * The fan-out pattern end to end: a parent opens children, parks without a
@@ -33,7 +35,12 @@ class ParentChildNotificationTest {
 
     @BeforeEach
     void setUp() {
-        queue = new LocalTaskQueue(new InMemoryTaskStore());
+        queue = new LocalTaskQueue(newStore());
+    }
+
+    /** A new, empty store; the stores of other modules extend this class and answer with their own. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
     }
 
     @AfterEach
@@ -75,7 +82,7 @@ class ParentChildNotificationTest {
             state.put("collected", collected);
             ctx.updateState(state);
 
-            java.util.Set<String> open = ctx.task().waitingFor();
+            Set<String> open = ctx.task().waitingFor();
             return open.isEmpty()
                     ? TaskOutcome.done("collected " + collected.size() + ": "
                             + String.join(",", sorted(collected)))
@@ -189,8 +196,8 @@ class ParentChildNotificationTest {
             return TaskOutcome.done("child-done");
         });
 
-        List<Boolean> rounds = new java.util.concurrent.CopyOnWriteArrayList<>();
-        List<Integer> delivered = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Boolean> rounds = new CopyOnWriteArrayList<>();
+        List<Integer> delivered = new CopyOnWriteArrayList<>();
         queue.register("parent", ctx -> {
             rounds.add(ctx.isResumed());
             if (!ctx.isResumed()) {
@@ -205,7 +212,7 @@ class ParentChildNotificationTest {
             return TaskOutcome.done("saw " + ctx.notifications().size());
         });
 
-        List<String> parked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> parked = new CopyOnWriteArrayList<>();
         queue.addListener(new TaskListener() {
             @Override public void onSuspended(TaskRecord task) {
                 if (task.type().equals("parent")) parked.add(task.id());
@@ -232,7 +239,7 @@ class ParentChildNotificationTest {
         return copy;
     }
 
-    private void waitFor(java.util.function.BooleanSupplier condition) {
+    private void waitFor(BooleanSupplier condition) {
         long deadline = System.currentTimeMillis() + 5_000;
         while (System.currentTimeMillis() < deadline) {
             if (condition.getAsBoolean()) return;

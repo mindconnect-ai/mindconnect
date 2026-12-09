@@ -1,0 +1,1 @@
+- **seeds:** `default-chat` comes with the office tools: reading mail, attachments, calendar and drive files is on, the rest (sending, writing, deleting, contacts, todos) is found by tool search. An existing `default-chat` gets them through Install → Migrations.

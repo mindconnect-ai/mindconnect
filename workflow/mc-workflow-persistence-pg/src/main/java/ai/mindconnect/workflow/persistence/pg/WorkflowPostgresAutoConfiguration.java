@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 
 import javax.sql.DataSource;
@@ -30,7 +30,7 @@ import java.nio.file.Path;
 // After the agent runtime's Postgres config when both are present, so its
 // pool is found and not a second one opened; harmless when it is absent.
 @AutoConfiguration(afterName = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig")
-@ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
+@ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
 public class WorkflowPostgresAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(WorkflowPostgresAutoConfiguration.class);

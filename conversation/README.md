@@ -17,15 +17,16 @@ not here.
   its content parts (text, image, file) and metadata. Who wrote it says what it
   is. A message an agent wrote carries `agent.sessionId` and `agent.turnId` in
   its metadata; the conversation never interprets them.
-- **`ConversationChannel`** — the SPI of a channel: `post` hands a message
-  written here to the conversation's channel, `receive` stores one that came in
-  through it without handing it back.
+- **`ConversationChannel`** — the SPI of a channel: `deliver` hands a message
+  written here to the conversation's channel; one that came in through it is
+  not handed back.
 
 ## Modules
 
 | Module | What |
 |---|---|
 | `mc-conversation-api` | the model, `ConversationManager`, the store ports and the channel SPI; no implementation. Its test-jar holds `ConversationStoreContract`, the test every store passes |
+| `mc-conversation-jackson` | the stored JSON form of a message's content parts, as a Jackson module |
 | `mc-conversation` | `ConversationService` and the stores in memory: enough to run conversations |
 | `mc-conversation-file` | the store on files (`<namespace>/conversation-threads/<id>/`) |
 | `mc-conversation-pg` | the store in Postgres (`mc_conversation_thread`, `mc_conversation_entry`) |

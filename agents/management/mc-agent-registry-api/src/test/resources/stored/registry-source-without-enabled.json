@@ -1,0 +1,1 @@
+{"id":"acme-registry","name":"Acme","owner":"acme","repo":"registry","ref":"v1.2.0","indexPath":"catalog/registry.json","tokenEnvVar":"ACME_TOKEN","baseUrl":"https://raw.githubusercontent.com","version":4}

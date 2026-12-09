@@ -9,10 +9,7 @@ import java.util.*;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-/**
- * Base implementation for step containers (workflow, block, for-each, call-workflow).
- * Drives the sequential execution loop and manages child step lifecycle.
- */
+/** Drives the sequential execution loop shared by workflow, block, for-each and call-workflow. */
 @Data
 public class BaseStepContainerInstance<T extends StepContainerData>
         implements StepContainerInstance<T> {
@@ -32,15 +29,10 @@ public class BaseStepContainerInstance<T extends StepContainerData>
 
     /**
      * The child that suspended inside itself, if any — the other half of the
-     * resume pointer. {@link #nextStepIndex} says which step comes next; this
-     * says that the step before it is not finished yet and must be re-entered
-     * before the container moves on.
+     * resume pointer: it must be re-entered before the container moves on to
+     * {@link #nextStepIndex}.
      */
     private StepInstance<?> haltedChild;
-
-    // -----------------------------------------------------------------------
-    // StepInstance — init & state
-    // -----------------------------------------------------------------------
 
     @Override
     public void init(T data, StepContainerInstance<?> parent, WorkflowContext context) {
@@ -63,17 +55,12 @@ public class BaseStepContainerInstance<T extends StepContainerData>
         return stepExecutionInfo.getState();
     }
 
-    /** For a container, what it ran inside itself is simply its children. */
     @Override
     public List<StepInstance<?>> getChildInstances() {
         return stepInstances;
     }
 
-    // -----------------------------------------------------------------------
-    // Step sequencing
-    // -----------------------------------------------------------------------
-
-    /** Auto-assigns UUIDs to any unnamed steps so jumpTo always has a target. */
+    /** Names unnamed steps so jumpTo always has a target. */
     protected void ensureStepNames(StepContainerData container) {
         for (StepData step : container.getSteps()) {
             if (step.getName() == null || step.getName().isBlank()) {
@@ -120,10 +107,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
                 "jumpTo: step '" + stepName + "' not found in container '" + config.getName() + "'");
     }
 
-    // -----------------------------------------------------------------------
-    // Step execution
-    // -----------------------------------------------------------------------
-
     public StepInstance<?> executeStep(StepData stepData) throws HaltException, StepExecutionException {
         return runStep(instantiate(stepData));
     }
@@ -137,11 +120,8 @@ public class BaseStepContainerInstance<T extends StepContainerData>
     }
 
     /**
-     * Runs one child instance — freshly created, or one being re-entered after a
-     * suspension. Split out from {@link #executeStep} precisely so a resume can
-     * reuse an existing instance rather than build a new one: an instance that
-     * halted mid-way carries the state (its own step pointer, its scope) that
-     * says where to pick up.
+     * Runs a fresh child or re-enters a suspended one; a resume reuses the
+     * instance because its step pointer and scope say where to pick up.
      */
     private StepInstance<?> runStep(StepInstance<?> stepInstance)
             throws HaltException, StepExecutionException {
@@ -156,20 +136,14 @@ public class BaseStepContainerInstance<T extends StepContainerData>
             logDebug("finished step: %s — result: %s", stepData.getName(), stepResult);
             assignResultToVariable(stepData, stepResult);
 
-            if (stepInstance instanceof HasNext hasNext && hasNext.getNext() != null) {
-                jumpTo(hasNext.getNext());
-            }
             finishExecution(stepInstance);
             return stepInstance;
 
         } catch (HaltException halt) {
             setResult(halt.getStepInstance() != null ? halt.getStepInstance().getResult() : null);
             finishWithError(stepInstance, halt);
-            // Did this child suspend *inside itself*? Then it has to be re-entered
-            // where it stopped, not restarted — our own pointer has already moved
-            // past it, and rebuilding it would lose its progress and its scope.
-            // The halt step itself is the exception: it is done, and the pointer
-            // standing behind it is exactly right.
+            // A child that suspended inside itself is re-entered, not rebuilt, so it
+            // keeps its progress and scope; the halt step itself is already done.
             if (halt.getStepInstance() != stepInstance) {
                 this.haltedChild = stepInstance;
             }
@@ -190,9 +164,7 @@ public class BaseStepContainerInstance<T extends StepContainerData>
         if (stepData == null) return null;
         StepInstance<?> instance = instantiate(stepData);
         // Recorded before it runs: whatever happens — success, error, halt — this
-        // step ran, and the execution record should say so. (It used to record
-        // the *halting* step here instead, which on a nested halt filed the deep
-        // halt step as a direct child of every container up the chain.)
+        // step ran, and the execution record should say so.
         stepInstances.add(instance);
         try {
             return runStep(instance);
@@ -206,10 +178,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
             throw ex;
         }
     }
-
-    // -----------------------------------------------------------------------
-    // Container lifecycle
-    // -----------------------------------------------------------------------
 
     @Override
     public void prepareExecutionOfContainer() {
@@ -235,10 +203,8 @@ public class BaseStepContainerInstance<T extends StepContainerData>
     }
 
     /**
-     * Finishes the child that was suspended mid-way, before the container walks
-     * on. Without this, a resume would carry on at {@link #nextStepIndex} — which
-     * already points <em>past</em> that child — and everything left inside it
-     * would be skipped silently, while the workflow still reported success.
+     * Finishes the suspended child first: {@link #nextStepIndex} already points
+     * past it, so without this the rest of it would be skipped silently.
      */
     private void resumeHaltedChild() throws Exception {
         StepInstance<?> child = haltedChild;
@@ -258,14 +224,7 @@ public class BaseStepContainerInstance<T extends StepContainerData>
         return null;
     }
 
-    // -----------------------------------------------------------------------
-    // Lifecycle helpers
-    // -----------------------------------------------------------------------
-
-    // Each helper records the step's state *before* it fires the matching event:
-    // a listener asking the instance what happened has to get the answer for
-    // this event, not the one for the previous one. Firing first made every
-    // finished step still report STARTED to afterStepExecute.
+    // Each helper records the state before it fires the event, so a listener reads the state of this event.
 
     protected void beginExecution(StepInstance<?> stepInstance) {
         StepExecutionInfo info = stepInstance.getStepExecutionInfo();
@@ -298,10 +257,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
         workflowContext.fireOnStepExecuteError(stepInstance, ex);
     }
 
-    // -----------------------------------------------------------------------
-    // Expression resolution
-    // -----------------------------------------------------------------------
-
     public Object resolveExpression(String expression) {
         if (expression == null) return null;
         if (expression.contains("${") && expression.contains("}")) {
@@ -329,10 +284,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
         return new StringVariableReplacer();
     }
 
-    // -----------------------------------------------------------------------
-    // Variable assignment
-    // -----------------------------------------------------------------------
-
     /**
      * Stores a step's result. The result is data — an HTTP body, a tool's or an
      * agent's answer, a script's return value — so it is never evaluated again:
@@ -345,10 +296,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
             logDebug("assigned result to var: %s", var.toShortString());
         }
     }
-
-    // -----------------------------------------------------------------------
-    // Logging
-    // -----------------------------------------------------------------------
 
     public void logDebug(String format, Object... params) {
         String message = String.format(format, params);

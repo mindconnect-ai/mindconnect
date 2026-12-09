@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,13 +33,15 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.time.Instant;
+import java.util.function.Consumer;
 
 /**
  * In-process queue: one dispatcher thread claims from the {@link TaskStore},
  * every task runs on its own virtual thread. Unbounded by default — resource
  * limits belong on the resources (e.g. an LLM-call semaphore), NOT on the
  * workers: a bounded worker pool deadlocks as soon as a parent task awaits a
- * child (concept 11). The optional {@code maxConcurrent} exists for tests and
+ * child. The optional {@code maxConcurrent} exists for tests and
  * for workloads that provably never await.
  *
  * <p>On construction the store is swept: RUNNING tasks from a previous,
@@ -51,18 +54,23 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(LocalTaskQueue.class);
 
     private final TaskStore store;
-    private final Semaphore permits;   // null = unbounded
+    private final Semaphore semaphore;   // null = unbounded
     private final Map<String, TaskWorker> workers = new ConcurrentHashMap<>();
-    private final Map<String, CompletableFuture<TaskRecord>> awaiters = new ConcurrentHashMap<>();
+    /** Each await's own future, so one that gives up takes only itself away. */
+    private final Map<String, Set<CompletableFuture<TaskRecord>>> awaiters = new ConcurrentHashMap<>();
+    private final TaskEndTracker taskEndTracker = new TaskEndTracker();
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
     private final List<TaskAdvisor> advisors = new CopyOnWriteArrayList<>();
     private final Map<String, Thread> runningThreads = new ConcurrentHashMap<>();
     private final Map<String, List<Runnable>> cancelHooks = new ConcurrentHashMap<>();
     private final Object wakeup = new Object();
     private volatile RetryPolicy retryPolicy =
-            RetryPolicy.exponentialBackoff(java.time.Duration.ofMillis(200), java.time.Duration.ofMinutes(5));
+            RetryPolicy.exponentialBackoff(Duration.ofMillis(200), Duration.ofMinutes(5));
     private volatile Duration maintenanceInterval = Duration.ofSeconds(20);
     private volatile Duration retention;   // null = keep terminal records forever
+    private volatile Duration cancelGrace = Duration.ofSeconds(5);
+    /** The running tasks the queue interrupted: what they throw is the interrupt's doing, not a fault. */
+    private final Set<String> forced = ConcurrentHashMap.newKeySet();
     private final Thread dispatcher;
     private final Thread maintenance;
     private volatile boolean open = true;
@@ -74,7 +82,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     /** @param maxConcurrent 0 = unbounded (default; see class javadoc for the deadlock warning) */
     public LocalTaskQueue(TaskStore store, int maxConcurrent) {
         this.store = store;
-        this.permits = maxConcurrent > 0 ? new Semaphore(maxConcurrent) : null;
+        this.semaphore = maxConcurrent > 0 ? new Semaphore(maxConcurrent) : null;
         store.sweepRunning("interrupted by restart").forEach(record -> {
             log.warn("Swept orphaned task {} ({}) to FAILED", record.id(), record.type());
             // The swept task leaves through the same door as every other —
@@ -100,29 +108,41 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return this;
     }
 
-    /** Observation hook — after-the-fact, exception-safe, must not block long. */
-    /**
-     * What happens after a failed attempt. The default backs off exponentially
-     * for as many attempts as the task itself allows — which is one unless the
-     * submission said otherwise, so the out-of-the-box behaviour is unchanged.
-     */
     /**
      * How long finished task TREES stay readable before the maintenance loop
      * forgets them ({@link TaskStore#purgeTerminal}). Off by default: the
      * record is the answer to "what happened", and throwing answers away is
      * the operator's call — this setting IS that call, made once instead of
-     * per sweep.
+     * per sweep. {@code null}, zero or a negative duration keeps them forever.
      */
     public LocalTaskQueue withRetention(Duration keepTerminal) {
-        this.retention = keepTerminal;
+        this.retention = keepTerminal == null || keepTerminal.isZero() || keepTerminal.isNegative()
+                ? null : keepTerminal;
         return this;
     }
 
+    /**
+     * How long a running task that registered a cancel hook ({@link TaskContext#onCancel}) has to end by
+     * itself before the queue interrupts its thread. The hook is the polite stop: the worker finishes its
+     * own work — stores what it has, says how it ended — on a thread that still works. The interrupt is
+     * the forced one, for a worker that ignores the hook and hangs in blocking work.
+     */
+    public LocalTaskQueue withCancelGrace(Duration grace) {
+        this.cancelGrace = grace;
+        return this;
+    }
+
+    /**
+     * What happens after a failed attempt. The default backs off exponentially
+     * for as many attempts as the task itself allows — which is one unless the
+     * submission said otherwise.
+     */
     public LocalTaskQueue withRetryPolicy(RetryPolicy retryPolicy) {
         this.retryPolicy = retryPolicy;
         return this;
     }
 
+    /** Observation hook — after-the-fact, exception-safe, must not block long. */
     public LocalTaskQueue addListener(TaskListener listener) {
         listeners.add(listener);
         return this;
@@ -135,11 +155,9 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return this;
     }
 
-    // ── TaskQueue ───────────────────────────────────────────────────────────
-
     @Override
     public String submit(TaskSubmission submission) {
-        if (!open) throw new TaskQueueException("Queue is closed");
+        if (!open) throw TaskQueueException.of("Queue is closed");
         TaskSubmission effective = submission;
         for (TaskAdvisor advisor : advisors) {
             effective = advisor.beforeSubmit(effective);   // may reject by throwing
@@ -169,10 +187,19 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     /**
      * Cancels the task AND, recursively, its non-terminal children — the
      * task-manager kill: a parked parent dies together with the sub-tasks it
-     * spawned. Cooperative for RUNNING tasks, immediate for QUEUED/WAITING.
+     * spawned. Immediate for QUEUED/SUSPENDED. A RUNNING task is stopped in two
+     * stages: its cancel hooks first, and its thread is interrupted only if it
+     * is still running after {@link #withCancelGrace the grace period} — at
+     * once when it registered no hook, since then nothing else reaches it.
      */
     @Override
     public boolean cancel(String taskId) {
+        try (TaskEndTracker.Ending ending = taskEndTracker.begin(taskId)) {
+            return cancelTree(taskId);
+        }
+    }
+
+    private boolean cancelTree(String taskId) {
         Optional<TaskRecord> updated = store.requestCancel(taskId);
         for (TaskRecord child : store.byParent(taskId)) {
             if (!child.status().terminal()) cancel(child.id());
@@ -183,37 +210,72 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             turnTerminal(record);                  // was QUEUED or SUSPENDED — nothing running
             signal();
         } else {
-            runHooks(taskId);                         // tear down in-flight work at once
             Thread thread = runningThreads.get(taskId);
-            if (thread != null) thread.interrupt();   // best-effort accelerator
+            Duration grace = runHooks(taskId) ? cancelGrace : Duration.ZERO;
+            // Atomic with the round's deregistration, so the interrupt never reaches a thread that
+            // has moved on to the queue's own bookkeeping or to another task.
+            Runnable interrupt = () -> runningThreads.computeIfPresent(taskId, (id, running) -> {
+                if (running == thread) {
+                    forced.add(id);
+                    running.interrupt();
+                    if (grace.isPositive()) {
+                        log.warn("Task {} did not stop within {} of its cancel; its thread is interrupted", id, grace);
+                    }
+                }
+                return running;
+            });
+            if (thread == null) {
+                return true;
+            } else if (grace.isPositive()) {
+                Thread.ofVirtual().name("cancel-grace-" + taskId).start(() -> {
+                    try {
+                        Thread.sleep(grace.toMillis());
+                        interrupt.run();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } else {
+                interrupt.run();
+            }
         }
         return true;
     }
 
     @Override
     public TaskRecord await(String taskId, Duration timeout) {
-        TaskRecord current = store.find(taskId)
-                .orElseThrow(() -> new TaskQueueException("Unknown task " + taskId
+        store.find(taskId)
+                .orElseThrow(() -> TaskQueueException.of("Unknown task " + taskId
                         + " — never submitted here, or already forgotten under the retention setting"));
-        if (current.status().terminal()) return current;
-        CompletableFuture<TaskRecord> future =
-                awaiters.computeIfAbsent(taskId, id -> new CompletableFuture<>());
-        // re-check after registering — the task may have finished in between
-        TaskRecord recheck = store.find(taskId).orElseThrow();
-        if (recheck.status().terminal()) {
-            awaiters.remove(taskId);
-            return recheck;
-        }
+        long deadline = System.nanoTime() + timeout.toNanos();
+        CompletableFuture<TaskRecord> future = new CompletableFuture<>();
+        awaiters.computeIfAbsent(taskId, id -> ConcurrentHashMap.newKeySet()).add(future);
         try {
-            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            // re-check after registering — the task may have finished in between
+            TaskRecord recheck = store.find(taskId).orElseThrow();
+            TaskRecord ended = recheck.status().terminal() ? recheck
+                    : future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+            taskEndTracker.awaitTold(taskId, deadline);
+            return ended;
         } catch (TimeoutException e) {
-            throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout);
+            throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new TaskQueueException("Interrupted awaiting task " + taskId);
+            throw new TaskQueueException("Interrupted awaiting task " + taskId, e);
         } catch (ExecutionException e) {
-            throw new TaskQueueException("Await failed for task " + taskId + ": " + e.getMessage());
+            throw new TaskQueueException("Await failed for task " + taskId + ": " + e.getMessage(), e);
+        } finally {
+            // An await that gave up leaves nothing behind for a task that may never end.
+            awaiters.computeIfPresent(taskId, (id, futures) -> {
+                futures.remove(future);
+                return futures.isEmpty() ? null : futures;
+            });
         }
+    }
+
+    /** How many tasks somebody awaits right now; an await that returned or gave up is not counted. */
+    int awaitedTaskCount() {
+        return awaiters.size();
     }
 
     @Override
@@ -255,8 +317,6 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         }
     }
 
-    // ── maintenance: keep our leases, reclaim the dead ones ─────────────────
-
     /**
      * Two halves of the same contract with a leasing store: tell it we are
      * still alive for what we run, and pick up what a node that stopped
@@ -277,7 +337,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 }
                 Duration keep = retention;
                 if (keep != null) {
-                    int purged = store.purgeTerminal(java.time.Instant.now().minus(keep));
+                    int purged = store.purgeTerminal(Instant.now().minus(keep));
                     if (purged > 0) {
                         log.info("Retention: forgot {} finished task record(s) older than {}",
                                 purged, keep);
@@ -301,31 +361,27 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         }
     }
 
-    // ── dispatch ────────────────────────────────────────────────────────────
-
     private void dispatchLoop() {
         while (open) {
             boolean permitHeld = false;
             try {
-                if (permits != null) {
-                    permits.acquire();
+                if (semaphore != null) {
+                    semaphore.acquire();
                     permitHeld = true;
                 }
                 Optional<TaskRecord> claimed = store.claimNext(workers.keySet());
                 if (claimed.isEmpty()) {
-                    if (permits != null) {
-                        permits.release();
+                    if (semaphore != null) {
+                        semaphore.release();
                         permitHeld = false;   // released HERE — the catch must not release again
                     }
                     synchronized (wakeup) {
-                        // Sleep until the next task is due, but never longer than
-                        // the old fixed tick — that timeout still catches
-                        // submit/claim races.
+                        // Sleep until the next task is due, at most 500 ms, which also catches submit/claim races.
                         long waitMs = 500;
-                        java.util.Optional<java.time.Instant> due = store.nextDueAt(workers.keySet());
+                        Optional<Instant> due = store.nextDueAt(workers.keySet());
                         if (due.isPresent()) {
-                            long untilDue = java.time.Duration.between(
-                                    java.time.Instant.now(), due.get()).toMillis();
+                            long untilDue = Duration.between(
+                                    Instant.now(), due.get()).toMillis();
                             waitMs = Math.max(1, Math.min(waitMs, untilDue));
                         }
                         wakeup.wait(waitMs);
@@ -337,10 +393,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 Thread.ofVirtual().name("task-" + record.id()).start(() -> run(record));
             } catch (InterruptedException e) {
                 // close() interrupts the dispatcher — loop exits via !open
-                if (permitHeld && permits != null) permits.release();
+                if (permitHeld && semaphore != null) semaphore.release();
             } catch (RuntimeException e) {
                 log.error("Dispatcher error, continuing", e);
-                if (permitHeld && permits != null) permits.release();
+                if (permitHeld && semaphore != null) semaphore.release();
             }
         }
     }
@@ -357,7 +413,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
     @Override
     public boolean notify(String taskId, TaskNotification notification) {
-        java.util.Optional<TaskRecord> woken = store.notify(taskId, notification);
+        Optional<TaskRecord> woken = store.notify(taskId, notification);
         woken.ifPresent(record -> notifyListeners(l -> l.onWoken(record)));
         signal();
         return store.find(taskId).map(r -> !r.status().terminal()).orElse(false);
@@ -369,6 +425,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         notifyListeners(l -> l.onStarted(record));
         TaskOutcome outcome = null;
         Throwable thrown = null;
+        boolean interrupted = false;
         try {
             // Delivery: whatever arrived since the last round is handed to this
             // execution and leaves the mailbox. Messages sent while we run wait
@@ -389,6 +446,14 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             // this one's cleanup.
             runningThreads.remove(record.id());
             cancelHooks.remove(record.id());
+            interrupted = forced.remove(record.id());
+            // An interrupt the queue sent was for the worker's round; the transition below
+            // (store, listeners) must not inherit it.
+            Thread.interrupted();
+        }
+        if (thrown != null && !interrupted && cancelRequested(record.id())) {
+            // Cancelled wins over failed below; what broke while the task stopped by itself is still a fault.
+            log.warn("Task {} ({}) failed while it stopped after a cancel", record.id(), record.type(), thrown);
         }
 
         // The transition below is the queue's promise-keeping: whatever
@@ -396,7 +461,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         // and a fenced-out attempt (lease taken over) ends SILENTLY, because
         // every terminal side effect now belongs to the attempt that owns
         // the task.
-        try {
+        try (TaskEndTracker.Ending ending = taskEndTracker.begin(record.id())) {
             finishRound(record, outcome, thrown);
         } catch (LeaseLostException e) {
             log.warn("Attempt {} of task {} was fenced out — another node owns it now: {}",
@@ -405,7 +470,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             log.error("Could not persist the outcome of task {} — it stays RUNNING for "
                     + "lease/startup recovery", record.id(), e);
         } finally {
-            if (permits != null) permits.release();
+            if (semaphore != null) semaphore.release();
             signal();
         }
     }
@@ -420,11 +485,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 // back immediately. Deliberately outside the retry policy and
                 // its attempt budget — a node shutting down is operations,
                 // not a failed attempt.
-                next = store.retry(record.id(), java.time.Duration.ZERO,
+                next = store.retry(record.id(), Duration.ZERO,
                         TaskFailure.of("node shut down — task handed back", record.attempt()));
             } else {
                 TaskFailure failure = TaskFailure.of(thrown, record.attempt());
-                java.util.Optional<java.time.Duration> delay =
+                Optional<Duration> delay =
                         retryPolicy.retryIn(current(record), failure);
                 next = delay.isPresent()
                         ? store.retry(record.id(), delay.get(), failure)   // another attempt, later
@@ -460,7 +525,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return chain.proceed(ctx);
     }
 
-    private void notifyListeners(java.util.function.Consumer<TaskListener> callback) {
+    private void notifyListeners(Consumer<TaskListener> callback) {
         for (TaskListener listener : listeners) {
             try {
                 callback.accept(listener);
@@ -475,9 +540,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return store.find(snapshot.id()).orElse(snapshot);
     }
 
-    private void runHooks(String taskId) {
+    /** Runs the task's cancel hooks; whether it had any. */
+    private boolean runHooks(String taskId) {
         List<Runnable> hooks = cancelHooks.get(taskId);
-        if (hooks == null) return;
+        if (hooks == null) return false;
         for (Runnable hook : List.copyOf(hooks)) {
             try {
                 hook.run();
@@ -485,6 +551,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 log.warn("Cancel hook of task {} threw: {}", taskId, e.toString());
             }
         }
+        return true;
     }
 
     private boolean cancelRequested(String taskId) {
@@ -495,19 +562,14 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      * The queue's side of the one door: the store makes the termination
      * durable and audible in one step ({@code finish}), then the process-local
      * promises are kept — awaiters completed, listeners told, woken tasks
-     * announced. Copied three times before it was one method; the copies had
-     * already started to drift.
+     * announced.
      */
     private void turnTerminal(TaskRecord terminal) {
         List<TaskRecord> woken = store.finish(terminal);
-        completeAwaiters(terminal);
+        Set<CompletableFuture<TaskRecord>> futures = awaiters.remove(terminal.id());
+        if (futures != null) futures.forEach(future -> future.complete(terminal));
         notifyListeners(l -> l.onTerminal(terminal));
         woken.forEach(w -> notifyListeners(l -> l.onWoken(w)));
-    }
-
-    private void completeAwaiters(TaskRecord terminal) {
-        CompletableFuture<TaskRecord> future = awaiters.remove(terminal.id());
-        if (future != null) future.complete(terminal);
     }
 
     private void signal() {
@@ -547,7 +609,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             return LocalTaskQueue.this.submit(child);
         }
 
-        @Override public String submitChild(String type, java.util.Map<String, Object> payload) {
+        @Override public String submitChild(String type, Map<String, Object> payload) {
             return submitChild(TaskSubmission.of(type, payload));
         }
 
@@ -557,11 +619,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
         @Override public List<TaskNotification> notifications() { return delivered; }
 
-        @Override public boolean notifyTask(String otherTaskId, java.util.Map<String, Object> payload) {
+        @Override public boolean notifyTask(String otherTaskId, Map<String, Object> payload) {
             return LocalTaskQueue.this.notify(otherTaskId, TaskNotification.from(taskId, payload));
         }
 
-        @Override public boolean notifyParent(java.util.Map<String, Object> payload) {
+        @Override public boolean notifyParent(Map<String, Object> payload) {
             String parent = snapshot.parentTaskId();
             return parent != null && notifyTask(parent, payload);
         }
@@ -578,11 +640,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             cancelHooks.computeIfAbsent(taskId, id -> new CopyOnWriteArrayList<>()).add(hook);
         }
 
-        @Override public java.util.Map<String, Object> state() {
-            return store.find(taskId).map(TaskRecord::state).orElse(java.util.Map.of());
+        @Override public Map<String, Object> state() {
+            return store.find(taskId).map(TaskRecord::state).orElse(Map.of());
         }
 
-        @Override public void updateState(java.util.Map<String, Object> state) {
+        @Override public void updateState(Map<String, Object> state) {
             store.updateState(taskId, state);
             store.find(taskId).ifPresent(updated -> notifyListeners(l -> l.onStateChanged(updated)));
         }

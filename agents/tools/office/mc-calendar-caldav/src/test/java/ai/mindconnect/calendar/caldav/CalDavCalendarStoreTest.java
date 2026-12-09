@@ -1,12 +1,12 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.ToolConnection;
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.CalendarStoreException;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.EventTime;
-import ai.mindconnect.calendar.ReminderSupport;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.domain.CalendarStoreException;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
+import ai.mindconnect.calendar.domain.ReminderSupport;
+import ai.mindconnect.calendar.domain.UserCalendar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -143,6 +143,26 @@ class CalDavCalendarStoreTest {
         assertThat(dav.call(1).method()).isEqualTo("REPORT");
         assertThat(dav.call(1).body()).contains("20260923T000000Z").contains("20260926T000000Z")
                 .contains("VEVENT");
+    }
+
+    @Test
+    void a_time_written_without_a_zone_is_the_readers_local_time_not_the_servers() {
+        String floating = "<d:multistatus xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">"
+                + "<d:response><d:href>/dav/me/calendar/f.ics</d:href><d:propstat><d:prop>"
+                + "<c:calendar-data>"
+                + "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:floating\nSUMMARY:Standup\n"
+                + "DTSTART:20260924T090000\nDTEND:20260924T091500\n"
+                + "END:VEVENT\nEND:VCALENDAR"
+                + "</c:calendar-data></d:prop></d:propstat></d:response></d:multistatus>";
+        dav.answers("<d:multistatus xmlns:d=\"DAV:\"/>", floating);
+        ZoneId tokyo = ZoneId.of(ZoneId.systemDefault().getId().equals("Asia/Tokyo") ? "Europe/Lisbon" : "Asia/Tokyo");
+
+        List<CalendarEvent> events = new CalDavCalendarStore(client,
+                new CalDavAccount(dav.url("/dav/me/calendar/"), "me@web.de", "secret"), tokyo)
+                .events(null, Instant.parse("2026-09-23T00:00:00Z"), Instant.parse("2026-09-26T00:00:00Z"), 50);
+
+        assertThat(events).singleElement().satisfies(event -> assertThat(event.when().start())
+                .isEqualTo(java.time.LocalDateTime.of(2026, 9, 24, 9, 0).atZone(tokyo).toInstant()));
     }
 
     @Test
@@ -313,6 +333,27 @@ class CalDavCalendarStoreTest {
                 .contains("<c:expand start=\"20260921T000000Z\" end=\"20261005T000000Z\"/>");
         assertThat(events).extracting(e -> e.when().start()).containsExactly(
                 Instant.parse("2026-09-23T08:00:00Z"), Instant.parse("2026-09-30T08:00:00Z"));
+        // Each occurrence carries the series' UID: deleting by it would take the whole series.
+        assertThat(events).allMatch(CalendarEvent::recurring);
+    }
+
+    @Test
+    void deleting_one_occurrence_writes_the_series_back_without_it_and_deletes_no_file() {
+        dav.answers("<d:multistatus xmlns:d=\"DAV:\"/>")
+                .answer(200, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:weekly\r\nSUMMARY:Jour fixe\r\n"
+                        + "DTSTART;TZID=Europe/Zurich:20260923T100000\r\nDTEND;TZID=Europe/Zurich:20260923T110000\r\n"
+                        + "RRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", "\"v1\"")
+                .answer(204, "", null);
+
+        store("/dav/me/calendar/").deleteOccurrence(null, "weekly",
+                EventTime.at(Instant.parse("2026-09-30T08:00:00Z"), Instant.parse("2026-09-30T09:00:00Z")));
+
+        assertThat(dav.calls()).isEqualTo(3);
+        assertThat(dav.call(2).method()).isEqualTo("PUT");
+        assertThat(dav.call(2).path()).endsWith("/weekly.ics");
+        assertThat(dav.call(2).ifMatch()).isEqualTo("\"v1\"");
+        assertThat(dav.call(2).body()).contains("RRULE:FREQ=WEEKLY")
+                .contains("EXDATE;TZID=Europe/Zurich:20260930T100000");
     }
 
     @Test
@@ -523,6 +564,10 @@ class CalDavCalendarStoreTest {
 
         assertThatThrownBy(() -> CalDavAccount.from(connection(Map.of("user", "me", "password", "p"))))
                 .isInstanceOf(CalDavException.class).hasMessageContaining("address");
+        assertThatThrownBy(() -> new CalDavCalendarProvider().open(connection(Map.of("user", "me", "password", "p"))))
+                .as("the calendar port's exception, with the server's own sentence")
+                .isInstanceOf(ai.mindconnect.calendar.domain.CalendarStoreException.class)
+                .hasMessageContaining("address");
         assertThatThrownBy(() -> CalDavAccount.from(connection(Map.of(
                 "url", "caldav.web.de", "user", "me", "password", "p"))))
                 .isInstanceOf(CalDavException.class).hasMessageContaining("https://");

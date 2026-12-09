@@ -1,14 +1,15 @@
 package ai.mindconnect.agent.tools.workflow;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
-import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.MapToolEnvironment;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.workflow.domain.AssignVariablesData;
 import ai.mindconnect.workflow.domain.HaltData;
@@ -86,7 +87,7 @@ class WorkflowToolProviderTest {
     private Tool tool(String name) {
         // Mirrors the tool catalog's probe: null userId and sessionId must be tolerated.
         Optional<Tool> tool = provider.create(name,
-                AgentTool.of(name), new ToolCallScope(null, null, null));
+                ToolBinding.of(name), Optional.of(ToolCallScope.NONE));
         assertThat(tool).isPresent();
         return tool.get();
     }
@@ -109,24 +110,16 @@ class WorkflowToolProviderTest {
         repository.save("probing", wf);
 
         List<ToolCallScope> scopes = new ArrayList<>();
-        ToolInvokers.set(new ToolInvoker() {
-            @Override
-            public String call(String tool, Map<String, Object> args) {
-                return call(tool, args, null);
-            }
-
-            @Override
-            public String call(String tool, Map<String, Object> args, ToolCallScope scope) {
-                scopes.add(scope);
-                return "probed";
-            }
+        ToolInvokers.set((binding, args, scope) -> {
+            scopes.add(scope);
+            return "probed";
         });
         try {
-            ToolCallScope alice = new ToolCallScope(UserId.of("alice"), SessionId.random(), null);
-            Tool tool = provider.create("workflow_probing", AgentTool.of("workflow_probing"), alice)
+            ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());
+            Tool tool = provider.create("workflow_probing", ToolBinding.of("workflow_probing"), Optional.of(alice))
                     .orElseThrow();
 
-            assertThat(tool.execute(Map.of())).isEqualTo("probed");
+            assertThat(answer(tool, Map.of())).isEqualTo("probed");
             assertThat(scopes).containsExactly(alice);
         } finally {
             ToolInvokers.clear();
@@ -145,7 +138,7 @@ class WorkflowToolProviderTest {
         wf.setName("later");
         repository.save("later", wf);
         assertThat(provider.toolNames()).contains("workflow_later");
-        assertThat(tool("workflow_later").execute(Map.of("name", "Ada"))).isEqualTo("Hello Ada!");
+        assertThat(answer(tool("workflow_later"), Map.of("name", "Ada"))).isEqualTo("Hello Ada!");
 
         repository.delete("later");
         assertThat(provider.toolNames()).doesNotContain("workflow_later");
@@ -153,7 +146,7 @@ class WorkflowToolProviderTest {
 
     @Test
     void parametersSchemaIsTheWorkflowInputSchema() {
-        Map<String, Object> schema = tool("workflow_greeting").parametersSchema();
+        Map<String, Object> schema = tool("workflow_greeting").definition().parametersSchema();
 
         assertThat(schema).containsEntry("type", "object");
         @SuppressWarnings("unchecked")
@@ -165,20 +158,20 @@ class WorkflowToolProviderTest {
 
     @Test
     void executesTheWorkflowWithLlmArguments() {
-        String result = tool("workflow_greeting").execute(Map.of("name", "David"));
+        String result = answer(tool("workflow_greeting"), Map.of("name", "David"));
         assertThat(result).isEqualTo("Hello David!");
     }
 
     @Test
     void rejectsArgumentsThatViolateTheSchema() {
-        String result = tool("workflow_greeting").execute(Map.of());
+        String result = answer(tool("workflow_greeting"), Map.of());
         assertThat(result).startsWith("Invalid arguments for workflow 'greeting'");
         assertThat(result).contains("name");
     }
 
     @Test
     void haltReportsWhatTheWorkflowIsWaitingFor() {
-        String result = tool("workflow_halting").execute(Map.of());
+        String result = answer(tool("workflow_halting"), Map.of());
         assertThat(result).contains("halted");
         assertThat(result).contains("decision");
     }
@@ -186,7 +179,7 @@ class WorkflowToolProviderTest {
     @Test
     void editedDefinitionAppliesOnNextExecutionWithoutRebinding() {
         Tool tool = tool("workflow_greeting");
-        assertThat(tool.execute(Map.of("name", "David"))).isEqualTo("Hello David!");
+        assertThat(answer(tool, Map.of("name", "David"))).isEqualTo("Hello David!");
 
         WorkflowData edited = greeting();
         edited.getSteps().clear();
@@ -197,7 +190,7 @@ class WorkflowToolProviderTest {
         edited.addSteps(greet);
         repository.save("greeting", edited);
 
-        assertThat(tool.execute(Map.of("name", "David"))).isEqualTo("Servus David!");
+        assertThat(answer(tool, Map.of("name", "David"))).isEqualTo("Servus David!");
     }
 
     /**
@@ -220,7 +213,7 @@ class WorkflowToolProviderTest {
                         personal, ai.mindconnect.common.env.EnvVarResolver.of(Map.of("PROBE", "namespace-value"))))
                 .build());
 
-        assertThat(tool("workflow_env-probe").execute(Map.of())).isEqualTo("namespace-value");
+        assertThat(answer(tool("workflow_env-probe"), Map.of())).isEqualTo("namespace-value");
     }
 
     private static WorkflowData envProbe() {
@@ -238,10 +231,15 @@ class WorkflowToolProviderTest {
     @Test
     void unknownWorkflowYieldsNoTool() {
         assertThat(provider.create("workflow_nope",
-                AgentTool.of("workflow_nope"),
-                new ToolCallScope(null, null, null))).isEmpty();
+                ToolBinding.of("workflow_nope"),
+                Optional.of(ToolCallScope.NONE))).isEmpty();
         assertThat(provider.create("not_a_workflow_tool",
-                AgentTool.of("not_a_workflow_tool"),
-                new ToolCallScope(null, null, null))).isEmpty();
+                ToolBinding.of("not_a_workflow_tool"),
+                Optional.of(ToolCallScope.NONE))).isEmpty();
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

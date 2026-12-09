@@ -85,9 +85,9 @@ public class JacksonWorkflowSerializerTest {
         WorkflowData wd = buildSampleWorkflow("wf_write_string");
         String json = serializer.write(wd);
 
-        Assertions.assertThat(json).contains("\"@class\"");
+        Assertions.assertThat(json).doesNotContain("@class");
         Assertions.assertThat(json).contains("wf_write_string");
-        Assertions.assertThat(json).contains("AssignVariablesData");
+        Assertions.assertThat(json).contains("\"type\" : \"assignvariables\"");
     }
 
     @Test

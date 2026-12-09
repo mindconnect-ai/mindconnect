@@ -67,7 +67,7 @@ class MemoryToolsTest {
         AgentId secretary = AgentId.of("secretary");
         MemoryWriteTool write = new MemoryWriteTool(service, ALICE, secretary, null, MemoryReach.BOTH);
 
-        assertThat(write.parametersSchema().get("required").toString()).contains("scope");
+        assertThat(write.definition().parametersSchema().get("required").toString()).contains("scope");
         assertThatThrownBy(() -> write.execute(Map.of("name", "x", "type", "user", "description", "d")))
                 .hasMessageContaining("'scope' is required");
         assertThat(write.execute(Map.of("name", "role", "type", "user", "description", "Buyer", "scope", "user")))

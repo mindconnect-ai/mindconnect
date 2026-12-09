@@ -16,16 +16,32 @@
     <packaging>jar</packaging>
     <description>
         The gateway itself: routes a call by config name through aliases and fallbacks,
-        resolves the config's secrets and hands it to the provider, with retry and
+        resolves the config's secrets and hands the provider's model an endpoint and a resolved request, with retry and
         rate limiting on the way; the stores in memory and the secret resolver from
-        environment and encryption key. Depends on the two APIs, the provider SPI,
-        mc-common and SLF4J.
+        environment and encryption key; and as plugins of the plugin runtime the stored
+        configurations (LlmRepositoryPlugin) and the gateways over them (LlmGatewayPlugin).
+        Depends on the three APIs (model, gateway, management), mc-plugin, mc-common and SLF4J.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-provider-spi</artifactId>
+            <artifactId>mc-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -37,9 +53,16 @@
             <artifactId>mc-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+      <!-- test -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-providers</artifactId>
+            <artifactId>mc-llm-model-catalog</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-standard</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

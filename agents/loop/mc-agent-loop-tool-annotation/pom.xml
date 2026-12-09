@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-loop-tool-annotation</artifactId>
+    <name>mc-agent-loop-tool-annotation</name>
+    <packaging>jar</packaging>
+    <description>
+        Annotated Java methods as loop tools: @ToolMethod on a method, @ToolParameter on its
+        parameters, and MethodToolResolver.of(object) hands them to a loop as a ToolResolver,
+        each with the schema its signature says. Depends on the loop's API only; JDK reflection.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The tests are compiled without -parameters: they stand for a project whose methods do not
+                 keep their parameter names, the case @ToolParameter(name) is there for. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <parameters>false</parameters>
+                        </configuration>
+                    </execution>
+                    <!-- src/test/java-with-parameter-names stands for the usual project, compiled with
+                         -parameters, where the short annotations suffice. -->
+                    <execution>
+                        <id>test-compile-with-parameter-names</id>
+                        <phase>test-compile</phase>
+                        <goals>
+                            <goal>testCompile</goal>
+                        </goals>
+                        <configuration>
+                            <parameters>true</parameters>
+                            <compileSourceRoots>
+                                <compileSourceRoot>${project.basedir}/src/test/java-with-parameter-names</compileSourceRoot>
+                            </compileSourceRoots>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

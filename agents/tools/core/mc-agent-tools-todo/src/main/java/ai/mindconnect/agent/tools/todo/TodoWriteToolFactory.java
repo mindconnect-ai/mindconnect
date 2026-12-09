@@ -1,29 +1,24 @@
 package ai.mindconnect.agent.tools.todo;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
 
-public final class TodoWriteToolFactory implements ToolFactory {
+import java.util.Optional;
 
-    private TodoListService service;
+public final class TodoWriteToolFactory extends ServiceToolFactory<TodoListService> {
+
+    public TodoWriteToolFactory() {
+        super(TodoListService.class, "TodoPlugin");
+    }
 
     @Override public String name() { return TodoWriteTool.NAME; }
 
     @Override public String group() { return "todo"; }
 
     @Override
-    public void bind(ToolEnvironment env) {
-        this.service = env.require(TodoListService.class);
-    }
-
-    @Override
-    public boolean isAvailable() { return service != null; }
-
-    @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new TodoWriteTool(service, scope.sessionId());
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        return new TodoWriteTool(service(), caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tools.document.DocumentModel;
-import ai.mindconnect.agent.tools.document.DocumentReader;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,12 +16,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Reads a specific page range from a long document, with explicit
- * {@code [page N]} markers so the model can quote sections back to the user
- * verbatim and the user knows where in the document the content came from.
- * <p>
- * Capped at {@link #MAX_CHARS_PER_CALL} so an over-eager model can't pull a
- * whole 1000-page contract into its window in one go.
+ * A page range of a long document, with {@code [page N]} markers so the user
+ * knows where a quoted passage came from.
  */
 public class ReadDocumentTool implements Tool {
 
@@ -33,12 +31,12 @@ public class ReadDocumentTool implements Tool {
     private final DocumentReader reader;
 
     public ReadDocumentTool(Path baseDir, DocumentReader reader) {
-        this(FileRoots.of(baseDir), reader);
+        this(FileRoots.basedOn(baseDir), reader);
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
     public ReadDocumentTool(FileRoots roots, DocumentReader reader) {
-        this(WorkspaceFiles.local(roots), reader);
+        this(new LocalWorkspaceFiles(roots), reader);
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */
@@ -49,21 +47,14 @@ public class ReadDocumentTool implements Tool {
         this.reader = reader;
     }
 
-    @Override public String name() { return "read_document"; }
-
     @Override
-    public String description() {
-        return "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("read_document", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Reads a specific page range from a long document (PDF or Word .docx). Returns " +
                "the text with `[page N]` markers so you can cite exact pages back to the user.\n" +
                "Always use `document_outline` FIRST to see how many pages exist and where the " +
                "section you want is. Then call this with `from_page` and `to_page`.\n" +
-               "Output is capped at ~25k tokens per call — request a smaller range if needed.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "Output is capped at ~25k tokens per call — request a smaller range if needed.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -80,10 +71,14 @@ public class ReadDocumentTool implements Tool {
                         )
                 ),
                 "required", new String[]{"path", "from_page", "to_page"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         Object rawPath = arguments.get("path");
         if (rawPath == null || rawPath.toString().isBlank()) {
@@ -103,7 +98,7 @@ public class ReadDocumentTool implements Tool {
         if (target == null) {
             return roots.outsideError(relative);
         }
-        String fileError = DocBaseDirs.fileError(files, target, relative);
+        String fileError = DocumentFiles.fileError(files, target, relative);
         if (fileError != null) {
             return fileError;
         }

@@ -12,28 +12,20 @@ import java.util.function.Function;
 
 /**
  * Turns an object {@link Schema} into form fields — one place, so a workflow's
- * run form and a halt's resume dialog render inputs the same way.
- *
- * <p>Each property becomes a typed field: an enum is a dropdown, a boolean a
- * checkbox, a multiline string a textarea, a number a number box. A nested array
- * or object has no honest flat-field rendering, so it falls back to a JSON
- * textarea — the same escape hatch the step editor uses — rather than pretending
- * to be something it is not.
+ * run form and a halt's resume dialog render inputs the same way. A nested array
+ * or object has no honest flat-field rendering, so it falls back to a JSON textarea.
  */
 public final class ParamFormFields {
 
     private ParamFormFields() {}
 
-    /** Adds a field per property of {@code schema} (an object schema) to {@code form}. */
     public static void addTo(UiForm form, Schema schema) {
         addTo(form, schema, null, null);
     }
 
     /**
-     * Like {@link #addTo(UiForm, Schema)}, additionally prefilled from
-     * {@code values} (e.g. the last run's inputs) and — for {@code PATH}
-     * properties — with a Browse… button on the field when
-     * {@code browseUrlForParam} supplies a chooser URL for the property name.
+     * Prefilled from {@code values}; a {@code PATH} property gets a Browse… button
+     * when {@code browseUrlForParam} supplies a chooser URL for it.
      */
     public static void addTo(UiForm form, Schema schema,
                              Function<String, String> browseUrlForParam,
@@ -62,10 +54,8 @@ public final class ParamFormFields {
     }
 
     /**
-     * Builds the field for one property; {@code value} (when non-null) overrides
-     * the schema default — used e.g. by the file-chooser to re-render a path
-     * field with the picked path. A non-null {@code browseUrl} puts a Browse…
-     * button on the row of a {@code PATH} property.
+     * A non-null {@code value} overrides the schema default; a non-null
+     * {@code browseUrl} puts a Browse… button on a {@code PATH} property.
      */
     public static UiField field(String name, Schema prop, boolean required, String value, String browseUrl) {
         String label = label(name, prop);
@@ -77,10 +67,8 @@ public final class ParamFormFields {
                     value != null ? value : prop.getDefaultValue());
             case ARRAY, OBJECT -> UiField.textarea(name, label + " (JSON)", value)
                     .hint("A " + prop.getType().name().toLowerCase() + " — enter it as JSON.");
-            // A secret is masked and never shown back: the schema says so with
-            // PASSWORD, and a plain text box here would put it on the screen.
-            // Never prefilled either — the value the form gets back is what the
-            // user typed now, and an empty field means "leave it as it was".
+            // A secret is masked and never prefilled: an empty field means
+            // "leave it as it was".
             case PASSWORD -> UiField.password(name, label, null);
             case MULTILINE -> UiField.textarea(name, label, text);
             default -> UiField.text(name, label, text);
@@ -101,8 +89,7 @@ public final class ParamFormFields {
 
     /**
      * What kind of input a property wants: its type, except that a string
-     * with a {@link Schema.Format} of its own is that format. Keeping the two
-     * apart in one switch is what let a PASSWORD render as a plain box.
+     * with a {@link Schema.Format} of its own is that format.
      */
     private enum FieldKind { ENUM, BOOLEAN, INTEGER, NUMBER, ARRAY, OBJECT, PASSWORD, MULTILINE, TEXT }
 

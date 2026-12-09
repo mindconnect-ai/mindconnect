@@ -8,5 +8,4 @@
   installations get all three on `default-chat`; on an existing one, add
   them to the agent in the admin UI. Stored in `mc_user_memory` with
   Postgres persistence, as Markdown files under
-  `<data>/<namespace>/memory/<user>/` with file persistence. Features can
-  now add sections to every system prompt through `PromptSection`.
+  `<data>/<namespace>/memory/<user>/` with file persistence.

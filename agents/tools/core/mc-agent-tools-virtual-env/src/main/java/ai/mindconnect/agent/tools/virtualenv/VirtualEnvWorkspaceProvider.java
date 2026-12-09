@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.workspace.CommandRunner;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.workspace.WorkspaceProvider;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.CommandRunner;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,20 +25,12 @@ import java.util.stream.Stream;
 /**
  * Puts a session's files and commands on a virtual environment server.
  *
- * <p>The workspace is keyed by the template — the binding's {@code environment}
- * override, else the configured default — and the root session, so sub-agents
- * work in the files of the chat they serve. Files a user attached to the chat
- * live in the session's directory on this machine; before a tool works on the
- * workspace, new ones under {@code uploads/} are copied to {@code /workspace/uploads/}.
- *
- * <p>What the provider remembers per workspace — the running environment's id and
- * which uploads it copied — is dropped once the workspace has not been used for
- * the idle timeout (two hours by default); nothing tells the provider when a chat
- * is over. Dropping it costs nothing but a fresh acquire and one more copy of the
- * uploads. Stopping the environment is the server's business: it stops one that
- * is idle for its template's idle stop and deletes the workspace after the
- * template's retention. The timeout has to stay below that retention, or the
- * provider would take uploads for copied that went with the deleted workspace.
+ * <p>The workspace is keyed by template and root session, so sub-agents work in
+ * the files of the chat they serve; new uploads of the chat are copied in before
+ * a tool works on it. What the provider remembers per workspace is dropped after
+ * the idle timeout, since nothing says when a chat is over; the timeout must stay
+ * below the server's retention, or uploads would count as copied into a deleted
+ * workspace.
  */
 public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
 
@@ -85,7 +77,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
     }
 
     @Override
-    public WorkspaceFiles files(ToolCallScope scope, AgentTool tool, FileRoots localRoots) {
+    public WorkspaceFiles files(ToolCallScope scope, ToolBinding tool) {
         WorkspaceKey key = key(scope, tool);
         used(key);
         mirrorUploads(scope, key);
@@ -93,7 +85,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
     }
 
     @Override
-    public Optional<CommandRunner> commands(ToolCallScope scope, AgentTool tool) {
+    public Optional<CommandRunner> commands(ToolCallScope scope, ToolBinding tool) {
         WorkspaceKey key = key(scope, tool);
         used(key);
         mirrorUploads(scope, key);
@@ -104,22 +96,19 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
 
     /** The session's directory on this machine, which the prompt names; {@code null} without one. */
     private static Path localDir(ToolCallScope scope) {
-        return scope == null || !scope.hasWorkingDir() ? null : Path.of(scope.workingDir()).toAbsolutePath().normalize();
+        return scope == null ? null : scope.directories().workingDirectory().map(directory -> directory.toAbsolutePath().normalize()).orElse(null);
     }
 
-    WorkspaceKey key(ToolCallScope scope, AgentTool tool) {
+    WorkspaceKey key(ToolCallScope scope, ToolBinding tool) {
         Object override = tool == null ? null : tool.overrides().get(ENVIRONMENT_OVERRIDE);
         String template = override == null || String.valueOf(override).isBlank()
                 ? defaultTemplate : String.valueOf(override).strip();
         String sessionKey;
-        if (scope != null && scope.rootSessionId() != null) {
-            sessionKey = scope.rootSessionId().value();
-        } else if (scope != null && scope.sessionId() != null) {
-            sessionKey = scope.sessionId().value();
-        } else if (scope != null && scope.userId() != null) {
-            sessionKey = "user-" + scope.userId().value();
-        } else {
+        if (scope == null) {
             sessionKey = "shared";
+        } else {
+            sessionKey = scope.rootSessionId().or(scope::sessionId).map(SessionId::value)
+                    .or(() -> scope.userId().map(user -> "user-" + user.value())).orElse("shared");
         }
         return new WorkspaceKey(template, sessionKey, scope);
     }
@@ -131,10 +120,10 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
      * attachment could not be mirrored.
      */
     void mirrorUploads(ToolCallScope scope, WorkspaceKey key) {
-        if (scope == null || !scope.hasWorkingDir()) {
+        if (scope == null || scope.directories().workingDirectory().isEmpty()) {
             return;
         }
-        Path uploads = Path.of(scope.workingDir()).resolve(UPLOADS);
+        Path uploads = scope.directories().workingDirectory().get().resolve(UPLOADS);
         if (!Files.isDirectory(uploads)) {
             return;
         }

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-tool-api</artifactId>
+    <name>mc-agent-tool-api</name>
+    <packaging>jar</packaging>
+    <description>
+        What a tool IS: the domain of a tool binding and the ports a tool plugin
+        implements or asks for (Tool, ToolFactory, MultiToolProvider, ToolRegistry,
+        ToolEnvironment, WorkspaceFiles). A tool is the loop's Tool of
+        mc-agent-loop-api. Interfaces and values only; the
+        implementation of the ports is mc-agent-tool.
+    </description>
+
+    <dependencies>
+        <!-- A plugin tool is the loop's Tool: one interface for every tool. JDK only. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-api</artifactId>
+        </dependency>
+        <!-- AgentTool carries Jackson annotations; nothing else of Jackson is needed here. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+        </dependency>
+        <!-- Setting: how a tool names a value of the installation it reads, such as an API key. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+        </dependency>
+        <!-- Schema: how a tool declares the form a user fills in to connect an account. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-schema</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -45,7 +45,6 @@ public class CallWorkflowStep extends BaseStepContainerInstance<CallWorkflowData
 
         super.execute();
 
-        // Propagate the called workflow's result
         if (!getStepInstances().isEmpty()) {
             Object calledResult = getStepInstances().get(0).getResult();
             logDebug("called workflow '%s' returned: %s", getConfig().getWorkflow(), calledResult);

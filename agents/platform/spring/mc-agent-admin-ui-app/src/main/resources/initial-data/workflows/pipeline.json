@@ -1,0 +1,48 @@
+{
+  "type" : "workflow",
+  "name" : "pipeline",
+  "assignResultToVar" : null,
+  "resultFrom" : "out",
+  "steps" : [ {
+    "type" : "assignvariables",
+    "name" : "init",
+    "assignResultToVar" : "out",
+    "variableAssignments" : [ {
+      "varName" : "out",
+      "expressionOrVarName" : "start"
+    } ]
+  }, {
+    "type" : "foreach",
+    "name" : "loop",
+    "assignResultToVar" : "out",
+    "resultFrom" : "out",
+    "steps" : [ {
+      "type" : "assignvariables",
+      "name" : "process",
+      "assignResultToVar" : null,
+      "variableAssignments" : [ {
+        "varName" : "out",
+        "expressionOrVarName" : "seen:${item}"
+      } ]
+    } ],
+    "loopOver" : "items",
+    "runVar" : "item",
+    "indexVar" : null,
+    "parallel" : false,
+    "joinResults" : true,
+    "joinDelimiter" : ", "
+  } ],
+  "uid" : null,
+  "params" : {
+    "type" : "object",
+    "properties" : {
+      "items" : {
+        "type" : "array",
+        "items" : { "type" : "string" },
+        "description" : "The list the loop iterates over"
+      }
+    }
+  },
+  "subWorkflows" : [ ],
+  "workflowType" : null
+}

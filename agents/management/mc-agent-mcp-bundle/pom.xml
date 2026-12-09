@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-mcp-bundle</artifactId>
+    <name>mc-agent-mcp-bundle</name>
+    <packaging>pom</packaging>
+    <description>
+        The MCP add-on, one dependency beside mc-agent-bundle or mc-agent-management-bundle: the tools of
+        MCP servers in a loop (McpServer, McpToolResolver), and in a runtime the gateway as plugins
+        with its registrations on files (McpGatewayPlugin, FileMcpStorePlugin), the tool registry
+        its tools land in, and the users' own tools on files that switch a server on per user. It
+        sits on the management level because the users' tools live there. No code: only
+        dependencies; declare it with type pom.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-mcp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-toolregistry</artifactId>
+        </dependency>
+        <!-- A user's row group:mcp/<server> switches a server's tools on for that user. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-file</artifactId>
+        </dependency>
+    </dependencies>
+</project>

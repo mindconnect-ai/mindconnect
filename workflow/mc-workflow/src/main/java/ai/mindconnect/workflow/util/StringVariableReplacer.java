@@ -11,42 +11,22 @@ import java.util.function.Function;
 /**
  * Resolves {@code ${varName}} and {@code ${varName.path}} placeholders in strings.
  *
- * <p>Instantiate via the no-arg constructor (which registers {@link MapPathAccessor}
- * by default) or build a custom instance and add further {@link PathAccessor}
- * implementations to support Beans, Records, JSON strings, etc.:
- *
- * <pre>
- *   StringVariableReplacer replacer = new StringVariableReplacer();
- *   replacer.addPathAccessor(new BeanPathAccessor());
- *   ctxFactory.setStringVariableReplacer(replacer);
- * </pre>
- *
- * <p>Path traversal algorithm for {@code ${root.a.b}}:
- * <ol>
- *   <li>Look up {@code root} from the scope.
- *   <li>Find the first {@link PathAccessor} where {@link PathAccessor#supports} returns true.
- *   <li>Ask that accessor to read {@code "a.b"} from the root value.
- *   <li>Fall back to a flat lookup of the full key {@code "root.a.b"} when no accessor matches
- *       (backwards compatibility for flat variable names that contain dots).
- * </ol>
+ * <p>The no-arg constructor registers the map, bean and record accessors;
+ * {@code addPathAccessor} appends further {@link PathAccessor} implementations.
+ * When no accessor matches, the full key is looked up flat, for variable names
+ * that contain dots.
  */
 public class StringVariableReplacer {
 
     private final List<PathAccessor> pathAccessors = new ArrayList<>();
 
-    /**
-     * Creates a replacer with the built-in {@link MapPathAccessor},{@link BeanPathAccessor},{@link RecordPathAccessor} registered.
-     */
     public StringVariableReplacer() {
         pathAccessors.add(new MapPathAccessor());
         pathAccessors.add(new BeanPathAccessor());
         pathAccessors.add(new RecordPathAccessor());
     }
 
-    /**
-     * Appends a {@link PathAccessor} to the end of the accessor chain.
-     * Accessors are tried in registration order; the first matching one wins.
-     */
+    /** Accessors are tried in registration order; the first matching one wins. */
     public void addPathAccessor(PathAccessor accessor) {
         pathAccessors.add(accessor);
     }
@@ -55,14 +35,7 @@ public class StringVariableReplacer {
         return pathAccessors;
     }
 
-    // -----------------------------------------------------------------------
-    // Public API
-    // -----------------------------------------------------------------------
-
-    /**
-     * Replaces all {@code ${...}} placeholders in {@code input} using values
-     * provided by {@code getVariableValue}.  Unknown placeholders are left as-is.
-     */
+    /** Unknown placeholders are left as they are. */
     public String replaceVars(String input, Function<String, Object> getVariableValue) {
         if (input == null || !input.contains("${")) return input;
 
@@ -87,10 +60,7 @@ public class StringVariableReplacer {
         return result.toString();
     }
 
-    /**
-     * Returns all resolved placeholder expressions and their values,
-     * without modifying the input string.
-     */
+    /** The resolved placeholders and their values; the input is not modified. */
     public Map<String, String> resolveVars(String input, Function<String, Object> getVariableValue) {
         Map<String, String> map = new LinkedHashMap<>();
         if (input == null) return map;
@@ -110,20 +80,15 @@ public class StringVariableReplacer {
         return map;
     }
 
-    // -----------------------------------------------------------------------
-    // Internal helpers
-    // -----------------------------------------------------------------------
-
     private Object resolve(String placeholder, Function<String, Object> getVariableValue) {
         int dotIndex = placeholder.indexOf('.');
         String firstPart = dotIndex == -1 ? placeholder : placeholder.substring(0, dotIndex);
         String remainder = dotIndex == -1 ? null : placeholder.substring(dotIndex + 1);
 
-        // Parse the root segment — may carry an index, e.g. "tags[1]"
+        // The root segment may carry an index, e.g. "tags[1]"
         PathSegment rootSeg = PathSegment.parse(firstPart);
         Object root = getVariableValue.apply(rootSeg.name);
 
-        // Apply index on the root value if present (e.g. ${tags[1]})
         root = rootSeg.applyIndex(root);
 
         if (remainder == null) {
@@ -138,7 +103,6 @@ public class StringVariableReplacer {
             }
         }
 
-        // Fallback: try the full dotted key as a flat variable name
         return getVariableValue.apply(placeholder);
     }
 

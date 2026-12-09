@@ -1,6 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.EmbeddingHit;
 import org.junit.jupiter.api.Test;
 
@@ -15,8 +14,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MemoryEmbeddingIndexTest {
 
     private static final String MODEL = "nomic";
-    private static final UserId ALICE = UserId.of("alice");
-    private static final UserId BOB = UserId.of("bob");
+    private static final OwnerId ALICE = OwnerId.of("alice");
+    private static final OwnerId BOB = OwnerId.of("bob");
 
     private static final EntityRef FILE_A = EntityRef.of(EntityType.FILE, "files", "file-a");
     private static final EntityRef FILE_B = EntityRef.of(EntityType.FILE, "files", "file-b");

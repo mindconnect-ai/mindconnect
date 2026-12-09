@@ -22,7 +22,7 @@ import java.util.Map;
  *                          for {@value IndexDefinition#CHAT_UPLOADS} on the chat-uploads template,
  *                          {@value IndexDefinition#DEFAULT} on every other
  */
-@JsonIgnoreProperties(ignoreUnknown = true)   // records from before 0.9 still carry backend and backendConfig
+@JsonIgnoreProperties(ignoreUnknown = true)   // older records carry fields no longer read
 public record VectorStoreTemplate(
         String name,
         String embeddingConfig,

@@ -1,7 +1,10 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.Tool;
-
+import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -15,42 +18,34 @@ import java.util.Optional;
  */
 final class StateTool implements Tool {
 
-    private final DemoStore<Adventure> adventures;
+    private final DemoStore<Adventure> demoStore;
     private final String sessionId;
 
-    StateTool(DemoStore<Adventure> adventures, String sessionId) {
-        this.adventures = adventures;
+    StateTool(DemoStore<Adventure> demoStore, String sessionId) {
+        this.demoStore = demoStore;
         this.sessionId = sessionId;
     }
 
     @Override
-    public String name() {
-        return "demo_state";
-    }
-
-    @Override
-    public String description() {
-        return "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
+    public ToolDefinition definition() {
+        return ToolDefinition.of("demo_state", "Saves the player's state for this adventure: hitPoints, inventory (comma-separated), note "
                 + "(one line: where the player is and what is going on) and status (RUNNING, WON or LOST). "
-                + "Call it after every turn that changed something.";
+                + "Call it after every turn that changed something.", Schema.object()
+                .prop("hitPoints", Schema.integer().description("Current hit points"))
+                .prop("inventory", Schema.string().description("Everything the player carries, comma-separated"))
+                .prop("note", Schema.string().description("Where the player is and what is going on, one line"))
+                .prop("status", Schema.enumOf("RUNNING", "WON", "LOST"))
+                .require("hitPoints", "status"));
     }
 
     @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "hitPoints", Map.of("type", "integer", "description", "Current hit points"),
-                        "inventory", Map.of("type", "string", "description", "Everything the player carries, comma-separated"),
-                        "note", Map.of("type", "string", "description", "Where the player is and what is going on, one line"),
-                        "status", Map.of("type", "string", "enum", List.of("RUNNING", "WON", "LOST"))),
-                "required", List.of("hitPoints", "status"));
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
     public String execute(Map<String, Object> arguments) {
         // Adventures are keyed by their session, so the one of this session is one lookup.
-        Optional<Adventure> current = sessionId == null ? Optional.empty() : adventures.find(sessionId);
+        Optional<Adventure> current = sessionId == null ? Optional.empty() : demoStore.find(sessionId);
         if (current.isEmpty()) {
             return "No adventure is running in this session; nothing saved.";
         }
@@ -60,7 +55,7 @@ final class StateTool implements Tool {
                 .map(String::strip).filter(s -> !s.isEmpty()).toList();
         var state = new Adventure.CharacterState(hitPoints, inventory,
                 String.valueOf(arguments.getOrDefault("note", "")), String.valueOf(arguments.getOrDefault("status", "RUNNING")));
-        adventures.save(current.get().withState(state));
+        demoStore.save(current.get().withState(state));
         return "Saved: " + hitPoints + " HP, " + inventory.size() + " item(s), status " + state.status() + ".";
     }
 }

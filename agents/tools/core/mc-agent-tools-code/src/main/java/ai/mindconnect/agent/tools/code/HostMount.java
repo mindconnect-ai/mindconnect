@@ -6,16 +6,9 @@ import java.nio.file.Path;
  * A directory of the host machine made visible inside the code-execution
  * container, at {@link #MOUNT_POINT}.
  *
- * <p>This is a deliberate hole in the container's isolation, so it is not
- * something the model decides. The directory comes from the operator — the
- * runtime's {@code codeExecMountDir} setting, or a {@code mountDir} override on
- * one agent's tool binding — never from a tool argument. A path chosen by
- * model output is a path that will eventually be {@code /} or {@code ~/.ssh}.
- *
- * <p>Read-only unless someone opts out. The container exists so that
- * model-written code runs where it cannot do damage; handing it write access
- * to real files gives that up, and should be a sentence someone typed on
- * purpose.
+ * <p>A deliberate hole in the container's isolation, so the directory comes from
+ * the operator, never from a tool argument: a path chosen by model output will
+ * eventually be {@code /} or {@code ~/.ssh}. Read-only unless someone opts out.
  */
 public record HostMount(Path dir, boolean readOnly) {
 
@@ -28,13 +21,7 @@ public record HostMount(Path dir, boolean readOnly) {
         }
     }
 
-    /**
-     * Part of the container's session key: the mount is fixed when the
-     * container starts, so two bindings that disagree about it must not share
-     * one. {@code null} — no mount — has its own value rather than an empty
-     * string, so "no mount" and "a mount whose path stringifies to nothing"
-     * can never collide.
-     */
+    /** Part of the container key: the mount is fixed at container start. */
     public static String key(HostMount mount) {
         return mount == null ? "-" : mount.dir().toAbsolutePath() + (mount.readOnly() ? ":ro" : ":rw");
     }

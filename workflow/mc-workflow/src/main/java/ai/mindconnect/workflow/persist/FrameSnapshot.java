@@ -8,18 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One suspended container on the path from the workflow down to the halt.
- *
- * <p>A snapshot is not the whole execution — it is the <em>resume point</em>.
- * When a workflow halts, every container between the root and the halt step is
- * left half-finished: each one knows which step it would run next, and holds the
- * variables the steps below it can see. That chain, and nothing else, is what a
- * resume needs. The steps that already ran are history; replaying them is
- * exactly what a resume must <em>not</em> do.
- *
- * <p>Plain data, deliberately: the live instances hang off a {@code
- * WorkflowContext} full of script engines and listeners, none of which belongs
- * on disk. They are rebuilt on restore, never deserialised.
+ * One suspended container on the path from the workflow down to the halt. The
+ * chain of these is the resume point, not the whole execution: steps that
+ * already ran must not be replayed. Plain data, because the live instances
+ * hang off script engines and listeners that do not belong on disk.
  */
 @Data
 public class FrameSnapshot {
@@ -46,11 +38,10 @@ public class FrameSnapshot {
     /** The step's name — carried for diagnostics, and to catch a mismatched restore. */
     private String stepName;
 
-    /** Where the container would carry on. The heart of the whole snapshot. */
+    /** Where the container would carry on. */
     private int nextStepIndex;
     private int currentStepIndex;
 
-    /** The container's result so far. */
     private Object result;
 
     /**
@@ -63,10 +54,6 @@ public class FrameSnapshot {
     private int currentRunIndex;
     private List<Object> resultList = new ArrayList<>();
 
-    /**
-     * The container below this one that was itself suspended, if any. Exactly
-     * one child can be suspended — a halt stops one line of execution — so this
-     * is a chain, not a tree.
-     */
+    /** The suspended container below this one; a halt stops one line of execution, so this is a chain, not a tree. */
     private FrameSnapshot haltedChild;
 }

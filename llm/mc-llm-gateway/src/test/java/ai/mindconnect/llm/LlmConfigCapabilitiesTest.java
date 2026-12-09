@@ -2,13 +2,15 @@ package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -25,19 +27,19 @@ class LlmConfigCapabilitiesTest {
 
     private static final ObjectMapper JSON = TestJson.MAPPER;
 
-    private static LlmConfig config(LlmProvider provider, Set<LlmCapability> capabilities) {
+    private static LlmConfig config(LlmModelProvider provider, Set<LlmCapability> capabilities) {
         return new LlmConfig(LlmConfigId.random(), "test", provider,
                 "some-model", "https://example", "key", 0.7, 4096, Map.of(), null,
-                false, null, null, null, null, capabilities);
+                false, null, null, null, null, capabilities, List.of(), null);
     }
 
     private static LlmConfig config(Set<LlmCapability> capabilities) {
-        return config(LlmProvider.OPENAI, capabilities);
+        return config(StandardLlmModelProvider.OPENAI, capabilities);
     }
 
     @Test
     void notDeclaredReadsAsTheProvidersDefault() {
-        var cfg = config(LlmProvider.ANTHROPIC, null);
+        var cfg = config(StandardLlmModelProvider.ANTHROPIC, null);
 
         assertThat(cfg.declaresCapabilities()).isFalse();
         assertThat(cfg.capabilities()).isNull();
@@ -49,29 +51,30 @@ class LlmConfigCapabilitiesTest {
 
     @Test
     void providersOfArbitraryModelsDefaultToToolCallingOnly() {
-        for (LlmProvider p : Set.of(LlmProvider.LM_STUDIO, LlmProvider.OLLAMA, LlmProvider.OPENROUTER,
-                LlmProvider.TOGETHER, LlmProvider.GROQ, LlmProvider.FIREWORKS)) {
-            assertThat(config(p, null).supports(LlmCapability.VISION)).as(p.name()).isFalse();
-            assertThat(config(p, null).supports(LlmCapability.TOOL_CALLING)).as(p.name()).isTrue();
+        for (LlmModelProvider p : Set.of(StandardLlmModelProvider.LM_STUDIO, StandardLlmModelProvider.OLLAMA, StandardLlmModelProvider.OPENROUTER,
+                StandardLlmModelProvider.TOGETHER, StandardLlmModelProvider.GROQ, StandardLlmModelProvider.FIREWORKS)) {
+            assertThat(config(p, null).supports(LlmCapability.VISION)).as(p.id()).isFalse();
+            assertThat(config(p, null).supports(LlmCapability.TOOL_CALLING)).as(p.id()).isTrue();
         }
-        assertThat(config(LlmProvider.GOOGLE_GEMINI, null).supports(LlmCapability.AUDIO_INPUT)).isTrue();
+        assertThat(config(StandardLlmModelProvider.GOOGLE_GEMINI, null).supports(LlmCapability.AUDIO_INPUT)).isTrue();
     }
 
     @Test
     void aDeclaredSetWinsOverTheDefault_theEmptySetIncluded() {
-        var none = config(LlmProvider.ANTHROPIC, Set.of());
+        var none = config(StandardLlmModelProvider.ANTHROPIC, Set.of());
         assertThat(none.declaresCapabilities()).isTrue();
         assertThat(none.effectiveCapabilities()).isEmpty();
         assertThat(none.supports(LlmCapability.VISION)).isFalse();
 
-        var vision = config(LlmProvider.LM_STUDIO, Set.of(LlmCapability.VISION));
+        var vision = config(StandardLlmModelProvider.LM_STUDIO, Set.of(LlmCapability.VISION));
         assertThat(vision.supports(LlmCapability.VISION)).isTrue();
         assertThat(vision.supports(LlmCapability.TOOL_CALLING)).isFalse();
     }
 
     @Test
     void factoriesAndAliasesDeclareNothing() {
-        LlmConfig claude = LlmConfig.claude("c", "claude-sonnet-4-6", "k");
+        LlmConfig claude = LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("k");
         assertThat(claude.declaresCapabilities()).isFalse();
         assertThat(claude.supports(LlmCapability.DOCUMENTS)).isTrue();
 

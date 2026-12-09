@@ -8,8 +8,10 @@ sidebar_position: 9
 Tools are the capabilities you grant to an agent. Most ship in a
 `mc-agent-tools-*` module and register via the `ToolFactory` SPI — add the
 module to the runtime and the tool is available to assign. Some come with a
-capability of the runtime in `mc-agent-runtime-capabilities` (`tool_search`,
-`skill`, `fetch_tool_result`, and `run_agent`/`run_agents`), and dynamic bundles like Gmail or workflow tools use
+capability of the runtime — `ask_user`, `skill`, `run_agent`/`run_agents` and
+`tool_search` with the skills, sub-agents and tool search of
+`mc-agent-session`, `fetch_tool_result` with the plugins of
+`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools use
 the second SPI, `MultiToolProvider`. This page lists the built-in tools, what
 they do, and any configuration or environment keys they need.
 
@@ -17,7 +19,41 @@ Most tools need **no** configuration. The ones that do are called out in the
 **Needs** column; environment variables are documented on the
 [environment variables](./environment-variables.md) page.
 
-## Core tools (`mc-agent-tools`)
+## Which tools ask first
+
+A tool that changes something outside the conversation says so
+(`Tool.needsApproval()`), and a call of it waits for a person's approval unless
+a permission rule allows it or the installation chose to let un-ruled tools run
+(`permissionMode(PermissionMode.ALLOW)`, `mindconnect.agent.tools.permission-mode=ALLOW`). Every other
+tool runs unasked. An agent's binding marked `needsApproval` makes any tool ask.
+The whole rule is on [Approvals and questions](./approvals.md#which-calls-ask).
+
+| Asks by default | Why |
+|---|---|
+| `bash` (also the virtual environment's) | runs a command: it can change whatever the session's user can |
+| `file_write`, `file_edit`, `document_write` | write a file |
+| `process_kill` (also the virtual environment's) | ends a running process |
+| `code_execute` (container or virtual environment) | runs a program that may write to the session's directories |
+| `mail_send`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox |
+| `calendar_create`, `calendar_update`, `calendar_delete` | change an appointment and may tell its attendees |
+| `vector_upsert`, `vector_ingest_file`, `vector_delete_file` | change what a vector store holds, which everyone who searches it reads |
+| `workflow_<id>`, `run_workflow` | a workflow's steps may do anything |
+| every MCP tool (`<prefix>_<tool>`) | what a server's tool does is the server's; nothing tells one that reads from one that writes |
+
+Runs unasked: the reading tools (`file_read`, `file_list`, `glob`, `grep`,
+`process_list`, the document readers, `web_search`, `web_read`,
+`web_read_browser`, `vector_search`, `mail_folders`, `mail_list`, `mail_read`,
+`calendar_calendars`, `calendar_events`, `calendar_read`,
+`get_current_datetime`), and what keeps the agent's own state in the
+installation — `todo_write`/`todo_read`, `memory_write`/`memory_read`/`memory_delete`,
+`mail_list_add`/`mail_list_remove` (the mail views) — as well as `run_agent`,
+`run_agents`, `skill`, `tool_search`, `fetch_tool_result` and `view_attachment`
+(a sub-agent's own calls are asked about in its session).
+
+A workflow's tool step calls its tool directly, as the workflow's author configured
+it: the approval is a matter of an agent's tool call, not of a workflow step.
+
+## Core tools (`mc-agent-tools-builtin`)
 
 Always available; no API keys required.
 
@@ -27,7 +63,7 @@ Always available; no API keys required.
 | `list_agents` | Lists the agents this one may call, with their names and descriptions. Added by the runtime with `run_agent`. | — |
 | `bash` | Runs a bash command in the session's working directory; output drained as it comes, capped at 30,000 characters; `timeout` per call (default 120 s, max 600); a timed-out or cancelled command is killed with everything it spawned. `background` starts a server or watcher detached, watches it for three seconds and returns its pid, whether it is still running or already exited with which code, the log so far, and the log file (`logs/` in the session's directory). | Working dir |
 | `process_list` | Lists the background processes of this session: pid, running or exited, command and log file. Read-only. | — |
-| `process_kill` | Ends a background process of this session by pid, with everything it spawned (without a pid it still lists them, as `process_list` does). Whatever still runs when the runtime stops is killed with it. | — |
+| `process_kill` | Ends a background process of this session by pid, with everything it spawned; without a pid it ends nothing and points to `process_list`. Whatever still runs when the runtime stops is killed with it. | — |
 | `file_read` | Reads a text file with numbered lines, `cat -n` style; `offset` and `limit` page through a long one (2,000 lines or 20,000 characters per call); refuses binary files. | Working dir |
 | `file_edit` | Replaces one exact passage (`old_string` → `new_string`, unique unless `replace_all`) and returns a unified diff. Indentation the model got wrong is forgiven when the passage is otherwise unique, the file's own kept; a passage that is not there is answered with the closest one, numbered. | Working dir |
 | `file_write` | Writes a whole file, creating parent directories as needed. | Working dir |
@@ -36,15 +72,17 @@ Always available; no API keys required.
 | `grep` | Searches file contents for a regular expression under a directory or in one file, `file:line: text`, with `glob`, `ignore_case`, `context`, `files_only` and a result cap; binary files and build directories skipped. | Working dir |
 | `fetch_tool_result` | Reads again a tool result that [memory](./memory.md#how-a-history-is-made-to-fit) replaced with a note, by the id the note names. | — |
 
-## Orchestration tools (`mc-agent-runtime-capabilities`)
+## Orchestration tools (`mc-agent-session`, `mc-agent-plugins-standard`)
 
 | Tool | Description | Needs |
 |------|-------------|-------|
-| `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent's roster names someone. | — |
+| `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent names sub-agents (`subAgents`). | — |
 | `run_agents` | Fans several sub-agent calls out in parallel. Added with `run_agent`. | — |
+| `send_to_agent` | Sends a message into a sub-agent's session, which still knows what it did there. Added with `run_agent`. | — |
+| `ask_user` | Asks the user a question; the answer is the call's result, and the turn waits for it — see [what a call asks](./approvals.md#tools-that-need-an-approval). Offered to an agent that names it. | — |
 | `tool_search` | Lets the agent find and activate its *deferred* tools on demand. Added by the runtime when a tool is deferred. | — |
 | `skill` | Loads the full instructions of one [skill](./skills.md); the prompt carries only names and descriptions. Injected, not assigned. | The agent's `skills` config |
-| `view_attachment` | Shows an attached image or PDF to the model again — as a message of its own in the running turn, since media goes with a message in its own turn only. Activated for a session when an image or PDF is attached; see [images and documents as message parts](./vector-store.md#images-and-documents-as-message-parts). | — |
+| `view_attachment` | Shows an attached image or PDF to the model again — as a message of its own in the running turn, since media goes with a message in its own turn only. Activated for a session when an image or PDF is attached; see [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts). | — |
 
 The file tools resolve paths against the session's **working directory** —
 the directory the user is in. The CLI sets it to the directory it was
@@ -136,7 +174,7 @@ file tools).
 Semantic search over vector stores; embedding happens inside the tool. Needs an
 `EMBEDDING`-type [LLM config](./llm-config-json.md) (default name `embeddings`,
 via `mindconnect.vector-store.embedding-config`). See
-[vector store & file store](./vector-store.md) for the whole knowledge layer.
+[Knowledge (vector stores)](./knowledge.md) for the whole knowledge layer.
 
 | Tool | Description |
 |------|-------------|
@@ -214,47 +252,14 @@ another kind of account takes no reminders until it overrides `reminders()`.
 
 ## MCP servers (`agents/tools/mcp`)
 
-Tools from [Model Context Protocol](https://modelcontextprotocol.io) servers are
-**registered, not compiled in**. Open **MCP Servers** in the admin UI, register a
-server, and its tools join the catalog as `<prefix>_<tool>` — a server registered
-with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
-
-| Target | Runs the server as |
-|--------|--------------------|
-| `docker` | a container image, talking over stdio |
-| `process` | a local command such as `npx -y …`, talking over stdio |
-| `http` | a remote endpoint over streamable HTTP — https unless it is on localhost |
-
-- **Try before you save.** *Test connection* starts the server once and lists its tools.
-- **Suggestions.** With `MC_MCP_CATALOG_ENABLED=true` the screen searches Docker's MCP
-  catalog and prefills a registration; required secrets arrive as `${NAME}`
-  placeholders to replace with the value.
-- **Values are used as entered.** A value in `env` or `headers` — an API key, say —
-  is stored in the registration and sent as it is. `${NAME}` is reserved for
-  variables of the signed-in user; until users can set them, a registration that
-  uses one does not start. The environment of the server process is never read.
-- **Starting a server here is the installation's decision.** `process` and `docker`
-  targets run with the rights of the admin UI, and registering asks for a login, not an
-  admin role. They start only where `mindconnect.mcp.allow-process` /
-  `mindconnect.mcp.allow-docker` allow it; unset, both follow sign-in — on while
-  `mindconnect.auth.enabled` is false, off once it is true. `http` needs neither. A
-  started server inherits only `PATH`, `HOME`, locale, proxy and container-daemon
-  variables; anything else it needs goes into its registration's `env`.
-- **The prefix is fixed** once a server is registered: agents bind the tool names it
-  produces. Register a new server to use a different one.
-- **Storage:** one JSON file per server under
-  `<data.base-dir>/<namespace>/system/mcp-servers/`, the discovered tools cached beside it.
-  With `mindconnect.persistence=postgres` the same documents are rows of `mc_mcp_server`
-  and `mc_mcp_schema_cache`, per namespace; a namespace's files are imported once, the
-  first time it is used, and left where they are.
-
-Gmail ships as a bundled, **disabled** registration running
-`@gongrzhe/server-gmail-autoauth-mcp` via `npx`. Run
-`npx @gongrzhe/server-gmail-autoauth-mcp auth` once, then enable it in the admin UI.
+Tools from [Model Context Protocol](https://modelcontextprotocol.io) servers are registered, not
+compiled in, and named `<prefix>_<tool>`. Naming a server in code, registering it once and switching it
+on per user, the Admin UI's **MCP Servers** screen, which targets start where, and where registrations
+are stored: [MCP servers](./mcp.md).
 
 ## Assigning tools to an agent
 
 Which tools an agent can use is part of its definition — manage them in the
 [Admin UI → Tools](./admin-ui/tools.md) and per-agent in the
 [agent detail view](./admin-ui/agents.md). To add a tool of your own, see
-[creating a tool](./creating-a-tool.md).
+[Tools](./tools.md#a-tool-module).

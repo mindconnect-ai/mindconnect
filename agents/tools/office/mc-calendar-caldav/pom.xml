@@ -24,17 +24,15 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-calendar-core</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-calendar-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-spi</artifactId>
+            <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

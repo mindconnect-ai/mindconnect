@@ -24,22 +24,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Renders a {@link WorkflowData} tree into nested semantic-ui stacks.
+ * Renders a {@link WorkflowData} tree into nested semantic-ui stacks, read-only.
  *
- * <p>The editor reads as one list: each step is a row — {@code [type]
- * [name] … [⋯]} — joined to its neighbours without gaps, with the row's
- * actions (details, edit, delete) behind a single overflow menu on the
- * right. Container steps (block, for-each, if-branches) recurse, their
- * children indented underneath rather than boxed.
- *
- * <p><b>Steps are addressed by name.</b> Every action a card emits carries the
- * step's name, not its position in the tree — so a button still sitting in an
- * open dialog or a second tab keeps pointing at the step the user meant, even
- * after something above it was deleted or moved. Names are unique per workflow
- * ({@link ai.mindconnect.workflow.edit.StepNames}) and are the same address the
- * engine itself uses for {@code jumpTo} / {@code resultFrom}.
- *
- * <p>The builder is presentation-only; it never mutates the workflow.
+ * <p>Every action carries the step's name, not its position, so a button in an
+ * open dialog or a second tab keeps pointing at the step the user meant after
+ * something above it moved ({@link ai.mindconnect.workflow.edit.StepNames}).
  */
 public class WorkflowUiBuilder {
 
@@ -62,18 +51,13 @@ public class WorkflowUiBuilder {
         UiStack body = UiStack.of("wf-body:" + wfId);
         body.withCssClass("wf-body");
         renderSteps(body, wf.getSteps());
-        // Every row inserts below itself via its own "+", so a standing
-        // control is only needed where there is no row to hover: an empty
-        // workflow.
+        // Every row inserts below itself via its own "+", so only an empty
+        // workflow needs a standing control.
         if (wf.getSteps() == null || wf.getSteps().isEmpty()) {
             body.child(addStepControl(ROOT));
         }
         return body;
     }
-
-    // -----------------------------------------------------------------------
-    // Step list
-    // -----------------------------------------------------------------------
 
     private void renderSteps(UiStack parent, List<StepData> steps) {
         if (steps == null) return;
@@ -86,9 +70,7 @@ public class WorkflowUiBuilder {
         String ref = step.getName();
         String id = stepId(wfId, ref);
 
-        // Three buttons per row turned the editor into a wall of controls;
-        // the row shows what a step IS, and everything you can do to it
-        // waits behind one "…" button.
+        // The row shows what a step is; everything you can do to it waits behind one menu.
         UiMenuButton menu = UiMenuButton.of(id + ":menu");
         menu.icon("more");
         menu.item(UiMenuItem.of(id + ":details", "Details").icon("show")
@@ -101,14 +83,11 @@ public class WorkflowUiBuilder {
 
         UiStack row = UiStack.of(id)
                 .direction(UiStack.Direction.HORIZONTAL).gap(10)
-                // The icon says the kind before the words do — a glance down
-                // the list reads like a margin of pictograms.
                 .child(UiIcon.of(id + ":icon", iconFor(step.getType()))
                         .withCssClass("wf-step-icon"))
                 .child(UiText.of(id + ":type", step.getType()).withCssClass("wf-step-type"))
                 .child(UiText.of(id + ":name", ref).withCssClass("wf-step-name"))
-                // The "+" behind the name — visible only while the pointer is
-                // on the row. It inserts BELOW this row, in the same list.
+                // Inserts below this row, in the same list.
                 .child(UiAction.icon(id + ":add", "Add step below").icon("add")
                         .onClick(UiTrigger.api("GET",
                                 url("/" + wfId + "/add/" + enc("after:" + ref)))));
@@ -116,9 +95,7 @@ public class WorkflowUiBuilder {
         if (detail != null && !detail.isBlank()) {
             row.child(UiText.of(id + ":detail", detail).withCssClass("wf-step-detail"));
         }
-        // Where the step's result lands. Until now this lived only in the
-        // Details dialog, so the one thing that wires steps together was
-        // invisible in the list.
+        // Where the result lands: the wiring between steps, visible in the list.
         String var = step.getAssignResultToVar();
         if (var != null && !var.isBlank()) {
             row.child(UiText.of(id + ":var", "→ " + var).withCssClass("wf-step-var"));
@@ -134,10 +111,6 @@ public class WorkflowUiBuilder {
         group.withCssClass("wf-step-group");
         return group;
     }
-
-    // -----------------------------------------------------------------------
-    // Nesting: block / for-each / if
-    // -----------------------------------------------------------------------
 
     private UiNode renderNested(StepData step, String ref) {
         if (step instanceof IfData ifData) {
@@ -158,17 +131,13 @@ public class WorkflowUiBuilder {
     }
 
     /**
-     * An if renders one box per condition plus the else, each with its own
-     * "add step" control. The mutator creates a missing then/else block on the
-     * first insert, so an if whose branches are still empty is editable rather
-     * than a dead card you can only delete.
+     * Each empty branch keeps its own "add step" control, so an if whose branches
+     * are still empty is editable rather than a dead card.
      */
     private UiNode renderIf(IfData ifData, String ref) {
-        // The branches container draws no guide line of its own: each branch
-        // stack below already draws one, and two parallel lines per if turned
-        // the margin into a ruled notebook.
-        UiStack branches = UiStack.of("indent:" + wfId + ":" + ref);
-        branches.withCssClass("wf-branches");
+        // No guide line of its own: each branch stack below already draws one.
+        UiStack branchStack = UiStack.of("indent:" + wfId + ":" + ref);
+        branchStack.withCssClass("wf-branches");
         String id = stepId(wfId, ref);
 
         IfData.Condition[] conditions = ifData.getConditions();
@@ -176,7 +145,7 @@ public class WorkflowUiBuilder {
             for (int c = 0; c < conditions.length; c++) {
                 IfData.Condition cond = conditions[c];
                 String label = "if " + (cond.getCondition() == null ? "" : cond.getCondition());
-                branches.child(UiText.of(id + ":cond" + c, label).withCssClass("wf-branch-label"));
+                branchStack.child(UiText.of(id + ":cond" + c, label).withCssClass("wf-branch-label"));
 
                 UiStack thenStack = indent(ref + ":then" + c);
                 BlockData then = cond.getThenBlock();
@@ -186,11 +155,11 @@ public class WorkflowUiBuilder {
                 if (then == null || then.getSteps() == null || then.getSteps().isEmpty()) {
                     thenStack.child(addStepControl("if:" + ref + ":then:" + c));
                 }
-                branches.child(thenStack);
+                branchStack.child(thenStack);
             }
         }
 
-        branches.child(UiText.of(id + ":elseLabel", "else").withCssClass("wf-branch-label"));
+        branchStack.child(UiText.of(id + ":elseLabel", "else").withCssClass("wf-branch-label"));
         UiStack elseStack = indent(ref + ":else");
         BlockData elseBlock = ifData.getElseBlock();
         if (elseBlock != null) {
@@ -199,19 +168,12 @@ public class WorkflowUiBuilder {
         if (elseBlock == null || elseBlock.getSteps() == null || elseBlock.getSteps().isEmpty()) {
             elseStack.child(addStepControl("if:" + ref + ":else"));
         }
-        branches.child(elseStack);
+        branchStack.child(elseStack);
 
-        return branches;
+        return branchStack;
     }
 
-    // -----------------------------------------------------------------------
-    // Actions & helpers
-    // -----------------------------------------------------------------------
-
-    /**
-     * One icon per step kind. Types register openly (any {@code FooData} is a
-     * type), so unknown kinds get a neutral box rather than nothing.
-     */
+    /** Types register openly, so unknown kinds get a neutral box rather than nothing. */
     static String iconFor(String type) {
         return switch (type) {
             case "assignvariables" -> "variable";
@@ -233,10 +195,8 @@ public class WorkflowUiBuilder {
     }
 
     /**
-     * The one detail that tells this step apart from another of its kind —
-     * what a for-each loops over, where an http call goes — so the list
-     * answers "what does it do" without opening a dialog. Null when the kind
-     * has no such headline.
+     * The one detail that tells this step apart from another of its kind, so the
+     * list answers "what does it do" without a dialog. Null when there is none.
      */
     private static String detailFor(StepData step) {
         if (step instanceof ForEachData fe) {
@@ -261,8 +221,7 @@ public class WorkflowUiBuilder {
 
     /** {@code containerPath} is {@link #ROOT} or the mutator's container DSL. */
     private UiNode addStepControl(String containerPath) {
-        // Secondary, not primary: this affordance repeats once per container,
-        // and a page of dark full-strength bars is a page shouting at itself.
+        // Secondary, not primary: this affordance repeats once per container.
         return UiAction.secondary("add:" + wfId + ":" + containerPath, "+ Add step")
                 .onClick(UiTrigger.api("GET", url("/" + wfId + "/add/" + enc(containerPath))));
     }

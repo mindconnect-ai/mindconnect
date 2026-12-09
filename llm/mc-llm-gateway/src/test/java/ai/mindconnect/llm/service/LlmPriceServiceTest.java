@@ -2,11 +2,12 @@ package ai.mindconnect.llm.service;
 
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmPrice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
 
 class LlmPriceServiceTest {
 
@@ -27,7 +29,8 @@ class LlmPriceServiceTest {
         configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
         prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
         service = new LlmPriceService(prices, configs);
-        configs.save(LlmConfig.claude("claude", "claude-sonnet-5", "key"));
+        configs.save(LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key"));
         configs.save(LlmConfig.alias("default", "claude"));
     }
 
@@ -36,8 +39,9 @@ class LlmPriceServiceTest {
     }
 
     static LlmPrice price(String config, String model, String from, String to) {
-        return LlmPrice.of(config, model, LocalDate.parse(from), to == null ? null : LocalDate.parse(to), "USD",
-                new BigDecimal("3"), new BigDecimal("15"), null);
+        return LlmPrice.of(config, model, LocalDate.parse(from), new BigDecimal("3"), new BigDecimal("15"))
+                .withValidTo(to == null ? null : LocalDate.parse(to))
+                .withCurrency("USD");
     }
 
     @Test
@@ -115,7 +119,7 @@ class LlmPriceServiceTest {
 
     @Test
     void aPriceWithoutAModelIsRefused() {
-        LlmPrice noModel = new LlmPrice(ai.mindconnect.llm.management.api.domain.LlmPriceId.random(), "claude", " ",
+        LlmPrice noModel = new LlmPrice(LlmPriceId.random(), "claude", " ",
                 LocalDate.parse("2026-01-01"), null, "USD", BigDecimal.ONE, BigDecimal.ONE, null);
 
         assertThatThrownBy(() -> service.save(noModel)).hasMessageContaining("needs the model");

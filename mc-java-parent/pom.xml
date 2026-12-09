@@ -44,9 +44,6 @@
         <revision>0.8.5</revision>
         <sha1></sha1>
         <changelist>-SNAPSHOT</changelist>
-        <!-- Version of the published semantic-ui artifacts (their own repo:
-             mindconnect-ai/mc-semantic-ui) consumed across the monorepo. -->
-        <semantic-ui.version>0.4.4</semantic-ui.version>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -58,6 +55,8 @@
         <spring-boot.version>3.5.13</spring-boot.version>
         <!-- ArchUnit for the per-area arch-tests modules (common/mc-arch-rules). -->
         <archunit.version>1.5.1</archunit.version>
+        <!-- Error Prone: build-time only, runs inside javac (see the errorprone profile). -->
+        <errorprone.version>2.53.0</errorprone.version>
     </properties>
 
     <dependencyManagement>
@@ -133,6 +132,12 @@
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <version>${spring-boot.version}</version>
                 </plugin>
+                <!-- Pinned so that `mvn exec:java` on a demo runs the same plugin everywhere. -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>3.7.0</version>
+                </plugin>
             </plugins>
         </pluginManagement>
         <plugins>
@@ -172,6 +177,49 @@
         SNAPSHOTs are not published (Central hosts releases only).
     -->
     <profiles>
+        <!--
+            Error Prone with every check off except the ones that catch comparisons of types
+            that can never be equal, e.g. TurnId.equals(Optional<TurnId>). javac needs
+            JDK-internal exports for it, which only a JVM flag can give, so the profile is
+            switched on by the same file that gives them: this repository's .mvn/jvm.config
+            sets -Dmc.errorprone=true beside the add-exports lines. A project that uses this
+            parent builds without Error Prone; to opt in, copy those lines (the add-exports
+            and -Dmc.errorprone=true) from this repository's .mvn/jvm.config into its own.
+        -->
+        <profile>
+            <id>errorprone</id>
+            <activation>
+                <property>
+                    <name>mc.errorprone</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-compiler-plugin</artifactId>
+                            <configuration>
+                                <annotationProcessorPaths combine.children="append">
+                                    <path>
+                                        <groupId>com.google.errorprone</groupId>
+                                        <artifactId>error_prone_core</artifactId>
+                                        <version>${errorprone.version}</version>
+                                    </path>
+                                </annotationProcessorPaths>
+                                <compilerArgs combine.children="append">
+                                    <arg>-XDcompilePolicy=simple</arg>
+                                    <arg>--should-stop=ifError=FLOW</arg>
+                                    <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                                    <arg>-Xplugin:ErrorProne -XepDisableAllChecks -Xep:EqualsIncompatibleType:ERROR -Xep:CollectionIncompatibleType:ERROR -Xep:JUnitIncompatibleType:ERROR -Xep:AssertSameIncompatible:ERROR</arg>
+                                </compilerArgs>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+            </build>
+        </profile>
         <!--
             PMD and CPD as a review aid, on demand:
               mvn -Ppmd -f agents/pom.xml verify -DskipTests

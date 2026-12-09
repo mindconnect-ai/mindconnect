@@ -42,6 +42,15 @@ public record McpHttpEndpoint(
         if (callTimeout == null) callTimeout = Duration.ofSeconds(60);
     }
 
+    /** The header values masked, should the endpoint reach a string after all. */
+    @Override
+    public String toString() {
+        StringBuilder names = new StringBuilder();
+        headers.keySet().forEach(name -> names.append(names.isEmpty() ? "" : ", ").append(name).append("=***"));
+        return "McpHttpEndpoint[url=" + origin() + ", headers={" + names + "}, connectTimeout=" + connectTimeout
+                + ", callTimeout=" + callTimeout + "]";
+    }
+
     /** The origin, for logs and error messages — never the full URL with its query. */
     public String origin() {
         return url.getScheme() + "://" + url.getAuthority();

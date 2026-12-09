@@ -226,6 +226,26 @@ request time, so the store that holds the registry can never hold a secret.
 export ACME_REGISTRY_TOKEN=ghp_…
 ```
 
+A namespace admin writes the registry; which variables it may name is the
+operator's: list them in `mindconnect.registry.token-env-vars`. Saving a registry
+whose token variable is not listed is refused with a message naming that
+setting — otherwise a registry could hand any variable of the process, an LLM
+key among them, to whatever host it is read from.
+
+```bash
+export MINDCONNECT_REGISTRY_TOKEN_ENV_VARS=ACME_REGISTRY_TOKEN
+```
+
+A registry saved before the list existed keeps reading the variable it names,
+with a warning in the log, until you list it.
+
+The hosts are the operator's too: a registry is read over https only, from a
+host in `mindconnect.registry.allowed-hosts` — by default
+`raw.githubusercontent.com`. Redirects are followed by hand and each one is
+checked against the same list, so a redirect cannot carry the token anywhere
+else. A GitHub Enterprise raw host has to be listed before a registry can name
+it.
+
 ## Configuration
 
 | Property | Default | What it does |
@@ -234,6 +254,8 @@ export ACME_REGISTRY_TOKEN=ghp_…
 | `mindconnect.registry.default-source` | — | `owner/repo[@ref][:index-path]`, added on first start when no registry is configured yet |
 | `mindconnect.registry.cache-ttl` | `PT10M` | how long a fetched index or file is reused; the screen's *Refresh* drops it |
 | `mindconnect.registry.timeout` | `PT20S` | per-request HTTP timeout |
+| `mindconnect.registry.allowed-hosts` | `raw.githubusercontent.com` | hosts a registry may be read from, comma-separated; https only |
+| `mindconnect.registry.token-env-vars` | — | environment variables a registry may name as its token, comma-separated; none when unset |
 
 Registries are stored per namespace under
 `<data-base-dir>/<namespace>/system/registries/<id>.json`. With
@@ -284,8 +306,11 @@ The import screen says this above the buttons, once, before the click.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-registry-core` | What a registry is: domain, the three ports, the import service that walks packages and dependencies |
-| `mc-agent-registry` | The GitHub client, the file-backed store of registries, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-api` | What a registry is: domain, `RegistryService` and the three outbound ports |
+| `mc-agent-registry` | The import service that walks packages and dependencies, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-github` | The GitHub client: raw files over HTTPS, optional token |
+| `mc-agent-registry-file` / `mc-agent-registry-pg` | The store of configured registries on files / on Postgres |
+| `mc-agent-registry-initialdata` | The registries an installation starts with, from `initial-data/registries/` |
 | `mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 
 Installers are contributed by the module that owns the entity, so an installation

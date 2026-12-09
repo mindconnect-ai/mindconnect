@@ -1,8 +1,13 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
+import ai.mindconnect.common.TestOnly;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
@@ -28,13 +33,15 @@ public final class DocumentWriteTool implements Tool {
     private final FileRoots roots;
     private final WorkspaceFiles files;
 
+    @TestOnly
     public DocumentWriteTool(Path baseDir) {
-        this(FileRoots.of(baseDir));
+        this(FileRoots.basedOn(baseDir));
     }
 
     /** Rooted at the session's directories — the base for relative paths, the rest by absolute path. */
+    @TestOnly
     public DocumentWriteTool(FileRoots roots) {
-        this(WorkspaceFiles.local(roots));
+        this(new LocalWorkspaceFiles(roots));
     }
 
     /** Working on {@code files}: this machine's, or a workspace that lives elsewhere. */
@@ -44,21 +51,7 @@ public final class DocumentWriteTool implements Tool {
         this.baseDir = roots.base();
     }
 
-    @Override
-    public String name() {
-        return "document_write";
-    }
-
-    @Override
-    public String description() {
-        return "Writes a Word (.docx) document from sections. Each section is an object with "
-                + "'title', optional 'level' (1-4, default 1) and 'content'. Pass 'template' "
-                + "(path to an existing .docx) to inherit its styles; otherwise headings are "
-                + "formatted directly. Overwrites the target file.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> section = Map.of("type", "object",
                 "properties", Map.of(
                         "title", Map.of("type", "string"),
@@ -77,7 +70,25 @@ public final class DocumentWriteTool implements Tool {
         return schema;
     }
 
+    /** Writes a file. */
     @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
+    @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("document_write", "Writes a Word (.docx) document from sections. Each section is an object with "
+                + "'title', optional 'level' (1-4, default 1) and 'content'. Pass 'template' "
+                + "(path to an existing .docx) to inherit its styles; otherwise headings are "
+                + "formatted directly. Overwrites the target file.", parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String relative = arguments.get("path") instanceof String p && !p.isBlank() ? p : null;
         if (relative == null || !(arguments.get("sections") instanceof List<?> sections)

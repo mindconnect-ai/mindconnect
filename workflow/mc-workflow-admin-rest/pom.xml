@@ -32,42 +32,35 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- JSON (de)serialization of WorkflowData -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-jackson</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- SPI lookup: auto-discovers every WorkflowConfigurer on the classpath
              (json:, javascript:, … resolvers) so runs resolve them. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-step-form</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-ui-diagram</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-persistence</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-spi-lookup</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The UiNode model + renderer this admin renders into -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-core</artifactId>
-            <version>${semantic-ui.version}</version>
         </dependency>
 
         <!-- Versions inherited from the parent (spring-boot-starter-parent BOM) -->

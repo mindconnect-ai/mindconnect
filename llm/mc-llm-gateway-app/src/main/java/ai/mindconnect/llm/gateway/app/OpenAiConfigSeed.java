@@ -1,13 +1,10 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfigType;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,38 +28,40 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(OpenAiConfigSeed.class);
     private static final String KEY = "${OPENAI_API_KEY}";
 
-    private final LlmConfigRepository configs;
-    private final ThreadBoundScopeSupplier scope;
+    private final LlmConfigRepository llmConfigRepository;
+    private final ThreadBoundLlmScopeSupplier scope;
     private final String namespace;
 
-    OpenAiConfigSeed(LlmConfigRepository configs, ThreadBoundScopeSupplier scope,
+    OpenAiConfigSeed(LlmConfigRepository llmConfigRepository, ThreadBoundLlmScopeSupplier scope,
                      @Value("${mindconnect.llm.seed-namespace:default}") String namespace) {
-        this.configs = configs;
+        this.llmConfigRepository = llmConfigRepository;
         this.scope = scope;
         this.namespace = namespace;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        scope.runIn(Scope.of(new Namespace(namespace)), () -> {
+        scope.runIn(namespace, () -> {
             for (LlmConfig config : seeds()) {
-                if (configs.findByName(config.name()).isEmpty()) {
-                    configs.save(config);
+                if (llmConfigRepository.findByName(config.name()).isEmpty()) {
+                    llmConfigRepository.save(config);
                     log.info("Seeded LLM config '{}' ({}) in namespace '{}'", config.name(), config.model(), namespace);
                 }
             }
-            return null;
         });
     }
 
     private static List<LlmConfig> seeds() {
-        String baseUrl = LlmProvider.OPENAI.defaultBaseUrl();
+        String baseUrl = StandardLlmModelProvider.OPENAI.defaultBaseUrl();
         return List.of(
-                LlmConfig.openAi("openai-chat", "gpt-5.4-mini", KEY),
-                new LlmConfig(LlmConfigId.random(), "openai-embedding", LlmProvider.OPENAI,
+                LlmConfig.of("openai-chat", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(KEY),
+                new LlmConfig(LlmConfigId.random(), "openai-embedding", StandardLlmModelProvider.OPENAI,
                         "text-embedding-3-small", baseUrl, KEY, 0.0, 0, Map.of(), null, false, null,
-                        null, null, LlmConfigType.EMBEDDING, null),
-                LlmConfig.speechToText("openai-transcription", LlmProvider.OPENAI,
-                        "gpt-4o-mini-transcribe", baseUrl, KEY));
+                        null, null, LlmConfigType.EMBEDDING, null, List.of(), null),
+                LlmConfig.of("openai-transcription", StandardLlmModelProvider.OPENAI, "gpt-4o-mini-transcribe")
+                        .withType(LlmConfigType.SPEECH_TO_TEXT)
+                        .withBaseUrl(baseUrl)
+                        .withApiKey(KEY));
     }
 }

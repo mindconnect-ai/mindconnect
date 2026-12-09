@@ -4,20 +4,22 @@ import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
+import java.util.Optional;
 
 class LlmConfigResolvedTest {
 
     private static LlmConfig config(String model, String baseUrl, String apiKey) {
-        return new LlmConfig(LlmConfigId.random(), "test", LlmProvider.OPENAI,
-                model, baseUrl, apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null);
+        return new LlmConfig(LlmConfigId.random(), "test", StandardLlmModelProvider.OPENAI,
+                model, baseUrl, apiKey, 0.7, 4096, Map.of(), null, false, null, null, null, null, null, List.of(), null);
     }
 
     @Test
@@ -38,7 +40,7 @@ class LlmConfigResolvedTest {
     void personalVariablesReachTheApiKeyOnly() {
         EnvVarResolver personal = new EnvVarResolver() {
             final Map<String, String> vars = Map.of("OPENAI_API_KEY", "sk-alice", "OPENAI_BASE_URL", "https://alice.example", "LLM_MODEL", "alices-model");
-            @Override public java.util.Optional<String> get(String name) { return java.util.Optional.ofNullable(vars.get(name)); }
+            @Override public Optional<String> get(String name) { return Optional.ofNullable(vars.get(name)); }
             @Override public Map<String, String> asMap() { return vars; }
             @Override public boolean personal() { return true; }
         };
@@ -90,7 +92,7 @@ class LlmConfigResolvedTest {
         var cfg = config("gpt-4o", "https://api.openai.com", "key");
         var r = LlmConfigResolver.resolved(cfg);
         assertThat(r.id()).isEqualTo(cfg.id());
-        assertThat(r.provider()).isEqualTo(LlmProvider.OPENAI);
+        assertThat(r.provider()).isEqualTo(StandardLlmModelProvider.OPENAI);
         assertThat(r.defaultTemperature()).isEqualTo(0.7);
         assertThat(r.maxOutputTokens()).isEqualTo(4096);
     }

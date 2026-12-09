@@ -9,10 +9,16 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  * <p>The agent runs its full chat turn — tools, sub-agents, reviewers — in a
  * fresh session opened for this call. The message may reference workflow
  * variables ({@code ${var}}), resolved before sending.
- *
- * <p>Type discriminator: {@code agentcall}.
  */
 public class AgentCallData extends BaseStepData {
+
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "agentcall";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
 
     /** Name of the {@code AgentDefinition} to call. */
     private String agent;
@@ -24,9 +30,8 @@ public class AgentCallData extends BaseStepData {
      * {@code llmConfigName}, {@code description}, and {@code tools} — a list
      * of maps with {@code name}, optional {@code tool} (alias target) and
      * {@code overrides} (config + params pins). String values anywhere in the
-     * spec are expression-resolved against the workflow scope, so e.g. a
-     * store name can flow into a pin: {@code {"params": {"store": "${store}"}}}.
-     * Upserting is idempotent per name — a ForEach reuses one definition.
+     * spec are expression-resolved against the workflow scope. Upserting is
+     * idempotent per name, so a ForEach reuses one definition.
      */
     private java.util.Map<String, Object> agentSpec;
 

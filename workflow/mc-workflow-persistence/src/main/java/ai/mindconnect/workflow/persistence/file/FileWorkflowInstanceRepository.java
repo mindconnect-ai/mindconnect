@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.persistence.file;
 
+import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
@@ -9,7 +10,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
- * Suspended instances as one JSON file each, under {@code <baseDir>/instances/}.
+ * Instances as one JSON file each, under {@code <baseDir>/<partition>/workflows/instances/}.
  *
  * <p>Writes go through a temporary file and an atomic rename: a suspended
  * instance is the only record that a run ever happened, and a half-written file
@@ -57,14 +57,6 @@ public class FileWorkflowInstanceRepository implements WorkflowInstanceRepositor
         return FileWorkflowDataRepository.directory(baseDir, partition).resolve("instances");
     }
 
-    /** A partition is one directory level: a plain, non-blank name. */
-    static String checkPartition(String partition) {
-        if (partition == null || partition.isBlank() || !partition.matches("[A-Za-z0-9._-]+") || partition.startsWith(".")) {
-            throw new IllegalArgumentException("Not a valid partition: '" + partition + "'");
-        }
-        return partition;
-    }
-
     @Override
     public String save(WorkflowInstanceSnapshot snapshot) {
         if (snapshot.getInstanceId() == null || snapshot.getInstanceId().isBlank()) {
@@ -73,10 +65,7 @@ public class FileWorkflowInstanceRepository implements WorkflowInstanceRepositor
         String json = serializer.toJson(snapshot);
         Path target = fileFor(snapshot.getInstanceId());
         try {
-            Path temp = Files.createTempFile(instancesDir(), "snapshot", ".tmp");
-            Files.writeString(temp, json, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.writeString(target, json);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write " + target, e);
         }

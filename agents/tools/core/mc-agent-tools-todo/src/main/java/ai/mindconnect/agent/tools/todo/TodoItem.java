@@ -5,7 +5,7 @@ import java.util.UUID;
 /**
  * One entry on an agent's working todo list.
  *
- * @param id          stable identifier; lets the LLM target items by id when patching
+ * @param id          identifier within one saved list
  * @param content     short imperative form, e.g. {@code "Implement TodoWriteTool"}
  * @param activeForm  present-participle phrasing used when the item is in progress,
  *                    e.g. {@code "Implementing TodoWriteTool"}. Nullable — falls back

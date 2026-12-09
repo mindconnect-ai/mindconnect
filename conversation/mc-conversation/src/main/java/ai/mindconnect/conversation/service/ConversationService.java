@@ -23,15 +23,15 @@ import ai.mindconnect.conversation.port.out.MessageRepository;
 /** Conversations on their two repositories, with the channels they may happen in. */
 public final class ConversationService implements ConversationManager {
 
-    private final ConversationRepository conversations;
-    private final MessageRepository messages;
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
     private final List<ConversationChannel> channels;
     private final Clock clock;
 
-    public ConversationService(ConversationRepository conversations, MessageRepository messages,
+    public ConversationService(ConversationRepository conversationRepository, MessageRepository messageRepository,
                                List<ConversationChannel> channels, Clock clock) {
-        this.conversations = conversations;
-        this.messages = messages;
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
         this.channels = List.copyOf(channels);
         this.clock = clock;
     }
@@ -41,18 +41,18 @@ public final class ConversationService implements ConversationManager {
         if (channel != null && channelNamed(channel).isEmpty()) {
             throw new IllegalArgumentException("There is no channel " + channel);
         }
-        return conversations.save(new Conversation(ConversationId.random(), topic, channel, ConversationStatus.OPEN,
+        return conversationRepository.save(new Conversation(ConversationId.random(), topic, channel, ConversationStatus.OPEN,
                 List.of(), metadata, clock.instant(), clock.instant()));
     }
 
     @Override
     public Optional<Conversation> find(ConversationId conversation) {
-        return conversations.findById(conversation);
+        return conversationRepository.findById(conversation);
     }
 
     @Override
     public List<Conversation> list(PageRequest page) {
-        return conversations.findAll(page);
+        return conversationRepository.findAll(page);
     }
 
     @Override
@@ -61,7 +61,7 @@ public final class ConversationService implements ConversationManager {
         Conversation found = existing(conversation);
         Participant joined = new Participant(ParticipantId.random(), conversation, type, refId, displayName, metadata,
                 clock.instant(), null);
-        conversations.save(found.with(joined, clock.instant()));
+        conversationRepository.save(found.with(joined, clock.instant()));
         return joined;
     }
 
@@ -69,7 +69,7 @@ public final class ConversationService implements ConversationManager {
     public void leave(ConversationId conversation, ParticipantId participant) {
         Conversation found = existing(conversation);
         found.participant(participant).filter(Participant::present).ifPresent(present ->
-                conversations.save(found.with(present.leaving(clock.instant()), clock.instant())));
+                conversationRepository.save(found.with(present.leaving(clock.instant()), clock.instant())));
     }
 
     @Override
@@ -95,28 +95,28 @@ public final class ConversationService implements ConversationManager {
             throw new IllegalArgumentException(
                     "Participant " + from + " takes no part in conversation " + conversation.id());
         }
-        return messages.append(conversation.id(), place -> new Message(MessageId.random(), conversation.id(), place,
+        return messageRepository.append(conversation.id(), place -> new Message(MessageId.random(), conversation.id(), place,
                 from, content, clock.instant(), metadata));
     }
 
     @Override
     public List<Message> history(ConversationId conversation, PageRequest page) {
-        return messages.findByConversation(conversation, page);
+        return messageRepository.findByConversation(conversation, page);
     }
 
     @Override
     public void close(ConversationId conversation) {
-        conversations.save(existing(conversation).withStatus(ConversationStatus.CLOSED, clock.instant()));
+        conversationRepository.save(existing(conversation).withStatus(ConversationStatus.CLOSED, clock.instant()));
     }
 
     @Override
     public void delete(ConversationId conversation) {
-        messages.deleteByConversation(conversation);
-        conversations.deleteById(conversation);
+        messageRepository.deleteByConversation(conversation);
+        conversationRepository.deleteById(conversation);
     }
 
     private Conversation existing(ConversationId conversation) {
-        return conversations.findById(conversation)
+        return conversationRepository.findById(conversation)
                 .orElseThrow(() -> new IllegalArgumentException("There is no conversation " + conversation));
     }
 

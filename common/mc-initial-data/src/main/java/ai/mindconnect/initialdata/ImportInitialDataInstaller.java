@@ -1,39 +1,23 @@
 package ai.mindconnect.initialdata;
 
-import org.springframework.core.io.Resource;
-
 import java.util.function.Predicate;
 
 /**
  * {@link InitialDataInstaller} for non-file targets (a database, a repository,
- * an in-memory store). The app supplies two callbacks:
- *
- * <ul>
- *   <li>an <b>existence check</b> — does an entry with this id already exist?</li>
- *   <li>an <b>importer</b> — parse the resource and persist it (JSON → object →
- *       {@code repository.save(...)}, say).</li>
- * </ul>
- *
- * <p>Example:
- * <pre>{@code
- * var installer = new ImportInitialDataInstaller(
- *         id -> store.load(id).isPresent(),
- *         (id, res) -> store.save(id, parse(res)));
- * installer.install("classpath:initial-data/workflows/*.json");
- * }</pre>
+ * an in-memory store): the app passes the existence check and the importer.
  */
 public class ImportInitialDataInstaller implements InitialDataInstaller {
 
-    /** Parses and persists one bundled resource under {@code id}. */
+    /** Parses and persists one bundled entry under {@code id}. */
     @FunctionalInterface
-    public interface ResourceImporter {
-        void importResource(String id, Resource resource) throws Exception;
+    public interface Importer {
+        void importEntry(String id, InitialData entry) throws Exception;
     }
 
     private final Predicate<String> existsCheck;
-    private final ResourceImporter importer;
+    private final Importer importer;
 
-    public ImportInitialDataInstaller(Predicate<String> existsCheck, ResourceImporter importer) {
+    public ImportInitialDataInstaller(Predicate<String> existsCheck, Importer importer) {
         this.existsCheck = existsCheck;
         this.importer = importer;
     }
@@ -44,7 +28,7 @@ public class ImportInitialDataInstaller implements InitialDataInstaller {
     }
 
     @Override
-    public void install(String id, Resource resource) throws Exception {
-        importer.importResource(id, resource);
+    public void install(String id, InitialData entry) throws Exception {
+        importer.importEntry(id, entry);
     }
 }

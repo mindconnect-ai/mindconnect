@@ -1,18 +1,19 @@
 package ai.mindconnect.mail.index;
 
+import ai.mindconnect.mail.index.adapter.memory.InMemoryMailIndexStore;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailAttachment;
-import ai.mindconnect.mail.MailBody;
-import ai.mindconnect.mail.MailDraft;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.Outcome;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailBody;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.Outcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -242,7 +243,7 @@ class MailIndexTest {
         @Override public MailPage list(String folderId, int skip, int limit, MailQuery query) {
             lists++;
             List<MailMessage> sorted = new ArrayList<>(messages);
-            sorted.sort(FolderWindow.NEWEST_FIRST);
+            sorted.sort(MailMessage.NEWEST_FIRST);
             return MailPage.of(sorted.stream().skip(skip).limit(limit).toList(), sorted.size());
         }
         @Override public List<MailFolder> folders() { return List.of(MailFolder.of("INBOX", "Inbox")); }

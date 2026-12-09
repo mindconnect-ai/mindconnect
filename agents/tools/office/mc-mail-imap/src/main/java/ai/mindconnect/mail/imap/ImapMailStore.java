@@ -1,17 +1,17 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.MailStoreException;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailFolder;
-import ai.mindconnect.mail.MailFile;
-import ai.mindconnect.mail.MailDraft;
-import ai.mindconnect.mail.MailBody;
-import ai.mindconnect.mail.MailAttachment;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.Outcome;
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailBody;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.Outcome;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,17 +21,10 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * A mailbox over IMAP or POP3, with SMTP for sending — the
- * {@code mc-agent-tools-email} machinery behind {@link MailStore}.
+ * A mailbox over IMAP or POP3, with SMTP for sending.
  *
- * <p><b>One connection per call, not one per store.</b> The tool module made
- * that choice for a reason that holds here too: a pooled IMAP connection has
- * to stay honest across a password change and a server that drops it while
- * idle, and a connect is a round-trip, not a session. A screen that shows a
- * folder makes one; the cost is visible and bounded.
- *
- * <p>The exception here is {@link #list}, which opens the folder once and
- * searches it twice — see there.
+ * <p>One connection per call: a pooled IMAP connection would have to survive
+ * password changes and idle drops.
  */
 public final class ImapMailStore implements MailStore {
 
@@ -43,17 +36,13 @@ public final class ImapMailStore implements MailStore {
 
     @Override
     public List<MailFolder> folders() {
-        try {
-            List<String> names = Mailbox.folders(account);
-            List<MailFolder> folders = new ArrayList<>(names.size());
-            for (String name : names) {
-                folders.add(MailFolder.of(name, displayName(name)));
-            }
-            folders.sort(inboxFirst());
-            return folders;
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+        List<String> names = Mailbox.folders(account);
+        List<MailFolder> folders = new ArrayList<>(names.size());
+        for (String name : names) {
+            folders.add(MailFolder.of(name, displayName(name)));
         }
+        folders.sort(inboxFirst());
+        return folders;
     }
 
     /**
@@ -76,59 +65,39 @@ public final class ImapMailStore implements MailStore {
                 // The plain case, and the only one with an exact total: SEARCH
                 // answers with message numbers, so the page and how many
                 // matched in all come back from one round trip.
-                Mailbox.Page found = mailbox.list(limit, skip, unreadOnly, from, subject, since, before);
-                return MailPage.of(found.messages(), found.matching());
+                return mailbox.list(query, limit, skip);
             }
-            // IMAP ANDs its search terms, so one SEARCH for a word in both the
-            // sender and the subject finds only messages that have it in both
-            // — never what a person means. Two searches on one open folder,
-            // merged by id.
             Map<String, MailMessage> merged = new LinkedHashMap<>();
             // The word in the subject (with the sender filter, if any), then in
             // the sender (with the subject filter); a filter on the field the
             // word already takes is checked afterwards.
-            for (MailMessage message : mailbox.list(skip + limit, 0, unreadOnly, from, search, since, before)
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, from, search, since, before), skip + limit, 0)
                     .messages()) {
-                if (contains(message.subject(), subject)) merged.put(message.id(), message);
+                if (MailQuery.contains(message.subject(), subject)) merged.put(message.id(), message);
             }
-            for (MailMessage message : mailbox.list(skip + limit, 0, unreadOnly, search, subject, since, before)
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, search, subject, since, before), skip + limit, 0)
                     .messages()) {
-                if (contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
+                if (MailQuery.contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
             }
             List<MailMessage> page = merged.values().stream()
-                    .sorted(Comparator.comparing(MailMessage::receivedAt,
-                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .sorted(MailMessage.NEWEST_FIRST)
                     .skip(skip)
                     .limit(limit)
                     .toList();
-            // No total for a search. The two counts would double-count every
-            // message that matches both halves, and finding the overlap means
-            // fetching everything — which is the cost paging exists to avoid.
-            // MailPage.uncounted says so, and the pager offers one more page
-            // at a time instead of inventing a last one.
+            // No total for a search: the two counts would double-count every
+            // message that matches both halves.
             return MailPage.uncounted(page);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
-    }
-
-    /** Case-insensitive "contains", true when there is nothing to look for. */
-    private static boolean contains(String text, String wanted) {
-        if (wanted == null) return true;
-        return text != null && text.toLowerCase(java.util.Locale.ROOT)
-                .contains(wanted.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Override
     public MailMessage read(String folderId, String messageId) {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             return mailbox.read(messageId, MAX_BODY_CHARS);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
-    /** One connection for the lot: opening one per message is what made a filtered list crawl. */
+    /** One connection for the lot. */
     @Override
     public List<MailMessage> read(String folderId, List<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) return List.of();
@@ -142,19 +111,15 @@ public final class ImapMailStore implements MailStore {
                 }
             }
             return found;
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
-    /** One FETCH for all the envelopes — a listing never needed the bodies. */
+    /** One FETCH for all the envelopes; a listing needs no bodies. */
     @Override
     public List<MailMessage> summaries(String folderId, List<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) return List.of();
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             return mailbox.summaries(messageIds);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -163,19 +128,13 @@ public final class ImapMailStore implements MailStore {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
             MailText.Extract extract = mailbox.body(messageId);
             return new MailBody(extract.html(), extract.text());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
     @Override
     public List<MailAttachment> attachments(String folderId, String messageId) {
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
-            return mailbox.attachments(messageId).stream()
-                    .map(a -> new MailAttachment(String.valueOf(a.index()), a.name(), a.contentType(), a.size()))
-                    .toList();
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+            return mailbox.attachments(messageId);
         }
     }
 
@@ -188,10 +147,7 @@ public final class ImapMailStore implements MailStore {
             throw new MailStoreException("There is no attachment \"" + attachmentId + "\" on that message.");
         }
         try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
-            MailText.AttachedFile file = mailbox.attachment(messageId, index);
-            return new MailFile(file.name(), file.contentType(), file.data());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
+            return mailbox.attachment(messageId, index);
         }
     }
 
@@ -238,24 +194,20 @@ public final class ImapMailStore implements MailStore {
                     outcomes.add(new Outcome.Failed(id, e.getMessage()));
                 }
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
         return outcomes;
     }
 
     @Override
-    public void restore(String folderId, List<String> receipt) {
-        if (receipt == null || receipt.isEmpty()) return;
+    public void restore(String folderId, List<String> receipts) {
+        if (receipts == null || receipts.isEmpty()) return;
         String trash = Mailbox.trash(account);
         if (trash == null) return;
         try (Mailbox mailbox = Mailbox.open(account, trash, true)) {
             String target = folderId == null || folderId.isBlank() ? "INBOX" : folderId;
-            for (String header : receipt) {
+            for (String header : receipts) {
                 mailbox.moveByMessageIdHeader(header, target);
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -287,8 +239,6 @@ public final class ImapMailStore implements MailStore {
                     outcomes.add(new Outcome.Failed(id, e.getMessage()));
                 }
             }
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
         return outcomes;
     }
@@ -302,8 +252,6 @@ public final class ImapMailStore implements MailStore {
         }
         try (Mailbox mailbox = Mailbox.open(account, folderId, true)) {
             mailbox.setSeen(messageId, seen);
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
         }
     }
 
@@ -314,15 +262,7 @@ public final class ImapMailStore implements MailStore {
 
     @Override
     public String send(MailDraft draft) {
-        try {
-            return MailSender.send(account, draft.to(), draft.cc(), draft.subject(),
-                    draft.isHtml() ? draft.html() : draft.body(), draft.isHtml(),
-                    draft.attachments().stream()
-                            .map(f -> new MailSender.Attachment(f.name(), f.contentType(), f.data()))
-                            .toList());
-        } catch (MailAccessException | MailConfigurationException e) {
-            throw new MailStoreException(e.getMessage(), e);
-        }
+        return MailSender.send(account, draft);
     }
 
     @Override
@@ -341,10 +281,6 @@ public final class ImapMailStore implements MailStore {
                 .thenComparing(MailFolder::name, String.CASE_INSENSITIVE_ORDER);
     }
 
-    /**
-     * How much of a body the reading pane gets. Generous — a person reads the
-     * whole mail, unlike a model, which is why the tool module's default is a
-     * tenth of this.
-     */
+    /** How much of a body the reading pane gets. */
     static final int MAX_BODY_CHARS = 200_000;
 }

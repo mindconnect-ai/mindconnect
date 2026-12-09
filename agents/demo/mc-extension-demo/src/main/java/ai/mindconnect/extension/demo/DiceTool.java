@@ -1,7 +1,10 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.Tool;
-
+import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Random;
@@ -15,37 +18,24 @@ public final class DiceTool implements Tool {
     /** Where every rolled die goes — the extension's store, or nowhere. */
     private final Consumer<DiceRoll> rolls;
 
-    public DiceTool() {
-        this(new Random(), roll -> { });
-    }
-
     DiceTool(Random random, Consumer<DiceRoll> rolls) {
         this.random = random;
         this.rolls = rolls;
     }
 
     @Override
-    public String name() {
-        return "demo_dice";
+    public ToolDefinition definition() {
+        return ToolDefinition.of("demo_dice", "Rolls dice. `sides` is how many faces a die has (default 6), `count` how many dice to roll (default 1). "
+                + "Returns each roll and the sum.", Schema.object()
+                .prop("sides", Schema.integer().description("Faces per die, 2 to 1000").defaultValue(6))
+                .prop("count", Schema.integer().description("Dice to roll, 1 to 100").defaultValue(1)));
     }
 
     @Override
-    public String description() {
-        return "Rolls dice. `sides` is how many faces a die has (default 6), `count` how many dice to roll (default 1). "
-                + "Returns each roll and the sum.";
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "sides", Map.of("type", "integer", "description", "Faces per die, 2 to 1000", "default", 6),
-                        "count", Map.of("type", "integer", "description", "Dice to roll, 1 to 100", "default", 1)),
-                "required", new String[0]);
-    }
-
-    @Override
     public String execute(Map<String, Object> arguments) {
         int sides = clamp(number(arguments.get("sides"), 6), 2, 1000);
         int count = clamp(number(arguments.get("count"), 1), 1, 100);

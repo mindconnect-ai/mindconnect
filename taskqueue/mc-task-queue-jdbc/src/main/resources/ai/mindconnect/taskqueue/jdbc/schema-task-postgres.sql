@@ -54,5 +54,5 @@ CREATE INDEX IF NOT EXISTS mc_task_waiting_idx
     ON mc_task USING GIN (waiting_for)
     WHERE status = 'SUSPENDED';
 
--- Idempotent migration for tables created before node_id existed.
+-- Adds node_id to older tables.
 ALTER TABLE mc_task ADD COLUMN IF NOT EXISTS node_id TEXT;

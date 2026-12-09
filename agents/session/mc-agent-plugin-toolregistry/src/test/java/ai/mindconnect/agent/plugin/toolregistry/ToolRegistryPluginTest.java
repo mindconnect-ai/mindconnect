@@ -1,0 +1,158 @@
+package ai.mindconnect.agent.plugin.toolregistry;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+class ToolRegistryPluginTest {
+
+    /**
+     * The tool catalog unwraps the registry to list the tools an operator
+     * switched off. A layer on top of the settings hid them: the row was
+     * gone, and with it the only way to switch the tool on again.
+     */
+    @Test
+    void the_operators_settings_stay_outermost_when_a_plugin_layers_the_registry() {
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            ToolRegistry[] beneathTheLayer = new ToolRegistry[1];
+            registry.provide(ToolRepository.class, InMemorySettings::new);
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolRegistryPlugin.Layer.class, tools -> {
+                beneathTheLayer[0] = tools;
+                return tools;
+            });
+            registry.start();
+
+            ToolRegistry effective = registry.get(ToolRegistry.class);
+
+            assertThat(effective).isInstanceOf(OverlayToolRegistry.class);
+            assertThat(((OverlayToolRegistry) effective).source()).isSameAs(beneathTheLayer[0]);
+        }
+    }
+
+    /**
+     * A session's MCP connections are pooled under its id and reused from
+     * turn to turn; they are let go when the session is deleted, not when the
+     * gateway's idle timeout finally notices.
+     */
+    @Test
+    void a_deleted_session_releases_its_tools_and_an_ended_turn_does_not() {
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            List<SessionId> released = new ArrayList<>();
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
+                @Override
+                public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+                    return tools.resolve(binding, caller);
+                }
+
+                @Override
+                public void releaseSession(SessionId sessionId) {
+                    released.add(sessionId);
+                }
+            });
+            registry.start();
+            Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now());
+            Turn turn = new Turn(TurnId.of("t1"), Optional.empty(), session.id(), null, TurnStatus.COMPLETED, List.of(), Optional.empty(), Optional.empty());
+
+            registry.run(SessionHook.TURN_END, new AgentContext(session, null, turn.id()), context -> turn);
+            registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);
+            assertThat(released).isEmpty();
+
+            registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(session));
+            assertThat(released).containsExactly(session.id());
+        }
+    }
+
+    /** The registry stops its warm-up and lets go of what its tools hold when the runtime closes. */
+    @Test
+    void closing_the_runtime_closes_the_tools() {
+        ClosingTool tool = new ClosingTool();
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolFactory.class, tool);
+            registry.start();
+            assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");
+        }
+
+        assertThat(tool.closed).isTrue();
+    }
+
+    /** A tool that holds something until it is closed. */
+    private static final class ClosingTool implements ToolFactory, AutoCloseable {
+
+        private volatile boolean closed;
+
+        @Override
+        public String name() {
+            return "closing";
+        }
+
+        @Override
+        public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+    }
+
+    private static final class InMemorySettings implements ToolRepository {
+
+        private final Map<String, ToolSettings> settings = new HashMap<>();
+
+        @Override
+        public ToolSettings settings(String toolName) {
+            return settings.getOrDefault(toolName, ToolSettings.none());
+        }
+
+        @Override
+        public Map<String, ToolSettings> all() {
+            return Map.copyOf(settings);
+        }
+
+        @Override
+        public void save(String toolName, ToolSettings toolSettings) {
+            settings.put(toolName, toolSettings);
+        }
+
+        @Override
+        public void delete(String toolName) {
+            settings.remove(toolName);
+        }
+
+        @Override
+        public long version() {
+            return 0;
+        }
+    }
+}

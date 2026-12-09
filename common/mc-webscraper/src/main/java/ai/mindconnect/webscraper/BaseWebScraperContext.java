@@ -87,7 +87,6 @@ public class BaseWebScraperContext {
         fileName = fileName.replace("/", "_");
         fileName = fileName.replace("?", "_");
         fileName = fileName.replace("#", "_");
-        fileName = fileName.replace("x", "_");
         fileName = fileName.replace("=", "-");
         fileName = fileName.replace(" ", "-");
         fileName = fileName.replace("+", "-");

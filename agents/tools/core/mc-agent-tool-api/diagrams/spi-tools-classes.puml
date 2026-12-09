@@ -1,0 +1,606 @@
+@startuml
+package tool {
+  interface ConnectionTester {
+    +test(connection: ToolConnection): ConnectionTest
+  }
+  class ToolBindingId {
+    -value: String
+    {static} +of(value: String): ToolBindingId
+    {static} +random(): ToolBindingId
+    +toString(): String
+  }
+  interface ToolEnvironment {
+    +get(type: Class<T>): Optional<T>
+    +getString(key: String): Optional<String>
+    +require(type: Class<T>): T
+    +requireString(key: String): String
+  }
+  class ToolRegistryRef {
+    -registry: ToolRegistry
+    +set(registry: ToolRegistry): void
+    +get(): ToolRegistry
+  }
+  interface Connections {
+    +of(userId: UserId, provider: String): List<ToolConnection>
+    +resolve(userId: UserId, provider: String, key: String): Optional<ToolConnection>
+    {static} +none(): Connections
+  }
+  class ConnectionTest {
+    -ok: boolean
+    -message: String
+    -account: String
+    +ConnectionTest(ok: boolean, message: String)
+    {static} +ok(message: String): ConnectionTest
+    {static} +ok(message: String, account: String): ConnectionTest
+    {static} +failed(message: String): ConnectionTest
+    +namedAccount(): Optional<String>
+  }
+  interface ToolAdvisor {
+    +around(inv: Invocation, chain: Chain): Result
+    +order(): int
+    +applies(inv: Invocation): boolean
+  }
+  class Invocation {
+    -toolName: String
+    -arguments: Map<String, Object>
+    -scope: ToolCallScope
+    -toolCallId: String
+    +withArguments(next: Map<String, Object>): Invocation
+  }
+  class Result {
+    -text: String
+    -failed: boolean
+    {static} +ok(text: String): Result
+    {static} +error(text: String): Result
+    +withText(next: String): Result
+    +append(extra: String): Result
+  }
+  interface Chain {
+    +proceed(inv: Invocation): Result
+  }
+  class PinnedParamsTool {
+    {static} +OVERRIDE_KEY: String
+    -delegate: Tool
+    -pinned: Map<String, Object>
+    -PinnedParamsTool(delegate: Tool, pinned: Map<String, Object>)
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+  }
+  class AliasTool {
+    {static} +OVERRIDE_KEY: String
+    -delegate: Tool
+    -name: String
+    -AliasTool(delegate: Tool, name: String)
+    {static} +registryName(binding: ToolBinding): String
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+  }
+  interface Acquisition {
+    +label(): String
+  }
+  class OAuth {
+    -providerName: String
+    -scopes: List<String>
+    -label: String
+    {static} +of(providerName: String, scopes: String...): OAuth
+  }
+  class Form {
+    -schema: Schema
+    -label: String
+    {static} +of(schema: Schema): Form
+  }
+  class RequiredParamsTool {
+    {static} +OVERRIDE_KEY: String
+    -delegate: Tool
+    -required: Set<String>
+    -RequiredParamsTool(delegate: Tool, required: Set<String>)
+    {static} +wrap(binding: ToolBinding, delegate: Tool): Tool
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+  }
+  class MapToolEnvironment {
+    -services: Map<Class<?>, Object>
+    -strings: Map<String, String>
+    -moreServices: Function<Class<?>, Optional<?>>
+    -moreStrings: Function<String, Optional<String>>
+    -settings: Function<Setting<?>, Object>
+    {static} +builder(): Builder
+    +get(type: Class<T>): Optional<T>
+    +getString(key: String): Optional<String>
+    +setting(setting: Setting<T>): T
+  }
+  class Builder {
+    -services: Map<Class<?>, Object>
+    -strings: Map<String, String>
+    +service(type: Class<T>, instance: T): Builder
+    +string(key: String, value: String): Builder
+    +services(lookup: Function<Class<?>, Optional<?>>): Builder
+    +strings(lookup: Function<String, Optional<String>>): Builder
+    +settings(source: Function<Setting<?>, Object>): Builder
+    +build(): MapToolEnvironment
+  }
+  interface MultiToolProvider {
+    +toolNames(): Set<String>
+    +group(): String
+    +subgroup(toolName: String): String
+    +bind(env: ToolEnvironment): void
+    +isAvailable(): boolean
+    +releaseSession(sessionId: SessionId): void
+    +connectionSpec(): Optional<ConnectionSpec>
+    +connectionTester(): Optional<ConnectionTester>
+    +create(toolName: String, binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+  }
+  class FileRoots {
+    -base: Path
+    -extra: List<Path>
+    -alias: Path
+    +FileRoots(base: Path, extra: List<Path>)
+    +withAlias(other: Path): FileRoots
+    {static} +of(base: Path): FileRoots
+    {static} +of(base: String, extra: List<String>): FileRoots
+    +resolve(raw: String): Optional<Path>
+    +contains(path: Path): boolean
+    +display(path: Path): String
+    +describe(): String
+    +outsideError(raw: String): String
+    {static} ~expandHome(s: String): String
+  }
+  class ConnectionParam {
+    -name: String
+    -provider: String
+    -required: boolean
+    {static} +account(provider: String): ConnectionParam
+    {static} +of(name: String, provider: String): ConnectionParam
+  }
+  interface Tool <<mc-agent-loop-api>> {
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+  }
+  class ConnectionBoundTool {
+    -delegate: ConnectedTool
+    -spec: ConnectionSpec
+    -connections: Connections
+    -userId: UserId
+    -ConnectionBoundTool(delegate: ConnectedTool, spec: ConnectionSpec, connections: Connections, userId: UserId)
+    {static} +wrap(delegate: Tool, spec: ConnectionSpec, connections: Connections, scope: ToolCallScope): Tool
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+    -available(param: ConnectionParam): List<ToolConnection>
+    -offer(param: ConnectionParam, available: List<ToolConnection>): boolean
+    -property(param: ConnectionParam, available: List<ToolConnection>): Map<String, Object>
+    -missing(param: ConnectionParam, key: String): String
+    {static} -withProperties(schema: Map<String, Object>, offered: Map<String, Map<String, Object>>, required: List<String>): Map<String, Object>
+  }
+  class ConfiguredToolRegistry {
+    -delegate: ToolRegistry
+    -disabled: Set<String>
+    -ConfiguredToolRegistry(delegate: ToolRegistry, disabled: Set<String>)
+    {static} +of(delegate: ToolRegistry, disabledNames: String): ToolRegistry
+    {static} ~parse(disabledNames: String): Set<String>
+    +disabled(): Set<String>
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    +knownToolNames(): Set<String>
+    +toolNamesByGroup(): Map<String, Set<String>>
+    +connectionSpecs(): java.util.List<ConnectionSpec>
+    +connectionSpecOf(toolName: String): java.util.Optional<ConnectionSpec>
+    +connectionTesterOf(provider: String): java.util.Optional<ConnectionTester>
+    +overridesSchema(toolName: String): Map<String, Object>
+    +subgroupOf(toolName: String): String
+    +releaseSession(sessionId: ai.mindconnect.agent.SessionId): void
+    +source(): ToolRegistry
+  }
+  class ToolCallScope {
+    -userId: UserId
+    -sessionId: SessionId
+    -agentId: AgentId
+    -rootSessionId: SessionId
+    -workingDir: String
+    -additionalDirs: List<String>
+    {static} -CURRENT: InheritableThreadLocal<ToolCallScope>
+    +ToolCallScope(userId: UserId, sessionId: SessionId, agentId: AgentId)
+    +ToolCallScope(userId: UserId, sessionId: SessionId, agentId: AgentId, rootSessionId: SessionId)
+    +ToolCallScope(userId: UserId, sessionId: SessionId, agentId: AgentId, workingDir: String, additionalDirs: List<String>)
+    {static} +detached(userId: UserId): ToolCallScope
+    {static} +ofSession(userId: UserId, sessionId: SessionId, workingDir: String): ToolCallScope
+    {static} +ofSession(userId: UserId, sessionId: SessionId, workingDir: String, additionalDirs: List<String>): ToolCallScope
+    +forAgent(agentId: AgentId): ToolCallScope
+    +inSession(): boolean
+    +hasWorkingDir(): boolean
+    +fileRoots(fallbackBase: String): FileRoots
+  }
+  class ConnectionSpec {
+    -provider: String
+    -title: String
+    -description: String
+    -icon: String
+    -acquisitions: List<Acquisition>
+    -params: List<ConnectionParam>
+    -multiple: boolean
+    {static} +form(provider: String, title: String, schema: ai.mindconnect.schema.Schema): ConnectionSpec
+    +allowingSeveral(): ConnectionSpec
+    +description(text: String): ConnectionSpec
+    +icon(name: String): ConnectionSpec
+    +acquire(acquisition: Acquisition): ConnectionSpec
+    +params(connectionParams: ConnectionParam...): ConnectionSpec
+    +form(): java.util.Optional<Acquisition.Form>
+    +choosePerCall(): boolean
+  }
+  interface TimeZones {
+    +zoneOf(user: UserId): ZoneId
+    {static} +fixed(zone: ZoneId): TimeZones
+    {static} +system(): TimeZones
+    {static} +of(env: ToolEnvironment): TimeZones
+    {static} +parse(id: String): Optional<ZoneId>
+  }
+  interface ToolConnection {
+    +key(): String
+    +label(): String
+    +provider(): String
+    +value(field: String): String
+    +usable(): boolean
+  }
+  class ToolBinding <<record, mc-agent-loop-api>> {
+    +name: String
+    +deferred: boolean
+    +metadata: Map<String, Object>
+    {static} +of(name: String): ToolBinding
+    {static} +deferred(name: String): ToolBinding
+    {static} +allOf(names: String...): List<ToolBinding>
+  }
+  interface ToolFactory {
+    +name(): String
+    +group(): String
+    +bind(env: ToolEnvironment): void
+    +isAvailable(): boolean
+    +unavailableBecause(): String
+    +overridesSchema(): java.util.Map<String, Object>
+    +connectionSpec(): ConnectionSpec
+    +connectionTester(): java.util.Optional<ConnectionTester>
+    {static} +of(tool: Tool): ToolFactory
+    +create(binding: ToolBinding, caller: Optional<ToolCallScope>): Tool
+  }
+  interface ConnectedTool {
+    +execute(call: ToolCall, connections: BoundConnections): ToolOutput
+    +execute(call: ToolCall): ToolOutput
+  }
+  interface ToolRepository {
+    +settings(toolName: String): ToolSettings
+    +all(): Map<String, ToolSettings>
+    +save(toolName: String, settings: ToolSettings): void
+    +delete(toolName: String): void
+    +version(): long
+  }
+  class BoundConnections {
+    -byParam: Map<String, ToolConnection>
+    {static} +of(param: String, connection: ToolConnection): BoundConnections
+    +get(param: String): ToolConnection
+    +one(): ToolConnection
+    +isEmpty(): boolean
+  }
+  interface ToolRegistry {
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    +resolveAll(bindings: List<ToolBinding>, scope: ToolCallScope): List<Tool>
+    +knownToolNames(): Set<String>
+    +toolNamesByGroup(): Map<String, Set<String>>
+    +overridesSchema(toolName: String): Map<String, Object>
+    +subgroupOf(toolName: String): String
+    +connectionSpecs(): List<ConnectionSpec>
+    +connectionSpecOf(toolName: String): Optional<ConnectionSpec>
+    +connectionTesterOf(provider: String): Optional<ConnectionTester>
+    +releaseSession(sessionId: SessionId): void
+    +source(): ToolRegistry
+  }
+  class OverlayToolRegistry {
+    -delegate: ToolRegistry
+    -repository: ToolRepository
+    -snapshot: Snapshot
+    +OverlayToolRegistry(delegate: ToolRegistry, repository: ToolRepository)
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    {static} -agentSpeaksForItself(binding: ToolBinding): boolean
+    +knownToolNames(): Set<String>
+    +toolNamesByGroup(): Map<String, Set<String>>
+    +connectionSpecs(): java.util.List<ConnectionSpec>
+    +connectionSpecOf(toolName: String): java.util.Optional<ConnectionSpec>
+    +connectionTesterOf(provider: String): java.util.Optional<ConnectionTester>
+    +overridesSchema(toolName: String): Map<String, Object>
+    +subgroupOf(toolName: String): String
+    +releaseSession(sessionId: SessionId): void
+    +source(): ToolRegistry
+    +settingsFor(toolName: String): ToolSettings
+    -filtered(names: Set<String>): Set<String>
+    -overlay(): Map<String, ToolSettings>
+  }
+  class Snapshot {
+    -version: long
+    -settings: Map<String, ToolSettings>
+  }
+  class SpiToolRegistry {
+    {static} -log: Logger
+    {static} -RETRY_DELAYS: long[]
+    {static} -FIRST_ROUND_GRACE_MS: long
+    -factoriesByName: Map<String, ToolFactory>
+    -providers: List<MultiToolProvider>
+    -warmUpThreads: List<Thread>
+    -retryDelays: long[]
+    -environment: ToolEnvironment
+    -warmedUp: java.util.concurrent.atomic.AtomicBoolean
+    -firstRound: java.util.concurrent.CountDownLatch
+    +SpiToolRegistry(environment: ToolEnvironment)
+    +SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader)
+    {static} +deferred(environment: ToolEnvironment): SpiToolRegistry
+    ~SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader, retryDelays: long[])
+    -SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader, retryDelays: long[], warmUpNow: boolean)
+    +warmUp(): void
+    -startWarmUp(): void
+    -awaitFirstRound(): void
+    -bindWithRetries(provider: MultiToolProvider, environment: ToolEnvironment): void
+    +close(): void
+    +knownToolNames(): Set<String>
+    +connectionSpecs(): List<ConnectionSpec>
+    +connectionSpecOf(toolName: String): Optional<ConnectionSpec>
+    +connectionTesterOf(provider: String): Optional<ConnectionTester>
+    -bindConnection(spec: ConnectionSpec, tool: Tool, scope: ToolCallScope): Tool
+    +toolNamesByGroup(): Map<String, Set<String>>
+    -ready(): List<MultiToolProvider>
+    {static} -groupOrDefault(group: String): String
+    +overridesSchema(toolName: String): Map<String, Object>
+    +subgroupOf(toolName: String): String
+    +releaseSession(sessionId: SessionId): void
+    +resolve(binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
+    {static} ~decorate(binding: ToolBinding, tool: Tool): Tool
+  }
+  interface UserToolSource {
+    +apply(userId: UserId, agentId: AgentId, bindings: List<ToolBinding>): List<ToolBinding>
+    {static} +none(): UserToolSource
+  }
+  class DescribedTool {
+    -delegate: Tool
+    -description: String
+    -parameterDescriptions: Map<String, String>
+    -DescribedTool(delegate: Tool, description: String, parameterDescriptions: Map<String, String>)
+    {static} +wrap(delegate: Tool, settings: ToolSettings): Tool
+    {static} +withDescription(delegate: Tool, description: String): Tool
+    +definition(): ToolDefinition
+    +execute(call: ToolCall): ToolOutput
+  }
+  class ToolBundles {
+    -bundles: List<Bundle>
+    -ToolBundles(bundles: List<Bundle>)
+    {static} +of(registry: ToolRegistry, offered: Predicate<String>): ToolBundles
+    {static} +none(): ToolBundles
+    +all(): List<Bundle>
+    +isEmpty(): boolean
+    +expand(keys: List<String>): List<String>
+    {static} +isSet(key: String): boolean
+    +find(key: String): Optional<Bundle>
+    +label(key: String): String
+    {static} ~displayGroup(group: String): String
+    {static} -count(n: int): String
+  }
+  class Bundle {
+    -key: String
+    -label: String
+    -tools: List<String>
+    +single(): boolean
+  }
+  class ToolSettings {
+    -enabled: Boolean
+    -description: String
+    -parameterDescriptions: Map<String, String>
+    {static} +none(): ToolSettings
+    +isEmpty(): boolean
+    +withoutDescription(): ToolSettings
+    +enabledOrDefault(): boolean
+  }
+  package workspace {
+    interface WorkspaceFiles {
+      +roots(): FileRoots
+      +identity(): String
+      +stat(path: Path): Optional<WorkspaceEntry>
+      +list(directory: Path): List<WorkspaceEntry>
+      +walk(start: Path, excludedDirectoryNames: java.util.Set<String>, walker: WorkspaceWalker): void
+      +readAllBytes(file: Path): byte[]
+      +readHead(file: Path, maxBytes: int): byte[]
+      +write(file: Path, content: byte[]): void
+      +delete(path: Path): void
+      +localFile(file: Path): LocalFile
+      +exists(path: Path): boolean
+      +isDirectory(path: Path): boolean
+      +isRegularFile(path: Path): boolean
+      +lastModifiedMillis(path: Path): long
+    }
+    interface LocalFile {
+      +path(): Path
+      +close(): void
+    }
+    interface WorkspaceProvider {
+      +files(scope: ToolCallScope, binding: ToolBinding, localRoots: FileRoots): WorkspaceFiles
+      +commands(scope: ToolCallScope, binding: ToolBinding): Optional<CommandRunner>
+    }
+    class LocalWorkspaceFiles {
+      -roots: FileRoots
+      +LocalWorkspaceFiles(roots: FileRoots)
+      +roots(): FileRoots
+      +stat(path: Path): Optional<WorkspaceEntry>
+      +list(directory: Path): List<WorkspaceEntry>
+      +walk(start: Path, excludedDirectoryNames: Set<String>, walker: WorkspaceWalker): void
+      +readAllBytes(file: Path): byte[]
+      +readHead(file: Path, maxBytes: int): byte[]
+      +write(file: Path, content: byte[]): void
+      +delete(path: Path): void
+      +localFile(file: Path): LocalFile
+      {static} -entry(path: Path, attrs: BasicFileAttributes): WorkspaceEntry
+      {static} -result(step: WorkspaceWalker.Step): FileVisitResult
+    }
+    interface CommandRunner {
+      +workingDirectory(): String
+      +run(command: String, stdin: String, env: Map<String, String>, timeout: Duration): Result
+    }
+    class Result2 {
+      -exitCode: int
+      -output: String
+      -truncated: boolean
+      -timedOut: boolean
+      -durationMs: long
+    }
+    class CommandException {
+      +CommandException(message: String)
+      +CommandException(message: String, cause: Throwable)
+    }
+    class WorkspaceEntry {
+      -path: Path
+      -directory: boolean
+      -regularFile: boolean
+      -size: long
+      -lastModifiedMillis: long
+      +name(): String
+    }
+    interface WorkspaceWalker {
+      +directory(directory: WorkspaceEntry): Step
+      +file(file: WorkspaceEntry): Step
+    }
+    enum Step {
+      CONTINUE
+      SKIP_SUBTREE
+      TERMINATE
+    }
+  }
+}
+
+Tool <|.. PinnedParamsTool
+Tool <|.. AliasTool
+Acquisition <|.. OAuth
+Acquisition <|.. Form
+Tool <|.. RequiredParamsTool
+ToolEnvironment <|.. MapToolEnvironment
+Tool <|.. ConnectionBoundTool
+ToolRegistry <|.. ConfiguredToolRegistry
+WorkspaceFiles <|.. LocalWorkspaceFiles
+Tool <|-- ConnectedTool
+ToolRegistry <|.. OverlayToolRegistry
+ToolRegistry <|.. SpiToolRegistry
+Tool <|.. DescribedTool
+ConnectionTester ..> ConnectionTest
+ToolRegistryRef --> ToolRegistry : registry
+Connections ..> ToolConnection
+ToolAdvisor ..> Result2
+Invocation --> ToolCallScope : scope
+Result ..> Result2
+Chain ..> Result2
+PinnedParamsTool --> Tool : delegate
+AliasTool --> Tool : delegate
+RequiredParamsTool --> Tool : delegate
+MapToolEnvironment ..> Builder
+Builder ..> MapToolEnvironment
+MultiToolProvider ..> ConnectionSpec
+MultiToolProvider ..> ConnectionTester
+MultiToolProvider ..> Tool
+ConnectionBoundTool --> ConnectedTool : delegate
+ConnectionBoundTool --> ConnectionSpec : spec
+ConnectionBoundTool --> Connections : connections
+ConnectionBoundTool ..> Tool
+ConnectionBoundTool ..> ToolConnection
+ConfiguredToolRegistry --> ToolRegistry : delegate
+ConfiguredToolRegistry ..> Tool
+ConfiguredToolRegistry ..> ConnectionSpec
+ConfiguredToolRegistry ..> ConnectionTester
+ToolCallScope --> ToolCallScope : CURRENT
+ToolCallScope ..> FileRoots
+ConnectionSpec --> "*" Acquisition : acquisitions
+ConnectionSpec --> "*" ConnectionParam : params
+ConnectionSpec ..> Form
+WorkspaceFiles ..> FileRoots
+WorkspaceFiles ..> WorkspaceEntry
+WorkspaceFiles ..> LocalFile
+WorkspaceProvider ..> WorkspaceFiles
+WorkspaceProvider ..> CommandRunner
+LocalWorkspaceFiles --> FileRoots : roots
+LocalWorkspaceFiles ..> WorkspaceEntry
+LocalWorkspaceFiles ..> LocalFile
+CommandRunner ..> Result2
+WorkspaceWalker ..> Step
+ToolFactory ..> ConnectionSpec
+ToolFactory ..> ConnectionTester
+ToolFactory ..> Tool
+ToolRepository ..> ToolSettings
+BoundConnections --> "*" ToolConnection : byParam
+ToolRegistry ..> Tool
+ToolRegistry ..> ConnectionSpec
+ToolRegistry ..> ConnectionTester
+OverlayToolRegistry --> ToolRegistry : delegate
+OverlayToolRegistry --> ToolRepository : repository
+OverlayToolRegistry --> Snapshot : snapshot
+OverlayToolRegistry ..> Tool
+OverlayToolRegistry ..> ConnectionSpec
+OverlayToolRegistry ..> ConnectionTester
+OverlayToolRegistry ..> ToolSettings
+Snapshot --> "*" ToolSettings : settings
+SpiToolRegistry --> "*" ToolFactory : factoriesByName
+SpiToolRegistry --> "*" MultiToolProvider : providers
+SpiToolRegistry --> ToolEnvironment : environment
+SpiToolRegistry ..> ConnectionSpec
+SpiToolRegistry ..> ConnectionTester
+SpiToolRegistry ..> Tool
+UserToolSource ..> ToolBinding
+DescribedTool --> Tool : delegate
+ToolBundles --> "*" Bundle : bundles
+' @code:begin
+' ConnectionTester mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectionTester.java#ConnectionTester
+' ToolBindingId mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolBindingId.java#ToolBindingId
+' ToolEnvironment mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolEnvironment.java#ToolEnvironment
+' ToolRegistryRef mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolRegistryRef.java#ToolRegistryRef
+' Connections mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/Connections.java#Connections
+' ConnectionTest mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionTest.java#ConnectionTest
+' ToolAdvisor mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#ToolAdvisor
+' Invocation mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Invocation
+' Result mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Result
+' Chain mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Chain
+' PinnedParamsTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/PinnedParamsTool.java#PinnedParamsTool
+' AliasTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/AliasTool.java#AliasTool
+' Acquisition mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/Acquisition.java#Acquisition
+' OAuth mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/Acquisition.java#OAuth
+' Form mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/Acquisition.java#Form
+' RequiredParamsTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/RequiredParamsTool.java#RequiredParamsTool
+' MapToolEnvironment mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/MapToolEnvironment.java#MapToolEnvironment
+' Builder mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/MapToolEnvironment.java#Builder
+' MultiToolProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/MultiToolProvider.java#MultiToolProvider
+' FileRoots mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/FileRoots.java#FileRoots
+' ConnectionParam mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionParam.java#ConnectionParam
+' Tool mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/out/Tool.java#Tool
+' ConnectionBoundTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ConnectionBoundTool.java#ConnectionBoundTool
+' ConfiguredToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ConfiguredToolRegistry.java#ConfiguredToolRegistry
+' ToolCallScope mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolCallScope.java#ToolCallScope
+' ConnectionSpec mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionSpec.java#ConnectionSpec
+' TimeZones mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/TimeZones.java#TimeZones
+' WorkspaceFiles mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceFiles.java#WorkspaceFiles
+' LocalFile mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceFiles.java#LocalFile
+' WorkspaceProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceProvider.java#WorkspaceProvider
+' LocalWorkspaceFiles mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/LocalWorkspaceFiles.java#LocalWorkspaceFiles
+' CommandRunner mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/CommandRunner.java#CommandRunner
+' Result2 mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/CommandRunner.java#Result
+' CommandException mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/CommandRunner.java#CommandException
+' WorkspaceEntry mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/WorkspaceEntry.java#WorkspaceEntry
+' WorkspaceWalker mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceWalker.java#WorkspaceWalker
+' Step mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceWalker.java#Step
+' ToolConnection mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolConnection.java#ToolConnection
+' ToolBinding mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolBinding.java#ToolBinding
+' ToolFactory mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolFactory.java#ToolFactory
+' ConnectedTool mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectedTool.java#ConnectedTool
+' ToolRepository mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolRepository.java#ToolRepository
+' BoundConnections mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/BoundConnections.java#BoundConnections
+' ToolRegistry mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolRegistry.java#ToolRegistry
+' OverlayToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/OverlayToolRegistry.java#OverlayToolRegistry
+' Snapshot mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/OverlayToolRegistry.java#Snapshot
+' SpiToolRegistry mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/SpiToolRegistry.java#SpiToolRegistry
+' UserToolSource mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/UserToolSource.java#UserToolSource
+' DescribedTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/DescribedTool.java#DescribedTool
+' ToolBundles mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolBundles.java#ToolBundles
+' Bundle mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolBundles.java#Bundle
+' ToolSettings mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolSettings.java#ToolSettings
+' @code:end
+' @layout:begin
+' viewport x=1267 y=3156 zoom=0.2
+' @layout:end
+@enduml

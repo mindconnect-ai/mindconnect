@@ -30,13 +30,23 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class UppercaseData extends BaseStepData {
+
+    public static final String TYPE = "uppercase";
+
     /** Expression yielding the text to upper-case (supports ${...}). */
     private String input;
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
 }
 ```
 
-The `type` discriminator is derived automatically from the class name
-(`UppercaseData` → `uppercase`).
+`getType()` is the step type's id: a stored workflow, the PlantUML DSL and the
+admin name the step by it. Declare it, as above: without the override it is
+derived from the class name (`UppercaseData` → `uppercase`) and changes when the
+class is renamed. The id must not be taken by another step type.
 
 ## 2. The logic: a `StepInstance`
 
@@ -133,21 +143,29 @@ var result = service.executeWorkflow(wf, Map.of("name", "Ada"));
 
 ### As JSON
 
-Because the JSON discriminator is the fully-qualified class name, a custom step
-serializes just like a built-in one — point `@class` at your class:
+A stored step names its type in `"type"`, written first. For a stored workflow
+to name your step by its id, list the class in a second service file:
+
+```
+src/main/resources/META-INF/services/ai.mindconnect.workflow.domain.StepData
+```
+```
+com.example.workflow.UppercaseData
+```
 
 ```json
 {
-  "@class": "com.example.workflow.UppercaseData",
+  "type": "uppercase",
   "name": "shout",
   "input": "Hello ${name}",
   "assignResultToVar": "loud"
 }
 ```
 
-For Jackson to deserialize it, the class must be on the classpath and visible to
-the object mapper (`WorkflowObjectMapperFactory.create()` resolves `@class`
-names by reflection, so no extra registration is needed for round-tripping).
+A step type that is not listed is still stored and read, under its
+fully-qualified class name as its `"type"` — which breaks when the class is
+renamed. A workflow stored before @mc.version@ names each step's class in `"@class"`;
+it is still read. An unknown `"type"` fails with the id and the known ids.
 
 ## Values from the host: run attributes
 

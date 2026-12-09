@@ -112,8 +112,8 @@ jobs:
       - name: Set release version
         run: sed -i "s|<revision>.*</revision>|<revision>${{ steps.v.outputs.release }}</revision>|; s|<changelist>.*</changelist>|<changelist></changelist>|" pom.xml mc-java-parent/pom.xml
 
-      # Keep the copy-paste dependency snippets in the docs on the version people
-      # can actually pull. Targets only a <version> that follows an mc-* artifactId,
+      # Keep the copy-paste dependency snippets in the docs and the root README
+      # on the version people can actually pull. Targets only a <version> that follows an mc-* artifactId,
       # so third-party versions (spring-boot, …) are untouched. Committed with the
       # release below. Docusaurus can't interpolate variables inside code fences,
       # so this source rewrite is the way. Shown without -SNAPSHOT; it stays until
@@ -122,7 +122,7 @@ jobs:
         env:
           RELEASE: ${{ steps.v.outputs.release }}
         run: >
-          find website/docs \( -name '*.md' -o -name '*.mdx' \) -print0
+          find website/docs README.md \( -name '*.md' -o -name '*.mdx' \) -print0
           | xargs -0 perl -0777 -pi -e
           's|(<artifactId>mc-[^<]+</artifactId>\s*<version>)[^<]+(</version>)|${1}$ENV{RELEASE}${2}|g'
 

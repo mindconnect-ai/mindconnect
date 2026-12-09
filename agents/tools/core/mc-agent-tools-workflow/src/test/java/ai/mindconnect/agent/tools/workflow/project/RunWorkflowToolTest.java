@@ -1,13 +1,14 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.AgentToolId;
-import ai.mindconnect.agent.tool.MapToolEnvironment;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -38,25 +39,17 @@ class RunWorkflowToolTest {
     Path project;
 
     private final List<String> toolCalls = new ArrayList<>();
-    private final List<AgentTool> bindings = new ArrayList<>();
+    private final List<ToolBinding> bindings = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
-        ToolInvokers.set(new ToolInvoker() {
-            @Override
-            public String call(String toolName, Map<String, Object> arguments) {
-                toolCalls.add(toolName);
-                if ("code_execute".equals(toolName)) {
-                    return runLocally((String) arguments.get("language"), (String) arguments.get("code"));
-                }
-                return "echo " + arguments;
+        ToolInvokers.set((binding, arguments, scope) -> {
+            bindings.add(binding);
+            toolCalls.add(binding.name());
+            if ("code_execute".equals(binding.name())) {
+                return runLocally((String) arguments.get("language"), (String) arguments.get("code"));
             }
-
-            @Override
-            public String call(AgentTool binding, Map<String, Object> arguments, ToolCallScope scope) {
-                bindings.add(binding);
-                return call(binding.name(), arguments);
-            }
+            return "echo " + arguments;
         });
     }
 
@@ -71,22 +64,21 @@ class RunWorkflowToolTest {
     }
 
     private Tool tool(List<String> tools, List<String> approval) {
-        return tool(tools.stream().map(name -> new AgentTool(AgentToolId.random(), name, null, Map.of(),
-                true, false, approval.contains(name), null)).toList());
+        return tool(tools.stream().map(name -> ToolBinding.of(name).withNeedsApproval(approval.contains(name))).toList());
     }
 
-    private Tool tool(List<AgentTool> callerTools) {
-        AgentTool binding = AgentTool.of(ProjectWorkflowFiles.TOOL, null, Map.of(
+    private Tool tool(List<ToolBinding> callerTools) {
+        ToolBinding binding = ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(Map.of(
                 ProjectWorkflowFiles.CALLER_TOOLS, callerTools.stream().map(ProjectWorkflowFiles::callerTool).toList(),
                 ProjectWorkflowFiles.CALLER_AGENTS, List.of()));
-        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), project.toString());
+        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), ai.mindconnect.agent.loop.domain.SessionDirectories.of(project));
         RunWorkflowToolFactory factory = new RunWorkflowToolFactory();
         factory.bind(MapToolEnvironment.builder().service(JsonMapperFactory.class, new JsonMapperFactory(List.of())).build());
-        return factory.create(binding, scope);
+        return factory.create(binding, Optional.of(scope));
     }
 
     private String run(Tool tool, String workflow, Map<String, Object> input) {
-        return tool.execute(Map.of("workflow", workflow, "input", input));
+        return answer(tool, Map.of("workflow", workflow, "input", input));
     }
 
     @Test
@@ -106,7 +98,7 @@ class RunWorkflowToolTest {
 
         Tool tool = tool(List.of(), List.of());
 
-        assertThat(tool.description())
+        assertThat(tool.definition().description())
                 .contains("- greet: Greets someone Input: who (string, required).")
                 .contains("- broken (does not load: a project workflow cannot use 'call'");
         assertThat(run(tool, "greet", Map.of("who", "Ada"))).isEqualTo("Hello Ada");
@@ -252,7 +244,7 @@ class RunWorkflowToolTest {
                     as: hits
                 result: hits
                 """);
-        AgentTool pinned = AgentTool.of("vector_search", null, Map.of("params", Map.of("store", "handbook")));
+        ToolBinding pinned = ToolBinding.of("vector_search").withOverrides(Map.of("params", Map.of("store", "handbook")));
         run(tool(List.of(pinned)), "search", Map.of());
         assertThat(bindings).singleElement()
                 .satisfies(b -> assertThat(b.overrides()).isEqualTo(Map.of("params", Map.of("store", "handbook"))));
@@ -281,7 +273,7 @@ class RunWorkflowToolTest {
         Files.createSymbolicLink(dir.resolve("leak.yaml"), secret);
 
         Tool tool = tool(List.of(), List.of());
-        assertThat(tool.description()).contains("- leak (does not load: the file is outside the project)")
+        assertThat(tool.definition().description()).contains("- leak (does not load: the file is outside the project)")
                 .doesNotContain("hunter2");
     }
 
@@ -341,5 +333,10 @@ class RunWorkflowToolTest {
         } catch (Exception e) {
             return "Error: " + e.getMessage();
         }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

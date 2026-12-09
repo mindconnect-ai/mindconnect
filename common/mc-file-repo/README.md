@@ -18,7 +18,6 @@ many threads at once. Plain JDK and Jackson — no Spring, no database.
 | `FileRepo` | One partition (a namespace) of a data directory — one instance per real path in a JVM; refuses a second process on the same partition and cleans up after interrupted writes |
 | `Documents<K, V>` | One JSON document per key: `find`, `findAll`, `create`, `createIfAbsent`, `update`, `put`, `delete` |
 | `PathLocks` | JVM-wide write locks by file path, one per thread, with a timeout |
-| `FileWrites` | Replace a file in one step: temporary file, then atomic move |
 
 ## Documents
 

@@ -5,12 +5,18 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Map;
 
 /** Plugins, what they share, and the order hooks run in. */
 class DefaultPluginRegistryTest {
@@ -66,6 +72,76 @@ class DefaultPluginRegistryTest {
         assertThat(first).isSameAs(second);
         assertThat(built).hasValue(1);
         assertThat(first.greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void two_threads_that_ask_at_the_same_time_get_the_one_service_its_slow_factory_makes() throws Exception {
+        AtomicInteger built = new AtomicInteger();
+        CountDownLatch making = new CountDownLatch(1);
+        registry.provide(Clock.class, () -> {
+            built.incrementAndGet();
+            making.countDown();
+            try {
+                Thread.sleep(200);      // the second thread asks meanwhile
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            long now = built.get();
+            return () -> now;
+        });
+
+        CompletableFuture<Clock> first = CompletableFuture.supplyAsync(() -> registry.get(Clock.class));
+        making.await();
+        CompletableFuture<Clock> second = CompletableFuture.supplyAsync(() -> registry.get(Clock.class));
+
+        assertThat(second.get(10, TimeUnit.SECONDS)).isSameAs(first.get(10, TimeUnit.SECONDS));
+        assertThat(built).hasValue(1);
+    }
+
+    @Test
+    void a_service_that_needs_itself_is_an_error_that_names_the_way_round() {
+        registry.provide(Clock.class, () -> {
+            registry.get(Greeter.class);
+            return () -> 1L;
+        });
+        registry.provide(Greeter.class, () -> {
+            registry.get(Clock.class);
+            return name -> name;
+        });
+
+        assertThatThrownBy(() -> registry.get(Clock.class)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Clock -> Greeter -> Clock");
+    }
+
+    @Test
+    void work_starts_once_and_only_when_the_host_says_so_after_every_plugin_has_started() {
+        List<String> said = new ArrayList<>();
+        for (String name : List.of("a", "b")) {
+            registry.install(new Plugin() {
+                @Override public String name() {
+                    return name;
+                }
+
+                @Override public void install(PluginRegistry into) {
+                }
+
+                @Override public void start() {
+                    said.add("start " + name);
+                }
+
+                @Override public void startWork() {
+                    said.add("work " + name);
+                }
+            });
+        }
+
+        assertThatThrownBy(registry::startWork).isInstanceOf(IllegalStateException.class);
+        registry.start();
+        assertThat(said).containsExactly("start a", "start b");
+        registry.startWork();
+        registry.startWork();
+
+        assertThat(said).containsExactly("start a", "start b", "work a", "work b");
     }
 
     @Test
@@ -489,7 +565,7 @@ class DefaultPluginRegistryTest {
         };
     }
 
-    private void set(java.util.Map<String, String> settings) {
+    private void set(Map<String, String> settings) {
         registry.provide(SettingSource.class, () -> SettingSource.of(settings));
     }
 
@@ -500,27 +576,44 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_setting_is_read_as_what_it_is() {
-        set(java.util.Map.of("timeout", " 30 ", "strict", "TRUE", "data", "/var/data"));
+        set(Map.of("timeout", " 30 ", "strict", "TRUE", "data", "/var/data"));
 
         assertThat(registry.setting(Setting.number("timeout", ""))).isEqualTo(30);
         assertThat(registry.setting(Setting.flag("strict", ""))).isTrue();
-        assertThat(registry.setting(Setting.path("data", ""))).isEqualTo(java.nio.file.Path.of("/var/data"));
+        assertThat(registry.setting(Setting.path("data", ""))).isEqualTo(Path.of("/var/data"));
+    }
+
+    @Test
+    void a_duration_is_read_as_written_in_properties_or_in_iso_form() {
+        set(Map.of("limit", "10m", "wait", "PT0S"));
+
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMinutes(10));
+        assertThat(registry.setting(Setting.duration("wait", ""))).isEqualTo(Duration.ZERO);
+    }
+
+    @Test
+    void a_duration_without_a_unit_is_milliseconds_as_spring_reads_it() {
+        set(Map.of("retention", "0", "limit", "-1", "keep", "-1h"));
+
+        assertThat(registry.setting(Setting.duration("retention", ""))).isEqualTo(Duration.ZERO);
+        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMillis(-1));
+        assertThat(registry.setting(Setting.duration("keep", ""))).isEqualTo(Duration.ofHours(-1));
     }
 
     @Test
     void a_setting_shared_with_another_takes_its_own_value_then_the_shared_one_then_its_default() {
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("memory");
 
-        set(java.util.Map.of("persistence", "postgres"));
+        set(Map.of("persistence", "postgres"));
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("postgres");
 
-        set(java.util.Map.of("persistence", "postgres", "skills.persistence", "file"));
+        set(Map.of("persistence", "postgres", "skills.persistence", "file"));
         assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("file");
     }
 
     @Test
     void starting_fails_and_names_every_setting_that_is_required_and_not_set_or_cannot_be_read() {
-        set(java.util.Map.of("timeout", "soon"));
+        set(Map.of("timeout", "soon"));
         registry.install(declaring("mail", Setting.text("mail.host", "the server mail is sent through")));
         registry.install(declaring("steps", Setting.number("timeout", "seconds a step may take").defaultsTo(60),
                 PERSISTENCE));
@@ -532,7 +625,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_setting_only_one_case_needs_is_not_asked_for_at_the_start_and_is_an_error_where_it_is_read() {
-        Setting<java.nio.file.Path> dataDir = Setting.path("data.dir", "where files are kept").whenNeeded();
+        Setting<Path> dataDir = Setting.path("data.dir", "where files are kept").whenNeeded();
         registry.install(declaring("files", dataDir));
 
         registry.start();
@@ -543,7 +636,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_switch_set_to_neither_true_nor_false_is_refused_rather_than_read_as_off() {
-        set(java.util.Map.of("strict", "yes"));
+        set(Map.of("strict", "yes"));
 
         assertThatThrownBy(() -> registry.setting(Setting.flag("strict", "")))
                 .hasMessageContaining("Setting strict is 'yes': neither true nor false");
@@ -551,7 +644,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_key_no_plugin_declared_does_not_keep_the_host_from_starting() {
-        set(java.util.Map.of("persistance", "postgres"));
+        set(Map.of("persistance", "postgres"));
         registry.install(declaring("store", PERSISTENCE));
 
         registry.start();
@@ -566,5 +659,191 @@ class DefaultPluginRegistryTest {
 
         assertThat(registry.settings()).extracting(Setting::key)
                 .containsExactly("persistence", "skills.persistence");
+    }
+
+    @Test
+    void a_default_gives_way_to_a_service_provided_after_it() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void a_default_gives_way_to_a_service_provided_before_it() {
+        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void of_two_defaults_the_first_stays_and_alone_it_is_the_service() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(plugin("other", r -> r.provideDefault(Greeter.class, () -> name -> "Moin " + name)));
+
+        assertThat(registry.provides(Greeter.class)).isTrue();
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void a_service_a_plugin_requires_is_there_when_a_default_offers_it() {
+        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.install(new Plugin() {
+            @Override
+            public String name() {
+                return "needy";
+            }
+
+            @Override
+            public Set<Class<?>> requires() {
+                return Set.of(Greeter.class);
+            }
+
+            @Override
+            public void install(PluginRegistry r) {
+            }
+        });
+
+        registry.start();
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void a_value_set_in_code_comes_before_what_a_source_holds() {
+        set(Map.of("persistence", "file"));
+        registry.install(declaring("store", PERSISTENCE));
+
+        registry.set(PERSISTENCE, "postgres");
+
+        assertThat(registry.setting(PERSISTENCE)).isEqualTo("postgres");
+    }
+
+    @Test
+    void hook_plugins_at_one_point_are_each_installed_and_each_runs() {
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name.trim())));
+        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]"));
+        registry.install(Plugin.around(GREET, (name, next) -> next.apply(name) + "?"));
+        registry.install(Plugin.after(GREET, (name, result) -> result + "!"));
+
+        assertThat(greet(" Ada ")).isEqualTo("[Hello Ada?]!");
+    }
+
+    // ── order ───────────────────────────────────────────────────────────────
+
+    /** A greeter that states its order itself, as a class can and a lambda cannot. */
+    private record OrderedGreeter(String word, int order) implements Greeter, Ordered {
+        @Override public String greet(String name) {
+            return word + " " + name;
+        }
+    }
+
+    private List<String> greetings() {
+        return registry.all(Greeter.class).stream().map(greeter -> greeter.greet("Ada")).toList();
+    }
+
+    @Test
+    void a_contribution_given_an_order_stands_by_it_and_one_without_stands_at_the_default() {
+        registry.contribute(Greeter.class, name -> "Hi " + name);
+        registry.contribute(Greeter.class, name -> "Last " + name, Ordered.LAST);
+        registry.contribute(Greeter.class, name -> "First " + name, Ordered.FIRST);
+        registry.contribute(Greeter.class, name -> "Before first " + name, Ordered.FIRST - 1);
+
+        assertThat(greetings()).containsExactly("Before first Ada", "First Ada", "Hi Ada", "Last Ada");
+    }
+
+    @Test
+    void contributions_of_one_order_keep_the_order_contributed() {
+        registry.contribute(Greeter.class, name -> "a " + name, 5);
+        registry.contribute(Greeter.class, name -> "b " + name);
+        registry.contribute(Greeter.class, name -> "c " + name, 5);
+        registry.contribute(Greeter.class, name -> "d " + name, Ordered.DEFAULT);
+
+        assertThat(greetings()).containsExactly("b Ada", "d Ada", "a Ada", "c Ada");
+    }
+
+    @Test
+    void a_contribution_that_is_ordered_stands_at_its_own_order_unless_one_is_given() {
+        registry.contribute(Greeter.class, name -> "Hi " + name);
+        registry.contribute(Greeter.class, new OrderedGreeter("Own first", Ordered.FIRST));
+        registry.contribute(Greeter.class, new OrderedGreeter("Given last", Ordered.FIRST), Ordered.LAST);
+
+        assertThat(greetings()).containsExactly("Own first Ada", "Hi Ada", "Given last Ada");
+    }
+
+    @Test
+    void a_plugin_installed_later_comes_first_with_a_lower_order() {
+        registry.install(plugin("settings-file", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
+        registry.install(plugin("company", r -> r.contribute(Greeter.class, name -> "Company " + name, Ordered.FIRST)));
+
+        assertThat(greetings()).containsExactly("Company Ada", "Hi Ada");
+    }
+
+    @Test
+    void a_service_has_no_order_the_later_provide_replaces_the_earlier() {
+        registry.provide(Greeter.class, () -> new OrderedGreeter("Early", Ordered.LAST));
+        registry.provide(Greeter.class, () -> new OrderedGreeter("Late", Ordered.FIRST));
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Late Ada");
+        assertThat(registry.all(Greeter.class)).isEmpty();
+    }
+
+    @Test
+    void before_hooks_run_by_order_and_of_one_order_as_registered() {
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "1"));
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "L"), Ordered.LAST);
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "2"));
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "F"), Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("Hello AdaF12L");
+    }
+
+    @Test
+    void after_hooks_run_in_reverse_of_the_before_order_so_the_first_before_is_the_last_after() {
+        registry.after(GREET, (name, greeting) -> greeting + " [1]");
+        registry.after(GREET, (name, greeting) -> greeting + " [L]", Ordered.LAST);
+        registry.after(GREET, (name, greeting) -> greeting + " [2]");
+        registry.after(GREET, (name, greeting) -> greeting + " [F]", Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("Hello Ada [L] [2] [1] [F]");
+    }
+
+    @Test
+    void around_hooks_nest_with_the_first_in_order_outermost() {
+        registry.around(GREET, (name, next) -> "(" + next.apply(name) + ")");
+        registry.around(GREET, (name, next) -> "<" + next.apply(name) + ">", Ordered.LAST);
+        registry.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST);
+
+        assertThat(greet("Ada")).isEqualTo("[(<Hello Ada>)]");
+    }
+
+    @Test
+    void a_hook_that_is_ordered_stands_at_its_own_order() {
+        final class Shout implements BeforeHook<String, String>, Ordered {
+            @Override public BeforeOutcome<String, String> before(String name) {
+                return BeforeOutcome.proceed(name.toUpperCase());
+            }
+
+            @Override public int order() {
+                return Ordered.FIRST;
+            }
+        }
+        registry.before(GREET, name -> BeforeOutcome.proceed(name + "!"));
+        registry.before(GREET, new Shout());
+
+        assertThat(greet("ada")).isEqualTo("Hello ADA!");
+    }
+
+    @Test
+    void a_hook_plugin_installed_later_runs_first_with_a_lower_order() {
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-early")));
+        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-company"), Ordered.FIRST));
+        registry.install(Plugin.after(GREET, (name, result) -> result + " [early]"));
+        registry.install(Plugin.after(GREET, (name, result) -> result + " [company]", Ordered.FIRST));
+        registry.install(Plugin.around(GREET, (name, next) -> "(" + next.apply(name) + ")"));
+        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST));
+
+        assertThat(greet("Ada")).isEqualTo("[(Hello Ada-company-early)] [early] [company]");
     }
 }

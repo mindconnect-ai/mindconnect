@@ -23,7 +23,16 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-spi</artifactId>
+            <artifactId>mc-agent-tool-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool</artifactId>
+        </dependency>
+        <!-- HtmlToMarkdown and the page text for HTML files; web knows nothing of this module. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-web</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>

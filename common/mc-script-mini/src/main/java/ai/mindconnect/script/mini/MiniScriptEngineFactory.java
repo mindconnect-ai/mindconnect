@@ -7,10 +7,6 @@ import java.util.List;
 /**
  * JSR-223 {@link ScriptEngineFactory} for {@link MiniScriptEngine}.
  *
- * <p>Can be used directly or discovered automatically via
- * {@code META-INF/services/javax.script.ScriptEngineFactory} through the
- * standard {@link javax.script.ScriptEngineManager}.
- *
  * <p>Usage:
  * <pre>{@code
  * ScriptEngine engine = new MiniScriptEngineFactory().getScriptEngine();

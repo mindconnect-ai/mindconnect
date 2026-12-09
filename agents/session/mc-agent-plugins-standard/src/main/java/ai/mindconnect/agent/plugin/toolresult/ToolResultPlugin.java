@@ -1,0 +1,106 @@
+package ai.mindconnect.agent.plugin.toolresult;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.session.domain.ModelCall;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Keeps a tool's result to a size a model can read and a session can carry.
+ *
+ * <p>The model is shown a result one page at a time, with a line saying how much there is and how
+ * to read on with {@value #FETCH_TOOL}; the session keeps the result whole, so nothing is lost.
+ *
+ * <p>Installed before memory: memory counts what the model is sent, and
+ * that is the page, not the result.
+ */
+public final class ToolResultPlugin implements Plugin {
+
+    /**
+     * The key under which an agent says how many characters of one tool
+     * result the model is shown at a time: in the agent's metadata for every
+     * tool, in a tool binding's metadata for that tool.
+     */
+    public static final String MAX_RESULT_CHARS = "maxResultChars";
+
+    /** The page of an agent that names none: what a model reads without losing the thread. */
+    public static final int DEFAULT_PAGE_CHARS = 30_000;
+
+    /** The tool that reads on in a result the model was shown a page of, or one memory has set aside. */
+    public static final String FETCH_TOOL = "fetch_tool_result";
+
+    /** How many characters of a result of this tool the agent's model is shown at a time. */
+    static int pageChars(AgentDefinition agent, String toolName) {
+        Object ofTool = toolName != null
+                ? agent.binding(toolName).map(binding -> binding.metadata().get(MAX_RESULT_CHARS)).orElse(null) : null;
+        if (ofTool instanceof Number limit && limit.intValue() > 0) {
+            return limit.intValue();
+        }
+        return agent.metadata().get(MAX_RESULT_CHARS) instanceof Number limit && limit.intValue() > 0
+                ? limit.intValue() : DEFAULT_PAGE_CHARS;
+    }
+
+    @Override
+    public String name() {
+        return "tool-result";
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.offered(FETCH_TOOL));
+        Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
+        registry.contribute(SessionToolResolver.class,
+                (agent, session) -> ToolResolver.of(List.of(new FetchToolResultTool(sessions, session))));
+        // Whoever has tools can be shown a page of a result, and has to be able to read on.
+        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> context.agent().tools().isEmpty()
+                ? tools : ToolOffer.adding(tools, FetchToolResultTool.DEFINITION));
+        registry.before(SessionHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(paged(call))));
+    }
+
+    private static LlmPrompt paged(ModelCall call) {
+        LlmPrompt prompt = call.prompt();
+        // A title or a summary asked on the side has no tool results to page.
+        if (!ModelCall.TURN.equals(call.purpose())) {
+            return prompt;
+        }
+        AgentDefinition agent = call.context().agent();
+        List<TurnMessage> shown = new ArrayList<>(prompt.history());
+        for (int i = 0; i < shown.size(); i++) {
+            TurnMessage message = shown.get(i);
+            String tool = message.toolName().orElse(null);
+            // What the fetch tool returned is a page already, and what memory shows as a note is none.
+            if (message.type() != TurnMessage.Type.TOOL_RESULT || FETCH_TOOL.equals(tool)
+                    || message.metadata().get(SessionStore.COMPRESSED) instanceof String) {
+                continue;
+            }
+            int page = pageChars(agent, tool);
+            String text = message.text();
+            if (text.length() > page) {
+                shown.set(i, new TurnMessage(message.id(), message.turnId(), message.type(),
+                        List.of(new ContentPart.Text(text.substring(0, page) + readOn(message.id(), page, text.length()))),
+                        message.toolCalls(), message.metadata()));
+            }
+        }
+        return prompt.withHistory(shown);
+    }
+
+    /** The line under a page: how much there is, and how the rest is read. */
+    static String readOn(String id, int shownTo, int length) {
+        return "\n… [showing characters 0-" + shownTo + " of " + length + "."
+                + (id == null ? "]" : " Read on with " + FETCH_TOOL + ": id=" + id + ", offset=" + shownTo + "]");
+    }
+}

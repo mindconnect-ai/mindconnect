@@ -34,8 +34,7 @@ The format of a file in
     "maxAttempts": 5,
     "baseBackoffMillis": 2000,
     "maxBackoffMillis": 30000
-  },
-  "fallbackModels": ["openai-default", "gemini-default"]
+  }
 }
 ```
 
@@ -50,9 +49,10 @@ A minimal local config (no key needed):
   "baseUrl": "http://localhost:1234",
   "apiKey": "lm-studio",
   "defaultTemperature": 0.7,
-  "maxOutputTokens": 8192,
+  "maxOutputTokens": 4096,
   "additionalParams": {},
-  "contextWindowTokens": 131072
+  "contextWindowTokens": 32768,
+  "capabilities": ["TOOL_CALLING"]
 }
 ```
 
@@ -75,12 +75,12 @@ one:
 |-------|------|-------------|
 | `id` | UUID | Stable identifier. Use a fresh UUID for a new config. |
 | `name` | string | Unique name; what an agent references via `llmConfigName`. |
-| `provider` | enum | One of `ANTHROPIC`, `OPENAI`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`. |
+| `provider` | enum | One of `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`. |
 | `model` | string | Model id. Supports `${VAR}` / `${VAR:default}`. |
 | `baseUrl` | string | API endpoint. **Optional** — left out, the provider's own endpoint applies (`https://api.openai.com`, `https://api.mistral.ai`, `https://api.groq.com/openai`, `http://localhost:11434` …). Set it for a proxy, a local server, or an Azure resource, which has no default. |
 | `apiKey` | string | API key — almost always an env-var placeholder like `${ANTHROPIC_API_KEY}`. Literal keys are stored encrypted in the Admin UI (the CLI stores them as-is — use placeholders there). |
-| `type` | enum? | `CHAT` (default), `EMBEDDING` or `SPEECH_TO_TEXT`. Embedding configs power the vector store; speech-to-text configs turn a recording into text through `LlmTranscription` (since 0.5.3). Only chat configs have sampling settings. |
-| `capabilities` | string[]? | What the model reads and does: any of `TOOL_CALLING`, `VISION` (images), `DOCUMENTS` (PDF), `AUDIO_INPUT`. `VISION` and `DOCUMENTS` decide whether an image or PDF sent with a message reaches the model as content or as a placeholder line. **Omitted means not declared** — the provider's default applies (Anthropic and OpenAI: tool calling, vision, documents; Gemini: those plus audio; Azure OpenAI: tool calling, vision; local servers and routers: tool calling only). A declared list, `[]` included, always wins over that default. Chat configs only. |
+| `type` | enum? | `CHAT` (default), `EMBEDDING` or `SPEECH_TO_TEXT`. Embedding configs power the vector store; speech-to-text configs turn a recording into text through `LlmTranscriptionGateway` (since 0.5.3). Only chat configs have sampling settings. |
+| `capabilities` | string[]? | What the model reads and does: any of `TOOL_CALLING`, `VISION` (images), `DOCUMENTS` (PDF), `AUDIO_INPUT`. `VISION` and `DOCUMENTS` decide whether an image or PDF sent with a message reaches the model as content or as a placeholder line. **Omitted means not declared** — the provider's default applies (Anthropic and OpenAI: tool calling, vision, documents; Gemini: those plus audio; Azure OpenAI and xAI: tool calling, vision; every other provider: tool calling only). A declared list, `[]` included, always wins over that default. Chat configs only. |
 | `defaultTemperature` | number | Sampling temperature (e.g. `0.7`). |
 | `maxOutputTokens` | int | Max tokens the model may generate per response. |
 | `contextWindowTokens` | int | Token budget used to size the working-memory window. |

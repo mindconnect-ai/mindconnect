@@ -3,6 +3,15 @@ package ai.mindconnect.office.tools;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.Connections;
 
 /** One family of calendar tools for every kind of account, and every change a tool of its own. */
 class CalendarToolProviderTest {
@@ -19,6 +28,21 @@ class CalendarToolProviderTest {
                 .noneMatch(n -> n.startsWith("gcalendar_") || n.startsWith("outlook_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("calendar_events", null, null)).isEmpty();
+        assertThat(provider.create("calendar_events", null, Optional.empty())).isEmpty();
+    }
+
+    @Test
+    void a_catalog_asking_for_nobody_in_particular_sees_each_tool_without_a_user_but_cannot_run_it() {
+        CalendarToolProvider provider = new CalendarToolProvider()
+                .bind(new CalendarAccounts(Connections.none(), List.of()));
+
+        for (String name : provider.toolNames()) {
+            Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();
+            assertThat(tool.definition().name()).isEqualTo(name);
+            assertThat(tool.execute(ToolCall.of("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
+                    done -> assertThat(done.failed()).isTrue());
+        }
+        assertThat(provider.create("calendar_delete", null, Optional.empty()).orElseThrow().needsApproval()).isTrue();
+        assertThat(provider.create("calendar_events", null, Optional.of(ToolCallScope.NONE))).isEmpty();
     }
 }

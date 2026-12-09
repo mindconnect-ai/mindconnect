@@ -1,11 +1,9 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
-import com.fasterxml.jackson.databind.ObjectWriter;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -36,8 +34,7 @@ import java.util.stream.Stream;
  *
  * <p><b>Reading</b> takes no lock and never sees a half-written file. A missing
  * document is {@code Optional.empty()}; an unreadable one throws — it never
- * passes for "no document", which is how a store once rewrote a list it had
- * failed to read as empty.
+ * passes for "no document".
  *
  * <p><b>Writing</b> holds the file's {@link PathLocks write lock} for the length
  * of one small write, so writers of the same document take turns and writers
@@ -54,17 +51,12 @@ public class Documents<K, V> {
 
     private final Supplier<FileRepo> repo;
     private final Function<K, String> path;
-    private final ObjectReader reader;
-    private final ObjectWriter writer;
-    private final Duration lockTimeout;
+    private final JsonFiles<V> files;
 
     private Documents(Builder<K, V> b, Supplier<FileRepo> repo, ObjectMapper mapper) {
         this.repo = repo;
         this.path = b.path;
-        this.reader = mapper.readerFor(b.type);
-        ObjectWriter w = mapper.writerFor(b.type);
-        this.writer = b.prettyPrint ? w.withDefaultPrettyPrinter() : w;
-        this.lockTimeout = b.lockTimeout;
+        this.files = new JsonFiles<>(mapper, b.type, b.prettyPrint, b.lockTimeout, "document");
     }
 
     public static <V> Builder<Object, V> of(Class<V> type) {
@@ -76,10 +68,8 @@ public class Documents<K, V> {
         return repo.get().resolve(path.apply(key));
     }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     public Optional<V> find(K key) {
-        return read(pathOf(key));
+        return files.read(pathOf(key));
     }
 
     public boolean exists(K key) {
@@ -96,7 +86,7 @@ public class Documents<K, V> {
         for (Path file : list(repo.get().resolve(dir))) {
             String name = file.getFileName().toString();
             if (name.endsWith(".json") && !name.startsWith(".") && Files.isRegularFile(file)) {
-                read(file).ifPresent(found::add);
+                files.read(file).ifPresent(found::add);
             }
         }
         return found;
@@ -110,13 +100,11 @@ public class Documents<K, V> {
         List<V> found = new ArrayList<>();
         for (Path sub : list(repo.get().resolve(dir))) {
             if (Files.isDirectory(sub)) {
-                read(sub.resolve(fileName)).ifPresent(found::add);
+                files.read(sub.resolve(fileName)).ifPresent(found::add);
             }
         }
         return found;
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /**
      * Stores a new document.
@@ -126,11 +114,11 @@ public class Documents<K, V> {
     public V create(K key, V value) {
         Objects.requireNonNull(value, "value");
         Path file = pathOf(key);
-        return locked(file, () -> {
+        return files.locked(file, () -> {
             if (Files.exists(file)) {
                 throw new DocumentExistsException(file);
             }
-            store(file, value);
+            files.write(file, value);
             return value;
         });
     }
@@ -142,13 +130,13 @@ public class Documents<K, V> {
      */
     public V createIfAbsent(K key, Supplier<V> value) {
         Path file = pathOf(key);
-        return locked(file, () -> {
-            Optional<V> existing = read(file);
+        return files.locked(file, () -> {
+            Optional<V> existing = files.read(file);
             if (existing.isPresent()) {
                 return existing.get();
             }
             V created = Objects.requireNonNull(value.get(), "createIfAbsent: the supplier returned null");
-            store(file, created);
+            files.write(file, created);
             return created;
         });
     }
@@ -165,14 +153,14 @@ public class Documents<K, V> {
      */
     public Optional<V> update(K key, UnaryOperator<V> change) {
         Path file = pathOf(key);
-        return locked(file, () -> {
-            Optional<V> current = read(file);
+        return files.locked(file, () -> {
+            Optional<V> current = files.read(file);
             if (current.isEmpty()) {
                 return Optional.<V>empty();
             }
             V changed = Objects.requireNonNull(change.apply(current.get()), "update: the change returned null");
             if (changed != current.get()) {
-                store(file, changed);
+                files.write(file, changed);
             }
             return Optional.of(changed);
         });
@@ -188,11 +176,11 @@ public class Documents<K, V> {
      */
     public V compute(K key, Function<Optional<V>, V> change) {
         Path file = pathOf(key);
-        return locked(file, () -> {
-            Optional<V> current = read(file);
+        return files.locked(file, () -> {
+            Optional<V> current = files.read(file);
             V next = Objects.requireNonNull(change.apply(current), "compute: the change returned null");
             if (current.isEmpty() || next != current.get()) {
-                store(file, next);
+                files.write(file, next);
             }
             return next;
         });
@@ -207,8 +195,8 @@ public class Documents<K, V> {
     public V put(K key, V value) {
         Objects.requireNonNull(value, "value");
         Path file = pathOf(key);
-        return locked(file, () -> {
-            store(file, value);
+        return files.locked(file, () -> {
+            files.write(file, value);
             return value;
         });
     }
@@ -216,36 +204,7 @@ public class Documents<K, V> {
     /** Deletes the document's file; its directory stays. Returns whether there was one. */
     public boolean delete(K key) {
         Path file = pathOf(key);
-        return locked(file, () -> Files.deleteIfExists(file));
-    }
-
-    // ── files ───────────────────────────────────────────────────────────────
-
-    private Optional<V> read(Path file) {
-        V value;
-        try (InputStream in = Files.newInputStream(file)) {
-            value = reader.readValue(in);
-        } catch (NoSuchFileException e) {
-            return Optional.empty();
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot read document " + file, e);
-        }
-        if (value == null) {
-            throw new FileRepoException("Document " + file + " contains null");
-        }
-        return Optional.of(value);
-    }
-
-    private void store(Path file, V value) throws IOException {
-        FileWrites.write(file, out -> writer.writeValue(out, value));
-    }
-
-    private <T> T locked(Path file, PathLocks.Action<T> action) {
-        try {
-            return PathLocks.withLock(file, lockTimeout, action);
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot write document " + file, e);
-        }
+        return files.locked(file, () -> Files.deleteIfExists(file));
     }
 
     private static List<Path> list(Path dir) {
@@ -257,8 +216,6 @@ public class Documents<K, V> {
             throw new FileRepoException("Cannot list " + dir, e);
         }
     }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static class Builder<K, V> {
 
@@ -285,6 +242,7 @@ public class Documents<K, V> {
         }
 
         /** How long a write waits for the document's lock; {@link PathLocks#DEFAULT_TIMEOUT} by default. */
+        @TestOnly
         public Builder<K, V> lockTimeout(Duration lockTimeout) {
             return new Builder<>(type, path, Objects.requireNonNull(lockTimeout, "lockTimeout"), prettyPrint);
         }

@@ -3,6 +3,9 @@ package ai.mindconnect.taskqueue;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
 
 /**
  * Persistence port for task records — the ONE place whose implementation
@@ -90,7 +93,7 @@ public interface TaskStore {
     List<TaskRecord> finish(TaskRecord terminal);
 
     /** The worker replaced its live state map (see {@link TaskContext#updateState}). */
-    void updateState(String id, java.util.Map<String, Object> state);
+    void updateState(String id, Map<String, Object> state);
 
     /** Direct children (tasks whose {@code parentTaskId} is {@code id}). */
     List<TaskRecord> byParent(String id);
@@ -107,7 +110,7 @@ public interface TaskStore {
      * {@code delay} from now, keeping {@code failure} on the record. The store
      * owns the clock so the delay is measured where the due check happens.
      */
-    TaskRecord retry(String id, java.time.Duration delay, TaskFailure failure);
+    TaskRecord retry(String id, Duration delay, TaskFailure failure);
 
     /**
      * Retention: forgets finished task TREES whose last member ended before
@@ -116,20 +119,15 @@ public interface TaskStore {
      * longer exists — so a tree goes only when EVERY task in it is terminal.
      * One still running keeps its whole family.
      *
-     * <p>The record is the answer to "what happened", so it is dropped when
-     * someone asks for it — an operator clearing the board, a nightly sweep
-     * passing {@code now.minus(7, DAYS)} — never on a schedule the queue
-     * picked for itself.
+     * <p>Forgetting is the operator's call: {@code LocalTaskQueue#withRetention} or an explicit purge.
      */
-    int purgeTerminal(java.time.Instant before);
+    int purgeTerminal(Instant before);
 
     /**
      * When the earliest not-yet-due task becomes claimable, if any — lets a
      * dispatcher sleep until then instead of polling.
      */
-    java.util.Optional<java.time.Instant> nextDueAt(java.util.Set<String> types);
-
-    // ── leases: only a store that can outlive its worker needs these ─────────
+    Optional<Instant> nextDueAt(Set<String> types);
 
     /**
      * Says "I am still working on this" for a store that hands out leases.

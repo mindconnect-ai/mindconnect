@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
@@ -23,15 +24,15 @@ import java.util.Map;
  * base ({@code AGENT} + agent name), or a {@code GLOBAL} store.
  *
  * <p>{@code index} names the {@link IndexDefinition} its chunks are kept in —
- * copied from the template; {@code null} on stores from before indexes, which
- * then follow {@link VectorStoreTemplate#effectiveIndex the template's rule}
- * by their template's name.
+ * copied from the template; {@code null} follows
+ * {@link VectorStoreTemplate#effectiveIndex the template's rule} by the
+ * template's name.
  *
  * <p>{@code owner} is the user a store's content belongs to — for a chat's
- * upload store, the user of that chat. Null for shared stores, and for stores
- * registered before owners were recorded.
+ * upload store, the user of that chat. Null for shared stores, and where no
+ * owner was recorded.
  */
-@JsonIgnoreProperties(ignoreUnknown = true)   // records from before 0.9 still carry backend and backendConfig
+@JsonIgnoreProperties(ignoreUnknown = true)   // older records carry fields no longer read
 public record VectorStoreInstance(
         String name,
         String templateName,
@@ -52,6 +53,7 @@ public record VectorStoreInstance(
     }
 
     /** An instance whose index follows its template. */
+    @TestOnly
     public VectorStoreInstance(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
                                Map<String, String> metadata, Scope scope, String scopeRef, String owner,
                                Instant createdAt) {

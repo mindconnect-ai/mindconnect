@@ -11,31 +11,18 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Executes an HTTP call using the JDK 11+ {@link HttpClient} — zero extra
- * dependencies beyond the core engine.
- *
- * <p>All expression fields ({@code url}, header values, {@code body}) undergo
- * {@code ${var}} substitution before the request is sent.
- *
- * <p>The step result is the response body as a {@code String}.
- * Optionally the status code and headers can be stored in named variables
- * via {@code HttpCallData#getStatusCodeVar()} and
- * {@code HttpCallData#getResponseHeadersVar()}.
+ * Executes an HTTP call with the JDK {@link HttpClient}, so the core engine needs
+ * no extra dependency. The result is the response body as a {@code String}.
  */
 public class HttpCallStep extends BaseStepInstance<HttpCallData> {
 
-    // HttpClient is thread-safe and expensive to create — reuse when possible.
-    // Each step creates its own for now; callers can replace via a subclass or
-    // a custom factory if they need connection pooling / custom TLS.
     private HttpClient httpClient;
 
-    // -----------------------------------------------------------------------
-    // Extension point: override to supply a shared / custom client
-    // -----------------------------------------------------------------------
-
+    /** Override to supply a shared or custom client. */
     protected HttpClient buildClient(HttpCallData config) {
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL);
@@ -45,17 +32,13 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
         return builder.build();
     }
 
-    // -----------------------------------------------------------------------
-    // execute
-    // -----------------------------------------------------------------------
-
     @Override
     public void execute() throws Exception {
         HttpCallData cfg = getConfig();
         httpClient = buildClient(cfg);
 
         String url    = resolveString(cfg.getUrl());
-        String method = cfg.getMethod() != null ? cfg.getMethod().toUpperCase() : "GET";
+        String method = cfg.getMethod() != null ? cfg.getMethod().toUpperCase(Locale.ROOT) : "GET";
         String body   = resolveString(cfg.getBody());
 
         logDebug("HTTP %s %s", method, url);
@@ -68,7 +51,6 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
         String responseBody = new String(response.body().readAllBytes(), StandardCharsets.UTF_8);
         logDebug("HTTP %s %s → %d (%d bytes)", method, url, status, responseBody.length());
 
-        // Store optional side-channel variables
         storeSideChannelVars(cfg, status, response);
 
         if (cfg.isFailOnError() && (status < 200 || status >= 300)) {
@@ -77,10 +59,6 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
 
         setResult(responseBody);
     }
-
-    // -----------------------------------------------------------------------
-    // Request building
-    // -----------------------------------------------------------------------
 
     private HttpRequest buildRequest(String url, String method, String body, HttpCallData cfg)
             throws Exception {
@@ -92,17 +70,14 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
             builder.timeout(Duration.ofMillis(cfg.getTimeoutMs()));
         }
 
-        // Add headers
         for (VariableAssignment header : cfg.getHeaders()) {
             String name  = header.getVarName();
             String value = resolveString(header.getExpressionOrVarName());
             builder.header(name, value);
         }
 
-        // Derive content-type
         String contentType = resolveString(cfg.getContentType());
 
-        // Body publisher
         HttpRequest.BodyPublisher publisher;
         if (body != null && !body.isBlank()) {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
@@ -122,10 +97,6 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
         return builder.build();
     }
 
-    // -----------------------------------------------------------------------
-    // Side-channel variable storage
-    // -----------------------------------------------------------------------
-
     private void storeSideChannelVars(HttpCallData cfg, int status,
                                        HttpResponse<InputStream> response) {
         if (cfg.getStatusCodeVar() != null && !cfg.getStatusCodeVar().isBlank()) {
@@ -141,11 +112,6 @@ public class HttpCallStep extends BaseStepInstance<HttpCallData> {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
-
-    /** Resolves a string value, returns null if the input is null. */
     private String resolveString(String value) {
         if (value == null) return null;
         Object resolved = resolveExpression(value);

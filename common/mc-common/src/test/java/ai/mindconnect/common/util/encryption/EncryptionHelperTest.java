@@ -35,7 +35,6 @@ class EncryptionHelperTest {
 
         assertThat(stored).startsWith("enc:v2:").doesNotContain("sk-secret");
         assertThat(ENCRYPTION.resolve(stored)).isEqualTo("sk-secret-äöü");
-        assertThat(ENCRYPTION.getUnencryptedPassword(stored)).isEqualTo("sk-secret-äöü");
     }
 
     @Test
@@ -80,8 +79,17 @@ class EncryptionHelperTest {
         String earlier = writtenByTheEarlierScheme("sk-secret");
 
         assertThat(ENCRYPTION.resolve(earlier)).isEqualTo("sk-secret");
-        assertThat(ENCRYPTION.getUnencryptedPassword(earlier)).isEqualTo("sk-secret");
         assertThat(ENCRYPTION.decryptValues(Map.of("KEY", earlier), "test")).isEqualTo(Map.of("KEY", "sk-secret"));
+    }
+
+    /** Both values were written by the class as it was before the charset was named, on a UTF-8 platform. */
+    @Test
+    void values_stored_before_the_charset_was_named_still_read() {
+        String plain = "sk-geheim-äöü-€";
+
+        assertThat(ENCRYPTION.resolve("enc:v2:mSb8g6BL90behjpr8VxB/Md2b4s5+Y7pPsLBrlJJmoJ+69TuPcVV8ERpzIpA5Unc"))
+                .isEqualTo(plain);
+        assertThat(ENCRYPTION.resolve("enc:1KDF7CthBXRvuWDUQzikMS/MXja9LjdNNIAhaOVUskY=")).isEqualTo(plain);
     }
 
     @Test
@@ -131,6 +139,23 @@ class EncryptionHelperTest {
         assertThat(plain).isEqualTo(Map.of("GOOD", "v"));
         assertThat(saved.get("STALE")).isEqualTo(stale);
         assertThat(saved.get("GOOD")).startsWith("enc:v2:");
+    }
+
+    @Test
+    void a_variable_that_does_not_decrypt_is_told_once_per_owner_and_name() {
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isTrue();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isFalse();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "OTHER_KEY")).isTrue();
+        assertThat(EncryptionHelper.firstTimeUnreadable("user 'told-once'", "API_KEY")).isTrue();
+    }
+
+    @Test
+    void reading_an_unreadable_variable_again_still_leaves_it_out() {
+        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+
+        assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
+        assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
+        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'again'", "STALE")).isFalse();
     }
 
     @Test

@@ -1,0 +1,43 @@
+package ai.mindconnect.agent.management.directory;
+
+import ai.mindconnect.common.util.FileTrees;
+import java.io.IOException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
+
+/**
+ * Removes a deleted session's own directory under its user's home — its
+ * uploads, notes and logs, which on a server would pile up. Only that
+ * directory: one the user chose is theirs and is never touched. Links
+ * inside are removed, not followed.
+ *
+ * <p>Not installed by any plugin: deleting a chat must not take files
+ * with it unless the host decided so.
+ */
+public final class SessionDirectoryCleanup implements SessionCleanup {
+
+    private static final Logger log = LoggerFactory.getLogger(SessionDirectoryCleanup.class);
+
+    private final UserHome userHome;
+
+    public SessionDirectoryCleanup(UserHome userHome) {
+        this.userHome = userHome;
+    }
+
+    @Override
+    public void deleted(Session session) {
+        userHome.existingSessionDirOf(session.userId().value(),
+                session.id().value()).ifPresent(directory -> {
+            try {
+                FileTrees.deleteRecursively(directory);
+            } catch (IOException e) {
+                log.warn("The directory of deleted session {} could not be removed entirely: {}",
+                        session.id().value(), e.getMessage());
+            }
+        });
+    }
+}

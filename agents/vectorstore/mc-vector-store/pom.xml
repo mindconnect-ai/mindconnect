@@ -6,31 +6,28 @@
 
     <parent>
         <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-agents-parent</artifactId>
+        <artifactId>mc-java-parent</artifactId>
         <version>${revision}${sha1}${changelist}</version>
-        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+        <relativePath>../../../mc-java-parent/pom.xml</relativePath>
     </parent>
 
     <artifactId>mc-vector-store</artifactId>
     <name>mc-vector-store</name>
     <packaging>jar</packaging>
-    <description>Vector store SPI (chunks, similarity search, backends via ServiceLoader) plus the
-        built-in file-persisted in-memory backend with lazy per-store loading and idle eviction.
-        Heavier backends (pgvector, ...) live in sibling modules.</description>
+    <description>The embedding index (chunks, metadata filters, similarity search) and its
+        in-memory backend, with its entries kept on files. Heavier backends (pgvector, ...) live in
+        sibling modules.</description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-jackson</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-domain</artifactId>
+            <artifactId>mc-common</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

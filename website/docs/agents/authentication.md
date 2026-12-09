@@ -24,8 +24,8 @@ way they come in.
 The Admin UI signs users in with Keycloak (OIDC, authorization code). The
 tokens stay on the server; the browser holds an `HttpOnly` session cookie, and
 writing requests carry the `X-XSRF-TOKEN` header the UI sends on its own. See
-[Deploying](https://github.com/mindconnect-ai/mindconnect/tree/main/deploy) for
-setting up the realm.
+[Admin UI → Keycloak login](./admin-ui/deploying.md#optional-keycloak-login-for-deployments)
+for setting up the realm.
 
 ## Programs: a bearer token
 
@@ -58,8 +58,8 @@ lost token cannot be displayed again — create a new one. A token acts with its
 owner's rights and nobody else's; **Revoke** ends it at once.
 
 Tokens are stored with the rest of the installation's data
-(`<data>/<namespace>/system/api-tokens/` or the `mc_api_token` table), so an
-agent server sharing the Admin UI's data directory or database — and namespace —
+(`<data>/system/api-tokens/` or the `mc_api_token` table), for all its
+namespaces, so an agent server sharing the Admin UI's data directory or database
 accepts the tokens created there.
 
 ### JWTs of the identity provider
@@ -82,26 +82,47 @@ list that audience in `MC_JWT_AUDIENCES`.
 ## What a caller can reach
 
 Everything that belongs to a user answers only to that user: sessions and all
-that hangs off them (chat, stream, history, memory, approvals, attached files),
+that hangs off them (chat, stream, history, memory, open questions, attached files),
 the user's workspace files, uploaded files, transcriptions, and the responses
 of the Responses API. Somebody else's id is answered exactly like an id that
 does not exist — `404` — so an id seen in a URL or a log opens nothing.
 
-The configuration of the installation — agents, LLM configs, knowledge-base
-vector stores, workflows, MCP servers — is open to every authenticated user.
-Roles are not part of this yet.
+The configuration — agents, LLM configs, knowledge-base vector stores,
+workflows, skills, MCP servers — belongs to a namespace and is shaped by its
+admins; its users chat with it (see
+[Who may work where](./admin-ui/deploying.md#who-may-work-where)).
+
+### The open default namespace
+
+Out of the box the default namespace (`mindconnect.namespace`, `local` unless
+configured) is **open**: every signed-in user works in it, and every one of
+them is an **admin** of its configuration there. What a user leaves behind
+stays theirs, though: being admin of an open namespace is not overseeing the
+other people who sign in to it.
+
+| What | Who sees it in an open default namespace |
+|---|---|
+| Their own sessions, chat, history, files, uploads, API tokens | only the owner, as everywhere |
+| Agents, LLM configs, workflows, skills, MCP servers, LLM prices — read and change | every signed-in user |
+| The long-term memory agents keep about a user (Admin UI **Memories**, an agent's **Memory** tab) — read and delete | only that user |
+| A session's usage and cost, working memory (also compress it), LLM traces with the full prompts and answers, to-do list (also clear it) | only the session's owner |
+
+Without sign-in (`mindconnect.auth.enabled=false`, the dev mode) every request
+runs as the one dev user, who still sees all of it, sessions of other owners
+included — for example those a command-line runtime opened on the same data.
+
+**To close it**, name the default namespace's admins — `MC_NAMESPACE_ADMINS`
+(property `mindconnect.namespace-admins`), a comma-separated list of e-mail
+addresses ([Environment variables](./environment-variables.md)). From then on
+only the named people and those an admin invites get in, as admins or as
+users; an account listed nowhere is shown `/no-access` (the API answers `403`).
+An admin sees the **Memories** of every user and the usage, memory and traces
+of anybody's session; a user who is no admin there sees none of that and does
+not change the configuration.
+Existing data stays where it is: whoever is let in finds it as before.
 
 A chat's upload store (`session-…`) is not configuration: it holds what one
 user attached to one chat. The vector-store API and the Admin UI's vector-store
 pages neither list it for anyone else nor let them search, fill or delete it,
 and no store can be created under such a name. Ingesting a stored file into
 any store takes only a file the caller may read.
-
-## The CLI
-
-The CLI's remote mode authenticates with an API token:
-
-```bash
-MC_REMOTE_TOKEN=mct_… mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run \
-  -Dspring-boot.run.arguments=--mindconnect.remote.url=https://app.example.com
-```

@@ -26,6 +26,7 @@ packages** (neither imports the other):
 | `mc-task-queue` | Core: ports + local virtual-thread implementation (`LocalTaskQueue`, `InMemoryTaskStore`) and the channel package. |
 | `mc-task-queue-schedule` | Cron addon: `TaskSchedule` definitions with a built-in, dependency-free cron parser; every firing becomes an ordinary task submission. |
 | `mc-task-queue-jdbc` | Postgres-backed stores (plain JDBC on a `DataSource`, no Spring): `JdbcTaskStore`, `JdbcChannelStore`, `JdbcSharedStateStore`. |
+| `mc-task-queue-file` | File-backed stores: a JSON file per task and per shared-state id, one process per directory. |
 | `mc-taskqueue-demo-app` | Single-process Spring Boot demo on **:9094** — a live task board streaming every event over SSE. |
 | `mc-taskqueue-cluster-demo` | One jar, two roles (master **:9100** + worker JVMs) against a shared Postgres — "the cluster is the store, not the queue". |
 
@@ -39,8 +40,11 @@ wouldn't force them — they are what keep the cluster path open:
 2. **At-least-once** — a task may run more than once (retry, crash recovery).
    Workers are idempotent or mark progress in domain storage first.
 3. **Cancel is cooperative** — a flag in the store; workers check
-   `ctx.cancelRequested()`. The local queue interrupts the thread only as a
-   best-effort accelerator.
+   `ctx.cancelRequested()`, and a hook (`ctx.onCancel`) tears in-flight work
+   down at once. The local queue interrupts the thread of a worker that
+   registered a hook only when it is still running after the grace period
+   (`withCancelGrace`, 5 s), so it can finish its own work first; a worker
+   without a hook is interrupted at once.
 
 ## Design points
 

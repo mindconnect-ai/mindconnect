@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
 import ai.mindconnect.workflow.execution.JsonMapper;
 
@@ -24,7 +25,7 @@ public class ToolCallStep extends BaseStepInstance<ToolCallData> {
         // A workflow from a project may only use what the agent that started it has.
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
-        ai.mindconnect.agent.tool.AgentTool binding = limits == null ? null
+        ToolBinding binding = limits == null ? ToolBinding.of(cfg.getTool().trim())
                 : limits.checkTool(cfg.getName(), cfg.getTool().trim());
 
         Map<String, Object> arguments = parseArguments(cfg);
@@ -34,13 +35,8 @@ public class ToolCallStep extends BaseStepInstance<ToolCallData> {
         // tool, a chat upload); a run started for nobody in particular has none.
         ToolCallScope scope = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(ToolCallScope.class);
-        String result = binding != null
-                ? ToolInvokers.require().call(binding, arguments, scope)
-                : ToolInvokers.require().call(cfg.getTool().trim(), arguments, scope);
-        // Tools report failure as text by convention ("Error: …"). A failed
-        // tool must FAIL the step — a workflow that reports success while its
-        // tool errored is a silent lie (ingestion once "succeeded" with zero
-        // chunks this way). Opt out per step via failOnError=false.
+        String result = ToolInvokers.require().call(binding, arguments, scope);
+        // Tools report failure as text by convention ("Error: …").
         if (cfg.effectiveFailOnError() && result != null && result.trim().startsWith("Error:")) {
             String detail = result.trim();
             if (detail.length() > 300) detail = detail.substring(0, 300) + "…";

@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.EntityId;
-
 /**
  * What an {@link EmbeddingIndex} entry is about — any entity with text: a
  * stored file, a mail, a calendar event, a todo, a drive item. The index does
@@ -11,9 +9,8 @@ import ai.mindconnect.agent.EntityId;
  * is not unique: an IMAP UID only means something inside its folder.
  *
  * <p>The id is a plain string on purpose: this ref crosses every module that
- * owns an entity, and the index cannot depend on all of their typed ids. Where
- * the owning module has an {@link EntityId}, build the ref from it
- * ({@link #of(EntityType, String, EntityId)}) rather than from a loose string.
+ * owns an entity, and the index cannot depend on all of their typed ids. The
+ * owning module spells its typed id out when it builds the ref.
  *
  * @param type      the kind of entity
  * @param source    where it comes from — the account or store, e.g.
@@ -41,14 +38,9 @@ public record EntityRef(EntityType type, String source, String container, String
         return new EntityRef(type, source, "", id);
     }
 
-    /** An entity addressed by its module's typed id, lying in no container. */
-    public static EntityRef of(EntityType type, String source, EntityId id) {
-        return new EntityRef(type, source, "", id.value());
-    }
-
     /** A stored file — the same ref wherever the file is listed, so it is embedded once. */
-    public static EntityRef file(EntityId fileId) {
-        return of(EntityType.FILE, FILE_STORE, fileId);
+    public static EntityRef file(String fileId) {
+        return new EntityRef(EntityType.FILE, FILE_STORE, "", fileId);
     }
 
     /** The same kind of entity from the same source, lying in {@code container} under {@code id}. */

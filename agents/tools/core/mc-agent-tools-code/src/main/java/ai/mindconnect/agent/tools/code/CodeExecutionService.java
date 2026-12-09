@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,7 +12,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -19,22 +23,13 @@ import java.util.concurrent.TimeUnit;
 /**
  * Session-scoped container execution: the first call for a (session, language)
  * pair starts a long-lived idle container, every further call is a plain
- * {@code exec} into it — warm-start latency without a container pool. State
- * persists per session the way the Anthropic code-execution tool's
- * {@code container.id} does: files under {@code /workspace} and installed
- * packages survive between calls; a fresh interpreter process runs each time.
+ * {@code exec} into it, for warm-start latency without a container pool; files
+ * and installed packages survive between calls.
  *
- * <p>Isolation per container: no network, memory/cpu limits, and bind mounts of
- * the chat's own directories only ({@link SessionDirs}) — its working directory
- * as {@code /workspace} and every directory under its host path, so what the
- * code writes lands where the file tools and the user find it. A session
- * without a working directory gets a private scratch directory as
- * {@code /workspace} instead. Nothing else of the host is visible unless an
- * operator mounts a further directory
- * (see {@link HostMount}) — which is a deliberate hole in the isolation, opened
- * per agent binding and read-only by default.
- * Idle containers are reaped after a timeout; everything carries a label so
- * containers from a crashed previous run are cleaned up at startup.
+ * <p>Isolation per container: network {@code none} unless the binding opts into
+ * {@code bridge}, memory/cpu limits, and mounts of the chat's own directories
+ * ({@link #mountable}) plus at most an operator's {@link HostMount}. Every
+ * container carries a label so ones left by a crashed run are removed at startup.
  */
 public final class CodeExecutionService implements AutoCloseable {
 
@@ -97,7 +92,7 @@ public final class CodeExecutionService implements AutoCloseable {
      */
     public ExecResult execute(String sessionKey, CodeLanguage language, String network,
                               HostMount mount, String code) {
-        return execute(sessionKey, language, network, mount, SessionDirs.none(), code);
+        return execute(sessionKey, language, network, mount, SessionDirectories.NONE, code);
     }
 
     /**
@@ -107,14 +102,14 @@ public final class CodeExecutionService implements AutoCloseable {
      * directory.
      */
     public ExecResult execute(String sessionKey, CodeLanguage language, String network,
-                              HostMount mount, SessionDirs dirs, String code) {
-        SessionDirs mounted = dirs == null ? SessionDirs.none() : dirs;
+                              HostMount mount, SessionDirectories dirs, String code) {
+        SessionDirectories mounted = mountable(dirs == null ? SessionDirectories.NONE : dirs);
         // The mounts join the key for the same reason the network does: they are
         // fixed when the container starts, so two bindings that disagree about
         // them — or a chat that changed its directories — must not end up in one
         // container.
         String key = sessionKey + ":" + language.name() + ":" + network + ":" + HostMount.key(mount)
-                + ":" + mounted.key();
+                + ":" + key(mounted);
         Session session = sessions.computeIfAbsent(key, k -> start(sessionKey, language, network, mount, mounted));
         long begin = System.currentTimeMillis();
         ContainerCli.Result result = exec(session, language, code);
@@ -142,9 +137,9 @@ public final class CodeExecutionService implements AutoCloseable {
     }
 
     private Session start(String sessionKey, CodeLanguage language, String network, HostMount mount,
-                          SessionDirs dirs) {
-        Path workspace = dirs.workingDir() != null ? dirs.workingDir() : scratchDir(sessionKey);
-        String workdir = dirs.workingDir() != null ? dirs.workingDir().toString() : SessionDirs.WORKSPACE;
+                          SessionDirectories dirs) {
+        Path workspace = dirs.workingDirectory().orElseGet(() -> scratchDir(sessionKey));
+        String workdir = dirs.workingDirectory().orElse(FileRoots.WORKSPACE).toString();
         List<String> args = new ArrayList<>(List.of(
                 "run", "-d",
                 "--label", LABEL + "=1",
@@ -152,9 +147,9 @@ public final class CodeExecutionService implements AutoCloseable {
                 "--memory", settings.memory(),
                 "--cpus", settings.cpus(),
                 "--workdir", workdir,
-                "-v", workspace.toAbsolutePath() + ":" + SessionDirs.WORKSPACE));
+                "-v", workspace.toAbsolutePath() + ":" + FileRoots.WORKSPACE));
         // Under their own paths too, so a path is the same inside and out.
-        for (Path dir : dirs.all()) {
+        for (Path dir : all(dirs)) {
             args.add("-v");
             args.add(dir + ":" + dir);
         }
@@ -174,9 +169,55 @@ public final class CodeExecutionService implements AutoCloseable {
         }
         String containerId = result.stdout().trim();
         log.info("Started code-exec container {} ({} / {} / workspace {}{}{})", shortId(containerId), sessionKey,
-                language.name(), workspace, dirs.additionalDirs().isEmpty() ? "" : " / dirs " + dirs.additionalDirs(),
+                language.name(), workspace, dirs.additionalDirectories().isEmpty() ? "" : " / dirs " + dirs.additionalDirectories(),
                 mount == null ? "" : " / mount " + mount.describe());
         return new Session(containerId);
+    }
+
+    /**
+     * The chat's directories as a container can mount them, normalised: a directory that is gone,
+     * the file system root and the container's own system trees ({@code /proc}, {@code /sys},
+     * {@code /dev}) are left out — mounting over them would break the container, not open it.
+     * Unlike a {@link HostMount} these are not an operator's hole in the isolation but the
+     * directories the session already works in, which the other tools may write too.
+     */
+    static SessionDirectories mountable(SessionDirectories dirs) {
+        Optional<Path> working = dirs.workingDirectory().filter(CodeExecutionService::usable)
+                .map(dir -> dir.toAbsolutePath().normalize());
+        List<Path> kept = new ArrayList<>();
+        for (Path dir : dirs.additionalDirectories()) {
+            if (!usable(dir)) continue;
+            Path normalized = dir.toAbsolutePath().normalize();
+            if (!working.equals(Optional.of(normalized)) && !kept.contains(normalized)) kept.add(normalized);
+        }
+        return new SessionDirectories(working, kept);
+    }
+
+    /** Every directory mounted under its host path: the working directory first. */
+    private static List<Path> all(SessionDirectories dirs) {
+        List<Path> all = new ArrayList<>();
+        dirs.workingDirectory().ifPresent(all::add);
+        all.addAll(dirs.additionalDirectories());
+        return all;
+    }
+
+    /**
+     * Part of the container's session key: mounts are fixed when a container
+     * starts, so a chat that changed its directories needs a new one.
+     */
+    private static String key(SessionDirectories dirs) {
+        List<Path> all = all(dirs);
+        return all.isEmpty() ? "-" : all.toString();
+    }
+
+    private static final List<String> SYSTEM_TREES = List.of("/proc", "/sys", "/dev");
+
+    private static boolean usable(Path dir) {
+        if (dir == null || !Files.isDirectory(dir)) return false;
+        Path absolute = dir.toAbsolutePath().normalize();
+        if (absolute.getParent() == null) return false;
+        String value = absolute.toString().replace('\\', '/');
+        return SYSTEM_TREES.stream().noneMatch(tree -> value.equals(tree) || value.startsWith(tree + "/"));
     }
 
     private Path scratchDir(String sessionKey) {
@@ -193,7 +234,7 @@ public final class CodeExecutionService implements AutoCloseable {
         if (result.ok() || result.timedOut()) {
             return false;
         }
-        String stderr = result.stderr().toLowerCase();
+        String stderr = result.stderr().toLowerCase(Locale.ROOT);
         return stderr.contains("no such container") || stderr.contains("is not running")
                 || stderr.contains("container state improper");
     }

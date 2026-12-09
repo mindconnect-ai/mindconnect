@@ -2,11 +2,12 @@ package ai.mindconnect.workflow.domain;
 
 import lombok.Data;
 
+import java.util.Locale;
+
 /**
- * Convenient base implementation of {@link StepData}.
- * Derives the type string from the concrete class name by convention
- * ("FooData" → "foo"), which keeps JSON compact without requiring explicit
- * type fields in every subclass.
+ * Base for {@link StepData}. A subclass that does not declare its type id gets
+ * one from its class name ("FooData" → "foo"), which changes when the class is
+ * renamed; the built-in steps declare theirs.
  */
 @Data
 public abstract class BaseStepData implements StepData {
@@ -16,10 +17,6 @@ public abstract class BaseStepData implements StepData {
 
     @Override
     public String getType() {
-        return this.getClass().getSimpleName().replace("Data", "").toLowerCase();
-    }
-
-    /** No-op setter so serialization frameworks can round-trip the type field. */
-    public void setType(String type) {
+        return this.getClass().getSimpleName().replace("Data", "").toLowerCase(Locale.ROOT);
     }
 }

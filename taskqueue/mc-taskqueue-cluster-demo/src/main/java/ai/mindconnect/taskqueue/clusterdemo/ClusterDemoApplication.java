@@ -10,8 +10,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * workers. Both share one Postgres — the store IS the cluster; the REST
  * nudges between the processes only make it fast.
  *
- * <p>Self-contained on purpose: UI, workers and task types live in this
- * module (copied from the single-process demo, then evolved independently).
+ * <p>Self-contained on purpose: UI, workers and task types live in this module.
  */
 @SpringBootApplication
 public class ClusterDemoApplication {

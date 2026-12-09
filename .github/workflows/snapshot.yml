@@ -40,13 +40,8 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # The agents reactor consumes workflow artifacts it does not build
-      # itself, and needs the base parent as an installed artifact — the same
-      # prerequisites build.yml sets up for the agents area.
-      # One version for the whole run. The areas are built by separate Maven
-      # invocations, and every one of them must see the same -Dsha1 — the
-      # agents reactor resolves the workflow area's jars from the local
-      # repository by their full version, suffix included.
+      # One version for the whole run: every module the jars need is built in
+      # one invocation of the root reactor, with this -Dsha1.
       - name: Pick the version suffix
         run: |
           set -euo pipefail
@@ -57,20 +52,18 @@ jobs:
           # main's jars.
           echo "TAG=snapshot$sha1" >> "$GITHUB_ENV"
 
-      - name: Install parent + workflow artifacts
-        run: |
-          mvn -B -ntp -N -f mc-java-parent/pom.xml install -Dsha1="$SHA1"
-          mvn -B -ntp -f workflow/pom.xml clean install -DskipTests -Dsha1="$SHA1"
-
+      # From the root reactor with -am: the apps consume the workflow area, the
+      # LLM gateway and common modules the agents reactor does not build, and
+      # -am builds exactly what the chosen apps need, parents included.
       - name: Build the executable jars
         run: |
           set -euo pipefail
           case "${{ inputs.modules }}" in
-            admin-ui-app) pl="server/app/mc-agent-admin-ui-app" ;;
-            cli)          pl="client/mc-agent-cli" ;;
-            *)            pl="server/app/mc-agent-admin-ui-app,client/mc-agent-cli" ;;
+            admin-ui-app) pl="agents/platform/spring/mc-agent-admin-ui-app" ;;
+            cli)          pl="agents/platform/spring/mc-agent-cli" ;;
+            *)            pl="agents/platform/spring/mc-agent-admin-ui-app,agents/platform/spring/mc-agent-cli" ;;
           esac
-          mvn -B -ntp -f agents/pom.xml clean install -DskipTests -pl "$pl" -am -Dsha1="$SHA1"
+          mvn -B -ntp clean install -DskipTests -pl "$pl" -am -Dsha1="$SHA1"
 
       # The assets keep the version in their name — a jar sitting in a Downloads
       # folder has to be able to say what it is. That name is stable for as long
@@ -83,8 +76,8 @@ jobs:
           mkdir -p snapshot-assets
           ver=$(mvn -B -q -ntp -DforceStdout help:evaluate -Dexpression=project.version -Dsha1="$SHA1")
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-          for m in server/app/mc-agent-admin-ui-app:mc-agent-admin-ui-app \
-                   client/mc-agent-cli:mc-agent-cli; do
+          for m in platform/spring/mc-agent-admin-ui-app:mc-agent-admin-ui-app \
+                   platform/spring/mc-agent-cli:mc-agent-cli; do
             jar="agents/${m%%:*}/target/${m##*:}-${ver}-exec.jar"
             if [ -f "$jar" ]; then
               cp "$jar" "snapshot-assets/"

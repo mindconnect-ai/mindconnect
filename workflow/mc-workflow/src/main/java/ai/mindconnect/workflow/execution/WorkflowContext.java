@@ -12,10 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Shared application context passed to every step during execution.
- * Holds all collaborators the engine needs — no Spring required.
- */
+/** The collaborators every step of one run shares, wired without a framework. */
 @Data
 @Builder
 @AllArgsConstructor
@@ -24,7 +21,6 @@ public class WorkflowContext {
 
     private String id;
 
-    /** Base directory used by file steps. */
     private String baseDir;
 
     private CompositeExpressionResolver expressionResolver;
@@ -32,10 +28,6 @@ public class WorkflowContext {
     private Object scriptExecutor;
     private StepInstanceFactory stepInstanceFactory;
 
-    /**
-     * Optional writer for script {@code print()}/{@code println()} output.
-     * {@code null} means fall back to {@code System.out}.
-     */
     private Writer scriptOutputWriter;
     private JsonMapper jsonMapper;
     private WorkflowDefinitionRegistry workflowDefinitionRegistry;
@@ -44,18 +36,13 @@ public class WorkflowContext {
     private List<WorkflowEventListener> eventListeners = new ArrayList<>();
 
     /**
-     * Values the host application hands one run for its own steps — on whose
-     * behalf the run happens, for instance — without the engine knowing their
-     * types. Every step of the run sees them: parallel for-each blocks and
-     * called workflows share this context. They are not part of a halted run's
-     * snapshot, so a resumed run starts without them.
+     * Values the host hands one run for its own steps (on whose behalf it runs,
+     * for instance) without the engine knowing their types. Parallel for-each
+     * blocks and called workflows share them; they are not snapshotted, so a
+     * resumed run starts without them.
      */
     @Builder.Default
     private Map<String, Object> attributes = new ConcurrentHashMap<>();
-
-    // -----------------------------------------------------------------------
-    // Listener management
-    // -----------------------------------------------------------------------
 
     public void addEventListener(WorkflowEventListener listener) {
         eventListeners.add(listener);
@@ -65,16 +52,11 @@ public class WorkflowContext {
         return eventListeners.remove(listener);
     }
 
-    // -----------------------------------------------------------------------
-    // Attributes
-    // -----------------------------------------------------------------------
-
-    /** The attribute stored under {@code key}, or {@code null}. */
     public Object getAttribute(String key) {
         return attributeMap().get(key);
     }
 
-    /** Stores {@code value} under {@code key}; a {@code null} value removes the attribute. */
+    /** A {@code null} value removes the attribute. */
     public void setAttribute(String key, Object value) {
         if (value == null) {
             attributeMap().remove(key);
@@ -98,10 +80,6 @@ public class WorkflowContext {
         }
         return attributes;
     }
-
-    // -----------------------------------------------------------------------
-    // Event firing
-    // -----------------------------------------------------------------------
 
     public void fireBeforeStepExecute(StepInstance<?> stepInstance) {
         eventListeners.forEach(l -> l.beforeStepExecute(stepInstance));

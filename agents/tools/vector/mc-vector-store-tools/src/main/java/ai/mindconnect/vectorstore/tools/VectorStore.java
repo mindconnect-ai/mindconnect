@@ -9,6 +9,7 @@ import ai.mindconnect.vectorstore.embedding.EmbeddingQuery;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -37,7 +38,7 @@ public final class VectorStore {
         }
     }
 
-    private final VectorStoreInstance settings;
+    private final VectorStoreInstance vectorStoreInstance;
     private final VectorStoreRegistry registry;
     private final EmbeddingIndex index;
     /** Resolved on first need: listing the members must work without an embedding config. */
@@ -45,9 +46,9 @@ public final class VectorStore {
     private final Function<List<String>, List<float[]>> embedder;
     private volatile String embeddingModel;
 
-    VectorStore(VectorStoreInstance settings, VectorStoreRegistry registry, EmbeddingIndex index,
+    VectorStore(VectorStoreInstance vectorStoreInstance, VectorStoreRegistry registry, EmbeddingIndex index,
                 Supplier<String> model, Function<List<String>, List<float[]>> embedder) {
-        this.settings = settings;
+        this.vectorStoreInstance = vectorStoreInstance;
         this.registry = registry;
         this.index = index;
         this.model = model;
@@ -55,11 +56,11 @@ public final class VectorStore {
     }
 
     public String name() {
-        return settings.name();
+        return vectorStoreInstance.name();
     }
 
     public VectorStoreInstance settings() {
-        return settings;
+        return vectorStoreInstance;
     }
 
     /** The key the index keeps this store's vectors under — the embedding model behind the store's config. */
@@ -101,7 +102,7 @@ public final class VectorStore {
                 embedded.add(new EmbeddingChunk("c" + i, i, chunks.get(i).text(), chunks.get(i).metadata(),
                         vectors.get(i)));
             }
-            index.replace(ref, owner, version, embeddingModel(), embedded);
+            index.replace(ref, owner == null ? null : OwnerId.of(owner.value()), version, embeddingModel(), embedded);
         }
         registry.addMember(name(), ref);
         return index.chunkCount(ref, embeddingModel());

@@ -47,6 +47,12 @@ public final class CronExpression {
             "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
     private static final String[] DAY_NAMES = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
+    private static final FieldRange SECOND_OR_MINUTE = new FieldRange(0, 59, null, 0);
+    private static final FieldRange HOUR = new FieldRange(0, 23, null, 0);
+    private static final FieldRange DAY_OF_MONTH = new FieldRange(1, 31, null, 0);
+    private static final FieldRange MONTH = new FieldRange(1, 12, MONTH_NAMES, 1);
+    private static final FieldRange DAY_OF_WEEK = new FieldRange(0, 7, DAY_NAMES, 0);
+
     /** Nothing recurs beyond this — a 29 February expression needs four years. */
     private static final int SEARCH_YEARS = 4;
 
@@ -98,15 +104,15 @@ public final class CronExpression {
                             + "or 6 with leading seconds, got " + fields.length + ": " + expression);
         }
         int offset = fields.length == 6 ? 1 : 0;
-        BitSet seconds = offset == 1 ? parseField(fields[0], 0, 59, null, 0, expression) : only(0);
+        BitSet seconds = offset == 1 ? parseField(fields[0], SECOND_OR_MINUTE, expression) : only(0);
         String dom = fields[offset + 2];
         String dow = fields[offset + 4];
         return new CronExpression(
                 seconds,
-                parseField(fields[offset], 0, 59, null, 0, expression),
-                parseField(fields[offset + 1], 0, 23, null, 0, expression),
-                parseField(dom, 1, 31, null, 0, expression),
-                parseField(fields[offset + 3], 1, 12, MONTH_NAMES, 1, expression),
+                parseField(fields[offset], SECOND_OR_MINUTE, expression),
+                parseField(fields[offset + 1], HOUR, expression),
+                parseField(dom, DAY_OF_MONTH, expression),
+                parseField(fields[offset + 3], MONTH, expression),
                 parseDaysOfWeek(dow, expression),
                 restricted(dom),
                 restricted(dow),
@@ -183,8 +189,6 @@ public final class CronExpression {
         return source;
     }
 
-    // ── matching ────────────────────────────────────────────────────────────
-
     private boolean dayMatches(LocalDateTime t) {
         boolean dom = daysOfMonth.get(t.getDayOfMonth());
         boolean dow = daysOfWeek.get(t.getDayOfWeek().getValue() % 7);   // ISO MON=1..SUN=7 → SUN=0
@@ -192,8 +196,6 @@ public final class CronExpression {
         // not conditions. Only one restricted field narrows anything.
         return domRestricted && dowRestricted ? dom || dow : dom && dow;
     }
-
-    // ── parsing ─────────────────────────────────────────────────────────────
 
     private static String expandMacro(String expression) {
         return switch (expression.toLowerCase(Locale.ROOT)) {
@@ -218,7 +220,7 @@ public final class CronExpression {
 
     /** Days of week are parsed one wider so a literal 7 can fold onto Sunday. */
     private static BitSet parseDaysOfWeek(String field, String source) {
-        BitSet bits = parseField(field, 0, 7, DAY_NAMES, 0, source);
+        BitSet bits = parseField(field, DAY_OF_WEEK, source);
         if (bits.get(7)) {
             bits.set(0);
             bits.clear(7);
@@ -226,12 +228,9 @@ public final class CronExpression {
         return bits;
     }
 
-    /**
-     * @param names    accepted names for this field, or null for numbers only
-     * @param nameBase what {@code names[0]} stands for — 1 for JAN, 0 for SUN
-     */
-    private static BitSet parseField(String field, int min, int max,
-                                     String[] names, int nameBase, String source) {
+    private static BitSet parseField(String field, FieldRange range, String source) {
+        int min = range.min();
+        int max = range.max();
         BitSet bits = new BitSet(max + 1);
         String normalized = field.equals("?") ? "*" : field;
         for (String part : normalized.split(",")) {
@@ -252,10 +251,10 @@ public final class CronExpression {
             } else {
                 int dash = part.indexOf('-');
                 if (dash > 0) {
-                    from = value(part.substring(0, dash), names, nameBase, min, max, field, source);
-                    to = value(part.substring(dash + 1), names, nameBase, min, max, field, source);
+                    from = value(part.substring(0, dash), range, field, source);
+                    to = value(part.substring(dash + 1), range, field, source);
                 } else {
-                    from = value(part, names, nameBase, min, max, field, source);
+                    from = value(part, range, field, source);
                     // "5/10" is "from 5 onwards, every 10" — a lone value with a
                     // step is an open range, not a single point.
                     to = stepped ? max : from;
@@ -278,11 +277,13 @@ public final class CronExpression {
         }
     }
 
-    private static int value(String text, String[] names, int nameBase,
-                             int min, int max, String field, String source) {
+    private static int value(String text, FieldRange range, String field, String source) {
+        String[] names = range.names();
+        int min = range.min();
+        int max = range.max();
         if (names != null) {
             for (int i = 0; i < names.length; i++) {
-                if (names[i].equalsIgnoreCase(text)) return i + nameBase;
+                if (names[i].equalsIgnoreCase(text)) return i + range.nameBase();
             }
         }
         int value;
@@ -296,6 +297,15 @@ public final class CronExpression {
             throw fail(field, source, value + " is outside " + min + "-" + max);
         }
         return value;
+    }
+
+    /**
+     * The values one field accepts.
+     *
+     * @param names    accepted names for this field, or null for numbers only
+     * @param nameBase what {@code names[0]} stands for — 1 for JAN, 0 for SUN
+     */
+    private record FieldRange(int min, int max, String[] names, int nameBase) {
     }
 
     private static IllegalArgumentException fail(String field, String source, String why) {

@@ -1,13 +1,16 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
+import java.util.Optional;
 
-public final class DocumentSectionsToolFactory extends DocBaseDirs.FileRooted {
+
+public final class DocumentSectionsToolFactory extends FileRootedToolFactory {
     @Override public String name() { return "document_sections"; }
 
     @Override public String group() { return "documents"; }
@@ -19,8 +22,8 @@ public final class DocumentSectionsToolFactory extends DocBaseDirs.FileRooted {
         this.json = env.require(JsonMapperFactory.class);
     }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new DocumentSectionsTool(files(agentTool, scope),
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        return new DocumentSectionsTool(files(binding, caller),
                 SharedDocumentReader.INSTANCE, json);
     }
 }

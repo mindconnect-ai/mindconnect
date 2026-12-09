@@ -11,10 +11,7 @@ import java.util.List;
  */
 public interface StepInstance<T extends StepData> {
 
-    /**
-     * Binds this instance to its configuration, parent container, and shared context.
-     * Called once by the engine before {@link #execute()}.
-     */
+    /** Called once by the engine before {@link #execute()}. */
     void init(T stepData, StepContainerInstance<?> parent, WorkflowContext context);
 
     WorkflowContext getWorkflowContext();
@@ -25,13 +22,7 @@ public interface StepInstance<T extends StepData> {
 
     VariableScope getVariableScope();
 
-    /**
-     * Performs the step's work. Implementations may throw:
-     * <ul>
-     *   <li>{@link HaltException} — intentional workflow suspension</li>
-     *   <li>any other Exception — treated as an execution error</li>
-     * </ul>
-     */
+    /** A {@link HaltException} suspends the workflow; any other exception is an execution error. */
     void execute() throws Exception;
 
     Object getResult();
@@ -45,16 +36,9 @@ public interface StepInstance<T extends StepData> {
     ExecutionState getState();
 
     /**
-     * The instances this step actually ran, in execution order — the record of
-     * what happened <em>inside</em> it.
-     *
-     * <p>For a container it is simply its executed children. It exists on
-     * {@link StepInstance} rather than on {@link StepContainerInstance} because
-     * a step can run sub-steps without being a container: an {@link IfStep} runs
-     * the branch it selected, and a caller inspecting a finished run has no
-     * other way to learn which branch that was.
-     *
-     * <p>Empty for a plain leaf step.
+     * The instances this step ran, in execution order. On {@link StepInstance}
+     * rather than {@link StepContainerInstance} because an {@link IfStep} runs its
+     * selected branch without being a container. Empty for a plain leaf step.
      */
     List<StepInstance<?>> getChildInstances();
 }

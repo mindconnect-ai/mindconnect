@@ -36,13 +36,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The UiDiagram node type we're producing. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-ext-diagram</artifactId>
-            <version>${semantic-ui.version}</version>
         </dependency>
 
         <dependency>

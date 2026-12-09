@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 
 import java.util.Collection;
 import java.util.Map;
@@ -11,11 +11,8 @@ import java.util.Map;
  * A list of mail on the screen, as a thing with a name — the inbox, all
  * inboxes, what an agent gathered, a saved search.
  *
- * <p>One interface rather than one class with a mode, because the modes kept
- * multiplying inside the one class and every button had to know them all.
- * Here the differences live in the implementations: a folder reads its rows
- * from the provider and cannot lose one, a gathered list reads them from
- * wherever they lie and can. The screen and the agent see only this.
+ * <p>One interface; each kind of list is an implementation, so the screen and
+ * the agent never need to know the kinds.
  *
  * <p>A view carries its {@link ViewState} — selection, search, page — and is
  * saved with it, so what a person did to it is still so when they come back

@@ -14,12 +14,13 @@ import ai.mindconnect.workflow.domain.HttpCallData;
 import ai.mindconnect.workflow.domain.IfData;
 import ai.mindconnect.workflow.domain.JumpToData;
 import ai.mindconnect.workflow.domain.StepData;
+import ai.mindconnect.workflow.domain.VariableAssignment;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.ServiceLoader;
 
 /**
  * Creates new steps by type and applies submitted form values back onto an
@@ -31,9 +32,9 @@ public final class StepMapper {
     private StepMapper() {}
 
     /** Step types contributed by other modules (ServiceLoader, loaded once). */
-    static final List<AdminStepPlugin> PLUGINS = java.util.ServiceLoader
+    static final List<AdminStepPlugin> PLUGINS = ServiceLoader
             .load(AdminStepPlugin.class).stream()
-            .map(java.util.ServiceLoader.Provider::get)
+            .map(ServiceLoader.Provider::get)
             .toList();
 
     /** Type options for the "add step" picker (value = type discriminator). */
@@ -78,11 +79,7 @@ public final class StepMapper {
         };
     }
 
-    /**
-     * A form step with a one-field starter form, so it runs (and halts with
-     * something to show) straight away. Authors reshape the form via the step's
-     * "Edit as JSON" dialog — the starter doubles as the template to edit.
-     */
+    /** A form step with a one-field starter form, so it runs and halts with something to show straight away. */
     private static FormStepData newFormStep() {
         FormStepData step = new FormStepData();
         UiForm starter = UiForm.of("form", "Your input");
@@ -91,12 +88,20 @@ public final class StepMapper {
         return step;
     }
 
-    /** Apply the submitted form values onto {@code step}. */
-    public static void apply(StepData step, Map<String, Object> f) {
+    /**
+     * Throws {@link StepJsonMapper.InvalidStepJsonException} before touching the
+     * step when the variable assignments are not valid JSON.
+     */
+    public static void apply(StepData step, Map<String, Object> f, StepJsonMapper json) {
+        List<VariableAssignment> assignments = step instanceof AssignVariablesData
+                && f.containsKey("variableAssignmentsJson")
+                ? json.assignmentsFromJson(str(f, "variableAssignmentsJson")) : null;
         if (f.containsKey("name")) step.setName(str(f, "name"));
         if (f.containsKey("assignResultToVar")) step.setAssignResultToVar(str(f, "assignResultToVar"));
 
-        if (step instanceof CodeData code) {
+        if (step instanceof AssignVariablesData assign) {
+            if (assignments != null) assign.setVariableAssignments(assignments);
+        } else if (step instanceof CodeData code) {
             if (f.containsKey("language")) code.setLanguage(str(f, "language"));
             if (f.containsKey("code")) code.setCode(str(f, "code"));
         } else if (step instanceof HttpCallData http) {
@@ -141,11 +146,9 @@ public final class StepMapper {
     }
 
     /**
-     * The comma-separated "waits for" field back into an object schema. Names
-     * already present keep whatever richer type they were given (an enum, a
-     * default) — only new names are added as plain strings, and dropped names are
-     * removed. So editing the quick field never silently flattens the types
-     * someone set via the JSON editor.
+     * The comma-separated "waits for" field back into an object schema. Existing
+     * names keep their richer type, so the quick field never flattens types set
+     * via the JSON editor; only new names are added as plain strings.
      */
     private static Schema mergeResumeParams(Schema existing, String raw) {
         Schema result = Schema.object();

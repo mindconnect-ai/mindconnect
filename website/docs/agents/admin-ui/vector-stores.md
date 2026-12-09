@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Vector Stores
 
-The **Vector Stores** section manages the [knowledge layer](../vector-store.md)
+The **Vector Stores** section manages the [knowledge layer](../knowledge.md)
 — templates, store instances and the file store. It uses the same resolution
 the knowledge tools use, so what the UI shows is exactly what the tools do.
 The page has four tabs:
@@ -46,7 +46,7 @@ A store's page names its index and where it lives.
 ## Stores
 
 The store instances created from the templates — name, template, scope, and
-how many entries they list with how many chunks. Stores from before 0.9 are
+how many entries they list with how many chunks. Stores from before @mc.version@ are
 imported into the index when the namespace is first opened and show up here
 like any other.
 
@@ -64,7 +64,7 @@ like any other.
 
 ## Files
 
-The [file store](../vector-store.md#the-file-store) itself: raw uploads
+The [file store](../images-and-documents.md#the-file-store) itself: raw uploads
 addressed by id, independent of any vector store. Upload, download and delete
 files here; attach one to a chat via `POST /api/sessions/{sessionId}/files`,
 or ingest it from a store page. Deleting a file leaves its chunks in the

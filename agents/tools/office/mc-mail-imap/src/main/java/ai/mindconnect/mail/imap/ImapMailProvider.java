@@ -1,9 +1,9 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ToolConnection;
-import ai.mindconnect.mail.MailProvider;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailStoreException;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
+import ai.mindconnect.mail.port.out.MailProvider;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
 
 /**
  * IMAP and POP3 as a kind of mailbox — the one every mail server speaks.

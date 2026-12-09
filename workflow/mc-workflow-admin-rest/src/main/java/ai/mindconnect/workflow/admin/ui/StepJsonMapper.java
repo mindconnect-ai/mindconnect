@@ -2,19 +2,20 @@ package ai.mindconnect.workflow.admin.ui;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.StepData;
+import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Renders one step as JSON and reads an edited step back. Uses the same mapper
- * as the workflow store, so what the raw editor shows is byte-for-byte the
- * subtree as it sits in the workflow file — including the {@code @class}
- * discriminator that selects the step type on the way back in.
- *
- * <p>The raw editor is the escape hatch for everything the typed forms don't
- * cover yet (if-conditions, HTTP headers, call-workflow params): a container's
- * JSON carries its children, so editing it edits the whole subtree at once.
+ * Renders one step as JSON and reads an edited step back, with the workflow
+ * store's mapper, so the raw editor shows the subtree exactly as it sits in the
+ * workflow file, {@code type} included.
  */
 public final class StepJsonMapper {
 
@@ -26,14 +27,12 @@ public final class StepJsonMapper {
     }
 
     /**
-     * The step's properties as an ordered map — what the details dialog walks
-     * to show every populated field without a per-type view. Children and the
-     * {@code @class} discriminator are in the map too; the caller skips what
-     * it renders elsewhere.
+     * The step's properties as an ordered map, children and {@code type} included,
+     * so the details dialog needs no per-type view.
      */
-    public java.util.Map<String, Object> toMap(StepData step) {
+    public Map<String, Object> toMap(StepData step) {
         return mapper.convertValue(step,
-                new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, Object>>() {});
+                new TypeReference<LinkedHashMap<String, Object>>() {});
     }
 
     /** Pretty-printed JSON for a single property value (a map or list). */
@@ -55,9 +54,8 @@ public final class StepJsonMapper {
     }
 
     /**
-     * Parses an edited step. Throws {@link InvalidStepJsonException} with a
-     * message fit to show the user — malformed JSON is expected input here,
-     * not a server fault.
+     * Throws {@link InvalidStepJsonException} with a message fit to show the user:
+     * malformed JSON is expected input here, not a server fault.
      */
     public StepData fromJson(String json) {
         if (json == null || json.isBlank()) {
@@ -65,6 +63,22 @@ public final class StepJsonMapper {
         }
         try {
             return mapper.readValue(json, StepData.class);
+        } catch (JsonProcessingException ex) {
+            throw new InvalidStepJsonException(describe(ex));
+        }
+    }
+
+    /**
+     * Parses the assign step's "variable assignments" form field. Blank means
+     * none; malformed input throws {@link InvalidStepJsonException}.
+     */
+    public List<VariableAssignment> assignmentsFromJson(String json) {
+        if (json == null || json.isBlank()) {
+            return new ArrayList<>();
+        }
+        try {
+            return mapper.readValue(json,
+                    new TypeReference<List<VariableAssignment>>() {});
         } catch (JsonProcessingException ex) {
             throw new InvalidStepJsonException(describe(ex));
         }

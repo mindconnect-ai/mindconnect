@@ -7,16 +7,9 @@ import java.util.UUID;
 
 /**
  * Keeps the most recent runs so the run view can open a step's log, scope or
- * instance JSON after the response has been rendered. Without it those buttons
- * would have nothing to fetch: a run is executed inside one request and the
- * trace would be gone by the time the user clicks.
- *
- * <p><b>In memory, bounded, and lost on restart</b> — on purpose. It holds only
- * the {@link WorkflowRunService.RunReport} value objects, never a live
- * {@code StepInstance} (those would pin the workflow context and its script
- * engines). Durable run history is a separate job; this is the smallest thing
- * that makes the run view interactive, and it is the shape a persistent run
- * store would take.
+ * instance JSON after the response has been rendered. In memory, bounded and
+ * lost on restart on purpose; it holds only {@link WorkflowRunService.RunReport}
+ * values, never a live {@code StepInstance} that would pin its script engines.
  */
 public class RunStore {
 

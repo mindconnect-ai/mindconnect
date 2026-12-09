@@ -1,0 +1,1 @@
+- **Upgrading from 0.8.4:** the agent runtime was rebuilt as levels — loop, session, management, Spring — and modules, packages and some setting keys changed. [Migrating from 0.8.4](https://mindconnect-ai.github.io/mindconnect/agents/migration-from-0.8.4) lists them old → new with the steps to take; what needs action is at the top of *Changed*.

@@ -1,9 +1,10 @@
 package ai.mindconnect.llm.gateway.service;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmProvider;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -18,23 +19,22 @@ public class LlmConfigService {
 
     /**
      * What an LM Studio config stores as its key. LM Studio takes no key, and
-     * the OpenAI-compatible gateway still sends a bearer header — so it sends
-     * this, as the bundled configs always have.
+     * the OpenAI-compatible chat model still sends a bearer header, so it sends this.
      */
     public static final String LM_STUDIO_KEY = "lm-studio";
 
-    private final LlmConfigRepository configs;
-    private final LlmPriceService prices;
+    private final LlmConfigRepository llmConfigRepository;
+    private final LlmPriceService llmPriceService;
 
-    /** @param prices the configs' prices; {@code null} on a host that keeps none */
-    public LlmConfigService(LlmConfigRepository configs, LlmPriceService prices) {
-        this.configs = Objects.requireNonNull(configs, "configs");
-        this.prices = prices;
+    /** @param llmPriceService the configs' prices; {@code null} on a host that keeps none */
+    public LlmConfigService(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService) {
+        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
+        this.llmPriceService = llmPriceService;
     }
 
     /** The configs' prices; empty on a host that keeps none. */
     public Optional<LlmPriceService> prices() {
-        return Optional.ofNullable(prices);
+        return Optional.ofNullable(llmPriceService);
     }
 
     /**
@@ -45,12 +45,12 @@ public class LlmConfigService {
      * @throws ai.mindconnect.common.StaleVersionException when the config was saved since the version given
      */
     public LlmConfig save(LlmConfig config) {
-        LlmConfig existing = configs.findById(config.id()).orElse(null);
+        LlmConfig existing = llmConfigRepository.findById(config.id()).orElse(null);
         LlmConfig saved = config.isAlias() ? config
                 : config.withApiKey(storedKey(existing, config.provider(), config.apiKey()));
-        configs.save(saved);
-        if (prices != null && existing != null) {
-            prices.configRenamed(existing.name(), saved.name());
+        llmConfigRepository.save(saved);
+        if (llmPriceService != null && existing != null) {
+            llmPriceService.configRenamed(existing.name(), saved.name());
         }
         return saved;
     }
@@ -61,13 +61,13 @@ public class LlmConfigService {
      * @return false when there is no such config
      */
     public boolean delete(LlmConfigId id) {
-        LlmConfig existing = configs.findById(id).orElse(null);
+        LlmConfig existing = llmConfigRepository.findById(id).orElse(null);
         if (existing == null) {
             return false;
         }
-        configs.deleteById(id);
-        if (prices != null) {
-            prices.configDeleted(existing.name());
+        llmConfigRepository.deleteById(id);
+        if (llmPriceService != null) {
+            llmPriceService.configDeleted(existing.name());
         }
         return true;
     }
@@ -80,11 +80,11 @@ public class LlmConfigService {
      *
      * @param existing the config as stored; {@code null} for a new one
      */
-    public static String storedKey(LlmConfig existing, LlmProvider provider, String given) {
-        if (provider != LlmProvider.LM_STUDIO || (given != null && !given.isBlank())) {
+    public static String storedKey(LlmConfig existing, LlmModelProvider provider, String given) {
+        if (provider != StandardLlmModelProvider.LM_STUDIO || (given != null && !given.isBlank())) {
             return given;
         }
-        String kept = existing != null && existing.provider() == LlmProvider.LM_STUDIO ? existing.apiKey() : null;
+        String kept = existing != null && existing.provider() == StandardLlmModelProvider.LM_STUDIO ? existing.apiKey() : null;
         return kept == null || kept.isBlank() ? LM_STUDIO_KEY : kept;
     }
 }

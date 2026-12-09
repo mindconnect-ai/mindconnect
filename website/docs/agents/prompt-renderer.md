@@ -6,9 +6,8 @@ sidebar_position: 5
 # Prompt renderer
 
 An agent's `systemPrompt` is a **template**, not a fixed string. Before each
-turn the runtime renders it against a live context — the date, the agent's own
-metadata, its tools, the user's notes, the current todo list — so the same
-definition produces a prompt tailored to the moment.
+turn the runtime renders it against a live context — the date, the agent's name,
+its tools, the current todo list — so the same definition produces a prompt tailored to the moment.
 
 ## Templating with Pebble
 
@@ -21,19 +20,13 @@ Jinja2-style engine). Three constructs cover almost everything:
 {% for item in items %} … {% endfor %}  # loop
 ```
 
-A plain prompt with no `{{ }}` or `{% %}` passes through unchanged, so existing
-text prompts keep working. If a template fails to render, the runtime returns
+A plain prompt with no `{{ }}` or `{% %}` passes through unchanged. If a template fails to render, the runtime returns
 the original string rather than crashing the turn.
 
-Example from a bundled agent:
+For example:
 
 ```text
 Today is {{ current_date }}.
-
-{% if user_notes %}
-What you remember about this user:
-{{ user_notes }}
-{% endif %}
 
 {% if todo_list_md %}
 Your current plan:
@@ -45,14 +38,15 @@ Your current plan:
 
 Variables are contributed by **`PromptVariableProvider`**s. Each one returns
 a map of entries for the agent and the session at hand; a
-[plugin](./embedding.md#writing-a-plugin) contributes one to the runtime, so
+[plugin](./guards-and-hooks.md#writing-a-plugin) contributes one to the runtime, so
 adding a new variable means adding a provider — no change to existing code.
 
 What ships:
 
 | Contributed by | Variables |
 |----------------|-----------|
-| `PromptPlugin` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant; `agent_name`, `user_id`, `session_id`; `tools`, a list of `name` and `description` |
+| the session core, always | `agent_name`, `user_id` (`null` for a session nobody owns), `session_id`; `tools`, a list of `name` and `description` |
+| `DateTimePlugin` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant |
 | `TodoPlugin` | `todos`, `todo_list_md` |
 
 Use `snake_case` keys, prefer simple types (strings, numbers, lists, maps), and
@@ -119,8 +113,13 @@ mindconnect:
       user-dir: /srv/mindconnect/users/{user}
 ```
 
-The user id fills the placeholder and may name one directory only: an id
-carrying a separator or `..` is refused rather than allowed to climb out.
+The user id fills the placeholder the same way it does in
+`mindconnect.users.home`, so both can point at the same directory: an id of
+letters, digits, `.`, `-` and `_` that does not start with a dot is used as it
+is; any other id is reduced to those characters and gets `+` and a short hash
+of the id appended (`alice@example.com` → `alice_example.com+…`). An id can
+therefore never climb out of its directory or land in another user's. A
+leading `~` stands for the service account's home.
 `off` as the value drops the user scope, leaving only the project's file.
 
 ## Adding your own variable
@@ -175,12 +174,14 @@ Where the zone comes from:
 3. else `mindconnect.time-zone` (`MC_TIME_ZONE`), the installation's default;
 4. else the JVM's zone.
 
-It is a `TimeZones` port in `mc-agent-tool-spi` — `ZoneId zoneOf(UserId)` —
+It is a `UserTimeZone` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
-embedding hands the builder a `new PromptPlugin(clock, user -> zone)` in place
-of the builder's own; without one, the JVM's zone applies, as before. A tool reaches it with
-`TimeZones.of(env)` in `bind` and asks it per call with the scope's user — see
-[Creating a tool](./creating-a-tool.md).
+embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry, which
+`DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies.
+The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
+only for an agent that has that tool. A tool reaches it with
+`UserTimeZone.of(env)` in `bind` and asks it per call with the scope's user — see
+[Tools](./tools.md).
 
 The section changes once a day and comes last: everything before it stays
 the same from one round to the next.

@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.Outcome;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.Outcome;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;

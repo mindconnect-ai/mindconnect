@@ -2,17 +2,16 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
 import ai.mindconnect.vectorstore.embedding.FileEntryStore;
 import ai.mindconnect.vectorstore.pgvector.PgEmbeddingIndex;
-import org.postgresql.ds.PGSimpleDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,20 +34,10 @@ import java.util.function.Function;
  * scope names for it; a namespace's registry and indexes are opened on its
  * first call and kept, because a namespace may define its indexes its own way.
  *
- * <p>The registry follows the runtime's persistence: files under
- * {@code <dataBaseDir>/<namespace>/vector-stores}, or Postgres
- * ({@link PostgresVectorStores}). The indexes follow their definitions. Two are
- * built in from the host's settings — {@value IndexDefinition#DEFAULT} and
- * {@value IndexDefinition#CHAT_UPLOADS}, in the table {@value #CHAT_TABLE} —
- * in the application's database when it keeps its data in Postgres with
- * pgvector, in a database of their own when {@code vectorStoreUrl} names one,
- * in files otherwise. A namespace may save definitions of its own: under a
- * built-in name to move it, under a new name for templates to use. A pgvector
- * definition whose database has no pgvector falls back to files, and says so.
- *
- * <p>When a namespace is first opened, the stores it kept before 0.9 — one
- * JSONL file or one {@code vs_*} table per store — are read into their
- * indexes once ({@link LegacyVectorStores}).
+ * <p>The registry follows the runtime's persistence ({@link PostgresVectorStores}
+ * or files); the indexes follow their definitions. A pgvector definition whose
+ * database has no pgvector falls back to files, and says so. Old per-store
+ * storage is imported once per namespace ({@link LegacyVectorStores}).
  */
 public final class DefaultVectorStores implements VectorStores {
 
@@ -61,21 +50,18 @@ public final class DefaultVectorStores implements VectorStores {
 
     private static final String FILE = IndexDefinition.FILE;
 
-    /** One DataSource per url+user for indexes in a database of their own — stateless, sharing is safe. */
-    private static final Map<String, DataSource> DATA_SOURCES = new ConcurrentHashMap<>();
-
     private final VectorStoreTemplate defaultTemplate;
     private final Map<Namespace, VectorStoreRegistry> registries = new ConcurrentHashMap<>();
     private final Function<Namespace, VectorStoreRegistry> openRegistry;
     /** The indexes opened per namespace, by name, with the definition they were opened from. */
     private final Map<Namespace, Map<String, Opened>> opened = new ConcurrentHashMap<>();
-    /** The namespaces whose stores from before 0.9 have been looked at in this process. */
+    /** The namespaces whose old stores have been looked at in this process. */
     private final Set<Namespace> imported = ConcurrentHashMap.newKeySet();
-    /** Reads what a namespace kept before 0.9; null when there is nothing to look for. */
+    /** Null when there is nothing to look for. */
     private final LegacyVectorStores legacy;
     private final Host host;
-    private final LlmEmbedding embeddings;
-    private final LlmConfigRepository configs;
+    private final IndexDatabases databases;
+    private final EmbeddingModels embeddingModels;
     /** Who says which namespace a call works in. */
     private final ScopeSupplier scope;
 
@@ -91,22 +77,25 @@ public final class DefaultVectorStores implements VectorStores {
     private record Opened(IndexDefinition definition, EmbeddingIndex index, String location) {}
 
     /** Registry and indexes on files, under {@code <baseDir>/<namespace>/}. */
-    DefaultVectorStores(VectorStoreTemplate defaultTemplate, Path baseDir, LlmEmbedding embeddings,
-                        LlmConfigRepository configs, ScopeSupplier scope, JsonMapperFactory json) {
+    @TestOnly
+    DefaultVectorStores(VectorStoreTemplate defaultTemplate, Path baseDir, LlmEmbeddingGateway llmEmbeddingGateway,
+                        LlmConfigRepository llmConfigRepository, ScopeSupplier scope, JsonMapperFactory json) {
         this(defaultTemplate, fileRegistries(baseDir, json), new LegacyVectorStores(baseDir, null, json),
-                new Host(baseDir, null, null, builtIn(FILE, null, null, null), "file persistence", null, json),
-                embeddings, configs, scope);
+                new Host(baseDir, null, null, builtIn(FILE, null, null, null), "file persistence", null,
+                        json),
+                llmEmbeddingGateway, llmConfigRepository, scope);
     }
 
     DefaultVectorStores(VectorStoreTemplate defaultTemplate, Function<Namespace, VectorStoreRegistry> openRegistry,
-                        LegacyVectorStores legacy, Host host, LlmEmbedding embeddings, LlmConfigRepository configs,
+                        LegacyVectorStores legacy, Host host, LlmEmbeddingGateway llmEmbeddingGateway, LlmConfigRepository llmConfigRepository,
                         ScopeSupplier scope) {
         this.defaultTemplate = defaultTemplate;
         this.openRegistry = openRegistry;
         this.legacy = legacy;
         this.host = host;
-        this.embeddings = embeddings;
-        this.configs = configs;
+        this.databases = new IndexDatabases(host.runtimeDb(), host.builtIn().get(IndexDefinition.DEFAULT),
+                host.encryption());
+        this.embeddingModels = new EmbeddingModels(llmEmbeddingGateway, llmConfigRepository);
         this.scope = java.util.Objects.requireNonNull(scope, "scope");
     }
 
@@ -115,19 +104,21 @@ public final class DefaultVectorStores implements VectorStores {
      *
      * <p>A runtime that keeps its data in Postgres registers its {@link Sql} and
      * {@link DataSource}: the registry then lives in that database, and so do the
-     * built-in indexes — when it has pgvector, and unless {@code vectorStoreBackend}
+     * built-in indexes — when it has pgvector, and unless {@code vectorStorePersistence}
      * says {@code file} or {@code vectorStoreUrl} names another database.
      */
     static Optional<VectorStores> fromEnvironment(ToolEnvironment env) {
-        LlmEmbedding embeddings = env.get(LlmEmbedding.class).orElse(null);
-        LlmConfigRepository configs = env.get(LlmConfigRepository.class).orElse(null);
-        JsonMapperFactory json = env.get(JsonMapperFactory.class).orElse(null);
-        if (embeddings == null || configs == null || json == null) {
-            log.warn("Vector tools disabled: LlmEmbedding {}, LlmConfigRepository {}, JsonMapperFactory {}",
-                    embeddings == null ? "missing" : "ok", configs == null ? "missing" : "ok",
-                    json == null ? "missing" : "ok");
+        Optional<String> lacking = lacking(env);
+        if (lacking.isPresent()) {
+            // Not a warning: an environment without the embedding services — the builder's built-in tools
+            // have none — simply has no vector stores. Who needs them says so: a tool an agent names, once
+            // (SpiToolRegistry), a service that cannot be made, by failing.
+            log.debug("No vector stores: {}", lacking.get());
             return Optional.empty();
         }
+        LlmEmbeddingGateway llmEmbeddingGateway = env.get(LlmEmbeddingGateway.class).orElseThrow();
+        LlmConfigRepository llmConfigRepository = env.get(LlmConfigRepository.class).orElseThrow();
+        JsonMapperFactory json = env.get(JsonMapperFactory.class).orElseThrow();
         Sql sql = env.get(Sql.class).orElse(null);
         DataSource runtimeDb = sql == null ? null : env.get(DataSource.class).orElse(null);
         Path baseDir = Path.of(env.getString("dataBaseDir").orElse("data"));
@@ -136,13 +127,13 @@ public final class DefaultVectorStores implements VectorStores {
                 "file-ingestion",
                 Map.of("description", "Built-in template from mindconnect.vector-store.* properties"));
 
-        String backend = env.getString("vectorStoreBackend").orElse("");
+        String persistence = env.getString("vectorStorePersistence").orElse("");
         Optional<String> url = env.getString("vectorStoreUrl");
         Map<String, IndexDefinition> builtIn;
         String fileReason;
-        if (FILE.equals(backend) || "memory".equals(backend)) {
-            builtIn = builtIn(FILE, null, null, null);
-            fileReason = "mindconnect.vector-store.backend is '" + backend + "'";
+        if (IndexDefinition.FILE.equals(persistence)) {
+            builtIn = builtIn(IndexDefinition.FILE, null, null, null);
+            fileReason = "mindconnect.vector-store.persistence is '" + persistence + "'";
         } else if (url.isPresent()) {
             builtIn = builtIn(IndexDefinition.PGVECTOR, url.get(), env.getString("vectorStoreUser").orElse(null),
                     env.getString("vectorStorePassword").orElse(null));
@@ -151,7 +142,7 @@ public final class DefaultVectorStores implements VectorStores {
             builtIn = builtIn(IndexDefinition.PGVECTOR, null, null, null);
             fileReason = null;
         } else {
-            builtIn = builtIn(FILE, null, null, null);
+            builtIn = builtIn(IndexDefinition.FILE, null, null, null);
             fileReason = "file persistence";
         }
         Function<Namespace, VectorStoreRegistry> registries = sql == null
@@ -160,9 +151,23 @@ public final class DefaultVectorStores implements VectorStores {
         Host host = new Host(baseDir, sql, runtimeDb, builtIn, fileReason,
                 env.get(EncryptionHelper.class).orElse(null), json);
         return Optional.of(new DefaultVectorStores(defaultTemplate, registries,
-                new LegacyVectorStores(baseDir, runtimeDb, json), host, embeddings, configs,
+                new LegacyVectorStores(baseDir, runtimeDb, json), host, llmEmbeddingGateway, llmConfigRepository,
                 // The host's scope, else the default namespace.
                 env.get(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
+    }
+
+    /**
+     * What the environment lacks for vector stores — the embedding services or the mapper factory —
+     * in words for whoever names a knowledge tool; empty when it has everything.
+     */
+    static Optional<String> lacking(ToolEnvironment env) {
+        List<String> missing = new ArrayList<>();
+        if (env.get(LlmEmbeddingGateway.class).isEmpty()) missing.add(LlmEmbeddingGateway.class.getSimpleName());
+        if (env.get(LlmConfigRepository.class).isEmpty()) missing.add(LlmConfigRepository.class.getSimpleName());
+        if (env.get(JsonMapperFactory.class).isEmpty()) missing.add(JsonMapperFactory.class.getSimpleName());
+        return missing.isEmpty() ? Optional.empty()
+                : Optional.of("the runtime provides no " + String.join(", ", missing)
+                        + " — the vector stores need an embedding model");
     }
 
     /** The two built-in definitions of the given kind: the default table, and chat uploads apart from it. */
@@ -178,9 +183,6 @@ public final class DefaultVectorStores implements VectorStores {
     private static Function<Namespace, VectorStoreRegistry> fileRegistries(Path baseDir, JsonMapperFactory json) {
         return ns -> new FileVectorStoreRegistry(baseDir.resolve(ns.value()).resolve("vector-stores"), json);
     }
-
-    // ── registry & indexes per namespace ───────────────────────────────────
-
     /** Forgets {@code namespace}'s registry and indexes; its files and rows are gone with the namespace. */
     public void forget(Namespace namespace) {
         registries.remove(namespace);
@@ -200,8 +202,8 @@ public final class DefaultVectorStores implements VectorStores {
     public void purge(Namespace namespace) {
         for (IndexDefinition definition : indexesOf(namespace)) {
             // The application's own database is cleared by the namespace purge.
-            if (!definition.pgvector() || (definition.url() == null && host.runtimeDb() != null)) continue;
-            DataSource db = database(definition);
+            if (!definition.pgvector() || databases.inRuntimeDb(definition)) continue;
+            DataSource db = databases.database(definition);
             if (db == null) continue;
             try {
                 Sql.of(db).update("DELETE FROM " + definition.effectiveTable()
@@ -291,7 +293,7 @@ public final class DefaultVectorStores implements VectorStores {
         if (instance.index() != null && !instance.index().isBlank()) {
             return instance.index();
         }
-        // From before indexes: the template's rule, by the template's name.
+        // No index of its own: the template's rule, by the template's name.
         return template(instance.templateName()).map(VectorStoreTemplate::effectiveIndex)
                 .orElseGet(() -> new VectorStoreTemplate(instance.templateName() == null ? "" : instance.templateName(),
                         null, null, null).effectiveIndex());
@@ -319,7 +321,7 @@ public final class DefaultVectorStores implements VectorStores {
     private Opened openIndex(Namespace namespace, IndexDefinition definition) {
         String fileReason = host.fileReason();
         if (definition.pgvector()) {
-            DataSource db = database(definition);
+            DataSource db = databases.database(definition);
             Optional<String> problem = db == null ? Optional.empty() : PostgresVectorStores.pgvectorProblem(db);
             if (db == null) {
                 fileReason = "no database for pgvector (file persistence)";
@@ -327,12 +329,12 @@ public final class DefaultVectorStores implements VectorStores {
                 // A database of its own was asked for: no quiet fallback to files, which
                 // would split the index — the definition is unusable until the database is.
                 throw new IllegalStateException("Index '" + definition.name() + "': the database "
-                        + withoutCredentials(definition.url()) + " " + problem.get());
+                        + IndexDatabases.withoutCredentials(definition.url()) + " " + problem.get());
             } else if (problem.isPresent()) {
                 fileReason = "the application's Postgres " + problem.get();
             } else {
                 Sql sql = definition.url() == null && host.runtimeSql() != null ? host.runtimeSql() : Sql.of(db);
-                String where = definition.url() != null ? withoutCredentials(definition.url())
+                String where = definition.url() != null ? IndexDatabases.withoutCredentials(definition.url())
                         : systemDatabase().orElse("the application's database");
                 return new Opened(definition, new PgEmbeddingIndex(sql, ScopeSupplier.fixed(namespace), definition.effectiveTable(),
                         host.json()),
@@ -344,71 +346,16 @@ public final class DefaultVectorStores implements VectorStores {
                 "Files in " + dir + (fileReason == null ? "" : " — " + fileReason));
     }
 
-    /**
-     * The database of a pgvector definition: its own URL; without one the
-     * application's database, or — on file persistence — the database the
-     * built-in indexes are configured with ({@code mindconnect.vector-store.url});
-     * null when there is none.
-     */
-    private DataSource database(IndexDefinition definition) {
-        if (definition.url() != null) {
-            return dataSource(definition);
-        }
-        if (host.runtimeDb() != null) {
-            return host.runtimeDb();
-        }
-        IndexDefinition configured = host.builtIn().get(IndexDefinition.DEFAULT);
-        return configured.pgvector() && configured.url() != null ? dataSource(configured) : null;
-    }
-
     @Override
     public Optional<String> systemDatabase() {
-        if (host.runtimeDb() != null) {
-            return Optional.of("the application's database");
-        }
-        IndexDefinition configured = host.builtIn().get(IndexDefinition.DEFAULT);
-        return configured.pgvector() && configured.url() != null
-                ? Optional.of("the vector-store database, " + withoutCredentials(configured.url()))
-                : Optional.empty();
+        return databases.systemDatabase();
     }
 
     private Path fileDirectory(Namespace namespace, IndexDefinition definition) {
         return host.baseDir().resolve(namespace.value()).resolve(definition.effectiveDirectory());
     }
 
-    private DataSource dataSource(IndexDefinition definition) {
-        String password = definition.password();
-        if (password != null && host.encryption() != null) {
-            password = host.encryption().resolve(password);
-        }
-        if (password != null) {
-            password = ai.mindconnect.common.env.EnvVarResolver.system().resolve(password);
-        }
-        String resolved = password;
-        return DATA_SOURCES.computeIfAbsent(definition.url() + "|" + definition.user() + "|" + (resolved == null ? 0 : resolved.hashCode()),
-                key -> {
-                    PGSimpleDataSource ds = new PGSimpleDataSource();
-                    ds.setUrl(definition.url());
-                    if (definition.user() != null) ds.setUser(definition.user());
-                    if (resolved != null) ds.setPassword(resolved);
-                    return ds;
-                });
-    }
-
-    /** A JDBC URL as it may be shown: without {@code user:password@} and without user or password parameters. */
-    static String withoutCredentials(String url) {
-        String bare = url.replaceFirst("//[^/?#@]*@", "//");
-        int query = bare.indexOf('?');
-        if (query < 0) {
-            return bare;
-        }
-        String kept = java.util.Arrays.stream(bare.substring(query + 1).split("&"))
-                .filter(param -> !param.toLowerCase(java.util.Locale.ROOT).matches("(user|password)(=.*)?"))
-                .collect(java.util.stream.Collectors.joining("&"));
-        return bare.substring(0, query) + (kept.isEmpty() ? "" : "?" + kept);
-    }
-
-    /** Reads what the namespace kept before 0.9 into the indexes its stores name, once per process. */
+    /** Imports the namespace's old stores into the indexes its stores name, once per process. */
     private void importOnce(Namespace namespace) {
         if (legacy == null || !imported.add(namespace)) {
             return;
@@ -423,8 +370,6 @@ public final class DefaultVectorStores implements VectorStores {
                     namespace.value(), e.getMessage(), e);
         }
     }
-
-    // ── templates & instances (registry + built-in default) ───────────────
 
     @Override
     public List<VectorStoreTemplate> templates() {
@@ -499,37 +444,13 @@ public final class DefaultVectorStores implements VectorStores {
                 : storeName.equals(VectorTools.SESSION_STORE_PREFIX + scopeRef);
     }
 
-    // ── embedding ──────────────────────────────────────────────────────────
-
-    private LlmConfig config(VectorStoreInstance instance) {
-        String configName = instance.embeddingConfig();
-        return configs.findResolvedByName(configName)
-                .orElseThrow(() -> new IllegalStateException("No LlmConfig named '" + configName
-                        + "' (store '" + instance.name() + "') — create one pointing at an "
-                        + "embedding model, e.g. LM Studio's text-embedding-nomic-embed-text-v1.5"));
-    }
-
     @Override
     public String embeddingModel(VectorStoreInstance instance) {
-        LlmConfig config = config(instance);
-        return config.provider() + ":" + resolved(config.model());
-    }
-
-    /**
-     * The model as the gateway calls it: a config may name it as
-     * {@code ${EMBEDDING_MODEL:…}}, and the key must follow the variable — else
-     * a store would keep comparing against vectors of the model it named before.
-     */
-    private static String resolved(String model) {
-        try {
-            return ai.mindconnect.common.env.EnvVarResolver.system().resolve(model);
-        } catch (IllegalStateException e) {
-            return model;
-        }
+        return embeddingModels.modelOf(instance);
     }
 
     private List<float[]> embed(VectorStoreInstance instance, List<String> texts) {
-        return embeddings.embed(config(instance).name(), texts);
+        return embeddingModels.embed(instance, texts);
     }
 
     @Override

@@ -1,9 +1,10 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.tool.ToolConnection;
-import ai.mindconnect.calendar.CalendarProvider;
-import ai.mindconnect.calendar.CalendarStore;
-import ai.mindconnect.calendar.CalendarStoreException;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
+import ai.mindconnect.calendar.port.out.CalendarProvider;
+import ai.mindconnect.calendar.port.out.CalendarStore;
+
+import java.time.ZoneId;
 
 /**
  * CalDAV as a kind of calendar account — the one every self-hosted calendar
@@ -11,15 +12,7 @@ import ai.mindconnect.calendar.CalendarStoreException;
  */
 public class CalDavCalendarProvider implements CalendarProvider {
 
-    private final CalDavClient dav;
-
-    public CalDavCalendarProvider() {
-        this(new CalDavClient());
-    }
-
-    CalDavCalendarProvider(CalDavClient dav) {
-        this.dav = dav;
-    }
+    private final CalDavClient dav = new CalDavClient();
 
     @Override
     public String provider() {
@@ -28,10 +21,11 @@ public class CalDavCalendarProvider implements CalendarProvider {
 
     @Override
     public CalendarStore open(ToolConnection connection) {
-        try {
-            return new CalDavCalendarStore(dav, CalDavAccount.from(connection));
-        } catch (CalDavException e) {
-            throw new CalendarStoreException(e.getMessage(), e);
-        }
+        return open(connection, ZoneId.systemDefault());
+    }
+
+    @Override
+    public CalendarStore open(ToolConnection connection, ZoneId zone) {
+        return new CalDavCalendarStore(dav, CalDavAccount.from(connection), zone);
     }
 }

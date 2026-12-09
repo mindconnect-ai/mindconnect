@@ -18,8 +18,7 @@ public class WorkflowInstanceSnapshot {
     /**
      * Where this run stands. {@code HALTED} is the only status with a live
      * resume chain in {@link #root}; the other two are pure history. A null
-     * status (files written before the field existed) means {@code HALTED} —
-     * only halted instances were stored back then.
+     * status reads as {@code HALTED}.
      */
     public enum Status { HALTED, FINISHED, ERROR }
 
@@ -32,10 +31,9 @@ public class WorkflowInstanceSnapshot {
     private long startedAt;
 
     /**
-     * The run's step-by-step trace so far, as JSON. Opaque to the engine: the
-     * admin layer serialises its run report into it on every save and appends
-     * each resumed segment, so the full history travels with the instance —
-     * across halts, resumes and restarts. Null for legacy files.
+     * The run's step-by-step trace so far, as JSON; opaque to the engine, so the
+     * full history travels with the instance across halts, resumes and restarts.
+     * Null when none was recorded.
      */
     private String runTraceJson;
 
@@ -43,13 +41,8 @@ public class WorkflowInstanceSnapshot {
     private String workflowName;
 
     /**
-     * The shape of the definition when the run started.
-     *
-     * <p>The resume pointer is an <em>index</em> into a step list. Insert a step
-     * above the halt in the editor and that index silently points at a different
-     * step. A workflow being edited while an instance sleeps is not a corner
-     * case — it is a Tuesday — so the fingerprint is checked on restore and a
-     * changed definition is refused rather than resumed into the wrong place.
+     * The definition's shape when the run started; restore refuses a changed
+     * shape, since the resume pointer is an index into the step list.
      */
     private String definitionFingerprint;
 

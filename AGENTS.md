@@ -3,17 +3,22 @@
 Maven monorepo for building LLM-powered agents. Java 21; the deployable apps use
 Spring Boot 3.5, the libraries are plain Java. Packages: `ai.mindconnect.*`.
 
-Four areas, each usable without the others; only `common/` is shared:
+Seven areas (plus `mc-java-parent` and `mc-bom` at the root); `common/` is
+shared, and `agents/` builds on the others:
 
 | Area | What it is |
 |------|------------|
-| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, web scraping, MiniScript, seeding) |
+| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, web scraping, MiniScript, seeding, plugins) |
 | `taskqueue/` | dependency-free task queue: virtual-thread workers, suspend/resume, retries, cron, optional Postgres store |
 | `workflow/` | small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, admin UI |
-| `agents/` | the agent runtime: turn loop, tool dispatch, sub-agents, approvals, LLM gateway, vector store, REST and admin UI apps |
+| `llm/` | the LLM gateway: talking to a model by the name of its config, and managing those configs |
+| `conversation/` | conversations between people and bots, on the own chat page or in a channel |
+| `filestore/` | uploaded files addressed by id |
+| `agents/` | the agent runtime: turn loop, tool dispatch, sub-agents, approvals, vector store, REST and admin UI apps |
 
-`agents/` splits along a core/adapter seam: `-core` modules hold domain and
-ports, their siblings the adapters. Each area has a README; read it before
+`agents/` splits along an api/adapter seam: `mc-<x>-api` modules hold domain
+and ports, the base module `mc-<x>` the service and in-memory adapters, and
+`mc-<x>-file` / `mc-<x>-pg` the stores beside it. Each area has a README; read it before
 working there. How the areas fit, the seams and the patterns with a name:
 `doc/agent/architecture.md`. Decisions that would otherwise be made again:
 `doc/decisions/`.
@@ -22,8 +27,10 @@ working there. How the areas fit, the seams and the patterns with a name:
 
 - Everything that lands in the repository is English: code, comments, javadoc,
   docs, commit messages, PR titles and bodies. Conversation can be German.
-- No framework in a `-core` module or an engine; Spring wiring only in
-  `springstarter/`, an `-app`, `-rest` or `-ui` module. Controllers are thin.
+- No framework in an `-api` or base module or an engine. In `agents/`, Spring lives
+  under `agents/platform/spring/` and nowhere else (the few known exceptions are
+  listed in `LevelDependencyTest`); elsewhere Spring wiring only in a starter,
+  an `-app`, `-rest` or `-ui` module. Controllers are thin.
 - One responsibility per class; a name says what the thing is for (no
   `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,
   never what or history. The full conventions, with examples:
@@ -56,13 +63,18 @@ mvn -f agents/pom.xml clean install    # one area, incl. its parent
 mvn clean install -DskipTests          # everything, from the root aggregator
 ```
 
-Build parent POMs and core modules before what depends on them; after changing
+Build parent POMs and `-api` modules before what depends on them; after changing
 a shared module, rebuild it before its dependents. Some tests skip themselves
 without their service (pgvector Postgres on 5433, an LM Studio model): a green
-run may mean "skipped", read the `Tests run:` and `Skipped:` counts. The
-`*LiveTest` classes of `mc-llm-gateway` call the real providers and run only
-with `LLM_TEST=true` and the provider's key (`OPENAI_API_KEY`,
-`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) in `mc.env` or the environment.
+run may mean "skipped", read the `Tests run:` and `Skipped:` counts. Tests
+that call a real, paid model — the `*LiveTest` classes of
+`mc-llm-model-standard` and `mc-agent-loop`, the OpenAI tests of
+`mc-agent-protocol-openai` — run only when asked for on the command line,
+`mvn -f <module>/pom.xml test -Dlive.tests=true`, and then only with their
+switch and key in `mc.env` or the environment: `LLM_TEST=true` and the
+provider's key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) for
+the model tests, `TEST_OPENAI=true` and `OPENAI_API_KEY` for the others. A
+plain `mvn test` never calls a model, whatever `mc.env` says.
 
 ## Branch, run
 
@@ -72,9 +84,9 @@ state. Run `./after-branch-creation.sh` once per clone: builds install as
 `~/.m2`. Secrets live in the git-ignored `mc.env`.
 
 ```bash
-mvn -f agents/server/app/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
-mvn -f agents/server/app/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run            # CLI
+mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
+mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run            # CLI
 ```
 
 The admin UI needs `MINDCONNECT_ENCRYPTION_SECRET_KEY` (16, 24 or 32 chars).

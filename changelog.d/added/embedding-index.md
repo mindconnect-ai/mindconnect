@@ -11,4 +11,5 @@
   `PgEmbeddingIndex` keeps every namespace's entries in the one table
   `mc_embedding`, created on first use, with exact ranking instead of an HNSW
   index and per-entity locking for concurrent re-indexing;
-  `MemoryEmbeddingIndex` does the same on the heap. Nothing uses it yet.
+  `MemoryEmbeddingIndex` does the same on the heap. The vector stores keep
+  their chunks in it (see *Changed*).

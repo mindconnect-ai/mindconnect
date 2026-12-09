@@ -1,19 +1,22 @@
 package ai.mindconnect.agent.tools.mcp;
 
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import java.util.Optional;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.MapToolEnvironment;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.mcp.gateway.McpCaller;
-import ai.mindconnect.mcp.gateway.McpGateway;
-import ai.mindconnect.mcp.gateway.McpGatewayException;
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerInfo;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.mcp.gateway.domain.McpCaller;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
+import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class McpMultiToolProviderTest {
 
     private static final ToolCallScope SCOPE =
-            new ToolCallScope(UserId.of("alice"), SessionId.random(), AgentId.random());
+            ToolCallScope.ofSession(UserId.of("alice"), SessionId.random()).forAgent(AgentId.random());
 
     @Test
     void tool_names_are_the_servers_prefix_plus_the_sub_tool() {
@@ -64,30 +67,29 @@ class McpMultiToolProviderTest {
                 .server("second", "same", "thing"));
 
         assertThat(provider.toolNames()).containsExactly("same_thing");
-        Tool tool = provider.create("same_thing", AgentTool.of("same_thing"), SCOPE).orElseThrow();
-        assertThat(tool.execute(Map.of())).isEqualTo("called first/thing");
+        Tool tool = provider.create("same_thing", ToolBinding.of("same_thing"), Optional.of(SCOPE)).orElseThrow();
+        assertThat(answer(tool, Map.of())).isEqualTo("called first/thing");
     }
 
     @Test
     void the_created_tool_carries_the_servers_own_description_and_schema() {
         Tool tool = boundTo(new FakeGateway().server("gmail", "gmail", "search_emails"))
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))
                 .orElseThrow();
 
-        assertThat(tool.name()).isEqualTo("gmail_search_emails");
-        assertThat(tool.description()).isEqualTo("description of search_emails");
-        assertThat(tool.parametersSchema()).containsKey("type");
+        assertThat(tool.definition().name()).isEqualTo("gmail_search_emails");
+        assertThat(tool.definition().description()).isEqualTo("description of search_emails");
+        assertThat(tool.definition().parametersSchema()).containsKey("type");
     }
 
     @Test
     void the_call_reaches_the_gateway_with_the_scopes_user_and_session() {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
-        boundTo(gateway).create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)
-                .orElseThrow()
-                .execute(Map.of("query", "from:someone"));
+        answer(boundTo(gateway).create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))
+                .orElseThrow(), Map.of("query", "from:someone"));
 
         assertThat(gateway.calls).singleElement().satisfies(call -> {
-            assertThat(call.caller()).isEqualTo(new McpCaller(UserId.of("alice"), SCOPE.sessionId()));
+            assertThat(call.caller()).isEqualTo(McpCaller.inSession(UserId.of("alice"), SCOPE.sessionId().orElseThrow()));
             assertThat(call.serverId()).isEqualTo(McpServerId.of("gmail"));
             assertThat(call.toolName()).isEqualTo("search_emails");
             assertThat(call.arguments()).containsEntry("query", "from:someone");
@@ -99,26 +101,56 @@ class McpMultiToolProviderTest {
         // ToolCatalogUiController resolves detached — no user, no session —
         // purely to render the row. That must yield a usable tool object.
         Tool tool = boundTo(new FakeGateway().server("gmail", "gmail", "search_emails"))
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), ToolCallScope.detached(null))
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.NONE))
                 .orElseThrow();
 
-        assertThat(tool.description()).isEqualTo("description of search_emails");
-        assertThat(tool.parametersSchema()).containsKey("type");
+        assertThat(tool.definition().description()).isEqualTo("description of search_emails");
+        assertThat(tool.definition().parametersSchema()).containsKey("type");
     }
 
     @Test
     void calling_such_a_sessionless_tool_says_why_instead_of_throwing() {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
 
-        String answer = boundTo(gateway)
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), ToolCallScope.detached(null))
-                .orElseThrow()
-                .execute(Map.of());
+        String answer = answer(boundTo(gateway)
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.NONE))
+                .orElseThrow(), Map.of());
 
         // "Error:" is how the tool-call worker and the workflow step tell a
         // failure — a workflow started from the admin has no session either.
         assertThat(answer).startsWith("Error:").contains("agent session");
         assertThat(gateway.calls).isEmpty();
+    }
+
+    @Test
+    void a_tool_made_for_nobody_in_particular_calls_on_the_providers_own_connection_key() {
+        // The bare agent loop has no caller: its tools still reach the server.
+        FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
+        McpMultiToolProvider provider = boundTo(gateway);
+
+        String first = answer(provider.create("gmail_search_emails", ToolBinding.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+        answer(provider.create("gmail_search_emails", ToolBinding.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+
+        assertThat(first).isEqualTo("called gmail/search_emails");
+        assertThat(gateway.calls).hasSize(2);
+        assertThat(gateway.calls.get(0).caller().userId()).isNull();
+        assertThat(gateway.calls.get(0).caller().connectionKey())
+                .as("one key for the provider's lifetime")
+                .isEqualTo(gateway.calls.get(1).caller().connectionKey());
+    }
+
+    @Test
+    void closing_the_provider_releases_the_connections_of_its_own_key_and_no_session() {
+        FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
+        McpMultiToolProvider provider = boundTo(gateway);
+        answer(provider.create("gmail_search_emails", ToolBinding.of("gmail_search_emails"),
+                Optional.empty()).orElseThrow(), Map.of());
+
+        provider.close();
+
+        assertThat(gateway.released).containsExactly(gateway.calls.get(0).caller().connectionKey());
     }
 
     @Test
@@ -130,7 +162,7 @@ class McpMultiToolProviderTest {
         gateway.server("files", "f", "read_file");   // as the admin UI would
 
         assertThat(provider.toolNames()).containsExactly("gmail_search_emails", "f_read_file");
-        assertThat(provider.create("f_read_file", AgentTool.of("f_read_file"), SCOPE)).isPresent();
+        assertThat(provider.create("f_read_file", ToolBinding.of("f_read_file"), Optional.of(SCOPE))).isPresent();
     }
 
     @Test
@@ -153,7 +185,7 @@ class McpMultiToolProviderTest {
         // tools. That lookup has to find them on its own.
         McpMultiToolProvider provider = boundTo(new FakeGateway().server("gmail", "gmail", "search_emails"));
 
-        assertThat(provider.create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)).isPresent();
+        assertThat(provider.create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))).isPresent();
     }
 
     @Test
@@ -170,7 +202,7 @@ class McpMultiToolProviderTest {
     @Test
     void an_unknown_name_is_left_to_the_next_provider() {
         assertThat(boundTo(new FakeGateway().server("gmail", "gmail", "search_emails"))
-                .create("something_else", AgentTool.of("something_else"), SCOPE))
+                .create("something_else", ToolBinding.of("something_else"), Optional.of(SCOPE)))
                 .isEmpty();
     }
 
@@ -181,7 +213,7 @@ class McpMultiToolProviderTest {
 
         assertThat(provider.isAvailable()).isFalse();
         assertThat(provider.toolNames()).isEmpty();
-        assertThat(provider.create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)).isEmpty();
+        assertThat(provider.create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))).isEmpty();
     }
 
     @Test
@@ -198,10 +230,9 @@ class McpMultiToolProviderTest {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
         gateway.failWith = new McpGatewayException("container did not start");
 
-        String answer = boundTo(gateway)
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)
-                .orElseThrow()
-                .execute(Map.of());
+        String answer = answer(boundTo(gateway)
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))
+                .orElseThrow(), Map.of());
 
         assertThat(answer).startsWith("Error:").contains("container did not start");
     }
@@ -210,9 +241,9 @@ class McpMultiToolProviderTest {
     void releasing_a_session_releases_it_at_the_gateway() {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
 
-        boundTo(gateway).releaseSession(SCOPE.sessionId());
+        boundTo(gateway).releaseSession(SCOPE.sessionId().orElseThrow());
 
-        assertThat(gateway.released).containsExactly(SCOPE.sessionId());
+        assertThat(gateway.released).containsExactly(SCOPE.sessionId().orElseThrow().value());
     }
 
     @Test
@@ -220,10 +251,9 @@ class McpMultiToolProviderTest {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
         gateway.answer = new McpResult(false, List.of(""));
 
-        assertThat(boundTo(gateway)
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)
-                .orElseThrow()
-                .execute(Map.of()))
+        assertThat(answer(boundTo(gateway)
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))
+                .orElseThrow(), Map.of()))
                 .startsWith("No results.");
     }
 
@@ -232,10 +262,9 @@ class McpMultiToolProviderTest {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
         gateway.answer = new McpResult(true, List.of("invalid query"));
 
-        assertThat(boundTo(gateway)
-                .create("gmail_search_emails", AgentTool.of("gmail_search_emails"), SCOPE)
-                .orElseThrow()
-                .execute(Map.of()))
+        assertThat(answer(boundTo(gateway)
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(SCOPE))
+                .orElseThrow(), Map.of()))
                 .isEqualTo("Error: the MCP server reported: invalid query");
     }
 
@@ -290,10 +319,15 @@ class McpMultiToolProviderTest {
             return answer != null ? answer : new McpResult(false, List.of("called " + serverId.value() + "/" + toolName));
         }
 
-        final List<SessionId> released = new ArrayList<>();
+        final List<String> released = new ArrayList<>();
 
         @Override public void release(McpCaller caller) {
-            released.add(caller.sessionId());
+            released.add(caller.connectionKey());
         }
+    }
+
+    /** The text {@code tool} answers {@code arguments} with. */
+    private static String answer(Tool tool, Map<String, Object> arguments) {
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

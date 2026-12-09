@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
+import ai.mindconnect.common.TestOnly;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -25,12 +26,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * this process for the virtual environment server. The server checks them
  * against {@link #jwks()}, which this process publishes; it never calls back.
  *
- * <p>The key pair lives in memory only and is new on every start. Nothing
- * secret is ever written down, and a token outlives neither its few minutes nor
- * the process that signed it. The server fetches the new public key the first
- * time it sees its key id. More than one instance behind one issuer name would
- * each publish a different key — that setup needs a shared key, which this
- * class does not do.
+ * <p>The key pair lives in memory only and is new on every start, so nothing
+ * secret is written down. Several instances behind one issuer name would need a
+ * shared key, which this class does not do.
  */
 public class OnBehalfTokens {
 
@@ -72,6 +70,7 @@ public class OnBehalfTokens {
     }
 
     /** The same key, signing for another audience at another time — for tests of what a server must refuse. */
+    @TestOnly
     OnBehalfTokens sameKey(String otherAudience, Clock otherClock) {
         return new OnBehalfTokens(issuer, otherAudience, lifetime, otherClock, key);
     }

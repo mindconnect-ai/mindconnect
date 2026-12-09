@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory.adapter;
 
+import ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepository;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -8,7 +9,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

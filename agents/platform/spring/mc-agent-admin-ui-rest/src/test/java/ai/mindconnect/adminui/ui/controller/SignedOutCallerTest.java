@@ -1,0 +1,112 @@
+package ai.mindconnect.adminui.ui.controller;
+
+import ai.mindconnect.adminui.service.CallerSessionAccess;
+import ai.mindconnect.adminui.service.NoSessionManagement;
+import ai.mindconnect.adminui.service.SessionCostService;
+import ai.mindconnect.adminui.service.SessionServiceStub;
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.directory.UserSkillDirectory;
+import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agentrest.auth.CurrentUserResolver;
+import ai.mindconnect.agentrest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * A request nobody is signed in for is answered with 401 by the screens that
+ * work on the caller's own things, not with a failure inside the handler.
+ */
+class SignedOutCallerTest {
+
+    private static final AgentId AGENT_ID = AgentId.of("11111111-2222-3333-4444-555555555555");
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        var noCaller = new StaticListableBeanFactory();
+        noCaller.addBean("resolver", (CurrentUserResolver) Optional::empty);
+        CurrentUsers nobody = new CurrentUsers(noCaller.getBeanProvider(CurrentUserResolver.class), true, "dev");
+
+        var skills = new StaticListableBeanFactory();
+        skills.addBean("skillRepository", new InMemorySkillRepository(ScopeSupplier.local()));
+        var skillController = new SkillUiController(skills.getBeanProvider(SkillRepository.class),
+                UserSkillDirectory.of("off"));
+
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(AgentManagement.class, OneAgent::new);
+        registry.provide(SessionManagement.class, NoSessionManagement::new);
+        registry.start();
+        var costs = new SessionCostService(new SessionServiceStub(),
+                new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
+                new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
+        var usageController = new SessionUsageUiController(registry, costs,
+                new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry,
+                        new ai.mindconnect.agentrest.auth.Oversight(registry, true)), nobody));
+
+        mvc = MockMvcBuilders.standaloneSetup(skillController, usageController)
+                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(nobody),
+                        new org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver())
+                .build();
+    }
+
+    @Test
+    void theSkillsScreenAsksForASignIn() throws Exception {
+        mvc.perform(get("/admin/api/skills")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theUsageOfAnAgentsSessionsAsksForASignIn() throws Exception {
+        mvc.perform(get("/admin/api/agents/" + AGENT_ID.value() + "/usage")).andExpect(status().isUnauthorized());
+    }
+
+    private static ManagedAgent agent() {
+        return new ManagedAgent(AGENT_ID,
+                AgentDefinition.of("Scout", "cfg")
+                        .withDescription("A test agent")
+                        .withInstructions("prompt")
+                        .withMaxRounds(5),
+                Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
+                Optional.empty(), Optional.empty(), 0);
+    }
+
+    /** Only finds the agent; everything else fails. */
+    private static final class OneAgent implements AgentManagement {
+
+        @Override
+        public Optional<ManagedAgent> findAgent(AgentId id) {
+            return Optional.of(agent());
+        }
+
+        @Override public List<ManagedAgent> getAgents() { throw new UnsupportedOperationException(); }
+        @Override public Optional<ManagedAgent> findByName(String name) { throw new UnsupportedOperationException(); }
+        @Override public ManagedAgent create(ManagedAgent agent) { throw new UnsupportedOperationException(); }
+        @Override public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public ManagedAgent copy(AgentId id) { throw new UnsupportedOperationException(); }
+        @Override public void delete(AgentId id) { throw new UnsupportedOperationException(); }
+    }
+}

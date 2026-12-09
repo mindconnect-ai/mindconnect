@@ -16,16 +16,27 @@ works on the request of that one call and never on the session: the session
 keeps every message, so nothing is lost and another strategy can be tried on
 the same history. Each agent picks one strategy in its `memory` setting.
 
+Memory is a plugin of the session level and of everything built on it. The
+loop level has none: a plain loop (`AgentLoopBuilder`) sends the whole
+conversation its `TurnJournal` holds with every model call, and the `memory`
+setting means nothing there. A conversation that outgrows the model's window
+is the program's to shorten.
+
 | Strategy | What it does | Use when |
 |----------|--------------|----------|
-| **`window`** | The newest turns that fit; what is older is not sent. Old tool results are shortened first. | **The default** when an agent sets nothing: bounded, and without a model call of its own. |
-| **`compact`** | As `window`, but what is no longer sent is summarised first, and the summary travels with every later call. | Long, open-ended chats. |
+| **`compact`** | The newest turns that fit, and what is no longer sent is summarised first; the summary travels with every later call. Old tool results are shortened first. | **The default** when an agent sets nothing: the session is the agent's memory. A summary costs a model call only once the history no longer fits. |
+| **`window`** | As `compact`, without the summary: what is older is not sent. | Bounded, and never a model call of its own. |
 | **`full`** | Every stored message goes to the LLM, as it was said. | Very large context windows; nothing should ever be left out. |
-| **`none`** | Only the turn underway reaches the LLM. | One-shot tools and stateless task runners. |
+| **`none`** | Only the turn underway reaches the LLM. | The exception: a stateless helper that answers each request on its own, such as a title generator. |
+
+In a sub-agent's session `none` acts as `window`: a sub-agent session that is
+continued (`send_to_agent`), steered or followed up is by definition not
+stateless — what the sub-agent did there is its task — and agents stored
+earlier may still carry `none` from when sub-agents were given it.
 
 ### How a history is made to fit
 
-For `window` and `compact` the budget is `maxConversationRatio` of the model's
+For `compact` and `window` the budget is `maxConversationRatio` of the model's
 context window (128,000 tokens are assumed for a model whose window is not
 known). Three steps, in this order, each only as far as needed:
 
@@ -64,7 +75,19 @@ it. It reaches the model as a section *Earlier conversation (summarized)* at
 the end of the instructions, or — `summaryPlacement: user_message` — as a
 message of the user's ahead of the rest of the history. The model that writes
 it is the one named by `mindconnect.agent.stateless.llm-config-name`; without
-that setting, the agent's own.
+that setting, the agent's own. It needs nothing else configured.
+
+A summary is asked for only in a round whose history no longer fits its
+share, and only of what has to go: at most a budget's worth of the newest of
+it, measured against the window of the model that writes the summary — a
+history that grew under another strategy is more than the summarising model
+reads, and what is older still is left out as `window` leaves it. If the
+summary call fails, comes back cut off (the output limit, or a cancel of the
+turn) or empty, nothing is kept and the turn goes on: that round leaves out
+what does not fit as `window` does, logs a warning, and a later round
+summarises. The summary
+is asked for only for a round of the turn: a title, a review or the summary
+itself is never fitted nor summarised, so nothing recurses.
 
 What a session would send right now is visible through the `/memory` endpoint
 and in the admin UI's working-memory view: the instructions, the summary, and
@@ -75,16 +98,18 @@ every message with whether it is sent and whether it is shortened.
 The setting is the `memory` object in the agent's metadata. Three ways to set
 it:
 
-- **Admin UI** — the agent edit form has a *Memory (JSON)* field, pre-filled
-  with the setting the agent carries (`{"strategy": "window"}` for an agent
-  that carries none). Leave it blank to keep the stored setting; invalid JSON
-  and a strategy there is none of are rejected on save. The agent detail page
+- **Admin UI** — the agent edit form has a *Memory (JSON)* field, filled
+  with the setting the agent carries and blank for an agent that carries
+  none. Blank means no setting of its own: the agent runs with the default,
+  and saving the form untouched stores nothing. Emptying the field removes
+  the stored setting. Invalid JSON and a strategy there is none of are
+  rejected on save. The agent detail page
   shows the active strategy at a glance.
 - **Agent JSON file** — `definition.metadata.memory` in the stored shape, or
   the `memoryConfig` object of the flat shape (see
   [below](#memoryconfig-in-agent-files-of-the-flat-shape)), in
   [`agent-definitions/*.json`](./agent-json.md).
-- **Nothing** — an agent without a setting runs with `window` in its default
+- **Nothing** — an agent without a setting runs with `compact` in its default
   settings.
 
 ## Setting reference
@@ -103,7 +128,7 @@ it:
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `strategy` | `window` | `none`, `full`, `window` or `compact`. |
+| `strategy` | `compact` | `none`, `full`, `window` or `compact`. |
 | `maxConversationRatio` | `0.8` | Share of the model's context window the history may take. A share, not tokens: the same agent keeps working when it is given a model with another window. |
 | `maxMessages` | no limit | At most so many messages are sent, counted in whole turns. |
 | `toolResultPruning` | `when_full` | When an old tool result is shown as a note: `when_full`, `after_turn` or `off`. |
@@ -135,11 +160,16 @@ thresholds beside them — is not read.
 ## How a plugin changes what the model is sent
 
 Memory is a plugin like any other (`MemoryPlugin`): it changes the request of
-a model call in the `RuntimeHook.MODEL_CALL` hook. That hook is the
+a model call in the `SessionHook.MODEL_CALL` hook. That hook is the
 extension point for whatever else has to shape the request — a plugin
-registers `registry.before(RuntimeHook.MODEL_CALL, …)` and returns the call
-with another request (see
-[Writing a plugin](./embedding.md#writing-a-plugin)). The working-memory view
+registers `registry.before(SessionHook.MODEL_CALL, …)` and returns the call
+with another prompt — the loop's `LlmPrompt`: model settings, instructions,
+tools, history (see
+[Writing a plugin](./guards-and-hooks.md#writing-a-plugin)). The summary memory asks
+for goes through the same hook, with `ModelCall.purpose()` `memory`, so a hook
+that keeps personal data from the model keeps it from the summary too; memory
+itself, the tool-result pages and the attachments leave every call alone that is
+not a round of the turn (`ModelCall.TURN`). The working-memory view
 in the Admin UI counts tokens with the same counter memory uses. It makes no
 model call, so it does not run that hook: a plugin that adds to a message on
 its way to the model — the note the attachments put ahead of the user's text —

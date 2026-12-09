@@ -1,11 +1,8 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
 /**
- * Process-wide holder for the {@link AgentInvoker}. The workflow engine builds
- * step instances via ServiceLoader ({@code SpiWorkflowContextFactory}), which
- * has no access to the Spring context — so the host app's auto-configuration
- * publishes its invoker here at startup, and {@link AgentCallStep} reads it at
- * execution time.
+ * Process-wide holder for the {@link AgentInvoker}: steps built by the
+ * ServiceLoader have no other way to reach the host's invoker.
  */
 public final class AgentInvokers {
 
@@ -13,7 +10,6 @@ public final class AgentInvokers {
 
     private AgentInvokers() {}
 
-    /** Publishes the invoker; called by the host's auto-configuration. */
     public static void set(AgentInvoker value) {
         invoker = value;
     }

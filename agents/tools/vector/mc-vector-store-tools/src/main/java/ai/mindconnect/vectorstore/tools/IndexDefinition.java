@@ -90,4 +90,11 @@ public record IndexDefinition(
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
+
+    /** The password never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "IndexDefinition[" + name + " (" + kind + "), table=" + table + ", url=" + url + ", user=" + user
+                + ", directory=" + directory + "]";
+    }
 }

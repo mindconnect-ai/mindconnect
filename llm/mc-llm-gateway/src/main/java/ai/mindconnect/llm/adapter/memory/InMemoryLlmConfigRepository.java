@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.adapter.memory;
 
-import ai.mindconnect.llm.management.api.port.out.LlmScopeSupplier;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.common.Versions;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,15 @@ public class InMemoryLlmConfigRepository implements LlmConfigRepository {
     public InMemoryLlmConfigRepository(LlmScopeSupplier scope) {
         this.scope = scope;
         this.store = new ConcurrentHashMap<>();
+    }
+
+    /** A store for a program of its own, the {@code local} namespace, holding these configs. */
+    public static InMemoryLlmConfigRepository of(LlmConfig... configs) {
+        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        for (LlmConfig config : configs) {
+            repository.save(config);
+        }
+        return repository;
     }
 
     @Override

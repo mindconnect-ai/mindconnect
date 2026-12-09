@@ -5,20 +5,19 @@ sidebar_position: 7
 
 # CLI client
 
-`mc-agent-cli` is a terminal chat client for the agents. By default it runs
-**locally** — the agent runtime is embedded in the CLI process, so you don't
-need a separate server. It can also connect to a remote agent server.
+`mc-agent-cli` is a terminal chat client for the agents. It runs **locally** —
+the agent runtime is embedded in the CLI process, so you don't need a separate
+server.
 
 ## Run it
 
 ```bash
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 
-On start it shows whether it's in **local** or **remote** mode, lets you pick
-an agent, and resumes or starts a session. It remembers where you were (agent
-and session) and jumps straight back in on the next start; in the session
-picker, `/delete <n>` removes a stored session.
+On start it lets you pick an agent, and resumes or starts a session. It
+remembers where you were (agent and session) and jumps straight back in on the
+next start; in the session picker, `/delete <n>` removes a stored session.
 
 ## Environment variables
 
@@ -36,24 +35,6 @@ Unlike the Admin UI, the CLI does **not** require
 the environment and stores nothing encrypted.
 :::
 
-## Local vs. remote mode
-
-By default the CLI runs in **local mode** (embedded runtime). To talk to a
-running agent server instead, set the remote URL in
-`agents/client/mc-agent-cli/src/main/resources/application.yaml`:
-
-```yaml
-mindconnect:
-  remote:
-    url: http://localhost:8080
-```
-
-A server with authentication switched on also needs a token: set
-`mindconnect.remote.token` (or the environment variable `MC_REMOTE_TOKEN`) and
-the CLI sends it as `Authorization: Bearer <token>` with every request. The
-server works out the user from that token; `mindconnect.user.id` only names
-the owner of local-mode data.
-
 ## Using the CLI
 
 Once you're in a session, just type a message and press Enter to send it to the
@@ -64,14 +45,21 @@ current agent. Everything starting with `/` is a command.
 | Command | What it does |
 |---------|--------------|
 | `<message>` | Send a message to the current agent |
+| `/cancel` | End the turn that waits for an approval or an answer |
 | `/history` | Show the conversation (chat messages only) |
 | `/history <n>` | Show only the last `<n>` chat pairs |
 | `/memory` | Show full context: system prompt + current window + token usage |
 | `/compress` | Summarise everything before the last turn — for an agent whose [memory](./memory.md) keeps a summary |
 
-When a tool needs an approval, the turn waits and the CLI asks: in local mode
-answer at the keyboard — `y` allows the call once, `a` allows the tool for
-the rest of the session, `n` denies it — then Enter.
+When a tool needs an approval or the agent asks you something — in the session
+or in a sub-agent's session beneath it, one in the background too — the turn
+waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
+tool for the rest of the session, `n` denies it; a question takes a line of
+text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
+opening the session again, shows what is still open. A message typed while the
+turn waits is sent once everything is answered: the CLI asks again first, and
+does not send it when something is left open. `/cancel` ends the turn that
+waits without an answer. While an answer streams, `q` and Enter cancels the turn.
 
 ### Tools & inspection
 
@@ -95,11 +83,14 @@ the rest of the session, `n` denies it — then Enter.
 | `/delete-message <from>-last` | Delete from `<from>` to the end |
 | `/delete-message last-<n>` | Delete the last `<n>` messages |
 
+The messages of a turn that waits for an answer cannot be deleted before the
+turn has ended.
+
 ### Sessions & navigation
 
 | Command | What it does |
 |---------|--------------|
-| `/new` | Start a new session (keep the same agent) — in local mode it works in the directory the CLI was launched in |
+| `/new` | Start a new session (keep the same agent) — it works in the directory the CLI was launched in |
 | `/cd <dir>` | Change the session's working directory (`~` and relative paths allowed; `/cd` alone clears it). The file tools and `bash` work there from the next message on, and the model is told |
 | `/add-dir <dir>` | Let the tools reach one more directory by absolute path, beside the working directory |
 | `/dirs` | Show the session's working and additional directories |
@@ -110,25 +101,219 @@ the rest of the session, `n` denies it — then Enter.
 
 ## Where data lives
 
-In local mode the CLI persists under one root, `mindconnect.data.base-dir`
-(default `data`):
+The CLI and [`mc`](#mc-the-runtime-as-a-shell-command) work on the same data:
+`~/.mindconnect/data` (`$MC_HOME/data` when `MC_HOME` is set), namespace
+`local`, user `local`. Sessions, stored agents, LLM configs, traces and the
+turns' task queue (`mindconnect.task-queue.persistence=file`) are kept on files there,
+so a session opened in one is listed and continued in the other, and a turn
+that waits for an approval outlives the process. Below the data directory each
+namespace has a folder of its own (`local/`), beside `system/` (users and
+namespaces) and `task-queue/`.
 
-- `data/system/agents` — agent definitions
-- `data/system/llm-configs` — LLM configs
-- `data/conversations/<conversationId>/` — conversation history, incl. `traces/`
-- `data/<namespace>/sessions/<sessionId>/` — a session: `session.json`, its
-  working memory and its `workspace` files
-- `data/<namespace>/users/<userId>/workspace` — the user's own workspace files
+| Property | Default | What it is |
+|----------|---------|------------|
+| `mindconnect.data.base-dir` | `${MC_HOME:~/.mindconnect}/data` | where the data lives |
+| `mindconnect.user.id` | `local` | whose sessions the CLI lists and opens |
+| `mindconnect.namespace` | `local` (`MC_NAMESPACE`) | the folder below the data directory |
+| `mindconnect.task-queue.persistence` | `file` | where the turns' tasks are kept |
 
-One process serves a namespace: a second process opening the same namespace of
-the same data directory (the Admin UI, say, while the CLI runs in local mode)
-stops at startup with a message saying so.
+The data directory is one process's at a time: while the CLI runs, `mc` (or
+the Admin UI on the same directory) waits or stops with a message saying so.
 
-The user id defaults to `mindconnect.user.id` from `application.yaml` — override
-it to keep data per user.
+:::note Data of an earlier CLI
+The CLI used to keep its data in `./data` of the directory it was started in,
+as user `mcuser`. That data is left where it is — nothing is moved, merged or
+deleted. When the CLI finds it, it prints one line saying where it is; to work
+with it, start the CLI with
+`--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
+:::
 
 ## When to use the CLI vs. the Admin UI
 
 - **CLI** — fast, scriptable, great for development and trying agents locally.
 - **[Admin UI](./admin-ui/index.md)** — visual: configure agents, inspect working
   memory, traces, todos and the workspace.
+
+## `mc`: the runtime as a shell command
+
+`mc-agent-command-app` is a command-line tool without Spring for scripts: every
+call is one command in its own process. It returns at once with a result and an
+exit code. A turn that needs an approval or an answer comes back saying so, and
+the script answers with a second call. It is built on `ManagementRuntimeBuilder`
+with its file stores. A turn that waits survives the end of the process.
+
+```bash
+mvn -o install -f agents/platform/mc-agent-command-app/pom.xml
+agents/platform/mc-agent-command-app/mc help     # or link the script into a directory on the PATH
+```
+
+The script runs `java -jar` on the module's
+`target/mc-agent-command-app-<version>-jar-with-dependencies.jar`, adding any
+JVM options from `MC_JAVA_OPTS`.
+
+### The home
+
+`--home DIR`, else `$MC_HOME`, else `~/.mindconnect`. It holds the user's
+`AGENTS.md`, `skills/`, `agents/`, `settings.json` (permission rules, "always"
+approvals, the default `model`), `llm-configs/` and the data under `data/`
+(namespace `local`, user `local`). A session also reads the files of its
+working directory: `AGENTS.md`, `.mindconnect/skills`, `.mindconnect/agents`
+and `.mindconnect/settings.json`. `file_write`, `file_edit`, `bash` and every
+other tool that changes something ask first unless a permission rule allows
+them. An approval waits seven days for an answer, then the call is rejected as
+by a user; `MC_APPROVAL_TIME_LIMIT` sets another limit (`12h`, `30d`; `-1s` for none).
+
+The built-in agent `assistant`, used when `session open` names none, has the
+tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,
+`grep`, `glob`, `bash` and `ask_user`. It is offered `run_agent` (and the other
+sub-agent tools) once the project or the home keeps an agent to hand a task to,
+and `skill` once there is a skill to load.
+
+A session keeps a stored agent as it was when `session open` found it: an edit
+of the stored agent later does not reach the session. An agent file (`<dir>/.mindconnect/agents/NAME.md` in the session's working
+directory, or `<home>/agents/NAME.md`) is read again before the turn, so an
+edit between two calls holds from the next `ask` on; the built-in `assistant`
+runs as the installed `mc` defines it. A file that is gone or cannot be read
+leaves the session on the definition it last ran on. A turn that waits keeps
+the agent it started with when `resume` answers it.
+
+The models are the `llm-configs/*.json` files in the format of the Spring CLI's
+seed files (`initial-data/llm-configs`), and beside them the LLM configs stored
+in the data directory — the ones the Spring CLI keeps there; a stored config
+takes the place of a file's of the same name. Stored agents' instructions are
+rendered as Pebble templates, as the Spring apps render them. `${VAR}` placeholders are resolved from
+the environment when the model is called. The default is the `model` of
+`settings.json`, else the first config by file name: the built-in `assistant`
+runs on it, and so does an agent file without a `model` line. Without configs the model
+is OpenAI's `gpt-6-luna` with the key from `OPENAI_API_KEY`. `ask` and `resume`
+check that the default config's key is set before a turn starts, and exit with
+2 if it is not.
+
+The prices are the `llm-prices/*.json` files, each one `LlmPrice` in the form
+the Admin UI's file store keeps it (`id`, `configName`, `model`, `validFrom`,
+`currency`, `inputPerMillion`, `outputPerMillion`, optionally
+`cachedInputPerMillion`). `session show` prices a session's usage with them,
+cached input at the cached rate where a price has one; without them its cost is
+unknown. `mc` ships no prices. For the built-in config, whose name is its model,
+`<home>/llm-prices/gpt-6-luna-2026.json` with OpenAI's Standard rates in USD per
+million tokens reads:
+
+```json
+{
+  "id": "gpt-6-luna-2026",
+  "configName": "gpt-6-luna",
+  "model": "gpt-6-luna",
+  "validFrom": "2026-01-01",
+  "currency": "USD",
+  "inputPerMillion": 0.10,
+  "outputPerMillion": 0.50,
+  "cachedInputPerMillion": 0.01
+}
+```
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `mc session open [--agent NAME] [--dir DIR]` | opens a session and prints its id; `--dir` defaults to the current directory; the agent is looked for in `<dir>/.mindconnect/agents/NAME.md`, `<home>/agents/NAME.md`, the stored agents, then the built-in `assistant` (the default) |
+| `mc session list [--children ID]` | the sessions, newest first; with `--children` the sessions directly under that one (its sub-agents' sessions and its forks taken as children), oldest first |
+| `mc session show <id> [--messages]` | one session and the sessions directly under it (id, status, agent), with its messages if asked; a tool call names its tool and arguments, a dispatch and a result the call id and tool. It prints what the session's model calls used, alone and with its child sessions, and what the latter cost at the home's prices (`cost: unknown` and the models without a price where there is none); `--json` adds `usage` with `usage`, `usageIncludingChildSessions`, `cost` (per currency) and `unpriced` |
+| `mc session fork <id> [--child]` | a new session with everything said so far; prints its id |
+| `mc session rename <id> <title>` | gives a session a title |
+| `mc session delete <id>` | deletes a session and the sessions under it |
+| `mc ask <session> "text"` | runs a turn until it has ended or waits, then until the session tree rests (see below); text mode streams the answers |
+| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask`; an id nothing waits under is exit 4, an answer of the wrong kind — `--answer` to an approval, `--approve` to a question — exit 2, and either delivers nothing; an answer another one came before is named on stderr once the work rests, with exit 4 |
+| `mc pending <session>` | what waits for an answer, sub-agents' sessions included, with `--json` as `{"sessionId", "interruptions"}`; exit code 10 when something waits, 0 when nothing does |
+| `mc cancel <session>` | ends the session's unfinished turn, with the sub-agent turns under it: it is `cancelled` when the call returns |
+| `mc agent list [--dir DIR]`, `mc agent show <name> [--dir DIR]` | the agents a session opened in `DIR` (default: the current directory) can run on, looked up where `session open --agent` looks: `project`, `home`, `stored`, `built-in`, each with its source; on a name clash the first is the one `session open` takes and `list` marks the others `shadowed`; `show` shows the one `session open` takes |
+| `mc help` | the usage text |
+
+Global options: `--home DIR`, `--json` (one JSON object instead of lines),
+`--wait SECONDS` (wait for a data directory another process holds) and
+`--background-wait SECONDS` (how long `ask` and `resume` wait for the session
+tree once their turn has stopped; default: no limit). An `ask` in
+a session whose turn waits for an answer is refused with exit 2: answer it with
+`resume` or end it with `cancel` first.
+
+### What `ask` and `resume` wait for
+
+A turn may leave work running when it stops: a sub-agent started in the
+background works on, and its report opens a further turn of the session. Since
+that work runs in the process of the call, `ask` and `resume` first wait until
+their turn has ended or waits for an answer, and then until the session tree
+rests: nothing in the session or a session under it works any more, or what is
+left waits for an answer. The session's turns that ran meanwhile are reported
+too, in order, so the result says what the agent said last; text mode streams
+each turn's answer on a line of its own.
+
+With `--background-wait SECONDS` the second wait ends after that time; the call
+then ends with status `busy` and exit 11. What still works is handed back to the
+data directory as the process ends, and goes on when `mc` runs next: the next
+`ask` or `resume` on the session runs it and waits for it as above. Only `ask`
+and `resume` run work: every other command (`pending`, `session show`,
+`session list`, `agent list`, `cancel`, …) leaves it queued and makes no model
+call.
+
+### The result of `ask` and `resume`
+
+```json
+{"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": "Started.",
+ "interruptions": [{"id": "call_1", "kind": "tool_approval", "toolName": "bash",
+                    "details": {"arguments": {"command": "make deploy"}, "forSession": true},
+                    "sessionId": "...", "turnId": "..."}],
+ "usage": {"inputTokens": 1234, "outputTokens": 56, "cachedInputTokens": 0, "reasoningTokens": 0},
+ "error": null, "errorKind": null,
+ "turns": [{"turnId": "...", "status": "done", "text": "Started.",
+            "usage": {"inputTokens": 1234, "outputTokens": 56, "cachedInputTokens": 0, "reasoningTokens": 0},
+            "error": null, "errorKind": null}]}
+```
+
+The fields speak for the whole call. `status` is the session tree's:
+`needs_approval` or `needs_input` when nothing in it works any more and
+something waits (`interruptions` lists it, also when a sub-agent's session asks —
+`sessionId` names that session, and `resume` on the session you asked in answers
+it), `busy` when `--background-wait` passed while something still worked —
+`interruptions` then lists what is asked already —, else the last turn's: `done`,
+`failed` or `cancelled`. `turnId` is the turn the call started or answered, `text` and
+`error` are the last turn's, `usage` is what the turns' model calls cost
+together (counted from their messages, so a turn that waits reports what it has
+cost so far; a sub-agent's calls are in its own session). `turns` holds each
+turn of the session that ran in the call, in order, with its own `status`,
+`text`, `usage`, `error` and `errorKind`. A turn that ends without an answer (the
+output limit) is `failed`, and `error` says why; one that reaches its round cap
+answers in a last model call without tools and completes. A turn that failed also says what
+kind of failure it was in `errorKind`: `rate_limited` (the provider's rate
+limit; trying later may succeed), `model_unavailable` (the provider cannot serve
+for now), `model_not_configured` (the agent names a model no config is called)
+or `other` (anything else); it is `null` for a turn that did not fail. Text mode prints the same
+as readable lines (`error kind: rate_limited`).
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | done |
+| 10 | the turn, or a turn in a session under it, waits for an approval or an answer |
+| 11 | the session tree still works when `--background-wait` has passed |
+| 1 | failed: an error, or a turn that failed, was cancelled or ended without an answer |
+| 2 | wrong call (the usage text follows), or the model is not configured |
+| 3 | the data directory is in use by another process |
+| 4 | not found: session, agent or interruption |
+
+The data directory is one process's at a time. `mc` takes all of its locks
+before a command starts, so a command never fails halfway.
+
+### A script
+
+```bash
+session=$(mc session open --agent assistant)
+result=$(mc --json ask "$session" "Deploy the release")
+code=$?
+while [ $code -eq 10 ]; do
+    id=$(echo "$result" | jq -r '.interruptions[0].id')
+    result=$(mc --json resume "$session" --approve "$id")
+    code=$?
+done
+echo "$result" | jq -r '.text'
+exit $code
+```

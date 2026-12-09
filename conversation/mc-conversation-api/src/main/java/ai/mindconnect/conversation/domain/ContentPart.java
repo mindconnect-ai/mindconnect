@@ -1,8 +1,5 @@
 package ai.mindconnect.conversation.domain;
 
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -12,18 +9,12 @@ import java.util.stream.Collectors;
  * carried as bytes: a conversation record stays small, and the bytes are read
  * by whoever shows the part, at the moment they are needed.
  *
- * <p>The kinds are closed on purpose. Audio is not a kind yet — it arrives
- * with the speech work, as its own record here.
+ * <p>The kinds are closed on purpose.
  *
- * <p>Serialised with a {@code kind} discriminator so the file store, Postgres
- * and the REST API all read a part back as what it was.
+ * <p>Stored with a {@code kind} discriminator so the file store, Postgres
+ * and the REST API all read a part back as what it was; {@code ConversationJsonModule}
+ * in mc-conversation-jackson says so to a mapper.
  */
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
-@JsonSubTypes({
-        @JsonSubTypes.Type(value = ContentPart.Text.class, name = "text"),
-        @JsonSubTypes.Type(value = ContentPart.Image.class, name = "image"),
-        @JsonSubTypes.Type(value = ContentPart.File.class, name = "file")
-})
 public sealed interface ContentPart permits ContentPart.Text, ContentPart.Media {
 
     /** A run of text. */

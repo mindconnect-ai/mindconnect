@@ -1,9 +1,13 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.mail.Location;
-import ai.mindconnect.mail.MailMessage;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailMessage;
 import jakarta.mail.Transport;
-import ai.mindconnect.agent.tool.ConnectionTest;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import jakarta.mail.FetchProfile;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
@@ -32,7 +36,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One open connection to one mailbox, for the length of one tool call.
+ * One open connection to one mailbox, for the length of one request.
  *
  * <p>Opened and closed per call, not pooled. A pool would have to be keyed by
  * user and kept honest across a password change, a token expiry and a server
@@ -269,9 +273,9 @@ public final class Mailbox implements AutoCloseable {
      * — headers only, no bodies: a listing of fifty mails must not pull fifty
      * bodies over the wire, and the model asks for the ones it wants.
      */
-    public Page list(int limit, int offset, boolean unseenOnly, String from, String subject, Instant since, Instant before) {
+    public MailPage list(MailQuery filter, int limit, int offset) {
         try {
-            Message[] found = search(unseenOnly, from, subject, since, before);
+            Message[] found = search(filter);
             // Arrival order is the server's order; the newest are at the end.
             // A page further back skips the newest first.
             List<Message> wanted = new ArrayList<>();
@@ -283,18 +287,11 @@ public final class Mailbox implements AutoCloseable {
             for (Message message : wanted) {
                 out.add(summary(message));
             }
-            return new Page(out, found.length, offset);
+            return MailPage.of(out, found.length);
         } catch (MessagingException e) {
             throw new MailAccessException(explain(account, e), e);
         }
     }
-
-    /**
-     * One page of a listing: the messages, how many match in all, and where
-     * the page started — enough to say "41–60 of 1234" and where the next one
-     * begins.
-     */
-    public record Page(List<MailMessage> messages, int matching, int offset) { }
 
     /** How many messages the folder holds, for the line above a listing. */
     public int size() {
@@ -317,8 +314,8 @@ public final class Mailbox implements AutoCloseable {
     public List<MailMessage> summaries(List<String> ids) {
         try {
             List<Message> found = new ArrayList<>(ids.size());
-            if (!account.isPop3() && folder instanceof UIDFolder uids) {
-                long validity = uids.getUIDValidity();
+            if (!account.isPop3() && folder instanceof UIDFolder uidFolder) {
+                long validity = uidFolder.getUIDValidity();
                 long[] wanted = new long[ids.size()];
                 int at = 0;
                 for (String id : ids) {
@@ -331,7 +328,7 @@ public final class Mailbox implements AutoCloseable {
                         // Not an id at all; the rest still answer.
                     }
                 }
-                for (Message message : uids.getMessagesByUID(Arrays.copyOf(wanted, at))) {
+                for (Message message : uidFolder.getMessagesByUID(Arrays.copyOf(wanted, at))) {
                     if (message != null && !message.isExpunged()) found.add(message);
                 }
             } else {
@@ -388,7 +385,7 @@ public final class Mailbox implements AutoCloseable {
     }
 
     /** The attachments of one message: names, types and sizes, no content. */
-    public List<MailText.Attached> attachments(String id) {
+    public List<MailAttachment> attachments(String id) {
         Message message = find(id);
         try {
             return MailText.describe(MailText.attachmentParts(message));
@@ -401,7 +398,7 @@ public final class Mailbox implements AutoCloseable {
      * One attachment's content, by its place among the message's attachments
      * — the {@code index} {@link #attachments} gave it.
      */
-    public MailText.AttachedFile attachment(String id, int index) {
+    public MailFile attachment(String id, int index) {
         Message message = find(id);
         try {
             List<jakarta.mail.Part> parts = MailText.attachmentParts(message);
@@ -592,16 +589,16 @@ public final class Mailbox implements AutoCloseable {
                 }
                 return folder.getMessage(number);
             }
-            if (!(folder instanceof UIDFolder uids)) {
+            if (!(folder instanceof UIDFolder uidFolder)) {
                 return folder.getMessage(number(id));
             }
             Uid uid = Uid.parse(id);
-            if (uid.isStale(uids.getUIDValidity())) {
+            if (uid.isStale(uidFolder.getUIDValidity())) {
                 throw new NoSuchMessageException("Message " + id + " was listed before the server renumbered "
                         + folderName() + " (its UIDVALIDITY changed), so that id names nothing any more. "
                         + "List the folder again for the ids it has now.");
             }
-            Message message = uids.getMessageByUID(uid.uid());
+            Message message = uidFolder.getMessageByUID(uid.uid());
             if (message == null) {
                 throw new NoSuchMessageException("There is no message " + id + " in " + folderName()
                         + " any more — it may have been moved or deleted.");
@@ -620,9 +617,8 @@ public final class Mailbox implements AutoCloseable {
     }
 
     /**
-     * An IMAP id as written: {@code <uidvalidity>-<uid>}, or a bare UID as
-     * ids were written before they carried the validity — which is then
-     * taken on trust, as it always was.
+     * An IMAP id as written: {@code <uidvalidity>-<uid>}, or a bare UID,
+     * taken on trust.
      *
      * @param validity the folder's UIDVALIDITY when the id was handed out; -1 when the id does not say
      */
@@ -646,10 +642,13 @@ public final class Mailbox implements AutoCloseable {
         return validity + "-" + uid;
     }
 
-    private Message[] search(boolean unseenOnly, String from, String subject, Instant since, Instant before)
-            throws MessagingException {
+    private Message[] search(MailQuery filter) throws MessagingException {
+        String from = filter.from();
+        String subject = filter.subject();
+        Instant since = filter.since();
+        Instant before = filter.before();
         List<SearchTerm> terms = new ArrayList<>();
-        if (unseenOnly && !account.isPop3()) {
+        if (filter.unreadOnly() && !account.isPop3()) {
             terms.add(new FlagTerm(new Flags(Flags.Flag.SEEN), false));
         }
         if (from != null && !from.isBlank()) terms.add(new FromStringTerm(from.strip()));
@@ -662,27 +661,22 @@ public final class Mailbox implements AutoCloseable {
         if (account.isPop3()) {
             // POP3 has no SEARCH: the server would refuse, so the filtering
             // happens here, over the headers the folder can fetch.
-            return filterLocally(folder.getMessages(), from, subject, since, before);
+            return filterLocally(folder.getMessages(), filter);
         }
         SearchTerm term = terms.size() == 1 ? terms.get(0) : new AndTerm(terms.toArray(new SearchTerm[0]));
         return folder.search(term);
     }
 
-    private static Message[] filterLocally(Message[] messages, String from, String subject, Instant since,
-                                           Instant before) {
+    private static Message[] filterLocally(Message[] messages, MailQuery filter) {
+        String from = filter.from();
+        String subject = filter.subject();
+        Instant since = filter.since();
+        Instant before = filter.before();
         return Arrays.stream(messages).filter(message -> {
             try {
-                if (from != null && !from.isBlank()
-                        && !addresses(message.getFrom()).toLowerCase(java.util.Locale.ROOT)
-                                .contains(from.strip().toLowerCase(java.util.Locale.ROOT))) {
+                if (!MailQuery.contains(addresses(message.getFrom()), from)
+                        || !MailQuery.contains(message.getSubject(), subject)) {
                     return false;
-                }
-                if (subject != null && !subject.isBlank()) {
-                    String value = message.getSubject();
-                    if (value == null || !value.toLowerCase(java.util.Locale.ROOT)
-                            .contains(subject.strip().toLowerCase(java.util.Locale.ROOT))) {
-                        return false;
-                    }
                 }
                 if (since != null || before != null) {
                     Date date = message.getReceivedDate() != null ? message.getReceivedDate() : message.getSentDate();
@@ -737,8 +731,8 @@ public final class Mailbox implements AutoCloseable {
     }
 
     private String idOf(Message message) throws MessagingException {
-        if (!account.isPop3() && folder instanceof UIDFolder uids) {
-            return uidRef(uids.getUIDValidity(), uids.getUID(message));
+        if (!account.isPop3() && folder instanceof UIDFolder uidFolder) {
+            return uidRef(uidFolder.getUIDValidity(), uidFolder.getUID(message));
         }
         return String.valueOf(message.getMessageNumber());
     }
@@ -803,7 +797,7 @@ public final class Mailbox implements AutoCloseable {
     @Override
     public void close() {
         try {
-            if (folder.isOpen()) folder.close(false);   // false: never expunge, we delete nothing
+            if (folder.isOpen()) folder.close(false);   // false: expunge only through expungeOnly
         } catch (MessagingException e) {
             log.debug("Could not close folder {}: {}", folder.getFullName(), e.getMessage());
         }

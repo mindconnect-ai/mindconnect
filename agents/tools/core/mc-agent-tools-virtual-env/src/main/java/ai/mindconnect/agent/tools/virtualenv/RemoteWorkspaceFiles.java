@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
-import ai.mindconnect.agent.tool.FileRoots;
-import ai.mindconnect.agent.tool.workspace.WorkspaceEntry;
-import ai.mindconnect.agent.tool.workspace.WorkspaceFiles;
-import ai.mindconnect.agent.tool.workspace.WorkspaceWalker;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
+import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +29,7 @@ public class RemoteWorkspaceFiles implements WorkspaceFiles {
     private static final Logger log = LoggerFactory.getLogger(RemoteWorkspaceFiles.class);
 
     /** Where the workspace is mounted in the container, and the root the tools see. */
-    public static final Path ROOT = Path.of("/workspace");
+    public static final Path ROOT = FileRoots.WORKSPACE;
     static final int MAX_TREE_ENTRIES = 20_000;
 
     private final VirtualEnvClient client;
@@ -47,7 +47,7 @@ public class RemoteWorkspaceFiles implements WorkspaceFiles {
     public RemoteWorkspaceFiles(VirtualEnvClient client, WorkspaceKey key, Path localAlias) {
         this.client = client;
         this.key = key;
-        this.roots = localAlias == null ? FileRoots.of(ROOT) : FileRoots.of(ROOT).withAlias(localAlias);
+        this.roots = localAlias == null ? FileRoots.basedOn(ROOT) : FileRoots.basedOn(ROOT).withAlias(localAlias);
     }
 
     @Override

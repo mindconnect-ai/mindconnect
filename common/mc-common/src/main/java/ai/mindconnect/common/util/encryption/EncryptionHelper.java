@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -19,14 +21,9 @@ import java.util.Base64;
  * per value: two equal secrets do not look equal at rest, and a stored value
  * that was changed is refused instead of decrypting to something else.
  *
- * <p>A stored value is {@code enc:v2:} followed by the Base64 of nonce and
- * ciphertext. The scheme's tag sits behind the {@code enc:} prefix rather than
- * replacing it, so everything that asks "is this encrypted?" with
- * {@link #ENC} keeps its answer, and it ends in a colon because Base64 has
- * none: a value written before the tag existed — {@code enc:} followed
- * directly by the Base64 of AES/ECB — can never be mistaken for a tagged one.
- * Those earlier values are still read, with the same key, and leave the store
- * when they are next saved.
+ * <p>A stored value is {@code enc:v2:} plus Base64(nonce + ciphertext); the tag ends
+ * in a colon, which Base64 never contains, so the untagged {@code enc:} values of the
+ * earlier AES/ECB scheme are still told apart, read, and rewritten when next saved.
  */
 @RequiredArgsConstructor
 public class EncryptionHelper {
@@ -44,6 +41,7 @@ public class EncryptionHelper {
     private static final int NONCE_BYTES = 12;
     private static final int AUTH_TAG_BITS = 128;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Set<String> UNREADABLE_TOLD = ConcurrentHashMap.newKeySet();
 
     /** Returns an instance that resolves {@code plain:} prefixes but cannot decrypt {@code enc:} values. */
     public static EncryptionHelper noEncryption() {
@@ -51,11 +49,7 @@ public class EncryptionHelper {
     }
 
 
-    /**
-     * Returns the plaintext value. Accepts {@code plain:…}, {@code enc:…}, or
-     * bare plaintext (no prefix) for backwards compatibility with configs saved
-     * before encryption was introduced.
-     */
+    /** Accepts {@code plain:…}, {@code enc:…} or a bare value, which is returned as is. */
     public String resolve(String value) {
         if (value == null) return null;
         if (value.startsWith(ENC)) {
@@ -66,21 +60,7 @@ public class EncryptionHelper {
             }
         }
         if (value.startsWith(PLAIN)) return value.substring(PLAIN.length());
-        return value; // bare plaintext — no prefix
-    }
-
-    public String getUnencryptedPassword(String password) {
-        try {
-            if (password.startsWith("plain:")) {
-                return password.substring(PLAIN.length()); // Remove "plain:" prefix
-            } else if (password.startsWith(ENC)) {
-                String encryptedPassword = password.substring(ENC.length()); // Remove "enc:" prefix
-                return decrypt(encryptedPassword);
-            }
-            throw new IllegalArgumentException("Password format is not recognized");
-        } catch (Exception e) {
-            throw new RuntimeException("Error decrypting password", e);
-        }
+        return value;
     }
 
     /** {@link #encrypt} with the {@code enc:} tag {@link #resolve} expects. */
@@ -101,14 +81,9 @@ public class EncryptionHelper {
 
     /**
      * {@code plain} encrypted for storage, keeping every entry of {@code stored}
-     * that no longer decrypts and that {@code plain} does not name.
-     *
-     * <p>A value that does not decrypt is left out when a record is read (see
-     * {@link #decryptValues}), so a record saved back after any change — a
-     * login stamp, another variable — would otherwise lose it for good. With a
-     * wrong or rotated key at start-up that deleted every user's variables on
-     * their next login, and putting the right key back brought nothing back. The
-     * unreadable ciphertext stays as it was until its name is set again.
+     * that no longer decrypts and that {@code plain} does not name, so a rotated
+     * key does not delete it on the next save: reading leaves such a value out
+     * (see {@link #decryptValues}).
      */
     public Map<String, String> encryptValuesKeepingUnreadable(Map<String, String> plain, Map<String, String> stored) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -133,7 +108,7 @@ public class EncryptionHelper {
 
     /**
      * Every value {@link #resolve resolved} to plaintext. A value that no longer
-     * decrypts — the key was rotated — is left out with a warning naming
+     * decrypts — the key was rotated — is left out with a warning, once per process, naming
      * {@code owner} and the entry, rather than failing everything else the
      * owner stored. A repository that saves such a record back keeps the
      * unreadable value with {@link #encryptValuesKeepingUnreadable}.
@@ -144,18 +119,29 @@ public class EncryptionHelper {
             try {
                 plain.put(name, resolve(value));
             } catch (RuntimeException e) {
-                log.warn("Cannot decrypt variable '{}' of {} — skipping it (was the encryption key rotated?)", name, owner);
+                if (firstTimeUnreadable(owner, name)) {
+                    log.warn("Cannot decrypt variable '{}' of {}: it was encrypted with another key than the current"
+                            + " encryption key, so it is left out until it is saved again; said once per process",
+                            name, owner);
+                }
             }
         });
         return plain;
     }
 
     /**
+     * Whether this is the first time in this process that the variable could not be decrypted: the
+     * stores are read on every request, and one unreadable variable must not fill the log.
+     */
+    static boolean firstTimeUnreadable(String owner, String name) {
+        return UNREADABLE_TOLD.add(owner + " / " + name);
+    }
+
+    /**
      * {@code stored} in the current scheme when it is an {@code enc:} value an
      * earlier scheme wrote and this key reads; anything else as it is. For a
-     * repository that hands ciphertexts through unchanged: without this a
-     * value written before AES-GCM would stay in the store for as long as
-     * its record is only ever saved back.
+     * repository that hands ciphertexts through unchanged, so such a value does
+     * not stay in the store for good.
      */
     public String reencryptEarlierScheme(String stored) {
         if (stored == null || !stored.startsWith(ENC) || stored.startsWith(ENC + V2) || !decrypts(stored)) {
@@ -201,10 +187,10 @@ public class EncryptionHelper {
     private String decryptUntagged(String input) throws Exception {
         Cipher cipher = Cipher.getInstance(UNTAGGED_TRANSFORMATION);
         cipher.init(Cipher.DECRYPT_MODE, key());
-        return new String(cipher.doFinal(Base64.getDecoder().decode(input)));
+        return new String(cipher.doFinal(Base64.getDecoder().decode(input)), StandardCharsets.UTF_8);
     }
 
     private SecretKeySpec key() {
-        return new SecretKeySpec(secretKey.getBytes(), ALGORITHM);
+        return new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 }

@@ -93,10 +93,9 @@ by hand:
 
 ```java
 queue.register("parent", ctx -> {
-    if (ctx.state().isEmpty()) {
+    if (!ctx.isResumed()) {
         ctx.submitChild("child", Map.of("name", "a"));
         ctx.submitChild("child", Map.of("name", "b"));
-        ctx.updateState(Map.of("phase", "await"));
         return TaskOutcome.suspendUntilChildren();           // no ids to collect
     }
     return TaskOutcome.done(join(ctx.children()));          // results from the tree
@@ -248,10 +247,10 @@ bounded per-subscriber queue that keeps a hanging viewer from ever slowing
 the queue.
 
 ```java
-var channels = new ChannelRegistry<TaskEvent>();
+var channels = new ChannelRegistry();
 queue.addListener(TaskChannelBridge.global(channels));          // or .routed(channels, TaskRecord::type)
 
-channels.channel(TaskChannelBridge.ALL_TASKS)
+channels.<TaskEvent>channel(TaskChannelBridge.ALL_TASKS)
         .subscribe(0, e -> render(e.value().type(), e.value().task()));
 ```
 
@@ -285,8 +284,7 @@ a listener, so those few places log directly at WARN.
 |---|---|
 | `TaskQueue` | submit · get · cancel (cascading) · await · register |
 | `SharedStateStore` | putIfAbsent (the atomic claim) · put · get · all · clear — the map several tasks working on one thing agree on |
-| `SharedLockStore` | acquire · renew · release · heldUntil — mutual exclusion across nodes, leased so a dead holder lets go |
 | `TaskStore` | save · find · byStatus · claimNext · requestCancel · suspend · **finish** (terminal write + wake, one atomic step) · notify · drainNotifications · retry · nextDueAt · updateState · byParent · sweepRunning · purgeTerminal |
 | `TaskChannelBridge` | listener → channel: the live task view (`TaskEvent`) |
 | `TaskWorker` / `TaskContext` | `execute(ctx)` → `TaskOutcome` (done / suspendUntil); `ctx.cancelRequested()`, `ctx.state()`, `ctx.updateState()` |
-| `TaskRecord` | id · type · status (incl. SUSPENDED) · payload · priority · parentTaskId · attempt · waitingFor · state · result/error · timestamps |
+| `TaskRecord` | id · type · status (incl. SUSPENDED) · payload · priority · parentTaskId · attempt · waitingFor · state · result/failure · timestamps |

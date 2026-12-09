@@ -6,7 +6,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -69,11 +69,10 @@ class OnBehalfTokensTest {
             throws Exception {
         OnBehalfTokenSource source = new OnBehalfTokenSource(tokens,
                 ScopeSupplier.fixed(new Scope(new Namespace("team-a"), null, Map.of())));
-        ToolCallScope david = new ToolCallScope(UserId.of("david"), SessionId.of("s1"), AgentId.of("a1"),
-                SessionId.of("s1"), null, List.of());
+        ToolCallScope david = ToolCallScope.ofSession(UserId.of("david"), SessionId.of("s1")).forAgent(AgentId.of("a1"));
 
         assertThat(SignedJWT.parse(source.token(david).orElseThrow()).getJWTClaimsSet().getSubject()).isEqualTo("david");
-        var nobody = SignedJWT.parse(source.token(ToolCallScope.detached(null)).orElseThrow()).getJWTClaimsSet();
+        var nobody = SignedJWT.parse(source.token(ToolCallScope.NONE).orElseThrow()).getJWTClaimsSet();
         assertThat(nobody.getSubject()).isEqualTo(OnBehalfTokenSource.INSTALLATION);
         assertThat(nobody.getStringClaim(OnBehalfTokens.NAMESPACE_CLAIM)).isEqualTo("team-a");
     }

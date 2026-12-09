@@ -1,16 +1,17 @@
 package ai.mindconnect.mail.view;
 
+import ai.mindconnect.mail.domain.MailFolder;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.ConnectedMailbox;
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.ConnectedMailbox;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailPage;
-import ai.mindconnect.mail.MailQuery;
-import ai.mindconnect.mail.MailStore;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.port.out.MailStore;
 import ai.mindconnect.mail.index.MailIndex;
-import ai.mindconnect.mail.MailStoreException;
+import ai.mindconnect.mail.domain.MailStoreException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,8 +25,7 @@ import java.util.Objects;
  * The inbox of every connected mailbox, as one list, newest first.
  *
  * <p>The newest message can be in any account, so a page here is the first
- * {@code offset + limit} of every inbox, merged and cut — which is why this
- * view is the one that most wants the index of concept 40. A mailbox that
+ * {@code offset + limit} of every inbox, merged and cut. A mailbox that
  * does not answer is left out of the page rather than failing it; the
  * others are still worth showing.
  */
@@ -73,7 +73,7 @@ public final class AllInboxesView implements MailListView {
         for (ConnectedMailbox mailbox : accounts.of(owner)) {
             if (!mailbox.usable()) continue;
             try (MailStore store = accounts.open(owner, mailbox.id())) {
-                String inbox = inboxOf(store);
+                String inbox = MailFolder.inboxId(store.folders());
                 if (index != null) {
                     MailIndex.Slice slice = index.page(owner, store, new Location(mailbox.id(), inbox), 0, offset + limit, query);
                     merged.addAll(slice.fetched());
@@ -89,8 +89,7 @@ public final class AllInboxesView implements MailListView {
                 counted = false;   // one account short: the page is still worth showing
             }
         }
-        merged.sort(Comparator.comparing((Fetched<MailMessage> f) -> f.value().receivedAt(),
-                Comparator.nullsLast(Comparator.reverseOrder())));
+        merged.sort(Comparator.comparing(Fetched::value, MailMessage.NEWEST_FIRST));
         List<MailItem> items = new ArrayList<>(limit);
         for (Fetched<MailMessage> fetched : merged.stream().skip(offset).limit(limit).toList()) {
             items.add(MailItem.of(fetched, state.selected().contains(fetched.value().ref().rowId())));
@@ -98,26 +97,13 @@ public final class AllInboxesView implements MailListView {
         return ListPage.of(items, counted ? total : -1, counted, asOf);
     }
 
-    /**
-     * A row of this view lies in the inbox of the account its id names. The
-     * account is the part of the row id before the first colon — the one
-     * place this is read back, and safe because this view wrote it there
-     * and no account id has a colon in it.
-     */
+    /** A row of this view lies in the inbox of the account its id names. */
     @Override
     public Location location(String rowId) {
-        int colon = rowId.indexOf(':');
-        if (colon <= 0) throw new IllegalArgumentException("\"" + rowId + "\" is not a row of All inboxes.");
-        String account = rowId.substring(0, colon);
+        String account = MailMessage.Ref.parseRowId(rowId).account();
         try (MailStore store = accounts.open(owner, account)) {
-            return new Location(account, inboxOf(store));
+            return new Location(account, MailFolder.inboxId(store.folders()));
         }
-    }
-
-    /** The inbox: the first folder, by the port's contract. */
-    private static String inboxOf(MailStore store) {
-        var folders = store.folders();
-        return folders.isEmpty() ? "INBOX" : folders.get(0).id();
     }
 
     @Override

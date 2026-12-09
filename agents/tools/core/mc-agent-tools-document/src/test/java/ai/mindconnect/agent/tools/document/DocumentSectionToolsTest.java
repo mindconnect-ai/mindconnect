@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tools.document.DocumentModel;
-import ai.mindconnect.agent.tools.document.DocumentReader;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

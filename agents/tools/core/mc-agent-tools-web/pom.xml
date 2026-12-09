@@ -23,11 +23,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-spi</artifactId>
+            <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
+        <!-- HTML pages: web_read turns them into Markdown itself. Documents go to a DocumentTextReader. -->
         <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-document</artifactId>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
         </dependency>
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>

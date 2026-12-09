@@ -15,27 +15,20 @@
     <name>mc-initial-data</name>
     <packaging>jar</packaging>
     <description>
-        Seeds an application from bundled classpath resources on first run.
+        Seeds an application from bundled entries on first run.
         A pluggable InitialDataInstaller interface with a file-copy default and
         an import-callback variant (for DB / repository targets), so each app
         chooses how its examples land — copied to a directory or imported into
-        a store — while never overwriting what the user already has.
+        a store — while never overwriting what the user already has. Plain
+        Java and SLF4J only: entries come from a directory or named class path
+        resources; a Spring host resolves a resource pattern with
+        mc-initial-data-spring.
     </description>
 
     <dependencies>
-        <!-- Only spring-core: Resource + PathMatchingResourcePatternResolver. -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-core</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope>provided</scope>
         </dependency>
 
         <dependency>

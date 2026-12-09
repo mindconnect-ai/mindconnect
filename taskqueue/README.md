@@ -41,6 +41,7 @@ but agent turns are just one caller among others.)
 | [`mc-task-queue`](mc-task-queue/README.md) | Core: ports + local virtual-thread implementation, plus the channel (observation) package |
 | `mc-task-queue-schedule` | Cron scheduling addon |
 | `mc-task-queue-jdbc` | Postgres-backed stores: SKIP LOCKED claims, leases, durable channels |
+| `mc-task-queue-file` | File-backed stores: a JSON file per task and per shared-state id, written atomically; one process per directory (lock file) |
 | [`mc-taskqueue-demo-app`](mc-taskqueue-demo-app/README.md) | Runnable demo: live task board streaming every `TaskEvent` over SSE (port 9094) |
 | [`mc-taskqueue-cluster-demo`](mc-taskqueue-cluster-demo/README.md) | Runnable cluster demo: master + worker processes on one shared Postgres store (port 9100) |
 

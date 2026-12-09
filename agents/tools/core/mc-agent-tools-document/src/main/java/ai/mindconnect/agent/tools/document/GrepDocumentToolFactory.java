@@ -1,17 +1,20 @@
 package ai.mindconnect.agent.tools.document;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+
+import java.util.Optional;
 
 
-public final class GrepDocumentToolFactory extends DocBaseDirs.FileRooted {
+public final class GrepDocumentToolFactory extends FileRootedToolFactory {
     @Override public String name() { return "grep_document"; }
 
     @Override public String group() { return "documents"; }
 
-    @Override public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        return new GrepDocumentTool(files(agentTool, scope),
+    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        return new GrepDocumentTool(files(binding, caller),
                 SharedDocumentReader.INSTANCE);
     }
 }

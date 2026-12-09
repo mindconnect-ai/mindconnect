@@ -32,11 +32,11 @@ final class RestrictedWorkflowContext {
 
     static WorkflowContextFactory create(JsonMapperFactory json) {
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
-        ScriptExecutor scripts = new MiniOnlyScriptExecutor();
-        scripts.register(MINI, MiniScriptEngineFactory.restricted());
-        factory.setScriptExecutor(scripts);
+        ScriptExecutor scriptExecutor = new MiniOnlyScriptExecutor();
+        scriptExecutor.register(MINI, MiniScriptEngineFactory.restricted());
+        factory.setScriptExecutor(scriptExecutor);
         factory.setExpressionResolver(new CompositeExpressionResolver(factory.getStringVariableReplacer(),
-                new ScriptExpressionResolver(scripts),
+                new ScriptExpressionResolver(scriptExecutor),
                 new JsonExpressionResolver(WorkflowObjectMapperFactory.create(json))));
         factory.getStepInstanceFactory().register(SandboxCodeData.class, () -> new SandboxCodeStep(json));
         return factory;

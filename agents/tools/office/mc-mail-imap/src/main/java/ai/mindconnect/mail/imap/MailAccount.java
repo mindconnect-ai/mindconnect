@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.tool.ConnectionSpec;
-import ai.mindconnect.agent.tool.ToolConnection;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.schema.Schema;
 
 import java.util.Locale;
@@ -18,7 +18,7 @@ import java.util.Properties;
  *
  * @param protocol     {@code imap} or {@code pop3}
  * @param id           the mailbox id the connection opens as — {@code email.freemail} — what
- *                     every message read here is stamped with as its {@link ai.mindconnect.mail.Location}
+ *                     every message read here is stamped with as its {@link ai.mindconnect.mail.domain.Location}
  * @param host         the mail server
  * @param port         its port
  * @param ssl          TLS from the first byte (imaps/pop3s)
@@ -53,8 +53,6 @@ public record MailAccount(
 
     /** What a connection of this kind is stored under. */
     public static final String PROVIDER = "email";
-
-    // ── the fields a user fills in ──────────────────────────────────────────
 
     public static final String HOST = "host";
     public static final String PROTOCOL = "protocol";
@@ -148,7 +146,7 @@ public record MailAccount(
         boolean ssl = flag(value(connection, SSL), true);
         int port = number(connection, PORT, ssl ? (protocol.equals("imap") ? 993 : 995)
                                                 : (protocol.equals("imap") ? 143 : 110), "port");
-        return new MailAccount(ai.mindconnect.mail.ConnectedMailbox.idOf(connection), protocol, host, port, ssl, user, password,
+        return new MailAccount(ai.mindconnect.mail.domain.ConnectedMailbox.idOf(connection), protocol, host, port, ssl, user, password,
                 orDefault(value(connection, FOLDER), "INBOX"),
                 value(connection, SMTP_HOST),
                 number(connection, SMTP_PORT, 587, "SMTP port"),

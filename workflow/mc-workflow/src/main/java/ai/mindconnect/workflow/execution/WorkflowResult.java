@@ -2,10 +2,7 @@ package ai.mindconnect.workflow.execution;
 
 import lombok.Getter;
 
-/**
- * Immutable result of a workflow execution.
- * Replaces silent exception swallowing — callers always know what happened.
- */
+/** Immutable result of a workflow execution, so callers always know what happened. */
 @Getter
 public final class WorkflowResult {
 

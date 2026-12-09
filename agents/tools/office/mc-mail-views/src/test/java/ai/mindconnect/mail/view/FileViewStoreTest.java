@@ -63,4 +63,30 @@ class FileViewStoreTest extends ViewStoreContract {
 
         assertThat(Files.exists(dir.resolve("local"))).isFalse();
     }
+
+    @Test
+    void a_file_written_before_is_read_and_replaced_under_its_name() throws Exception {
+        Path file = dir.resolve("local/mail-views/me.json");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+                {"s/old":{"kind":"agent","title":"Werbung","selected":["m1"],"query":"rabatt","page":2,
+                "extra":{},"data":{},"updatedAt":"2026-09-23T10:00:00Z"}}""");
+        FileViewStore store = store();
+        UserId me = UserId.of("me");
+
+        assertThat(store.load(me, ViewId.of("s/old"))).get()
+                .satisfies(view -> {
+                    assertThat(view.title()).isEqualTo("Werbung");
+                    assertThat(view.state().query()).isEqualTo("rabatt");
+                    assertThat(view.state().page()).isEqualTo(2);
+                });
+
+        store.save(new StoredView(ViewId.saved(), "agent", me, "Neu", ViewState.EMPTY, Map.of(),
+                Instant.parse("2026-09-24T10:00:00Z")));
+
+        assertThat(store.list(me, "agent")).extracting(StoredView::title).containsExactly("Neu", "Werbung");
+        try (var files = Files.list(file.getParent())) {
+            assertThat(files.map(f -> f.getFileName().toString())).containsExactly("me.json");
+        }
+    }
 }

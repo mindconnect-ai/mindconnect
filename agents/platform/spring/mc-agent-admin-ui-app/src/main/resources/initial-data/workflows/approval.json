@@ -1,0 +1,52 @@
+{
+  "type" : "workflow",
+  "name" : "approval",
+  "assignResultToVar" : null,
+  "resultFrom" : "decision",
+  "steps" : [ {
+    "type" : "assignvariables",
+    "name" : "request",
+    "assignResultToVar" : null,
+    "variableAssignments" : [ {
+      "varName" : "amount",
+      "expressionOrVarName" : "4200"
+    } ]
+  }, {
+    "type" : "block",
+    "name" : "await-approval",
+    "assignResultToVar" : null,
+    "resultFrom" : null,
+    "steps" : [ {
+      "type" : "halt",
+      "name" : "wait-for-human",
+      "assignResultToVar" : null,
+      "condition" : null,
+      "returnResult" : false,
+      "returnResultExpression" : null,
+      "next" : null,
+      "resumeParams" : {
+        "type" : "object",
+        "properties" : {
+          "approver" : { "type" : "string", "description" : "Who is signing off" },
+          "verdict" : { "type" : "string", "enum" : [ "approve", "reject" ] },
+          "comment" : { "type" : "string", "description" : "Optional note" }
+        },
+        "required" : [ "approver", "verdict" ]
+      }
+    } ]
+  }, {
+    "type" : "code",
+    "name" : "record-decision",
+    "assignResultToVar" : "decision",
+    "language" : "mini",
+    "code" : "verdict + \" by \" + approver + \" (\" + str(amount) + \")\"",
+    "wrapInFunction" : false,
+    "injectVariables" : true,
+    "exportVariables" : true
+  } ],
+  "uid" : null,
+  "params" : { "type" : "object", "properties" : { } },
+  "paramDefaults" : { },
+  "subWorkflows" : [ ],
+  "workflowType" : null
+}

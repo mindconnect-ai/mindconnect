@@ -1,8 +1,8 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.EventTime;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,19 +51,19 @@ final class ICalendar {
 
     private ICalendar() { }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     /**
      * The appointments in one {@code VCALENDAR} text.
      *
      * @param calendarId what the events are filed under here
      * @param id         the id this resource has for the store (its href), used
      *                   when the {@code VEVENT} carries no {@code UID}
+     * @param local      the zone of the person reading: a time that names none
+     *                   ("floating", RFC 5545 3.3.5) is that person's local time
      */
-    static List<CalendarEvent> events(String ical, String calendarId, String id) {
+    static List<CalendarEvent> events(String ical, String calendarId, String id, ZoneId local) {
         List<CalendarEvent> events = new ArrayList<>();
         for (String block : blocks(unfold(ical))) {
-            CalendarEvent event = event(block, calendarId, id);
+            CalendarEvent event = event(block, calendarId, id, local);
             if (event != null) events.add(event);
         }
         return events;
@@ -74,10 +74,10 @@ final class ICalendar {
      * of its changed occurrences (a {@code VEVENT} with a
      * {@code RECURRENCE-ID}), or null when it holds none.
      */
-    static CalendarEvent master(String ical, String calendarId, String id) {
+    static CalendarEvent master(String ical, String calendarId, String id, ZoneId local) {
         CalendarEvent first = null;
         for (String block : blocks(unfold(ical))) {
-            CalendarEvent event = event(block, calendarId, id);
+            CalendarEvent event = event(block, calendarId, id, local);
             if (event == null) continue;
             if (value(block, "RECURRENCE-ID") == null) return event;
             if (first == null) first = event;
@@ -85,14 +85,14 @@ final class ICalendar {
         return first;
     }
 
-    private static CalendarEvent event(String block, String calendarId, String id) {
+    private static CalendarEvent event(String block, String calendarId, String id, ZoneId local) {
         // An alarm has a DESCRIPTION, a DURATION, an ATTENDEE of its own; none
         // of them is the appointment's.
         Parts parts = parts(block);
         String own = parts.own();
         String uid = value(own, "UID");
         String summary = value(own, "SUMMARY");
-        EventTime when = when(own);
+        EventTime when = when(own, local);
         if (when == null) return null;
         List<String> attendees = new ArrayList<>();
         for (String line : lines(own, "ATTENDEE")) {
@@ -101,10 +101,13 @@ final class ICalendar {
         }
         String organiser = address(firstLine(own, "ORGANIZER"));
         boolean cancelled = "CANCELLED".equalsIgnoreCase(value(own, "STATUS"));
+        // The series itself, or one of its occurrences as the server expands them: either way the UID is the series'.
+        boolean recurring = value(own, "RRULE") != null || value(own, "RDATE") != null
+                || value(own, "RECURRENCE-ID") != null;
         return new CalendarEvent(uid == null || uid.isBlank() ? id : uid, calendarId,
                 summary == null || summary.isBlank() ? "(no title)" : text(summary),
                 when, text(value(own, "LOCATION")), organiser, attendees,
-                text(value(own, "DESCRIPTION")), cancelled, reminders(parts.alarms()));
+                text(value(own, "DESCRIPTION")), cancelled, reminders(parts.alarms()), recurring);
     }
 
     /** A {@code VEVENT}'s own lines, and apart from them each {@code VALARM} nested in it. */
@@ -174,7 +177,7 @@ final class ICalendar {
      * ({@code DURATION}, RFC 5545 3.8.2.5); only when it says neither does it
      * last a day, or an hour.
      */
-    private static EventTime when(String block) {
+    private static EventTime when(String block, ZoneId local) {
         String start = firstLine(block, "DTSTART");
         if (start == null) return null;
         String end = firstLine(block, "DTEND");
@@ -188,10 +191,10 @@ final class ICalendar {
             LocalDate last = afterLast == null || !afterLast.isAfter(first) ? first : afterLast.minusDays(1);
             return EventTime.on(first, last);
         }
-        Instant from = instant(start);
+        Instant from = instant(start, local);
         if (from == null) return null;
-        Instant to = end != null ? instant(end)
-                : length != null ? from.atZone(zoneOfValue(start)).plusDays(length.days())
+        Instant to = end != null ? instant(end, local)
+                : length != null ? from.atZone(zoneOfValue(start, local)).plusDays(length.days())
                         .plusSeconds(length.seconds()).toInstant()
                 : null;
         return EventTime.at(from, to == null || !to.isAfter(from) ? from.plusSeconds(3600) : to);
@@ -227,10 +230,8 @@ final class ICalendar {
         return digits == null ? 0 : Long.parseLong(digits);
     }
 
-    // ── writing ─────────────────────────────────────────────────────────────
-
     /** {@code draft} as a whole {@code VCALENDAR}, ready to be PUT. */
-    static String write(EventDraft draft, String uid, ZoneId zone) {
+    static String write(EventDraft draft, String uid) {
         StringBuilder out = new StringBuilder()
                 .append("BEGIN:VCALENDAR\r\n")
                 .append("VERSION:2.0\r\n")
@@ -272,7 +273,7 @@ final class ICalendar {
      *         whole series, and moving the series' start would drop every
      *         occurrence before the new one
      */
-    static String patch(String original, EventDraft draft) {
+    static String patch(String original, EventDraft draft, ZoneId local) {
         List<String> raw = logicalLines(original);
         int begin = -1;
         int end = -1;
@@ -299,13 +300,13 @@ final class ICalendar {
             begin = fallbackBegin;
             end = fallbackEnd;
         }
-        if (begin < 0) throw new CalDavException("The appointment on the server has no VEVENT to change.");
+        if (begin < 0) throw new CalDavException("The appointment on the server has no VEVENT to change.", 0, null);
 
         List<Integer> own = topLevel(raw, begin, end);
         StringBuilder flat = new StringBuilder();
         for (int n : own) flat.append(unfold(raw.get(n))).append('\n');
-        CalendarEvent was = event(flat.toString(), "", "");
-        if (was == null) throw new CalDavException("The appointment on the server has no start to change.");
+        CalendarEvent was = event(flat.toString(), "", "", local);
+        if (was == null) throw new CalDavException("The appointment on the server has no start to change.", 0, null);
         boolean recurring = own.stream().map(n -> unfoldedName(raw.get(n)))
                 .anyMatch(n -> n.equals("RRULE") || n.equals("RDATE"));
 
@@ -313,7 +314,7 @@ final class ICalendar {
         if (moved && recurring) {
             throw new CalDavException("\"" + was.title() + "\" is a recurring appointment. Moving it here would "
                     + "move the whole series and drop its earlier occurrences — change its time in the "
-                    + "calendar app instead. Title, place, notes and attendees can be changed here.");
+                    + "calendar app instead. Title, place, notes and attendees can be changed here.", 0, null);
         }
         boolean retitled = !Objects.equals(blankless(draft.title()), blankless(was.title()));
         boolean relocated = !Objects.equals(blankless(draft.location()), blankless(was.location()));
@@ -414,6 +415,92 @@ final class ICalendar {
     }
 
     /**
+     * The series without one occurrence: an {@code EXDATE} in the series'
+     * {@code VEVENT}, and the occurrence's own {@code VEVENT} taken out when
+     * it was changed on its own. Everything else stays as the server holds it.
+     *
+     * <p>An occurrence changed on its own is matched by where it is now or by
+     * the {@code RECURRENCE-ID} it replaces, and that {@code RECURRENCE-ID} is
+     * what is excluded; any other by its start, written as the series'
+     * {@code DTSTART} is — a day, UTC, in its {@code TZID}, or floating.
+     *
+     * @param occurrence the occurrence as the server listed it
+     * @throws CalDavException when the file holds no recurring series
+     */
+    static String exclude(String original, EventTime occurrence, ZoneId local) {
+        List<String> raw = logicalLines(original);
+        int masterStart = -1;
+        String exdate = null;
+        java.util.Set<Integer> dropped = new java.util.HashSet<>();
+        for (int i = 0; i < raw.size(); i++) {
+            if (!unfoldedName(raw.get(i)).equals("BEGIN") || !valueOf(unfold(raw.get(i))).equalsIgnoreCase("VEVENT")) {
+                continue;
+            }
+            int close = closing(raw, i);
+            if (close < 0) break;
+            StringBuilder flat = new StringBuilder();
+            String recurrenceId = null;
+            String start = null;
+            int startAt = -1;
+            boolean rule = false;
+            for (int n : topLevel(raw, i, close)) {
+                String line = unfold(raw.get(n));
+                flat.append(line).append('\n');
+                switch (unfoldedName(line)) {
+                    case "RECURRENCE-ID" -> recurrenceId = line;
+                    case "DTSTART" -> {
+                        start = line;
+                        startAt = n;
+                    }
+                    case "RRULE", "RDATE" -> rule = true;
+                    default -> { }
+                }
+            }
+            if (recurrenceId == null) {
+                if (rule && startAt >= 0) {
+                    masterStart = startAt;
+                    if (exdate == null) exdate = exdateLike(start, occurrence, local);
+                }
+            } else {
+                CalendarEvent changed = event(flat.toString(), "", "", local);
+                boolean replaces = isDate(recurrenceId) ? occurrence.allDay()
+                        && Objects.equals(day(valueOf(recurrenceId)), occurrence.startDate())
+                        : !occurrence.allDay() && Objects.equals(instant(recurrenceId, local), occurrence.start());
+                if (replaces || changed != null && changed.when().equals(occurrence)) {
+                    exdate = "EXDATE" + recurrenceId.substring("RECURRENCE-ID".length());
+                    for (int n = i; n <= close; n++) dropped.add(n);
+                }
+            }
+            i = close;
+        }
+        if (masterStart < 0) {
+            throw new CalDavException("The appointment on the server is not a recurring series.", 0, null);
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < raw.size(); i++) {
+            if (!dropped.contains(i)) out.append(raw.get(i)).append("\r\n");
+            if (i == masterStart) out.append(exdate).append("\r\n");
+        }
+        return out.toString();
+    }
+
+    /** An {@code EXDATE} for {@code occurrence} written the way {@code dtstart} writes the series' start. */
+    private static String exdateLike(String dtstart, EventTime occurrence, ZoneId local) {
+        if (isDate(dtstart)) {
+            return "EXDATE;VALUE=DATE:" + DAY.format(occurrence.allDay() ? occurrence.startDate()
+                    : occurrence.start().atZone(local).toLocalDate());
+        }
+        Instant start = occurrence.allDay() ? occurrence.startDate().atStartOfDay(local).toInstant() : occurrence.start();
+        if (valueOf(dtstart).endsWith("Z")) return "EXDATE:" + STAMP.format(start);
+        ZoneId zone = zoneOf(dtstart, local);
+        String name = dtstart.substring(0, dtstart.indexOf(':'));
+        int at = name.toUpperCase(Locale.ROOT).indexOf(";TZID=");
+        int end = at < 0 ? -1 : name.indexOf(';', at + 1);
+        String tzid = at < 0 ? "" : name.substring(at, end < 0 ? name.length() : end);
+        return "EXDATE" + tzid + ":" + LOCAL.format(start.atZone(zone));
+    }
+
+    /**
      * A {@code VALARM} per reminder of {@code draft}: a popup, so many minutes
      * before the start. {@code DESCRIPTION} is required of a display alarm
      * (RFC 5545, 3.6.6); the appointment's title is what it shows.
@@ -499,8 +586,6 @@ final class ICalendar {
                 .append("\r\n");
     }
 
-    // ── the format's own quirks ─────────────────────────────────────────────
-
     /** Lines are folded at 75 characters and continue with a space; put them back together. */
     static String unfold(String ical) {
         return ical == null ? "" : ical.replace("\r\n", "\n").replaceAll("\n[ \t]", "");
@@ -575,31 +660,30 @@ final class ICalendar {
 
     /**
      * A moment: {@code …Z} is UTC, a {@code TZID} parameter names a zone, and
-     * a bare local time is read in the server's — which is the best anyone can
-     * do without the calendar's own VTIMEZONE.
+     * a bare local time is read in {@code local}, the reader's zone.
      */
-    private static Instant instant(String line) {
+    private static Instant instant(String line, ZoneId local) {
         String value = valueOf(line);
         try {
             if (value.endsWith("Z")) {
                 return LocalDateTime.parse(value.substring(0, value.length() - 1), LOCAL).toInstant(ZoneOffset.UTC);
             }
-            ZoneId zone = zoneOf(line);
+            ZoneId zone = zoneOf(line, local);
             return LocalDateTime.parse(value, LOCAL).atZone(zone).toInstant();
         } catch (DateTimeParseException e) {
             LocalDate day = day(value);
-            return day == null ? null : day.atStartOfDay(ZoneId.systemDefault()).toInstant();
+            return day == null ? null : day.atStartOfDay(local).toInstant();
         }
     }
 
-    /** The zone a date-time line is in: UTC for {@code …Z}, else its {@code TZID} or the server's. */
-    private static ZoneId zoneOfValue(String line) {
-        return valueOf(line).endsWith("Z") ? ZoneOffset.UTC : zoneOf(line);
+    /** The zone a date-time line is in: UTC for {@code …Z}, else its {@code TZID} or {@code local}. */
+    private static ZoneId zoneOfValue(String line, ZoneId local) {
+        return valueOf(line).endsWith("Z") ? ZoneOffset.UTC : zoneOf(line, local);
     }
 
-    private static ZoneId zoneOf(String line) {
+    private static ZoneId zoneOf(String line, ZoneId local) {
         int at = line.toUpperCase(Locale.ROOT).indexOf("TZID=");
-        if (at < 0) return ZoneId.systemDefault();
+        if (at < 0) return local;
         String rest = line.substring(at + 5);
         int end = rest.indexOf(':');
         int semicolon = rest.indexOf(';');
@@ -608,7 +692,7 @@ final class ICalendar {
         try {
             return ZoneId.of(name);
         } catch (RuntimeException e) {
-            return ZoneId.systemDefault();
+            return local;
         }
     }
 

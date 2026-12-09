@@ -22,7 +22,6 @@ import ai.mindconnect.ui.model.UiTreeNode;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.workflow.admin.run.RunStore;
 import ai.mindconnect.workflow.admin.run.WorkflowRunService;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.admin.ui.ParamCoercion;
 import ai.mindconnect.workflow.admin.ui.ParamFormFields;
 import ai.mindconnect.workflow.admin.ui.StepFormBuilder;
@@ -38,7 +37,6 @@ import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.ui.diagram.WorkflowDiagramBuilder;
 import ai.mindconnect.workflow.step.form.FormStepData;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshots;
-import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,91 +56,104 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.ui.model.UiIcon;
+import ai.mindconnect.workflow.admin.run.RunThreadContext;
+import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
+import ai.mindconnect.workflow.execution.StepContainerInstance;
+import ai.mindconnect.workflow.execution.StepInstance;
+import ai.mindconnect.workflow.execution.WorkflowEventListener;
+import ai.mindconnect.workflow.execution.WorkflowInstance;
+import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
+import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * REST + semantic-ui front end for editing and running workflows. Returns
  * {@link UiPage} trees; the SUI message converter renders them as SSR HTML or
  * SPA JSON per the request's Accept header.
- *
- * <p>Base path is {@code /workflow-admin}, matching the URLs the
- * {@link WorkflowUiBuilder} emits.
  */
 @RestController
 @RequestMapping(WorkflowAdminUiController.BASE)
 public class WorkflowAdminUiController {
 
-    /** Base path for both the data API and the bookmarkable user URLs. The
-     *  controller returns JSON UiPages here; a host app's SPA controller serves
-     *  the shell on the same paths for {@code Accept: text/html} navigations. */
+    /** Base path for the data API and the bookmarkable user URLs; a host serves
+     *  the SPA shell on the same paths for {@code Accept: text/html}. */
     public static final String BASE = "/workflow-admin";
 
     /** Body-level host the renderers paint open dialogs into. */
     private static final String DIALOG_HOST = "sui-dialogs";
 
-    /** Id of the admin's single dialog. The admin never stacks modals, so one
-     *  id is enough — and it lets any dialog-opening patch first REMOVE the
-     *  previous dialog (a no-op when none is open) before APPENDing the new
-     *  one, which is how "details → edit" replaces the modal in place. */
+    /** Id of the admin's single dialog: the admin never stacks modals, so a
+     *  dialog-opening patch first removes the previous one. */
     private static final String DIALOG_ID = "wf-dialog";
 
     /** Form field that carries the "persist this run" choice, kept out of params. */
     private static final String PERSIST_FIELD = "__persist";
 
-    private final ai.mindconnect.workflow.admin.service.WorkflowAdminService service;
+    private final WorkflowAdminService service;
     private final RunStore runStore = new RunStore();
-    private final StepFormBuilder formBuilder = new StepFormBuilder();
+    private final StepFormBuilder formBuilder;
     /** Shared with the diagram editor: one name-addressed mutation layer. */
     private final WorkflowMutator mutator = new WorkflowMutator();
 
-    /**
-     * Base directory the run form's file chooser browses — by convention the
-     * same directory the agent tools operate in ({@code mindconnect.tools.base-dir});
-     * override with {@code mindconnect.workflow-admin.browse-dir}. Falls back to
-     * the user's home.
-     */
-    private final java.nio.file.Path browseBase;
+    /** Base directory the run form's file chooser browses. */
+    private final Path browseBase;
 
     /** Serialises UiPatch frames for the SSE run stream. */
-    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     /** Runs streamed workflow executions off the request thread. */
-    private final java.util.concurrent.ExecutorService runStreamExecutor =
-            java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService runStreamExecutor =
+            Executors.newVirtualThreadPerTaskExecutor();
 
     /** What a run carries onto its worker thread: the host's, or nothing. */
-    private final ai.mindconnect.workflow.admin.run.RunThreadContext runContext;
+    private final RunThreadContext runContext;
 
     /** A step as the raw editor shows it, written as the workflow store writes it. */
-    private final StepJsonMapper steps;
+    private final StepJsonMapper stepJsonMapper;
 
     /** The host's mapper factory: a restored run's context gets its JSON support from it. */
-    private final ai.mindconnect.jackson.JsonMapperFactory json;
+    private final JsonMapperFactory json;
 
     /** Types the strings a run or resume form submits. */
     private final ParamCoercion paramCoercion;
 
-    public WorkflowAdminUiController(ai.mindconnect.workflow.admin.service.WorkflowAdminService service,
-                                   com.fasterxml.jackson.databind.ObjectMapper objectMapper,
-                                   ai.mindconnect.jackson.JsonMapperFactory json,
+    public WorkflowAdminUiController(WorkflowAdminService service,
+                                   ObjectMapper objectMapper,
+                                   JsonMapperFactory json,
                                    @org.springframework.beans.factory.annotation.Value(
                                            "${mindconnect.workflow-admin.browse-dir:${mindconnect.tools.base-dir:}}")
                                    String browseDir,
-                                   org.springframework.beans.factory.ObjectProvider<ai.mindconnect.workflow.admin.run.RunThreadContext> runContext) {
-        this.runContext = runContext.getIfAvailable(() -> ai.mindconnect.workflow.admin.run.RunThreadContext.NONE);
+                                   ObjectProvider<RunThreadContext> runContext) {
+        this.runContext = runContext.getIfAvailable(() -> RunThreadContext.NONE);
         this.service = service;
         this.objectMapper = objectMapper;
-        this.steps = new StepJsonMapper(json);
+        this.stepJsonMapper = new StepJsonMapper(json);
+        this.formBuilder = new StepFormBuilder(stepJsonMapper);
         this.json = json;
         this.paramCoercion = new ParamCoercion(json);
         String dir = browseDir == null || browseDir.isBlank() ? System.getProperty("user.home") : browseDir;
-        this.browseBase = java.nio.file.Path.of(dir).toAbsolutePath().normalize();
+        this.browseBase = Path.of(dir).toAbsolutePath().normalize();
     }
-
-    // -----------------------------------------------------------------------
-    // Workflow list & view
-    // -----------------------------------------------------------------------
 
     @GetMapping
     public UiPage list(@RequestParam(required = false) String q) {
@@ -150,9 +161,7 @@ public class WorkflowAdminUiController {
                 .icon("branch")
                 .action(UiAction.primary("new", "New Workflow").icon("add")
                         .dispatch("GET", BASE + "/new"))
-                // The name IS the way in (same convention as the agent list):
-                // a link cell replaces the old "Open" row-action button, and
-                // the redundant Name column (identical to the id) is gone.
+                // The name is the way in, the same convention as the agent list.
                 .column(UiColumn.of("id", "Workflow").asSortable()
                         .withCellTemplate(UiLink.of("wf-open", BASE + "/{id}", "{id}")))
                 .column(UiColumn.number("steps", "Steps"))
@@ -189,8 +198,8 @@ public class WorkflowAdminUiController {
     private static final Pattern WORKFLOW_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
 
     /** Path segments the controller claims for itself — a workflow must not shadow them. */
-    private static final java.util.Set<String> RESERVED_NAMES =
-            java.util.Set.of("new", "create", "search", "close-dialog");
+    private static final Set<String> RESERVED_NAMES =
+            Set.of("new", "create", "search", "close-dialog");
 
     @GetMapping("/new")
     public UiPatch newWorkflowDialog() {
@@ -198,10 +207,8 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * Creates an empty workflow and opens its editor. Success returns the
-     * editor {@link UiPage} (a full page render clears the open dialog);
-     * a rejected name returns the dialog again as a {@link UiPatch} with an
-     * error toast, keeping the user's input.
+     * A rejected name returns the dialog again as a {@link UiPatch} with an error
+     * toast, keeping the user's input.
      */
     @PostMapping("/create")
     public Object createWorkflow(@RequestBody Map<String, Object> form) {
@@ -246,10 +253,7 @@ public class WorkflowAdminUiController {
     @GetMapping("/{wf}")
     public UiPage view(@PathVariable String wf) {
         WorkflowData data = require(wf);
-        // The same header bar every other screen carries: icon, the thing's
-        // own name as the title (the icon says it is a workflow — a
-        // "Workflow:" prefix would say it twice), actions on the right. A
-        // header-only UiList renders the identical bar to the one on Agents.
+        // A header-only UiList renders the same header bar as every other screen.
         UiList header = UiList.of("wf-view:" + wf + ":header", wf).icon("workflow");
         header.action(UiAction.secondary("back", "All workflows").icon("back")
                 .onClick(UiTrigger.go(BASE)));
@@ -267,22 +271,17 @@ public class WorkflowAdminUiController {
         int paramCount = data.getParams() == null || data.getParams().getProperties() == null
                 ? 0 : data.getParams().getProperties().size();
         String paramsLabel = paramCount == 0 ? "Parameters" : "Parameters (" + paramCount + ")";
-        UiSection tabs = new UiSection();
-        tabs.setId("wf-tabs:" + wf);
-        tabs.section("editor", "Editor", new WorkflowUiBuilder(wf).render(data));
-        tabs.section("params", paramsLabel, paramsTab(wf, data));
-        tabs.section("diagram", "Diagram", new WorkflowDiagramBuilder().build(data));
-        tabs.section("runs", runsLabel, runsTab(wf, runs));
-        tabs.initialSection(initialSection);
-        return tabs;
+        UiSection tabSection = new UiSection();
+        tabSection.setId("wf-tabs:" + wf);
+        tabSection.section("editor", "Editor", new WorkflowUiBuilder(wf).render(data));
+        tabSection.section("params", paramsLabel, paramsTab(wf, data));
+        tabSection.section("diagram", "Diagram", new WorkflowDiagramBuilder().build(data));
+        tabSection.section("runs", runsLabel, runsTab(wf, runs));
+        tabSection.initialSection(initialSection);
+        return tabSection;
     }
 
-    /**
-     * The workflow's run history: every kept instance, newest first. The
-     * instance IS the record — a halted one can be resumed, any one can be
-     * reopened to read its trace, or deleted. Instances land here when the user
-     * ticked "keep", and always when they halted.
-     */
+    /** The workflow's run history: every kept instance, newest first; the instance is the record. */
     private UiNode runsTab(String wf, List<WorkflowInstanceSnapshot> runs) {
         UiStack box = UiStack.of("wf-runs:" + wf).gap(6);
         if (runs.isEmpty()) {
@@ -298,7 +297,7 @@ public class WorkflowAdminUiController {
     }
 
     private static WorkflowInstanceSnapshot.Status statusOf(WorkflowInstanceSnapshot r) {
-        return ai.mindconnect.workflow.admin.service.WorkflowAdminService.statusOf(r);
+        return WorkflowAdminService.statusOf(r);
     }
 
     private UiNode runRow(String wf, WorkflowInstanceSnapshot r) {
@@ -350,13 +349,9 @@ public class WorkflowAdminUiController {
         return view(wf);
     }
 
-    // -----------------------------------------------------------------------
-    // Step details & edit
-    // -----------------------------------------------------------------------
-
     /** Step properties the dialog renders itself (or that are children). */
-    private static final java.util.Set<String> STEP_DETAIL_SKIP =
-            java.util.Set.of("@class", "name", "type", "steps", "conditions", "elseBlock");
+    private static final Set<String> STEP_DETAIL_SKIP =
+            Set.of("name", "type", "steps", "conditions", "elseBlock");
 
     @GetMapping("/{wf}/step/{ref}")
     public UiPatch stepDetails(@PathVariable String wf, @PathVariable String ref) {
@@ -366,7 +361,7 @@ public class WorkflowAdminUiController {
         // The kind, drawn and named — same icon as the step's row in the list.
         UiStack head = UiStack.of("step-detail-head")
                 .direction(UiStack.Direction.HORIZONTAL).gap(10)
-                .child(ai.mindconnect.ui.model.UiIcon.of("step-detail-icon",
+                .child(UiIcon.of("step-detail-icon",
                         WorkflowUiBuilder.iconFor(step.getType())))
                 .child(UiText.of("step-detail-type", step.getType()));
         head.withCssClass("wf-detail-head");
@@ -375,20 +370,18 @@ public class WorkflowAdminUiController {
             head.child(UiText.of("step-detail-var", "→ " + var).withCssClass("wf-step-var"));
         }
 
-        // Every populated property, not just the three shared ones: the walk
-        // over the step's JSON shape covers each type — plugins included —
-        // without a hand-written view per type. Short scalars become detail
-        // rows; code and nested values become blocks below.
+        // Walking the step's JSON shape covers every type, plugins included,
+        // without a hand-written view per type.
         UiDetail detail = UiDetail.of("step-detail", null);
         List<UiNode> blocks = new ArrayList<>();
-        for (var entry : steps.toMap(step).entrySet()) {
+        for (var entry : stepJsonMapper.toMap(step).entrySet()) {
             String key = entry.getKey();
             Object value = entry.getValue();
             if (value == null || STEP_DETAIL_SKIP.contains(key)) continue;
-            if (value instanceof java.util.Map<?, ?> map) {
-                if (!map.isEmpty()) addDetailBlock(blocks, key, steps.prettyValue(value));
+            if (value instanceof Map<?, ?> map) {
+                if (!map.isEmpty()) addDetailBlock(blocks, key, stepJsonMapper.prettyValue(value));
             } else if (value instanceof List<?> list) {
-                if (!list.isEmpty()) addDetailBlock(blocks, key, steps.prettyValue(value));
+                if (!list.isEmpty()) addDetailBlock(blocks, key, stepJsonMapper.prettyValue(value));
             } else {
                 String text = String.valueOf(value);
                 if (text.isBlank()) continue;
@@ -403,14 +396,13 @@ public class WorkflowAdminUiController {
         UiStack body = UiStack.of("step-detail-page").child(head);
         if (!detail.getFields().isEmpty()) body.child(detail);
         blocks.forEach(body::child);
-        UiStack actions = UiStack.of("step-detail-actions")
+        UiStack actionStack = UiStack.of("step-detail-actions")
                 .direction(UiStack.Direction.HORIZONTAL).gap(8)
                 .child(UiAction.primary("edit", "Edit").icon("edit")
                         .onClick(UiTrigger.api("GET", stepUrl(wf, ref, "edit"))))
                 .child(UiAction.secondary("json", "JSON").icon("code")
                         .onClick(UiTrigger.api("GET", stepUrl(wf, ref, "json"))));
-        body.child(actions);
-        // Open as a modal dialog over the current list — no page navigation.
+        body.child(actionStack);
         return openDialog(step.getName(), body);
     }
 
@@ -436,21 +428,19 @@ public class WorkflowAdminUiController {
         return openDialog("Edit " + step.getType() + " step", form);
     }
 
-    // -----------------------------------------------------------------------
-    // Raw JSON editing — the escape hatch for anything the typed form omits
-    // -----------------------------------------------------------------------
+    // Raw JSON editing: the escape hatch for anything the typed form omits.
 
     @GetMapping("/{wf}/step/{ref}/json")
     public UiPatch stepJson(@PathVariable String wf, @PathVariable String ref) {
         WorkflowData data = require(wf);
         StepData step = requireStep(data, ref);
-        return openJsonDialog(wf, ref, step, steps.toJson(step));
+        return openJsonDialog(wf, ref, step, stepJsonMapper.toJson(step));
     }
 
     /**
      * Replaces the step named {@code ref} with the submitted JSON. The step is
      * swapped wholesale rather than field-patched, so the JSON may change the
-     * step's type (via {@code @class}) and its children.
+     * step's type (via {@code type}) and its children.
      */
     @PostMapping("/{wf}/step/{ref}/json")
     public UiPatch stepJsonSave(@PathVariable String wf, @PathVariable String ref,
@@ -461,15 +451,14 @@ public class WorkflowAdminUiController {
 
         StepData replacement;
         try {
-            replacement = steps.fromJson(json);
+            replacement = stepJsonMapper.fromJson(json);
         } catch (StepJsonMapper.InvalidStepJsonException ex) {
-            // Keep the dialog open with the user's text intact — losing a hand-
-            // written step to a stray comma would be a poor trade for a 500.
+            // Keep the user's text: a stray comma must not lose a hand-written step.
             return openJsonDialog(wf, ref, loc.step(), json)
                     .toast(UiToast.error(ex.getMessage()).title("Invalid step JSON"));
         }
 
-        loc.container().set(loc.index(), replacement);
+        loc.siblings().set(loc.index(), replacement);
         return saveAndRefresh(wf, data, UiToast.success("Step saved."));
     }
 
@@ -485,9 +474,8 @@ public class WorkflowAdminUiController {
         WorkflowData data = require(wf);
         StepData step = requireStep(data, ref);
 
-        // A rename changes the step's address, so it has to be a legal, free
-        // name — jumpTo/resultFrom resolve by name too, and a duplicate would
-        // silently bind to whichever step came first.
+        // A duplicate name would silently bind jumpTo/resultFrom to whichever
+        // step came first.
         Object submitted = form.get("name");
         if (submitted != null) {
             String newName = String.valueOf(submitted).trim();
@@ -499,7 +487,18 @@ public class WorkflowAdminUiController {
             }
         }
 
-        StepMapper.apply(step, form);
+        try {
+            StepMapper.apply(step, form, stepJsonMapper);
+        } catch (StepJsonMapper.InvalidStepJsonException ex) {
+            // Nothing was applied; reopen with the user's text and the parse error on the field.
+            UiForm edit = formBuilder.build(step, stepUrl(wf, ref, "save"), stepUrl(wf, ref, "json"));
+            edit.getFields().stream().filter(field -> "variableAssignmentsJson".equals(field.getId()))
+                    .forEach(field -> {
+                        field.setValue(form.get("variableAssignmentsJson"));
+                        field.error("Invalid JSON: " + ex.getMessage());
+                    });
+            return openDialog("Edit " + step.getType() + " step", edit);
+        }
         return saveAndRefresh(wf, data, UiToast.success("Step saved."));
     }
 
@@ -511,10 +510,6 @@ public class WorkflowAdminUiController {
         }
         return saveAndRefresh(wf, data, null);
     }
-
-    // -----------------------------------------------------------------------
-    // Add step
-    // -----------------------------------------------------------------------
 
     /**
      * @param container {@link WorkflowUiBuilder#ROOT}, {@code after:<name>}
@@ -553,44 +548,33 @@ public class WorkflowAdminUiController {
             }
             step.setName(wanted);
         } else {
-            // The name is the step's address, so it cannot be left empty. The
-            // engine would fill it with a UUID; a user needs something readable.
+            // The name is the step's address; a user needs something readable, not a UUID.
             step.setName(StepNames.uniqueName(data, type));
         }
 
         if (WorkflowUiBuilder.ROOT.equals(container)) {
             data.getSteps().add(step);
         } else if (container.startsWith("after:")) {
-            // The row's own "+": the new step lands right below the row it
-            // was clicked on, in the same list.
             mutator.insertAfter(data, container.substring("after:".length()), step);
         } else {
-            // Creates a missing then/else block on the way in, which is what
-            // makes an if with empty branches fillable.
+            // Creates a missing then/else block, which makes an if with empty branches fillable.
             mutator.insertIntoContainer(data, container, WorkflowMutator.Position.LAST, step);
         }
         return saveAndRefresh(wf, data, UiToast.success("Step added."));
     }
 
-    /** Dismisses any open dialog and used by cancel buttons. */
     @PostMapping({"/close-dialog", "/{wf}/close-dialog"})
     public UiPatch closeDialog() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }
 
-    /** Patch that closes the open dialog and re-renders the step list in place. */
     private UiPatch closeDialogAndRefresh(String wf, WorkflowData data) {
         return closeDialog()
                 .patch(UiPatch.Operation.replace(
                         "wf-body:" + wf, new WorkflowUiBuilder(wf).render(data)));
     }
 
-    /**
-     * Patch that shows {@code body} as the admin's modal: drop whatever dialog
-     * is currently open, then mount the new one into the dialog host. The
-     * leading REMOVE is what makes "details → edit" swap the modal instead of
-     * stacking a second one on top; it is a no-op when nothing is open.
-     */
+    /** The leading remove swaps an open modal instead of stacking a second one; a no-op when none is open. */
     private UiPatch openDialog(String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);
         dialog.setId(DIALOG_ID);
@@ -599,26 +583,17 @@ public class WorkflowAdminUiController {
                 .patch(UiPatch.Operation.append(DIALOG_HOST, dialog));
     }
 
-    // -----------------------------------------------------------------------
-    // Run
-    // -----------------------------------------------------------------------
-
     @GetMapping("/{wf}/run")
     public UiPage runForm(@PathVariable String wf) {
         WorkflowData data = require(wf);
         UiForm form = UiForm.of("run-form", "Run " + wf);
-        // Prefilled with the last run's inputs; path params carry a Browse… button.
         ParamFormFields.addTo(form, data.getParams(),
                 name -> BASE + "/" + wf + "/browse/" + enc(name),
                 lastParams(wf, data));
-        // Off by default: a run is kept in history only when asked. A run that
-        // halts is kept regardless — it has to be, to be resumable.
         form.field(UiField.bool(PERSIST_FIELD, "Keep this run in history", false).asEditable()
                 .hint("A run that halts is always kept, so it can be resumed."));
-        // Streaming run in two hops: this POST answers with the live-run page
-        // (progress container already in the DOM, an activeStreams entry naming
-        // the SSE resume URL); the event bus then opens that GET stream, which
-        // starts the execution and patches per-step progress into the page.
+        // Two hops: the POST answers with the live-run page, then the event bus
+        // opens the GET stream that starts the execution.
         form.action(UiAction.primary("run", "Run").icon("flash")
                 .onClick(UiTrigger.api("POST", BASE + "/" + wf + "/run/start", "run-form")));
         form.action(UiAction.secondary("back", "Back").icon("back")
@@ -627,13 +602,9 @@ public class WorkflowAdminUiController {
     }
 
     /** Last submitted run inputs per workflow — this app run only; kept runs fill the gap after a restart. */
-    private final Map<String, Map<String, String>> lastRunInputs = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Map<String, String>> lastRunInputs = new ConcurrentHashMap<>();
 
-    /**
-     * The values to prefill the run form with: what the user submitted last
-     * (this app run), else the newest kept run's scope values for the declared
-     * params.
-     */
+    /** What the user submitted last, else the newest kept run's values for the declared params. */
     private Map<String, String> lastParams(String wf, WorkflowData data) {
         Map<String, String> remembered = lastRunInputs.get(wf);
         if (remembered != null) {
@@ -658,16 +629,12 @@ public class WorkflowAdminUiController {
         return fromRecord;
     }
 
-    // -----------------------------------------------------------------------
-    // Server-side file chooser for path-typed run params
-    // -----------------------------------------------------------------------
-
     /** Browse dialog: directories navigate, files pick, the current directory is pickable too. */
     @GetMapping("/{wf}/browse/{param}")
     public UiPatch browse(@PathVariable String wf, @PathVariable String param,
-                          @RequestParam(required = false) String dir) throws java.io.IOException {
+                          @RequestParam(required = false) String dir) throws IOException {
         require(wf);
-        java.nio.file.Path current = resolveBrowseDir(dir);
+        Path current = resolveBrowseDir(dir);
         String rel = relativize(current);
 
         UiList list = UiList.of("browse-list", rel.isEmpty() ? "(base directory)" : rel);
@@ -676,18 +643,18 @@ public class WorkflowAdminUiController {
             list.item(UiList.Item.of("up", "⬆️  ..")
                     .onClick(UiTrigger.api("GET", browseUrl(wf, param, parent))));
         }
-        List<java.nio.file.Path> entries;
-        try (var stream = java.nio.file.Files.list(current)) {
+        List<Path> entries;
+        try (var stream = Files.list(current)) {
             entries = stream.filter(p -> !p.getFileName().toString().startsWith("."))
-                    .sorted(java.util.Comparator
-                            .comparing((java.nio.file.Path p) -> !java.nio.file.Files.isDirectory(p))
+                    .sorted(Comparator
+                            .comparing((Path p) -> !Files.isDirectory(p))
                             .thenComparing(p -> p.getFileName().toString().toLowerCase()))
                     .toList();
         }
-        for (java.nio.file.Path entry : entries) {
+        for (Path entry : entries) {
             String name = entry.getFileName().toString();
             String entryRel = relativize(entry);
-            boolean isDir = java.nio.file.Files.isDirectory(entry);
+            boolean isDir = Files.isDirectory(entry);
             list.item(UiList.Item.of("e-" + name, (isDir ? "📁 " : "📄 ") + name)
                     .onClick(isDir
                             ? UiTrigger.api("GET", browseUrl(wf, param, entryRel))
@@ -729,31 +696,27 @@ public class WorkflowAdminUiController {
     }
 
     /** Resolves a relative directory inside the browse base; anything else lands back at the base. */
-    private java.nio.file.Path resolveBrowseDir(String dir) {
-        java.nio.file.Path resolved = resolveBrowseDirOrFile(dir);
-        return java.nio.file.Files.isDirectory(resolved) ? resolved : browseBase;
+    private Path resolveBrowseDir(String dir) {
+        Path resolved = resolveBrowseDirOrFile(dir);
+        return Files.isDirectory(resolved) ? resolved : browseBase;
     }
 
-    private java.nio.file.Path resolveBrowseDirOrFile(String rel) {
+    private Path resolveBrowseDirOrFile(String rel) {
         if (rel == null || rel.isBlank()) {
             return browseBase;
         }
-        java.nio.file.Path resolved = browseBase.resolve(rel).normalize();
+        Path resolved = browseBase.resolve(rel).normalize();
         return resolved.startsWith(browseBase) ? resolved : browseBase;
     }
 
-    private String relativize(java.nio.file.Path path) {
+    private String relativize(Path path) {
         return browseBase.relativize(path.toAbsolutePath().normalize()).toString();
     }
 
     /**
-     * Streaming run, hop 1: remember the inputs, park the coerced params as a
-     * pending {@link LiveRun}, and answer with the live-run <em>page</em>. The
-     * page carries the progress container ({@code wf-run-live}) plus an
-     * {@code activeStreams} entry — the event bus renders the page first and
-     * then opens the GET stream, so every patch finds its target already in
-     * the DOM. The classic POST {@code /{wf}/run} stays for non-streaming
-     * callers.
+     * Streaming run, hop 1: parks the params as a pending {@link LiveRun} and
+     * answers with the live-run page; the bus renders it before opening the
+     * stream, so every patch finds its target already in the DOM.
      */
     @PostMapping("/{wf}/run/start")
     public UiPage startRun(@PathVariable String wf, @RequestBody Map<String, Object> params) {
@@ -764,17 +727,15 @@ public class WorkflowAdminUiController {
         lastRunInputs.put(wf, remembered);
         Map<String, Object> typed = paramCoercion.coerce(data.getParams(), params);
 
-        String runId = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String runId = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         liveRuns.put(runId, new LiveRun(wf, data, typed, persist, null, "wf-run-live-" + runId));
         evictFinishedLiveRuns();
         return liveRunPage(wf, runId, liveRuns.get(runId));
     }
 
     /**
-     * F5 / bookmark target for a streamed run: while the run is pending or
-     * executing this re-renders the live page (with the resume stream, so a
-     * reloaded tab re-attaches); once finished it renders the full run view.
-     * Unknown ids (app restart, evicted) fall back to the run form.
+     * F5 / bookmark target for a streamed run, so a reloaded tab re-attaches;
+     * unknown ids (app restart, evicted) fall back to the run form.
      */
     @GetMapping("/{wf}/run/live/{runId}")
     public UiPage liveRun(@PathVariable String wf, @PathVariable String runId) {
@@ -789,25 +750,21 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * Streaming run, hop 2: the SSE connection the live-run page's
-     * {@code activeStreams} entry points at. The first connect starts the
-     * execution; later connects (F5, second tab) just re-attach — the view
-     * replays its current state as the first frame, so the client is complete
-     * from the first byte. {@code lastSeq} is accepted for protocol
-     * compatibility but ignored: every frame replaces the whole panel, so
-     * there is nothing incremental to miss.
+     * Streaming run, hop 2: the first connect starts the execution, later ones
+     * re-attach and get the current state as the first frame. {@code lastSeq} is
+     * ignored: every frame replaces the whole panel, so nothing incremental is missed.
      */
     @GetMapping(value = "/{wf}/run/live/{runId}/stream",
-            produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
-    public org.springframework.http.ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.SseEmitter>
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter>
             liveRunStream(@PathVariable String wf, @PathVariable String runId,
                           @RequestParam(required = false) Long lastSeq) {
         LiveRun run = liveRuns.get(runId);
         if (run == null) {
-            return org.springframework.http.ResponseEntity.notFound().build();
+            return ResponseEntity.notFound().build();
         }
 
-        var emitter = new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(0L);
+        var emitter = new SseEmitter(0L);
         run.view.attach(emitter);
 
         if (run.report != null || run.failure != null) {
@@ -837,17 +794,13 @@ public class WorkflowAdminUiController {
                 }
             }));
         }
-        return org.springframework.http.ResponseEntity.ok().body(emitter);
+        return ResponseEntity.ok().body(emitter);
     }
 
     /** In-flight and recently finished streamed runs, keyed by generated run id. */
-    private final Map<String, LiveRun> liveRuns = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, LiveRun> liveRuns = new ConcurrentHashMap<>();
 
-    /**
-     * One streamed run's lifecycle: parked by {@code /run/start}, started by
-     * the first stream connect, finished with the report kept so F5 on the
-     * live URL still renders the outcome.
-     */
+    /** One streamed run; the report is kept so F5 on the live URL still renders the outcome. */
     private final class LiveRun {
         final WorkflowData data;
         final Map<String, Object> typed;
@@ -855,8 +808,8 @@ public class WorkflowAdminUiController {
         final LiveRunView view;
         /** Non-null when this live run RESUMES a suspended instance. */
         final WorkflowInstanceSnapshot snapshot;
-        final java.util.concurrent.atomic.AtomicBoolean started =
-                new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean started =
+                new AtomicBoolean();
         volatile WorkflowRunService.RunReport report;
         volatile Exception failure;
 
@@ -898,17 +851,13 @@ public class WorkflowAdminUiController {
 
     /**
      * The live progress view pushed over the run stream: one row per executed
-     * leaf step (containers like foreach/if provide structure, not work, and
-     * would sit "running" for the whole loop). Each engine event re-renders
-     * the panel and replaces it in place.
+     * leaf step, since containers would sit "running" for the whole loop.
      */
-    private final class LiveRunView implements ai.mindconnect.workflow.execution.WorkflowEventListener {
+    private final class LiveRunView implements WorkflowEventListener {
 
         /**
-         * Channel/node id, unique per live run: the SPA's event bus keeps one
-         * handle per channel and skips reconnecting a channel it has already
-         * seen — a fixed id would silently break streaming for every run
-         * after the first (e.g. a resume after a halt).
+         * Unique per live run: the SPA's event bus skips reconnecting a channel it
+         * has already seen, so a fixed id would break streaming after the first run.
          */
         final String channelId;
 
@@ -930,7 +879,7 @@ public class WorkflowAdminUiController {
 
         private final String wf;
         /** The currently attached client, if any — replaced on reconnect (F5). */
-        private org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter;
+        private SseEmitter emitter;
         private final List<Row> rows = new ArrayList<>();
 
         LiveRunView(String wf, String channelId) {
@@ -939,7 +888,7 @@ public class WorkflowAdminUiController {
         }
 
         /** Points live patches at (a new) client and replays the current state. */
-        synchronized void attach(org.springframework.web.servlet.mvc.method.annotation.SseEmitter next) {
+        synchronized void attach(SseEmitter next) {
             var previous = this.emitter;
             this.emitter = next;
             if (previous != null && previous != next) {
@@ -956,8 +905,8 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void beforeStepExecute(ai.mindconnect.workflow.execution.StepInstance<?> step) {
-            if (step instanceof ai.mindconnect.workflow.execution.StepContainerInstance) return;
+        public synchronized void beforeStepExecute(StepInstance<?> step) {
+            if (step instanceof StepContainerInstance) return;
             var cfg = step.getConfig();
             rows.add(new Row(step,
                     cfg.getName() != null ? cfg.getName() : "(unnamed)", cfg.getType()));
@@ -965,12 +914,12 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void afterStepExecute(ai.mindconnect.workflow.execution.StepInstance<?> step) {
+        public synchronized void afterStepExecute(StepInstance<?> step) {
             closeRow(step, "done", null);
         }
 
         @Override
-        public synchronized void onStepExecuteError(ai.mindconnect.workflow.execution.StepInstance<?> step, Exception e) {
+        public synchronized void onStepExecuteError(StepInstance<?> step, Exception e) {
             closeRow(step, "error", e.getMessage());
         }
 
@@ -1003,10 +952,8 @@ public class WorkflowAdminUiController {
 
         private UiNode progressNode() {
             UiStack panel = UiStack.of(channelId).gap(6);
-            // The same header bar as every other screen — a run page is still
-            // a page. It lives INSIDE the streamed node so each patch carries
-            // it along and the finished view (with its own header) replaces
-            // it cleanly rather than stacking a second bar underneath.
+            // The header lives inside the streamed node, so the finished view
+            // (with its own header) replaces it instead of stacking a second bar.
             UiList header = UiList.of(channelId + ":header", wf).icon("workflow");
             header.action(UiAction.secondary(channelId + ":back", "Back to workflow").icon("back")
                     .onClick(UiTrigger.go(BASE + "/" + wf)));
@@ -1021,7 +968,7 @@ public class WorkflowAdminUiController {
                 String rid = channelId + ":row:" + i;
                 UiStack line = UiStack.of(rid)
                         .direction(UiStack.Direction.HORIZONTAL).gap(10)
-                        .child(ai.mindconnect.ui.model.UiIcon.of(rid + ":icon",
+                        .child(UiIcon.of(rid + ":icon",
                                         WorkflowUiBuilder.iconFor(row.type))
                                 .withCssClass("wf-step-icon"))
                         .child(UiText.of(rid + ":type", row.type).withCssClass("wf-step-type"))
@@ -1056,50 +1003,32 @@ public class WorkflowAdminUiController {
                 return;     // no client yet — state accumulates in the rows
             }
             try {
-                emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event()
+                emitter.send(SseEmitter.event()
                         .name("patch")
                         .data(objectMapper.writeValueAsString(patch)));
             } catch (Exception e) {
-                // Client went away — the run continues; the outcome still lands
-                // in the run history when the caller asked to keep it.
+                // Client went away; the run continues.
             }
         }
     }
 
-    /**
-     * Renders a finished run: the step trace first, the outcome last. The
-     * outcome sits at the bottom because that is where the eye lands after
-     * reading the trace — and it is the one thing the user came for, so it gets
-     * a coloured banner (green / amber / red) rather than a line of text.
-     */
+    /** Non-streaming run: renders the finished run, step trace first and outcome last. */
     @PostMapping("/{wf}/run")
     public UiPage run(@PathVariable String wf, @RequestBody Map<String, Object> params) {
         WorkflowData data = require(wf);
         boolean persist = Boolean.parseBoolean(String.valueOf(params.remove(PERSIST_FIELD)));
-        // Remember the submitted inputs so the next run form starts prefilled.
         Map<String, String> remembered = new LinkedHashMap<>();
         params.forEach((k, v) -> { if (v != null) remembered.put(k, String.valueOf(v)); });
         lastRunInputs.put(wf, remembered);
-        // The form submits strings; the params schema says which are really
-        // arrays, numbers, booleans — coerce them before the engine sees them.
+        // The form submits strings; the params schema says which are really arrays, numbers, booleans.
         Map<String, Object> typed = paramCoercion.coerce(data.getParams(), params);
 
-        // The service persists the instance itself: always on a halt, and on a
-        // finished run when the user ticked "keep" — the instance is the record.
-        // It runs in the host's context, so its steps act for the signed-in user.
+        // Runs in the host's context, so its steps act for the signed-in user.
         WorkflowRunService.RunReport report = runContext.call(() -> service.run(data, typed, null, persist));
         return renderRun(wf, report);
     }
 
-    /**
-     * Asks for what the suspension is waiting on, then continues.
-     *
-     * <p>A halt can declare the variables it expects back ({@code resumeParams}) —
-     * an approver's verdict, a user's next message. Those become a form; the
-     * values are assigned into the workflow's root scope, so the steps after the
-     * halt read them like any other variable. A halt that declares nothing needs
-     * no form and is continued straight away.
-     */
+    /** Asks for what the suspension is waiting on (its {@code resumeParams}), then continues. */
     @PostMapping("/{wf}/instance/{instanceId}/continue")
     public UiPatch continuePicker(@PathVariable String wf, @PathVariable String instanceId) {
         WorkflowData data = require(wf);
@@ -1114,17 +1043,12 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * The form that collects the resume input. A {@link FormStepData} carries its
-     * own semantic-ui form, so we render that and just wire the submit; any other
-     * halt is described by its {@code resumeParams} schema, which we turn into
-     * fields. Either way the submit posts to {@code url}, and the fields' ids
-     * become the params the run resumes with.
+     * A {@link FormStepData} brings its own form; any other halt gets fields from
+     * its {@code resumeParams}. The fields' ids become the params the run resumes with.
      */
     private UiForm resumeForm(HaltData halt, WorkflowData data,
                               WorkflowInstanceSnapshot snapshot, String url) {
-        // Runtime-built form: formFrom names a scope variable (map or JSON
-        // string in UiNode shape) — this is how a workflow shows forms whose
-        // fields depend on runtime data (one checkbox per section, ...).
+        // formFrom names a scope variable holding a form whose fields depend on runtime data.
         if (halt instanceof FormStepData fs && fs.getFormFrom() != null && !fs.getFormFrom().isBlank()) {
             UiForm dynamic = dynamicForm(fs.getFormFrom(), data, snapshot);
             if (dynamic != null) {
@@ -1148,37 +1072,29 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * Reads {@code variable} from the suspended run and deserialises it as a
-     * UiForm. The instance is RESTORED for the lookup — the same path resume
-     * takes — so variable resolution uses the engine's own scope semantics
-     * (and the definition-fingerprint check) instead of an admin-side
-     * reimplementation. The restored instance is discarded afterwards.
+     * The instance is restored for the lookup, so variable resolution uses the
+     * engine's own scope semantics and fingerprint check, not a reimplementation.
      */
     private UiForm dynamicForm(String variable, WorkflowData data, WorkflowInstanceSnapshot snapshot) {
-        ai.mindconnect.workflow.execution.WorkflowInstance instance =
-                ai.mindconnect.workflow.persist.WorkflowInstanceSnapshots.restore(
-                        data, snapshot, ai.mindconnect.workflow.spi.SpiWorkflowContextFactory.create(json).instantiate(data.getName()));
+        WorkflowInstance instance =
+                WorkflowInstanceSnapshots.restore(
+                        data, snapshot, SpiWorkflowContextFactory.create(json).instantiate(data.getName()));
         Object value = instance.getVariableScope().getVariableValue(variable);
         if (value == null) {
             return null;
         }
         try {
             if (value instanceof String json) {
-                return (UiForm) objectMapper.readValue(json, ai.mindconnect.ui.model.UiNode.class);
+                return (UiForm) objectMapper.readValue(json, UiNode.class);
             }
-            return (UiForm) objectMapper.convertValue(value, ai.mindconnect.ui.model.UiNode.class);
-        } catch (RuntimeException | com.fasterxml.jackson.core.JacksonException e) {
+            return (UiForm) objectMapper.convertValue(value, UiNode.class);
+        } catch (RuntimeException | JacksonException e) {
             throw new IllegalStateException("formFrom variable '" + variable
                     + "' does not hold a valid form: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Streaming resume, hop 1 (same two-hop pattern as {@code /run/start}):
-     * park the coerced resume params with the snapshot, answer with the
-     * live-run page; the bus opens the stream, which continues the workflow
-     * and pushes per-step progress. A halt renders the Resume/Log tabs again.
-     */
+    /** Streaming resume, hop 1, the same two-hop pattern as {@code /run/start}. */
     @PostMapping("/{wf}/instance/{instanceId}/resume/start")
     public UiPage startResume(@PathVariable String wf, @PathVariable String instanceId,
                               @RequestBody Map<String, Object> params) {
@@ -1188,7 +1104,7 @@ public class WorkflowAdminUiController {
                 .map(HaltData::getResumeParams).orElse(null);
         Map<String, Object> typed = paramCoercion.coerce(expected, params);
 
-        String runId = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String runId = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         liveRuns.put(runId, new LiveRun(wf, data, typed, true, snapshot, "wf-run-live-" + runId));
         evictFinishedLiveRuns();
         return liveRunPage(wf, runId, liveRuns.get(runId));
@@ -1200,7 +1116,6 @@ public class WorkflowAdminUiController {
                                  @RequestBody Map<String, Object> params) {
         WorkflowData data = require(wf);
         WorkflowInstanceSnapshot snapshot = requireHalted(instanceId);
-        // Coerce against what the halt declared it waits for, same as a run's params.
         Schema expected = WorkflowInstanceSnapshots.pendingHalt(data, snapshot)
                 .map(HaltData::getResumeParams).orElse(null);
         return resumeAndRender(wf, data, snapshot, paramCoercion.coerce(expected, params));
@@ -1208,8 +1123,6 @@ public class WorkflowAdminUiController {
 
     private UiPage resumeAndRender(String wf, WorkflowData data,
                                    WorkflowInstanceSnapshot snapshot, Map<String, Object> params) {
-        // The service overwrites the instance in place: same id, new status,
-        // full trace — the history entry follows the run automatically.
         WorkflowRunService.RunReport report = runContext.call(() -> service.resume(data, snapshot, params));
         return renderRun(wf, report);
     }
@@ -1223,14 +1136,10 @@ public class WorkflowAdminUiController {
     }
 
     private UiPage renderRun(String wf, WorkflowRunService.RunReport report) {
-        // Parked so the per-step dialogs have something to fetch after this
-        // response has been rendered — the run itself is over by then.
+        // Parked so the per-step dialogs have something to fetch after the run is over.
         String runId = runStore.put(report);
 
         String base = "run:" + wf;
-        // The same header bar as the editor: icon, the workflow's own name,
-        // the page-level actions on the right — instead of a lone coloured
-        // title that all but vanished on the dark themes.
         UiList header = UiList.of(base + ":header", wf).icon("workflow");
         header.action(UiAction.secondary(base + ":back", "Back to workflow").icon("back")
                 .onClick(UiTrigger.go(BASE + "/" + wf)));
@@ -1239,31 +1148,22 @@ public class WorkflowAdminUiController {
         header.action(UiAction.primary(base + ":rerun", "Run again").icon("refresh")
                 .onClick(UiTrigger.go(BASE + "/" + wf + "/run")));
 
-        // The trace joins its rows like the editor's list — no gaps, hairline
-        // separators, the same wf-body/wf-step/wf-nested classes.
         UiStack page = UiStack.of(base + ":trace");
         page.withCssClass("wf-body");
 
-        // The root card's Input shows only what actually went IN — the
-        // declared workflow params — not the scope's end state (every
-        // exported variable plus resume form fields); that full state stays
-        // one click away behind "Variable scope".
-        java.util.Set<String> declaredParams = declaredParams(wf);
+        // The root's Input shows only the declared params, not the scope's end state.
+        Set<String> declaredParams = declaredParams(wf);
         for (WorkflowRunService.RunEntry e : report.roots()) {
             page.child(runStepNode(wf, runId, base, e, declaredParams));
         }
 
         page.child(outcomeBanner(base, report));
 
-        UiStack actions = UiStack.of(base + ":actions")
+        UiStack actionStack = UiStack.of(base + ":actions")
                 .direction(UiStack.Direction.HORIZONTAL).gap(8);
-        // instanceId alone is not "suspended" any more — finished kept runs
-        // carry the id of their history instance too.
+        // Finished kept runs carry an instanceId too, so the outcome decides.
         if (report.outcome() == WorkflowRunService.Outcome.HALTED && report.instanceId() != null) {
-            // Suspended: the page becomes Resume/Log tabs — the resume form
-            // right there (Continue re-enters the live stream), the trace one
-            // tab away. Falls back to the old Continue button if the snapshot
-            // is unreadable.
+            // Suspended: Resume/Log tabs; a Continue button if the snapshot is unreadable.
             try {
                 WorkflowData data = require(wf);
                 WorkflowInstanceSnapshot snapshot = requireInstance(report.instanceId());
@@ -1271,22 +1171,19 @@ public class WorkflowAdminUiController {
                 String resumeUrl = BASE + "/" + wf + "/instance/"
                         + enc(report.instanceId()) + "/resume/start";
                 UiForm form = resumeForm(halt, data, snapshot, resumeUrl);
-                var tabs = ai.mindconnect.ui.model.UiSection.of(base + ":halt-tabs", null)
+                var tabs = UiSection.of(base + ":halt-tabs", null)
                         .section("resume", "Resume", form)
                         .section("log", "Log", page);
-                // Header above the tabs, so Resume and Log both sit under it.
                 UiStack halted = UiStack.of(base + ":halted").gap(8).child(header).child(tabs);
                 return UiPage.of(BASE + "/" + wf + "/run", halted);
             } catch (RuntimeException e) {
-                actions.child(UiAction.primary("continue", "Continue this run").icon("forward")
+                actionStack.child(UiAction.primary("continue", "Continue this run").icon("forward")
                         .dispatch("POST", BASE + "/" + wf + "/instance/"
                                 + enc(report.instanceId()) + "/continue"));
             }
         }
-        // Back / Run again moved into the header; the trailing row only
-        // remains for the rare halted-but-unreadable fallback above.
-        if (!actions.getChildren().isEmpty()) {
-            page.child(actions);
+        if (!actionStack.getChildren().isEmpty()) {
+            page.child(actionStack);
         }
 
         return UiPage.of(BASE + "/" + wf + "/run",
@@ -1294,14 +1191,12 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * One executed step and, indented underneath it, whatever it ran inside
-     * itself — a for-each's iterations, an if's chosen branch. Mirrors the
-     * nesting of the editor's tree, so a run reads as the workflow it came from
-     * rather than as a flat log you have to reconstruct the control flow from.
+     * One executed step with what it ran inside itself indented beneath, so a run
+     * reads as the workflow it came from rather than as a flat log.
      */
     private UiNode runStepNode(String wf, String runId, String base,
                                WorkflowRunService.RunEntry e,
-                               java.util.Set<String> declaredParams) {
+                               Set<String> declaredParams) {
         String rid = base + ":" + e.index();
         UiNode card = runStepCard(wf, runId, rid, e.index(), e, declaredParams);
 
@@ -1319,22 +1214,15 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * One executed step, as one line: the name (opens the details dialog) and
-     * the duration. State only shouts when it is not plain success — a log
-     * where every row says FINISHED says nothing. Everything else (input,
-     * output, logs, scope, instance) lives in the dialog.
+     * One executed step as one line; the state shows only when it is not plain
+     * success, because a log where every row says FINISHED says nothing.
      */
     private UiNode runStepCard(String wf, String runId, String rid, int index,
                                WorkflowRunService.RunEntry e,
-                               java.util.Set<String> declaredParams) {
-        // The same row grammar as the editor — icon, type, name — so a run
-        // reads as the workflow it came from, annotated with what happened
-        // (duration, a state pill when it is not plain success, and the
-        // assignment the step left behind, right-aligned like the editor's
-        // "→ variable").
+                               Set<String> declaredParams) {
         UiStack row = UiStack.of(rid)
                 .direction(UiStack.Direction.HORIZONTAL).gap(10)
-                .child(ai.mindconnect.ui.model.UiIcon.of(rid + ":icon",
+                .child(UiIcon.of(rid + ":icon",
                                 WorkflowUiBuilder.iconFor(e.type()))
                         .withCssClass("wf-step-icon"))
                 .child(UiText.of(rid + ":type", e.type()).withCssClass("wf-step-type"))
@@ -1345,7 +1233,7 @@ public class WorkflowAdminUiController {
                         .withCssClass("wf-run-meta"));
         if (!"FINISHED".equals(e.state())) {
             row.child(UiText.of(rid + ":state", e.state())
-                    .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase()));
+                    .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase(Locale.ROOT)));
         }
         // A failed step assigned nothing, so no arrow on an error row.
         if (e.error() == null && e.assignedVar() != null && !e.assignedVar().isBlank()) {
@@ -1360,15 +1248,7 @@ public class WorkflowAdminUiController {
         return row;
     }
 
-    // -----------------------------------------------------------------------
-    // Run inspection — log / instance per step, variable scope for the whole run
-    // -----------------------------------------------------------------------
-
-    /**
-     * Everything about one executed step, as one dialog: what it was and what
-     * it produced up front, its log, scope and raw instance one tab away. The
-     * run view's step rows link here — the row itself stays name + duration.
-     */
+    /** Everything about one executed step, as one dialog with tabs. */
     @GetMapping("/{wf}/run/{runId}/step/{index}/details")
     public UiPatch runStepDetails(@PathVariable String wf, @PathVariable String runId,
                                   @PathVariable int index) {
@@ -1380,12 +1260,10 @@ public class WorkflowAdminUiController {
                 .direction(UiStack.Direction.HORIZONTAL).gap(8)
                 .child(UiText.of(id + ":type", e.type()).withCssClass("wf-step-type"))
                 .child(UiText.of(id + ":state", e.state())
-                        .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase()))
+                        .withCssClass("wf-run-state wf-run-state--" + e.state().toLowerCase(Locale.ROOT)))
                 .child(UiText.of(id + ":timing", timing(e)).withCssClass("wf-run-meta")));
 
-        // Input: the variables the step brought in on its own scope — a loop's
-        // item/index. The workflow ROOT is special: its scope is the run's
-        // whole end state, so only the declared params render as Input there.
+        // The root's scope is the run's whole end state, so only the declared params are its Input.
         String input = "workflow".equals(e.type())
                 ? ownVarsFiltered(e.scope(), declaredParams(wf))
                 : ownVarsFull(e.scope());
@@ -1401,14 +1279,12 @@ public class WorkflowAdminUiController {
             general.child(labelled(id + ":assigned", "Assigned to", e.assignedVar()));
         }
         if (e.ref() != null) {
-            // Swaps this dialog for the editor's own step-detail dialog, so the
-            // definition looks identical whether you reach it while editing or
-            // while reading a run.
+            // The editor's own step-detail dialog, so the definition looks the same from a run.
             general.child(UiAction.secondary(id + ":definition", "Step Definition")
                     .onClick(UiTrigger.api("GET", stepUrl(wf, e.ref(), ""))));
         }
 
-        var tabs = ai.mindconnect.ui.model.UiSection.of(id + ":tabs", null)
+        var tabs = UiSection.of(id + ":tabs", null)
                 .section("details", "Details", general)
                 .section("log", "Log", logBody(e))
                 .section("scope", "Variable scope",
@@ -1418,13 +1294,13 @@ public class WorkflowAdminUiController {
         return openDialog(e.type() + " — " + e.name(), tabs);
     }
 
-    private java.util.Set<String> declaredParams(String wf) {
+    private Set<String> declaredParams(String wf) {
         try {
             Schema params = require(wf).getParams();
             return params != null && params.getProperties() != null
-                    ? params.getProperties().keySet() : java.util.Set.of();
+                    ? params.getProperties().keySet() : Set.of();
         } catch (RuntimeException ignored) {
-            return java.util.Set.of();
+            return Set.of();
         }
     }
 
@@ -1461,10 +1337,7 @@ public class WorkflowAdminUiController {
         return openDialog("StepInstance — " + entry.name(), body);
     }
 
-    /**
-     * The {@code WorkflowInstance}'s own variable scope — the workflow-level
-     * variables as the run left them. This is the run's scope, not any step's.
-     */
+    /** The run's own variable scope as the run left it, not any step's. */
     @GetMapping("/{wf}/run/{runId}/scope")
     public UiPatch runScope(@PathVariable String wf, @PathVariable String runId) {
         WorkflowRunService.RunReport report = runStore.find(runId)
@@ -1473,11 +1346,7 @@ public class WorkflowAdminUiController {
                 scopeTree("run-scope", "Workflow instance", report.scope()));
     }
 
-    /**
-     * The scope of one step, as it stood when that step finished — shaped like
-     * the {@code VariableScope} itself: this scope's own variables, then its
-     * {@code parentScope} as a node you can open.
-     */
+    /** The scope of one step as it stood when that step finished. */
     @GetMapping("/{wf}/run/{runId}/step/{index}/scope")
     public UiPatch runStepScope(@PathVariable String wf, @PathVariable String runId,
                                 @PathVariable int index) {
@@ -1487,11 +1356,8 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * A scope as a tree, mirroring {@code VariableScope}: the variables declared
-     * directly in it, then a {@code parentScope} branch holding the scope it
-     * inherits from — which is exactly how a lookup walks it. The inner scope is
-     * open, the parents collapsed: what the step itself declared is the answer
-     * you usually want, the inherited levels are there when you go looking.
+     * A scope as a tree, shaped the way a lookup walks it; the inner scope is open
+     * and the parents collapsed, since what the step declared is usually the answer.
      */
     private UiTree scopeTree(String id, String title, WorkflowRunService.ScopeSnapshot scope) {
         UiTree tree = UiTree.of(id, title);
@@ -1524,10 +1390,8 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * One variable in the scope tree. Maps and collections become collapsed
-     * branches rather than one long line — {@code env} alone is the whole
-     * process environment, and printed inline it drowns out every variable the
-     * workflow actually set.
+     * Maps and collections become collapsed branches: {@code env} printed inline
+     * would drown out every variable the workflow set.
      */
     private UiTreeNode variableNode(String id, WorkflowRunService.VarSnapshot var) {
         if (!var.hasEntries()) {
@@ -1569,10 +1433,8 @@ public class WorkflowAdminUiController {
     private static final int INLINE_VALUE_LIMIT = 160;
 
     /**
-     * Short values render inline; long ones (a resume's form payload, a big
-     * JSON variable) collapse behind "Label (size) — first line…" so step
-     * cards stay scannable. Client-side collapse: the user's toggle survives
-     * live-stream re-renders.
+     * Long values collapse behind a summary line so step cards stay scannable;
+     * the collapse is client-side, so the user's toggle survives re-renders.
      */
     private UiNode labelledCollapsible(String id, String label, String value, String valueClass) {
         if (value == null || (value.length() <= INLINE_VALUE_LIMIT && !value.contains("\n"))) {
@@ -1600,16 +1462,9 @@ public class WorkflowAdminUiController {
                 .child(UiText.of(id + ":v", value).withCssClass(valueClass));
     }
 
-    /**
-     * The variables a step brought in on its own scope, as a compact
-     * {@code name=value} line — {@code item=6, i=1} for a loop iteration, the
-     * params for the workflow root. {@code env} is skipped (it is the whole
-     * process environment) and long values are clipped. Null when there is
-     * nothing worth a line.
-     */
     /** Only the given variable names (the declared params), one per line; null when none present. */
     private static String ownVarsFiltered(WorkflowRunService.ScopeSnapshot scope,
-                                          java.util.Set<String> names) {
+                                          Set<String> names) {
         if (scope == null || scope.variables().isEmpty() || names.isEmpty()) {
             return null;
         }
@@ -1638,6 +1493,10 @@ public class WorkflowAdminUiController {
         return sb.length() == 0 ? null : sb.toString();
     }
 
+    /**
+     * The variables of a step's own scope as one compact {@code name=value} line;
+     * {@code env} is skipped because it is the whole process environment.
+     */
     private static String ownVars(WorkflowRunService.ScopeSnapshot scope) {
         if (scope == null || scope.variables().isEmpty()) {
             return null;
@@ -1706,20 +1565,9 @@ public class WorkflowAdminUiController {
         return epochMillis <= 0 ? "—" : STAMP.format(Instant.ofEpochMilli(epochMillis));
     }
 
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
-
     /** A step's name doubles as a URL segment; a slash would split the path. */
     private static final Pattern ILLEGAL_IN_NAME = Pattern.compile("[/\\\\]");
 
-    /**
-     * Loads a workflow and makes it addressable: every step gets a unique,
-     * readable name. A hand-written file may have unnamed or duplicate steps,
-     * and neither can serve as an address — nor, for that matter, as a
-     * {@code jumpTo} target. Normalising once on load (and persisting it) is
-     * what lets every URL below be a plain name.
-     */
     private WorkflowData require(String wf) {
         return service.require(wf);
     }
@@ -1737,9 +1585,8 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * Why {@code name} cannot be used, or null if it can. {@code currentRef} is
-     * the step being renamed (which may of course keep its own name), or null
-     * when naming a brand-new step.
+     * Why {@code name} cannot be used, or null if it can. {@code currentRef} is the
+     * step being renamed, which may keep its own name, or null for a new step.
      */
     private String rejectName(WorkflowData data, String currentRef, String name) {
         if (name.isBlank()) {
@@ -1754,12 +1601,8 @@ public class WorkflowAdminUiController {
         return null;
     }
 
-    /** Persist, then repaint the step list in place and close any open dialog. */
-    // -----------------------------------------------------------------------
-    // Parameters — the workflow's typed input schema (WorkflowData.params).
-    // This is also the tool signature an agent's LLM sees when the workflow
-    // is exposed as a tool, so add/edit/remove and the type live here.
-    // -----------------------------------------------------------------------
+    // Parameters: the workflow's typed input schema, which is also the tool
+    // signature an agent's LLM sees when the workflow is exposed as a tool.
 
     /** The Parameters tab: one card per declared input, plus an add control. */
     private UiNode paramsTab(String wf, WorkflowData data) {
@@ -1870,11 +1713,9 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * The add/edit dialog form. {@code originalName == null} means "add". Fields
-     * irrelevant to the selected type are omitted; the type select re-submits
-     * the form to the {@code /form} endpoint on change, which re-renders this
-     * dialog with the fields the new type needs (the user's values survive the
-     * round-trip because the whole form is the payload).
+     * {@code originalName == null} means "add". The type select re-submits the
+     * whole form on change, so the dialog shows the new type's fields and keeps
+     * the user's values.
      */
     private UiForm paramForm(String wf, String originalName, Schema prop, boolean required) {
         return paramForm(wf, originalName, originalName, prop, required);
@@ -1903,7 +1744,7 @@ public class WorkflowAdminUiController {
         }
         if ("array".equals(type)) {
             String itemType = prop != null && prop.getItems() != null
-                    ? prop.getItems().getType().name().toLowerCase() : "string";
+                    ? prop.getItems().getType().name().toLowerCase(Locale.ROOT) : "string";
             form.field(UiField.select("itemType", "Item type", itemType, itemTypeOptions())
                     .asEditable()
                     .hint("The type of each array element"));
@@ -1954,10 +1795,8 @@ public class WorkflowAdminUiController {
     }
 
     /**
-     * A submitted field as text. {@code getOrDefault} is not enough: the SPA
-     * posts untouched fields as JSON {@code null}, and {@code String.valueOf}
-     * would mint the literal string {@code "null"} — which then turns up as a
-     * parameter description a user never wrote.
+     * Not {@code getOrDefault}: the SPA posts untouched fields as JSON {@code null},
+     * and {@code String.valueOf} would mint the literal string {@code "null"}.
      */
     private static String formText(Map<String, Object> form, String key, String fallback) {
         Object value = form.get(key);
@@ -1998,7 +1837,7 @@ public class WorkflowAdminUiController {
     }
 
     /** Parses via {@code parser}, falling back to the raw string so the engine reports the real error. */
-    private static Object parseOr(String raw, java.util.function.Supplier<Object> parser) {
+    private static Object parseOr(String raw, Supplier<Object> parser) {
         try {
             return parser.get();
         } catch (NumberFormatException e) {
@@ -2014,7 +1853,7 @@ public class WorkflowAdminUiController {
         if (prop.getType() == Schema.Type.STRING && prop.getFormat() == Schema.Format.PATH) {
             return "path";
         }
-        return prop.getType().name().toLowerCase();
+        return prop.getType().name().toLowerCase(Locale.ROOT);
     }
 
     private static String paramTypeLabel(Schema prop) {
@@ -2065,10 +1904,7 @@ public class WorkflowAdminUiController {
         return prop;
     }
 
-    /**
-     * Persists and re-renders the whole tab section (so the "Parameters (n)"
-     * label stays correct), landing the user back on the Parameters tab.
-     */
+    /** Re-renders the whole tab section so the "Parameters (n)" label stays correct. */
     private UiPatch paramsSaveAndRefresh(String wf, WorkflowData data, UiToast toast) {
         service.save(wf, data);
         UiPatch patch = closeDialog()
@@ -2076,6 +1912,7 @@ public class WorkflowAdminUiController {
         return toast == null ? patch : patch.toast(toast);
     }
 
+    /** Persist, then repaint the step list in place and close any open dialog. */
     private UiPatch saveAndRefresh(String wf, WorkflowData data, UiToast toast) {
         service.save(wf, data);
         UiPatch patch = closeDialogAndRefresh(wf, data);
@@ -2095,15 +1932,7 @@ public class WorkflowAdminUiController {
         return UriUtils.encodePathSegment(segment, StandardCharsets.UTF_8);
     }
 
-    // -----------------------------------------------------------------------
-    // Errors — a stale button is a 404, not a stack trace
-    // -----------------------------------------------------------------------
-
-    /**
-     * The step a button pointed at is gone. With positional addressing this
-     * case could not even be detected — the path simply resolved to whatever
-     * step had shifted into that slot. By name it is a clean miss, so say so.
-     */
+    /** The step a button pointed at is gone: a 404, not a stack trace. */
     @ResponseStatus(HttpStatus.NOT_FOUND)
     static class NoSuchStepException extends RuntimeException {
         NoSuchStepException(String ref) {

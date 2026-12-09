@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -17,8 +17,9 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
- * The demo's plugin — found through
- * {@code META-INF/services/ai.mindconnect.plugin.Plugin}, named in the
+ * The demo's plugin — found by the runtime builders through
+ * {@code META-INF/services/ai.mindconnect.plugin.Plugin} (a Spring host installs the bean of
+ * {@link DemoDungeonAutoConfiguration} instead, the same plugin once, by its name), named in the
  * manifest under {@code contributes.features}. It provides services of its
  * own ({@link LlmCallCounter}, and the {@link DiceRollRepository} on what
  * the host persists with, in the namespace of the call) and decorates one
@@ -45,8 +46,8 @@ public final class DemoPlugin implements Plugin {
                 () -> new AdventureStore(documents(registry, Adventure.class, "adventure", Adventure::id)));
         // Decorating is providing again around what was provided: the host's store is asked for
         // now, before this plugin's answer takes its place. A host that keeps no traces has none to count.
-        registry.find(LlmCallTraceRepository.class).ifPresent(traces ->
-                registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(traces, counter)));
+        registry.find(LlmCallTraceRepository.class).ifPresent(llmCallTraceRepository ->
+                registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(llmCallTraceRepository, counter)));
     }
 
     private static <T> DemoStore<T> documents(PluginRegistry registry, Class<T> type, String kind,

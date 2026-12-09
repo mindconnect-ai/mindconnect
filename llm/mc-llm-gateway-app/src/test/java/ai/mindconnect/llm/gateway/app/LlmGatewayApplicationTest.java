@@ -12,8 +12,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.hamcrest.Matchers;
 
-@SpringBootTest(properties = {"mindconnect.llm.store=memory",
+@SpringBootTest(properties = {"mindconnect.llm.persistence=memory",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"})
 @AutoConfigureMockMvc
 class LlmGatewayApplicationTest {
@@ -34,7 +35,9 @@ class LlmGatewayApplicationTest {
         mvc.perform(get("/api/ns/alpha/configs/chat"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.model").value("gpt-5.4-mini"));
-        mvc.perform(get("/api/ns/beta/configs/chat")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ns/beta/configs/chat"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("LlmConfig not found: chat"));
     }
 
     @Test
@@ -79,7 +82,7 @@ class LlmGatewayApplicationTest {
     @Test
     void the_default_namespace_starts_with_the_openai_configs() throws Exception {
         mvc.perform(get("/api/ns/default/configs"))
-                .andExpect(jsonPath("$[*].name").value(org.hamcrest.Matchers.containsInAnyOrder(
+                .andExpect(jsonPath("$[*].name").value(Matchers.containsInAnyOrder(
                         "openai-chat", "openai-embedding", "openai-transcription")))
                 .andExpect(jsonPath("$[?(@.name=='openai-embedding')].type").value("EMBEDDING"))
                 .andExpect(jsonPath("$[?(@.name=='openai-transcription')].type").value("SPEECH_TO_TEXT"));

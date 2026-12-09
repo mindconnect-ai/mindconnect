@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.proxy;
 
-import ai.mindconnect.mcp.gateway.McpResult;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.mcp.gateway.domain.McpResult;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.json.McpJsonMapper;
@@ -63,7 +63,6 @@ final class SdkMcpConnection implements McpConnection {
                 if (item instanceof McpSchema.TextContent tc) {
                     textParts.add(tc.text());
                 }
-                // Image/Resource content ignored in v0 — see McpResult javadoc
             }
         }
         boolean isError = Boolean.TRUE.equals(result.isError());

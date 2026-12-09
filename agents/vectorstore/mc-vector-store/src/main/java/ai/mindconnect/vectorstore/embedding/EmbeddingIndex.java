@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -21,8 +19,8 @@ import java.util.Optional;
  * after a global nearest-neighbour search would lose hits whenever the
  * selection is a small part of the index.
  *
- * <p>Like every persistence adapter, an implementation is bound to one
- * namespace; nothing on this interface carries one.
+ * <p>An implementation works in the namespace of the current call; nothing on
+ * this interface carries one.
  */
 public interface EmbeddingIndex {
 
@@ -40,7 +38,7 @@ public interface EmbeddingIndex {
      *                                  or non-finite vector, or a declared metadata
      *                                  field whose value does not fit its kind
      */
-    void replace(EntityRef ref, UserId owner, String version, String embeddingModel, List<EmbeddingChunk> chunks);
+    void replace(EntityRef ref, OwnerId owner, String version, String embeddingModel, List<EmbeddingChunk> chunks);
 
     /** Removes the entity's entries for every model — the entity is gone. */
     void delete(EntityRef ref);
@@ -93,9 +91,8 @@ public interface EmbeddingIndex {
      * Declares a metadata key of one entity type that searches may compare by
      * range or list. Idempotent; declaring a key again with another kind is
      * refused. Values written under the key from now on must fit its kind; the
-     * Postgres index also keeps a database index on it. Modules declare their
-     * fields once at startup — mail its {@code received_at}, todos their
-     * {@code due}. A declaration is not bound to a namespace: in Postgres it
+     * Postgres index also keeps a database index on it. A declaration is not
+     * bound to a namespace: in Postgres it
      * holds for the whole table, as the database index on it does.
      */
     void declareField(MetadataField field);
@@ -104,7 +101,7 @@ public interface EmbeddingIndex {
     List<MetadataField> fields();
 
     /** One search result: the entity, its owner, the chunk (without its vector), its cosine similarity. */
-    record EmbeddingHit(EntityRef ref, UserId owner, EmbeddingChunk chunk, double score) {}
+    record EmbeddingHit(EntityRef ref, OwnerId owner, EmbeddingChunk chunk, double score) {}
 
     /** One chunk as {@link #chunks} lists it: the entity it belongs to and the chunk, without its vector. */
     record IndexedChunk(EntityRef ref, EmbeddingChunk chunk) {}
@@ -113,5 +110,5 @@ public interface EmbeddingIndex {
     record ChunkPage(List<IndexedChunk> chunks, long total) {}
 
     /** One indexed entity under one model: whose it is, which version, how many chunks. */
-    record IndexedEntity(EntityRef ref, UserId owner, String embeddingModel, String version, long chunks) {}
+    record IndexedEntity(EntityRef ref, OwnerId owner, String embeddingModel, String version, long chunks) {}
 }

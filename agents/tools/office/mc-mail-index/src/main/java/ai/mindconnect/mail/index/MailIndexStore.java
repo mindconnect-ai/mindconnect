@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.index;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.Location;
 
 import java.util.List;
 import java.util.Optional;

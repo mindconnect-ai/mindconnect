@@ -1,7 +1,5 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.agent.UserId;
-
 import java.util.List;
 
 /**
@@ -34,7 +32,7 @@ public interface EntryStore {
     void writeFields(List<MetadataField> fields);
 
     /** What one entity has under one model, vectors normalised. */
-    record Entry(EntityRef ref, String embeddingModel, UserId owner, String version, List<EmbeddingChunk> chunks) {
+    record Entry(EntityRef ref, String embeddingModel, OwnerId owner, String version, List<EmbeddingChunk> chunks) {
         public Entry {
             chunks = List.copyOf(chunks);
         }

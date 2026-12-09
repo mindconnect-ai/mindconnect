@@ -15,7 +15,6 @@ public class MiniScriptDemo {
     public static void main(String[] args) throws Exception {
         ScriptEngine engine = new MiniScriptEngineFactory().getScriptEngine();
 
-        // ── 1. list literal & index access ───────────────────────────────
         System.out.println("=== 1. list literal + index ===");
         engine.eval("""
                 fruits = ["apple", "banana", "cherry"]
@@ -26,7 +25,6 @@ public class MiniScriptDemo {
                 println(len(fruits))
                 """);
 
-        // ── 2. map literal & dot-access ───────────────────────────────────
         System.out.println("\n=== 2. map literal + dot-access ===");
         engine.eval("""
                 person = {id: "1", name: "David", age: 40}
@@ -35,7 +33,6 @@ public class MiniScriptDemo {
                 println(len(person))
                 """);
 
-        // ── 3. string-keyed map (keys with hyphens) ────────────────────
         System.out.println("\n=== 3. string keys ===");
         engine.eval("""
                 cfg = {"max-retries": 3, "timeout-ms": 5000}
@@ -43,7 +40,6 @@ public class MiniScriptDemo {
                 println(cfg["timeout-ms"])
                 """);
 
-        // ── 4. nested maps and lists ──────────────────────────────────────
         System.out.println("\n=== 4. nested structures ===");
         engine.eval("""
                 data = {
@@ -55,7 +51,6 @@ public class MiniScriptDemo {
                 println(data.tags[1])
                 """);
 
-        // ── 5. list of maps (table-like data) ────────────────────────────
         System.out.println("\n=== 5. list of maps ===");
         engine.eval("""
                 users = [
@@ -68,7 +63,6 @@ public class MiniScriptDemo {
                 println(users[2].name)
                 """);
 
-        // ── 6. expressions as list elements / map values ──────────────────
         System.out.println("\n=== 6. dynamic list/map construction ===");
         engine.eval("""
                 base = 10
@@ -81,7 +75,6 @@ public class MiniScriptDemo {
                 println(result.label)
                 """);
 
-        // ── 7. calling methods on Java objects passed from outside ─────────
         System.out.println("\n=== 7. Java object method calls ===");
         engine.put("order", new Order("ORD-42", "SHIPPED"));
         engine.eval("""
@@ -97,7 +90,6 @@ public class MiniScriptDemo {
                 }
                 """);
 
-        // ── 8. conditional on map values ─────────────────────────────────
         System.out.println("\n=== 8. conditional on map values ===");
         engine.eval("""
                 config = {retries: 3, debug: false, env: "prod"}
@@ -110,7 +102,6 @@ public class MiniScriptDemo {
                 }
                 """);
 
-        // ── 9. read computed value back in Java ───────────────────────────
         System.out.println("\n=== 9. read back in Java ===");
         engine.eval("summary = {count: 3, label: \"items\"}");
         @SuppressWarnings("unchecked")

@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.tools.browser;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tools.document.HtmlLinkExtractor;
-import ai.mindconnect.agent.tools.document.HtmlToMarkdown;
-import ai.mindconnect.agent.tools.document.RelevantExcerpts;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tools.web.HtmlLinkExtractor;
+import ai.mindconnect.agent.tools.web.HtmlToMarkdown;
+import ai.mindconnect.agent.tools.web.RelevantExcerpts;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -14,27 +17,13 @@ import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Browser-rendered counterpart to {@code web_read}. Loads {@code url} in
- * headless Chromium, waits for the SPA to settle, then returns the
- * rendered DOM as Markdown — inline {@code [text](url)} links in the
- * body give the agent everything it needs to drill into specifics.
- *
- * <p>Use this when the plain {@code web_read} returns an empty body or a
- * consent banner — modern travel / e-commerce sites are 95% JavaScript,
- * and the static HTML their server hands out is just a loading shell.
- *
- * <pre>
- * URL: ...
- * Title: ...
- *
- * &lt;body markdown with inline [anchor](href) links&gt;
- * </pre>
- *
- * <p>The body is capped at ~20k chars so a heavy SPA doesn't blow the
- * agent's context window.
+ * Browser-rendered counterpart to {@code web_read}, for sites whose static HTML
+ * is only a JavaScript loading shell: the page rendered in headless Chromium,
+ * as Markdown.
  */
 public class WebReadBrowserTool implements Tool {
 
@@ -42,34 +31,20 @@ public class WebReadBrowserTool implements Tool {
 
     private static final Logger log = LoggerFactory.getLogger(WebReadBrowserTool.class);
 
-    /** Hard ceiling on rendered body text returned to the LLM. */
     private static final int BODY_CHAR_LIMIT = 20_000;
-    /**
-     * Time we give {@code DOMCONTENTLOADED} — i.e. the initial HTML + first
-     * JS pass. This is the minimum we need; everything after is bonus.
-     */
+    /** For {@code DOMCONTENTLOADED}: the initial HTML and first JS pass, the minimum needed. */
     private static final double NAV_TIMEOUT_MS = 20_000;
-    /**
-     * Extra time we wait for the SPA to hydrate / fetch its data after
-     * DCL. Best-effort — if it doesn't settle we just take what's there.
-     */
+    /** Best-effort wait for the page to fetch its data; what is there then is taken. */
     private static final double SETTLE_TIMEOUT_MS = 8_000;
 
-    @Override public String name() { return NAME; }
-
     @Override
-    public String description() {
-        return "Fetches a URL via a headless browser (JavaScript executed) and returns the rendered "
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, "Fetches a URL via a headless browser (JavaScript executed) and returns the rendered "
              + "page as Markdown with inline `[text](url)` links. Use this when web_read returns an "
              + "empty body, a cookie banner, or only the SPA loading shell. Much slower than web_read "
              + "(1-5 seconds per call) — always try web_read first.\n"
              + "Pass the same `query` you gave web_read: only the passages bearing on it are "
-             + "returned, so a long page cannot flood the context.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+             + "returned, so a long page cannot flood the context.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "url", Map.of(
@@ -94,10 +69,14 @@ public class WebReadBrowserTool implements Tool {
                         )
                 ),
                 "required", new String[]{"url"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";
@@ -106,7 +85,7 @@ public class WebReadBrowserTool implements Tool {
 
         log.info("web_read_browser url={} query={} createLinkList={}", url, query, createLinkList);
         long t0 = System.currentTimeMillis();
-        Browser browser = PlaywrightHolder.browser();
+        Browser browser = PlaywrightSharedBrowser.browser();
         // Fresh context per call: isolated cookies, no leak between requests.
         try (BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                 .setUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -116,36 +95,21 @@ public class WebReadBrowserTool implements Tool {
                 .setViewportSize(1280, 800));
              Page page = newStealthPage(context)) {
 
-            // Block tracking/ads/heavy media at the network layer. tui.ch,
-            // booking.com, kayak — these sites pull in 200+ requests, half
-            // of them to analytics endpoints that never finish loading and
-            // would keep `load` / `networkidle` from ever firing. We don't
-            // need that crap to read the body text.
             blockJunkResources(page);
 
             page.setDefaultTimeout(NAV_TIMEOUT_MS);
-            // Stage 1 — DOMCONTENTLOADED only. The HTML is parsed and the
-            // initial JS has run; for 95% of pages the article body is in
-            // the DOM by this point. We DO NOT wait for `load` because
-            // that needs every image/iframe/tracker pixel — on bloated
-            // sites those keep loading 30+ seconds and we time out.
+            // Not `load`: on bloated sites trackers and images keep loading past any timeout.
             try {
                 page.navigate(url, new Page.NavigateOptions()
                         .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
                         .setTimeout(NAV_TIMEOUT_MS));
             } catch (Exception navEx) {
-                // Even DCL failed — likely the server is slow or the URL is bad.
                 long durMs = System.currentTimeMillis() - t0;
                 log.warn("web_read_browser DCL failed for {} after {} ms: {}",
                         url, durMs, navEx.getMessage());
                 return "Error reading page (browser, navigation timeout): " + navEx.getMessage();
             }
 
-            // Stage 2 — best-effort settle. Wait up to SETTLE_TIMEOUT_MS for
-            // `networkidle` so SPAs that fetch their content after DCL get
-            // a chance to render. If it doesn't settle, we use whatever's
-            // in the DOM right now — typically still enough text to work
-            // with even if some lazy widgets haven't loaded.
             try {
                 page.waitForLoadState(LoadState.NETWORKIDLE,
                         new Page.WaitForLoadStateOptions().setTimeout(SETTLE_TIMEOUT_MS));
@@ -158,10 +122,7 @@ public class WebReadBrowserTool implements Tool {
             String bodyMarkdown = doc == null ? "" : reduce(HtmlToMarkdown.convert(doc), query);
 
             long durMs = System.currentTimeMillis() - t0;
-            // Anti-bot pages are technically a 200 OK with HTML that says
-            // "verify you are human". We sniff for the well-known signatures
-            // and signal a BLOCKED result so the researcher knows to try
-            // another URL instead of treating the captcha banner as content.
+            // Anti-bot pages answer 200; flag them so the caller tries another URL.
             String blockReason = detectBotBlock(title, bodyMarkdown);
             if (blockReason != null) {
                 log.info("web_read_browser {} → BLOCKED ({}) in {} ms", url, blockReason, durMs);
@@ -180,20 +141,9 @@ public class WebReadBrowserTool implements Tool {
     }
 
     /**
-     * Blocks resource types and hostnames that bring in nothing useful for
-     * text extraction but routinely keep the page in "loading" state for
-     * tens of seconds:
-     *
-     * <ul>
-     *   <li><b>image / media / font</b> — visual only; not in the text body.</li>
-     *   <li><b>stylesheet</b> — Jsoup doesn't render CSS anyway, and removing
-     *       these is the single biggest win for fast settle.</li>
-     *   <li>Known tracker / ads / consent CDN hosts — these are the worst
-     *       offenders for never-finishing requests on travel/news sites.</li>
-     * </ul>
-     *
-     * Document / script / xhr / fetch requests are <i>not</i> blocked — those
-     * are what the SPA needs to actually populate the DOM with text.
+     * Blocks what brings no text but keeps a page loading for tens of seconds:
+     * images, media, fonts, stylesheets and tracker hosts. Scripts and fetches
+     * stay, since the page needs them to fill in its text.
      */
     private static void blockJunkResources(Page page) {
         page.route("**/*", route -> {
@@ -212,14 +162,10 @@ public class WebReadBrowserTool implements Tool {
         });
     }
 
-    /**
-     * Substring match against a small list of well-known tracker / ads /
-     * consent / RUM domains. Cheap and surgical — we don't try to be
-     * exhaustive, just kill the chronic offenders.
-     */
+    /** The chronic offenders only, not an exhaustive list. */
     private static boolean isTrackerHost(String url) {
         if (url == null) return false;
-        String u = url.toLowerCase();
+        String u = url.toLowerCase(Locale.ROOT);
         return u.contains("google-analytics.com")
             || u.contains("googletagmanager.com")
             || u.contains("googletagservices.com")
@@ -250,27 +196,17 @@ public class WebReadBrowserTool implements Tool {
             || u.contains("tiktok.com/i18n/pixel") || u.contains("analytics.tiktok");
     }
 
-    /**
-     * Opens a {@link Page} with the {@link StealthScript} pre-injected so
-     * its overrides run before any page script (including bot-detection
-     * fingerprinters) sees the navigator object.
-     */
+    /** The {@link StealthScript} runs before any page script sees the navigator object. */
     private static Page newStealthPage(BrowserContext context) {
         context.addInitScript(StealthScript.SOURCE);
         return context.newPage();
     }
 
-    /**
-     * Returns a short reason string if {@code title}/{@code body} match a
-     * known anti-bot interstitial; {@code null} when the page looks like
-     * real content.
-     */
+    /** A short reason when the page is a known anti-bot interstitial; {@code null} for real content. */
     private static String detectBotBlock(String title, String body) {
-        String t = title == null ? "" : title.toLowerCase();
-        String b = body == null ? "" : body.toLowerCase();
-        // Very short pages that look like a captcha banner: < 800 chars is
-        // the typical anti-bot interstitial. Real content pages are way
-        // longer, so we only fire the keyword check on small payloads.
+        String t = title == null ? "" : title.toLowerCase(Locale.ROOT);
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        // Interstitials are short; only small payloads are checked for signatures.
         if (b.length() > 1500) return null;
         if (t.contains("bot or not")) return "site asked 'Bot or Not?' (Akamai)";
         if (t.contains("just a moment")) return "Cloudflare 'Just a moment...' challenge";
@@ -283,11 +219,7 @@ public class WebReadBrowserTool implements Tool {
         return null;
     }
 
-    /**
-     * Feeds Playwright's post-JS {@code page.content()} (the fully-rendered
-     * HTML) into Jsoup. Returns {@code null} on any parse failure — callers
-     * fall back to empty body / no links.
-     */
+    /** The rendered HTML as a Jsoup document; {@code null} on any failure. */
     private static Document parseRendered(Page page) {
         try {
             String html = page.content();

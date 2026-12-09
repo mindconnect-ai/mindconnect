@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.persistence.pg;
 
+import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.workflow.persistence.file.FileWorkflowDataRepository;
@@ -30,6 +31,7 @@ public class PgWorkflowRepositoryFactory implements WorkflowRepositoryFactory {
     private final Path importFrom;
     private final JsonMapperFactory json;
 
+    @TestOnly
     public PgWorkflowRepositoryFactory(Sql sql, Supplier<String> partition, JsonMapperFactory json) {
         this(sql, partition, null, json);
     }

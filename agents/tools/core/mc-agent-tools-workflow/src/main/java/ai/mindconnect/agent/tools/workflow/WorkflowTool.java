@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.workflow;
 
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.schema.SchemaValidator;
 import ai.mindconnect.workflow.domain.HaltData;
@@ -34,7 +37,7 @@ import java.util.Optional;
  *
  * <p>Outcomes map to LLM-readable text: the workflow result on success, a descriptive error
  * on failure, and for a halt (human-in-the-loop suspension) a message naming the inputs the
- * halt is waiting for — resuming from an agent is not supported yet.
+ * halt is waiting for — resuming from an agent is not supported.
  */
 final class WorkflowTool implements Tool {
 
@@ -59,22 +62,22 @@ final class WorkflowTool implements Tool {
         this.scope = scope;
     }
 
+    /** A workflow's steps may do anything, so its run is treated as one that changes things. */
     @Override
-    public String name() {
-        return WorkflowToolProvider.TOOL_NAME_PREFIX + workflowId;
+    public boolean needsApproval() {
+        return true;
     }
 
     @Override
-    public String description() {
-        return description;
+    public ToolDefinition definition() {
+        return new ToolDefinition(WorkflowToolProvider.TOOL_NAME_PREFIX + workflowId, description, params.toMap());
     }
 
     @Override
-    public Map<String, Object> parametersSchema() {
-        return params.toMap();
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
     }
 
-    @Override
     public String execute(Map<String, Object> arguments) {
         WorkflowData wf = repository.findById(workflowId).orElse(null);
         if (wf == null) {

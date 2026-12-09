@@ -1,6 +1,5 @@
 package ai.mindconnect.webscraper;
 
-import java.util.List;
 
 public interface WebScraperListener {
     void onScrapedPage(ScrapedPage page);

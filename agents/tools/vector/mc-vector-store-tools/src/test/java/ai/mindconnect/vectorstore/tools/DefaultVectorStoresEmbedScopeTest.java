@@ -2,11 +2,12 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.runtime.api.port.in.LlmEmbedding;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
-import ai.mindconnect.namespace.service.ThreadBoundScopeSupplier;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -38,13 +39,14 @@ class DefaultVectorStoresEmbedScopeTest {
             @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
             @Override public Optional<LlmConfig> findByName(String name) {
                 lookedUpIn.set(bound.get().namespace());
-                return Optional.of(LlmConfig.lmStudio(name, "fake-model", "http://unused"));
+                return Optional.of(LlmConfig.of(name, StandardLlmModelProvider.LM_STUDIO, "fake-model")
+                        .withBaseUrl("http://unused"));
             }
             @Override public List<LlmConfig> findAll() { return List.of(); }
             @Override public void save(LlmConfig config) { }
             @Override public void deleteById(LlmConfigId id) { }
         };
-        LlmEmbedding embeddings = (config, texts) -> texts.stream().map(t -> new float[]{1f}).toList();
+        LlmEmbeddingGateway embeddings = (config, texts) -> texts.stream().map(t -> new float[]{1f}).toList();
         VectorStoreTemplate template = new VectorStoreTemplate("default", "embeddings", "file-ingestion", Map.of());
         DefaultVectorStores stores = new DefaultVectorStores(template, dir, embeddings, configs, bound, new JsonMapperFactory(List.of(new IdJsonModule())));
 

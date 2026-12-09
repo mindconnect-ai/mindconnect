@@ -1,0 +1,133 @@
+package ai.mindconnect.agent.management.domain;
+
+import ai.mindconnect.agent.AgentId;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+
+/**
+ * A session as a list of sessions shows it and an operator handles it. The
+ * runtime's own {@code Session} is what a turn needs — whose it is, the
+ * agent, metadata it does not read; this is the same session with what a
+ * person looks at spelled out.
+ *
+ * <p>Title and type are kept in the session's metadata under the keys named
+ * here, the directories under {@code Session}'s, so whoever opens a session
+ * through the runtime can set them from the start.
+ *
+ * @param parentId  the session this one stands under; empty at the top
+ * @param agent     the agent the session runs on, and how it stands against
+ *                  the stored agent it was taken from; empty for a session
+ *                  whose turns each bring their own
+ * @param title     empty until one was found or given
+ * @param type      what kind of session it is, for a client that keeps
+ *                  several kinds apart; {@link #CHAT} unless it says otherwise
+ * @param metadata  everything the session's metadata holds, the entries
+ *                  spelled out above included: where a user interface keeps
+ *                  what it alone knows about a session, under keys of its own
+ */
+public record ManagedSession(
+        SessionId id,
+        UserId userId,
+        Optional<SessionId> parentId,
+        Optional<SessionAgent> agent,
+        Optional<String> title,
+        String type,
+        SessionStatus status,
+        SessionDirectories directories,
+        Instant createdAt,
+        Map<String, Object> metadata
+) {
+
+    public ManagedSession {
+        metadata = Map.copyOf(metadata);
+    }
+
+    /** Metadata key of a session's title. */
+    public static final String TITLE = "title";
+    /** Metadata key of a session's type. */
+    public static final String TYPE = "type";
+
+    /**
+     * Metadata key of the stored agent a session was opened with: its
+     * {@link AgentId}. Absent for a session whose agent is kept nowhere
+     * else — one made for this session alone.
+     */
+    public static final String AGENT_ID = "agentId";
+
+    /**
+     * Metadata key of the mark of the agent a session began with: a digest of the stored agent's
+     * definition then, or of the session's own definition for one taken from no stored agent. What tells
+     * whether the agent changed since, and whether the session changed its copy.
+     */
+    public static final String AGENT_DIGEST = "agentDigest";
+
+    /**
+     * Metadata key of a session stored before sessions kept their agent: {@link #REF} for one that
+     * followed the stored agent under {@link #AGENT_ID}. Read once, when such a session takes the
+     * agent's definition as it is then; never written.
+     */
+    public static final String AGENT = "agent";
+    public static final String REF = "ref";
+
+    /** The type of a session that names none: a conversation with a person. */
+    public static final String CHAT = "chat";
+
+    /**
+     * Metadata key of the files attached to a session: a list of entries
+     * with the fields of a {@link SessionAttachment}. What tells a model
+     * about them reads the same entry.
+     */
+    public static final String ATTACHMENTS = "attachments";
+
+    /** The files attached to the session, in the order they were attached. */
+    public List<SessionAttachment> attachments() {
+        if (!(metadata.get(ATTACHMENTS) instanceof List<?> stored)) {
+            return List.of();
+        }
+        return stored.stream()
+                .filter(Map.class::isInstance)
+                .map(entry -> (Map<?, ?>) entry)
+                .map(entry -> new SessionAttachment(
+                        entry.get("id") instanceof String id ? Optional.of(id) : Optional.empty(),
+                        String.valueOf(entry.get("name")),
+                        entry.get("mediaType") instanceof String mediaType ? Optional.of(mediaType) : Optional.empty(),
+                        entry.get("sizeBytes") instanceof Number size ? size.longValue() : 0,
+                        entry.get("path") instanceof String path ? Optional.of(path) : Optional.empty()))
+                .toList();
+    }
+
+    /**
+     * Whether {@code user} started this session. The one rule every session-addressed endpoint
+     * asks before it hands anything out, since a session id is not a secret; a session without
+     * an owner belongs to nobody.
+     */
+    public boolean isOwnedBy(UserId user) {
+        return user != null && userId != null && user.value().equals(userId.value());
+    }
+
+    public Optional<AgentId> agentId() {
+        return metadata.get(AGENT_ID) instanceof String id ? Optional.of(AgentId.of(id)) : Optional.empty();
+    }
+
+    /** The name its caller knows this sub-agent session by, as {@code Session.subAgentSessionName()} reads it; empty for any other session. */
+    public Optional<String> subAgentSessionName() {
+        return metadata.get(Session.SUB_AGENT_SESSION_NAME) instanceof String name && !name.isBlank()
+                ? Optional.of(name) : Optional.empty();
+    }
+
+    /**
+     * Metadata key of the status a session at the top of its tree was last told to be in: the name
+     * of a {@link SessionStatus}, absent for {@link SessionStatus#IDLE}. Kept so a list of sessions
+     * reads it without asking every session's turns; reading one session finds it anew.
+     */
+    public static final String STATUS = "status";
+}

@@ -1,6 +1,9 @@
 package ai.mindconnect.office.tools;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,9 +35,13 @@ public final class OfficeTool implements Tool {
 
     private static final Logger log = LoggerFactory.getLogger(OfficeTool.class);
 
+    /** What a tool's description adds when every item it lists carries a link that opens it. */
+    public static final String LINKED = " Each item has a link; when you mention an item, link it as Markdown "
+            + "[title](link) using exactly that link.";
+
     /**
      * Dates and times as the tools write them, to the minute — in the zone of
-     * the user the call runs for ({@link ai.mindconnect.agent.tool.TimeZones}),
+     * the user the call runs for ({@link ai.mindconnect.agent.tool.port.out.UserTimeZone}),
      * the same one {@link #instant} reads a time without an offset in, so the
      * model reads back what it wrote.
      */
@@ -53,31 +60,55 @@ public final class OfficeTool implements Tool {
         this.work = Objects.requireNonNull(work, "work");
     }
 
-    @Override
-    public String name() {
-        return name;
+    /**
+     * {@code tool} as a catalog shows it, made for no user: its definition and whether it asks first,
+     * while a call is refused, since it reaches a user's own accounts.
+     */
+    public static Tool toLookAt(Tool tool) {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return tool.definition();
+            }
+
+            @Override
+            public boolean needsApproval() {
+                return tool.needsApproval();
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.failed("Error: " + tool.definition().name()
+                        + " runs for a signed-in user, and this call has none.");
+            }
+        };
     }
 
     @Override
-    public String description() {
-        return description;
+    public ToolDefinition definition() {
+        return new ToolDefinition(name, description, schema);
     }
 
+    /** A refusal or a fault is a failed output, with the same text the model reads either way. */
     @Override
-    public Map<String, Object> parametersSchema() {
-        return schema;
+    public ToolOutput execute(ToolCall call) {
+        return run(call.arguments());
     }
 
-    @Override
+    /** The text the model reads, whether the call worked or not. */
     public String execute(Map<String, Object> arguments) {
+        return run(arguments).text();
+    }
+
+    private ToolOutput.Completed run(Map<String, Object> arguments) {
         try {
-            return work.apply(arguments == null ? Map.of() : arguments);
+            return new ToolOutput.Completed(work.apply(arguments == null ? Map.of() : arguments), false);
         } catch (Refused e) {
-            return "Error: " + e.getMessage();
+            return new ToolOutput.Completed("Error: " + e.getMessage(), true);
         } catch (RuntimeException e) {
             log.warn("{} failed", name, e);
             String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            return "Error: " + name + " failed: " + why;
+            return new ToolOutput.Completed("Error: " + name + " failed: " + why, true);
         }
     }
 
@@ -87,8 +118,6 @@ public final class OfficeTool implements Tool {
             super(message);
         }
     }
-
-    // ── schema ──────────────────────────────────────────────────────────────
 
     public static Map<String, Object> object(Map<String, Object> properties, String... required) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -125,8 +154,6 @@ public final class OfficeTool implements Tool {
     public static Map<String, Object> strings(String description) {
         return Map.of("type", "array", "items", Map.of("type", "string"), "description", description);
     }
-
-    // ── arguments ───────────────────────────────────────────────────────────
 
     public static String str(Map<String, Object> args, String name) {
         Object value = args.get(name);
@@ -204,6 +231,14 @@ public final class OfficeTool implements Tool {
 
     public static String when(Instant instant, ZoneId zone) {
         return instant == null ? "" : WHEN.format(instant.atZone(zone));
+    }
+
+    /** A size as a person reads it: 512 B, 40 KB, 3.2 MB; "size unknown" for a negative one. */
+    public static String bytes(long size) {
+        if (size < 0) return "size unknown";
+        if (size < 1024) return size + " B";
+        if (size < 1024 * 1024) return (size / 1024) + " KB";
+        return String.format(Locale.ENGLISH, "%.1f MB", size / (1024.0 * 1024.0));
     }
 
     /** Text cut at {@code max} characters, saying so. */

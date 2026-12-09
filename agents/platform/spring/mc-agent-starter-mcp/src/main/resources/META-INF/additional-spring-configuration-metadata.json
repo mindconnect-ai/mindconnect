@@ -1,0 +1,39 @@
+{
+  "properties": [
+    {
+      "name": "mindconnect.mcp.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the MCP gateway is set up.",
+      "defaultValue": true,
+      "sourceType": "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.mcp.catalog.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the catalog of MCP servers to install is offered.",
+      "defaultValue": false,
+      "sourceType": "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.mcp.catalog.url",
+      "type": "java.lang.String",
+      "description": "Where the MCP server catalog is read from; blank for the default.",
+      "defaultValue": "",
+      "sourceType": "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.mcp.catalog.ttl",
+      "type": "java.time.Duration",
+      "description": "How long a read catalog is kept before it is read again.",
+      "defaultValue": "6h",
+      "sourceType": "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.mcp.catalog.timeout",
+      "type": "java.time.Duration",
+      "description": "How long reading the catalog may take.",
+      "defaultValue": "10s",
+      "sourceType": "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"
+    }
+  ]
+}

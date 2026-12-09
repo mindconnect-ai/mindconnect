@@ -5,11 +5,11 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import java.util.Map;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.MultiToolProvider;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,19 +19,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Exposes every persisted workflow as an agent tool named {@code workflow_<id>}. The tool's
- * parameter schema is the workflow's declared input schema ({@code WorkflowData.getParams()},
- * an {@code ai.mindconnect.schema.Schema}), so the LLM knows exactly which inputs the workflow
- * expects. Executing the tool runs the workflow synchronously on the embedded engine.
- *
- * <p>The workflows are the host's {@link WorkflowDataRepository} — the same store the workflow
- * admin writes to, whatever it is backed by. The provider never opens a store of its own: a
- * host that offers no repository offers no workflow tools, and says so by failing to bind.
- *
- * <p>Fully dynamic: {@link #toolNames()} re-lists the store on every call (the registry
- * consults it live), so a workflow created in the admin UI is a tool on the very next
- * lookup — no restart. The definition is likewise re-read per execution, so edits apply
- * immediately.
+ * Exposes every workflow of the host's {@link WorkflowDataRepository} as an agent tool named
+ * {@code workflow_<id>}. It never opens a store of its own: a host that offers no repository
+ * offers no workflow tools. {@link #toolNames()} re-lists the store on every call, so a new
+ * workflow is a tool on the very next lookup.
  */
 public final class WorkflowToolProvider implements MultiToolProvider {
 
@@ -89,14 +80,14 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         if (repository == null || !toolName.startsWith(TOOL_NAME_PREFIX)) {
             return Optional.empty();
         }
         String workflowId = toolName.substring(TOOL_NAME_PREFIX.length());
         // The run acts for this scope: its tool steps resolve their tools with it.
-        // The tool catalog probes with null userId/sessionId, which a run tolerates.
+        // The tool catalog probes with no caller, which a run tolerates.
         return repository.findById(workflowId)
-                .map(wf -> new WorkflowTool(repository, workflowId, wf, scope, environment, json));
+                .map(wf -> new WorkflowTool(repository, workflowId, wf, caller.orElse(null), environment, json));
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.TraceId;
@@ -33,7 +34,7 @@ final class CountingTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByTurn(String turn) {
+    public List<LlmCallTrace> findByTurn(TurnId turn) {
         return delegate.findByTurn(turn);
     }
 
@@ -48,7 +49,7 @@ final class CountingTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findDescendants(String root) {
+    public List<LlmCallTrace> findDescendants(TurnId root) {
         return delegate.findDescendants(root);
     }
 

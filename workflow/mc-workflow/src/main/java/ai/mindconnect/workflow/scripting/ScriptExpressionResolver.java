@@ -19,12 +19,9 @@ import java.util.Set;
  *   python:     len(items) > 0
  * </pre>
  *
- * <p>The shared {@link ScriptExecutor} is used for engine lookup — the same
- * registry that {@link CodeStep} uses, so language modules only need to register
- * their engine once.
- *
- * <p>Variables are exposed via a live {@link VariableScopeBinding} so script
- * side-effects (variable assignments) are written back into the workflow scope.
+ * <p>It shares the {@link ScriptExecutor} with {@link CodeStep}, so a language
+ * module registers its engine once. A live {@link VariableScopeBinding} writes
+ * script assignments back into the workflow scope.
  */
 public class ScriptExpressionResolver implements ExpressionResolver {
 
@@ -33,10 +30,6 @@ public class ScriptExpressionResolver implements ExpressionResolver {
     public ScriptExpressionResolver(ScriptExecutor scriptExecutor) {
         this.scriptExecutor = scriptExecutor;
     }
-
-    // -----------------------------------------------------------------------
-    // ExpressionResolver
-    // -----------------------------------------------------------------------
 
     @Override
     public boolean containsExpression(Object value) {
@@ -66,10 +59,6 @@ public class ScriptExpressionResolver implements ExpressionResolver {
                     "Script expression evaluation failed [" + lang + "]: " + ex.getMessage(), ex);
         }
     }
-
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
 
     public String extractLang(String expression) {
         int colon = expression.indexOf(':');

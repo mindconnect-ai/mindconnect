@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-seeds</artifactId>
+    <name>mc-agent-seeds</name>
+    <packaging>jar</packaging>
+    <description>
+        The seeds the CLI and the admin app both ship, resources only: agents,
+        LLM configs and skills under initial-data/, and the MCP servers under
+        initial-data/mcp-servers. A program that seeds from classpath
+        initial-data/ gets them with this jar; what only one program ships
+        stays in that program.
+    </description>
+</project>

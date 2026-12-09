@@ -1,0 +1,850 @@
+/* Admin-UI-specific styles; everything generic to semantic-ui is in /sui/sui.css. */
+
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+/* Layout, burger and collapse come from the framework's .sui-shell* rules; this
+   only lets the shell span the viewport and centres page content. */
+#main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+/* The shell fills #main; its height cap is the framework's, which makes the
+   content pane scroll instead of the window. Capping it here would shadow that. */
+#main > .sui-shell {
+    flex: 1 1 auto;
+}
+
+/* Content sits in one centred column next to the sidebar.
+
+   The column is made with a start margin instead of `margin-inline: auto`:
+   the content pane is a flex column, and an auto cross-axis margin eats the
+   stretch (every card collapsed to the width of its own content). A
+   percentage margin resolves against the pane's width, so every direct child
+   starts at the same left edge — a 900px form lines up with a 1280px list
+   instead of being centred on its own.
+
+   The chat and the API explorer fill the pane edge to edge and stay out. */
+#admin-layout-content:not(:has(> #chat-app-shell, > .app-fill-frame)) {
+    padding: 24px 32px 32px;
+}
+#admin-layout-content > :not(#chat-app-shell, .app-fill-frame) {
+    max-width: 1280px;
+    margin-inline-start: max(0px, (100% - 1280px) / 2);
+}
+#admin-layout-content .sui-form:not(.chat-form),
+#admin-layout-content .sui-detail {
+    max-width: 900px;
+}
+@media (max-width: 768px) {
+    #admin-layout-content:not(:has(> #chat-app-shell, > .app-fill-frame)) {
+        padding: 16px;
+    }
+
+    /* A list row is a row — text on the left, buttons on the right, and the
+       buttons never shrink (.sui-list-item-actions is flex: 0 0 auto). On a
+       phone that is the wrong shape: the name is squeezed into two or three
+       characters per line beside a wall of buttons, or the row scrolls
+       sideways. Everything it holds gets the full width instead, stacked in
+       the order it is read: what it is, what it says, what you can do with it.
+
+       Every list of the admin UI at once, rather than the agents alone: they
+       are all the same shape, and the next screen someone adds should not have
+       to remember this. The chat is not one of them — a conversation is a list
+       whose rows are messages, and chat-ui.css lays those out itself. */
+    #admin-layout-content .sui-list:not(.chat-container) .sui-list-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--sui-space-sm, 8px);
+    }
+
+    /* Buttons keep their size and wrap to a second line rather than being
+       pushed off the edge. */
+    #admin-layout-content .sui-list:not(.chat-container) .sui-list-item > .sui-list-item-actions {
+        flex-wrap: wrap;
+    }
+}
+
+/* Containers are outlined, not filled: only the header carries the surface
+   colour, the rows sit on the page ground. A filled body turned every page
+   into one large slab; an outline with a filled title bar is lighter and is
+   what GitHub does. This deliberately outranks the themes (an id against
+   their class chains) — the flat container is the app's layout, the themes
+   still decide the colours it is drawn in.
+
+   Only the outermost container is framed: a list nested in a list (the
+   agent groups) or sitting in a tab panel stays frameless, and the chat
+   draws its lists itself. */
+#admin-layout-content :is(.sui-list:not(.chat-container), .sui-table, .sui-tree, .sui-detail):not(.sui-panels *, #chat-app-shell *, :is(.sui-list, .sui-table, .sui-tree, .sui-detail) *) {
+    background: transparent;
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-sm);
+    box-shadow: none;
+}
+#admin-layout-content :is(.sui-list:not(.chat-container), .sui-table):not(.sui-panels *, #chat-app-shell *, :is(.sui-list, .sui-table, .sui-tree, .sui-detail) *) > :is(.sui-list-header, .sui-table-header) {
+    background: var(--sui-color-surface);
+    border-bottom: 1px solid var(--sui-color-border);
+    /* The container has no overflow clip — a row's action menu has to be
+       able to open past its edge — so the fill rounds its own top corners. */
+    border-radius: calc(var(--sui-radius-sm) - 1px) calc(var(--sui-radius-sm) - 1px) 0 0;
+}
+/* The nested ones say so outright, or a theme's hairline frames them anyway. */
+#admin-layout-content :is(.sui-list, .sui-table, .sui-tree, .sui-detail) :is(.sui-list:not(.chat-container), .sui-table, .sui-tree, .sui-detail) {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* Tables are the exception: a grid of columns without an edge frays out
+   into the panel around it, so a table keeps its outline wherever it sits —
+   in a list row (the tool catalog) or in a tab panel (vector stores). The
+   framework's own `overflow: hidden` clips the header row to the corner. */
+#admin-layout-content .sui-table:not(#chat-app-shell *) {
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-sm);
+}
+
+/* Tabbed sections, same idea: the framework draws the panel as a filled card
+   the active tab opens into. The panel keeps its outline and loses the fill,
+   and the active tab takes the page ground so it still opens seamlessly. */
+#admin-layout-content .sui-tabs + .sui-panels > .sui-panel:not(#chat-app-shell *) {
+    background: transparent;
+}
+#admin-layout-content .sui-tab.active:not(#chat-app-shell *) {
+    background: var(--sui-color-bg);
+    border-bottom-color: var(--sui-color-bg);
+}
+
+/* A hairline between sidebar and content, while the menu sits beside it.
+   As a drawer (overlay, or responsive below 768px) it has a ground of its
+   own and needs no edge. */
+@media (min-width: 769px) {
+    #admin-layout > .sui-shell-body > .sui-menu:not(.sui-menu--overlay) {
+        border-right: 1px solid var(--sui-color-border-soft);
+    }
+}
+
+
+.chat-form { position: relative; padding: 12px; }
+.chat-form .sui-field { margin-bottom: 0; }
+.chat-form .sui-field label { display: none; }
+.chat-form .sui-field textarea {
+    min-height: 56px;
+    max-height: 200px;
+    padding-right: 52px;
+}
+.chat-form .sui-form-footer {
+    position: absolute;
+    right: 18px;
+    bottom: 18px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    gap: 6px;
+    z-index: 1;
+}
+.chat-form .sui-form-footer .sui-btn {
+    width: 32px; height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: var(--sui-text-sm, 13px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.15);
+}
+
+/* Streaming state: the same form with its textarea still open — the next
+   message can be typed while the reply is written. Only the footer differs
+   (Stop and a disabled Send); the chat module's chat-ui.css lays it out. The
+   typing bubble in the conversation is styled there too. */
+
+/*
+ * The two-column layout is applied to the inner <div class="sui-panels"> the
+ * section template emits — that's the element that actually holds the two
+ * <div class="sui-panel"> children. Putting the grid on .memory-page would
+ * lay out the (optional) <h2> + panels-wrapper as a grid, which silently
+ * collapsed the layout to a single column after the stack-mode refactor
+ * inserted the panels-wrapper as a direct child.
+ */
+.memory-page > .sui-panels {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) 2fr;
+    gap: 16px;
+    align-items: start;
+}
+.memory-page > .sui-panels > .sui-panel {
+    min-width: 0; /* prevent grid blow-up from long preformatted lines */
+}
+.memory-page .sui-list-item-description {
+    color: var(--sui-color-text-muted);
+    font-size: var(--sui-text-xs, 12px);
+    font-family: var(--sui-font-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.memory-master {
+    display: flex;
+    flex-direction: column;
+    max-height: 75vh;
+}
+.memory-master > .sui-list-header { flex: 0 0 auto; }
+.memory-master > ul {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.memory-master .sui-list-item {
+    border-bottom: 1px solid var(--sui-color-border);
+    padding: 0;
+}
+.memory-master .sui-list-item:hover { background: var(--sui-color-border-soft); }
+.memory-master .sui-list-item-main { padding: 8px 10px; }
+.memory-master .sui-list-item-label {
+    display: block;
+    color: var(--sui-color-primary);
+    text-decoration: underline;
+    text-decoration-color: var(--sui-color-border-strong);
+    text-underline-offset: 2px;
+    font-weight: 500;
+    font-size: var(--sui-text-sm, 13px);
+    cursor: pointer;
+}
+.memory-master .sui-list-item-label:hover {
+    color: var(--sui-color-primary-hover);
+    text-decoration-color: currentColor;
+}
+.memory-master .sui-list-item-desc {
+    display: block;
+    margin-top: 2px;
+    cursor: pointer;
+    white-space: pre-line;
+    font-family: inherit;
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-body);
+}
+.memory-page pre {
+    background: var(--sui-color-code-bg);
+    color: var(--sui-color-code-fg);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: var(--sui-text-xs, 12px);
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.memory-page pre code { background: transparent; color: inherit; }
+.memory-page > .sui-panel:nth-child(2) {
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+/* Traces table: eleven columns have to fit the wide dialog, so cells are
+   tighter than the default table's; ids and numbers stay on one line, the
+   turn id in a monospace face so the calls of one turn line up at a glance. */
+.sui-table.trace-table th, .sui-table.trace-table td { padding: 5px 8px; font-size: 13px; white-space: nowrap; }
+.sui-table.trace-table .sui-sort-btn { padding: 4px 6px; font-size: 13px; }
+.sui-table.trace-table td[data-label="Turn"] { font-family: var(--sui-font-mono, monospace); font-size: 12px; }
+
+/* The shell is capped (see #main > .sui-shell); the frame only claims what is left. */
+.sui-shell-content:has(.app-fill-frame) { display: flex; flex-direction: column; }
+.sui-shell-content > .app-fill-frame { max-width: none; }
+
+/* Classic chat layout: the page fills the content pane, the conversation
+   takes all space between the page header and the composer, and scrolls
+   inside itself. The chain of section/panel wrappers between the pane and
+   the .chat-container must each become growing flex columns — :has() walks
+   exactly that chain and nothing else (the Info tab and every other page
+   keep the default flow). The shell's cap keeps the composer above the fold. */
+.sui-shell-content:has(.chat-container) {
+    display: flex;
+    flex-direction: column;
+}
+.sui-shell-content:has(.chat-container) > .sui-section,
+.sui-shell-content .sui-section:has(.chat-container) > .sui-panels,
+.sui-panels > .sui-panel:has(.chat-container),
+.sui-panel > .sui-section:has(.chat-container),
+.sui-panel > .sui-section:has(.chat-container) > .sui-panels {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.sui-shell-content:has(.chat-container) > .sui-section { width: 100%; }
+.sui-panel > .sui-section:has(.chat-container) > .sui-panels { gap: 10px; }
+/* Only the messages panel grows; chips row + composer hug their content.
+   Inside it, the UiScrollPane (stick-to-latest) is the scrolling viewport —
+   the list flows naturally within, its header stays sticky (framework). */
+.sui-panels > .sui-panel:has(.chat-container) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-container > ul { scroll-behavior: smooth; }
+
+/* Token usage in the chat header: compact bar + muted readout. */
+.chat-token-usage { align-items: center; white-space: nowrap; }
+.chat-token-usage .sui-progress--bar { width: 140px; }
+.chat-token-text { font-size: var(--sui-text-xs, 12px); color: var(--sui-color-text-muted); font-variant-numeric: tabular-nums; }
+
+.user-message, .bot-message {
+    padding: 10px 14px;
+    border-radius: 16px;
+    margin: 4px 0;
+}
+.user-message {
+    /* The tint is the chat module's variable, so a theme retunes it in one
+       place; the fallback is for a host without the chat module. */
+    background: var(--chat-user-bubble, #dcfce7);
+    color: var(--sui-color-text, #14532d);
+    margin-left: auto;
+    max-width: 80%;
+    border-bottom-right-radius: 4px;
+}
+.user-message p { margin: 0; }
+.bot-message {
+    background: var(--sui-color-border-soft);
+    color: var(--sui-color-text);
+    width: 100%;
+    border-bottom-left-radius: 4px;
+}
+
+.chat-container .sui-list-item {
+    border-bottom: none;
+    padding: 4px 20px;
+    align-items: flex-end;
+    flex-direction: column;
+}
+.chat-container .sui-list-item-main { width: 100%; }
+.chat-container .sui-list-item-label {
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 500;
+    color: var(--sui-color-text-subtle);
+    margin-bottom: 2px;
+    display: block;
+}
+.chat-container .sui-list-item:has(.user-message) .sui-list-item-main {
+    align-items: flex-end;
+}
+/* Compact, low-contrast delete button per chat message — only visible on
+   row hover so it doesn't clutter the conversation. */
+.chat-container .sui-list-item-actions { opacity: 0; transition: opacity .12s; }
+.chat-container .sui-list-item:hover .sui-list-item-actions { opacity: 1; }
+.chat-container .sui-list-item-actions .sui-btn {
+    padding: 2px 6px;
+    font-size: var(--sui-text-xs, 12px);
+    background: transparent;
+    color: var(--sui-color-text-subtle);
+}
+.chat-container .sui-list-item-actions .sui-btn:hover:not(:disabled) {
+    background: var(--sui-color-danger-bg);
+    color: var(--sui-color-danger);
+}
+
+.activity-log { font-size: var(--sui-text-xs, 12px); color: var(--sui-color-text-muted); line-height: 1.5; }
+.activity-log p, .activity-log li { margin: 0 0 .15em; }
+.activity-log ul { margin: 0; padding-left: 1.2em; list-style: none; }
+.activity-log li::before { content: ""; }
+
+.task-card-body {
+    font-size: var(--sui-text-sm, 13px);
+    color: var(--sui-color-text);
+    background: var(--sui-color-border-soft);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 6px;
+    line-height: 1.5;
+}
+.task-card-body pre {
+    background: var(--sui-color-surface);
+    color: var(--sui-color-text);
+    border: 1px solid var(--sui-color-border-strong);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin: 4px 0 10px;
+    overflow-x: auto;
+    font-size: var(--sui-text-xs, 12px);
+    font-family: var(--sui-font-mono);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.task-card-body code {
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text);
+    font-family: var(--sui-font-mono);
+}
+/* The model's reasoning: a task-card body, muted, so it reads as an
+   aside to the answer and not as part of it. */
+.thinking-card-body { color: var(--sui-color-text-muted); word-break: break-word; }
+.thinking-card-body p { margin: 0 0 .5em; }
+.thinking-card-body p:last-child { margin-bottom: 0; }
+.task-card-body strong {
+    color: var(--sui-color-text-strong);
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: inline-block;
+    margin-top: 4px;
+}
+
+/* A sub-agent card nests a real <ul> of its own task cards, so indentation
+   comes from a left rule on the nested list, not per-level margins. */
+.sub-agent-children {
+    margin: 6px 0 0;
+    border-left: 2px solid var(--sui-color-border-strong);
+    padding-left: 12px;
+}
+.sub-agent-children > .sui-list-header { display: none; }
+.sub-agent-children > ul { list-style: none; padding: 0; margin: 0; }
+
+.sub-agent-status {
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-muted);
+    margin: 4px 0;
+}
+.sub-agent-status--error { color: var(--sui-color-danger); }
+
+.sub-agent-answer {
+    margin-top: 8px;
+    background: var(--sui-color-primary-soft);
+}
+
+/* "Open sub-agent session ↗" link at the top of a sub-agent card body. */
+.sub-agent-children + .sui-link,
+.sui-stack > .sui-link {
+    display: inline-block;
+    margin: 2px 0 6px;
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 600;
+}
+
+.agent-name {
+    font-weight: 600;
+}
+/* The row header (name + badge) spans the full row width so the badge can be
+   pushed to the far right edge for a tidy, aligned column of badges.
+   The chain of containers between the <li> and the badge must each stretch:
+   - the main column (.sui-list-item-main) doesn't flex:1 by default, so the
+     label zone only spans the text width — give it flex:1 for badge rows;
+   - the label wrapper (<a>/<span>) is inline → make it block, full width;
+   - the header stack itself spans 100%, then the badge is pushed right. */
+.sui-list-item:has(.agent-head) .sui-list-item-main { flex: 1; min-width: 0; }
+.sui-list-item-label:has(.agent-head) { display: block; width: 100%; }
+.agent-head { width: 100%; align-items: baseline; }
+/* Push the badge to the right edge of the row, with a clear gap before the
+   action buttons so it reads as metadata, not a third button.
+
+   The fixed width is what makes it a column rather than a floating pill: the
+   badge's own width follows its text ("agent-default" is wider than
+   "openai-default" is not), so without it the left edge landed on a
+   different pixel in almost every row and the eye had no line to follow. */
+.agent-head .agent-llm-badge {
+    margin-left: auto;
+    margin-right: 16px;
+    min-width: 8rem;
+    text-align: center;
+}
+
+/* On a phone the row is a column (see the media query near the top), so the
+   header stacks too and the badge gives up the column it was aligned in:
+   there is nothing to align to when every row is a block of its own. These
+   rules sit here rather than up there because they have to outrank the two
+   above, which a later rule of the same weight does. */
+@media (max-width: 768px) {
+    .agent-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .agent-head .agent-llm-badge {
+        margin-left: 0;
+        margin-right: 0;
+        min-width: 0;
+        text-align: left;
+    }
+}
+
+/* LLM-config tag at the right of the name row. Soft green pill — sits apart
+   from the blue name links and the blue "New Agent" button, and reads as a
+   metadata label rather than a third action button. */
+.agent-llm-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--sui-color-success-bg, #dcfce7);
+    color: var(--sui-color-success, #15803d);
+    border: 1px solid var(--sui-color-success-border, #86efac);
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+/*
+ * Rendered underneath the form when a test has just returned. The meta
+ * line ("✓ OK · 920 ms · 14 in / 38 out tokens") is small and muted;
+ * the body wraps long answers (or error messages) in a soft-padded box
+ * so it stays readable inside the modal.
+ */
+.llm-test-result {
+    margin-top: 16px;
+    border-radius: 6px;
+    padding: 12px 14px;
+    border: 1px solid;
+}
+.llm-test-result--ok  { background: var(--sui-color-success-bg, #f0fdf4); border-color: var(--sui-color-success-border, #bbf7d0); }
+.llm-test-result--err { background: var(--sui-color-danger-bg, #fef2f2); border-color: var(--sui-color-danger-bg-hover, var(--sui-color-danger-bg-hover)); }
+.llm-test-meta {
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-body);
+    margin-bottom: 6px;
+    font-family: var(--sui-font-mono);
+}
+.llm-test-body {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: var(--sui-font-mono);
+    font-size: var(--sui-text-sm, 13px);
+    line-height: 1.5;
+    color: var(--sui-color-text);
+}
+.llm-test-result--err .llm-test-body { color: var(--sui-color-danger); }
+
+/* Collapsible summaries: here they are nearly always what you read (a group
+   heading, a migration row), so body size in the theme's ink, not a quiet toggle. */
+.sui-activity-summary {
+    font-size: var(--sui-text-md, 14px);
+    font-weight: 500;
+    color: var(--sui-color-text);
+    padding: 6px 0;
+}
+
+/* Grouped catalogs: the nested per-group list needs no header block of its own. */
+.tool-catalog .sui-activity-body .sui-list-header,
+#agent-list .sui-activity-body .sui-list-header,
+.registry-catalog .sui-activity-body .sui-list-header { display: none; }
+
+/* A catalog row's title: the kind's icon, the name, and — once it is here —
+   the badge that says so. The row's own Import button installs from the list,
+   so the state has to be readable without opening anything. Same green pill as
+   the agent list's LLM badge, pushed to the right of the name. */
+.registry-entry-head { align-items: center; }
+.registry-entry-badge {
+    display: inline-block;
+    margin-left: auto;
+    margin-right: 16px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+    background: var(--sui-color-success-bg, #dcfce7);
+    color: var(--sui-color-success, #15803d);
+    border: 1px solid var(--sui-color-success-border, #86efac);
+}
+/* A kind this installation has no installer for: no button either, so the
+   badge is the whole answer and stays quiet. */
+.registry-entry-badge--unavailable {
+    background: transparent;
+    color: var(--sui-color-text-subtle);
+    border-color: var(--sui-color-border, #d4d4d8);
+}
+@media (max-width: 768px) {
+    .registry-entry-badge { margin-left: 0; margin-right: 0; }
+}
+
+/* A package's Contents tab: what importing each entry would do here. An entry
+   that is already here is the one to look at twice — Import and overwrite
+   replaces it — so it takes the warning ink; a new one stays quiet. */
+.registry-member-state { font-size: var(--sui-text-sm, 13px); font-weight: 500; }
+.registry-member-state--present { color: var(--sui-color-warning, #d97706); }
+.registry-member-state--new { color: var(--sui-color-success, #16a34a); }
+.registry-member-state--unavailable { color: var(--sui-color-text-subtle); }
+.registry-member-desc { font-size: var(--sui-text-sm, 13px); color: var(--sui-color-text-subtle); }
+.registry-member-used-by { font-size: var(--sui-text-sm, 13px); color: var(--sui-color-text); }
+.registry-package-legend {
+    display: block;
+    margin: 4px 0 12px;
+    font-size: var(--sui-text-sm, 13px);
+    color: var(--sui-color-text-subtle);
+}
+/* The Import box sits in the row's top right corner, on the line of the name.
+   It lives in the row body rather than in the label (the label is the link to
+   the entry), so the row becomes a two-column grid: the body's own layout is
+   dissolved and its parts placed — the box beside the name, the state and the
+   description under both. A long name wraps in its column instead of running
+   under the box. */
+/* Full row width at every level — the rubric and the row in it — and no empty
+   actions column, so every box lines up on the same right edge. */
+.registry-catalog .sui-list-item-main { flex: 1 1 auto; min-width: 0; }
+.registry-catalog .sui-list-item-actions:empty { display: none; }
+.sui-list-item-main:has(> .registry-member-body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: start;
+}
+.sui-list-item-main:has(> .registry-member-body) > .sui-list-item-label { grid-column: 1; grid-row: 1; }
+.registry-member-body { display: contents; }
+.registry-member-body > * { grid-column: 1 / -1; }
+.registry-member-body > .registry-member-include { grid-column: 2; grid-row: 1; justify-self: end; }
+.registry-member-include .sui-field {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+.registry-member-include .sui-field label {
+    margin: 0;
+    font-size: var(--sui-text-sm, 13px);
+    color: var(--sui-color-text-subtle);
+}
+
+/* Theme picker (js/theme-switch.js): in app.css rather than a theme, because it
+   has to read correctly under every theme, including none. */
+
+.sui-theme-switch .sui-menu-button-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+}
+
+.sui-theme-switch-hint {
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-muted);
+}
+
+/* The active theme is marked with a check rather than a fill — the popover
+   is a choice among three, not a list of things to do. */
+.sui-theme-switch .sui-menu-button-item[aria-checked="true"] .sui-menu-button-item-label::after {
+    content: " ✓";
+    color: var(--sui-color-text-muted);
+}
+
+.sui-theme-switch .sui-menu-button-item[aria-checked="true"] {
+    font-weight: 500;
+}
+
+/* Icon picker (js/icon-picker.js). */
+.icon-picker { position: relative; display: flex; align-items: center; gap: 8px; }
+.icon-picker > input { flex: 1 1 auto; min-width: 0; }
+
+.icon-picker-trigger {
+    flex: 0 0 auto;
+    width: 38px; height: 38px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-md, 8px);
+    background: var(--sui-color-surface);
+    color: var(--sui-color-text);
+    cursor: pointer;
+}
+.icon-picker-trigger:hover { border-color: var(--sui-color-border-strong); }
+/* Nothing chosen yet: the placeholder glyph should read as absence. */
+.icon-picker-trigger.is-empty { color: var(--sui-color-text-muted); }
+.icon-picker-trigger .sui-icon { width: 20px; height: 20px; }
+
+.icon-picker-popover {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+    width: min(420px, 90vw);
+    padding: 10px;
+    background: var(--sui-color-surface);
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-lg, 10px);
+    box-shadow: 0 8px 28px rgb(0 0 0 / .28);
+}
+.icon-picker-search {
+    width: 100%; margin-bottom: 8px;
+    padding: 7px 10px;
+    background: var(--sui-color-bg);
+    color: var(--sui-color-text);
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-md, 8px);
+}
+.icon-picker-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+    gap: 4px;
+    /* Tall enough to browse, short enough to leave the form reachable. */
+    max-height: 260px; overflow-y: auto;
+}
+.icon-picker-item {
+    aspect-ratio: 1; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid transparent; border-radius: var(--sui-radius-md, 8px);
+    background: none; color: var(--sui-color-text); cursor: pointer;
+}
+.icon-picker-item:hover {
+    background: var(--sui-color-border-soft);
+    border-color: var(--sui-color-border);
+}
+.icon-picker-item .sui-icon { width: 18px; height: 18px; }
+.icon-picker-note {
+    margin: 8px 0 0;
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-muted);
+}
+
+/* Group picker (js/group-picker.js). */
+.group-picker { display: flex; align-items: center; gap: 8px; }
+.group-picker > select,
+.group-picker > input { flex: 1 1 auto; min-width: 0; }
+.group-picker-toggle {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    white-space: nowrap;
+    font-size: var(--sui-text-sm, 13px);
+    color: var(--sui-color-text);
+    background: var(--sui-color-surface);
+    border: 1px solid var(--sui-color-border);
+    border-radius: var(--sui-radius-md, 8px);
+    cursor: pointer;
+}
+.group-picker-toggle:hover { border-color: var(--sui-color-border-strong); }
+
+/* The version is the menu's last entry, pushed to the very bottom: the list
+   takes the sidebar's spare height and the entry sits on its far end. Small
+   and muted — status, not navigation; the rail shows its info icon with the
+   version as the hover tip, like any other entry. */
+.sui-menu > .sui-menu-list { flex: 1; }
+#nav-version { margin-top: auto; }
+#nav-version .sui-menu-link {
+    font-size: var(--sui-text-xs, 12px);
+    color: var(--sui-color-text-muted);
+    align-items: flex-start;
+}
+/* A snapshot's "0.4.1-SNAPSHOT · e87cc00" is wider than the menu: wrap it
+   onto a second line rather than losing the commit behind an ellipsis. */
+#nav-version .sui-menu-label {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+}
+
+/* The badge is a header link whose text is the live count ("3 running").
+   Idle it reads as a muted label; busy it gets the accent colour and a dot
+   that pulses, so a glance at any page says whether the queue is working. */
+.task-monitor-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--sui-color-border, #e5e7eb);
+    color: var(--sui-color-text-muted);
+    font-size: var(--sui-text-xs, 12px);
+    white-space: nowrap;
+}
+.task-monitor-badge { cursor: pointer; }
+/* The icon button is the keyboard target; visually it is just the icon. */
+.task-monitor-badge .sui-icon-btn {
+    border: none;
+    background: none;
+    padding: 0;
+    color: inherit;
+    line-height: 1;
+}
+.task-monitor-count { font-size: inherit; }
+.task-monitor-badge.is-busy {
+    color: var(--sui-color-primary, #2563eb);
+    border-color: var(--sui-color-primary, #2563eb);
+}
+.task-monitor-badge.is-busy::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: task-monitor-pulse 1.4s ease-in-out infinite;
+}
+@keyframes task-monitor-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.25; }
+}
+
+/* Dialog: one line per task — name, what it does, status pill, owner,
+   elapsed, Cancel. The pill colours follow the queue's lifecycle. */
+#task-monitor-dialog .sui-dialog { min-width: min(880px, 96vw); }
+.task-monitor-row { align-items: center; flex-wrap: wrap; }
+.task-monitor-row .sui-text { margin: 0; }
+.task-monitor-name { font-weight: 600; }
+.task-monitor-detail { flex: 1 1 auto; }
+.task-monitor-owner::before { content: "@"; }
+.task-monitor-time { font-variant-numeric: tabular-nums; }
+.task-monitor-status {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+    border: 1px solid var(--sui-color-border, #e5e7eb);
+    color: var(--sui-color-text-muted);
+}
+.task-monitor-status--running {
+    background: var(--sui-color-success-bg, #dcfce7);
+    color: var(--sui-color-success, #15803d);
+    border-color: var(--sui-color-success-border, #86efac);
+}
+.task-monitor-status--queued,
+.task-monitor-status--suspended {
+    background: var(--sui-color-warn-bg, #fef3c7);
+    color: var(--sui-color-warn, #92400e);
+    border-color: var(--sui-color-warn-border, #fcd34d);
+}
+.task-monitor-status--failed {
+    background: var(--sui-color-error-bg, #fee2e2);
+    color: var(--sui-color-error, #991b1b);
+    border-color: var(--sui-color-error-border, #fca5a5);
+}
+.task-monitor-failure {
+    font-family: var(--sui-font-mono, ui-monospace, monospace);
+    font-size: var(--sui-text-xs, 12px);
+    white-space: pre-wrap;
+    color: var(--sui-color-error, #991b1b);
+}
+.task-monitor-recent .sui-tree-node { opacity: 0.8; }
+
+/* Session Files dialog. A row is the name with size and date under it, then
+   View / Download, which never give way: the text column shrinks and cuts. */
+.session-files .sui-tree-label { flex: 1 1 auto; min-width: 0; }
+.session-files-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.session-files-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.session-files-name, .session-files-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-files-meta { font-size: var(--sui-text-xs, 12px); color: var(--sui-color-text-muted); }
+.session-files-actions { display: flex; flex: 0 0 auto; }
+.session-files-body:has(.session-files-viewer) .session-files-scroll { display: none; }
+.session-files-viewer-bar { padding-bottom: 4px; border-bottom: 1px solid var(--sui-color-border); }
+.session-files-frame { width: 100%; border: 1px solid var(--sui-color-border); border-radius: 6px; background: #fff; }
+.session-files-image img { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto; object-fit: contain; }
+.session-files-editor textarea { min-height: 55vh; width: 100%; font-family: var(--sui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; white-space: pre; tab-size: 4; }
+
+/* Row buttons wrap (workaround, semantic-ui ≤ 0.4.2 keeps them on one line, which
+   overflows a card or a narrow table). Remove once semantic-ui wraps them itself. */
+.sui-table-row-actions { white-space: normal; }
+.sui-table-row-actions > * { margin-block: 3px; }
+@media (max-width: 640px) {
+    .sui-table--stack .sui-table-row-actions {
+        flex-wrap: wrap;
+        row-gap: 8px;
+        column-gap: 8px;
+        white-space: normal;
+    }
+    .sui-table--stack .sui-table-row-actions > * + * { margin-left: 0; }
+}

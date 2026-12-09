@@ -1,11 +1,11 @@
 package ai.mindconnect.llm.adapter.env;
 
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -59,21 +59,15 @@ public class EncryptingLlmConfigRepository implements LlmConfigRepository {
     private String encryptKey(String apiKey) {
         if (apiKey == null) return null;
         if (apiKey.startsWith(EncryptionHelper.ENC)) {
-            return encryption.reencryptEarlierScheme(apiKey); // already encrypted — don't double-encrypt
+            return encryption.reencryptEarlierScheme(apiKey);
         }
         if (apiKey.startsWith(EncryptionHelper.PLAIN)) {
             return apiKey;
         }
         if (EnvVarResolver.containsPlaceholder(apiKey)) {
-            // ${VAR} reference — store verbatim. It is resolved at use time
-            // (LlmConfig.resolved()) and the resolved value may itself carry an
-            // enc:/plain: tag. Encrypting it here would destroy the placeholder.
+            // Stored verbatim and resolved per call by the SecretResolver; encrypting it would destroy it.
             return apiKey;
         }
-        try {
-            return EncryptionHelper.ENC + encryption.encrypt(apiKey);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to encrypt API key", e);
-        }
+        return encryption.encryptTagged(apiKey);
     }
 }

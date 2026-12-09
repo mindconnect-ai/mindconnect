@@ -1,10 +1,14 @@
 package ai.mindconnect.agent.tools.todo;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.Tool;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,11 +34,9 @@ public class TodoWriteTool implements Tool {
         this.sessionId = sessionId;
     }
 
-    @Override public String name() { return NAME; }
-
     @Override
-    public String description() {
-        return """
+    public ToolDefinition definition() {
+        return new ToolDefinition(NAME, """
                 Replace the working todo list for the current session.
 
                 Use this for planning multi-step tasks: list every step you plan to take,
@@ -55,12 +57,7 @@ public class TodoWriteTool implements Tool {
                   - Mark items 'completed' immediately once done — don't batch updates.
                   - Use the imperative 'content' form ("Implement X") and the
                     present-participle 'activeForm' ("Implementing X") for nicer UI.
-                """;
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+                """, Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "todos", Map.of(
@@ -88,10 +85,14 @@ public class TodoWriteTool implements Tool {
                         )
                 ),
                 "required", List.of("todos")
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     @SuppressWarnings("unchecked")
     public String execute(Map<String, Object> arguments) {
         Object rawTodos = arguments.get("todos");
@@ -129,7 +130,7 @@ public class TodoWriteTool implements Tool {
 
     private static TodoStatus parseStatus(String s) {
         if (s == null) throw new IllegalArgumentException("'status' is required");
-        return switch (s.toLowerCase()) {
+        return switch (s.toLowerCase(Locale.ROOT)) {
             case "pending"     -> TodoStatus.PENDING;
             case "in_progress" -> TodoStatus.IN_PROGRESS;
             case "completed"   -> TodoStatus.COMPLETED;

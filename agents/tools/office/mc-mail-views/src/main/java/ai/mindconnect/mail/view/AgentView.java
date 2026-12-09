@@ -1,12 +1,12 @@
 package ai.mindconnect.mail.view;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.mail.Fetched;
-import ai.mindconnect.mail.Location;
+import ai.mindconnect.mail.domain.Fetched;
+import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.MailMessage;
-import ai.mindconnect.mail.MailStore;
-import ai.mindconnect.mail.MailStoreException;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.index.MailIndex;
 
 import java.time.Instant;

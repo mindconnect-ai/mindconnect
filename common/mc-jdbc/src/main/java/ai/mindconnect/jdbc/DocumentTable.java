@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 /**
  * One table, one document per row. The whole object is stored as JSON in a
@@ -82,8 +83,6 @@ public final class DocumentTable<T> {
         return new Builder<>(type);
     }
 
-    // ── schema ──────────────────────────────────────────────────────────────
-
     /** The DDL {@link #createSchema()} runs, for reading or for a migration script. */
     public String ddl() {
         StringBuilder out = new StringBuilder();
@@ -124,8 +123,6 @@ public final class DocumentTable<T> {
     public void createSchema() {
         sql.execute(ddl());
     }
-
-    // ── reading ─────────────────────────────────────────────────────────────
 
     public Optional<T> findById(Object idValue) {
         requireNoPartition("findById");
@@ -186,8 +183,6 @@ public final class DocumentTable<T> {
         names.add("updated_at");
         return String.join(", ", names);
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /** Insert or, if a row with this id exists, replace its columns and document. */
     public T save(T entity) {
@@ -264,7 +259,7 @@ public final class DocumentTable<T> {
                 partitionValue, idValue);
     }
 
-    private T compute(Function<Optional<T>, T> change, java.util.function.Supplier<Optional<T>> updateExisting,
+    private T compute(Function<Optional<T>, T> change, Supplier<Optional<T>> updateExisting,
                       Object... key) {
         for (int attempt = 0; attempt < 3; attempt++) {
             Optional<T> updated = updateExisting.get();
@@ -327,8 +322,6 @@ public final class DocumentTable<T> {
     public int deleteAll() {
         return sql.update("DELETE FROM " + table);
     }
-
-    // ── SQL ─────────────────────────────────────────────────────────────────
 
     public String table() {
         return table;
@@ -393,8 +386,6 @@ public final class DocumentTable<T> {
     public String insertSql() {
         return insert;
     }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static final class Builder<T> {
 

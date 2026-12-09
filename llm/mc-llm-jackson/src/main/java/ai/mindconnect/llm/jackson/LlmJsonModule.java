@@ -1,12 +1,13 @@
 package ai.mindconnect.llm.jackson;
 
-import ai.mindconnect.llm.management.api.domain.LlmCapability;
-import ai.mindconnect.llm.management.api.domain.LlmConfig;
-import ai.mindconnect.llm.management.api.domain.LlmConfigId;
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceId;
-import ai.mindconnect.llm.management.api.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.api.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.LlmCapability;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RetryConfig;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -20,11 +21,10 @@ import java.util.Set;
 
 /**
  * The stored form of LLM configs and prices, as files, database documents and
- * REST bodies hold it. The records know no JSON library; this module says
- * what their annotations used to: ids as plain values, configs and prices
- * lenient on unknown fields, derived accessors left out, retry and rate-limit
- * settings read with their defaults. Dates need the host's
- * {@code JavaTimeModule}, as they always did.
+ * REST bodies hold it, so the records need no JSON library: ids as plain values,
+ * configs and prices lenient on unknown fields, derived accessors left out, retry
+ * and rate-limit settings read with their defaults. Dates need the host's
+ * {@code JavaTimeModule}.
  */
 public class LlmJsonModule extends SimpleModule {
 
@@ -32,6 +32,7 @@ public class LlmJsonModule extends SimpleModule {
         super("mindconnect-llm");
         setMixInAnnotation(LlmConfigId.class, IdMixin.class);
         setMixInAnnotation(LlmPriceId.class, IdMixin.class);
+        setMixInAnnotation(LlmModelProvider.class, ProviderMixin.class);
         setMixInAnnotation(LlmConfig.class, ConfigMixin.class);
         setMixInAnnotation(LlmPrice.class, PriceMixin.class);
         setMixInAnnotation(RetryConfig.class, RetryMixin.class);
@@ -44,6 +45,17 @@ public class LlmJsonModule extends SimpleModule {
 
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         static Object of(String value) {
+            throw new UnsupportedOperationException("mix-in");
+        }
+    }
+
+    /** A provider stands in JSON as its id; reading it back finds ours by that id. */
+    abstract static class ProviderMixin {
+        @JsonValue
+        abstract String id();
+
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        static Object of(String id) {
             throw new UnsupportedOperationException("mix-in");
         }
     }

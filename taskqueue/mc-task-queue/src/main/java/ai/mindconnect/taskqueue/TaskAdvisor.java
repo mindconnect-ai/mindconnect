@@ -10,7 +10,7 @@ package ai.mindconnect.taskqueue;
  *       submit; the caller sees the exception.</li>
  *   <li>{@link #aroundExecute} — wraps every worker execution as a chain:
  *       timing, MDC, retries (call {@code chain.proceed} again), resource
- *       semaphores (the K11 LLM-call limit lives here), or short-circuiting
+ *       semaphores, or short-circuiting
  *       without running the worker at all.</li>
  * </ul>
  *

@@ -1,0 +1,101 @@
+package ai.mindconnect.agent.tool.service;
+
+import ai.mindconnect.agent.loop.tool.DescribedTool;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
+
+/**
+ * A {@link ToolRegistry} with the operator's decisions laid over it: tools
+ * switched off disappear, tools with a new description carry it.
+ *
+ * <p>Per field: an agent's own description wins over the operator's, because
+ * whoever builds the agent knows how the tool is used there; the operator's
+ * parameter descriptions apply either way; and the operator's switch always
+ * wins, or an agent definition could bring back a tool switched off.
+ *
+ * <p>Variables, connections and what a session holds are untouched: an operator's tool settings say
+ * what a tool is called and described as, never what it needs to run.
+ *
+ * <p>The tool names are asked for on every lookup, so the overlay is read from
+ * memory and refreshed only when the repository's version moved.
+ */
+public final class OverlayToolRegistry extends ForwardingToolRegistry {
+
+    private final ToolRepository repository;
+
+    /** The overlay as of one repository version, swapped as a whole. */
+    private record Snapshot(long version, Map<String, ToolSettings> settings) {
+    }
+
+    private volatile Snapshot snapshot;
+
+    public OverlayToolRegistry(ToolRegistry delegate, ToolRepository repository) {
+        super(delegate);
+        this.repository = repository;
+    }
+
+    @Override
+    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        ToolSettings settings = settingsFor(binding.toolName());
+        if (!settings.enabledOrDefault()) {
+            // Switched off by the operator. Left out rather than failed: that
+            // is how an unavailable provider behaves too, and an agent bound
+            // to it keeps working minus this one capability.
+            return Optional.empty();
+        }
+        Optional<Tool> resolved = delegate.resolve(binding, caller);
+        if (resolved.isEmpty()) {
+            return resolved;
+        }
+        // Per field, not per record. When the agent brought its own
+        // description it has already won — SpiToolRegistry applied it inside
+        // the call above — but that settles the tool's text and nothing else.
+        ToolSettings effective = agentSpeaksForItself(binding)
+                ? settings.withoutDescription()
+                : settings;
+        return resolved.map(tool -> DescribedTool.wrap(tool, effective.description(), effective.parameterDescriptions()));
+    }
+
+    private static boolean agentSpeaksForItself(ToolBinding binding) {
+        return binding != null && binding.description().filter(description -> !description.isBlank()).isPresent();
+    }
+
+    /** Switched off by the operator. */
+    @Override
+    protected Predicate<String> hidden() {
+        Map<String, ToolSettings> settings = overlay();
+        return name -> !settings.getOrDefault(name, ToolSettings.none()).enabledOrDefault();
+    }
+
+    /** The settings an operator recorded for one tool; never null. */
+    public ToolSettings settingsFor(String toolName) {
+        return overlay().getOrDefault(toolName, ToolSettings.none());
+    }
+
+    /** The overlay, re-read when the repository moved. */
+    private Map<String, ToolSettings> overlay() {
+        long current = repository.version();
+        Snapshot seen = snapshot;
+        if (seen != null && seen.version() == current) {
+            return seen.settings();
+        }
+        synchronized (this) {
+            seen = snapshot;
+            if (seen != null && seen.version() == current) {
+                return seen.settings();
+            }
+            Snapshot loaded = new Snapshot(current, new LinkedHashMap<>(repository.all()));
+            snapshot = loaded;
+            return loaded.settings();
+        }
+    }
+}

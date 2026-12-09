@@ -1,4 +1,4 @@
--- Schedules for JdbcScheduleStore. Separate table and separate DDL from
+-- Schedules. Separate table and separate DDL from
 -- mc_task on purpose: a deployment that wants durable tasks without cron
 -- should not end up with a table it never writes to.
 

@@ -1,5 +1,7 @@
 package ai.mindconnect.mail.imap;
 
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFile;
 import jakarta.mail.Authenticator;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -24,7 +26,7 @@ import java.util.List;
  *
  * <p>Separate from {@link Mailbox} because it is a separate server, separate
  * credentials and — for most users — not configured at all. An account without
- * {@code MC_SMTP_HOST} reads and does not write, and the tool says so instead
+ * an SMTP server reads and does not write, and the tool says so instead
  * of failing somewhere inside a connect.
  */
 public final class MailSender {
@@ -34,28 +36,19 @@ public final class MailSender {
     private MailSender() { }
 
     /**
-     * Sends the message and returns the address it went out as.
+     * Sends the message, with its files attached, and returns the address it
+     * went out as.
      *
      * @throws MailConfigurationException when this account cannot send, or an address is malformed
      * @throws MailAccessException        when the server refused it
      */
-    public static String send(MailAccount account, List<String> to, List<String> cc,
-                       String subject, String body, boolean html) {
-        return send(account, to, cc, subject, body, html, List.of());
-    }
-
-    /** A file that goes with a message. */
-    public record Attachment(String name, String contentType, byte[] data) { }
-
-    /**
-     * Sends the message with files attached and returns the address it went
-     * out as.
-     *
-     * @throws MailConfigurationException when this account cannot send, or an address is malformed
-     * @throws MailAccessException        when the server refused it
-     */
-    public static String send(MailAccount account, List<String> to, List<String> cc,
-                       String subject, String body, boolean html, List<Attachment> attachments) {
+    public static String send(MailAccount account, MailDraft mail) {
+        List<String> to = mail.to();
+        List<String> cc = mail.cc();
+        String subject = mail.subject();
+        boolean html = mail.isHtml();
+        String body = html ? mail.html() : mail.body();
+        List<MailFile> attachments = mail.attachments();
         if (!account.canSend()) {
             throw new MailConfigurationException("That mailbox is read-only: it has no SMTP server, so "
                     + "nothing can be sent from it. Add one to the connection under Connections in your "
@@ -78,7 +71,7 @@ public final class MailSender {
                 message.setRecipients(Message.RecipientType.CC, parse(cc));
             }
             message.setSubject(subject == null ? "" : subject, StandardCharsets.UTF_8.name());
-            if (attachments == null || attachments.isEmpty()) {
+            if (attachments.isEmpty()) {
                 if (html) {
                     message.setContent(body == null ? "" : body, "text/html; charset=UTF-8");
                 } else {
@@ -99,7 +92,7 @@ public final class MailSender {
     }
 
     /** The text first, then one part per file — what every client understands as "attached". */
-    private static MimeMultipart mixed(String body, boolean html, List<Attachment> attachments)
+    private static MimeMultipart mixed(String body, boolean html, List<MailFile> attachments)
             throws MessagingException {
         MimeMultipart mixed = new MimeMultipart("mixed");
         MimeBodyPart text = new MimeBodyPart();
@@ -109,11 +102,9 @@ public final class MailSender {
             text.setText(body == null ? "" : body, StandardCharsets.UTF_8.name());
         }
         mixed.addBodyPart(text);
-        for (Attachment attachment : attachments) {
+        for (MailFile attachment : attachments) {
             MimeBodyPart file = new MimeBodyPart();
-            String type = attachment.contentType() == null || attachment.contentType().isBlank()
-                    ? "application/octet-stream" : attachment.contentType();
-            file.setDataHandler(new DataHandler(new ByteArrayDataSource(attachment.data(), type)));
+            file.setDataHandler(new DataHandler(new ByteArrayDataSource(attachment.data(), attachment.contentType())));
             try {
                 file.setFileName(MimeUtility.encodeText(attachment.name(), StandardCharsets.UTF_8.name(), null));
             } catch (java.io.UnsupportedEncodingException e) {

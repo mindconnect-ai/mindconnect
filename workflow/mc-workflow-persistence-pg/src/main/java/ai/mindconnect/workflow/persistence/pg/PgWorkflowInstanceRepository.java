@@ -19,18 +19,9 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * {@link WorkflowInstanceRepository} on Postgres: one row of
- * {@code mc_workflow_instance} per suspended run, newest suspension first
- * when listed, as the file store lists them. Rows are keyed by the
- * repository's partition; one partition never sees the runs of another.
- *
- * <p>Written through the same {@link SnapshotSerializer} as the file store,
- * so the check that every variable survives a JSON round trip — the whole
- * point of a snapshot — runs here too, and refuses the save the same way.
- *
- * <p>The runs an installation kept in files are not lost on the move:
- * {@link #importFiles} reads what the file store wrote, once, into a
- * partition that has no row yet.
+ * {@link WorkflowInstanceRepository} on Postgres, keyed by the repository's
+ * partition. Written through the same {@link SnapshotSerializer} as the file
+ * store, so the check that every variable survives a JSON round trip runs here too.
  */
 public final class PgWorkflowInstanceRepository implements WorkflowInstanceRepository {
 
@@ -77,14 +68,9 @@ public final class PgWorkflowInstanceRepository implements WorkflowInstanceRepos
     }
 
     /**
-     * Imports the snapshots a file store kept in {@code directory} — one JSON
-     * file each, as {@code FileWorkflowInstanceRepository} writes them — when
-     * this partition has no row yet. Once: after the first look the files
-     * are not read again, so a run resumed and deleted here does not come
-     * back from its file on the next start. The files stay where they are.
-     *
-     * <p>A file that is not a snapshot, or not one that could be saved, is
-     * skipped with a warning rather than holding up the start.
+     * Imports the snapshots a file store kept in {@code directory}, once, when this
+     * partition has no row yet, so a run deleted here does not come back from its
+     * file. A file that cannot be saved is skipped with a warning.
      *
      * @return how many instances were imported
      */

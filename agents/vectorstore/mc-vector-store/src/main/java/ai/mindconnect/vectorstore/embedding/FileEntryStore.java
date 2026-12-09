@@ -1,21 +1,16 @@
 package ai.mindconnect.vectorstore.embedding;
 
+import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -42,8 +37,7 @@ public final class FileEntryStore implements EntryStore {
     /** @param json the runtime's mapper factory: the refs and their ids are written as every other store writes them */
     public FileEntryStore(Path dir, JsonMapperFactory json) {
         this.dir = dir;
-        this.json = json.create()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.json = json.create();
     }
 
     /**
@@ -120,32 +114,13 @@ public final class FileEntryStore implements EntryStore {
     }
 
     private Path file(EntityRef ref, String embeddingModel) {
-        String hash = sha256(ref.type() + "\u001f" + ref.source() + "\u001f" + ref.container() + "\u001f"
+        String hash = Sha256.hex(ref.type() + "\u001f" + ref.source() + "\u001f" + ref.container() + "\u001f"
                 + ref.id() + "\u001f" + embeddingModel);
         return dir.resolve("entries").resolve(hash.substring(0, 2)).resolve(hash + ".json");
     }
 
     private static void writeAtomically(Path target, byte[] content) throws IOException {
-        Files.createDirectories(target.getParent());
-        Path temp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
-        try {
-            Files.write(temp, content);
-            try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temp);
-        }
+        AtomicFiles.write(target, out -> out.write(content));
     }
 
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

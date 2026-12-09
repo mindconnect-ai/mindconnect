@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.tools.document.DocumentParser;
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -10,25 +13,26 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 
+/**
+ * Reads one URL as text: the body goes to the {@link DocumentTextReader} it was given — HTML and
+ * text always, documents where a module reads them — and what comes back is cut to the query.
+ */
 public class WebReadTool implements Tool {
 
     private static final Logger log = LoggerFactory.getLogger(WebReadTool.class);
     private static final int TIMEOUT_MS = 15_000;
 
     private final OkHttpClient httpClient;
+    private final DocumentTextReader reader;
 
-    public WebReadTool(OkHttpClient httpClient) {
+    public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader) {
         this.httpClient = httpClient;
+        this.reader = reader;
     }
 
     @Override
-    public String name() {
-        return "web_read";
-    }
-
-    @Override
-    public String description() {
-        return "Fetches and reads the content of a specific URL as text. " +
+    public ToolDefinition definition() {
+        return new ToolDefinition("web_read", "Fetches and reads the content of a specific URL as text. " +
                "Supports HTML pages, PDFs, Word documents, and other file types. " +
                "Use this AFTER web_search to read the full content of a result. " +
                "Do NOT use this to search — use web_search first to find relevant URLs.\n" +
@@ -37,12 +41,7 @@ public class WebReadTool implements Tool {
                "characters. On a long page the answer often sits near the end, so reading " +
                "without a query can silently cut it off.\n" +
                "HTML pages are returned as Markdown with inline `[text](url)` links — " +
-               "use those directly when citing.";
-    }
-
-    @Override
-    public Map<String, Object> parametersSchema() {
-        return Map.of(
+               "use those directly when citing.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "url", Map.of(
@@ -70,10 +69,14 @@ public class WebReadTool implements Tool {
                         )
                 ),
                 "required", new String[]{"url"}
-        );
+        ));
     }
 
     @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";
@@ -97,18 +100,16 @@ public class WebReadTool implements Tool {
                     return httpError(response.code(), url);
                 }
                 String contentType = response.header("Content-Type", "");
-                if (contentType != null && contentType.contains("text/html")) {
-                    // HTML path: let OkHttp decode bytes → String using the
-                    // charset declared in Content-Type, then hand it to Jsoup
-                    // (which wants a String for relative-link resolution).
-                    String html = response.body().string();
-                    return DocumentParser.parseString(url, contentType, html, null, createLinkList, query);
+                if (!reader.canRead(contentType)) {
+                    return "Error: " + url + " is " + contentType + ", which no installed reader turns into text; "
+                            + "documents such as PDF and Word need mc-agent-tools-document. Use a different source.";
                 }
-                // Binary or non-HTML text (PDF, DOCX, plain text, …): pass the
-                // raw byte stream straight to Tika via parseUrl so the document
-                // is actually extracted rather than mojibake-decoded as text.
-                return DocumentParser.parseUrl(url, contentType,
-                        response.body().byteStream(), null, createLinkList, query);
+                // The raw byte stream goes to the reader, so a document is actually extracted
+                // rather than mojibake-decoded as text.
+                return reader.read(url, contentType, response.body().byteStream())
+                        .map(markdown -> WebPageText.of(url, markdown, createLinkList, query))
+                        .orElse("Error: " + url + " (" + contentType + ") could not be read as text. "
+                                + "Use a different source.");
             }
         } catch (Exception e) {
             log.warn("WebReadTool failed for {}: {}", url, e.getMessage());

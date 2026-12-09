@@ -14,7 +14,7 @@ parameter and produces a result.
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-workflow</artifactId>
-  <version>0.8.4</version>
+  <version>@mc.version@</version>
 </dependency>
 ```
 
@@ -32,6 +32,7 @@ import ai.mindconnect.workflow.execution.DefaultWorkflowContextFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 
+import java.util.List;
 import java.util.Map;
 
 public class Demo {
@@ -113,12 +114,12 @@ For example, Groovy:
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-workflow-code-groovy</artifactId>
-  <version>0.8.4</version>
+  <version>@mc.version@</version>
 </dependency>
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-workflow-spi-lookup</artifactId>
-  <version>0.8.4</version>
+  <version>@mc.version@</version>
 </dependency>
 ```
 
@@ -182,21 +183,21 @@ With `mc-workflow-jackson` a workflow is a plain JSON document. Add the module:
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-workflow-jackson</artifactId>
-  <version>0.8.4</version>
+  <version>@mc.version@</version>
 </dependency>
 ```
 
-Write the workflow — the `@class` fields are the type discriminators that tell
-Jackson which step type each node is (`hello.json`):
+Write the workflow — each step's `type` is its type id and tells Jackson which
+step type the node is (`hello.json`):
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.WorkflowData",
+  "type": "workflow",
   "name": "hello",
   "resultFrom": "greeting",
   "params": [ "name" ],
   "steps": [ {
-    "@class": "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type": "assignvariables",
     "name": "greet",
     "assignResultToVar": "greeting",
     "variableAssignments": [ {
@@ -213,13 +214,16 @@ Read it with `JacksonWorkflowSerializer` and execute it like any other
 ```java
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.execution.DefaultWorkflowContextFactory;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
-var serializer = new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create());
+var serializer = new JacksonWorkflowSerializer(
+        WorkflowObjectMapperFactory.create(new JsonMapperFactory(List.of())));
 
 // read(String json), read(Path), read(InputStream), or readFromClasspath(...)
 WorkflowData wf = serializer.read(Path.of("hello.json"));

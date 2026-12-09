@@ -64,8 +64,7 @@
     fill: #2f7f53;
 }
 
-/* ── Containers ───────────────────────────────────────────────────────────
- * Containers wrap one or more child nodes. They share a translucent fill +
+/* Containers wrap one or more child nodes. They share a translucent fill +
  * dashed border so the children inside read as the dominant content, with
  * the container as a soft frame around them. Per-role variants tint the
  * frame to match the surrounding workflow vocabulary (yellow for decision

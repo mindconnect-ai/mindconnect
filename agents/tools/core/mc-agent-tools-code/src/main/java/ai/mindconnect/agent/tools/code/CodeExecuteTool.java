@@ -1,11 +1,18 @@
 package ai.mindconnect.agent.tools.code;
 
-import ai.mindconnect.agent.tool.Tool;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
 
+import ai.mindconnect.common.TestOnly;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -23,8 +30,9 @@ public final class CodeExecuteTool implements Tool {
     /** Host directory visible inside the container, or {@code null} for none. */
     private final HostMount mount;
     /** The chat's directories, mounted under their host paths; the working directory also at {@code /workspace}. */
-    private final SessionDirs dirs;
+    private final SessionDirectories dirs;
 
+    @TestOnly
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
                            String sessionKey, String network) {
         this(service, languages, sessionKey, network, null);
@@ -32,38 +40,17 @@ public final class CodeExecuteTool implements Tool {
 
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
                            String sessionKey, String network, HostMount mount) {
-        this(service, languages, sessionKey, network, mount, SessionDirs.none());
+        this(service, languages, sessionKey, network, mount, SessionDirectories.NONE);
     }
 
     public CodeExecuteTool(CodeExecutionService service, Map<String, CodeLanguage> languages,
-                           String sessionKey, String network, HostMount mount, SessionDirs dirs) {
+                           String sessionKey, String network, HostMount mount, SessionDirectories dirs) {
         this.mount = mount;
-        this.dirs = dirs == null ? SessionDirs.none() : dirs;
+        this.dirs = CodeExecutionService.mountable(dirs == null ? SessionDirectories.NONE : dirs);
         this.service = service;
         this.languages = languages;
         this.sessionKey = sessionKey;
         this.network = network;
-    }
-
-    @Override
-    public String name() {
-        return "code_execute";
-    }
-
-    /**
-     * What the model needs to write a program that works the first time:
-     * which interpreters, what is installed, where files go, what survives a
-     * call and what the limits are. Built from the actual settings, so a
-     * binding must not replace it with a fixed text.
-     */
-    @Override
-    public String description() {
-        return "Runs a program in a container and returns its exit code, stdout and stderr. "
-                + languagesNote()
-                + networkNote()
-                + filesNote()
-                + mountNote()
-                + lifecycleNote();
     }
 
     /**
@@ -91,16 +78,16 @@ public final class CodeExecuteTool implements Tool {
      * where the user looks and names the path they will find.
      */
     private String filesNote() {
-        Path working = dirs.workingDir();
-        if (working == null) {
+        if (dirs.workingDirectory().isEmpty()) {
             return "The current directory is /workspace, private to this chat; files there stay between "
                     + "calls, but nobody else can open them. ";
         }
+        Path working = dirs.workingDirectory().get();
         StringBuilder note = new StringBuilder("The current directory is the chat's working directory ")
                 .append(working).append(", mounted writable under that same path (also as /workspace)");
-        if (!dirs.additionalDirs().isEmpty()) {
+        if (!dirs.additionalDirectories().isEmpty()) {
             note.append("; so are the chat's other directories, each under its own path: ")
-                    .append(String.join(", ", dirs.additionalDirs().stream().map(Path::toString).toList()));
+                    .append(String.join(", ", dirs.additionalDirectories().stream().map(Path::toString).toList()));
         }
         return note.append(". Paths mean the same here as for the other file tools. Save a file the user "
                         + "should get there and give them its full path, e.g. ")
@@ -136,8 +123,7 @@ public final class CodeExecuteTool implements Tool {
                         : ", writable. ");
     }
 
-    @Override
-    public Map<String, Object> parametersSchema() {
+    private Map<String, Object> parametersSchema() {
         Map<String, Object> language = new LinkedHashMap<>();
         language.put("type", "string");
         language.put("enum", List.copyOf(languages.keySet()));
@@ -152,9 +138,29 @@ public final class CodeExecuteTool implements Tool {
         return schema;
     }
 
+    /** Runs a program, which may write to the session's directories. */
     @Override
+    public boolean needsApproval() {
+        return true;
+    }
+
+    @Override
+    public ToolDefinition definition() {
+        return new ToolDefinition("code_execute", "Runs a program in a container and returns its exit code, stdout and stderr. "
+                + languagesNote()
+                + networkNote()
+                + filesNote()
+                + mountNote()
+                + lifecycleNote(), parametersSchema());
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        return ToolOutput.ok(execute(call.arguments()));
+    }
+
     public String execute(Map<String, Object> arguments) {
-        String languageName = String.valueOf(arguments.get("language")).toLowerCase();
+        String languageName = String.valueOf(arguments.get("language")).toLowerCase(Locale.ROOT);
         CodeLanguage language = languages.get(languageName);
         if (language == null) {
             return "Error: unknown language '" + languageName + "'. Available: "

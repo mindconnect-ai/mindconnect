@@ -1,11 +1,12 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.calendar.CalendarEvent;
-import ai.mindconnect.calendar.CalendarStore;
-import ai.mindconnect.calendar.CalendarStoreException;
-import ai.mindconnect.calendar.EventDraft;
-import ai.mindconnect.calendar.ReminderSupport;
-import ai.mindconnect.calendar.UserCalendar;
+import ai.mindconnect.calendar.domain.CalendarEvent;
+import ai.mindconnect.calendar.port.out.CalendarStore;
+import ai.mindconnect.calendar.domain.CalendarStoreException;
+import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
+import ai.mindconnect.calendar.domain.ReminderSupport;
+import ai.mindconnect.calendar.domain.UserCalendar;
 
 import java.net.URI;
 import java.time.Instant;
@@ -55,6 +56,7 @@ public final class CalDavCalendarStore implements CalendarStore {
 
     private final CalDavClient dav;
     private final CalDavAccount account;
+    /** The reader's zone: a time without one is read in it, and an all-day entry sorted by it. */
     private final ZoneId zone;
 
     /** Calendars are asked for once per store; the screens ask several times per request. */
@@ -67,10 +69,6 @@ public final class CalDavCalendarStore implements CalendarStore {
      * and only if it is still the version that was read.
      */
     private final Map<String, CalDavClient.Resource> read = new HashMap<>();
-
-    public CalDavCalendarStore(CalDavClient dav, CalDavAccount account) {
-        this(dav, account, ZoneId.systemDefault());
-    }
 
     public CalDavCalendarStore(CalDavClient dav, CalDavAccount account, ZoneId zone) {
         this.dav = Objects.requireNonNull(dav, "dav");
@@ -85,7 +83,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public List<UserCalendar> calendars() {
         if (calendars != null) return calendars;
-        String xml = call(() -> dav.propfind(account, account.url(), 1, CalDavClient.Bodies.calendars()));
+        String xml = dav.propfind(account, account.url(), 1, CalDavClient.Bodies.calendars());
         List<UserCalendar> found = new ArrayList<>();
         for (Map.Entry<String, String> response : CalDavClient.responses(xml, "prop").entrySet()) {
             String prop = response.getValue();
@@ -118,11 +116,11 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public List<CalendarEvent> events(String calendarId, Instant from, Instant to, int limit) {
         URI calendar = calendar(calendarId);
-        String xml = call(() -> dav.report(account, calendar,
-                CalDavClient.Bodies.eventsBetween(STAMP.format(from), STAMP.format(to))));
+        String xml = dav.report(account, calendar,
+                CalDavClient.Bodies.eventsBetween(STAMP.format(from), STAMP.format(to)));
         List<CalendarEvent> events = new ArrayList<>();
         for (Map.Entry<String, String> response : CalDavClient.responses(xml, "calendar-data").entrySet()) {
-            events.addAll(ICalendar.events(response.getValue(), calendar.toString(), response.getKey()));
+            events.addAll(ICalendar.events(response.getValue(), calendar.toString(), response.getKey(), zone));
         }
         events.sort(Comparator.comparing(e -> e.when().startsIn(zone)));
         return limit > 0 && events.size() > limit ? List.copyOf(events.subList(0, limit)) : List.copyOf(events);
@@ -131,8 +129,8 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public CalendarEvent read(String calendarId, String eventId) {
         URI calendar = calendar(calendarId);
-        CalDavClient.Resource file = call(() -> locate(calendar, eventId));
-        CalendarEvent found = ICalendar.master(file.body(), calendar.toString(), eventId);
+        CalDavClient.Resource file = locate(calendar, eventId);
+        CalendarEvent found = ICalendar.master(file.body(), calendar.toString(), eventId, zone);
         if (found == null) throw missing(eventId);
         return found;
     }
@@ -146,10 +144,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     public String create(EventDraft draft) {
         String uid = UUID.randomUUID() + "@mindconnect";
         URI calendar = calendar(draft.calendarId());
-        call(() -> {
-            dav.put(account, file(calendar, uid), ICalendar.write(draft, uid, zone));
-            return "";
-        });
+        dav.put(account, file(calendar, uid), ICalendar.write(draft, uid));
         return uid;
     }
 
@@ -164,12 +159,9 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public void update(String calendarId, String eventId, EventDraft draft) {
         URI calendar = calendar(calendarId);
-        call(() -> {
-            CalDavClient.Resource file = locate(calendar, eventId);
-            dav.put(account, file.url(), ICalendar.patch(file.body(), draft), file.etag());
-            read.remove(key(calendar, eventId));
-            return "";
-        });
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.put(account, file.url(), ICalendar.patch(file.body(), draft, zone), file.etag());
+        read.remove(key(calendar, eventId));
     }
 
     /**
@@ -186,20 +178,27 @@ public final class CalDavCalendarStore implements CalendarStore {
     @Override
     public void delete(String calendarId, String eventId) {
         URI calendar = calendar(calendarId);
-        call(() -> {
-            CalDavClient.Resource file = locate(calendar, eventId);
-            dav.delete(account, file.url(), file.etag());
-            read.remove(key(calendar, eventId));
-            return "";
-        });
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.delete(account, file.url(), file.etag());
+        read.remove(key(calendar, eventId));
+    }
+
+    /**
+     * The series' file again, with the occurrence excluded ({@link ICalendar#exclude}) —
+     * written with {@code If-Match}, as a change is.
+     */
+    @Override
+    public void deleteOccurrence(String calendarId, String eventId, EventTime occurrence) {
+        URI calendar = calendar(calendarId);
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.put(account, file.url(), ICalendar.exclude(file.body(), occurrence, zone), file.etag());
+        read.remove(key(calendar, eventId));
     }
 
     @Override
     public void close() {
         // Nothing is held open.
     }
-
-    // ── addresses ───────────────────────────────────────────────────────────
 
     /**
      * The calendar a call names, or the first one when it names none.
@@ -222,7 +221,7 @@ public final class CalDavCalendarStore implements CalendarStore {
         } catch (IllegalArgumentException e) {
             throw notOurs(calendarId);
         }
-        if (sameServer(uri, account.url()) && under(uri, account.url())) return uri;
+        if (CalDavAccount.sameServer(uri, account.url()) && under(uri, account.url())) return uri;
         for (UserCalendar listed : calendars()) {
             URI known = URI.create(listed.id());
             if (known.normalize().equals(uri.normalize())) return known;
@@ -274,7 +273,7 @@ public final class CalDavCalendarStore implements CalendarStore {
             if (!holds(response.getValue(), uid)) continue;
             URI href = resolve(response.getKey());
             // The server's answer, but the password goes wherever it points.
-            if (!sameServer(href, calendar)) continue;
+            if (!CalDavAccount.sameServer(href, calendar)) continue;
             String etag = etags.get(response.getKey());
             return new CalDavClient.Resource(href, etag == null || etag.isBlank() ? null : etag.strip(),
                     response.getValue());
@@ -283,7 +282,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     }
 
     private static boolean holds(String ical, String eventId) {
-        return ICalendar.events(ical, "", eventId).stream().anyMatch(e -> e.id().equals(eventId));
+        return ICalendar.events(ical, "", eventId, ZoneOffset.UTC).stream().anyMatch(e -> e.id().equals(eventId));
     }
 
     private static String key(URI calendar, String eventId) {
@@ -309,7 +308,7 @@ public final class CalDavCalendarStore implements CalendarStore {
             } catch (IllegalArgumentException e) {
                 throw missing(eventId);
             }
-            if (!sameServer(path, calendar) || !under(path, calendar)) throw missing(eventId);
+            if (!CalDavAccount.sameServer(path, calendar) || !under(path, calendar)) throw missing(eventId);
             return path;
         }
         String name = eventId.endsWith(".ics") ? eventId : eventId + ".ics";
@@ -322,14 +321,6 @@ public final class CalDavCalendarStore implements CalendarStore {
         return uri.isAbsolute() ? uri : account.url().resolve(uri);
     }
 
-    /** Same scheme, host and port — and no user name smuggled in front of the host. */
-    static boolean sameServer(URI uri, URI home) {
-        return uri.getScheme() != null && uri.getHost() != null && uri.getRawUserInfo() == null
-                && uri.getScheme().equalsIgnoreCase(home.getScheme())
-                && uri.getHost().equalsIgnoreCase(home.getHost())
-                && port(uri) == port(home);
-    }
-
     /** True when {@code uri}'s path is {@code home}'s or below it, after {@code ..} is taken out. */
     static boolean under(URI uri, URI home) {
         String path = uri.normalize().getPath();
@@ -338,11 +329,6 @@ public final class CalDavCalendarStore implements CalendarStore {
         if (path.contains("/../") || path.endsWith("/..") || path.startsWith("..")) return false;
         String dir = base.endsWith("/") ? base : base + "/";
         return path.equals(base) || (path + "/").equals(dir) || path.startsWith(dir);
-    }
-
-    private static int port(URI uri) {
-        if (uri.getPort() >= 0) return uri.getPort();
-        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private static String encode(String segment) {
@@ -361,14 +347,5 @@ public final class CalDavCalendarStore implements CalendarStore {
 
     private static String first(List<String> values) {
         return values.isEmpty() ? null : values.get(0);
-    }
-
-    /** The server's own sentence, as the calendar port's exception. */
-    private static <T> T call(java.util.function.Supplier<T> request) {
-        try {
-            return request.get();
-        } catch (CalDavException e) {
-            throw new CalendarStoreException(e.getMessage(), e);
-        }
     }
 }

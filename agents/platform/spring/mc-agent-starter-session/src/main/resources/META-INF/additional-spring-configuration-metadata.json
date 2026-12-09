@@ -1,0 +1,471 @@
+{
+  "properties": [
+    {
+      "name": "mindconnect.llm.configs",
+      "type": "java.util.Map<java.lang.String,ai.mindconnect.agent.starter.session.LlmConfigPropertyReader$Entry>",
+      "description": "LLM configs by name, read-only beside the stored ones; per name: provider, model, base-url, api-key (a ${NAME} placeholder is resolved at each call), default-temperature, max-output-tokens, context-window-tokens, type, capabilities, additional-params, fallback-models, retry.*, rate-limit.max-concurrent-requests, or delegates-to alone for an alias.",
+      "sourceType": "ai.mindconnect.agent.starter.session.LlmConfigPropertyReader"
+    },
+    {
+      "name": "mindconnect.llm.default-config",
+      "type": "java.lang.String",
+      "description": "The LLM config an agent runs on when its model settings name none; unset, the one config under mindconnect.llm.configs when there is exactly one.",
+      "sourceType": "ai.mindconnect.agent.starter.session.LlmConfigPropertyReader"
+    },
+    {
+      "name": "mindconnect.persistence.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the installation keeps what it keeps: file, postgres or memory; every store follows it unless its own kind is set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "file"
+    },
+    {
+      "name": "mindconnect.persistence.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the stores in Postgres work on, by name (mindconnect.datasource.<name>.*); unset, the default one.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.sessions.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the sessions are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.sessions.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the sessions work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.agents.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the agents are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.agents.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the agents work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.skills.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the skills are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.skills.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the skills work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-traces.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the llm traces are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-traces.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the llm traces work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.todo-lists.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the todo lists are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.todo-lists.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the todo lists work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.user-memories.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the user memories are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.user-memories.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the user memories work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.migrations.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the migrations are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.migrations.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the migrations work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-configs.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the llm configs are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-configs.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the llm configs work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.workflows.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the workflows are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.workflows.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the workflows work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.data.base-dir",
+      "type": "java.nio.file.Path",
+      "description": "Where the installation keeps its files, a folder per namespace below it.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "data"
+    },
+    {
+      "name": "mindconnect.namespace",
+      "type": "java.lang.String",
+      "description": "The installation's own namespace, which start-up works in and nobody deletes.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "local"
+    },
+    {
+      "name": "mindconnect.agent.tools.permission-mode",
+      "type": "java.lang.String",
+      "description": "What holds for a tool no permission rule decides: DEFAULT, ALLOW, ASK or DENY; DEFAULT asks for a tool that changes things and runs every other. Formerly mindconnect.agent.tools.unruled, still read.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.agent.tools.unruled",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.agent.tools.permission-mode (ASK_EVERY_TIME is now ASK); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.agent.tools.permission-mode"
+      }
+    },
+    {
+      "name": "mindconnect.agent.approval.time-limit",
+      "type": "java.time.Duration",
+      "description": "How long a tool approval waits for an answer before the call is rejected; 0s rejects at once, a negative value sets no limit.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "10m"
+    },
+    {
+      "name": "mindconnect.agent.sub-agents.max-depth",
+      "type": "java.lang.Integer",
+      "description": "How many sessions deep a sub-agent may be.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": 5
+    },
+    {
+      "name": "mindconnect.task-queue.run-workers",
+      "type": "java.lang.Boolean",
+      "description": "Whether this runtime runs turns and tool calls from its queue; false only reads and queues.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": true
+    },
+    {
+      "name": "mindconnect.agent.task-queue.run-workers",
+      "type": "java.lang.Boolean",
+      "description": "Replaced by mindconnect.task-queue.run-workers; still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.task-queue.run-workers"
+      }
+    },
+    {
+      "name": "mindconnect.agent.trace.max-per-session",
+      "type": "java.lang.Integer",
+      "description": "How many model call traces a session keeps.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": 50
+    },
+    {
+      "name": "mindconnect.agent.instructions.user-dir",
+      "type": "java.lang.String",
+      "description": "Where a user's standing instructions are read from, with {user}; blank for the default, off for none.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.agent.skills.user-dir",
+      "type": "java.lang.String",
+      "description": "Where a user's own skills are, with {user}; blank for ~/.mindconnect/skills, off for none.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.agent.stateless.llm-config-name",
+      "type": "java.lang.String",
+      "description": "The LLM config of what the runtime does on its own account, such as a session title or a summary; unset, the model the turn ran on.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.sessions.delete-directory",
+      "type": "java.lang.Boolean",
+      "description": "Whether deleting a session also deletes its working directory.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": false
+    },
+    {
+      "name": "mindconnect.sessions.retention",
+      "type": "java.time.Duration",
+      "description": "How long a session tree (a session and the sessions under it) without activity is kept before it is deleted with everything kept of it; a tree with a running or waiting turn is kept; 0 keeps every session. Unset: 24h for sessions in memory, kept for good on files and in Postgres.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.migrations.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the data of every namespace is migrated to this version at start.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": true
+    },
+    {
+      "name": "mindconnect.encryption.secret-key",
+      "type": "java.lang.String",
+      "description": "The key credentials are kept encrypted with, 16, 24 or 32 characters; blank keeps them plain.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.file-store.persistence",
+      "type": "java.lang.String",
+      "description": "Where the uploads go: file, postgres or a backend registered for the SPI; unset, postgres under Postgres persistence and file otherwise.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.file-store.backend",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.file-store.persistence (filesystem is now file); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.file-store.persistence"
+      }
+    },
+    {
+      "name": "mindconnect.users.home",
+      "type": "java.lang.String",
+      "description": "The template of a user's home, with {user}; blank for a folder per namespace under the data directory.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.tools.base-dir",
+      "type": "java.lang.String",
+      "description": "The directory a file tool works in without one; the user's home when unset.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.tools.disabled",
+      "type": "java.lang.String",
+      "description": "The tools the installation switches off, by name, comma-separated.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.tools.tavily-api-key",
+      "type": "java.lang.String",
+      "description": "The Tavily API key web_search searches with.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.tools.warm-up-at-start",
+      "type": "java.lang.Boolean",
+      "description": "Whether the tools bind their providers when the runtime starts.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": true
+    },
+    {
+      "name": "mindconnect.tools.working-dir-root",
+      "type": "java.lang.String",
+      "description": "The one tree sessions may work in; blank for each user's home.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.code-exec.runtime",
+      "type": "java.lang.String",
+      "description": "The container runtime code runs in.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "auto"
+    },
+    {
+      "name": "mindconnect.code-exec.network",
+      "type": "java.lang.String",
+      "description": "The network executed code may reach.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "none"
+    },
+    {
+      "name": "mindconnect.code-exec.languages",
+      "type": "java.lang.String",
+      "description": "The languages code may be executed in.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.code-exec.memory",
+      "type": "java.lang.String",
+      "description": "The memory executed code may use.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "512m"
+    },
+    {
+      "name": "mindconnect.code-exec.cpus",
+      "type": "java.lang.String",
+      "description": "The CPUs executed code may use.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "1"
+    },
+    {
+      "name": "mindconnect.code-exec.timeout-seconds",
+      "type": "java.lang.String",
+      "description": "How long one execution may run, in seconds.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "60"
+    },
+    {
+      "name": "mindconnect.code-exec.idle-seconds",
+      "type": "java.lang.String",
+      "description": "How long an idle sandbox is kept, in seconds.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "600"
+    },
+    {
+      "name": "mindconnect.working-dirs.choice",
+      "type": "java.lang.Boolean",
+      "description": "Whether a user may point a session at another directory.",
+      "defaultValue": true,
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.vector-store.persistence",
+      "type": "java.lang.String",
+      "description": "Where the vector stores keep their indexes: file or postgres (pgvector); blank follows persistence, or vector-store.url.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.vector-store.backend",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.vector-store.persistence (pgvector is now postgres, memory file); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.vector-store.persistence"
+      }
+    },
+    {
+      "name": "mindconnect.vector-store.url",
+      "type": "java.lang.String",
+      "description": "Where the vector store is.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.vector-store.user",
+      "type": "java.lang.String",
+      "description": "Who the vector store is opened as.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.vector-store.password",
+      "type": "java.lang.String",
+      "description": "The vector store's password.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.vector-store.embedding-config",
+      "type": "java.lang.String",
+      "description": "The LLM config that embeds for the vector stores.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "embeddings"
+    },
+    {
+      "name": "mindconnect.task-queue.persistence",
+      "type": "java.lang.String",
+      "description": "Where the turns' task queue keeps its tasks: memory, file (under the data directory, durable for one process at a time) or postgres; memory unless set — it does not follow mindconnect.persistence.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "memory"
+    },
+    {
+      "name": "mindconnect.persistence",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.persistence.kind; still read where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.persistence.kind"
+      }
+    },
+    {
+      "name": "mindconnect.task-queue.store",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.task-queue.persistence (jdbc is now postgres); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.task-queue.persistence"
+      }
+    },
+    {
+      "name": "mindconnect.task-queue.node-id",
+      "type": "java.lang.String",
+      "description": "The name this process claims tasks under in a shared queue in Postgres; unset, one made from the host.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.task-queue.lease",
+      "type": "java.time.Duration",
+      "description": "How long a claimed task stays this process's without a heartbeat, in a queue in Postgres.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "30s"
+    },
+    {
+      "name": "mindconnect.task-queue.retention",
+      "type": "java.time.Duration",
+      "description": "How long a finished turn's task records (the turn, its tool calls and sub-agents) stay in the task queue, in memory, on files and in Postgres alike; 0 keeps them forever. The turn's messages stay with the session.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "mindconnect.task-queue.maintenance-interval",
+      "type": "java.time.Duration",
+      "description": "How often the task queue renews leases, reclaims expired ones and forgets records past the retention.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "20s"
+    },
+    {
+      "name": "mindconnect.task-queue.cancel-grace",
+      "type": "java.time.Duration",
+      "description": "How long a stopped turn may take to end by itself - keep what the model had said, record how it ended - before the task queue interrupts its thread.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "5s"
+    }
+  ]
+}

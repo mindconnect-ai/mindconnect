@@ -1,6 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.agent.tool.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
 
 import java.util.List;
@@ -23,7 +23,7 @@ import java.util.Optional;
  * always present), so everything works before anyone defines templates.
  * Unregistered store names resolve to it.
  *
- * <p>ToolEnvironment strings: {@code vectorStoreBackend} ({@code pgvector} or
+ * <p>ToolEnvironment strings: {@code vectorStorePersistence} ({@code postgres} — pgvector — or
  * {@code file}; the default follows the persistence), {@code dataBaseDir},
  * {@code vectorStoreUrl} / {@code vectorStoreUser} / {@code vectorStorePassword}
  * (a pgvector database of its own), {@code vectorStoreEmbeddingConfig}

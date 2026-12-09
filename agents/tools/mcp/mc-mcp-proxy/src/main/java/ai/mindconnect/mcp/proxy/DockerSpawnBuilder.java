@@ -10,21 +10,8 @@ import java.util.Map;
  * Builds an {@link McpStdioSpawn} that runs a container in {@code -i --rm}
  * mode and pipes JSON-RPC over stdio.
  *
- * <p>Covers the minimal case an stdio MCP image needs: volumes, env vars,
- * optional command override. Compose-style or network configuration comes
- * later.
- *
- * <p>The binary defaults to {@code docker} and can be any docker-compatible
- * CLI — podman and nerdctl take the same {@code run -i --rm -v -e} flags.
- * Callers that want auto-detection resolve the binary themselves and pass
- * it to {@link #of(String, String)}.
- *
- * <p>Example:
- * <pre>{@code
- *   McpStdioSpawn spawn = DockerSpawnBuilder.of("ghcr.io/gongrzhe/gmail-mcp:latest")
- *       .mount(Path.of(System.getProperty("user.home"), ".gmail-mcp"), "/root/.gmail-mcp")
- *       .build();
- * }</pre>
+ * <p>Any docker-compatible CLI works ({@link #of(String, String)}): podman and
+ * nerdctl take the same {@code run -i --rm -v -e} flags.
  */
 public final class DockerSpawnBuilder {
 
@@ -36,7 +23,7 @@ public final class DockerSpawnBuilder {
     private final List<String> extraDockerFlags = new ArrayList<>();
     private final List<String[]> volumes = new ArrayList<>();
     private final Map<String, String> env = new LinkedHashMap<>();
-    private List<String> commandOverride;
+    private List<String> overrideCommand;
     private Duration startupTimeout = Duration.ofSeconds(45);
     private Duration callTimeout = Duration.ofSeconds(60);
 
@@ -84,7 +71,7 @@ public final class DockerSpawnBuilder {
 
     /** Override the container ENTRYPOINT/CMD (everything after the image name). */
     public DockerSpawnBuilder commandOverride(List<String> command) {
-        this.commandOverride = command == null ? null : List.copyOf(command);
+        this.overrideCommand = command == null ? null : List.copyOf(command);
         return this;
     }
 
@@ -111,14 +98,14 @@ public final class DockerSpawnBuilder {
         }
         args.addAll(extraDockerFlags);
         args.add(image);
-        if (commandOverride != null) {
-            args.addAll(commandOverride);
+        if (overrideCommand != null) {
+            args.addAll(overrideCommand);
         }
 
         return new McpStdioSpawn(
                 binary,
                 args,
-                Map.of(),           // siehe Kommentar oben
+                Map.of(),           // the env goes in as -e flags, see above
                 startupTimeout,
                 callTimeout
         );

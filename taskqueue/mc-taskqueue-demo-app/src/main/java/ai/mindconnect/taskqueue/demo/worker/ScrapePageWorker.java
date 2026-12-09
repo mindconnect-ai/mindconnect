@@ -27,8 +27,8 @@ import java.util.Map;
  * draws up front: it is this worker, applied to itself, and the task tree that
  * comes out IS the link tree.
  *
- * <p>Nothing coordinates it. The two things a central coordinator used to
- * provide come from the queue and one shared map instead:
+ * <p>Nothing coordinates it; the queue and one shared map answer the two
+ * questions a coordinator would:
  * <ul>
  *   <li><b>When is the crawl done?</b> A page that spawned children parks with
  *       {@code suspendUntilChildren()}, so "finished" propagates from the

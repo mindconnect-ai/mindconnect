@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.time.Duration;
 
 class ChannelTest {
 
@@ -186,7 +187,7 @@ class ChannelTest {
         Channel<String> fresh = registry.channel("resp_fresh");    // recent activity
         fresh.publish("now");
 
-        int evicted = registry.evictIdle(java.time.Duration.ofMillis(50));
+        int evicted = registry.evictIdle(Duration.ofMillis(50));
 
         assertThat(evicted).isEqualTo(1);
         assertThat(registry.find("resp_idle")).isEmpty();          // gone — reclaimable
@@ -227,7 +228,7 @@ class ChannelTest {
 
         registry.channel("resp_ops").publish("x");
         TimeUnit.MILLISECONDS.sleep(60);
-        registry.evictIdle(java.time.Duration.ofMillis(30));
+        registry.evictIdle(Duration.ofMillis(30));
         registry.remove("resp_never_seen");           // no channel — no event
 
         assertThat(lifecycle).containsExactly("up:resp_ops", "down:resp_ops");

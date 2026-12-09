@@ -5,9 +5,9 @@ sidebar_position: 9
 
 # Bundled agents
 
-The Admin UI and the CLI ship almost the same set of agent definitions
-(`src/main/resources/initial-data/agent-definitions/`) — the Admin UI adds one
-extra, `summarizer`. They're loaded on first start and you can edit or add to
+The Admin UI and the CLI ship the same set of agent definitions
+(`initial-data/agent-definitions/` of `agents/platform/mc-agent-seeds`) — the
+Admin UI adds one extra, `summarizer`, in its own resources. They're loaded on first start and you can edit or add to
 them.
 
 An agent is *system prompt + LLM config + tools*. All of them reference the
@@ -19,18 +19,22 @@ bundled agent follows.
 
 | Agent | What it does | Key tools |
 |-------|--------------|-----------|
-| **assistant-with-tools** | General developer assistant — runs commands, reads/writes files, browses documents, sends email, and calls other agents. | `bash`, `file_*`, `read_document`, `run_agent`, `todo_write`, `gmail_*` |
-| **planner** | Orchestrator: decomposes a large task into sub-tasks and delegates each to a specialized sub-agent. | `run_agent`, `run_agents`, `todo_*`, `workspace_*` |
-| **research-lead** | Research orchestrator: splits a question into sub-topics, dispatches them to `web-researcher` **in parallel**, then verifies and writes a report. | `run_agents`, `run_agent`, `todo_*`, `workspace_*` |
+| **default-chat** | What a chat runs on when it was not started from an agent: runs commands, reads and writes files, searches the web, reads documents, remembers the user. | `bash`, `file_*`, `web_search`, `read_document`, `code_execute`, `memory_*`, `todo_write`, `gmail_*`; calls `url-reader`, `explorer`, `presentation-builder` |
+| **coding-assistant** | Works in a code project: finds its way around, edits files, runs builds and tests. | `grep`, `glob`, `file_*`, `bash`, `process_*`, `todo_write`; calls `explorer` |
+| **planner** | Orchestrator: decomposes a large task into sub-tasks and delegates each to a specialized sub-agent. | `todo_*`; calls `explorer`, `code-analyst`, `document-analyst`, `web-researcher`, `verifier` |
+| **research-lead** | Research orchestrator: splits a question into sub-topics, dispatches them to `web-researcher` **in parallel**, then verifies and writes a report. | `todo_*`; calls `web-researcher`, `verifier` |
 
-See the [research-lead flow](./research-lead-flow.md) for `research-lead` end to
+An agent that names sub-agents has `run_agent`, `run_agents` and `send_to_agent` from the
+runtime ([sub-agents](./sub-agents.md)).
+
+See the [research-lead flow](./sub-agents.md#the-research-lead-flow) for `research-lead` end to
 end.
 
 ## Web research sub-agents
 
 | Agent | What it does | Key tools |
 |-------|--------------|-----------|
-| **web-researcher** | Focused web research; finds pages and delegates reading them to `url-reader`, returns structured findings. Uses `openai-default`. | `web_search`, `run_agent` |
+| **web-researcher** | Focused web research; finds pages and delegates reading them to `url-reader`, returns structured findings. | `web_search`; calls `url-reader` |
 | **url-reader** | Reads **one** web page (static or JS-rendered) and returns only the relevant excerpts. | `web_read`, `web_read_browser` |
 | **verifier** | Adversarial check: given a claim and its evidence, tries to **refute** it. | `web_read`, `file_read`, `read_document`, `bash` |
 
@@ -57,16 +61,33 @@ end.
 
 ## Internal helpers
 
-These are used by the runtime itself (summarization, titling, quality checks)
-rather than driven directly:
+Helpers for one text at a time. No agent is offered them as a sub-agent
+(`callableByAgents: false`), and the runtime's own titles and summaries need
+none of them:
 
 | Agent | What it does |
 |-------|--------------|
-| **conversation-summarizer** | Summarizes older turns for working-memory compression. |
-| **tool-summarizer** | Compresses large tool results after the first LLM turn. |
+| **conversation-summarizer** | Summarizes older turns of a conversation. |
+| **tool-summarizer** | Compresses a large tool result. |
 | **summarizer** | Writes concise Markdown summaries of any text it is given (Admin UI only). |
 | **title-generator** | Generates a short conversation title from the first message. |
-| **answer-relevance-checker** | Reviews a draft answer for relevance and returns a verdict. |
+| **answer-relevance-checker** | Reviews a draft answer for relevance; runs where an agent names it in `responseReviewers`. |
+
+## Tools that ask first
+
+Of the bundled agents' tools, `bash`, `file_write`, `file_edit`,
+`process_kill`, `code_execute` and the `gmail_*` tools (every MCP tool) change
+something outside the conversation, so each call waits for your approval
+unless a permission rule allows it ([which tools ask
+first](./built-in-tools.md#which-tools-ask-first)): `coding-assistant`,
+`default-chat`, `presentation-builder` and the sub-agents that carry `bash` or
+`file_edit` (`explorer`, `code-analyst`, `verifier`) wait for it, a sub-agent's
+question showing in the chat that called it. Answer in the chat or the CLI —
+once, for the rest of the session, or no; an approval nobody answers is
+rejected after `agent.approval.time-limit` (10 minutes) — or let every such
+tool run unasked with `mindconnect.agent.tools.permission-mode=ALLOW`
+(`MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE=ALLOW`); a tool entry marked
+`needsApproval` keeps asking either way.
 
 ## Skills
 

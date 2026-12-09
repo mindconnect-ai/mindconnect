@@ -1,0 +1,512 @@
+package ai.mindconnect.agent.protocol.runtime;
+
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.TestOnly;
+import java.io.ByteArrayInputStream;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.protocol.Conversation;
+import ai.mindconnect.agent.protocol.Response;
+import ai.mindconnect.agent.protocol.Session;
+import ai.mindconnect.agent.protocol.StoredFile;
+import ai.mindconnect.agent.protocol.api.AgentResponses;
+import ai.mindconnect.agent.protocol.api.Conversations;
+import ai.mindconnect.agent.protocol.api.Files;
+import ai.mindconnect.agent.protocol.api.ResponseRequest;
+import ai.mindconnect.agent.protocol.api.Sessions;
+import ai.mindconnect.agent.protocol.api.SubscribeRequest;
+import ai.mindconnect.agent.protocol.api.Subscription;
+import ai.mindconnect.agent.protocol.event.ResponseEvent;
+import ai.mindconnect.agent.protocol.item.ContentPart;
+import ai.mindconnect.agent.protocol.item.ConversationItem;
+import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
+
+/**
+ * The agent protocol on the runtime: a session is a managed session on a
+ * stored agent, a response is one turn of it — or the stretch of a turn
+ * between two questions — and a conversation is the messages of a session.
+ *
+ * <p>Everything is the caller's: a session, a response or a file of somebody
+ * else is answered like one that does not exist. Who the caller is, the
+ * host says with every call ({@code caller}).
+ *
+ * <p>A turn that has to ask — whether it may run a tool, the user a question —
+ * ends the response {@code INCOMPLETE} with the questions, of every kind; the
+ * answer — an {@code InterruptionResponse} as the next input, a decision or a
+ * reply in words — lets the same turn go on as a new response.
+ */
+public final class AgentRuntimeBackend {
+
+    /** How long a response stays retrievable once its turn has ended. */
+    static final Duration KEPT_FOR = Duration.ofHours(1);
+
+    private final PluginRegistry registry;
+    private final Supplier<UserId> caller;
+    private final FileStore fileStore;
+    private final FileAttacher fileAttacher;
+    private final Clock clock;
+    /** What all views of one backend share: the responses there are, their turns and whose they are. */
+    private final Map<String, Kept> responses;
+
+    /** A response as this backend keeps it. */
+    private record Kept(ResponseAssembler assembler, TurnId turnId, UserId owner, Instant createdAt) {
+    }
+
+    private AgentRuntimeBackend(PluginRegistry registry, Supplier<UserId> caller, FileStore fileStore,
+                                FileAttacher fileAttacher, Clock clock, Map<String, Kept> responses) {
+        this.registry = registry;
+        this.caller = caller;
+        this.fileStore = fileStore;
+        this.fileAttacher = fileAttacher;
+        this.clock = clock;
+        this.responses = responses;
+    }
+
+    /** @param caller who is calling right now; asked with every call */
+    public static AgentRuntimeBackend on(PluginRegistry registry, Supplier<UserId> caller) {
+        return new AgentRuntimeBackend(registry, caller, null, null, Clock.systemUTC(), new ConcurrentHashMap<>());
+    }
+
+    /** With file support: where an upload is stored, and how a stored file gets to a session. */
+    public AgentRuntimeBackend withFiles(FileStore fileStore, FileAttacher fileAttacher) {
+        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, clock, responses);
+    }
+
+    /** The same backend on another clock, for a test of how long responses are kept. */
+    @TestOnly
+    AgentRuntimeBackend withClock(Clock other) {
+        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, other, responses);
+    }
+
+    public UserId currentUser() {
+        return caller.get();
+    }
+
+    /**
+     * The same backend, acting for {@code user} whatever thread calls it — for
+     * work that outlives the request it began in, such as a stream.
+     */
+    public AgentRuntimeBackend actingFor(UserId user) {
+        return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, clock, responses);
+    }
+
+    public Sessions sessions() { return sessionsApi; }
+    public AgentResponses responses() { return responsesApi; }
+    public Conversations conversations() { return conversationsApi; }
+    public Files files() { return filesApi; }
+
+    public Session open(String agentName) { return sessionsApi.open(agentName); }
+    public Response create(ResponseRequest request) { return responsesApi.create(request); }
+
+    private SessionManagement sessionManagement() {
+        return registry.get(SessionManagement.class);
+    }
+
+    private static SessionId runtimeId(String sessionId) {
+        return SessionId.of(sessionId);
+    }
+
+    private Optional<ManagedSession> ownedSession(String sessionId) {
+        UserId user = caller.get();
+        try {
+            return sessionManagement().findSession(runtimeId(sessionId))
+                    .filter(session -> session.isOwnedBy(user));
+        } catch (IllegalArgumentException notASessionId) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Drops the responses created before {@code cutoff} whose turn has ended, so the backend does not
+     * keep every response of its lifetime in memory. A turn still running keeps its response.
+     */
+    private void forgetEndedBefore(Instant cutoff) {
+        TurnService turnService = registry.get(TurnService.class);
+        responses.entrySet().removeIf(entry -> entry.getValue().createdAt().isBefore(cutoff)
+                && turnService.findTurn(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
+    }
+
+    private Optional<ResponseAssembler> ownedResponse(String responseId) {
+        UserId user = caller.get();
+        Kept kept = responseId == null ? null : responses.get(responseId);
+        if (kept == null || !user.equals(kept.owner())) {
+            return Optional.empty();
+        }
+        return Optional.of(kept.assembler());
+    }
+
+    private static String conversationOf(ManagedSession session) {
+        return ProtocolParts.conversationOf(session);
+    }
+
+    private final Sessions sessionsApi = new Sessions() {
+
+        @Override
+        public Session open(String agentName) {
+            ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
+                    .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
+            SessionManagement management = sessionManagement();
+            return ProtocolParts.session(management.open(management.specOn(caller.get(), agent.id())));
+        }
+
+        @Override
+        public Session openOn(String conversationId, String agentName) {
+            throw new RuntimeBackendException(
+                    "openOn is not supported yet — the runtime binds the conversation "
+                            + "when the session is created");
+        }
+
+        @Override
+        public Optional<Session> get(String sessionId) {
+            return ownedSession(sessionId).map(ProtocolParts::session);
+        }
+    };
+
+    private final AgentResponses responsesApi = new AgentResponses() {
+
+        @Override
+        public Response create(ResponseRequest request) {
+            if (!request.clientTools().isEmpty()) {
+                throw new RuntimeBackendException("clientTools are not supported by the "
+                        + "runtime backend yet — register tools on the agent definition");
+            }
+            ManagedSession session = ownedSession(request.sessionId()).orElseThrow(() ->
+                    new RuntimeBackendException("Unknown session " + request.sessionId()));
+
+            String responseId = "resp_" + UUID.randomUUID();
+            AgentDefinition agent = sessionManagement().findAgent(session.id()).orElseThrow(() ->
+                    new RuntimeBackendException("Session " + request.sessionId() + " has no agent"));
+            ResponseAssembler assembler = new ResponseAssembler(responseId,
+                    conversationOf(session), request.sessionId(), agent);
+            // In place before the turn is set going: a turn that is continued has said things
+            // before, and those are in the response that was answered then.
+            ResponseTurnListener listener = new ResponseTurnListener(assembler);
+            TurnId turnId = request.input().size() == 1
+                    && request.input().get(0) instanceof ConversationItem.InterruptionResponse answer
+                    ? answered(session, answer, listener)
+                    : submitted(session, prepareInput(request), listener);
+            forgetEndedBefore(clock.instant().minus(KEPT_FOR));
+            responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
+            assembler.addMetadata("mc.turnId", turnId.value());
+
+            if (!request.background()) {
+                listener.awaitSettled();
+            }
+            return assembler.snapshot();
+        }
+
+        /** A new turn of the session, on the agent the session keeps. */
+        private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
+                                 TurnListener listener) {
+            return registry.get(TurnService.class).submit(TurnRequest.of(session.id(), input), listener);
+        }
+
+        /**
+         * The turn that waits for this answer, going on with it. An answer of another kind than the
+         * request — a decision, a reply in words — is refused and the request stays open.
+         */
+        private TurnId answered(ManagedSession session, ConversationItem.InterruptionResponse answer,
+                                ResponseTurnListener listener) {
+            TurnService turnService = registry.get(TurnService.class);
+            Interruption open = turnService.getOpenInterruptions(session.id()).stream()
+                    .filter(asked -> asked.id().equals(answer.requestId())).findFirst()
+                    .orElseThrow(() -> notOpen(session, answer));
+            InterruptionAnswer given = given(answer);
+            // Listening first: the turn exists, and nothing of how it goes on is missed.
+            TurnId goesOn = answeredThrough(turnService, open.turnId());
+            turnService.listen(goesOn, listener);
+            AnswerDelivery delivery = turnService.submitResume(goesOn, List.of(given));
+            if (delivery.notDelivered().isEmpty()) {
+                return goesOn;
+            }
+            listener.letGo();
+            if (delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
+                throw new RuntimeBackendException("Request " + answer.requestId() + " in session "
+                        + session.id().value() + (given.decidesApproval()
+                        ? " asks for a reply in words, not for a decision"
+                        : " asks for a decision, not for a reply in words"));
+            }
+            throw notOpen(session, answer);
+        }
+
+        private static InterruptionAnswer given(ConversationItem.InterruptionResponse answer) {
+            String id = answer.requestId();
+            if (answer.approved() == null) {
+                return InterruptionAnswer.text(id, answer.text());
+            }
+            if (!answer.approved()) {
+                return InterruptionAnswer.reject(id, answer.note());
+            }
+            return answer.remember() ? InterruptionAnswer.approveForSession(id) : InterruptionAnswer.approve(id);
+        }
+
+        /**
+         * The turn a question is answered through and that goes on with the answer: the turn that
+         * asked, or the one above it that waits for it — the turn without a parent.
+         */
+        private TurnId answeredThrough(TurnService turnService, TurnId asked) {
+            TurnId turnId = asked;
+            for (Optional<TurnId> parent = parentOf(turnService, turnId); parent.isPresent(); parent = parentOf(turnService, turnId)) {
+                turnId = parent.get();
+            }
+            return turnId;
+        }
+
+        private Optional<TurnId> parentOf(TurnService turnService, TurnId turnId) {
+            return turnService.findTurn(turnId).flatMap(Turn::parentId);
+        }
+
+        private RuntimeBackendException notOpen(ManagedSession session, ConversationItem.InterruptionResponse answer) {
+            return new RuntimeBackendException("No open request " + answer.requestId() + " in session "
+                    + session.id().value() + " that this answers");
+        }
+
+        @Override
+        public Optional<Response> get(String responseId) {
+            return ownedResponse(responseId).map(ResponseAssembler::snapshot);
+        }
+
+        @Override
+        public boolean cancel(String responseId) {
+            if (ownedResponse(responseId).isEmpty()) {
+                return false;
+            }
+            TurnId turnId = responses.get(responseId).turnId();
+            Optional<Turn> turn = turnId == null ? Optional.empty() : registry.get(TurnService.class).findTurn(turnId);
+            if (turn.isEmpty() || turn.get().status().isFinal()) {
+                return false;
+            }
+            registry.get(TurnService.class).cancel(turnId);
+            return true;
+        }
+
+        @Override
+        public Subscription subscribe(SubscribeRequest request, Consumer<ResponseEvent> consumer) {
+            ResponseAssembler assembler = ownedResponse(request.responseId()).orElseThrow(() ->
+                    new RuntimeBackendException("Unknown response " + request.responseId()));
+            // includeChildren: a called agent's turn is folded into the parent's
+            // items by the assembler, so there is nothing separate to merge.
+            return assembler.subscribe(request.afterSeq(), consumer);
+        }
+
+        /**
+         * The user's message as a turn's input: its text, and each image as a
+         * part of its own. A document does not travel with the message — it is
+         * attached to the session, where the agent finds it.
+         */
+        private List<ai.mindconnect.agent.loop.domain.ContentPart> prepareInput(ResponseRequest request) {
+            if (request.input().size() != 1
+                    || !(request.input().get(0) instanceof ConversationItem.Message message)) {
+                throw new RuntimeBackendException("The runtime backend currently accepts exactly "
+                        + "one user message or one answer to a question as input");
+            }
+            SessionId sessionId = SessionId.of(request.sessionId());
+            StringBuilder text = new StringBuilder();
+            List<ai.mindconnect.agent.loop.domain.ContentPart> media = new ArrayList<>();
+            for (ContentPart part : message.content()) {
+                switch (part) {
+                    case ContentPart.Text t -> {
+                        if (!text.isEmpty()) text.append("\n");
+                        text.append(t.text());
+                    }
+                    case ContentPart.Document d -> attachDocument(sessionId, d);
+                    case ContentPart.Image i -> media.add(ProtocolParts.image(attachImage(sessionId, i)));
+                    default -> throw new RuntimeBackendException("Content part not supported by "
+                            + "the runtime backend yet: " + part.getClass().getSimpleName());
+                }
+            }
+            if (text.isEmpty() && media.isEmpty()) {
+                throw new RuntimeBackendException(
+                        "The runtime backend needs a text or image part in the user message");
+            }
+            List<ai.mindconnect.agent.loop.domain.ContentPart> parts = new ArrayList<>();
+            parts.add(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text.toString()));
+            parts.addAll(media);
+            return List.copyOf(parts);
+        }
+
+        private void attachDocument(SessionId sessionId, ContentPart.Document doc) {
+            fileAttacher.attach(sessionId, resolve(doc.source(), doc.name()));
+        }
+
+        private ai.mindconnect.filestore.domain.StoredFile attachImage(SessionId sessionId, ContentPart.Image image) {
+            var stored = resolve(image.source(), inlineImageName(image.source()));
+            fileAttacher.attach(sessionId, stored);
+            return stored;
+        }
+
+        /**
+         * A name for an inline image — the session records attachments by
+         * name, so two pictures in one conversation must not share one.
+         */
+        private static String inlineImageName(ContentPart.MediaSource source) {
+            String extension = source instanceof ContentPart.MediaSource.Inline in
+                    && in.mediaType() != null && in.mediaType().startsWith("image/")
+                    ? "." + in.mediaType().substring("image/".length()).replace("jpeg", "jpg")
+                    : "";
+            return "image-" + UUID.randomUUID().toString().substring(0, 8) + extension;
+        }
+
+        /**
+         * The stored file behind a media source: looked up (FileId) or stored
+         * now (Inline). A file the caller may not read is unknown — attaching
+         * it would put its content in front of the caller's model.
+         */
+        private ai.mindconnect.filestore.domain.StoredFile resolve(ContentPart.MediaSource source, String name) {
+            requireFiles();
+            UserId user = caller.get();
+            return switch (source) {
+                case ContentPart.MediaSource.FileId f -> fileStore.find(ai.mindconnect.filestore.domain.FileId.of(f.fileId()))
+                        .filter(stored -> stored.readableBy(user == null ? null : user.value()))
+                        .orElseThrow(() -> new RuntimeBackendException(
+                                "Unknown file id " + f.fileId() + " — upload via files() first"));
+                case ContentPart.MediaSource.Inline in -> storeInline(name, in, user);
+                case ContentPart.MediaSource.Url u -> throw new RuntimeBackendException(
+                        "Url media sources are not supported by the runtime backend yet");
+            };
+        }
+
+        private ai.mindconnect.filestore.domain.StoredFile storeInline(String name,
+                                                                ContentPart.MediaSource.Inline in,
+                                                                UserId user) {
+            try {
+                byte[] bytes = java.util.Base64.getDecoder().decode(in.base64Data());
+                return fileStore.save(name, in.mediaType(), new ByteArrayInputStream(bytes), user == null ? null : user.value());
+            } catch (Exception e) {
+                throw new RuntimeBackendException("Failed to store inline document: " + e.getMessage(), e);
+            }
+        }
+    };
+
+    private final Files filesApi = new Files() {
+
+        @Override
+        public StoredFile upload(String filename, String mediaType, byte[] content) {
+            requireFiles();
+            UserId user = caller.get();
+            try {
+                var stored = fileStore.save(filename, mediaType, new ByteArrayInputStream(content), user == null ? null : user.value());
+                return toProtocolFile(stored);
+            } catch (Exception e) {
+                throw new RuntimeBackendException("Upload failed: " + e.getMessage(), e);
+            }
+        }
+
+        /** The caller's file — or one stored before creators were recorded, which anyone may read by id. */
+        @Override
+        public Optional<StoredFile> get(String fileId) {
+            requireFiles();
+            UserId user = caller.get();
+            return fileStore.find(ai.mindconnect.filestore.domain.FileId.of(fileId))
+                    .filter(stored -> stored.readableBy(user == null ? null : user.value()))
+                    .map(AgentRuntimeBackend::toProtocolFile);
+        }
+    };
+
+    private static StoredFile toProtocolFile(ai.mindconnect.filestore.domain.StoredFile stored) {
+        return new StoredFile(stored.id().value(), stored.name(), stored.contentType(), stored.size());
+    }
+
+    private void requireFiles() {
+        if (fileStore == null || fileAttacher == null) {
+            throw new RuntimeBackendException("File support is not wired — call "
+                    + "withFiles(fileStore, attacher)");
+        }
+    }
+
+    private final Conversations conversationsApi = new Conversations() {
+
+        @Override
+        public Conversation create() {
+            throw new RuntimeBackendException("Standalone conversations are not supported yet — "
+                    + "the runtime creates the conversation when a session opens");
+        }
+
+        /** A conversation is the caller's session of that id: nobody reads another one's. */
+        @Override
+        public Optional<Conversation> get(String conversationId) {
+            return ownedSession(conversationId)
+                    .map(session -> new Conversation(conversationOf(session), session.createdAt()));
+        }
+
+        @Override
+        public ConversationItemRecord append(String conversationId, ConversationItem item) {
+            throw new RuntimeBackendException("Direct append is not supported yet — items are "
+                    + "appended by runtime turns (native item storage is concept 9)");
+        }
+
+        @Override
+        public List<ConversationItemRecord> items(String conversationId, long afterSeq, int limit) {
+            // Writes the tool calls of an item; nothing else here writes JSON.
+            com.fasterxml.jackson.databind.ObjectMapper json = registry.get(JsonMapperFactory.class).create();
+            // What a call asks somebody outside is no item of the conversation: it is the approval request while it is open.
+            return ownedSession(conversationId).map(session -> sessionManagement().getMessages(session.id()).stream()
+                            .filter(m -> m.sequence() > afterSeq && m.message().type() != TurnMessage.Type.INTERRUPTION)
+                            .limit(limit)
+                            .map(m -> toItem(m, json))
+                            .toList())
+                    .orElse(List.of());
+        }
+
+        /** Lossy mapping from a session's messages: the runtime stores messages, not items. */
+        private ConversationItemRecord toItem(ManagedMessage stored, com.fasterxml.jackson.databind.ObjectMapper json) {
+            TurnMessage m = stored.message();
+            String shown = m.metadata().get(SessionStore.COMPRESSED) instanceof String note ? note : m.text();
+            ConversationItem item = switch (m.type()) {
+                case USER -> ProtocolParts.message(ai.mindconnect.agent.protocol.item.Role.USER, m);
+                case ASSISTANT -> ProtocolParts.message(ai.mindconnect.agent.protocol.item.Role.ASSISTANT, m);
+                case TOOL_CALL -> new ConversationItem.FunctionCall(stored.id(), "tool_calls",
+                        Map.of("_raw", toolCallsJson(m, json)));
+                case TOOL_RESULT -> new ConversationItem.FunctionCallOutput(stored.id(), shown, false);
+                default -> ConversationItem.Message.assistant(shown);
+            };
+            return new ConversationItemRecord(stored.id(), stored.sequence(), item);
+        }
+
+        /** The calls in the item's shape: {@code {"toolCalls":[{id, name, arguments}]}}. */
+        private String toolCallsJson(TurnMessage m, com.fasterxml.jackson.databind.ObjectMapper json) {
+            List<Map<String, Object>> calls = m.toolCalls().stream().map(call -> {
+                Map<String, Object> entry = new java.util.LinkedHashMap<>();
+                entry.put("id", call.callId());
+                entry.put("name", call.toolName());
+                entry.put("arguments", call.arguments());
+                return entry;
+            }).toList();
+            try {
+                return json.writeValueAsString(Map.of("toolCalls", calls));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new IllegalStateException("Tool calls of message " + m.id() + " cannot be written", e);
+            }
+        }
+    };
+}

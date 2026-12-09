@@ -15,19 +15,9 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * {@link WorkflowDataRepository} on Postgres: one row of {@code mc_workflow}
- * per definition, keyed by the repository's partition and the id the caller
- * saves it under — which the file store turns into a file name and this store
- * keeps as it is. One partition never sees the rows of another.
- *
- * <p>The document is written by the workflow area's own
- * {@link JacksonWorkflowSerializer}, not by a generic mapper: step
- * polymorphism and the mixins live there, and a definition in the database
- * must read back exactly as the same definition in a file would.
- *
- * <p>An installation that kept its workflows in files keeps them:
- * {@link #importFiles} reads what the file store wrote, once, into a
- * partition that has no row yet.
+ * {@link WorkflowDataRepository} on Postgres, keyed by partition and id. Written
+ * by the {@link JacksonWorkflowSerializer}, not a generic mapper, so a definition
+ * reads back exactly as the same definition in a file would.
  */
 public final class PgWorkflowDataRepository implements WorkflowDataRepository {
 
@@ -70,15 +60,8 @@ public final class PgWorkflowDataRepository implements WorkflowDataRepository {
     }
 
     /**
-     * Imports the definitions a file store kept in {@code directory} — one
-     * {@code <id>.json} each, as {@code FileWorkflowDataRepository} writes
-     * them, under the id the file store listed them by — when this partition
-     * has no row yet. Once: after the first look the files are not read
-     * again, even when every row has been deleted since. They stay where
-     * they are.
-     *
-     * <p>A file that is not a workflow is skipped with a warning rather than
-     * holding up the start.
+     * Imports the definitions a file store kept in {@code directory}, once, when
+     * this partition has no row yet; a file that is not a workflow is skipped with a warning.
      *
      * @return how many definitions were imported
      */

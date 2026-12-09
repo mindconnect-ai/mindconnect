@@ -10,7 +10,7 @@ runs on, as a plain JSON API under `/api`. It is what the desktop chat client
 talks to, and what your own front end would talk to.
 
 ```bash
-mvn -f agents/server/app/mc-agent-api-app/pom.xml spring-boot:run
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run
 ```
 
 Interactive documentation ships with the server: **http://localhost:8080/swagger-ui.html**,
@@ -46,6 +46,7 @@ the request. In Swagger UI, **Authorize** takes the token. See
 | `PUT /api/sessions/{id}/working-dir` | change them — body `{workingDir, additionalDirs?}`; a null or blank `workingDir` clears it, an absent `additionalDirs` keeps the current ones, an empty list clears them |
 | `GET /api/directories?path=` | one level of the tree the caller may work in: `{root, current, parent, subdirs, truncated}` — the root without `path` |
 | `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`QUEUED`, `RUNNING`, `WAITING`: busy; `INTERRUPTED`: waits for an answer), both `null` when idle |
+| `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`AGENT_CHANGED`, `AGENT_DELETED`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
 | `GET /api/sessions/{id}/history` | the persisted messages |
 | `DELETE /api/sessions/{id}` | delete the session |
 
@@ -59,7 +60,7 @@ place in the session and the message as the turn wrote it:
     "message": {
       "id": "f4e1…", "turnId": "t1", "type": "TOOL_CALL",
       "content": [],
-      "toolCalls": [ { "callId": "call_1", "name": "get_current_datetime", "arguments": {} } ],
+      "toolCalls": [ { "callId": "call_1", "name": "get_current_datetime", "arguments": {}, "tool": "get_current_datetime" } ],
       "metadata": { "callIds": ["call_1"] }
     },
     "durationMillis": null, "tokens": null
@@ -67,10 +68,14 @@ place in the session and the message as the turn wrote it:
 ]
 ```
 
-`type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED` or `TOOL_RESULT`. A
+`type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED`, `TOOL_RESULT` or
+`INTERRUPTION` — what a call asked before it went on, with `callId`, `toolName`, `kind`
+and `details` in `metadata`, and `answer`, `answerId`, `answeredAt` and `timedOut` once it is answered. A
 content part names its kind: `{"kind": "text", "text": "…"}`, or
 `{"kind": "image", "source": {…}, "detail": "AUTO"}`. A tool result carries its
-text in `content` and `callId`, `toolName` and `failed` in `metadata`.
+text in `content` and `callId`, `toolName` and `failed` in `metadata`; it is
+stored when its call ends, so the results of calls made together stand in the
+order the calls ended.
 `sequence` is what `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` removes
 by.
 
@@ -86,7 +91,7 @@ stored:
     "instructions": "You research …",
     "modelSettings": { "model": "agent-default" },
     "tools": [ { "name": "web_search", "deferred": false, "metadata": { "needsApproval": true } } ],
-    "maxRounds": 10,
+    "maxRounds": 20,
     "metadata": { "subAgents": ["url-reader"], "skills": ["weekly-report"], "memory": { "strategy": "compact" } }
   },
   "group": "assistants", "icon": "telescope", "welcomeMessage": "…",
@@ -95,19 +100,31 @@ stored:
 ```
 
 `definition` is what the runtime runs; its `metadata` holds what a capability
-reads under its own key: `subAgents`, `callableByAgents` (`false`: no other
-agent may call it; absent: yes), `responseReviewers`, `skills` (absent:
+reads under its own key: `subAgents`, `callable` (`false`: no other
+agent may call it; absent: yes), `reviewers`, `skills` (absent:
 every skill, an empty list: none), `memory`. A seed file or a registry entry
 written before 1.0 — fields flat, `systemPrompt`, `llmConfigName`,
 `memoryConfig` — is still read, and stored in the shape above. `POST` and `PUT`
 take the flat fields they always took (`name`, `description`, `systemPrompt`,
 `welcomeMessage`, `llmConfigName`, and on `PUT` also `maxIterations`,
-`responseReviewers`, `callableAgents`, `skills` as `{mode, names}`, `version`).
+`responseReviewers`, `callableAgents` — the sub-agents, stored as `subAgents` —, `skills` as
+`{mode, names}`, `version`).
+
+Every agent names its model. A `POST` without `llmConfigName` gets the installation's default
+config (`mindconnect.llm.default-config`, else the only config of `mindconnect.llm.configs`); where
+there is none, it is refused with `400` and `{"error": "Name the LLM config the agent runs on in
+llmConfigName: …"}`. A seed file or registry entry of the earlier flat form without
+`llmConfigName` is refused as well.
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
-workingDir, additionalDirs, createdAt}`. `status` says what goes on in it right
-now — `IDLE`, `BUSY` or `WAITING` — and is read from its turn whenever the
-session is asked for.
+workingDir, additionalDirs, createdAt, turnId, turnStatus, agentOutdated,
+agentChangedInSession}`. `status` says what goes on in it and in
+every session beneath it — a sub-agent's, also one in the background:
+`BUSY` (something works — a turn runs, also beside a call that asks already; it
+comes first), `NEEDS_APPROVAL` (nothing works and a tool call waits for an
+approval), `NEEDS_INPUT` (nothing works and the agent asked something else) or
+`IDLE`. A single session is read as it is now; a list shows the
+status last found, which is kept with each session whenever it changes.
 
 A server serves any number of namespaces. A call names the one it works in
 in the address — `/ns/{namespace}/api/…`, so an OpenAI-compatible client
@@ -126,23 +143,47 @@ someone else's answers 404, exactly like one for an id that does not exist.
 No request names its user: a `userId` an older client still sends is ignored.
 Agents, LLM configs, knowledge-base vector stores and workflows are shared
 configuration, open to every authenticated caller; a chat's upload store
-(`session-…`) answers only to the chat's user.
+(`session-…`) answers only to the chat's user. The Admin UI app, which serves
+the same API, lets a [user of the namespace](./admin-ui/deploying.md#who-may-work-where)
+chat over their own sessions (`/api/sessions`, `/api/users`, `/api/directories`,
+`/api/files`, `/api/memories`, `GET /api/agents`, `/v1/responses` with an agent
+as `model`, `/v1/files`) and answers `403` elsewhere; an admin lists every
+session of the namespace with `GET /api/sessions?all=true` and opens any of them.
 
 ## Concurrent edits
 
-Agents, LLM configs and vector-store templates carry a `version` that every
-save raises. Send the version you read with a save to have it refused when
+Agents, LLM configs, skills and vector-store templates carry a `version` that
+every save raises. Send the version you read with a save to have it refused when
 someone else saved in between:
 
-- `PUT /api/agents/{id}` — `version` in the body, next to the fields you change
+- `PUT /api/agents/{id}`, `PUT /api/skills/{id}` — `version` in the body, next to
+  the fields you change
 - `POST /api/llm-configs`, `POST /api/vector-stores/templates` — the object as
   you read it, `version` included
 
-A stale version answers `409 Conflict`, with `expectedVersion` and
-`storedVersion` in the body: read the object again and decide what to keep.
-Without a `version` a save overwrites whatever is stored, as it always did —
-what an import or a seed wants. A template saved with `"version": 0` is
+A stale version answers `409 Conflict` with the code `STALE_VERSION` and both
+versions. Read the object again and decide what to keep. Without a `version` a save overwrites whatever is stored — what an
+import or a seed wants. A template saved with `"version": 0` is
 refused when one of that name exists already.
+
+### Conflicts
+
+Every `409 Conflict` has the same body, whatever it is about:
+
+```json
+{"error": "Agent planner was changed meanwhile (edited version 3, stored version 5)",
+ "code": "STALE_VERSION", "expectedVersion": 3, "storedVersion": 5}
+```
+
+`expectedVersion` and `storedVersion` are `null` for every code but `STALE_VERSION`.
+
+| `code` | |
+|---|---|
+| `STALE_VERSION` | the object was saved since you read it; nothing was written |
+| `NAME_TAKEN` | another skill has the name |
+| `READ_ONLY` | the LLM config comes from the application's configuration and is changed there |
+| `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
+| `WRONG_KIND` | the answer is of another kind than the question, which stays open |
 
 ## OpenAI Responses API
 
@@ -153,7 +194,7 @@ separate process).
 
 | Endpoint | Purpose |
 |----------|---------|
-| `POST /v1/responses` | create a response — body as OpenAI defines it: `model`, `input`, `instructions`, `previous_response_id`, `stream`; with `stream: true` (in the body, where the SDKs put it) the answer is the SSE event stream |
+| `POST /v1/responses` | create a response — body as OpenAI defines it: `model`, `input`, `previous_response_id`, `conversation`, `background`, `stream`; with `stream: true` (in the body, where the SDKs put it) the answer is the SSE event stream |
 | `GET /v1/responses/{id}` | retrieve a response |
 | `POST /v1/responses/{id}/cancel` | cancel one still running |
 | `POST /v1/files` | upload a file (multipart `file`, `purpose`) and get its `file_id` for `input_file` / `input_image` parts |
@@ -163,7 +204,11 @@ A user message's `content` may be a string or a list of parts, as OpenAI
 defines them: `input_text` (`text`), `input_image` (`image_url` as an
 http(s) or `data:` URL, or `file_id`; optional `detail`) and `input_file`
 (`file_data` as a `data:` URL with `filename`, `file_url`, or `file_id`). A
-URL is fetched by the server. An image or PDF goes to the model with the
+URL is fetched by the server: http or https only, at most 25 MB and 30 seconds,
+and only from a host whose every address is public — loopback, private,
+link-local (the cloud metadata address among them) and unique-local addresses
+are refused with a 400, and so is a redirect to one. An operator lets a host
+through with `mindconnect.responses.fetch.allowed-hosts`. An image or PDF goes to the model with the
 message when its config declares the capability; any other document is
 ingested into the session's store and reached through `vector_search`. A part
 of another type is refused with a 400 rather than dropped.
@@ -183,9 +228,33 @@ Responses, conversations and files belong to the authenticated caller, as on
 `conversation` that is not the caller's is treated like an unknown one.
 
 Not supported: client-side function tools — this runtime executes tools
-inside the turn instead of handing them back to the caller — skills, and
-messages with a role other than `user` in `input` (the session keeps the
-earlier turns; continue with `previous_response_id`).
+inside the turn instead of handing them back to the caller —, `instructions`
+(the agent's own hold), skills, and messages with a role other than `user` in
+`input` (the session keeps the earlier turns; continue with
+`previous_response_id`).
+
+A turn that waits for an answer ends its response `incomplete` with the reason
+`waiting_for_answer`. What it asks is the last of its `output`, one item per
+question, also in the stream. OpenAI has no such item; the type is Mindconnect's
+own, with the fields of an [interruption](#interruptions):
+
+```json
+{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "toolName": "bash",
+ "details": {"arguments": {"command": "make deploy"}, "forSession": true}}
+```
+
+The answer is the one item in the `input` of the next response: the question's
+`id` and either a decision (`approved`, with `remember` or `note`) or a reply in
+words (`text`), as on the interruptions resource. The same turn goes on, as a
+new response; when several questions are open, answer them one after the other:
+
+```json
+{"model": "deployer", "previous_response_id": "resp_…",
+ "input": [{"type": "interruption_response", "id": "call_2", "approved": true}]}
+```
+
+An answer nothing waits for, or of another kind than its question, is a 400
+with an `invalid_request_error`; the question of the wrong kind stays open.
 
 A browser app on another origin may call this API, like every REST endpoint
 here: `mindconnect.cors.allowed-origins` (default `*`) says which origins.
@@ -214,7 +283,7 @@ curl -N -X POST http://localhost:8080/api/sessions/$SESSION/chat \
 
 A vision model sees the picture with the question; a model that does not
 read images gets a placeholder line instead (see
-[images and documents as message parts](./vector-store.md#images-and-documents-as-message-parts)).
+[images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
 An unknown `fileId` or `kind` is a 400.
 
 Each event is one JSON frame with a `type`:
@@ -224,25 +293,57 @@ Each event is one JSON frame with a `type`:
 | `token` | `text` — a piece of the answer as it is generated |
 | `thinking` | `text` — a piece of the model's reasoning, before the first `token` of what it led to |
 | `asking_llm` | the loop is waiting on the model |
-| `tool_call_started` | `toolName`, `arguments` |
-| `tool_call_result` | `toolName`, `result`, `durationMs` |
-| `tool_call_failed` | `toolName`, `error`, `durationMs` |
-| `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner` |
-| `reviewing` / `reviewer_decision` / `response_revised` | the response-reviewer chain |
-| `approval_requested` | a tool is waiting for a human — see below |
-| `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
-| `done` | the turn ended |
-| `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
+| `tool_call_started` | `callId`, `toolName`, `arguments` — one frame for every call, also when the model asks for several at once |
+| `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMs` is how long it ran, without the time an answer took, `null` where nobody measured it |
+| `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMs` as there, `null` also for a call that never ran |
+| `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text` |
+| `sub_agent_event` | `taskId`; `inner` is the sub-agent's own frame |
+| `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
+| `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
+| `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
+| `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `verdict` how it was settled — `APPROVED` or `REJECTED` for an approval, `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected), `ANSWERED` for a reply in words, which the call's `tool_call_result` carries; take the card away |
+| `incomplete` | `turnId`, `interruptions` — the turn waits for an answer and nothing of it works any more; the questions open in the session and the sessions beneath it are listed, of every kind (see [Interruptions](#interruptions)) |
+| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
+| `error` | the turn failed; `text` is the message |
 
-`DELETE /api/sessions/{id}/chat` cancels a running turn cooperatively: 204 when
-a turn was signalled, 404 when none is running. The stream still ends with its
-normal `done` once the loop reaches the next cancel check.
+A message sent while another turn of the session runs or waits for an answer
+stands in line: its turn starts once that one has ended, and its stream stays
+silent until then. Nothing of the turn before it is closed — a question stays
+open until it is answered, timed out or its turn is cancelled.
+
+While a turn runs, a client can do more than queue the next message:
+
+| endpoint | what it does |
+|---|---|
+| `POST /api/sessions/{id}/steer` | says the plain-text body into the running turn, taken up before the model is asked again (the `steered` frame); answers `{steering: "ACCEPTED"}`, or `{steering: "TURN_NOT_RUNNING"}` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
+| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, text, createdAt}`, `kind` `STEERING` (said into the turn, not taken up yet) or `FOLLOW_UP` (waits for its own turn) |
+| `DELETE /api/sessions/{id}/waiting-messages/{messageId}` | takes one back: 204, or 404 when it was taken up or started already |
+| `POST /api/sessions/{id}/fork-as-child` | a new session under this one with everything said so far, as `GET /api/sessions/{id}` shows it; a running turn goes along as far as it got and runs on only here |
+
+`DELETE /api/sessions/{id}/chat` cancels the turn underway, one that waits for
+an answer included, cooperatively: 204 when a turn was signalled, 404 when there
+is none. The stream then ends with one `done` frame whose `verdict` is
+`CANCELLED`, once the loop reaches the next cancel check.
+
+The chat stream is the turn's: it follows the turn from its beginning and ends
+where its turn stands still, also where the turn waits for an answer with nothing of it working any more — how the
+turn stood is read from its stop, not looked up afterwards. What goes on after the answer is on the
+session stream, which is the session's and stays open:
+
+| stream | ends when |
+|---|---|
+| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an answer (`incomplete`); also when the client disconnects; never by a time limit, however long the turn runs |
+| `GET /api/sessions/{id}/stream` — the session stream | the client disconnects or the session is deleted; never by itself — not when a turn waits, is answered, goes on or ends, not between turns, not for a turn the server starts itself |
+| `GET /api/users/{userId}/stream` — the user stream | the client disconnects |
+| `POST /api/sessions/{id}/interruptions/{interruptionId}/answer` | no stream: 200 once the answer is delivered |
+
+A stream that stays open gets an SSE comment line every 25 seconds, so a proxy
+keeps the quiet connection and the server notices a client that went away.
 
 ## Reconnecting: the session stream
 
-A dropped connection used to mean a lost turn — the events had nowhere to go
-back to. The session now carries the stream, and a client can attach to it at
-any point, with or without a turn running:
+The session carries a stream of its own, and a client can attach to it at any
+point, with or without a turn running:
 
 ```bash
 curl -N "http://localhost:8080/api/sessions/$SESSION/stream?afterSeq=0"
@@ -252,17 +353,26 @@ The first frame is always the `attached` frame:
 
 ```json
 {"type":"attached","firstBufferedSeq":1,"latestSeq":128,
- "liveTurnId":"6f1c…","liveRun":0}
+ "liveTurnId":"6f1c…","liveRun":1,
+ "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash","details":{…}, …}]}
 ```
 
-It says what the buffer still holds and whether a turn is running
-(`liveTurnId` is `null` when the session is idle). Then the buffered events
+It says what the buffer still holds, whether a turn is underway
+(`liveTurnId` is `null` when the session is idle) and what waits for an
+answer right now — a client that attaches while a turn waits learns for what
+without having seen the `interruption_requested` frame. Then the buffered events
 replay and the stream continues live, each frame carrying its cursor and turn
 coordinates:
 
 ```json
-{"seq":129,"turnId":"6f1c…","run":0,"event":{"type":"token","text":"…"}}
+{"seq":129,"turnId":"6f1c…","run":1,"event":{"type":"token","text":"…"}}
 ```
+
+A client that shows whole steps only attaches with `deltas=false` (the default
+is `true`): the stream then leaves out the `token` and `thinking` frames, a
+sub-agent's included, and nothing else. A turn's `done` frame carries its answer
+as `text` on every stream, with `deltas` or without. Text the model writes before
+a tool call is not on the stream without deltas; it is in the history.
 
 Three rules make a client robust:
 
@@ -275,10 +385,16 @@ frame.
 than your `afterSeq + 1`, events were evicted before you came back — reload
 `GET /api/sessions/{id}/history` instead of trusting the tail.
 
+**Watch for the end of a turn.** A turn ends on the session stream with a
+`done` frame when it completes, with a `done` frame whose `verdict`
+is `CANCELLED` when it was cancelled, and with an `error` frame, its `text` saying
+why, when it failed — so a client that only watches the session learns that the
+turn it shows is over, however it ended.
+
 **Filter by `turnId`** if you care about one turn only. The stream is the
 session's, so it spans turns; it stays open across them until you disconnect
-or the emitter times out. Reattaching with the last seen `seq` is the intended
-loop, not an error path.
+or the session is deleted. After a dropped connection, reattaching with the
+last seen `seq` is the intended loop, not an error path.
 
 ## The user stream
 
@@ -299,13 +415,13 @@ frame is one JSON object with a `type` and the `sessionId` it is about:
 |---|---|
 | `session_started` | `agentDefinitionId`, `sessionType` — a top-level session was opened (sub-agent sessions do not announce themselves); `sessionType` is `chat` for a chat and another word for a session a feature opened for itself, which a chat history leaves out |
 | `session_titled` | `title` — the session was renamed, or got its generated title after the first exchange |
-| `session_status` | `status` — what goes on in the session now: `BUSY` (a turn runs), `WAITING` (a turn stopped to ask and waits for an answer) or `IDLE`; for a question a sub-agent raises it is the session you see that waits |
+| `session_status` | `status` — what goes on in the session and every session beneath it now: `BUSY` (something works, also beside a call that asks already), `NEEDS_APPROVAL` (nothing works and a tool call waits for an approval), `NEEDS_INPUT` (nothing works and a question waits for the user's answer) or `IDLE`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
 | `session_deleted` | — |
 
 What a turn says is not here, and neither is what it asks. A client that
 sees a session turn `BUSY` attaches to that session's stream if it shows it,
-and updates a badge if not; one that sees `WAITING` reads the question from
-`GET /api/sessions/{id}/approvals`.
+and updates a badge if not; one that sees `NEEDS_APPROVAL` or `NEEDS_INPUT` reads the question from
+`GET /api/sessions/{id}/interruptions`.
 
 The stream tells what changes from the moment it is attached; nothing is
 replayed. A client that was away reads `GET /api/sessions` anew — every
@@ -316,60 +432,134 @@ Streams are told live by the server process that runs the turn. Behind a load
 balancer over several nodes, a client attached to another node hears neither
 the session's stream nor the user stream: run one node, or pin a client to
 its node. `turnId` and `turnStatus` of a session are read from the turn and
-are right on every node.
+are right on every node. A turn stream (`POST …/chat`) whose turn runs on another
+node carries none of its frames and is not told where the turn stands still: it
+stays open until the client leaves.
 :::
 
-## Approvals
+## Interruptions
 
-A tool marked "needs approval" parks its call and the turn waits for a human.
-The chat stream says so twice: `approval_requested` in the moment a question
-is raised, then an `incomplete` frame listing every question the turn waits
-on:
+A tool call that cannot go on without a person parks, and the turn waits. What
+it asks has a `kind`: `tool_approval` — a tool marked "needs approval" asks
+whether it may run — or `user_input` — the agent asks the user something with
+`ask_user`, and the answer in words is the call's result; a tool may bring a
+kind of its own, answered in words too. Every kind is told, listed and
+answered the same way.
+
+The chat stream says so twice: `interruption_requested` in the moment a
+question is asked, then an `incomplete` frame once nothing of the turn works any
+more, with which the chat stream ends. Between the two the calls beside the one
+that asks run on: the question is told and listed already and can be answered,
+the session still reads as `BUSY`, and another of the calls may ask too. The
+`incomplete` frame lists them all:
 
 ```json
+{"type":"interruption_requested",
+ "interruption":{"id":"call_1","kind":"tool_approval","toolName":"bash",
+                 "details":{"arguments":{"command":"make deploy"},"forSession":true},
+                 "sessionId":"…","turnId":"6f1c…"}}
 {"type":"incomplete","turnId":"6f1c…",
- "pendingApprovals":[{"callId":"call_1","toolName":"bash","content":"{…}", …}]}
+ "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash", …}]}
 ```
 
 The questions are also there for a client that connects later:
 
 ```bash
-curl "http://localhost:8080/api/sessions/$SESSION/approvals"
+curl "http://localhost:8080/api/sessions/$SESSION/interruptions"
 ```
 
-That returns the still-open questions, oldest first — the ones raised by the
-agent's own tools and the ones bubbled up from sub-agents alike. Each entry
-carries the `callId` (the identity of the question), the `toolName`, and the
-call JSON in `content`.
+```json
+[{"id":"call_1","kind":"tool_approval","toolName":"bash",
+  "details":{"arguments":{"command":"make deploy"},"forSession":true},
+  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:00Z"},
+ {"id":"call_2","kind":"user_input","toolName":"ask_user",
+  "details":{"question":"Which stage?"},
+  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:01Z"}]
+```
 
-There are two ways to answer. The short one delivers the decision:
+That returns the still-open questions — the ones asked by the agent's own
+tools and the ones of the sessions beneath it alike, also a sub-agent's that
+runs in the background after the turn that started it has ended. An entry is
+the question as the frame carries it:
+
+| field | |
+|---|---|
+| `id` | the id of the call that waits — the identity of the question, which the answer names |
+| `kind` | `tool_approval`, `user_input`, or a tool's own |
+| `toolName` | the tool of the call that waits |
+| `details` | what whoever answers needs to know: for a `tool_approval` the `arguments` the tool runs with and `forSession` — whether allowing it for the session counts, so a client offers that choice only where it does; for a `user_input` the `question` |
+| `sessionId`, `turnId` | the session and the turn whose call waits — a sub-agent's when one asks |
+| `requestedAt` | when the question was asked; absent on `interruption_requested`, which is told in that moment |
+
+The answer is a plain request; it has no stream of its own. Its body is a
+decision on a `tool_approval`, or a reply in words to every other kind:
 
 ```bash
-curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?approved=true&scope=once"
+# allow once; with "remember": true for the rest of the session
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"approved": true}'
+# reject; the note is what the model reads with the refusal
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"approved": false, "note": "not on Fridays"}'
+# answer a question of ask_user: the text is the call's result
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"text": "On staging"}'
 ```
 
-`scope=once` allows exactly this call; `scope=session` makes it a standing
-rule for that tool in this conversation, which also releases sibling calls of
-the same tool that are already parked. 204 means the decision was delivered,
-404 means the card was stale and its task is gone. The turn never ended, so
-the stream that was already open — the chat stream or the session stream —
-carries it on.
+`{"approved": true}` allows exactly this call; with `"remember": true` it is
+a standing rule for that tool in this conversation, which also releases
+sibling calls of the same tool that are already parked — for a question whose
+`forSession` is `false` it allows this call only. The response says what
+became of the answer:
 
-The other one answers and streams the turn on in the same response:
+```json
+{"delivered": true, "turns": ["6f1c…"]}
+```
+
+| status | body | |
+|---|---|---|
+| 200 | `delivered` is `true` | the call has the answer; `turns` are the turns that go on with it |
+| 404 | `delivered` is `false` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
+| 409 | a [conflict](#conflicts), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
+| 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
+| 404 | the server's plain error, without `delivered` | the session is not the caller's |
+
+The id is enough: the server answers the turn whose call waits, a sub-agent's
+when one asks. The turn goes on at once, and the session stream carries it:
+the `interruption_resolved` frame, what the tool does — for a question its
+`tool_call_result` with the reply —, the answer and the `done` frame — or
+another `interruption_requested` whenever a call asks: a second call made in
+parallel asks beside the first, without waiting for it to be answered, and
+stays open while the first runs. Answer that one the same way. A client that
+only had the chat stream attaches to the session stream before it answers —
+`afterSeq=0`, filtered by the `turnId` of the `incomplete` frame — so it
+misses nothing of the continuation.
+
+A turn that asks the user with `ask_user`, from the first frame to its end:
+
+```json
+{"type":"tool_call_started","callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}}
+{"type":"interruption_requested",
+ "interruption":{"id":"call_2","kind":"user_input","toolName":"ask_user",
+                 "details":{"question":"Which stage?"},"sessionId":"…","turnId":"6f1c…"}}
+{"type":"incomplete","turnId":"6f1c…","interruptions":[{"id":"call_2","kind":"user_input", …}]}
+```
 
 ```bash
-curl -N -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID/continue?approved=true&scope=once"
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/call_2/answer" \
+  -H 'Content-Type: application/json' -d '{"text": "On staging"}'
 ```
 
-It picks the turn up where the stream reported the question, including
-whatever happened in between, and ends with `done` — or with another
-`incomplete` frame when the turn still waits, for instance on a second call
-made in parallel. Answer that one the same way. A client that works like
-this can close its chat stream at the first `incomplete` frame.
+and on the session stream:
 
-A new message on a session whose turn waits for an approval ends that turn:
-its parked calls are closed as not approved ("superseded by a new message"),
-without another round of the model, and the new message starts a new turn.
+```json
+{"seq":7,"turnId":"6f1c…","run":1,"event":{"type":"interruption_resolved","interruptionId":"call_2","verdict":"ANSWERED"}}
+{"seq":9,"turnId":"6f1c…","run":1,"event":{"type":"tool_call_result","callId":"call_2","toolName":"ask_user","result":"On staging","durationMs":3}}
+{"seq":14,"turnId":"6f1c…","run":1,"event":{"type":"done","verdict":"COMPLETED","text":"Deploying to staging."}}
+```
+
+A new message answers nothing: it [stands in line](#chat) behind the turn that
+waits. Answer the question, or cancel the turn.
 
 ## Working memory
 
@@ -377,7 +567,7 @@ without another round of the model, and the new message starts a new turn.
 |---|---|
 | `GET /api/sessions/{id}/memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
 | `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context |
-| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages |
+| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
 
 See [working memory](./memory.md) for what the strategies do.
 
@@ -390,7 +580,7 @@ already retries and survives a restart — the same reason transcription
 services hand out job ids rather than holding the connection.
 
 ```bash
-curl -X POST http://localhost:9090/api/transcriptions \
+curl -X POST http://localhost:8080/api/transcriptions \
   -F "file=@speech.webm" -F "language=en"
 ```
 
@@ -462,8 +652,9 @@ anyone who has its id.
 
 ## Beyond chat
 
-The same server exposes LLM configurations, the file store, session
-attachments and the vector stores under `/api` as well. Those follow plain
+The same server exposes LLM configurations, skills, what agents remember about
+the caller (`/api/memories`), the file store, session attachments and the vector
+stores under `/api` as well. Those follow plain
 CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
 `GET /api/sessions/{id}/files` lists the attached files with `fileId`,
 `name`, `mediaType`, `sizeBytes` and `chunks` — the searchable chunks an

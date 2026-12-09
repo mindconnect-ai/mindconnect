@@ -1,8 +1,11 @@
 package ai.mindconnect.arch;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -13,6 +16,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -37,21 +42,40 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * <p>Every rule is frozen: the violations of today are recorded in the area's
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
- * changes only together with the store.
+ * changes only together with the store. {@link #narrowMethods},
+ * {@link #domainsKnowNoJackson}, {@link #noMainCallToTestOnly} and
+ * {@link #facadeOnEntryPoint} are not frozen.
  */
 public final class McArchRules {
 
     private static final DescribedPredicate<JavaClass> IN_CORE_MODULE =
-        McModule.inModuleWhere("in a -core module or an engine", McModule::isCore);
+        McModule.inModuleWhere("in an -api module or an engine", McModule::isCore);
 
     private static final DescribedPredicate<JavaClass> IN_BOOT_MODULE =
         McModule.inModuleWhere("in a starter, app, rest, ui or demo module", McModule::mayCarrySpringWiring);
+
+    private static final DescribedPredicate<JavaClass> IN_DEMO_MODULE =
+        McModule.inModuleWhere("in a demo module", McModule::isDemo);
+
+    private static final DescribedPredicate<JavaClass> IN_BUILDER_MODULE =
+        McModule.inModuleWhere("in a builder module", McModule::isBuilder);
 
     private static final Set<String> SPRING_WIRING = Set.of(
         "Component", "Service", "Repository", "Controller", "RestController",
         "Configuration", "AutoConfiguration", "ControllerAdvice", "RestControllerAdvice");
 
+    private static final Logger LOG = LoggerFactory.getLogger(McArchRules.class);
+
     private static final String PROJECT_PACKAGE = "ai.mindconnect.";
+
+    /** By name, so that the rules need no Spring on their class path. */
+    private static final String SPRING_BEAN = "org.springframework.context.annotation.Bean";
+
+    /** By name, so that the rules need no mc-common on their class path. */
+    private static final String TEST_ONLY = "ai.mindconnect.common.TestOnly";
+
+    /** By name, as {@link #TEST_ONLY}. */
+    private static final String FACADE = "ai.mindconnect.common.Facade";
 
     private static final String JSON_MAPPER_FACTORY = "ai.mindconnect.jackson.JsonMapperFactory";
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
@@ -60,21 +84,21 @@ public final class McArchRules {
     private McArchRules() {
     }
 
-    /** D1: a -core module or an engine imports neither Spring nor Jackson databind nor JDBC. */
+    /** D1: an -api module or an engine imports neither Spring nor Jackson databind nor JDBC. */
     @ArchTest
     static final ArchRule coreKnowsNoFramework = FreezingArchRule.freeze(
         noClasses().that(IN_CORE_MODULE)
             .should().dependOnClassesThat().resideInAnyPackage(
                 "org.springframework..", "jakarta.persistence..", "jakarta.servlet..",
                 "java.sql..", "javax.sql..", "com.fasterxml.jackson.databind..", "org.hibernate..")
-            .as("D1: -core modules and engines know no framework"));
+            .as("D1: -api modules and engines know no framework"));
 
-    /** D1: no adapter package inside a -core module. */
+    /** D1: no adapter package inside an -api module. */
     @ArchTest
     static final ArchRule noAdapterInCore = FreezingArchRule.freeze(
         noClasses().that(IN_CORE_MODULE)
             .should().resideInAPackage("..adapter..")
-            .as("D1: a -core module holds domain and ports, adapters live in the sibling"));
+            .as("D1: an -api module holds domain and ports, adapters live in the sibling"));
 
     /** D2: dependencies point inwards; a service depends on ports, never on an adapter. */
     @ArchTest
@@ -98,10 +122,8 @@ public final class McArchRules {
             .as("D2: an adapter does not import another module's adapter"));
 
     /**
-     * D2: a module keeps things in memory, on files and in Postgres from one
-     * jar, and mc-jdbc is an optional dependency of it. A class outside the
-     * database packages that touched JDBC would fail at run time in an
-     * installation that has no database, where no compiler says so.
+     * D2: JDBC stays in the pg, jdbc and pgvector packages, so a module's
+     * other packages run without a database.
      */
     @ArchTest
     static final ArchRule jdbcOnlyInDatabasePackages = FreezingArchRule.freeze(
@@ -109,7 +131,7 @@ public final class McArchRules {
             .should().dependOnClassesThat().resideInAnyPackage("ai.mindconnect.jdbc..", "java.sql..")
             .as("D2: only a pg, jdbc or pgvector package uses JDBC"));
 
-    /** D1: Spring wiring lives in springstarter/, an -app module or a REST/UI library, not in a library. */
+    /** D1: Spring wiring lives in a starter, an -app module, a REST/UI library or a demo, not in a library. */
     @ArchTest
     static final ArchRule springWiringOnlyAtTheEdge = FreezingArchRule.freeze(
         classes().that(carrySpringWiring())
@@ -137,25 +159,76 @@ public final class McArchRules {
             .as("D3: a constructor takes at most 7 parameters (a record is exempt)"));
 
     /**
+     * D3: a method with seven or more parameters asks its caller to line up
+     * values by position; they belong in a parameter object, or in an object
+     * the caller already has. Five or six are reported as a warning in the test
+     * output and never fail. A demo is exempt as for {@link #lowFanOut}, a
+     * synthetic method (a lambda body, a bridge) is the compiler's, not ours,
+     * and a Spring {@code @Bean} method is exempt because Spring injects its
+     * parameters, no caller lines them up.
+     *
+     * <p>Not frozen and not an {@code @ArchTest} here: an area's arch-tests
+     * module asserts it by name once the area holds no violation, so that no
+     * store is created for it.
+     */
+    static final ArchRule narrowMethods =
+        classes().that(DescribedPredicate.not(IN_DEMO_MODULE))
+            .should(haveMethodsWithFewerParameters(7, 5))
+            .as("D3: a method takes at most 6 parameters (5 or 6 is a warning)");
+
+    /**
      * D3: a class with more than 30 methods has more than one responsibility. A
-     * record is exempt, its accessors come with its components. The message
-     * carries no count, so a frozen class does not fail again when it shrinks.
+     * record is exempt, its accessors come with its components, and so is a
+     * {@code @Facade}, whose methods are what a user can do on its level
+     * ({@link #facadeOnEntryPoint}). The message carries no count, so a frozen
+     * class does not fail again when it shrinks. The rule text stays as it is, it
+     * is the key into the store.
      */
     @ArchTest
     static final ArchRule fewMethods = FreezingArchRule.freeze(
-        classes().that().areNotRecords()
+        classes().that().areNotRecords().and().areNotAnnotatedWith(FACADE)
             .should(haveAtMostMethods(30))
             .as("D3: a class has at most 30 methods"));
 
     /**
+     * D3: only an entry point an SDK user holds is a facade — a public interface in
+     * a {@code port.in} package of an -api module, or a public class named
+     * {@code *Builder} in a builder module — so the exemption from
+     * {@link #fewMethods} is no way around it for anything else. Not frozen.
+     */
+    @ArchTest
+    static final ArchRule facadeOnEntryPoint =
+        classes().that().areAnnotatedWith(FACADE)
+            .should(beAnEntryPoint())
+            .as("D3: a @Facade is a runtime port of a level or its builder");
+
+    /**
      * D3: a class that needs more than 25 others of the project is hard to
      * change and hard to test. Nested classes count as their top-level class:
-     * a mapper over one family of nested DTOs depends on one thing.
+     * a mapper over one family of nested DTOs depends on one thing. A demo is
+     * exempt: it is one class that wires many things on purpose, to show them
+     * together. A builder module has a limit of its own ({@link #builderFanOut}).
+     * The {@code @TestOnly} marker is no coupling and does not count.
+     * The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
     static final ArchRule lowFanOut = FreezingArchRule.freeze(
-        classes().should(dependOnAtMostProjectClasses(25))
+        classes().that(DescribedPredicate.not(IN_DEMO_MODULE)).and(DescribedPredicate.not(IN_BUILDER_MODULE))
+            .should(dependOnAtMostProjectClasses(25))
             .as("D3: a class depends on at most 25 other classes of the project"));
+
+    /**
+     * D3: a builder is a facade onto everything: it is the one place that knows
+     * every part of the runtime it puts together, so its classes may depend on
+     * more of the project than others — at most 40, counted as for
+     * {@link #lowFanOut}. Not frozen: there is nothing to tolerate, and a new
+     * violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule builderFanOut =
+        classes().that(IN_BUILDER_MODULE)
+            .should(dependOnAtMostProjectClasses(40))
+            .as("D3: a class of a builder module depends on at most 40 other classes of the project");
 
     /** D4: a suffix like Helper or Manager says the author did not find the role. */
     @ArchTest
@@ -183,6 +256,18 @@ public final class McArchRules {
             .should(haveAtMostOneConstructor())
             .as("Conventions: one constructor per class"));
 
+    /**
+     * Conventions: main code calls no constructor or method marked
+     * {@code ai.mindconnect.common.TestOnly}; only another {@code @TestOnly} one
+     * may, such as a test constructor delegating to its sibling. A call from
+     * another area is not seen, its classes are not analysed together. Not
+     * frozen: there is nothing to tolerate, and a new violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule noMainCallToTestOnly =
+        classes().should(callNothingTestOnly())
+            .as("Conventions: main code calls no @TestOnly constructor or method");
+
     /** Conventions: SLF4J everywhere, never java.util.logging. */
     @ArchTest
     static final ArchRule slf4jOnly = FreezingArchRule.freeze(
@@ -202,17 +287,37 @@ public final class McArchRules {
 
     /**
      * Contracts: the agents' contracts know no Jackson. The ids, the scope, the
-     * tool SPI, the runtime API and the loop are what a library user builds on,
+     * tool SPI, the session API and the loop are what a library user builds on,
      * and they are to bring no foreign jar along; how an id stands in JSON is
      * mc-agent-jackson's. Named by package, so it holds when modules merge.
+     * An adapter beside a contract, such as the tool settings on files, is
+     * not one: it lives in a module of its own, which a library user leaves out.
      */
     @ArchTest
     static final ArchRule contractsKnowNoJackson = FreezingArchRule.freeze(
         noClasses().that().resideInAPackage("ai.mindconnect.agent")
             .or().resideInAnyPackage("ai.mindconnect.agent.scope..", "ai.mindconnect.agent.tool..",
-                "ai.mindconnect.agent.runtime.api..", "ai.mindconnect.agent.loop..")
+                "ai.mindconnect.agent.session.domain..", "ai.mindconnect.agent.session.port..",
+                "ai.mindconnect.agent.loop..")
+            .and().resideOutsideOfPackage("..adapter..")
             .should().dependOnClassesThat().resideInAPackage("com.fasterxml..")
             .as("Contracts: the agents' contracts know no Jackson"));
+
+    /**
+     * Contracts: the domain and the ports of every area know no Jackson, nor do
+     * the records of the file store's API. How a record stands in JSON is said
+     * by its shape (the convention module every JsonMapperFactory mapper has)
+     * or by a Jackson module in an adapter module of its own, so a library user
+     * of the records brings no foreign jar along. Not frozen: there is nothing
+     * to tolerate, and a new violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule domainsKnowNoJackson =
+        noClasses().that().resideInAnyPackage("..domain..", "..port..")
+            .or().resideInAPackage("ai.mindconnect.filestore")
+            .and().resideOutsideOfPackage("..adapter..")
+            .should().dependOnClassesThat().resideInAPackage("com.fasterxml..")
+            .as("Contracts: domain and port packages know no Jackson");
 
     /**
      * Conventions: no ObjectMapper is static. A static mapper is built before
@@ -224,6 +329,25 @@ public final class McArchRules {
         noFields().that().areStatic()
             .should().haveRawType(JavaClass.Predicates.assignableTo(OBJECT_MAPPER))
             .as("Conventions: no ObjectMapper is static"));
+
+    private static ArchCondition<JavaClass> callNothingTestOnly() {
+        return new ArchCondition<>("call no @TestOnly constructor or method") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaAccess<?> access : javaClass.getAccessesFromSelf()) {
+                    if (access instanceof JavaCodeUnitAccess<?> call
+                        && !call.getOrigin().isAnnotatedWith(TEST_ONLY)
+                        && call.getTarget().resolveMember().map(McArchRules::isTestOnly).orElse(false)) {
+                        events.add(SimpleConditionEvent.violated(javaClass, call.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static boolean isTestOnly(JavaCodeUnit codeUnit) {
+        return codeUnit.isAnnotatedWith(TEST_ONLY);
+    }
 
     private static DescribedPredicate<JavaCall<?>> buildAMapper() {
         return DescribedPredicate.describe("build an ObjectMapper themselves", call -> {
@@ -306,6 +430,64 @@ public final class McArchRules {
         };
     }
 
+    /**
+     * Violated by a method with {@code failAt} parameters or more; the methods
+     * from {@code warnAt} up are collected and logged once, when all classes are seen.
+     */
+    private static ArchCondition<JavaClass> haveMethodsWithFewerParameters(int failAt, int warnAt) {
+        return new ArchCondition<>("have methods with fewer than " + failAt + " parameters") {
+            private final Set<String> warnings = new TreeSet<>();
+
+            @Override
+            public void init(Collection<JavaClass> allClasses) {
+                warnings.clear();
+            }
+
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaMethod method : javaClass.getMethods()) {
+                    if (method.getModifiers().contains(JavaModifier.SYNTHETIC)
+                        || method.isAnnotatedWith(SPRING_BEAN)) {
+                        continue;
+                    }
+                    int count = method.getRawParameterTypes().size();
+                    if (count >= failAt) {
+                        events.add(SimpleConditionEvent.violated(javaClass,
+                            method.getFullName() + " takes " + count + " parameters"));
+                    } else if (count >= warnAt) {
+                        warnings.add(method.getFullName() + " takes " + count + " parameters");
+                    }
+                }
+            }
+
+            @Override
+            public void finish(ConditionEvents events) {
+                if (!warnings.isEmpty()) {
+                    LOG.warn("{} methods take {} to {} parameters, consider a parameter object:\n  {}",
+                        warnings.size(), warnAt, failAt - 1, String.join("\n  ", warnings));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> beAnEntryPoint() {
+        return new ArchCondition<>("be a public port.in interface of an -api module or a public *Builder of a builder module") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean isPublic = javaClass.getModifiers().contains(JavaModifier.PUBLIC);
+                Optional<String> module = McModule.of(javaClass);
+                boolean port = javaClass.isInterface() && javaClass.getPackageName().endsWith(".port.in")
+                    && module.filter(artifactId -> artifactId.endsWith("-api")).isPresent();
+                boolean builder = !javaClass.isInterface() && javaClass.getSimpleName().endsWith("Builder")
+                    && module.filter(McModule::isBuilder).isPresent();
+                if (!isPublic || !(port || builder)) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                        javaClass.getName() + " is a @Facade but no runtime port of a level or its builder"));
+                }
+            }
+        };
+    }
+
     private static ArchCondition<JavaClass> haveAtMostMethods(int max) {
         return new ArchCondition<>("have at most " + max + " methods") {
             @Override
@@ -329,6 +511,7 @@ public final class McArchRules {
                 long others = javaClass.getDirectDependenciesFromSelf().stream()
                     .map(dependency -> dependency.getTargetClass().getBaseComponentType())
                     .filter(target -> target.getName().startsWith(PROJECT_PACKAGE))
+                    .filter(target -> !target.getName().equals(TEST_ONLY))
                     .map(McArchRules::topLevelName)
                     .filter(target -> !target.equals(own))
                     .distinct()

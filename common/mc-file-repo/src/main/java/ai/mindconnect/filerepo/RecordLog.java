@@ -1,15 +1,14 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
-import com.fasterxml.jackson.databind.ObjectWriter;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +55,14 @@ import java.util.function.UnaryOperator;
  * highest key are deleted, that key is kept in {@value LogState#SEQUENCE_FILE}
  * beside them, so the next append continues above it — also after a restart.
  *
+ * <p><b>Groups.</b> A log may sort its records into groups — the messages of
+ * one turn among a session's — given by the record ({@link Builder#group}). The
+ * group is the last part of the file name, {@code 0000000012_<id>@<group>.json},
+ * so the index knows it from the names alone and {@link #all(Object, String)}
+ * opens only that group's files. A record without a group keeps the plain name.
+ * A file written before its log had groups is read once, when the index is
+ * loaded, and renamed to name its group.
+ *
  * <p>The function given to {@link #append} and {@link #update} runs under the
  * lock: build the record, nothing else.
  */
@@ -65,21 +72,18 @@ public class RecordLog<P, R> {
     private final Function<P, String> dir;
     private final ToLongFunction<R> key;
     private final Function<R, String> id;
+    private final Function<R, Optional<String>> group;
     private final int keyWidth;
-    private final ObjectReader reader;
-    private final ObjectWriter writer;
-    private final Duration lockTimeout;
+    private final JsonFiles<R> files;
 
     private RecordLog(Builder<P, R> b, Supplier<FileRepo> repo, ObjectMapper mapper) {
         this.repo = repo;
         this.dir = b.dir;
         this.key = b.key;
         this.id = b.id;
+        this.group = b.group;
         this.keyWidth = b.keyWidth;
-        this.reader = mapper.readerFor(b.type);
-        ObjectWriter w = mapper.writerFor(b.type);
-        this.writer = b.prettyPrint ? w.withDefaultPrettyPrinter() : w;
-        this.lockTimeout = b.lockTimeout;
+        this.files = new JsonFiles<>(mapper, b.type, b.prettyPrint, b.lockTimeout, "record");
     }
 
     public static <R> Builder<Object, R> of(Class<R> type) {
@@ -90,8 +94,6 @@ public class RecordLog<P, R> {
     public Path dirOf(P parent) {
         return repo.get().resolve(dir.apply(parent));
     }
-
-    // ── reading ─────────────────────────────────────────────────────────────
 
     /** Up to {@code limit} records in key order, skipping the first {@code offset}. */
     public List<R> page(P parent, long offset, int limit) {
@@ -111,17 +113,21 @@ public class RecordLog<P, R> {
         return read(d, state(d).entries());
     }
 
+    /** Every record of the group, in key order; only their files are opened. */
+    public List<R> all(P parent, String group) {
+        Path d = dirOf(parent);
+        return read(d, state(d).entriesOf(group));
+    }
+
     public Optional<R> find(P parent, String recordId) {
         Path d = dirOf(parent);
         LogState.Entry entry = state(d).byId(recordId);
-        return entry == null ? Optional.empty() : read(d.resolve(entry.fileName()));
+        return entry == null ? Optional.empty() : files.read(d.resolve(entry.fileName()));
     }
 
     public int count(P parent) {
         return state(dirOf(parent)).entries().size();
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /**
      * Stores the record {@code create} builds for the next key — one above the
@@ -131,7 +137,7 @@ public class RecordLog<P, R> {
      */
     public R append(P parent, LongFunction<R> create) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             long next = state.highWater() + 1;
             R record = Objects.requireNonNull(create.apply(next), "append: the record was null");
@@ -152,7 +158,7 @@ public class RecordLog<P, R> {
     public R put(P parent, R record) {
         Objects.requireNonNull(record, "record");
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             store(d, loaded(d), record);
             return record;
         });
@@ -163,26 +169,27 @@ public class RecordLog<P, R> {
      * directory's lock. Returning the given instance writes nothing.
      *
      * @return the changed record, or empty when there is none with this id
-     * @throws IllegalStateException when the change alters the record's key or id
+     * @throws IllegalStateException when the change alters the record's key, id or group
      */
     public Optional<R> update(P parent, String recordId, UnaryOperator<R> change) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState.Entry entry = loaded(d).byId(recordId);
             if (entry == null) {
                 return Optional.<R>empty();
             }
             Path file = d.resolve(entry.fileName());
-            Optional<R> current = read(file);
+            Optional<R> current = files.read(file);
             if (current.isEmpty()) {
                 return Optional.<R>empty();
             }
             R changed = Objects.requireNonNull(change.apply(current.get()), "update: the change returned null");
             if (changed != current.get()) {
-                if (key.applyAsLong(changed) != entry.key() || !entry.id().equals(id.apply(changed))) {
-                    throw new IllegalStateException("update must not change the key or id of " + file);
+                if (key.applyAsLong(changed) != entry.key() || !entry.id().equals(id.apply(changed))
+                        || !Objects.equals(entry.group(), groupOf(changed))) {
+                    throw new IllegalStateException("update must not change the key, id or group of " + file);
                 }
-                FileWrites.write(file, out -> writer.writeValue(out, changed));
+                files.write(file, changed);
             }
             return Optional.of(changed);
         });
@@ -191,7 +198,7 @@ public class RecordLog<P, R> {
     /** Deletes the records whose key lies in [{@code fromKey}, {@code toKey}]; returns how many. */
     public int deleteKeyRange(P parent, long fromKey, long toKey) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             return remove(d, state, state.entries().stream()
                     .filter(e -> e.key() >= fromKey && e.key() <= toKey)
@@ -202,7 +209,7 @@ public class RecordLog<P, R> {
     /** Deletes all but the {@code keep} records with the highest keys; returns how many went. */
     public int retainLast(P parent, int keep) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             List<LogState.Entry> entries = state.entries();
             return remove(d, state, entries.subList(0, Math.max(0, entries.size() - Math.max(0, keep))));
@@ -212,13 +219,34 @@ public class RecordLog<P, R> {
     /** Deletes every record of {@code parent}; returns how many. */
     public int deleteAll(P parent) {
         Path d = dirOf(parent);
-        return locked(d, () -> {
+        return files.locked(d, () -> {
             LogState state = loaded(d);
             return remove(d, state, state.entries());
         });
     }
 
-    // ── index and files ─────────────────────────────────────────────────────
+    /**
+     * Deletes every record of {@code parent}, the key it remembers and its directory, if nothing
+     * else lies in it: for a parent that is gone for good, whose keys nobody hands out again.
+     * Returns how many records were deleted.
+     */
+    public int deleteDirectory(P parent) {
+        Path d = dirOf(parent);
+        return files.locked(d, () -> {
+            LogState state = loaded(d);
+            int deleted = remove(d, state, state.entries());
+            Files.deleteIfExists(d.resolve(LogState.SEQUENCE_FILE));
+            repo.get().forgetLogState(d);
+            try (var left = Files.list(d)) {
+                if (left.findAny().isEmpty()) {
+                    Files.delete(d);
+                }
+            } catch (NoSuchFileException gone) {
+                // Never written: there is no directory to delete.
+            }
+            return deleted;
+        });
+    }
 
     /**
      * The index for reading. Loaded under the directory's lock the first time —
@@ -232,34 +260,65 @@ public class RecordLog<P, R> {
         }
         if (PathLocks.isHeldByCurrentThread()) {
             try {
-                return LogState.load(d);
+                return listed(d, false);
             } catch (IOException e) {
                 throw new FileRepoException("Cannot list " + d, e);
             }
         }
-        return locked(d, () -> loaded(d));
+        return files.locked(d, () -> loaded(d));
     }
 
     /** The index, loading and publishing it if needed. The caller holds the directory's lock. */
     private LogState loaded(Path d) throws IOException {
         LogState state = repo.get().logState(d);
         if (state == null) {
-            state = LogState.load(d);
+            state = listed(d, true);
             repo.get().putLogState(d, state);
         }
         return state;
     }
 
+    /**
+     * The directory's index from its file names. In a log with groups, a record whose name names
+     * no group is read: where it has one after all — written before the log had groups — its file
+     * is renamed to name it ({@code rename}, under the directory's lock), or it is only counted in
+     * its group for this read.
+     */
+    private LogState listed(Path d, boolean rename) throws IOException {
+        LogState state = LogState.load(d, group != null);
+        if (group == null) {
+            return state;
+        }
+        for (LogState.Entry e : state.entries()) {
+            Optional<String> named = e.group() != null ? Optional.empty()
+                    : files.read(d.resolve(e.fileName())).flatMap(group);
+            if (named.isPresent()) {
+                String name = fileName(e.key(), e.id(), named.get());
+                if (rename) {
+                    Files.move(d.resolve(e.fileName()), d.resolve(name), StandardCopyOption.ATOMIC_MOVE);
+                }
+                state = state.with(new LogState.Entry(e.key(), e.id(), named.get(), rename ? name : e.fileName()));
+            }
+        }
+        return state;
+    }
+
+    /** The record's group; null for a record without one, and in a log without groups. */
+    private String groupOf(R record) {
+        return group == null ? null : group.apply(record).orElse(null);
+    }
+
     private void store(Path d, LogState state, R record) throws IOException {
         long k = key.applyAsLong(record);
         String recordId = id.apply(record);
-        String name = fileName(k, recordId);
-        FileWrites.write(d.resolve(name), out -> writer.writeValue(out, record));
+        String recordGroup = groupOf(record);
+        String name = fileName(k, recordId, recordGroup);
+        files.write(d.resolve(name), record);
         LogState.Entry previous = state.byId(recordId);
         if (previous != null && !previous.fileName().equals(name)) {
             Files.deleteIfExists(d.resolve(previous.fileName()));
         }
-        repo.get().putLogState(d, state.with(new LogState.Entry(k, recordId, name)));
+        repo.get().putLogState(d, state.with(new LogState.Entry(k, recordId, recordGroup, name)));
     }
 
     private int remove(Path d, LogState state, List<LogState.Entry> gone) throws IOException {
@@ -268,7 +327,7 @@ public class RecordLog<P, R> {
         }
         if (gone.stream().anyMatch(e -> e.key() == state.highWater())) {
             // Written before the files go: a crash in between still remembers the key.
-            FileWrites.writeString(d.resolve(LogState.SEQUENCE_FILE), Long.toString(state.highWater()));
+            AtomicFiles.writeString(d.resolve(LogState.SEQUENCE_FILE), Long.toString(state.highWater()));
         }
         for (LogState.Entry e : gone) {
             Files.deleteIfExists(d.resolve(e.fileName()));
@@ -277,7 +336,8 @@ public class RecordLog<P, R> {
         return gone.size();
     }
 
-    private String fileName(long k, String recordId) {
+    /** @param recordGroup the record's group, named last; null for none */
+    private String fileName(long k, String recordId, String recordGroup) {
         if (k < 0) {
             throw new IllegalArgumentException("A record key must not be negative: " + k);
         }
@@ -289,42 +349,31 @@ public class RecordLog<P, R> {
                 || recordId.startsWith(".")) {
             throw new IllegalArgumentException("A record id must be usable in a file name: " + recordId);
         }
-        return "0".repeat(keyWidth - digits.length()) + digits + "_" + recordId + ".json";
+        String named = "0".repeat(keyWidth - digits.length()) + digits + "_" + recordId;
+        if (group == null) {
+            return named + ".json";
+        }
+        if (recordId.indexOf(LogState.GROUP_SEPARATOR) >= 0) {
+            throw new IllegalArgumentException("A record id of a log with groups must not hold '"
+                    + LogState.GROUP_SEPARATOR + "': " + recordId);
+        }
+        if (recordGroup == null) {
+            return named + ".json";
+        }
+        if (recordGroup.isEmpty() || recordGroup.contains("/") || recordGroup.contains("\\")
+                || recordGroup.indexOf(LogState.GROUP_SEPARATOR) >= 0) {
+            throw new IllegalArgumentException("A record group must be usable in a file name: " + recordGroup);
+        }
+        return named + LogState.GROUP_SEPARATOR + recordGroup + ".json";
     }
 
     private List<R> read(Path d, List<LogState.Entry> entries) {
         List<R> records = new ArrayList<>(entries.size());
         for (LogState.Entry e : entries) {
-            read(d.resolve(e.fileName())).ifPresent(records::add);
+            files.read(d.resolve(e.fileName())).ifPresent(records::add);
         }
         return records;
     }
-
-    /** A record deleted meanwhile is empty; an unreadable one throws. */
-    private Optional<R> read(Path file) {
-        R value;
-        try (InputStream in = Files.newInputStream(file)) {
-            value = reader.readValue(in);
-        } catch (NoSuchFileException e) {
-            return Optional.empty();
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot read record " + file, e);
-        }
-        if (value == null) {
-            throw new FileRepoException("Record " + file + " contains null");
-        }
-        return Optional.of(value);
-    }
-
-    private <T> T locked(Path d, PathLocks.Action<T> action) {
-        try {
-            return PathLocks.withLock(d, lockTimeout, action);
-        } catch (IOException e) {
-            throw new FileRepoException("Cannot write records in " + d, e);
-        }
-    }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static class Builder<P, R> {
 
@@ -332,6 +381,7 @@ public class RecordLog<P, R> {
         private Function<P, String> dir;
         private ToLongFunction<R> key;
         private Function<R, String> id;
+        private Function<R, Optional<String>> group;
         private int keyWidth = 10;
         private Duration lockTimeout = PathLocks.DEFAULT_TIMEOUT;
         private boolean prettyPrint;
@@ -363,6 +413,16 @@ public class RecordLog<P, R> {
             return this;
         }
 
+        /**
+         * The group a record belongs to, if any — the turn of a message, say: the last part of its
+         * file name, so the records of one group are read without opening the others
+         * ({@link RecordLog#all(Object, String)}). The record's id must not hold {@code '@'} then.
+         */
+        public Builder<P, R> group(Function<R, Optional<String>> group) {
+            this.group = Objects.requireNonNull(group, "group");
+            return this;
+        }
+
         /** How many digits the key is padded to in the file name; 10 by default. */
         public Builder<P, R> keyWidth(int keyWidth) {
             if (keyWidth < 1 || keyWidth > 19) throw new IllegalArgumentException("keyWidth must be 1..19");
@@ -370,6 +430,7 @@ public class RecordLog<P, R> {
             return this;
         }
 
+        @TestOnly
         public Builder<P, R> lockTimeout(Duration lockTimeout) {
             this.lockTimeout = Objects.requireNonNull(lockTimeout, "lockTimeout");
             return this;

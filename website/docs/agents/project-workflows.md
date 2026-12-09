@@ -4,10 +4,12 @@ title: Project workflows
 
 # Project workflows
 
+Needs: [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) and [`mc-agent-starter-workflow`](./dependencies.md#add-ons-without-a-bundle), which offers `run_workflow`.
+
 A workflow that belongs to one codebase — build the release notes, turn a
 Word document into Markdown sections — can live beside the code instead of in
-the workflow store, the way [project agents](sub-agents.md) and
-[skills](skills.md) do. Put a YAML file into `.mindconnect/workflows/` in the
+the workflow store, the way [project agents](./sub-agents.md) and
+[skills](./skills.md) do. Put a YAML file into `.mindconnect/workflows/` in the
 session's working directory:
 
 ```
@@ -15,16 +17,22 @@ session's working directory:
 .mindconnect/workflows/word-report/workflow.yaml   ← a directory, with files the workflow reads
 ```
 
-The name is the file's name without `.yaml`/`.yml`, or the directory's. When
-the project has at least one, the agent gets the tool `run_workflow`: its
-description lists the workflows with their inputs, and the model calls
-`run_workflow(workflow, input)`. The file is read on every call, so an edit is
-what the next run does. A file that does not load is listed with the reason.
+The name is the file's name without `.yaml`/`.yml`, or the directory's. The
+tool `run_workflow` runs them: its description lists the workflows with their
+inputs, and the model calls `run_workflow(workflow, input)`. The file is read on
+every call, so an edit is what the next run does. A file that does not load is
+listed with the reason.
+
+In a session that works in the project, `run_workflow` is offered without the
+agent naming it, as long as the project has a workflow — in an installation
+with `mc-agent-starter-workflow` (the admin UI and API apps). A permission rule
+that denies `run_workflow` takes it away; a call asks first, like every tool
+that changes things, unless a rule allows it.
 
 ## The format
 
 A step says what it does with its first key; everything the JSON store spells
-out (`@class`, `type`, empty fields) is left away.
+out (`type`, empty fields) is left away.
 
 ```yaml title=".mindconnect/workflows/word-report.yaml"
 description: Summarises every section of a Word document
@@ -78,10 +86,12 @@ unknown key is an error, so a typo does not go unnoticed.
 A workflow from a repository was written by whoever wrote the repository, so
 it is held to the agent that runs it:
 
-- **Tools and agents** — only the caller's own, each run with the caller's
-  binding (its pinned parameters, alias and container settings), and none that
-  binding makes ask for an approval: a step has nobody to ask. `run_workflow`
-  is bound by the runtime alone; a row added to an agent by hand is ignored.
+- **Tools and agents** — only the caller's own tools and the agents it may
+  call, each tool run with the caller's binding (its pinned parameters, alias
+  and container settings), and none that would ask for an approval when the
+  caller calls it — by its binding, by a permission rule, or because it changes
+  things and no rule allows it: a step has nobody to ask, and is refused with
+  that reason.
 - **Code** runs through the caller's `code_execute` — the local podman/docker
   container or the virtual environment — never inside the server. The
   workflow's variables arrive as the program's top-level variables; the ones

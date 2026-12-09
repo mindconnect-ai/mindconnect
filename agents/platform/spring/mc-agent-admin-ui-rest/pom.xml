@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-admin-ui-rest</artifactId>
+    <name>mc-agent-admin-ui-rest</name>
+    <packaging>jar</packaging>
+    <description>
+        The admin UI itself — the controllers serving UiNode JSON under
+        /admin/api/**, the pages and components they render, and the SPA
+        assets. A library, like mc-agent-api-rest: no Spring Boot main class,
+        so a host app decides how it is wired and secured.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson</artifactId>
+        </dependency>
+        <!-- The config form asks a provider which models it serves. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-catalog</artifactId>
+        </dependency>
+        <!-- What sessions and LLM calls cost: LlmCostService prices the usages
+             SessionUsageMapper maps from a session's usage. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-scope</artifactId>
+        </dependency>
+        <!-- The bundled seeds read and diffed like the CLI does, found on the classpath. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-initialdata</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data-spring</artifactId>
+        </dependency>
+        <!-- Agent platform — REST controllers + WebSocket + core server -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-rest</artifactId>
+        </dependency>
+        <!-- The shared chat surface: message list, composer, attachments.
+             The dependency points this way on purpose — a user-facing chat
+             must not drag agent CRUD, LLM configs and traces along. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-chat-ui-rest</artifactId>
+        </dependency>
+        <!-- Tool providers (discovered via ServiceLoader SPI) -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-tools</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-file-store-file</artifactId>
+        </dependency>
+        <!-- The profile page: the signed-in user and their personal API tokens -->
+        <!-- Who a request runs as, however it authenticated: session, JWT or API
+             token (SecurityCurrentUserResolver). Came in transitively before the
+             namespace roles started asking; named here because they depend on it. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-api</artifactId>
+        </dependency>
+        <!-- The tool catalog and the bundle forms read OverlayToolRegistry and ToolBundles. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool</artifactId>
+        </dependency>
+        <!-- namespaces: the switcher in the header, the namespaces screen, the session selection -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-namespace</artifactId>
+        </dependency>
+        <!-- UserTimeZones (the profile page shows the zone in effect): a class of the implementation -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-api</artifactId>
+        </dependency>
+        <!-- @Slf4j in a few classes; it used to arrive through mc-credentials, which does not use it -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- OAuthConnections, OAuthFlow, OAuthException (the OAuth callback and the tool connections): classes of the implementation -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
+        </dependency>
+        <!-- Semantic UI (from the standalone mc-semantic-ui repo): core
+             (model + default TS renderer) + the JSON-viewer and markdown
+             extensions (the former mc-semantic-ui-extensions bundle). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-ext-json</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-ext-markdown</artifactId>
+        </dependency>
+        <!-- Embedded workflow admin (list / edit / run workflows under /workflow-admin) -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-rest</artifactId>
+        </dependency>
+        <!-- Code steps in workflows need a script engine (same choice as the standalone admin app) -->
+        <!-- Seeds the bundled example workflows into the store on startup -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-registry-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-api</artifactId>
+        </dependency>
+        <!-- ClasspathAudit, ContributionChecker, ExtensionAudit (the extensions page): classes of the implementation -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension</artifactId>
+        </dependency>
+        <!-- The shipped agents, for the test that saves each one untouched. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-seeds</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Web -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+        </dependency>
+    
+        <!-- The UI controllers read the signed-in user via @AuthenticationPrincipal
+             OidcUser; the OAuth flow itself is the host app's business. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

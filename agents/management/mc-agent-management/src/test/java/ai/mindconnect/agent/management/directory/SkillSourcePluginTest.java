@@ -1,0 +1,75 @@
+package ai.mindconnect.agent.management.directory;
+
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
+import ai.mindconnect.agent.session.directory.SkillFilePlugin;
+import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.skill.domain.Skill;
+import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * An agent's skills come from the project's files, the user's files and the store; the more
+ * specific place wins a name, and a stored skill switched off is not offered.
+ */
+class SkillSourcePluginTest {
+
+    @TempDir
+    Path dir;
+
+    private final SkillRepository stored = new InMemorySkillRepository(ScopeSupplier.local());
+
+    @Test
+    void theProjectsSkillWinsOverTheUsers_andTheUsersOverTheStoredOne() throws Exception {
+        stored.save(Skill.create("report", "Stored way.", "Write it the stored way.", List.of()));
+        stored.save(Skill.create("stored-only", "Only stored.", "Do it.", List.of()));
+        stored.save(Skill.create("hidden", "Off.", "Do it.", List.of())
+                .withFields("hidden", "Off.", "Do it.", List.of(), false));
+        Path users = Files.createDirectories(dir.resolve("skills-of").resolve("ada"));
+        Files.writeString(users.resolve("report.md"), "Write it the user's way.");
+        Files.writeString(users.resolve("mine.md"), "Ada's own.");
+        Path project = Files.createDirectories(dir.resolve("project"));
+        Path projectSkills = Files.createDirectories(project.resolve(".mindconnect").resolve("skills"));
+        Files.writeString(projectSkills.resolve("report.md"), "Write it the project's way.");
+        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
+                Map.of(Session.WORKING_DIRECTORY, project.toString()), Instant.EPOCH);
+
+        SkillResolver skills = skills(dir.resolve("skills-of").resolve("{user}").toString(), session);
+
+        assertThat(skills.all()).extracting(SkillDefinition::name)
+                .containsExactlyInAnyOrder("mine", "report", "stored-only");
+        assertThat(skills.resolve("report").orElseThrow().instructions()).contains("the project's way");
+        // Somebody else, working nowhere: the stored skills only.
+        Session other = new Session(SessionId.of("s2"), UserId.of("bob"), Optional.empty(), null, Map.of(), Instant.EPOCH);
+        SkillResolver others = skills(dir.resolve("skills-of").resolve("{user}").toString(), other);
+        assertThat(others.all()).extracting(SkillDefinition::name).containsExactly("report", "stored-only");
+        assertThat(others.resolve("report").orElseThrow().instructions()).contains("the stored way");
+    }
+
+    private SkillResolver skills(String userSkills, Session session) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(SkillFilePlugin.USER_SKILLS, userSkills);
+        registry.provide(SkillRepository.class, () -> stored);
+        registry.install(new SkillSourcePlugin());
+        return SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class)).forSession(session);
+    }
+}

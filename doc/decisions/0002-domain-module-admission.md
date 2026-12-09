@@ -3,7 +3,7 @@
 Status: accepted · 2026-09-11 · Concept: mc-sandbox/agents/doc/concepts/15-module-split.md
 
 ## Decision
-`agents/core/mc-agent-domain` (package `ai.mindconnect.agent`) is the area's
+`agents/shared/mc-agent-domain` (package `ai.mindconnect.agent`) is the area's
 shared ids: `EntityId`, `UserId`, `AgentId`, `SessionId`. A type is admitted only when two modules that do not
 depend on each other need it. It depends on `jackson-annotations` only.
 

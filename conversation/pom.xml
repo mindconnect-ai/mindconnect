@@ -30,7 +30,10 @@
         <module>../common/mc-scope</module>
         <module>../common/mc-file-repo</module>
         <module>../common/mc-jdbc</module>
+        <module>../common/mc-plugin</module>
+        <module>../common/mc-jackson</module>
         <module>mc-conversation-api</module>
+        <module>mc-conversation-jackson</module>
         <module>mc-conversation</module>
         <module>mc-conversation-file</module>
         <module>mc-conversation-pg</module>

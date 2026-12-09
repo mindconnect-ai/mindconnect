@@ -12,13 +12,11 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
- * The one place workflow-admin operations live: definition CRUD, running,
- * and resuming halted instances. Both surfaces delegate here — the admin UI
- * and the external REST API — so the shared rules (step-name normalisation
- * on load, the resume-only-halted guard, the legacy null-status mapping)
- * can never drift between them. Rendering stays with the controllers.
+ * The one place workflow-admin operations live, so the admin UI and the external
+ * REST API share the same rules and cannot drift apart.
  */
 public class WorkflowAdminService {
 
@@ -26,29 +24,27 @@ public class WorkflowAdminService {
     public record WorkflowInfo(String id, String name, int steps) {}
 
     private final WorkflowDataRepository store;
-    private final WorkflowInstanceRepository instances;
+    private final WorkflowInstanceRepository workflowInstanceRepository;
     private final WorkflowRunService runService;
 
-    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository instances,
+    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                                 JsonMapperFactory json) {
-        this(store, instances, null, json);
+        this(store, workflowInstanceRepository, null, json);
     }
 
     /**
      * @param environment what a run's {@code env} variable holds; the process environment when null
      * @param json        the host's mapper factory, which a run's trace is written with
      */
-    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository instances,
-                                java.util.function.Supplier<java.util.Map<String, String>> environment,
+    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
+                                Supplier<Map<String, String>> environment,
                                 JsonMapperFactory json) {
         this.store = store;
-        this.instances = instances;
-        this.runService = new WorkflowRunService(instances, environment, json);
+        this.workflowInstanceRepository = workflowInstanceRepository;
+        this.runService = new WorkflowRunService(workflowInstanceRepository, environment, json);
     }
 
-    // ── Definitions ────────────────────────────────────────────────────────
-
-    /** All workflows, optionally filtered by a case-insensitive match on id or name. */
+    /** Optionally filtered by a case-insensitive match on id or name. */
     public List<WorkflowInfo> list(String query) {
         String needle = query == null || query.isBlank() ? null : query.toLowerCase();
         return store.listIds().stream()
@@ -70,11 +66,8 @@ public class WorkflowAdminService {
     }
 
     /**
-     * Loads a workflow and makes it addressable: every step gets a unique,
-     * readable name. A hand-written file may have unnamed or duplicate steps,
-     * and neither can serve as an address — not for the editor's URLs, and
-     * not for streamed step events either. Normalising once on load (and
-     * persisting it) is what makes plain names reliable everywhere.
+     * Loads a workflow and gives every step a unique, readable name, persisted, so
+     * a hand-written file's unnamed or duplicate steps become addressable.
      */
     public WorkflowData require(String id) {
         WorkflowData data = store.findById(id).orElseThrow(() -> new NoSuchWorkflowException(id));
@@ -96,19 +89,13 @@ public class WorkflowAdminService {
         return store.delete(id);
     }
 
-    // ── Runs ───────────────────────────────────────────────────────────────
-
-    /**
-     * Runs the workflow synchronously. The service persists the instance
-     * itself: always on a halt, and on a finished run when {@code persist}
-     * is set — the instance is the run record.
-     */
+    /** Persists the instance always on a halt, and on a finished run when {@code persist} is set. */
     public WorkflowRunService.RunReport run(WorkflowData wf, Map<String, Object> params,
                                             WorkflowEventListener extraListener, boolean persist) {
         return runService.run(wf, params, extraListener, persist);
     }
 
-    /** Picks a suspended run back up; overwrites the instance in place. */
+    /** Overwrites the instance in place. */
     public WorkflowRunService.RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                                                Map<String, Object> params,
                                                WorkflowEventListener extraListener) {
@@ -120,27 +107,25 @@ public class WorkflowAdminService {
         return runService.resume(wf, snapshot, params);
     }
 
-    // ── Instances ──────────────────────────────────────────────────────────
-
     /** The run a stored instance describes, rendered like the run that produced it. */
     public WorkflowRunService.RunReport traceReport(WorkflowInstanceSnapshot snapshot) {
         return runService.traceReport(snapshot);
     }
 
     public List<WorkflowInstanceSnapshot> instancesOf(String workflowId) {
-        return instances.findByWorkflow(workflowId);
+        return workflowInstanceRepository.findByWorkflow(workflowId);
     }
 
     public Optional<WorkflowInstanceSnapshot> instance(String instanceId) {
-        return instances.findById(instanceId);
+        return workflowInstanceRepository.findById(instanceId);
     }
 
     public boolean deleteInstance(String instanceId) {
-        return instances.delete(instanceId);
+        return workflowInstanceRepository.delete(instanceId);
     }
 
     public WorkflowInstanceSnapshot requireInstance(String instanceId) {
-        return instances.findById(instanceId)
+        return workflowInstanceRepository.findById(instanceId)
                 .orElseThrow(() -> new NoSuchInstanceException(instanceId));
     }
 
@@ -153,7 +138,7 @@ public class WorkflowAdminService {
         return snapshot;
     }
 
-    /** Null status means a file from before the field existed — those were all halted. */
+    /** A null status reads as HALTED. */
     public static WorkflowInstanceSnapshot.Status statusOf(WorkflowInstanceSnapshot snapshot) {
         return snapshot.getStatus() == null
                 ? WorkflowInstanceSnapshot.Status.HALTED : snapshot.getStatus();

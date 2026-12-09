@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tools.virtualenv;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.Test;
 
@@ -113,7 +113,7 @@ class VirtualEnvWorkspaceProviderIdleTest {
 
     /** One command in the chat's workspace, which remembers the environment's id. */
     private void run(String chat) throws Exception {
-        ToolCallScope scope = new ToolCallScope(UserId.of("u"), SessionId.of(chat), null);
+        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of(chat));
         provider.commands(scope, null).orElseThrow().run("true", null, Map.of(), Duration.ofSeconds(5));
     }
 }

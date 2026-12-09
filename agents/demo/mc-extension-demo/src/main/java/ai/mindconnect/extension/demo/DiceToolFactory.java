@@ -1,26 +1,27 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.agent.tool.ToolFactory;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 
+import java.util.Optional;
 import java.util.Random;
 
 /**
- * Registered in {@code META-INF/services/ai.mindconnect.agent.tool.ToolFactory}
+ * Registered in {@code META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory}
  * and named in the manifest under {@code contributes.tools.providers} — the
  * classpath finds it, the manifest answers for it.
  */
 public final class DiceToolFactory implements ToolFactory {
 
     /** The extension's store, handed over by the runtime at bind time; absent on a host without the demo feature. */
-    private DiceRollRepository rolls;
+    private DiceRollRepository diceRollRepository;
 
     @Override
     public void bind(ToolEnvironment env) {
-        rolls = env.get(DiceRollRepository.class).orElse(null);
+        diceRollRepository = env.get(DiceRollRepository.class).orElse(null);
     }
 
     @Override
@@ -34,8 +35,8 @@ public final class DiceToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(AgentTool agentTool, ToolCallScope scope) {
-        DiceRollRepository store = rolls;
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        DiceRollRepository store = diceRollRepository;
         return new DiceTool(new Random(), store == null ? roll -> { } : store::append);
     }
 }

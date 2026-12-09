@@ -3,15 +3,12 @@ package ai.mindconnect.agent.tools.workflow;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -19,18 +16,11 @@ import java.util.function.Function;
 /**
  * One agent-call step: a chat turn with the named agent, and its answer.
  *
- * <p><b>Who asks.</b> The turn runs as the user the workflow runs for — the
- * {@link ToolCallScope} bound to the thread (an agent calling the workflow as
- * a tool, the scheduler running a job, a screen starting it) — so the agent
- * reads that user's mail and uses that user's connections. Only a run on
- * nobody's behalf falls back to the {@value #WORKFLOW_USER} user. The session
- * has the type {@value #SESSION_TYPE}: it belongs to the run, not to the
- * user's chat history.
- *
- * <p><b>How long.</b> A step waits for the turn's first outcome, at most the
- * configured timeout. A turn that stops for an approval cannot be answered
- * from inside a workflow, so it fails the step at once, naming the tools that
- * asked — before, it blocked the run for good.
+ * <p>The turn runs as the user of the caller's {@link ToolCallScope}, so the
+ * agent uses that user's connections; only a run on nobody's behalf falls back
+ * to {@value #WORKFLOW_USER}. A turn that stops for an approval cannot be
+ * answered from inside a workflow, so it fails the step at once, naming the
+ * tools that asked.
  */
 public final class WorkflowAgentCalls {
 
@@ -42,8 +32,12 @@ public final class WorkflowAgentCalls {
     /** The turn a step has sent its message into and waits for. */
     public interface PendingAnswer {
 
-        /** What the turn came to first; fails when the turn failed. */
-        CompletableFuture<Outcome> outcome();
+        /**
+         * What the turn came to first, waited for at most {@code timeout}; fails when the turn failed.
+         *
+         * @throws TimeoutException if the turn still runs when the time limit has passed
+         */
+        Outcome await(Duration timeout) throws TimeoutException;
 
         void cancel();
     }
@@ -78,31 +72,30 @@ public final class WorkflowAgentCalls {
         this.timeout = Objects.requireNonNull(timeout, "timeout");
     }
 
-    /** The user of the scope bound to this thread, or {@value #WORKFLOW_USER}. */
-    static UserId caller() {
-        return ToolCallScope.current().map(ToolCallScope::userId).filter(Objects::nonNull)
-                .orElseGet(() -> UserId.of(WORKFLOW_USER));
-    }
-
-    public String call(String agentName, String message) {
+    /**
+     * Asks the agent as {@code caller}'s user — the user the workflow runs for —
+     * or as {@value #WORKFLOW_USER} when the run has no caller or the caller no user.
+     */
+    public String call(String agentName, String message, ToolCallScope caller) {
         AgentId agent = agents.apply(agentName)
                 .orElseThrow(() -> new IllegalArgumentException("No agent named '" + agentName + "'"));
-        SessionId session = open.apply(agent, caller());
+        UserId user = caller == null ? UserId.of(WORKFLOW_USER) : caller.userId().orElse(UserId.of(WORKFLOW_USER));
+        SessionId session = open.apply(agent, user);
         PendingAnswer handle = submit.apply(session, message);
         Outcome result;
         try {
-            result = handle.outcome().get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+            result = handle.await(timeout);
         } catch (TimeoutException e) {
             handle.cancel();
             throw new RuntimeException("Agent call to '" + agentName + "' gave no answer within "
                     + timeout.toMinutes() + " min", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            handle.cancel();
-            throw new RuntimeException("Agent call to '" + agentName + "' was interrupted", e);
-        } catch (ExecutionException | CancellationException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            throw new RuntimeException("Agent call to '" + agentName + "' failed: " + cause.getMessage(), cause);
+        } catch (RuntimeException e) {
+            // A wait that is interrupted fails and leaves the thread interrupted.
+            if (Thread.currentThread().isInterrupted()) {
+                handle.cancel();
+                throw new RuntimeException("Agent call to '" + agentName + "' was interrupted", e);
+            }
+            throw new RuntimeException("Agent call to '" + agentName + "' failed: " + e.getMessage(), e);
         }
         if (result.text() == null) {
             handle.cancel();

@@ -3,16 +3,16 @@ package ai.mindconnect.agent.tools.mcp;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.AgentTool;
-import ai.mindconnect.agent.tool.MultiToolProvider;
-import ai.mindconnect.agent.tool.Tool;
-import ai.mindconnect.agent.tool.ToolCallScope;
-import ai.mindconnect.agent.tool.ToolEnvironment;
-import ai.mindconnect.mcp.gateway.McpCaller;
-import ai.mindconnect.mcp.gateway.McpGateway;
-import ai.mindconnect.mcp.gateway.McpServerId;
-import ai.mindconnect.mcp.gateway.McpServerInfo;
-import ai.mindconnect.mcp.gateway.McpTool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.mcp.gateway.domain.McpCaller;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerInfo;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -32,13 +33,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * registered with prefix {@code gmail} turns its {@code search_emails} into
  * {@code gmail_search_emails}.
  *
- * <p>{@link #toolNames()} is asked on every single tool lookup, so it must
- * not rediscover anything; it compares {@link McpGateway#catalogVersion()}
- * and rebuilds only when that moved. A server registered while the
- * application runs therefore shows up on the next lookup, without a restart
- * and without a container start per keystroke.
+ * <p>{@link #toolNames()} is asked on every tool lookup, so it rebuilds only
+ * when {@link McpGateway#catalogVersion()} moved.
+ *
+ * <p>In a session a server's connection lives until {@link #releaseSession}. A
+ * tool made for nobody in particular runs on this provider's own connection
+ * key, living until {@link #close}. A caller outside any session is refused.
  */
-public final class McpMultiToolProvider implements MultiToolProvider {
+public final class McpMultiToolProvider implements MultiToolProvider, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(McpMultiToolProvider.class);
 
@@ -58,6 +60,8 @@ public final class McpMultiToolProvider implements MultiToolProvider {
     /** One catalog per namespace: the routed gateway answers for the namespace of the call. */
     private final Map<Namespace, Catalog> catalogs = new ConcurrentHashMap<>();
     private volatile ScopeSupplier scope = ScopeSupplier.local();
+    /** The connection key of the tools made for nobody in particular. */
+    private final String connectionKey = "provider-" + UUID.randomUUID();
 
     @Override
     public Set<String> toolNames() {
@@ -95,7 +99,7 @@ public final class McpMultiToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, AgentTool agentTool, ToolCallScope scope) {
+    public Optional<Tool> create(String toolName, ToolBinding requested, Optional<ToolCallScope> caller) {
         Binding binding = bindings().get(toolName);
         McpGateway current = gateway;
         if (binding == null || current == null) {
@@ -103,7 +107,7 @@ public final class McpMultiToolProvider implements MultiToolProvider {
         }
         return Optional.of(new McpToolAdapter(
                 current,
-                scope,
+                mcpCaller(caller),
                 binding.serverId(),
                 toolName,
                 binding.tool().name(),
@@ -111,12 +115,34 @@ public final class McpMultiToolProvider implements MultiToolProvider {
                 binding.tool().inputSchema()));
     }
 
+    /**
+     * Who the calls of a tool go out as: the session's key for a caller in a
+     * session, this provider's own for no caller at all, nobody — so the tool
+     * refuses — for a caller outside any session.
+     */
+    private McpCaller mcpCaller(Optional<ToolCallScope> caller) {
+        if (caller.isEmpty()) {
+            return new McpCaller(null, connectionKey);
+        }
+        ToolCallScope scope = caller.get();
+        return scope.sessionId().map(session -> McpCaller.inSession(scope.userId().orElse(null), session)).orElse(null);
+    }
+
+    /** Releases the connections of the tools made for nobody in particular. */
+    @Override
+    public void close() {
+        McpGateway current = gateway;
+        if (current != null) {
+            current.release(new McpCaller(null, connectionKey));
+        }
+    }
+
     /** The gateway's connections for this session, and the containers behind them. */
     @Override
     public void releaseSession(SessionId sessionId) {
         McpGateway current = gateway;
         if (current != null && sessionId != null) {
-            current.release(new McpCaller(null, sessionId));
+            current.release(McpCaller.inSession(null, sessionId));
         }
     }
 

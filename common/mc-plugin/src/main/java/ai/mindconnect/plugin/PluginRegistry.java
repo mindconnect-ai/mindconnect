@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * <b>service</b> has exactly one answer — the model gateway, the session
  * store — and providing it again replaces it. A <b>contribution</b> is one
  * of many — a tool source, a layer of settings — and every plugin's is
- * kept.
+ * kept, in {@linkplain Ordered order}; services have none.
  */
 public interface PluginRegistry extends AutoCloseable {
 
@@ -26,15 +26,30 @@ public interface PluginRegistry extends AutoCloseable {
     /** Declares a plugin the host must not run without; {@link #start()} fails if it is missing. */
     void require(Class<? extends Plugin> type);
 
-    // ── services: exactly one answer per type ──────────────────────────────
-
-    /** Offers a service as a lazy singleton; providing a type again replaces it. */
+    /**
+     * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
+     * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
+     *
+     * @param factory makes the service, once, on the thread that first asks for it; any other thread
+     *                that asks for a service not made yet waits meanwhile. It may ask for other
+     *                services, and only builds: what works by itself begins in {@link Plugin#startWork}
+     */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
-    /** The service of the given type; missing is an error. */
+    /**
+     * Offers a service unless somebody provides the type otherwise, whether before or after:
+     * what an area brings when nobody chose — sessions in memory until a plugin keeps them
+     * elsewhere. Of two defaults for one type the first stays.
+     */
+    <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
+
+    /** The service of the given type; missing is an error, and so is one whose factory needs it itself. */
     <T> T get(Class<T> type);
 
     <T> Optional<T> find(Class<T> type);
+
+    /** Whether a service of the given type is offered, without making it: for a check before the host starts. */
+    boolean provides(Class<?> type);
 
     /**
      * The service of the given type, looked up when it is asked for and not
@@ -43,8 +58,6 @@ public interface PluginRegistry extends AutoCloseable {
      * constructor and still never sees the registry.
      */
     <T> Supplier<T> supplier(Class<T> type);
-
-    // ── settings: named values of the installation ─────────────────────────
 
     /**
      * The value of a setting: what the {@link SettingSource} holds under its
@@ -55,27 +68,67 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <T> T setting(Setting<T> setting);
 
+    /**
+     * The value of a setting as {@link #setting} finds it, empty where nothing is set and it has no
+     * default: for a {@link Setting#whenNeeded() whenNeeded} setting whose absence has a meaning of
+     * its own.
+     *
+     * @throws IllegalStateException when what is set cannot be read
+     */
+    <T> Optional<T> findSetting(Setting<T> setting);
+
+    /**
+     * A setting's value from code, ahead of every {@link SettingSource}: how a program sets what an
+     * installation sets in its properties, without typing the key.
+     */
+    <T> void set(Setting<T> setting, T value);
+
     /** Every setting a plugin declared or read, in the order they came up — what there is to set. */
     List<Setting<?>> settings();
 
-    // ── contributions: every plugin's is kept ──────────────────────────────
+    /**
+     * Adds one of many under a type, at the order it states if it is {@link Ordered}, else at
+     * {@link Ordered#DEFAULT}.
+     */
+    default <T> void contribute(Class<T> type, T contribution) {
+        contribute(type, contribution, orderOf(contribution));
+    }
 
-    /** Adds one of many under a type. */
-    <T> void contribute(Class<T> type, T contribution);
+    /** Adds one of many under a type at {@code order}, which counts in place of one it states itself. */
+    <T> void contribute(Class<T> type, T contribution, int order);
 
-    /** Everything contributed under the type, in the order contributed; empty when nothing was. */
+    /**
+     * Everything contributed under the type, the lower {@linkplain Ordered order} first and of one
+     * order the first contributed first; empty when nothing was.
+     */
     <T> List<T> all(Class<T> type);
 
-    // ── hooks: any number may take part ────────────────────────────────────
+    /**
+     * Before the work: may change what goes in, or stop the run. A failing hook fails the run. A hook
+     * stands at the order it states if it is {@link Ordered}, else at {@link Ordered#DEFAULT}.
+     */
+    default <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook) {
+        before(point, hook, orderOf(hook));
+    }
 
-    /** Before the work: may change what goes in, or stop the run. A failing hook fails the run. */
-    <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook);
+    /** {@link #before(HookPoint, BeforeHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order);
 
-    /** After the work: may change what comes out. A failing hook fails the run. */
-    <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook);
+    /** After the work: may change what comes out. A failing hook fails the run. Ordered as before-hooks. */
+    default <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook) {
+        after(point, hook, orderOf(hook));
+    }
 
-    /** Around the work itself. A failing hook fails the run. */
-    <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook);
+    /** {@link #after(HookPoint, AfterHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook, int order);
+
+    /** Around the work itself. A failing hook fails the run. Ordered as before-hooks. */
+    default <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook) {
+        around(point, hook, orderOf(hook));
+    }
+
+    /** {@link #around(HookPoint, AroundHook)} at {@code order}, which counts in place of one the hook states. */
+    <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook, int order);
 
     /** Observation: told how every run of the point ended. A failing listener breaks nothing. */
     <C, R> void listen(HookPoint<C, R> point, BiConsumer<C, R> listener);
@@ -83,11 +136,14 @@ public interface PluginRegistry extends AutoCloseable {
     /**
      * Runs a point around {@code work}:
      *
+     * <p>"In order" is the lower {@linkplain Ordered order} first, and of
+     * one order the first registered first.
+     *
      * <ol>
-     *   <li>the before-hooks, in the order registered — each gets the
+     *   <li>the before-hooks, in order — each gets the
      *       context the one before it let pass; the first that stops ends
      *       the run with its result;</li>
-     *   <li>the work, inside the around-hooks, the first registered
+     *   <li>the work, inside the around-hooks, the first in order
      *       outermost;</li>
      *   <li>the after-hooks, in reverse order — who came first before the
      *       work comes last after it, as nested calls would;</li>
@@ -97,11 +153,20 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work);
 
-    // ── lifecycle ──────────────────────────────────────────────────────────
-
-    /** Checks that every required plugin, service and setting is there, then starts the plugins. */
+    /** Checks that every required plugin, service and setting is there, then starts the plugins; their work waits for {@link #startWork}. */
     void start();
+
+    /**
+     * Lets every plugin take up its work, once the host is ready for it; again does nothing.
+     *
+     * @throws IllegalStateException before {@link #start}
+     */
+    void startWork();
 
     @Override
     void close();
+
+    private static int orderOf(Object made) {
+        return made instanceof Ordered ordered ? ordered.order() : Ordered.DEFAULT;
+    }
 }

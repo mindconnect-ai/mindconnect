@@ -13,10 +13,16 @@ import ai.mindconnect.workflow.domain.BaseStepData;
  * workflow variables, as far as they are JSON. The one called {@code result}
  * is the step's result. Everything crosses as JSON, so a value that is not
  * JSON (a function, a module, a file handle) stays inside.
- *
- * <p>Type discriminator: {@code sandboxcode}.
  */
 public class SandboxCodeData extends BaseStepData {
+
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "sandboxcode";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
 
     /** {@code python} or {@code node} — what the sandbox runs. */
     private String language;

@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
@@ -95,8 +96,8 @@ class IndexDefinitionsTest {
         DefaultVectorStores stores = (DefaultVectorStores) VectorStores.fromEnvironment(
                 TestDb.postgresEnvironment(NS, db, dir, Map.of())).orElseThrow();
         // The test database stands in for the tenant's own — reached by URL, not through the application's pool.
-        stores.saveIndex(new IndexDefinition("default", "pgvector", OWN_TABLE, TestDb.URL + "?user=postgres",
-                "postgres", "test", null, null));
+        stores.saveIndex(new IndexDefinition("default", "pgvector", OWN_TABLE, TestDb.URL + "?user=" + TestDb.USER,
+                TestDb.USER, TestDb.PASSWORD, null, null));
 
         VectorStore kb = stores.open("kb", null, VectorStoreInstance.Scope.GLOBAL, null);
         kb.put(kb.documentRef("notes"), null, "1", TEXT);
@@ -187,14 +188,15 @@ class IndexDefinitionsTest {
         DefaultVectorStores stores = new DefaultVectorStores(
                 new VectorStoreTemplate("default", "embeddings", null, Map.of()), dir,
                 (config, texts) -> texts.stream().map(t -> new float[]{1f, 0f}).toList(),
-                new ai.mindconnect.llm.management.api.port.out.LlmConfigRepository() {
-                    @Override public java.util.Optional<ai.mindconnect.llm.management.api.domain.LlmConfig> findById(ai.mindconnect.llm.management.api.domain.LlmConfigId id) { return java.util.Optional.empty(); }
-                    @Override public java.util.Optional<ai.mindconnect.llm.management.api.domain.LlmConfig> findByName(String name) {
-                        return java.util.Optional.of(ai.mindconnect.llm.management.api.domain.LlmConfig.lmStudio(name, "fake", "http://unused"));
+                new ai.mindconnect.llm.management.port.out.LlmConfigRepository() {
+                    @Override public java.util.Optional<ai.mindconnect.llm.management.domain.LlmConfig> findById(ai.mindconnect.llm.management.domain.LlmConfigId id) { return java.util.Optional.empty(); }
+                    @Override public java.util.Optional<ai.mindconnect.llm.management.domain.LlmConfig> findByName(String name) {
+                        return java.util.Optional.of(ai.mindconnect.llm.management.domain.LlmConfig.of(name, StandardLlmModelProvider.LM_STUDIO, "fake")
+                                .withBaseUrl("http://unused"));
                     }
-                    @Override public List<ai.mindconnect.llm.management.api.domain.LlmConfig> findAll() { return List.of(); }
-                    @Override public void save(ai.mindconnect.llm.management.api.domain.LlmConfig config) { }
-                    @Override public void deleteById(ai.mindconnect.llm.management.api.domain.LlmConfigId id) { }
+                    @Override public List<ai.mindconnect.llm.management.domain.LlmConfig> findAll() { return List.of(); }
+                    @Override public void save(ai.mindconnect.llm.management.domain.LlmConfig config) { }
+                    @Override public void deleteById(ai.mindconnect.llm.management.domain.LlmConfigId id) { }
                 }, ScopeSupplier.fixed(NS), new JsonMapperFactory(List.of(new IdJsonModule())));
         stores.registry().saveTemplate(new VectorStoreTemplate("chat-uploads", "embeddings", null, Map.of()));
         VectorStore chat = stores.open("session-s1", "chat-uploads", VectorStoreInstance.Scope.SESSION, "s1", "alice");
@@ -221,14 +223,14 @@ class IndexDefinitionsTest {
 
     @Test
     void theLocationShowsNoCredentials() {
-        assertThat(DefaultVectorStores.withoutCredentials(
+        assertThat(IndexDatabases.withoutCredentials(
                 "jdbc:postgresql://db:5432/kb?user=kb&password=s3cret&ssl=true"))
                 .isEqualTo("jdbc:postgresql://db:5432/kb?ssl=true");
-        assertThat(DefaultVectorStores.withoutCredentials("jdbc:postgresql://db/kb?ssl=true&PASSWORD=s3cret&user=kb"))
+        assertThat(IndexDatabases.withoutCredentials("jdbc:postgresql://db/kb?ssl=true&PASSWORD=s3cret&user=kb"))
                 .isEqualTo("jdbc:postgresql://db/kb?ssl=true");
-        assertThat(DefaultVectorStores.withoutCredentials("jdbc:postgresql://kb:s3cret@db:5432/kb"))
+        assertThat(IndexDatabases.withoutCredentials("jdbc:postgresql://kb:s3cret@db:5432/kb"))
                 .isEqualTo("jdbc:postgresql://db:5432/kb");
-        assertThat(DefaultVectorStores.withoutCredentials("jdbc:postgresql://db/kb"))
+        assertThat(IndexDatabases.withoutCredentials("jdbc:postgresql://db/kb"))
                 .isEqualTo("jdbc:postgresql://db/kb");
     }
 

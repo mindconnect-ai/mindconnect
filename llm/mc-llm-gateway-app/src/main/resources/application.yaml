@@ -14,7 +14,7 @@ server:
 mindconnect:
   llm:
     # postgres, or memory for a run without a database
-    store: postgres
+    persistence: postgres
     # where the OpenAI chat, embedding and transcription configs are seeded
     seed-namespace: default
 

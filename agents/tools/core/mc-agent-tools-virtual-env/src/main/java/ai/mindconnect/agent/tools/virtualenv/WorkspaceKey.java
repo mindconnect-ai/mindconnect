@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
-import ai.mindconnect.agent.tool.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 /**
  * Which workspace a tool call works in: the template and the session key the

@@ -1,0 +1,25 @@
+{
+  "type" : "workflow",
+  "name" : "hello",
+  "assignResultToVar" : null,
+  "resultFrom" : "greeting",
+  "steps" : [ {
+    "type" : "assignvariables",
+    "name" : "greet",
+    "assignResultToVar" : "greeting",
+    "variableAssignments" : [ {
+      "varName" : "greeting",
+      "expressionOrVarName" : "Hello ${name}!"
+    } ]
+  }, {
+    "type" : "assignvariables",
+    "name" : "print",
+    "assignResultToVar" : null,
+    "variableAssignments" : [ ]
+  } ],
+  "uid" : null,
+  "params" : [ "name" ],
+  "paramDefaults" : { },
+  "subWorkflows" : [ ],
+  "workflowType" : null
+}

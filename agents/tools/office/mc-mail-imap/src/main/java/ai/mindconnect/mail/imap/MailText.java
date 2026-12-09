@@ -1,5 +1,8 @@
 package ai.mindconnect.mail.imap;
 
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailBody;
+import ai.mindconnect.mail.domain.MailFile;
 import jakarta.mail.BodyPart;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
@@ -27,7 +30,6 @@ public final class MailText {
 
     private MailText() { }
 
-    /** What one message yields: its text, and what came with it. */
     /**
      * What a message carries: its plain text, its HTML when it has any, and
      * the names of its attachments.
@@ -42,7 +44,7 @@ public final class MailText {
         StringBuilder html = new StringBuilder();
         List<String> attachments = new ArrayList<>();
         walk(part, plain, html, attachments);
-        String text = !plain.isEmpty() ? plain.toString() : stripHtml(html.toString());
+        String text = !plain.isEmpty() ? plain.toString() : MailBody.stripHtml(html.toString());
         return new Extract(text.strip(), html.isEmpty() ? null : html.toString(),
                 List.copyOf(attachments));
     }
@@ -88,10 +90,6 @@ public final class MailText {
      * @param size  bytes, decoded; an estimate from the encoded size, or -1
      *              when the server did not say
      */
-    public record Attached(int index, String name, String contentType, long size) { }
-
-    /** One attachment's content. */
-    public record AttachedFile(String name, String contentType, byte[] data) { }
 
     /**
      * The parts a person would call attachments, in the order the message
@@ -105,21 +103,21 @@ public final class MailText {
     }
 
     /** What {@link #attachmentParts} found, described. */
-    public static List<Attached> describe(List<Part> parts) {
-        List<Attached> out = new ArrayList<>(parts.size());
+    public static List<MailAttachment> describe(List<Part> parts) {
+        List<MailAttachment> out = new ArrayList<>(parts.size());
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
             String name = fileName(part);
-            out.add(new Attached(i, name != null ? name : "(unnamed attachment)", contentType(part), size(part)));
+            out.add(new MailAttachment(String.valueOf(i), name != null ? name : "(unnamed attachment)", contentType(part), size(part)));
         }
         return out;
     }
 
     /** One attachment's name, type and decoded bytes. */
-    public static AttachedFile file(Part part) throws MessagingException, IOException {
+    public static MailFile file(Part part) throws MessagingException, IOException {
         String name = fileName(part);
         try (java.io.InputStream in = part.getInputStream()) {
-            return new AttachedFile(name != null ? name : "attachment", contentType(part), in.readAllBytes());
+            return new MailFile(name != null ? name : "attachment", contentType(part), in.readAllBytes());
         }
     }
 
@@ -198,27 +196,6 @@ public final class MailText {
         } catch (MessagingException e) {
             return null;
         }
-    }
-
-    /** Tags out, the common entities back to characters, runs of blank lines collapsed. */
-    public static String stripHtml(String html) {
-        if (html == null || html.isBlank()) return "";
-        String text = html
-                .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
-                .replaceAll("(?i)<br\\s*/?>", "\n")
-                .replaceAll("(?i)</p\\s*>", "\n\n")
-                .replaceAll("(?i)</(div|tr|li|h[1-6])\\s*>", "\n")
-                .replaceAll("(?s)<[^>]+>", " ");
-        text = text.replace("&nbsp;", " ")
-                .replace("&amp;", "&")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&#39;", "'");
-        return text.replaceAll("[ \\t\\x0B\\f\\r]+", " ")
-                .replaceAll(" *\\n *", "\n")
-                .replaceAll("\\n{3,}", "\n\n")
-                .strip();
     }
 
     /** {@code text} cut to {@code maxChars}, with a line saying so; unchanged when it fits. */

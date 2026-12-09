@@ -17,8 +17,7 @@ import ai.mindconnect.jdbc.Sql;
 /**
  * {@link MessageRepository} on Postgres: one row of {@code mc_conversation_entry}
  * per message, keyed by {@code (namespace, id)}, its conversation and place
- * beside the document. Not {@code mc_message}: there the runtime kept its
- * sessions' messages before, and those rows stay as they were written.
+ * beside the document. Not {@code mc_message}, which belongs to the session migrations.
  */
 public final class PgMessageRepository implements MessageRepository {
 

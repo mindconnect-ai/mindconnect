@@ -1,8 +1,8 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.llm.management.api.domain.LlmPrice;
-import ai.mindconnect.llm.management.api.domain.LlmPriceId;
-import ai.mindconnect.llm.management.api.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,18 +25,18 @@ import java.util.List;
 @Tag(name = "Prices", description = "Manage the price periods of the LLM configs")
 class LlmPriceController {
 
-    private final LlmPriceRepository prices;
+    private final LlmPriceRepository llmPriceRepository;
     private final LlmPriceService service;
 
-    LlmPriceController(LlmPriceRepository prices, LlmPriceService service) {
-        this.prices = prices;
+    LlmPriceController(LlmPriceRepository llmPriceRepository, LlmPriceService service) {
+        this.llmPriceRepository = llmPriceRepository;
         this.service = service;
     }
 
     @Operation(summary = "The price periods, of one config or of all")
     @GetMapping
     List<LlmPrice> list(@PathVariable String namespace, @RequestParam(required = false) String config) {
-        return config == null ? prices.findAll() : service.pricesOf(config);
+        return config == null ? llmPriceRepository.findAll() : service.pricesOf(config);
     }
 
     @Operation(summary = "Create or replace a price period", description = "Periods of one config and model must not overlap.")

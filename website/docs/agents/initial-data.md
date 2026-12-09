@@ -6,8 +6,10 @@ sidebar_position: 11
 # Initial data
 
 Agents, LLM configs, skills and workflows are seeded from files on the
-classpath. The Admin UI ships this layout (the CLI the same, without
-workflows):
+classpath, in this layout. What the Admin UI and the CLI both ship lives once,
+in the resources-only module `agents/platform/mc-agent-seeds`; the Admin UI
+adds its own (workflows, registries, a few more agents and LLM configs) in
+its `src/main/resources/initial-data/`:
 
 ```
 src/main/resources/initial-data/
@@ -47,7 +49,7 @@ Per record:
 | The namespace **never had** it | **Installed.** |
 | A record with that name is **there** — identical or not | **Left alone.** A differing one is listed as CHANGED on **Install → [Migrations](./admin-ui/migrations.md)**; nothing is overwritten automatically. |
 | The namespace **had it once** and it was deleted since | **Not installed again.** Migrations lists it as NEW if you want it back. |
-| An [extension's manifest](./admin-ui/extensions.md#content-per-namespace) declares it and the extension is **off** in the namespace | **Not installed** — it is, once the extension is switched on. |
+| An [extension's manifest](./extensions.md#content-per-namespace) declares it and the extension is **off** in the namespace | **Not installed** — it is, once the extension is switched on. |
 
 "Had it once" is remembered per namespace, in
 `<data.base-dir>/<namespace>/system/installed-seeds.json` with file persistence
@@ -77,7 +79,9 @@ workflow store (with file persistence `<data.base-dir>/<namespace>/workflows`).
 
 The **CLI** loads into its one namespace on every start: a record that is
 missing is imported, a differing one is shown as a diff with
-`Overwrite stored version? [y/N]`.
+`Overwrite stored version? [y/N]`. Like on the Migrations page, an API key's
+value never appears in that diff, only whether it is a placeholder or
+encrypted.
 
 Load failures are logged per file and otherwise swallowed — a malformed JSON
 shows up as a missing agent, not as a startup error.

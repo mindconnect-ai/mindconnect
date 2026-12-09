@@ -1,0 +1,33 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+
+mindconnect:
+  # The data the mc command works on too: ~/.mindconnect/data, or <MC_HOME>/data.
+  data:
+    base-dir: ${MC_HOME:${user.home}/.mindconnect}/data
+  # The namespace the stores are bound to: data under <base-dir>/<namespace>.
+  namespace: ${MC_NAMESPACE:local}
+  user:
+    # The one user of this machine, the mc command's too.
+    id: local
+  # The turns' tasks on files beside the sessions, as the mc command keeps them:
+  # a turn waiting for an approval outlives the process.
+  task-queue:
+    persistence: file
+  agent:
+    # The permission mode, for a tool no rule decides (MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE).
+    # DEFAULT: a tool that changes something — bash, file_write, mail_send, an MCP
+    # tool — waits for the user's approval, every other runs. ALLOW runs every
+    # un-ruled tool unasked, changing ones included; ASK asks
+    # for every tool; DENY offers none.
+    # tools:
+    #   permission-mode: ALLOW
+  tools:
+    tavily-api-key: ${TAVILY_API_KEY:}
+    # Default base directory for bash, file_list, file_read, file_write when a
+    # session has no working directory of its own (defaults to user home).
+    base-dir: ${user.home}
+    # A session's working directory may be anywhere: one user, their own machine.
+    working-dir-root: /

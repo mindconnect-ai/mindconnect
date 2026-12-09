@@ -1,8 +1,6 @@
 package ai.mindconnect.vectorstore.pgvector;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.EmbeddingHit;
@@ -10,6 +8,7 @@ import ai.mindconnect.vectorstore.embedding.EmbeddingQuery;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataField;
+import ai.mindconnect.vectorstore.embedding.OwnerId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,8 +47,8 @@ class PgEmbeddingIndexTest {
     private static final String PASSWORD = System.getenv().getOrDefault("MC_PGVECTOR_TEST_PASSWORD", "test");
 
     private static final String MODEL = "nomic";
-    private static final UserId ALICE = UserId.of("alice");
-    private static final UserId BOB = UserId.of("bob");
+    private static final OwnerId ALICE = OwnerId.of("alice");
+    private static final OwnerId BOB = OwnerId.of("bob");
 
     private static final EntityRef FILE_A = EntityRef.of(EntityType.FILE, "files", "file-a");
     private static final EntityRef FILE_B = EntityRef.of(EntityType.FILE, "files", "file-b");
@@ -58,7 +57,7 @@ class PgEmbeddingIndexTest {
     private static final EntityRef ARCHIVE_1 = new EntityRef(EntityType.MAIL, "email.freemail", "Archive", "9-1");
 
     private PGSimpleDataSource dataSource;
-    private Namespace namespace;
+    private String namespace;
     private EmbeddingIndex index;
 
     private static boolean reachable() {
@@ -76,8 +75,8 @@ class PgEmbeddingIndexTest {
         dataSource.setUrl(URL);
         dataSource.setUser(USER);
         dataSource.setPassword(PASSWORD);
-        namespace = new Namespace("it-" + UUID.randomUUID().toString().substring(0, 8));
-        index = new PgEmbeddingIndex(dataSource, ScopeSupplier.fixed(namespace), new JsonMapperFactory(List.of()));
+        namespace = "it-" + UUID.randomUUID().toString().substring(0, 8);
+        index = new PgEmbeddingIndex(dataSource, TenantScope.fixed(namespace), new JsonMapperFactory(List.of()));
     }
 
     @AfterEach
@@ -87,7 +86,7 @@ class PgEmbeddingIndexTest {
         }
         try (var c = dataSource.getConnection();
              var s = c.prepareStatement("DELETE FROM " + PgEmbeddingIndex.TABLE + " WHERE namespace LIKE ?")) {
-            s.setString(1, namespace.value() + "%");
+            s.setString(1, namespace + "%");
             s.executeUpdate();
         }
     }
@@ -258,7 +257,7 @@ class PgEmbeddingIndexTest {
     void anotherNamespaceSeesNothing() {
         index.replace(FILE_A, ALICE, "1", MODEL, List.of(chunk("a0", 1f, 0f, 0f)));
 
-        EmbeddingIndex other = new PgEmbeddingIndex(dataSource, ScopeSupplier.fixed(new Namespace(namespace.value() + "-other")), new JsonMapperFactory(List.of()));
+        EmbeddingIndex other = new PgEmbeddingIndex(dataSource, TenantScope.fixed(namespace + "-other"), new JsonMapperFactory(List.of()));
 
         assertThat(other.search(EmbeddingQuery.of(MODEL, Set.of(FILE_A)), vec(1f, 0f, 0f), 10)).isEmpty();
         assertThat(other.search(EmbeddingQuery.ofTypes(MODEL, EntityType.FILE).anyOwner(), vec(1f, 0f, 0f), 10)).isEmpty();
@@ -417,7 +416,7 @@ class PgEmbeddingIndexTest {
     @Test
     void anIndexInAnotherTableIsAnIndexOfItsOwn() throws Exception {
         String table = "mc_embedding_it_" + UUID.randomUUID().toString().substring(0, 8).replace("-", "");
-        EmbeddingIndex chats = new PgEmbeddingIndex(dataSource, ScopeSupplier.fixed(namespace), table, new JsonMapperFactory(List.of()));
+        EmbeddingIndex chats = new PgEmbeddingIndex(dataSource, TenantScope.fixed(namespace), table, new JsonMapperFactory(List.of()));
         try {
             chats.replace(FILE_A, ALICE, "1", MODEL, List.of(chunk("a0", 1f, 0f, 0f)));
             MetadataField only = new MetadataField(EntityType.MAIL, "only_" + table, MetadataField.Kind.NUMBER);
@@ -427,7 +426,7 @@ class PgEmbeddingIndexTest {
             assertThat(index.chunkCount(FILE_A, MODEL)).as("the default table has nothing of it").isZero();
             assertThat(chats.fields()).contains(only);
             assertThat(index.fields()).as("fields are declared per table").doesNotContain(only);
-            assertThatThrownBy(() -> new PgEmbeddingIndex(dataSource, ScopeSupplier.fixed(namespace), "Robert'); DROP TABLE x;--", new JsonMapperFactory(List.of())))
+            assertThatThrownBy(() -> new PgEmbeddingIndex(dataSource, TenantScope.fixed(namespace), "Robert'); DROP TABLE x;--", new JsonMapperFactory(List.of())))
                     .isInstanceOf(IllegalArgumentException.class);
         } finally {
             try (var c = dataSource.getConnection(); var st = c.createStatement()) {

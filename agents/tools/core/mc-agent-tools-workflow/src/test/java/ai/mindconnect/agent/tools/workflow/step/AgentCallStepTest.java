@@ -48,7 +48,7 @@ class AgentCallStepTest {
     @Test
     void callsTheAgentWithTheResolvedMessageAndYieldsItsAnswer() {
         List<Call> calls = new ArrayList<>();
-        AgentInvokers.set((agent, message) -> {
+        AgentInvokers.set((agent, message, caller) -> {
             calls.add(new Call(agent, message));
             return "Roses are red";
         });
@@ -72,7 +72,7 @@ class AgentCallStepTest {
 
     @Test
     void failsDescriptivelyWhenNoAgentIsConfigured() {
-        AgentInvokers.set((agent, message) -> "unused");
+        AgentInvokers.set((agent, message, caller) -> "unused");
         WorkflowData wf = workflow();
         ((AgentCallData) wf.getSteps().get(0)).setAgent(null);
 
