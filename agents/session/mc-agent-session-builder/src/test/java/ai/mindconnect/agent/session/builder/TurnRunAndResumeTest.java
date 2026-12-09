@@ -317,6 +317,23 @@ class TurnRunAndResumeTest {
     }
 
     @Test
+    void a_session_handle_runs_a_turn_reads_what_was_said_and_waits_until_idle() {
+        script.add(TurnMessage.assistant("Hello."));
+
+        try (SessionRuntime runtime = runtime();
+             SessionHandle handle = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            assertThat(handle.cancel()).isEmpty();
+
+            Turn turn = handle.run(SessionTurnRequest.text("Hi"));
+
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(turn.text()).isEqualTo("Hello.");
+            assertThat(handle.awaitIdle()).isEqualTo(ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
+            assertThat(handle.getMessages()).extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
+        }
+    }
+
+    @Test
     void the_listener_of_submit_is_told_once_that_a_failed_turn_ended() throws Exception {
         script.add(new IllegalStateException("the model is down"));
         Heard heard = new Heard();

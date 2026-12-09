@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.port.in;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -10,9 +11,12 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Turn;
 
 /**
  * One open session, held by a program: its turns are asked and streamed here without naming the
@@ -49,6 +53,14 @@ public final class SessionHandle implements AutoCloseable {
     }
 
     /**
+     * As {@link TurnService#run}, in this session: the turn runs and is returned once it stands still —
+     * with its answer, or with what it asks in its interruptions.
+     */
+    public Turn run(SessionTurnRequest request) {
+        return turnService.run(request.in(session.id()));
+    }
+
+    /**
      * As {@link TurnService#submit}, in this session: the turn is set going and {@code listener} hears
      * it as it happens, its {@link TurnListener#delta pieces} included; returns at once.
      */
@@ -59,6 +71,31 @@ public final class SessionHandle implements AutoCloseable {
     /** As {@link TurnService#submitResume(SessionId, List)}: answers what waits in this session's tree. */
     public AnswerDelivery submitResume(List<InterruptionAnswer> answers) {
         return turnService.submitResume(session.id(), answers);
+    }
+
+    /**
+     * Tells the turn of this session that has not ended to stop, without waiting; it ends cancelled at
+     * the next point it can.
+     *
+     * @return the turn told to stop; empty when no turn was underway
+     */
+    public Optional<TurnId> cancel() {
+        Optional<TurnId> unfinished = turnService.findUnfinishedTurn(session.id()).map(Turn::id);
+        unfinished.ifPresent(turnService::cancel);
+        return unfinished;
+    }
+
+    /**
+     * As {@link TurnService#awaitIdle(SessionId)}: waits until nothing runs in this session's tree or
+     * something waits for an answer.
+     */
+    public SessionStatus awaitIdle() {
+        return turnService.awaitIdle(session.id());
+    }
+
+    /** What was said in this session, as {@link SessionService#getMessages} reads it. */
+    public List<TurnMessage> getMessages() {
+        return sessionService.getMessages(session.id());
     }
 
     /** Hears this session and every session beneath it, as {@link SessionService#listen} says, until {@link #close}. */

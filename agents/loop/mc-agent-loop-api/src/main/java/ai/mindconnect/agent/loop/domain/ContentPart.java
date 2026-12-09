@@ -25,6 +25,21 @@ public sealed interface ContentPart {
     record Text(String text) implements ContentPart { }
 
     /**
+     * A file read as the part its extension says: an {@link Image} for png, jpg, gif or webp,
+     * {@link Audio} for mp3, wav, m4a, ogg, webm or flac, else a {@link Document}.
+     *
+     * @throws IllegalArgumentException for a file of an extension no model reads
+     * @throws UncheckedIOException     when the file cannot be read
+     */
+    static ContentPart file(Path file) {
+        String mediaType = mediaTypeOf(file);
+        if (List.of("image/png", "image/jpeg", "image/gif", "image/webp").contains(mediaType)) {
+            return Image.of(file);
+        }
+        return mediaType.startsWith("audio/") ? Audio.of(file) : Document.of(file);
+    }
+
+    /**
      * An image.
      *
      * @param detail vision-encoder hint; {@link Detail#AUTO} when unset
