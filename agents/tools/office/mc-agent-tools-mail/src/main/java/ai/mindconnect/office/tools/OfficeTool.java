@@ -35,6 +35,10 @@ public final class OfficeTool implements Tool {
 
     private static final Logger log = LoggerFactory.getLogger(OfficeTool.class);
 
+    /** What a tool's description adds when every item it lists carries a link that opens it. */
+    public static final String LINKED = " Each item has a link; when you mention an item, link it as Markdown "
+            + "[title](link) using exactly that link.";
+
     /**
      * Dates and times as the tools write them, to the minute — in the zone of
      * the user the call runs for ({@link ai.mindconnect.agent.tool.port.out.UserTimeZone}),

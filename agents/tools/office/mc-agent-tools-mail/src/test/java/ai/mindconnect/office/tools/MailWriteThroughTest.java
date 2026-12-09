@@ -94,7 +94,7 @@ class MailWriteThroughTest {
         MailListViews views = MailListViews.standard(accounts,
                 new FileViewStore(() -> dir, () -> new Namespace("local"), new ObjectMapper().findAndRegisterModules()),
                 index);
-        MailListTools lists = new MailListTools(accounts, views, new CurrentView.Memory(), index);
+        MailListTools lists = new MailListTools(accounts, views, new CurrentView.Memory(), index, null);
         answer(lists.create(MailListTools.ADD, ME, "chat-1").orElseThrow(), Map.of("messages", List.of(
                 Map.of("id", home, "account", "memory.privat", "folder", "INBOX"),
                 Map.of("id", work, "account", "memory.work", "folder", "INBOX"))));

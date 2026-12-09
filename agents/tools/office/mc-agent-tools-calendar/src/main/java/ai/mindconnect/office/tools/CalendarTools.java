@@ -55,16 +55,19 @@ final class CalendarTools {
     private final CalendarAccounts calendars;
     /** The zone a time without an offset is read in, and times are shown in: the calling user's, asked per call. */
     private final UserTimeZone userTimeZone;
+    /** Where the host shows one appointment, when it has a screen for it: every listed one then carries its link. */
+    private final EventLink link;
 
     /** One zone for everyone — for a host without users, and for tests. */
     @TestOnly
     CalendarTools(CalendarAccounts calendars, ZoneId zone) {
-        this(calendars, UserTimeZone.fixed(zone));
+        this(calendars, UserTimeZone.fixed(zone), null);
     }
 
-    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone) {
+    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone, EventLink link) {
         this.calendars = calendars;
         this.userTimeZone = userTimeZone;
+        this.link = link;
     }
 
     /** The tool of this name for {@code user}; for no user, one with no calendar to choose, to look at. */
@@ -114,7 +117,8 @@ final class CalendarTools {
     private Tool events(UserId user, Accounts<ConnectedCalendar> accounts) {
         return new OfficeTool(EVENTS,
                 "List appointments in a time window, earliest first — every calendar of the account, or of "
-                        + "all accounts with \"all\", unless a calendar is named.",
+                        + "all accounts with \"all\", unless a calendar is named."
+                        + (link == null ? "" : OfficeTool.LINKED),
                 object(props(
                         "account", account(accounts, true),
                         "calendar", string("One calendar id from " + CALENDARS + "; every calendar when omitted."),
@@ -313,7 +317,7 @@ final class CalendarTools {
 
     private record Row(String account, String calendar, CalendarEvent event) { }
 
-    private static String line(Row row, ZoneId zone) {
+    private String line(Row row, ZoneId zone) {
         CalendarEvent e = row.event();
         EventTime t = e.when();
         String time = t.allDay()
@@ -327,6 +331,9 @@ final class CalendarTools {
         if (e.reminders() != null && !e.reminders().isEmpty()) {
             out.append("  reminders: ").append(Reminders.describe(e.reminders()))
                     .append(" (").append(e.reminders()).append(" minutes)\n");
+        }
+        if (link != null) {
+            out.append("  link: ").append(link.open(row.account(), e.calendarId(), t.dayIn(zone), e.id())).append('\n');
         }
         return out.toString();
     }
