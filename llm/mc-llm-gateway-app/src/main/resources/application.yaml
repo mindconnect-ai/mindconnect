@@ -19,6 +19,9 @@ mindconnect:
   llm:
     # where the OpenAI chat, embedding and transcription configs are seeded
     seed-namespace: default
+  # The process variables a ${VAR} in a config may read (MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES):
+  # unset, the names the seeds use (OPENAI_API_KEY, …); * every one. Any client may write configs here.
+  # environment.allowed-variables: OPENAI_API_KEY
 
 springdoc:
   swagger-ui:

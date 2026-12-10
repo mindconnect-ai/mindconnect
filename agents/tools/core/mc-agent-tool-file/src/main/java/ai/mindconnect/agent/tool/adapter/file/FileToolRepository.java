@@ -132,6 +132,9 @@ public final class FileToolRepository implements ToolRepository {
             ObjectNode parameters = node.putObject("parameterDescriptions");
             settings.parameterDescriptions().forEach(parameters::put);
         }
+        if (settings.usersMayAdd() != null) {
+            node.put("usersMayAdd", settings.usersMayAdd());
+        }
         return node;
     }
 
@@ -142,6 +145,7 @@ public final class FileToolRepository implements ToolRepository {
         return new ToolSettings(
                 node.has("enabled") ? node.get("enabled").asBoolean() : null,
                 node.path("description").asText(null),
-                parameters);
+                parameters,
+                node.has("usersMayAdd") ? node.get("usersMayAdd").asBoolean() : null);
     }
 }

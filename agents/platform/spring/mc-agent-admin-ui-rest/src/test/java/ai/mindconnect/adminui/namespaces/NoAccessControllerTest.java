@@ -44,7 +44,7 @@ class NoAccessControllerTest {
 
     private NoAccessController controller(BrandingProperties branding) {
         return new NoAccessController(branding, new BrandingShellController(branding, null),
-                new PersonalNamespace(namespaces, users), users);
+                new PersonalNamespace(namespaces, users, user -> true), users);
     }
 
     private static BrandingProperties erni() {

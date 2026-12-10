@@ -23,17 +23,21 @@ final class IndexDatabases {
     private final Supplier<Optional<DataSource>> applicationDatabase;
     private final Optional<IndexDefinition> vectorStoreDatabase;
     private final Supplier<Optional<SecretCipher>> secretCipher;
+    private final Supplier<EnvVarResolver> environment;
 
     /**
      * @param applicationDatabase the application's database, under Postgres persistence
      * @param vectorStoreDatabase an index on the database {@code vector-store.url} names, when it names one
      * @param secretCipher        decrypts the passwords of saved definitions
+     * @param environment         where a {@code ${VAR}} password is looked up: a namespace writes the
+     *                            definition and its URL, so never the whole process environment on a server
      */
     IndexDatabases(Supplier<Optional<DataSource>> applicationDatabase, Optional<IndexDefinition> vectorStoreDatabase,
-                   Supplier<Optional<SecretCipher>> secretCipher) {
+                   Supplier<Optional<SecretCipher>> secretCipher, Supplier<EnvVarResolver> environment) {
         this.applicationDatabase = applicationDatabase;
         this.vectorStoreDatabase = vectorStoreDatabase;
         this.secretCipher = secretCipher;
+        this.environment = environment;
     }
 
     /** Whether a definition lives in the application's database, which the namespace purge clears. */
@@ -65,7 +69,7 @@ final class IndexDatabases {
         String url = definition.url().orElseThrow();
         Optional<String> password = definition.password()
                 .map(p -> secretCipher.get().map(cipher -> cipher.resolve(p)).orElse(p))
-                .map(p -> EnvVarResolver.system().resolve(p));
+                .map(p -> environment.get().shared().resolve(p));
         String key = url + "|" + definition.user().orElse("") + "|" + password.map(String::hashCode).orElse(0);
         return DATA_SOURCES.computeIfAbsent(key, k -> {
             PGSimpleDataSource ds = new PGSimpleDataSource();

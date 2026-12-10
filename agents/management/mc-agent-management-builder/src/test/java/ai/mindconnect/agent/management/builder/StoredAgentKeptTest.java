@@ -126,7 +126,7 @@ class StoredAgentKeptTest {
             SessionId session = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA)).id();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "One."));
-            registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null));
+            registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null, null));
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "Two."));
 
             assertThat(model.offered().get(0)).contains("lookup");

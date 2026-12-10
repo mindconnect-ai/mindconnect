@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -83,9 +85,25 @@ class UsersAndNamespacesTest {
                 .hasStackTraceContaining("There is a tool named 'bash' already");
     }
 
+    /** A tool users may add only once acme's admins let them: it changes nothing, but it is no reader of the default set. */
+    private static void usersMayAddOrderStatus(ManagementRuntime runtime) {
+        runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.get(ToolRepository.class)
+                .save(ORDER_STATUS_NAME, ToolSettings.none().withUsersMayAdd(true)));
+    }
+
+    @Test
+    void a_tool_users_may_not_add_stays_out_of_the_users_session() {
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+
+            assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(ORDER_STATUS_NAME);
+        }
+    }
+
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
+            usersMayAddOrderStatus(runtime);
             runtime.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
@@ -108,6 +126,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
+            usersMayAddOrderStatus(before);
             before.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
         }
 

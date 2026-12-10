@@ -19,6 +19,9 @@ switched on for one user alone, without any agent naming it. From `UserToolDemo`
 
 ```java
 try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+    // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
+    mgmtRt.runIn(anna, () -> mgmtRt.get(ToolRepository.class)
+            .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
     orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
     System.out.println("1. order_status switched on for anna, not for bob");
     System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
@@ -28,6 +31,12 @@ try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
 
 The choice is stored with the user; `setEnabled(id, false)` switches it off again. In the Admin UI
 a user does the same on the [My tools](./admin-ui/index.md#my-tools) tab.
+
+A user adds only tools the namespace lets users add (`UserToolPolicy`): what the tool settings say
+(`ToolSettings.usersMayAdd`, **Users may add** in the Admin UI), else the read-only
+`UserToolPolicy.DEFAULT`. A row for any other tool stays stored but is left out of the chats; laid
+over a tool the agent already lists, a user's row still renames, pins or tightens it. A program that
+decides otherwise provides its own `UserToolPolicy` service.
 
 ## One tool, several uses: names, fixed and required parameters
 

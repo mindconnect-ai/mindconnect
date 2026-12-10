@@ -3,6 +3,7 @@ package ai.mindconnect.vectorstore.plugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -44,7 +45,9 @@ final class VectorStoreServiceFactory {
         VectorStoreFactory vectorStoreFactory = new VectorStoreFactory(templateCatalog, namespaceIndexes,
                 repositories.memberRepository(),
                 new EmbeddingModelResolver(registry.supplier(LlmEmbeddingGateway.class),
-                        registry.supplier(LlmConfigRepository.class)),
+                        registry.supplier(LlmConfigRepository.class),
+                        // The runtime's chain; a library without one reads the process environment it runs in.
+                        () -> registry.find(EnvVarResolver.class).orElseGet(EnvVarResolver::system)),
                 DirectIngestion.countingWith(registry.find(TokenCounter.class)));
         List<RepositoryImport> imports = registry.all(VectorStoreImportSource.class).stream()
                 .map(source -> new RepositoryImport(source.persistence().get().repositories(), repositories))

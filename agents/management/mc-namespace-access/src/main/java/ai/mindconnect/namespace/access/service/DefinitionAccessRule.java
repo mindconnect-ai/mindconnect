@@ -25,7 +25,7 @@ final class DefinitionAccessRule implements AccessRule {
             case AccessResource.McpServer server when action == AccessAction.MANAGE && server.runsOnHost() ->
                     who.inGroup(AccessPrincipal.INSTALLATION_ADMIN) ? AccessVote.ALLOW : AccessVote.ABSTAIN;
             case AccessResource.Agent agent when who.is(agent.owner()) -> AccessVote.ALLOW;
-            case AccessResource.Namespace namespace when !namespace.id().equals(who.namespace().value()) ->
+            case AccessResource.Namespace namespace when !who.namespace().value().equals(namespace.id()) ->
                     AccessVote.ABSTAIN;
             default -> shared(who, action);
         };

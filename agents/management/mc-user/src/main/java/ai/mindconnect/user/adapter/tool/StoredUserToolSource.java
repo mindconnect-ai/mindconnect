@@ -4,6 +4,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.ToolBundles;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.tool.AliasTool;
@@ -33,21 +34,28 @@ public class StoredUserToolSource implements UserToolSource {
 
     private final UserToolService userToolService;
     private final Supplier<ToolRegistry> registry;
+    private final UserToolPolicy policy;
 
     /**
      * @param registry where a set row ({@code group:email}) is expanded into
      *                 its tools — looked up per call, because the registry
      *                 may come to life after this source does. Null means set
      *                 rows are left out rather than guessed at.
+     * @param policy   which tools a user may add to an agent that does not list
+     *                 them; one stored before the namespace's admins took it
+     *                 away stays out of the chats until they allow it again
      */
-    public StoredUserToolSource(UserToolService userToolService, Supplier<ToolRegistry> registry) {
+    public StoredUserToolSource(UserToolService userToolService, Supplier<ToolRegistry> registry,
+                                UserToolPolicy policy) {
         this.userToolService = Objects.requireNonNull(userToolService, "userToolService");
         this.registry = registry == null ? () -> null : registry;
+        this.policy = Objects.requireNonNull(policy, "policy");
     }
 
+    /** Every tool may be added, as before the namespace said which. */
     @TestOnly
     public StoredUserToolSource(UserToolService userToolService) {
-        this(userToolService, null);
+        this(userToolService, null, toolName -> true);
     }
 
     @Override
@@ -77,6 +85,7 @@ public class StoredUserToolSource implements UserToolSource {
                         byName.remove(member);       // the row is off, or this one tool was taken out
                         continue;
                     }
+                    if (!byName.containsKey(member) && !policy.allows(member)) continue;
                     byName.put(member, merge(byName.get(member), asMember));
                 }
                 continue;
@@ -86,6 +95,9 @@ public class StoredUserToolSource implements UserToolSource {
                 byName.remove(name);                // they do not want it in their chats
                 continue;
             }
+            // Laid over a tool the agent lists, a user binding only renames, pins or tightens it;
+            // adding one is what the namespace's admins decide.
+            if (!byName.containsKey(name) && !policy.allows(tool.toolName())) continue;
             byName.put(name, merge(byName.get(name), tool));
         }
         return List.copyOf(byName.values());

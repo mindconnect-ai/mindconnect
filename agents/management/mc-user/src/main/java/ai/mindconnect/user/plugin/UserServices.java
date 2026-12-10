@@ -1,6 +1,8 @@
 package ai.mindconnect.user.plugin;
 
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.adapter.tool.StoredUserToolSource;
@@ -31,8 +33,10 @@ final class UserServices {
                 () -> new DefaultNotificationService(registry.get(NotificationRepository.class)));
         registry.provide(PreferenceService.class, () -> new PreferenceService(registry.get(PreferenceRepository.class)));
         registry.provide(UserToolService.class, () -> new DefaultUserToolService(registry.get(UserToolRepository.class)));
+        // Which tools users may add: the namespace's tool settings, else the readers; a program may provide its own.
+        registry.provideDefault(UserToolPolicy.class, () -> UserToolPolicy.of(() -> registry.find(ToolRepository.class)));
         // What each user keeps in their own tool account, laid over an agent's list for them.
         registry.provide(UserToolSource.class, () -> new StoredUserToolSource(registry.get(UserToolService.class),
-                () -> registry.find(ToolRegistry.class).orElse(null)));
+                () -> registry.find(ToolRegistry.class).orElse(null), registry.get(UserToolPolicy.class)));
     }
 }

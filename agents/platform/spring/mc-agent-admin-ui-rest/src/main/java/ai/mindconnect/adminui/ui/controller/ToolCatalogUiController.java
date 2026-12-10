@@ -170,10 +170,14 @@ public class ToolCatalogUiController {
         String description = body.str("description");
         // Saving is a replacement of what the form carried, so the dialog
         // renders a field for every parameter that has something stored.
+        // Like "enabled", stored only where it differs from the default, so a later default still reaches it.
+        boolean usersByDefault = ToolSettingsComponent.usersMayAdd(name, ToolSettings.none());
+        boolean usersMayAdd = body.bool(ToolSettingsComponent.USERS_MAY_ADD, usersByDefault);
         ToolSettings settings = new ToolSettings(
                 body.bool("enabled", true) ? null : Boolean.FALSE,   // enabled is the default; store only "off"
                 description == null || description.isBlank() ? null : description.trim(),
-                ToolSettingsComponent.parametersFrom(raw));
+                ToolSettingsComponent.parametersFrom(raw),
+                usersMayAdd == usersByDefault ? null : usersMayAdd);
         repository.save(name, settings);
         log.info("tool settings for '{}' saved by the admin UI", name);
         return settingsDialog(name, settings.isEmpty()

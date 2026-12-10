@@ -37,7 +37,7 @@ class PersonalNamespaceTest {
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> users.findUser(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
-    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
+    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
 
     private UserId signIn(String name, String email) {
         UserId id = UserId.of(name);
@@ -92,7 +92,7 @@ class PersonalNamespaceTest {
         NamespaceService service = new DefaultNamespaceService(open, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC));
         UserId dev = signIn("mc_user", null);
 
-        assertThat(new PersonalNamespace(service, users).offer(dev, null)).isEmpty();
+        assertThat(new PersonalNamespace(service, users, user -> true).offer(dev, null)).isEmpty();
     }
 
     @Test
@@ -132,5 +132,14 @@ class PersonalNamespaceTest {
         assertThat(PersonalNamespace.personalId(UserId.of("system"), null)).isNull();
         assertThat(PersonalNamespace.personalId(UserId.of("__"), null)).isNull();
         assertThat(PersonalNamespace.personalId(UserId.of("-alice"), null)).isEqualTo("alice");
+    }
+
+    @Test
+    void somebodyTheInstallationDoesNotLetCreateIsOfferedNothing() {
+        PersonalNamespace closed = new PersonalNamespace(namespaces, users, user -> false);
+        UserId david = davidInErni();
+
+        assertThat(closed.offer(david, ERNI)).isEmpty();
+        assertThat(closed.create(david, ERNI)).isEmpty();
     }
 }

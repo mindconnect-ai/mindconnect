@@ -38,7 +38,7 @@ class NamespaceUiControllerTest {
     private final InMemoryUserRepository userStore = new InMemoryUserRepository();
     private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
+    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
     private final NamespaceUiController controller = new NamespaceUiController(namespaces, userStore, users,
             new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
 
@@ -318,6 +318,21 @@ class NamespaceUiControllerTest {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
                         principal, null, principal.getAuthorities()));
+    }
+
+    @Test
+    void somebodyTheInstallationDoesNotLetCreateSeesNoNewButton_andIsRefused() throws Exception {
+        NamespaceUiController guarded = new NamespaceUiController(namespaces, userStore, users,
+                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(),
+                new PersonalNamespace(namespaces, users, user -> false));
+
+        assertThat(json(guarded.page(user("alice")))).doesNotContain("namespace-create");
+        assertThat(json(controller.page(user("alice")))).contains("namespace-create");
+        assertThat(json(guarded.newNamespace(user("alice")))).contains("not open to you");
+        ResponseEntity<Object> refused = guarded.create(user("alice"), Map.of("id", "acme"), new MockHttpServletRequest());
+        assertThat(json(refused.getBody())).contains("not open to you");
+        assertThat(namespaces.findNamespace(ACME)).isEmpty();
     }
 
     private static ai.mindconnect.agent.UserId user(String name) {

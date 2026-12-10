@@ -86,4 +86,36 @@ class AccessPluginTest {
         assertThat(registry.get(PrincipalResolver.class).principalOf(SAM).groups())
                 .contains(AccessPrincipal.INSTALLATION_ADMIN);
     }
+
+    private static boolean mayCreateANamespace(String creators, Scope scope) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(AccessPlugin.NAMESPACE_CREATORS, creators);
+        registry.set(AccessPlugin.INSTALLATION_ADMINS, "ida");
+        registry.install(new AccessPlugin());
+        registry.start();
+        return allows(registry, scope, AccessAction.MANAGE, AccessResource.Namespace.toBeCreated());
+    }
+
+    @Test
+    void only_the_listed_creators_and_the_installation_admins_create_a_namespace_and_a_star_lets_everybody() {
+        Scope ida = Scope.of(Namespace.DEFAULT, UserId.of("ida"));
+        Scope anna = Scope.of(Namespace.DEFAULT, UserId.of("anna"));
+
+        assertThat(mayCreateANamespace("", SAM)).as("unset: nobody").isFalse();
+        assertThat(mayCreateANamespace("", ida)).as("the installation's admin").isTrue();
+        assertThat(mayCreateANamespace("sam", SAM)).isTrue();
+        assertThat(mayCreateANamespace("sam", anna)).isFalse();
+        assertThat(mayCreateANamespace(" * ", anna)).isTrue();
+        assertThat(mayCreateANamespace("*", Scope.of(Namespace.DEFAULT))).as("the system").isTrue();
+    }
+
+    @Test
+    void a_creator_manages_no_namespace_they_are_not_admin_of() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(AccessPlugin.NAMESPACE_CREATORS, "*");
+        registry.install(new AccessPlugin());
+        registry.start();
+
+        assertThat(allows(registry, SAM, AccessAction.MANAGE, AccessResource.Namespace.of("globex"))).isFalse();
+    }
 }

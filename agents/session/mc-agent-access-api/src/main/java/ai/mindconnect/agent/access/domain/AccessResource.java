@@ -154,11 +154,24 @@ public sealed interface AccessResource {
         }
     }
 
-    /** A namespace itself: its settings, its variables, its members. */
+    /**
+     * A namespace itself: its settings, its variables, its members; without an id, a namespace yet to be
+     * created ({@link #toBeCreated}), which only the installation grants.
+     */
     record Namespace(String id) implements AccessResource {
 
         public static Namespace of(String id) {
+            if (id == null) throw new IllegalArgumentException("id must not be null");
             return new Namespace(id);
+        }
+
+        /** A namespace somebody wants to create: {@link AccessAction#MANAGE} on it is creating one. */
+        public static Namespace toBeCreated() {
+            return new Namespace(null);
+        }
+
+        public Optional<String> idIfAny() {
+            return Optional.ofNullable(id);
         }
     }
 }

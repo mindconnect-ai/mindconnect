@@ -3,6 +3,7 @@ package ai.mindconnect.plugin.setting;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -88,6 +89,12 @@ public record Setting<T>(String key, String description, Function<String, T> par
             case "false" -> Boolean.FALSE;
             default -> throw new IllegalArgumentException("neither true nor false");
         });
+    }
+
+    /** A comma-separated list, each entry stripped, blank entries left out. */
+    public static Setting<List<String>> list(String key, String description) {
+        return of(key, description, text -> Arrays.stream(text.split(",")).map(String::strip)
+                .filter(part -> !part.isEmpty()).toList());
     }
 
     public static Setting<Path> path(String key, String description) {

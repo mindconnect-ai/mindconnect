@@ -38,6 +38,8 @@ import ai.mindconnect.user.adapter.file.FileUserPlugin;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.plugin.UserPlugin;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.user.port.in.UserToolService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -122,6 +124,8 @@ class UserMcpToolsTest {
                 .registry(registry)
                 .plugin(new ToolRegistryPlugin())
                 .plugin(new UserPlugin())
+                // Users add only the tools the program lets them; here every one, the MCP server's included.
+                .plugin(Plugin.of("users-add-any-tool", installed -> installed.provide(UserToolPolicy.class, () -> toolName -> true)))
                 .plugin(new FileUserPlugin())
                 .plugin(new McpGatewayPlugin())
                 .plugin(new FileMcpStorePlugin())

@@ -57,6 +57,9 @@ mindconnect:
     tavily-api-key: ${TAVILY_API_KEY:}
     # Working directory for bash, file_list, file_read, file_write (defaults to user home)
     base-dir: ${user.home}
+    # On your own machine a baseDir may name any directory; the server profile
+    # keeps tools inside <data.base-dir>/<namespace>.
+    namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:false}
 
 springdoc:
   # The REST API only: the workflow admin's UI routes return recursive UiNode

@@ -53,13 +53,14 @@ class GroupProviderTest {
 
     @Test
     void the_installation_admins_are_listed_by_user_id_or_address_and_are_so_in_every_namespace() {
-        InstallationAdminGroupProvider provider = new InstallationAdminGroupProvider(" ida , " + namespaces.actor(CAROL).email(),
-                () -> Optional.of(namespaces));
+        ListedGroupProvider provider = new ListedGroupProvider(AccessPrincipal.INSTALLATION_ADMIN,
+                " ida , " + namespaces.actor(CAROL).email(), () -> Optional.of(namespaces));
 
         assertThat(provider.groupsOf(UserId.of("ida"), ACME)).containsExactly(AccessPrincipal.INSTALLATION_ADMIN);
         assertThat(provider.groupsOf(CAROL, new Namespace("globex"))).containsExactly(AccessPrincipal.INSTALLATION_ADMIN);
         assertThat(provider.groupsOf(ANNA, ACME)).isEmpty();
-        assertThat(new InstallationAdminGroupProvider("", () -> Optional.of(namespaces)).groupsOf(CAROL, ACME)).isEmpty();
+        assertThat(new ListedGroupProvider(AccessPrincipal.INSTALLATION_ADMIN, "", () -> Optional.of(namespaces))
+                .groupsOf(CAROL, ACME)).isEmpty();
     }
 
     @Test

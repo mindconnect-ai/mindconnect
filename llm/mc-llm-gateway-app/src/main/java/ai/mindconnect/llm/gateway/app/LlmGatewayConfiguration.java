@@ -35,7 +35,8 @@ import java.util.Optional;
  * {@code mindconnect.persistence.kind} — {@code postgres} on the application's data source, {@code file}
  * or {@code memory} — and the {@code llm-gateway} plugin over our models. A plugin's setting is the
  * application's property of that name under {@code mindconnect}. The stores answer per request from the
- * namespace the {@link NamespaceFilter} binds.
+ * namespace the {@link NamespaceFilter} binds. Any client may write a config here, so a {@code ${VAR}} in
+ * one reads only the process variables {@code mindconnect.environment.allowed-variables} lists.
  */
 @Configuration
 class LlmGatewayConfiguration {

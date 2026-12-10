@@ -1,6 +1,7 @@
 package ai.mindconnect.llm.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -58,5 +60,22 @@ class LlmGatewayPluginTest {
 
         assertThat(answer).isEqualTo("answered by gpt-5.4-mini");
         assertThat(closed).hasValue(1);
+    }
+
+    @Test
+    void a_placeholder_written_in_the_ui_reads_no_process_variable_the_operator_did_not_allow() {
+        EnvVarResolver variables = LlmConfigPlugin.processVariables(LlmConfigPlugin.ALLOWED_VARIABLES.defaultValue());
+
+        assertThat(System.getenv("PATH")).as("the test needs a variable the process has").isNotNull();
+        assertThat(variables.get("PATH")).isEmpty();
+        assertThat(variables.asMap()).doesNotContainKey("PATH");
+        assertThatThrownBy(() -> variables.resolve("${PATH}")).isInstanceOf(IllegalStateException.class);
+        assertThat(variables.resolve("${PATH:none}")).isEqualTo("none");
+    }
+
+    @Test
+    void an_allowed_variable_resolves_and_a_star_allows_every_one() {
+        assertThat(LlmConfigPlugin.processVariables(List.of("PATH")).resolve("${PATH}")).isEqualTo(System.getenv("PATH"));
+        assertThat(LlmConfigPlugin.processVariables(List.of("*")).get("PATH")).contains(System.getenv("PATH"));
     }
 }

@@ -39,7 +39,7 @@ class OverlayToolRegistryTest {
     @Test
     void a_disabled_tool_leaves_the_catalog_and_stops_resolving() {
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(false, null, Map.of()));
+                .set("glob", new ToolSettings(false, null, Map.of(), null));
         OverlayToolRegistry registry = overlay(repository);
 
         assertThat(registry.knownToolNames()).containsExactly("web_search");
@@ -51,7 +51,7 @@ class OverlayToolRegistryTest {
     void an_agent_cannot_bring_a_disabled_tool_back() {
         // The operator's switch is policy, not a suggestion.
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(false, null, Map.of()));
+                .set("glob", new ToolSettings(false, null, Map.of(), null));
         ToolBinding bound = ToolBinding.of("glob").withDescription("I really want this one");
 
         assertThat(overlay(repository).resolve(bound, Optional.of(SCOPE))).isEmpty();
@@ -60,7 +60,7 @@ class OverlayToolRegistryTest {
     @Test
     void an_operators_description_replaces_the_sources() {
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(null, "Finds files. Pass a project directory.", Map.of()));
+                .set("glob", new ToolSettings(null, "Finds files. Pass a project directory.", Map.of(), null));
 
         Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
 
@@ -72,7 +72,7 @@ class OverlayToolRegistryTest {
     void an_agents_own_description_wins_over_the_operators() {
         // Text inherits downwards: whoever builds the agent is more specific.
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(null, "operator text", Map.of()));
+                .set("glob", new ToolSettings(null, "operator text", Map.of(), null));
 
         Tool tool = overlay(repository).resolve(ToolBinding.of("glob").withDescription("agent text"), Optional.of(SCOPE)).orElseThrow();
 
@@ -82,7 +82,7 @@ class OverlayToolRegistryTest {
     @Test
     void the_operators_text_applies_where_the_agent_stays_silent() {
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(null, "operator text", Map.of()));
+                .set("glob", new ToolSettings(null, "operator text", Map.of(), null));
 
         Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
 
@@ -93,7 +93,7 @@ class OverlayToolRegistryTest {
     @SuppressWarnings("unchecked")
     void parameter_descriptions_are_replaced_one_by_one() {
         FakeRepository repository = new FakeRepository().set("glob",
-                new ToolSettings(null, null, Map.of("pattern", "Glob syntax: **/*.java")));
+                new ToolSettings(null, null, Map.of("pattern", "Glob syntax: **/*.java"), null));
 
         Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
 
@@ -112,7 +112,7 @@ class OverlayToolRegistryTest {
         // The agent's description wins over the operator's — but that settles
         // the tool's text, not what its `pattern` field says.
         FakeRepository repository = new FakeRepository().set("glob",
-                new ToolSettings(null, "operator text", Map.of("pattern", "Glob syntax: **/*.java")));
+                new ToolSettings(null, "operator text", Map.of("pattern", "Glob syntax: **/*.java"), null));
 
         Tool tool = overlay(repository).resolve(ToolBinding.of("glob").withDescription("agent text"), Optional.of(SCOPE)).orElseThrow();
 
@@ -127,7 +127,7 @@ class OverlayToolRegistryTest {
         // What the admin UI compares an override against, and where the row
         // of a switched-off tool still comes from.
         FakeRepository repository = new FakeRepository()
-                .set("glob", new ToolSettings(false, "operator text", Map.of()));
+                .set("glob", new ToolSettings(false, "operator text", Map.of(), null));
         OverlayToolRegistry registry = overlay(repository);
 
         ToolRegistry source = registry.source();
@@ -144,7 +144,7 @@ class OverlayToolRegistryTest {
         OverlayToolRegistry registry = overlay(repository);
         assertThat(registry.knownToolNames()).contains("glob");
 
-        repository.set("glob", new ToolSettings(false, null, Map.of()));
+        repository.set("glob", new ToolSettings(false, null, Map.of(), null));
 
         assertThat(registry.knownToolNames()).doesNotContain("glob");
     }
@@ -168,7 +168,7 @@ class OverlayToolRegistryTest {
         // a tool switched off after a call still has its connection to let go.
         FakeRegistry source = new FakeRegistry();
         OverlayToolRegistry registry = new OverlayToolRegistry(source,
-                new FakeRepository().set("glob", new ToolSettings(false, null, Map.of())));
+                new FakeRepository().set("glob", new ToolSettings(false, null, Map.of(), null)));
         SessionId session = SessionId.random();
 
         registry.releaseSession(session);
