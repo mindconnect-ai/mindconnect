@@ -51,7 +51,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <!-- Ingestion runs the store template's workflow: the engine with every
              step type on the classpath, and the store it is read from. -->

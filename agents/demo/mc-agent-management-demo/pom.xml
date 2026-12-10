@@ -35,7 +35,7 @@
         <!-- The knowledge tools (vector_search and the others) and the vector stores they search, for KnowledgeDemo. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
