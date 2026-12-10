@@ -11,7 +11,7 @@ import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.FormCreds;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
 import ai.mindconnect.credentials.domain.UserCredentials;
-import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -81,7 +81,7 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
-import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

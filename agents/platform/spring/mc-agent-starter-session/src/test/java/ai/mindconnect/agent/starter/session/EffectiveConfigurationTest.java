@@ -32,7 +32,7 @@ import ai.mindconnect.agent.trace.domain.TraceId;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;

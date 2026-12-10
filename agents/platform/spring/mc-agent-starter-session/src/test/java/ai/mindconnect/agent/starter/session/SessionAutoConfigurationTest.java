@@ -21,12 +21,14 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -34,15 +36,13 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
-import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class SessionAutoConfigurationTest {

@@ -2,8 +2,8 @@ package ai.mindconnect.adminui.config;
 
 import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
 import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;

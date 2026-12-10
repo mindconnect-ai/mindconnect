@@ -1,9 +1,10 @@
-package ai.mindconnect.jackson;
+package ai.mindconnect.jackson.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

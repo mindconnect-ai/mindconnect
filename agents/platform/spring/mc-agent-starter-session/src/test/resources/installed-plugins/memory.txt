@@ -7,7 +7,7 @@ workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
 llm-gateway ai.mindconnect.llm.gateway.LlmGatewayPlugin
 model-gateway ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin
 host (anonymous)
-jackson ai.mindconnect.jackson.JacksonPlugin
+jackson ai.mindconnect.jackson.plugin.JacksonPlugin
 id-json ai.mindconnect.agent.jackson.IdJsonPlugin
 llm-json ai.mindconnect.agent.jackson.LlmJsonPlugin
 session ai.mindconnect.agent.session.plugin.SessionPlugin

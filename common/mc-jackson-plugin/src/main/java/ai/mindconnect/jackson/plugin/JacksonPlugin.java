@@ -1,5 +1,6 @@
-package ai.mindconnect.jackson;
+package ai.mindconnect.jackson.plugin;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.Module;
