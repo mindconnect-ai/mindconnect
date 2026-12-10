@@ -1,8 +1,8 @@
-package ai.mindconnect.lock.memory;
+package ai.mindconnect.sharedlock.memory;
 
-import ai.mindconnect.lock.SharedLockStore;
-import ai.mindconnect.lock.SharedLockStoreContract;
-import ai.mindconnect.lock.TestClock;
+import ai.mindconnect.sharedlock.SharedLockStore;
+import ai.mindconnect.sharedlock.SharedLockStoreContract;
+import ai.mindconnect.sharedlock.TestClock;
 
 import java.time.Duration;
 

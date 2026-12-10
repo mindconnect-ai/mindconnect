@@ -1,7 +1,7 @@
-package ai.mindconnect.lock.pg;
+package ai.mindconnect.sharedlock.pg;
 
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.lock.SharedLockStore;
+import ai.mindconnect.sharedlock.SharedLockStore;
 
 import javax.sql.DataSource;
 import java.time.Duration;

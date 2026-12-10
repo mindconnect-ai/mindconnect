@@ -1,8 +1,8 @@
-package ai.mindconnect.lock.file;
+package ai.mindconnect.sharedlock.file;
 
-import ai.mindconnect.lock.SharedLockStore;
-import ai.mindconnect.lock.SharedLockStoreContract;
-import ai.mindconnect.lock.TestClock;
+import ai.mindconnect.sharedlock.SharedLockStore;
+import ai.mindconnect.sharedlock.SharedLockStoreContract;
+import ai.mindconnect.sharedlock.TestClock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

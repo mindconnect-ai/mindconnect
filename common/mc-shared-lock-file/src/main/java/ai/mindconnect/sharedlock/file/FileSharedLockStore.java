@@ -1,8 +1,8 @@
-package ai.mindconnect.lock.file;
+package ai.mindconnect.sharedlock.file;
 
 import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.common.file.AtomicFiles;
-import ai.mindconnect.lock.SharedLockStore;
+import ai.mindconnect.sharedlock.SharedLockStore;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

@@ -1,4 +1,4 @@
-package ai.mindconnect.lock.file;
+package ai.mindconnect.sharedlock.file;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

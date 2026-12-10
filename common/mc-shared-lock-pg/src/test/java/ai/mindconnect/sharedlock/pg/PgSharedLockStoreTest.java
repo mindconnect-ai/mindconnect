@@ -1,7 +1,7 @@
-package ai.mindconnect.lock.pg;
+package ai.mindconnect.sharedlock.pg;
 
-import ai.mindconnect.lock.SharedLockStore;
-import ai.mindconnect.lock.SharedLockStoreContract;
+import ai.mindconnect.sharedlock.SharedLockStore;
+import ai.mindconnect.sharedlock.SharedLockStoreContract;
 import org.junit.jupiter.api.BeforeEach;
 import org.postgresql.ds.PGSimpleDataSource;
 

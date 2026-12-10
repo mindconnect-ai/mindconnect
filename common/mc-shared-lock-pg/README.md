@@ -8,7 +8,7 @@ application brings the PostgreSQL driver.
 SharedLockStore locks = new PgSharedLockStore(dataSource).initSchema();
 ```
 
-One row per lock in `mc_shared_lock` (DDL: `ai/mindconnect/lock/pg/schema-shared-lock-postgres.sql`),
+One row per lock in `mc_shared_lock` (DDL: `ai/mindconnect/sharedlock/pg/schema-shared-lock-postgres.sql`),
 every call one statement that compares and sets: acquire is
 `INSERT … ON CONFLICT (id, key) DO UPDATE … WHERE expires_at <= clock_timestamp()`,
 renew and release only touch the row that still carries the caller's token.

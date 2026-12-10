@@ -1,4 +1,4 @@
-package ai.mindconnect.lock;
+package ai.mindconnect.sharedlock;
 
 import org.junit.jupiter.api.Test;
 
