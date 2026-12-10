@@ -66,7 +66,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = SessionRuntimeUnderneath.of(runtime)
-                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
+                        .sessionService().createSession(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
@@ -232,7 +232,7 @@ class UsersAndNamespacesTest {
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {

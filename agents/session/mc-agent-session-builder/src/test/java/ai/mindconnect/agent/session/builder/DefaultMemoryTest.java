@@ -83,7 +83,7 @@ class DefaultMemoryTest {
             builder.plugin(new FileSessionRepositoryPlugin()).setting(InstallationSetting.DATA_DIRECTORY, directory);
         }
         try (SessionRuntime runtime = builder.build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             int turns = 0;
             while (summaryRequests.isEmpty() && turns < 10) {
                 turns++;

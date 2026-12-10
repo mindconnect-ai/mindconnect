@@ -676,7 +676,7 @@ public class ChatUiController {
     private ManagedSession openDefaultChat(String userId) {
         return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
-                .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
+                .orElseGet(() -> sessionManagement.createSession(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
 
     /** What a chat can do before anyone switches anything on. */
@@ -1048,7 +1048,7 @@ public class ChatUiController {
         try {
             SessionSpec spec = sessionManagement.specOn(chat.userId(), def.id()).childOf(chat.id())
                     .withDirectories(chat.directories());
-            test = sessionManagement.open(spec);
+            test = sessionManagement.createSession(spec);
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
@@ -1086,7 +1086,7 @@ public class ChatUiController {
 
     /** Deepest first; best effort. */
     private void deleteWithSubSessions(SessionId sessionId) {
-        for (ManagedSession child : sessionManagement.getChildren(sessionId)) {
+        for (ManagedSession child : sessionManagement.getChildSessions(sessionId)) {
             deleteWithSubSessions(SessionOwnership.idOf(child));
         }
         try {
@@ -1275,7 +1275,7 @@ public class ChatUiController {
         if (toolCallId == null || toolCallId.isBlank()) return List.of();
         List<ManagedSession> children;
         try {
-            children = sessionManagement.getChildren(parentSessionId).stream()
+            children = sessionManagement.getChildSessions(parentSessionId).stream()
                     .filter(s -> toolCallId.equals(s.metadata().get(Session.PARENT_TOOL_CALL_ID)))
                     .sorted(java.util.Comparator.comparing(
                             ManagedSession::createdAt))
@@ -1386,7 +1386,7 @@ public class ChatUiController {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
         try {
-            sessionManagement.deleteFrom(sessionId, fromSeq);
+            sessionManagement.deleteMessageFrom(sessionId, fromSeq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }
@@ -1483,7 +1483,7 @@ public class ChatUiController {
 
         // Inclusive: the turn below adds the user message again.
         try {
-            sessionManagement.deleteFrom(sessionId, seq);
+            sessionManagement.deleteMessageFrom(sessionId, seq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }

@@ -103,7 +103,7 @@ public class DungeonController {
         if (scenario.isEmpty()) return lobby("No such scenario: " + scenarioId);
         try {
             SessionManagement management = registry.get(SessionManagement.class);
-            String session = management.open(management.specOn(me(),
+            String session = management.createSession(management.specOn(me(),
                     registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().id())).id().value();
             Adventure adventure = Adventure.start(scenario.get(), session, me().value());
             adventures().orElseThrow().store().save(adventure);

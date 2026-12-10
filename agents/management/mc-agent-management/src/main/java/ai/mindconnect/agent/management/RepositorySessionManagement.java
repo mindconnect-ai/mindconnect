@@ -72,7 +72,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public ManagedSession open(SessionSpec spec) {
+    public ManagedSession createSession(SessionSpec spec) {
         Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
         metadata.remove(ManagedSession.AGENT);
         // The mark of what the session begins with: its stored agent as it is now, else its own definition.
@@ -148,7 +148,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public List<ManagedSession> getChildren(SessionId sessionId) {
+    public List<ManagedSession> getChildSessions(SessionId sessionId) {
         return managed(sessionRepository.findByParent(sessionId));
     }
 
@@ -281,7 +281,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public int deleteRange(SessionId sessionId, long from, long to) {
+    public int deleteMessagesInRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
         lifecycle.refuseDeleting(sessionId, store.history(sessionId), from, to);
         return store.deleteRange(sessionId, from, to);

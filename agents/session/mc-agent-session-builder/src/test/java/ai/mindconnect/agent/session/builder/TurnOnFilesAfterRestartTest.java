@@ -88,7 +88,7 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         Turn waiting;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             waiting = before.turnService().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
@@ -120,7 +120,7 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         TurnId running;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // the model call is under way when the runtime closes
         }
@@ -149,7 +149,7 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         TurnId handedBack;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             handedBack = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // closed mid model call: handed back as queued
         }
@@ -193,7 +193,7 @@ class TurnOnFilesAfterRestartTest {
         TurnId running;
         Path live = directory.resolve("live");
         try (SessionRuntime before = runtime(live)) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();
             // What a crash leaves: the files as they are while the model call is under way.

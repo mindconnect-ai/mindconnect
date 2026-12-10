@@ -52,7 +52,7 @@ class ManagementRuntimeBuilderTest {
     @Test
     void a_built_runtime_answers_in_a_session() {
         try (ManagementRuntime runtime = runtime()) {
-            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.in(Scope.local()).sessionManagement().getSession(session.id())).isNotNull();
@@ -94,7 +94,7 @@ class ManagementRuntimeBuilderTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = SessionRuntimeUnderneath.of(runtime)
-                    .sessionService().open(SessionSpec.of(ASSISTANT).inDirectory(project));
+                    .sessionService().createSession(SessionSpec.of(ASSISTANT).inDirectory(project));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
         }
 
@@ -133,7 +133,7 @@ class ManagementRuntimeBuilderTest {
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ASSISTANT));
             assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 

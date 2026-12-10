@@ -84,7 +84,7 @@ class EffectiveConfigurationTest {
                     assertThat(registry.get(ScopeSupplier.class).namespace().value()).isEqualTo("acme");
 
                     SessionService sessions = context.getBean(SessionService.class);
-                    Session root = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session root = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     assertThat(dataDirectory.resolve("acme/sessions/" + root.id().value() + "/runtime-session.json"))
                             .exists();
 
@@ -98,8 +98,8 @@ class EffectiveConfigurationTest {
 
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
                     AgentDefinition caller = HELPER.withSubAgents(List.of("helper"));
-                    Session child = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(root.id()));
-                    Session grandchild = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(child.id()));
+                    Session child = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER).childOf(root.id()));
+                    Session grandchild = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER).childOf(child.id()));
                     ChildSessionFactory children = registry.get(ChildSessionFactory.class);
                     assertThat(children.open(List.of(new AgentTask("helper", "Look.", null, false, false)), caller, child, "c1")).isNotNull();
                     assertThatThrownBy(() -> children.open(List.of(new AgentTask("helper", "Look.", null, false, false)), caller, grandchild, "c2"))

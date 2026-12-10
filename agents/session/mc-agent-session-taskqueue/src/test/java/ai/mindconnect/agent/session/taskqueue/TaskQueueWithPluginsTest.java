@@ -210,7 +210,7 @@ class TaskQueueWithPluginsTest {
         registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        session = sessions.open(SessionSpec.of(UserId.of("ada"), LEAD));
+        session = sessions.createSession(SessionSpec.of(UserId.of("ada"), LEAD));
     }
 
     @AfterEach
@@ -652,7 +652,7 @@ class TaskQueueWithPluginsTest {
         // The chat, and below it sub-agents' sessions one under the other.
         List<Session> chain = new ArrayList<>(List.of(session));
         for (int depth = 1; depth <= SubAgentPlugin.DEFAULT_MAX_DEPTH; depth++) {
-            chain.add(sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(chain.get(depth - 1).id()), LEAD, Map.of(), Optional.empty())));
+            chain.add(sessions.createSession(new SessionSpec(UserId.of("ada"), Optional.of(chain.get(depth - 1).id()), LEAD, Map.of(), Optional.empty())));
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);

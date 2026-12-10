@@ -150,7 +150,7 @@ class ToolPermissionSettingTest {
                 })
                 .run(context -> {
                     Session session = context.getBean(SessionService.class)
-                            .open(SessionSpec.of(UserId.of("ada"), agent));
+                            .createSession(SessionSpec.of(UserId.of("ada"), agent));
                     TurnService turns = context.getBean(TurnService.class);
                     TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
                     long deadline = System.currentTimeMillis() + 10_000;

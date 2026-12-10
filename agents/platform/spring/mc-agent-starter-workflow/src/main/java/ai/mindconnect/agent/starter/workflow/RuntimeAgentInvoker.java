@@ -43,7 +43,7 @@ final class RuntimeAgentInvoker implements AgentInvoker {
                 name -> agents().findByName(name).map(agent -> agent.id()),
                 (agent, user) -> {
                     SessionManagement sessionManagement = registry.get(SessionManagement.class);
-                    return SessionId.of(sessionManagement.open(sessionManagement.specOn(user, agent)
+                    return SessionId.of(sessionManagement.createSession(sessionManagement.specOn(user, agent)
                             .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
                 },
                 (session, message) -> new RuntimeChatTurn(registry,

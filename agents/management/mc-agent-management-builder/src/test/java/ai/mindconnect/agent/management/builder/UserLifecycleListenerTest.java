@@ -95,13 +95,13 @@ class UserLifecycleListenerTest {
             throws InterruptedException {
         SessionManagement management = assemble(true);
         model.alwaysAnswer("Answered.");
-        Session first = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        Session second = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, LEAD));
+        Session first = stored(management.createSession(SessionSpec.of(ADA, LEAD)));
+        Session second = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, LEAD));
         List<SessionLifecycleEvent> bobHeard = new CopyOnWriteArrayList<>();
         try (Subscription adas = management.listen(ADA, heard::add);
              Subscription bobs = management.listen(BOB, bobHeard::add)) {
-            Session later = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, LEAD));
-            Session ofBob = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(BOB, LEAD));
+            Session later = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, LEAD));
+            Session ofBob = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(BOB, LEAD));
             for (Session session : List.of(first, second, later, ofBob)) {
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
             }
@@ -128,7 +128,7 @@ class UserLifecycleListenerTest {
         try (Subscription witness = management.listen(ADA, heard::add)) {
             management.listen(ADA, closed::add).close();
 
-            Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
+            Session session = stored(management.createSession(SessionSpec.of(ADA, LEAD)));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
 
             await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
@@ -143,7 +143,7 @@ class UserLifecycleListenerTest {
         model.answer("Hello.");
         management.listen(ADA, heard::add);
 
-        Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
+        Session session = stored(management.createSession(SessionSpec.of(ADA, LEAD)));
         SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "Hi."));
         await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
         management.rename(session.id(), "Owls");
@@ -166,7 +166,7 @@ class UserLifecycleListenerTest {
             throws InterruptedException {
         SessionManagement management = assemble(false);
         management.listen(ADA, heard::add);
-        Session lead = stored(management.open(SessionSpec.of(ADA, LEAD)));
+        Session lead = stored(management.createSession(SessionSpec.of(ADA, LEAD)));
         CompletableFuture<Void> operatorMayAsk = new CompletableFuture<>();
         model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                 .answer("Started it.");

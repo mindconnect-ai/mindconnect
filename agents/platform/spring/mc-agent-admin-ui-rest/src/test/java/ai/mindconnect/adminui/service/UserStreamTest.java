@@ -178,7 +178,7 @@ class UserStreamTest {
                         .withDescription("Helps.")
                         .withInstructions("You help.")
                         .withMaxRounds(5);
-        SessionId opened = sessions.open(
+        SessionId opened = sessions.createSession(
                 ai.mindconnect.agent.session.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
         assertThat(alice.userArrived.await(5, TimeUnit.SECONDS)).isTrue();
 

@@ -75,7 +75,7 @@ public class AgentClient {
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
         SessionSpec spec = sessions().specOn(userId, agentId);
-        return sessions().open(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));
+        return sessions().createSession(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));
     }
 
     public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir) {
@@ -119,7 +119,7 @@ public class AgentClient {
         if (fromSeq > toSeq) {
             throw new IllegalArgumentException("fromSeq must be <= toSeq");
         }
-        return sessions().deleteRange(sessionId, fromSeq, toSeq);
+        return sessions().deleteMessagesInRange(sessionId, fromSeq, toSeq);
     }
 
     /**

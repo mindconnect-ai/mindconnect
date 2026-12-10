@@ -103,7 +103,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.assistant("Hello."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
 
@@ -117,7 +117,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.assistant("Hello."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             Turn ended = runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
@@ -133,7 +133,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
@@ -148,7 +148,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.assistant("Ran it."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
             // Its end is told by a done event, which names the turn: only that wakes the wait.
@@ -165,7 +165,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it twice"));
 
             Turn again = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")));
@@ -181,7 +181,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
             // Words answer no approval: the answer is not delivered, and nothing says so but the turn.
@@ -197,7 +197,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
             assertThatThrownBy(() -> runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c9"))))
@@ -210,7 +210,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "Run it"))
                     .isInstanceOf(TurnNotCompletedException.class);
@@ -226,7 +226,7 @@ class TurnRunAndResumeTest {
         List<String> asked = new CopyOnWriteArrayList<>();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             String answer = runtime.turnService().ask(session.id(), "Run it twice", interruption -> {
                 asked.add(interruption.toolApproval().orElseThrow().toolName() + " " + interruption.id());
@@ -243,7 +243,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             // Words answer no approval: the turn still asks the same.
             assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "Run it",
@@ -257,7 +257,7 @@ class TurnRunAndResumeTest {
         script.add(TurnMessage.assistant("Hello."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(runtime.turnService().ask(session.id(), "Hi")).isEqualTo("Hello.");
         }
@@ -270,7 +270,7 @@ class TurnRunAndResumeTest {
         Heard heard = new Heard();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Run it"), heard);
 
@@ -336,7 +336,7 @@ class TurnRunAndResumeTest {
         Heard heard = new Heard();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Hi"), heard);
 
@@ -355,7 +355,7 @@ class TurnRunAndResumeTest {
         List<String> kinds = new CopyOnWriteArrayList<>();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             runtime.sessionService().listen(session.id(), SessionRecording.ofEvents(event -> kinds.add(event.kind())));
 
             runtime.turnService().ask(session.id(), "Hi");
@@ -396,7 +396,7 @@ class TurnRunAndResumeTest {
                 null));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "Hi"))
                     .isInstanceOfSatisfying(TurnFailedException.class, failed -> assertThat(failed.failure())
@@ -409,7 +409,7 @@ class TurnRunAndResumeTest {
         script.add(new IllegalStateException("the model is down"));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
 

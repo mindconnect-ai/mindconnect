@@ -40,11 +40,14 @@ public final class SessionServiceStub implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsageIncludingChildSessions(SessionId sessionId) {
+    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
+        if (!withChildSessions) {
+            throw new UnsupportedOperationException();
+        }
         return withChildren.get(sessionId);
     }
 
-    @Override public Session open(SessionSpec spec) { throw new UnsupportedOperationException(); }
+    @Override public Session createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }
     @Override public List<TurnMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public List<Session> getSessions(UserId user) { throw new UnsupportedOperationException(); }
     @Override public List<Session> getSubAgentSessions(SessionId sessionId) { throw new UnsupportedOperationException(); }
@@ -54,5 +57,4 @@ public final class SessionServiceStub implements SessionService {
     @Override public Subscription listen(SessionId sessionId, SessionListener listener) {
         throw new UnsupportedOperationException();
     }
-    @Override public SessionUsage getUsage(SessionId sessionId) { throw new UnsupportedOperationException(); }
 }

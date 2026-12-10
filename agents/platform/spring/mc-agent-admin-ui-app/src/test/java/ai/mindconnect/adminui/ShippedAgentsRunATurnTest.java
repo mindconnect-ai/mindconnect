@@ -145,7 +145,7 @@ class ShippedAgentsRunATurnTest {
                     .contains("default-chat", "coding-assistant", "research-lead", "url-reader", "Summarizer");
             Map<String, String> failed = new ConcurrentHashMap<>();
             for (ManagedAgent agent : shipped) {
-                ManagedSession session = sessions.open(sessions.specOn(USER, agent.id()));
+                ManagedSession session = sessions.createSession(sessions.specOn(USER, agent.id()));
                 Turn turn = ended(turns, turns.submit(TurnRequest.text(session.id(), "Hello."), TurnListener.NOBODY));
                 turn.failure().ifPresent(failure -> failed.put(agent.definition().name(), failure.message()));
             }

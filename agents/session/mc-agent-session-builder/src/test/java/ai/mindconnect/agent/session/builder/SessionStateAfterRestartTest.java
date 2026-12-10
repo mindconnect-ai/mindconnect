@@ -98,7 +98,7 @@ class SessionStateAfterRestartTest {
     void a_resumed_session_has_its_summary_its_approvals_and_the_tools_it_found() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.sessionService().open(SessionSpec.of(AGENT));
+            session = before.sessionService().createSession(SessionSpec.of(AGENT));
             // Bash, allowed for the rest of the session.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));

@@ -176,7 +176,7 @@ public final class AgentRuntimeBackend {
             ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
             SessionManagement management = sessionManagement();
-            return ProtocolParts.session(management.open(management.specOn(caller.get(), agent.id())));
+            return ProtocolParts.session(management.createSession(management.specOn(caller.get(), agent.id())));
         }
 
         @Override

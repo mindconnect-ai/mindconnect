@@ -55,11 +55,11 @@ public interface SessionManagement {
      *
      * @throws IllegalArgumentException for a directory the policy refuses
      */
-    ManagedSession open(SessionSpec spec);
+    ManagedSession createSession(SessionSpec spec);
 
     /**
      * The spec of the user's session on a stored agent, to be made further with the spec's own
-     * methods and opened with {@link #open(SessionSpec)}: its agent is the stored one as it stands
+     * methods and opened with {@link #createSession(SessionSpec)}: its agent is the stored one as it stands
      * now, and its metadata names it ({@link ManagedSession#AGENT_ID}) as where the session's
      * definition came from.
      *
@@ -84,23 +84,23 @@ public interface SessionManagement {
     /**
      * Like {@link #fork}, but opened under this session: it starts with everything said so far and
      * knows the session it came from as its parent — the whole context, and somewhere to report back to.
-     * It is among the source's {@link #getChildren}.
+     * It is among the source's {@link #getChildSessions}.
      */
     ManagedSession forkAsChild(SessionId sessionId);
 
     /** The sessions under this one — its sub-agents' and its forks taken as children — oldest first. */
-    List<ManagedSession> getChildren(SessionId sessionId);
+    List<ManagedSession> getChildSessions(SessionId sessionId);
 
     /**
-     * Every session under this one, at any depth: its {@link #getChildren} first, then theirs, breadth
+     * Every session under this one, at any depth: its {@link #getChildSessions} first, then theirs, breadth
      * first. Each session once, even where a parent link were to point back up.
      */
-    default List<ManagedSession> getDescendants(SessionId sessionId) {
+    default List<ManagedSession> getDescendantSessions(SessionId sessionId) {
         List<ManagedSession> found = new java.util.ArrayList<>();
         java.util.Set<SessionId> seen = new java.util.HashSet<>(List.of(sessionId));
         java.util.ArrayDeque<SessionId> frontier = new java.util.ArrayDeque<>(List.of(sessionId));
         while (!frontier.isEmpty()) {
-            for (ManagedSession child : getChildren(frontier.poll())) {
+            for (ManagedSession child : getChildSessions(frontier.poll())) {
                 if (seen.add(child.id())) {
                     found.add(child);
                     frontier.add(child.id());
@@ -191,28 +191,28 @@ public interface SessionManagement {
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session
-     * @throws IllegalStateException    as {@link #deleteRange} does
+     * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
-    default int deleteFrom(SessionId sessionId, long sequence) {
-        return deleteRange(sessionId, sequence, Long.MAX_VALUE);
+    default int deleteMessageFrom(SessionId sessionId, long sequence) {
+        return deleteMessagesInRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     /**
-     * As {@link #deleteFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
+     * As {@link #deleteMessageFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
      * a client holds the message, not where it stands.
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session, or no such message in it
-     * @throws IllegalStateException    as {@link #deleteRange} does
+     * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
-    default int deleteFrom(SessionId sessionId, String messageId) {
+    default int deleteMessageFrom(SessionId sessionId, String messageId) {
         long sequence = getMessages(sessionId).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         "There is no message " + messageId + " in session " + sessionId.value()));
-        return deleteFrom(sessionId, sequence);
+        return deleteMessageFrom(sessionId, sequence);
     }
 
     /**
@@ -227,7 +227,7 @@ public interface SessionManagement {
      * @throws IllegalStateException    if a message in the range was written by the session's turn
      *                                  that has not ended; nothing is deleted
      */
-    int deleteRange(SessionId sessionId, long from, long to);
+    int deleteMessagesInRange(SessionId sessionId, long from, long to);
 
     /**
      * Hears what changes about this user's sessions that stand under no other, in whichever

@@ -40,6 +40,6 @@ public class ChatOpening {
         if (type != null) {
             spec = spec.withMetadata(ManagedSession.TYPE, type);
         }
-        return sessionManagement.open(spec);
+        return sessionManagement.createSession(spec);
     }
 }

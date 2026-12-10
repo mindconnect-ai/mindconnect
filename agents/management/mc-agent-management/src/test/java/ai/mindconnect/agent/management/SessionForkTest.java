@@ -71,7 +71,7 @@ class SessionForkTest {
 
     private ManagedSession chat() {
         lifecycle.listen(ADA, told::add);
-        ManagedSession source = management.open(SessionSpec.of(ADA, HELPER)
+        ManagedSession source = management.createSession(SessionSpec.of(ADA, HELPER)
                 .withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(java.util.Optional.of(Path.of("/work/project")), List.of(Path.of("/work/docs")))));
         management.rename(source.id(), "Vendor review");
         // Told on another thread: once the rename is heard, nothing of opening and naming comes late.
@@ -167,7 +167,7 @@ class SessionForkTest {
         ManagedSession child = management.forkAsChild(source.id());
 
         assertThat(child.parentId()).contains(source.id());
-        assertThat(management.getChildren(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
+        assertThat(management.getChildSessions(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
         // Under another session, as for open: no list of the user's grows by it. The user hears in order,
         // so once a later rename of the source is heard, whatever the fork told would have been heard too.
@@ -180,7 +180,7 @@ class SessionForkTest {
     void a_fork_of_a_session_on_a_stored_agent_keeps_the_sessions_definition() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.open(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(management.specOn(ADA, stored.id()));
         agents.update(stored.id(), agent -> agent.withDefinition(HELPER.withInstructions("Help in German.")));
 
         ManagedSession fork = management.fork(source.id());
@@ -193,7 +193,7 @@ class SessionForkTest {
     void a_fork_taken_up_on_the_agent_as_it_is_now_has_the_history_and_the_new_definition() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.open(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(management.specOn(ADA, stored.id()));
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         management.changeAgent(source.id(), HELPER.withModel("gpt-other"));
         AgentDefinition edited = HELPER.withInstructions("Help in German.");

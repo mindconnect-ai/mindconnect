@@ -55,7 +55,7 @@ class SteeringHandOverTest {
             .permissionRule(PermissionRule.ask("bash"))
             .without(SessionTitleGeneratorPlugin.class).build();
     private final TurnService turnService = registry.get(TurnService.class);
-    private final Session session = registry.get(SessionService.class).open(SessionSpec.of(ASSISTANT));
+    private final Session session = registry.get(SessionService.class).createSession(SessionSpec.of(ASSISTANT));
 
     @AfterEach
     void close() {

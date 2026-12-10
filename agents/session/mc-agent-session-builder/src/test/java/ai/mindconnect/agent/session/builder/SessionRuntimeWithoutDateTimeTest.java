@@ -32,7 +32,7 @@ class SessionRuntimeWithoutDateTimeTest {
                 .promptRenderer((template, variables) -> template.replace("{{ agent_name }}",
                         String.valueOf(variables.get("agent_name"))))
                 .without(DateTimePlugin.class).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(agent));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(agent));
             model.answer(TurnMessage.assistant("Done."));
             runtime.turnService().run(TurnRequest.text(session.id(), "Plan."));
 

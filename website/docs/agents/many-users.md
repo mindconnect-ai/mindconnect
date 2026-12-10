@@ -76,7 +76,7 @@ scope the thread carries at that call; a handle it hands out keeps that scope. O
 one scope, `current()` is that scope. A host that works on sessions and turns as such gets
 `SessionService` and `TurnService` with `runtime.get(...)`; they work in the calling thread's scope.
 
-`openSession(spec)` opens the session through the session management, as `sessionManagement().open(spec)`
+`openSession(spec)` opens the session through the session management, as `sessionManagement().createSession(spec)`
 does — the directory policy, the default working directory and type, and the mark of a stored agent
 apply — and hands out a `ManagedSessionHandle`: a `SessionHandle` that keeps the namespace and
 the user it was opened in and does everything there — `ask`, `run`, `submit`, `getMessages`, `listen`,
@@ -91,8 +91,8 @@ runtime closes every handle it handed out.
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
 session runtime takes, made by the management from the agent's id:
-`sessionManagement().open(sessionManagement().specOn(user, agent.id()).inDirectory(project))`; one on a
-definition of its own is `sessionManagement().open(SessionSpec.of(user, definition))`. There is no
+`sessionManagement().createSession(sessionManagement().specOn(user, agent.id()).inDirectory(project))`; one on a
+definition of its own is `sessionManagement().createSession(SessionSpec.of(user, definition))`. There is no
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is

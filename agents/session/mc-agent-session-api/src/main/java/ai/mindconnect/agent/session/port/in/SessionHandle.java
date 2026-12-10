@@ -112,8 +112,11 @@ public interface SessionHandle extends AutoCloseable {
     /** What was said in this session, as {@link SessionService#getMessages} reads it. */
     List<TurnMessage> getMessages();
 
-    /** Hears this session and every session beneath it, as {@link SessionService#listen} says, until {@link #close}. */
-    void listen(SessionListener sessionListener);
+    /**
+     * Hears this session and every session beneath it, as {@link SessionService#listen} says, until the
+     * subscription or the handle is closed.
+     */
+    Subscription listen(SessionListener sessionListener);
 
     /**
      * A handle on a new session that starts where this one stands, as

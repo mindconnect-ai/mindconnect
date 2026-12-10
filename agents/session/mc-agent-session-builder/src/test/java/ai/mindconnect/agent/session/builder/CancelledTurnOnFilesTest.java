@@ -95,7 +95,7 @@ class CancelledTurnOnFilesTest {
                 })))
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             TurnService turnService = services.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(STORYTELLER));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(STORYTELLER));
             TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Tell me a long story."), TurnListener.NOBODY);
             assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
 

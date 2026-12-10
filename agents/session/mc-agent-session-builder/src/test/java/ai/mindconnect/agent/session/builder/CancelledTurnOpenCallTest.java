@@ -64,7 +64,7 @@ class CancelledTurnOpenCallTest {
             .tool(Tool.needingApproval(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed")))
             .without(SessionTitleGeneratorPlugin.class).build();
     private final TurnService turnService = registry.get(TurnService.class);
-    private final Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+    private final Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
 
     @AfterEach
     void close() {

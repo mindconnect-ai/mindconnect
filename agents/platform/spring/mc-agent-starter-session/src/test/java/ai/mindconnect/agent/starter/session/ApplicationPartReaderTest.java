@@ -79,7 +79,7 @@ class ApplicationPartReaderTest {
                         .withInstructions("You count."))
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
-                    Session session = context.getBean(SessionService.class).open(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session session = context.getBean(SessionService.class).createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("in_stock", "echo");
                     assertThat(registry.all(PermissionRuleSource.class).stream()

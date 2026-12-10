@@ -75,7 +75,7 @@ class InterruptionAnswerHookTest {
                 })))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        return runtime.sessionService().open(SessionSpec.of(AGENT));
+        return runtime.sessionService().createSession(SessionSpec.of(AGENT));
     }
 
     @AfterEach

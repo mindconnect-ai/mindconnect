@@ -82,7 +82,7 @@ class SessionRuntimeBuilderTest {
                 .tool(weather())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(
+            Session session = runtime.sessionService().createSession(
                     SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
@@ -104,7 +104,7 @@ class SessionRuntimeBuilderTest {
                 .toolResolver(resolver)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
 
@@ -121,7 +121,7 @@ class SessionRuntimeBuilderTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).registry(registry).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(registry.get(SessionService.class).findSession(session.id())).contains(session);
         }
@@ -145,7 +145,7 @@ class SessionRuntimeBuilderTest {
     @Test
     void a_session_of_a_program_without_users_belongs_to_the_local_user() {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(session.userId()).isEqualTo(SessionSpec.LOCAL_USER);
         }
@@ -173,7 +173,7 @@ class SessionRuntimeBuilderTest {
                 .agentResolver(AgentResolver.of(researcher))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), lead));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Capital of France?"));
 
@@ -194,7 +194,7 @@ class SessionRuntimeBuilderTest {
                 .permissionRule(PermissionRule.ask("get_weather"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
             assertThat(waiting.waitsForAnswer()).isTrue();
@@ -212,7 +212,7 @@ class SessionRuntimeBuilderTest {
         script.add(TurnMessage.assistant("Lyon."));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             assertThat(runtime.turnService().ask(session.id(), "Capital of France?")).isEqualTo("Paris.");
             assertThat(runtime.turnService().ask(session.id(), "And the second city?")).isEqualTo("Lyon.");
@@ -232,13 +232,13 @@ class SessionRuntimeBuilderTest {
                 .permissionRule(PermissionRule.ask("get_weather"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
             Turn turn = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
 
-            Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session other = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), ASSISTANT));
             assertThatThrownBy(() -> runtime.turnService().ask(other.id(), "Weather again?"))
                     .isInstanceOfSatisfying(TurnNotCompletedException.class, notCompleted -> {
                         assertThat(notCompleted.outcome().waits()).isTrue();
@@ -277,7 +277,7 @@ class SessionRuntimeBuilderTest {
                 .agentResolver(AgentResolver.of(researcher))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(UserId.of("ada"), lead));
 
             CompletableFuture<Turn> ended = new CompletableFuture<>();
             runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {

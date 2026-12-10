@@ -109,7 +109,7 @@ class TurnStandstillTest {
         answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()), ToolCall.of("c2", "build", Map.of()))));
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             Heard heard = new Heard();
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Build and deploy."), heard);
             assertThat(heard.asked.await(10, TimeUnit.SECONDS)).as("the question is told the moment it is asked").isTrue();
@@ -144,7 +144,7 @@ class TurnStandstillTest {
                     ToolCall.of("c2", "deploy", Map.of("to", "b")), ToolCall.of("c3", "deploy", Map.of("to", "c")))));
             try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(deploy, build).agent(AGENT)
                     .without(SessionTitleGeneratorPlugin.class).build()) {
-                Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+                Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
 
                 Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Deploy everywhere."));
 
@@ -161,7 +161,7 @@ class TurnStandstillTest {
         answers.add(TurnMessage.assistant("Deployed."));
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             Heard heard = new Heard();
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Deploy to a and b."), heard);
             turnService.awaitStandstill(turnId, Duration.ofSeconds(10));

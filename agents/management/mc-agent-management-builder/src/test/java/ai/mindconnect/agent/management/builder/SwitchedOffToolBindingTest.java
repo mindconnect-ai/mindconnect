@@ -105,7 +105,7 @@ class SwitchedOffToolBindingTest {
         PluginRegistry registry = registry(lookup);
         registry.set(ToolRegistryPlugin.DISABLED, "bash");
         try (SessionRuntime runtime = runtime(registry, CHAT)) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CHAT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CHAT));
 
             assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Hello.")).failure()).isEmpty();
             assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Again.")).failure()).isEmpty();
@@ -122,7 +122,7 @@ class SwitchedOffToolBindingTest {
 
     private Turn oneTurn(PluginRegistry registry, AgentDefinition agent) {
         try (SessionRuntime runtime = runtime(registry, agent)) {
-            Session session = runtime.sessionService().open(SessionSpec.of(agent));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(agent));
             return runtime.turnService().run(TurnRequest.text(session.id(), "Hello."));
         }
     }

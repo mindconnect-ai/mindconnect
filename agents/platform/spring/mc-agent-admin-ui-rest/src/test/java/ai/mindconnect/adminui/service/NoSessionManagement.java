@@ -32,11 +32,11 @@ public final class NoSessionManagement implements SessionManagement {
         return List.of();
     }
 
-    @Override public ManagedSession open(SessionSpec spec) { throw new UnsupportedOperationException(); }
+    @Override public ManagedSession createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }
     @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession forkAsChild(SessionId sessionId) { throw new UnsupportedOperationException(); }
-    @Override public List<ManagedSession> getChildren(SessionId sessionId) { throw new UnsupportedOperationException(); }
+    @Override public List<ManagedSession> getChildSessions(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public Optional<ManagedSession> findSession(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession rename(SessionId sessionId, String title) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession changeDirectories(SessionId sessionId, SessionDirectories directories) {
@@ -60,8 +60,8 @@ public final class NoSessionManagement implements SessionManagement {
     @Override public Optional<AgentDefinition> findAgent(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public void delete(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public List<ManagedMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
-    @Override public int deleteFrom(SessionId sessionId, long sequence) { throw new UnsupportedOperationException(); }
-    @Override public int deleteRange(SessionId sessionId, long from, long to) { throw new UnsupportedOperationException(); }
+    @Override public int deleteMessageFrom(SessionId sessionId, long sequence) { throw new UnsupportedOperationException(); }
+    @Override public int deleteMessagesInRange(SessionId sessionId, long from, long to) { throw new UnsupportedOperationException(); }
     @Override public Subscription listen(UserId user, SessionLifecycleListener listener) {
         throw new UnsupportedOperationException();
     }

@@ -27,6 +27,7 @@ import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -55,7 +56,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
         SessionService sessionService = InScope.of(SessionService.class, runtime.sessionService(), scopeSupplier, scope);
         this.session = new RuntimeSessionHandle(sessionService,
                 InScope.of(TurnService.class, runtime.turnService(), scopeSupplier, scope), session,
-                spec -> runtime.handOut(scope, sessionService.open(spec)), ignored -> closed.accept(this));
+                spec -> runtime.handOut(scope, sessionService.createSession(spec)), ignored -> closed.accept(this));
     }
 
     @Override
@@ -178,8 +179,8 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public void listen(SessionListener sessionListener) {
-        session.listen(sessionListener);
+    public Subscription listen(SessionListener sessionListener) {
+        return session.listen(sessionListener);
     }
 
     @Override

@@ -43,7 +43,7 @@ class SessionRuntimeContentTest {
         model.answer("A rising line.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "any")
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AgentDefinition.of("a", "any")
                     .withDescription("Looks")
                     .withInstructions("Look.")));
 
@@ -68,7 +68,7 @@ class SessionRuntimeContentTest {
         model.answer("Two pages.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "any")
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AgentDefinition.of("a", "any")
                     .withDescription("Reads")
                     .withInstructions("Read.")));
 

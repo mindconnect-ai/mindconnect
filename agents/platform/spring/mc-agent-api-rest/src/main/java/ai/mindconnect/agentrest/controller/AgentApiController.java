@@ -620,7 +620,7 @@ public class AgentApiController {
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         int deleted;
         try {
-            deleted = management.deleteRange(id, fromSeq, toSeq);
+            deleted = management.deleteMessagesInRange(id, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
             throw new ConflictException(ConflictJson.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
         }

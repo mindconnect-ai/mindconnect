@@ -84,7 +84,7 @@ class RepositorySessionManagementTest {
         open("eves", "eve", null, "2026-11-05T00:00:00Z", Map.of());
 
         assertThat(management.getSessions(ADA)).extracting(session -> session.id().value()).containsExactly("new", "old");
-        assertThat(management.getChildren(SessionId.of("new"))).extracting(session -> session.id().value())
+        assertThat(management.getChildSessions(SessionId.of("new"))).extracting(session -> session.id().value())
                 .containsExactly("child");
     }
 
@@ -172,7 +172,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.empty()));
 
@@ -200,7 +200,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
         AgentDefinition changed = owl.definition().withModel("gpt-other");
 
         ManagedSession after = management.changeAgent(id, changed);
@@ -211,7 +211,7 @@ class RepositorySessionManagementTest {
         // Changed back, the copy is what the session began with.
         assertThat(management.changeAgent(id, owl.definition()).agent().orElseThrow().changedInSession()).isFalse();
         // A session on a definition of its own is marked with that one.
-        ManagedSession ofItsOwn = management.open(SessionSpec.of(ADA, HELPER));
+        ManagedSession ofItsOwn = management.createSession(SessionSpec.of(ADA, HELPER));
         assertThat(ofItsOwn.agent()).contains(new SessionAgent(HELPER, false, Optional.empty()));
         assertThat(management.changeAgent(ofItsOwn.id(), HELPER.withInstructions("Help more.")).agent()
                 .orElseThrow().changedInSession()).isTrue();
@@ -223,7 +223,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
 
         agents.delete(owl.id());
 
@@ -277,12 +277,12 @@ class RepositorySessionManagementTest {
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
 
-        ManagedSession opened = management.open(management.specOn(ADA, owl.id()));
+        ManagedSession opened = management.createSession(management.specOn(ADA, owl.id()));
 
         assertThat(opened.userId()).isEqualTo(ADA);
         assertThat(opened.agentId()).contains(owl.id());
         assertThat(opened.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
-        assertThatThrownBy(() -> management.open(management.specOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent"))))
+        assertThatThrownBy(() -> management.createSession(management.specOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -314,7 +314,7 @@ class RepositorySessionManagementTest {
         SessionManagement placing = management(homes,
                 lifecycle(List.of(cleanedUp::add)));
 
-        ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
+        ManagedSession referring = placing.createSession(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
         assertThat(referring.directories().workingDirectory()).contains(Path.of("/home/ada/" + referring.id().value()));
@@ -325,20 +325,20 @@ class RepositorySessionManagementTest {
                 .containsEntry("agentId", owl.id().value()).containsKey("agentDigest").doesNotContainKey("agent");
         assertThat(placing.getSessions(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
 
-        ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
+        ManagedSession ofItsOwn = placing.createSession(SessionSpec.of(ADA, HELPER)
                 .withMetadata(ManagedSession.TYPE, "research").withDirectories(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice")))));
         assertThat(ofItsOwn.agent()).contains(new SessionAgent(HELPER, false, Optional.empty()));
         assertThat(ofItsOwn.type()).isEqualTo("research");
         assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))));
 
         // Under another session: it may work where that one works, and it is listed under it.
-        ManagedSession under = placing.open(SessionSpec.of(ADA, HELPER).childOf(referring.id())
+        ManagedSession under = placing.createSession(SessionSpec.of(ADA, HELPER).childOf(referring.id())
                 .inDirectory(referring.directories().workingDirectory().orElseThrow()));
         assertThat(under.parentId()).contains(referring.id());
-        assertThat(placing.getChildren(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
+        assertThat(placing.getChildSessions(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
         assertThatThrownBy(() -> placing.specOn(ADA, AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> placing.createSession(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
         // A session runs on one agent: there is no spec without one.
         assertThatThrownBy(() -> SessionSpec.of(ADA, null)).isInstanceOf(NullPointerException.class);
     }
@@ -414,7 +414,7 @@ class RepositorySessionManagementTest {
                 .containsExactly("First question", "First answer", "Second question", "Second answer");
         assertThat(said).allSatisfy(message -> assertThat(message.sentAt()).isNotNull());
 
-        management.deleteFrom(id, 3);
+        management.deleteMessageFrom(id, 3);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("First question", "First answer");
     }
@@ -436,15 +436,15 @@ class RepositorySessionManagementTest {
                 sessions, session -> unfinished.get(), session -> SessionStatus.NEEDS_APPROVAL,
                 List.of()));
 
-        assertThatThrownBy(() -> whileAsking.deleteFrom(id, 3)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> whileAsking.deleteMessageFrom(id, 3)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("t2");
-        assertThatThrownBy(() -> whileAsking.deleteRange(id, 1, 4)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> whileAsking.deleteMessagesInRange(id, 1, 4)).isInstanceOf(IllegalStateException.class);
         assertThat(runtime.messages(id)).hasSize(4);
 
         // What an earlier turn wrote is nobody's any more, and once the turn has ended so is what it wrote.
-        assertThat(whileAsking.deleteRange(id, 1, 2)).isEqualTo(2);
+        assertThat(whileAsking.deleteMessagesInRange(id, 1, 2)).isEqualTo(2);
         unfinished.set(Optional.empty());
-        assertThat(whileAsking.deleteFrom(id, 3)).isEqualTo(2);
+        assertThat(whileAsking.deleteMessageFrom(id, 3)).isEqualTo(2);
     }
 
     @Test
@@ -454,12 +454,12 @@ class RepositorySessionManagementTest {
                 TurnMessage.assistant("three")));
         String second = management.getMessages(id).get(1).id();
 
-        assertThat(management.deleteFrom(id, second)).isEqualTo(2);
+        assertThat(management.deleteMessageFrom(id, second)).isEqualTo(2);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("one");
-        assertThatThrownBy(() -> management.deleteFrom(id, "no-such-message"))
+        assertThatThrownBy(() -> management.deleteMessageFrom(id, "no-such-message"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
-        assertThatThrownBy(() -> management.deleteFrom(SessionId.of("gone"), second))
+        assertThatThrownBy(() -> management.deleteMessageFrom(SessionId.of("gone"), second))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -470,7 +470,7 @@ class RepositorySessionManagementTest {
                 TurnMessage.assistant("three")));
         long second = management.getMessages(id).get(1).sequence();
 
-        assertThat(management.deleteRange(id, second, second)).isEqualTo(1);
+        assertThat(management.deleteMessagesInRange(id, second, second)).isEqualTo(1);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("one", "three");
     }
@@ -517,7 +517,7 @@ class RepositorySessionManagementTest {
         }
         // A session beneath another is read anew wherever it is shown, and keeps nothing.
         read.put(below, SessionStatus.NEEDS_INPUT);
-        assertThat(watched.getChildren(id)).singleElement()
+        assertThat(watched.getChildSessions(id)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(watched.getSession(below).status()).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(kept(sessions, below)).isNull();
@@ -575,10 +575,10 @@ class RepositorySessionManagementTest {
         telling.listen(ADA, ada::add);
         telling.listen(UserId.of("bob"), bob::add);
 
-        SessionId id = telling.open(SessionSpec.of(ADA, HELPER)).id();
+        SessionId id = telling.createSession(SessionSpec.of(ADA, HELPER)).id();
         Session opened = sessions.find(id).orElseThrow();
         // A session under another one is in no list of the user's: nothing of it is told.
-        SessionId below = telling.open(SessionSpec.of(ADA, HELPER).childOf(id)).id();
+        SessionId below = telling.createSession(SessionSpec.of(ADA, HELPER).childOf(id)).id();
         telling.rename(below, "Mice");
         telling.rename(id, "Owls");
         // What the turns of its tree do reaches the list as the status the runtime tells for the session at the top.

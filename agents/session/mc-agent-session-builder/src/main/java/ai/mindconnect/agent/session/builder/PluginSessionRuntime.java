@@ -50,7 +50,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public SessionHandle openSession(SessionSpec sessionSpec) {
         requireOpen();
-        return handOut(sessionService().open(sessionSpec));
+        return handOut(sessionService().createSession(sessionSpec));
     }
 
     @Override

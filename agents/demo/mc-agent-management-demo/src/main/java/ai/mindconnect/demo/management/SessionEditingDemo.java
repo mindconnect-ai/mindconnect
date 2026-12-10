@@ -62,8 +62,8 @@ public final class SessionEditingDemo {
     static SessionId run(ManagementRuntime runtime) {
         ScopedManagement local = runtime.in(Scope.local());
         SessionManagement sessionManagement = local.sessionManagement();
-        sessionManagement.rename(sessionManagement.open(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
-        SessionId kitchen = sessionManagement.open(SessionSpec.of(ADA, ENGLISH)).id();
+        sessionManagement.rename(sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
+        SessionId kitchen = sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id();
         sessionManagement.rename(kitchen, "Kitchen");
         print(sessionManagement);
 
@@ -81,7 +81,7 @@ public final class SessionEditingDemo {
                         && SECOND_QUESTION.equals(message.message().text()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst().orElseThrow();
-        sessionManagement.deleteFrom(kitchen, secondQuestion);
+        sessionManagement.deleteMessageFrom(kitchen, secondQuestion);
         System.out.println("deleted from sequence " + secondQuestion + ", asked again:");
         ask(local, kitchen, SECOND_QUESTION);
         printMessages(sessionManagement, kitchen);

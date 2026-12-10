@@ -110,8 +110,8 @@ class SessionDeleteCleanupTest {
         // The cancelled turn is read before any retention may forget it: the default one keeps it an hour.
         try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue(),
                 new DefaultPluginRegistry())) {
-            deleted = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR));
-            Session kept = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR));
+            deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
+            Session kept = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             Turn turn = SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(deleted.id(), "Deploy it."));
             waiting = turn.id();
@@ -143,7 +143,7 @@ class SessionDeleteCleanupTest {
     void deleting_a_session_whose_turn_waits_tells_its_listener_the_end_once() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
-            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             TurnId waiting = SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(deleted, "Deploy it.")).id();
             EndRecording listener = new EndRecording();
@@ -161,9 +161,9 @@ class SessionDeleteCleanupTest {
             throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
-            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             SessionId below = SessionRuntimeUnderneath.of(runtime).sessionService()
-                    .open(SessionSpec.of(ADA, OPERATOR).childOf(deleted)).id();
+                    .createSession(SessionSpec.of(ADA, OPERATOR).childOf(deleted)).id();
             List<EndRecording> listeners = List.of(new EndRecording(), new EndRecording());
             for (SessionId session : List.of(deleted, below)) {
                 model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c-" + session.value(), "wait", Map.of()))));
@@ -185,7 +185,7 @@ class SessionDeleteCleanupTest {
     void a_tool_cannot_delete_the_session_it_is_called_in_and_the_turn_goes_on() {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
-            SessionId session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            SessionId session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             AtomicReference<Throwable> refused = new AtomicReference<>();
             clean = () -> refused.set(catchThrowable(() -> runtime.in(Scope.local()).sessionManagement().delete(session)));
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "clean", Map.of()))));
@@ -226,7 +226,7 @@ class SessionDeleteCleanupTest {
             }
         };
         try (ManagementRuntime runtime = builder(Duration.ofHours(1), registry).plugin(slowTelling).build()) {
-            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             EndRecording listener = new EndRecording();
             SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(deleted, "Hi."), listener);
             assertThat(stored.tryAcquire(10, TimeUnit.SECONDS)).isTrue();

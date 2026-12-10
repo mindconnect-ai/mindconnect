@@ -46,7 +46,7 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public Session open(SessionSpec spec) {
+    public Session createSession(SessionSpec spec) {
         Session session = new Session(newId(), spec.userId(), Optional.ofNullable(spec.parentId().orElse(null)),
                 spec.agent(), spec.metadata(), Instant.now());
         Session opened = session;
@@ -93,13 +93,8 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsage(SessionId sessionId) {
-        return usageReader.usage(sessionId);
-    }
-
-    @Override
-    public SessionUsage getUsageIncludingChildSessions(SessionId sessionId) {
-        return usageReader.usageIncludingChildSessions(sessionId);
+    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
+        return withChildSessions ? usageReader.usageIncludingChildSessions(sessionId) : usageReader.usage(sessionId);
     }
 
     private Session existing(SessionId sessionId) {

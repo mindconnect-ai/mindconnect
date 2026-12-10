@@ -39,7 +39,7 @@ public interface ScopedManagement {
     OwnToolService ownToolService();
 
     /**
-     * Opens a session in the scope's namespace, as {@link SessionManagement#open} does — the
+     * Opens a session in the scope's namespace, as {@link SessionManagement#createSession} does — the
      * installation's directory policy, the default working directory and type, and the mark of a stored
      * agent the spec names apply; the handle keeps the scope for everything done through it. The
      * runtime closes the handle when it is closed.

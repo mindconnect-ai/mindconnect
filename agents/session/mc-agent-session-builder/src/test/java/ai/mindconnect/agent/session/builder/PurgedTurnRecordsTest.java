@@ -102,7 +102,7 @@ class PurgedTurnRecordsTest {
 
     @Test
     void a_session_whose_turn_records_were_forgotten_reads_and_goes_on_as_before() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
         TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."), TurnListener.NOBODY);
         assertThat(stopped(first).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -130,7 +130,7 @@ class PurgedTurnRecordsTest {
 
     @Test
     void a_forgotten_follow_up_that_was_withdrawn_does_not_hide_the_turn_before_it_that_waits() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
         model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."), TurnListener.NOBODY);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
@@ -162,7 +162,7 @@ class PurgedTurnRecordsTest {
 
     @Test
     void a_turn_forgotten_before_its_end_is_heard_is_still_told_to_its_listener_as_it_ended() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
 
         FirstStop firstStop = new FirstStop(this::holdUntilForgotten);
@@ -175,7 +175,7 @@ class PurgedTurnRecordsTest {
 
     @Test
     void a_wait_begun_before_a_turn_ends_returns_the_turn_though_the_queue_forgets_it_at_once() {
-        Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
 
         Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Hi."));

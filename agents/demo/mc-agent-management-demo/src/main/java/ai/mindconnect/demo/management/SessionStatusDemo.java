@@ -73,7 +73,7 @@ public final class SessionStatusDemo {
                     new Work("Greeting", "Say hello."),
                     new Work("Billing restart", "Restart the billing service."),
                     new Work("Birthday note", "Write a birthday note for my colleague; ask me for the name first."))) {
-                ManagedSession managed = local.sessionManagement().open(SessionSpec.of(ada, assistant));
+                ManagedSession managed = local.sessionManagement().createSession(SessionSpec.of(ada, assistant));
                 local.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
                 turnService.run(TurnRequest.text(managed.id(), work.task()));

@@ -99,7 +99,7 @@ class RunningTurnApiControllerTest {
                         .andExpect(jsonPath("$.userId").value("alice"))
                         .andReturn().getResponse().getContentAsString(), "$.id");
 
-        assertThat(sessions.management().getChildren(alices)).extracting(session -> session.id().value())
+        assertThat(sessions.management().getChildSessions(alices)).extracting(session -> session.id().value())
                 .containsExactly(child);
     }
 
@@ -114,7 +114,7 @@ class RunningTurnApiControllerTest {
         mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child")).andExpect(status().isNotFound());
 
         verifyNoInteractions(sessionTurns);
-        assertThat(sessions.management().getChildren(alices)).isEmpty();
+        assertThat(sessions.management().getChildSessions(alices)).isEmpty();
         assertThat(sessions.management().getSessions(UserId.of("mallory"))).isEmpty();
     }
 }

@@ -145,7 +145,7 @@ class BackgroundSubAgentTest {
         registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));
     }
 
     @AfterEach

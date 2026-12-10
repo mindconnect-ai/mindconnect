@@ -42,7 +42,7 @@ from where a session stands, needs no management:
 ```java
 List<Session> mine = sessionService.getSessions(user);                // newest first
 SessionHandle fork = session.fork();                                  // a copy that goes its own way
-Session child = sessionService.open(SessionSpec.forkOf(session.getSession())
+Session child = sessionService.createSession(SessionSpec.forkOf(session.getSession())
         .childOf(session.getSessionId()));                            // the same, under the session
 ```
 
@@ -200,8 +200,8 @@ asked for (`TurnMessage.usage()`, `llmConfigName()`, `modelName()`). A session's
 usage is counted from them:
 
 ```java
-SessionUsage own = sessionService.getUsage(session.getSessionId());                        // the model calls of its own turns
-SessionUsage all = sessionService.getUsageIncludingChildSessions(session.getSessionId());  // and those of its sub-agents' sessions
+SessionUsage own = sessionService.getUsage(session.getSessionId(), false);  // the model calls of its own turns
+SessionUsage all = sessionService.getUsage(session.getSessionId(), true);   // and those of its sub-agents' sessions
 own.total();      // Usage(inputTokens, outputTokens, cachedInputTokens, reasoningTokens)
 own.byModel();    // per config, model and UTC day
 ```
@@ -217,8 +217,8 @@ provider's prompt cache (OpenAI's `cached_tokens`, Anthropic's
 its output without a share of its own). A message stored before the shares were
 kept reads them as zero.
 
-`getUsage` counts each round of each turn of the session. A sub-agent runs in a
-session of its own, so its calls are in `getUsageIncludingChildSessions`; the
+`getUsage(id, false)` counts each round of each turn of the session. A sub-agent runs in a
+session of its own, so its calls are in `getUsage(id, true)`; the
 history a fork started with is its source's and is not counted again; what the
 runtime asks on its own, such as a session's title, writes no message and is not
 counted. A message stored before messages named their model counts with the
