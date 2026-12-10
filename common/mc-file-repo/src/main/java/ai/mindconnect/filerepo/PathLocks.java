@@ -94,7 +94,7 @@ public class PathLocks {
     }
 
     /** Whether the current thread is inside {@link #withLock}. */
-    public static boolean isHeldByCurrentThread() {
+    static boolean isHeldByCurrentThread() {
         return HELD.get() != null;
     }
 
