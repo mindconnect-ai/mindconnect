@@ -27,9 +27,9 @@ management, the session and the tools know no management, and nothing outside
 
 | Directory | What lives there |
 |-----------|------------------|
-| `shared/` | The ids, the scope and their JSON form, and the access API, shared by every level. |
+| `shared/` | The ids, the scope and their JSON form, shared by every level. |
 | `loop/` | The agent loop on its own: one turn as rounds of model calls and tool calls, no storage. |
-| `session/` | Sessions around the loop: the runtime API, turns on a task queue, the session stores, the capabilities as plugins. |
+| `session/` | Sessions around the loop: the runtime API and the access API, turns on a task queue, the session stores, the capabilities as plugins. |
 | `tools/` | The tool SPI and the tools: built-in (`core/`), mail and calendar (`office/`), MCP servers (`mcp/`), knowledge (`vector/`). |
 | `vectorstore/` | The embedding index of the knowledge tools and the uploaded files, on files or on pgvector. A library beside the levels, used by `tools/vector/` and `mc-agent-plugin-filestore`. |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, and the installation around them — users, namespaces, credentials, extensions, the registry. |
@@ -48,8 +48,6 @@ scope; the SLF4J API, which most modules log through, is left out.
 |--------|---------------|--------|
 | `mc-agent-domain` | The ids the area shares: `SessionId`, `UserId`, `AgentId`, `EntityId`. | — |
 | `mc-agent-scope` | Who works where: `Namespace`, `Scope`, `ScopeSupplier`, `NamespaceMap`, the thread-bound scope of a server. | — |
-| `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, `AccessGuard` for the modules below the management, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). | — |
-| `mc-agent-access-pg` | The access filter as SQL for the stores on Postgres: `AccessFilterSql` turns an `AccessFilter` into a condition on a table's owner and key columns — see [Lists are filtered in the store](./permissions.md#lists-are-filtered-in-the-store). | — |
 | `mc-agent-jackson` | How the ids stand in JSON (`IdJsonModule`). | Jackson |
 
 ### `loop/`
@@ -71,12 +69,14 @@ scope; the SLF4J API, which most modules log through, is left out.
 |--------|---------------|--------|
 | `mc-agent-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-session-api` | The runtime API: `SessionRuntime`, whose `openSession` hands out a `SessionHandle`, with its `SessionService` and `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
+| `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, `AccessGuard` for the modules below the management, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). The default policy, which knows the namespaces, is `mc-agent-access` under `management/`. | — |
 | `mc-agent-session` | What the runtime does whatever runs the turns: sessions opened, changed and forked, their events, the stores in memory; skills, tool search, sub-agents, guards and permissions as core plugins. Runs no turn itself. | — |
 | `mc-agent-session-taskqueue` | Runs turns on the task queue (`TaskQueuePlugin`): a turn is a task, each tool call a child task. | — |
 | `mc-agent-session-taskqueue-file` | The turns' task queue on files (`FileTaskQueuePlugin`), so a waiting turn survives a restart. | — |
 | `mc-agent-session-builder` | `SessionRuntimeBuilder`: the runtime for a Java program — see [Quickstart](./quickstart.md) and [Architecture](./architecture.md). | — |
 | `mc-agent-session-file` | Sessions and their messages on files (`FileSessionRepositoryPlugin`). | Jackson |
 | `mc-agent-session-pg` | Sessions on Postgres, a JSONB document per session. | — |
+| `mc-agent-access-pg` | The access filter as SQL for the stores on Postgres: `AccessFilterSql` turns an `AccessFilter` into a condition on a table's owner and key columns — see [Lists are filtered in the store](./permissions.md#lists-are-filtered-in-the-store). The policy that makes the filter is `mc-agent-access` under `management/`. | — |
 | `mc-agent-session-directory` | What a session finds in the home and the working directory: `AGENTS.md`, `SKILL.md` files, agent files, `settings.json`. | Jackson |
 | `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Coding harness on a home directory](./coding-harness.md). | — |
 | `mc-agent-session-view` | A session's events as the views a client shows (`TurnEventView`), drawn on by the REST API and the CLI. | — |
@@ -159,7 +159,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-user` | The services, the stores in memory, the users' plugin. | — |
 | `mc-user-file` | The user stores on files (`FileUserPlugin`). | Jackson |
 | `mc-user-pg` | The user stores on Postgres. | — |
-| `mc-agent-access` | The default policy of the rules, the default rules, the group providers of the namespace roles and the installation's admins, the tool filter (`AccessPlugin`). | — |
+| `mc-agent-access` | The default policy of the rules, the default rules, the group providers of the namespace roles and the installation's admins, the tool filter (`AccessPlugin`). Its API, which every level asks, and the filter as SQL lie under `session/`: `mc-agent-access-api`, `mc-agent-access-pg`. | — |
 | `mc-namespace-api` | Namespaces and who belongs to them: `NamespaceService`. | — |
 | `mc-namespace` | The service, the store in memory, the namespaces' plugin. | — |
 | `mc-namespace-file` | The namespaces on files. | Jackson |

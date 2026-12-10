@@ -37,8 +37,6 @@
         <module>../taskqueue/mc-task-queue-file</module>
         <module>shared/mc-agent-domain</module>
         <module>shared/mc-agent-scope</module>
-        <module>shared/mc-agent-access-api</module>
-        <module>shared/mc-agent-access-pg</module>
         <module>shared/mc-agent-jackson</module>
         <module>vectorstore/mc-vector-store-api</module>
         <module>vectorstore/mc-vector-store</module>
@@ -90,6 +88,7 @@
         <module>session/mc-agent-plugin-toolregistry</module>
         <module>session/mc-agent-plugin-filestore</module>
         <module>session/mc-agent-session-api</module>
+        <module>session/mc-agent-access-api</module>
         <module>session/mc-agent-session</module>
         <module>session/mc-agent-plugins-standard</module>
         <module>session/mc-agent-session-file</module>
@@ -129,6 +128,7 @@
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>
+        <module>session/mc-agent-access-pg</module>
         <module>management/mc-agent-migration-pg</module>
         <module>session/mc-agent-session-builder</module>
         <module>management/mc-agent-management-builder</module>
