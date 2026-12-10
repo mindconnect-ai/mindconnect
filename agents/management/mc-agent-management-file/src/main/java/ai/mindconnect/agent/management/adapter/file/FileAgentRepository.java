@@ -68,14 +68,22 @@ public final class FileAgentRepository implements AgentRepository {
      * and left out, the rest still listed.
      */
     @Override
+    public Optional<ManagedAgent> findByName(String name) {
+        return stored().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
+    }
+
+    @Override
     public List<ManagedAgent> findAll() {
         AccessFilter readable = access.filterFor(AccessAction.READ, AccessResource.Agent.class);
+        // An agent names no owner; its name is its key.
+        return stored().stream().filter(agent -> readable.matches(null, agent.definition().name())).toList();
+    }
+
+    private List<ManagedAgent> stored() {
         List<ManagedAgent> found = new ArrayList<>();
         for (AgentId id : storedIds()) {
             try {
-                // An agent names no owner; its name is its key.
-                agentDirectory.findById(id).filter(agent -> readable.matches(null, agent.definition().name()))
-                        .ifPresent(found::add);
+                agentDirectory.findById(id).ifPresent(found::add);
             } catch (FileRepoException e) {
                 log.warn("Agent {} cannot be read and is left out: {}", id.value(), e.getMessage());
             }

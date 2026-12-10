@@ -68,6 +68,11 @@ public final class PgAgentRepository implements AgentRepository {
         return agents.findById(scope.namespace().value(), id.value());
     }
 
+    @Override
+    public Optional<ManagedAgent> findByName(String name) {
+        return agents.findOne("WHERE namespace = ? AND name = ? ORDER BY id LIMIT 1", scope.namespace().value(), name);
+    }
+
     /**
      * Every agent of the namespace the current scope may read, asked for in the query; a row that is no agent
      * any more is logged and left out, the rest still listed.

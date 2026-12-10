@@ -5,11 +5,15 @@ import java.util.List;
 import java.util.Set;
 
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.scope.Scope;
 
-/** A scope's user with the groups of every provider, together; the system is in none. */
+/**
+ * A scope's user with the groups of every provider and those of the user's token the scope carries
+ * ({@link TokenGroupAttribute}), together; the system is in none.
+ */
 public final class GroupPrincipalResolver implements PrincipalResolver {
 
     private final List<GroupProvider> providers;
@@ -23,7 +27,7 @@ public final class GroupPrincipalResolver implements PrincipalResolver {
         if (scope.userIfAny().isEmpty()) {
             return AccessPrincipal.of(scope);
         }
-        Set<String> groups = new HashSet<>();
+        Set<String> groups = new HashSet<>(TokenGroupAttribute.groupsOf(scope));
         providers.forEach(provider -> groups.addAll(provider.groupsOf(scope.user(), scope.namespace())));
         return AccessPrincipal.of(scope, groups);
     }

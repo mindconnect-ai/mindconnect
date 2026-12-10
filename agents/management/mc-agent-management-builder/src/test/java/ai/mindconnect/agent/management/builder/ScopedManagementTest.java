@@ -292,7 +292,7 @@ class ScopedManagementTest {
                     .as("the local user becomes the scope's").isEqualTo(ANNA);
             assertThat(acme.openSession(SessionSpec.of(ANNA, ASSISTANT)).getSession().userId()).isEqualTo(ANNA);
             assertThatThrownBy(() -> acme.openSession(SessionSpec.of(UserId.of("bob"), ASSISTANT)))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(ai.mindconnect.agent.access.domain.AccessDeniedException.class);
         }
     }
 

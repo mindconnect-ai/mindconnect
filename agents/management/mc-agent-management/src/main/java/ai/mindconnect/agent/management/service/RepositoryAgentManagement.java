@@ -41,7 +41,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public Optional<ManagedAgent> findAgentByName(String name) {
-        return agentRepository.findAll().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
+        return agentRepository.findByName(name);
     }
 
     @Override

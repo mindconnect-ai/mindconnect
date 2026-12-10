@@ -42,6 +42,11 @@ public final class InMemoryAgentRepository implements AgentRepository {
     }
 
     @Override
+    public Optional<ManagedAgent> findByName(String name) {
+        return findAll().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
+    }
+
+    @Override
     public List<ManagedAgent> findAll() {
         String namespace = scope.namespace().value();
         return agents.entrySet().stream()

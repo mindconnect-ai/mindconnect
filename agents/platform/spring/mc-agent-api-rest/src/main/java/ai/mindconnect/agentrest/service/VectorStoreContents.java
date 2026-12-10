@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.function.Predicate;
 
 /**
  * What the vector stores hold, for someone who looks through them: how much
@@ -44,10 +43,10 @@ public class VectorStoreContents {
     public record StoreSummary(VectorStoreDefinition definition, String index, OptionalLong entries,
                                OptionalLong chunks) {}
 
-    /** The stores {@code shown} lets through, each with its index and how much it holds. */
-    public List<StoreSummary> summaries(Predicate<VectorStoreDefinition> shown) {
+    /** The stores the caller may read, each with its index and how much it holds. */
+    public List<StoreSummary> summaries() {
         VectorStoreService vs = stores.getObject();
-        return vs.findDefinitions().stream().filter(shown).map(definition -> {
+        return vs.findDefinitions().stream().map(definition -> {
             VectorStore store = vs.get(definition.name());
             try {
                 List<IndexedEntity> entities = store.findIndexedMembers();

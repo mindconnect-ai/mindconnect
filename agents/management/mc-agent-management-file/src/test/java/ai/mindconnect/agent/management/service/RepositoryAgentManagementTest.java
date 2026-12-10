@@ -127,7 +127,7 @@ class RepositoryAgentManagementTest {
         AgentManagement agents = new RepositoryAgentManagement(repository);
         agents.create(ManagedAgent.of(definition("researcher")));
         agents.create(ManagedAgent.of(definition("draft")).withStatus(ManagedAgent.Status.DRAFT));
-        ManagedAgentResolver resolver = new ManagedAgentResolver(agents);
+        ManagedAgentResolver resolver = new ManagedAgentResolver(agents, null, java.util.Optional::empty);
 
         assertThat(resolver.resolve("researcher"))
                 .contains(identified(definition("researcher"), agents.findAgentByName("researcher").orElseThrow().id()));

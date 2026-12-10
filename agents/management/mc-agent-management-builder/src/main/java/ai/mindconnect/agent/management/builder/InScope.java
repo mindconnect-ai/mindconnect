@@ -8,8 +8,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 
 /**
  * A service that does every call in one scope, whichever thread calls: each call — a default method
- * of the interface too — is passed on to the service in that scope, as the scope supplier binds it. A
- * supplier fixed to one scope binds nothing and the call runs as it is. {@code equals} and
+ * of the interface too — is passed on to the service in that scope, as the scope supplier binds it; a
+ * supplier that binds nothing runs the call as it is. {@code equals} and
  * {@code hashCode} are the wrapper's own, by identity; {@code toString} names the scope and the service.
  */
 final class InScope {

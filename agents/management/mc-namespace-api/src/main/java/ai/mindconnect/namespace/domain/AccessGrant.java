@@ -1,13 +1,13 @@
 package ai.mindconnect.namespace.domain;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Who may act on a definition of the namespace: an agent, a tool, an MCP server, a vector store or a skill,
@@ -60,6 +60,10 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
         return new AccessGrant(kind, name, grantees, AccessAction.USE);
     }
 
+    public AccessGrant withName(String name) {
+        return new AccessGrant(kind, name, grantees, action);
+    }
+
     public AccessGrant withGrantees(Set<String> grantees) {
         return new AccessGrant(kind, name, grantees, action);
     }
@@ -100,7 +104,20 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
 
     /** The resource of {@code type} and {@code resourceName}, and the grant's name names it. */
     public boolean covers(Kind type, String resourceName) {
-        return kind == type && resourceName != null && AccessFilter.Except.named(name, resourceName);
+        return kind == type && resourceName != null && named(resourceName);
+    }
+
+    /** Whether {@link #name} names {@code resourceName}: equal, or matched where {@code *} stands for any run. */
+    private boolean named(String resourceName) {
+        if (name.indexOf('*') < 0) {
+            return name.equals(resourceName);
+        }
+        StringBuilder regex = new StringBuilder();
+        for (String part : name.split("\\*", -1)) {
+            if (!regex.isEmpty()) regex.append(".*");
+            regex.append(Pattern.quote(part));
+        }
+        return resourceName.matches(regex.toString());
     }
 
     /** An entry of {@link #grantees}, a group's name as the namespace keeps it or a person's address. */

@@ -13,7 +13,10 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
  * attributes of the scope they are given to the thread — the threads it starts inherit them — while
  * the namespace stays the fixed one, whatever the given scope names. Unbound, it answers as the
  * program's supplier does. So the stores keep working in the one namespace, and whatever asks for the
- * user — a turn's task, a user's environment — finds the one a {@code ScopedManagement} acts for.
+ * user — a turn's task, a user's environment — finds the one a {@code ScopedManagement} acts for, and the
+ * management services ask the access policy for that user. {@code ScopeSupplier.fixed} binds a scope itself;
+ * this one is kept for what it adds: the namespace stays pinned, and a supplier the program wrote itself,
+ * which binds nothing, still lets a call act for a user or as the system.
  */
 final class FixedNamespaceScope implements ScopeSupplier {
 

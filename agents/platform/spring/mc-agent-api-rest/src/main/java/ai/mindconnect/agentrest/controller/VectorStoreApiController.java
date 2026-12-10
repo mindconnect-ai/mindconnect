@@ -1,9 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agentrest.auth.CurrentUser;
-import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.NotConfiguredException;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
@@ -16,7 +14,6 @@ import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,28 +24,30 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
  * External REST API for vector stores, a thin shell over
  * {@link VectorStoreRestService}.
  *
- * <p>Templates and knowledge bases are shared configuration, open to every
- * authenticated caller. A chat's upload store is its user's alone
- * ({@link VectorStoreAccess}): for anyone else it is not listed, and reading,
- * filling, searching or deleting it answers 404 — like a store that does not
- * exist. Ingestion takes only a file the caller may read.
+ * <p>The vector store service asks the installation's access policy itself, in
+ * the request's scope: a store the caller may not read — a chat's upload store
+ * of another user, a knowledge base granted to others — is not listed, and
+ * reading, filling, searching or deleting it answers 404, like a store that does
+ * not exist; what the caller may see but not do answers 403. Ingestion takes
+ * only a file the caller may read.
  */
 @Tag(name = "Vector Stores", description = "Templates (embedding policy), stores — named lists "
         + "of files and documents whose chunks live once in the namespace's embedding index — "
         + "ingestion, documents, entries and semantic search with entity and metadata filters. "
-        + "A chat's upload store (session-…) answers only to the chat's user. 503 when vector "
+        + "A store the caller may not read answers 404, one they may not change 403. A chat's upload "
+        + "store (session-…) answers only to the chat's user. 503 when vector "
         + "stores are not configured in this application.")
 @RestController
 @RequestMapping("/api/vector-stores")
@@ -98,17 +97,27 @@ public class VectorStoreApiController {
     }
 
     private final VectorStoreRestService service;
-    private final VectorStoreAccess access;
 
-    public VectorStoreApiController(VectorStoreRestService service, VectorStoreAccess access) {
+    public VectorStoreApiController(VectorStoreRestService service) {
         this.service = service;
-        this.access = access;
     }
 
     /** The capability isn't configured in this host application. */
     @ExceptionHandler(NotConfiguredException.class)
     public ResponseEntity<String> notConfigured(NotConfiguredException e) {
         return ResponseEntity.status(503).body(e.getMessage());
+    }
+
+    /** A store the caller may not read, as one that does not exist. */
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<String> notFound(NoSuchElementException e) {
+        return ResponseEntity.status(404).body(e.getMessage());
+    }
+
+    /** A request that does not check out: an unknown template, a chat store's name, a bad filter or index. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> badRequest(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
     }
 
     // ── Templates ──────────────────────────────────────────────────────────
@@ -144,18 +153,17 @@ public class VectorStoreApiController {
     // ── Stores ─────────────────────────────────────────────────────────────
 
     @Operation(summary = "List store instances",
-            description = "The knowledge bases, and of the chat upload stores only the caller's own.")
+            description = "The stores the caller may read: the knowledge bases granted to them or to everyone, "
+                    + "and of the chat upload stores only the caller's own.")
     @GetMapping("/stores")
-    public List<StoreView> listStores(@CurrentUser UserId caller) {
-        return service.definitions().stream().filter(store -> access.isReachable(store.name(), caller))
-                .map(StoreView::of).toList();
+    public List<StoreView> listStores() {
+        return service.definitions().stream().map(StoreView::of).toList();
     }
 
     @Operation(summary = "Get a store instance")
     @GetMapping("/stores/{name}")
-    public ResponseEntity<StoreView> getStore(@PathVariable String name, @CurrentUser UserId caller) {
+    public ResponseEntity<StoreView> getStore(@PathVariable String name) {
         return service.definition(name)
-                .filter(store -> access.isReachable(store.name(), caller))
                 .map(StoreView::of)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -166,12 +174,10 @@ public class VectorStoreApiController {
                     + "template; the template's settings are copied onto the store. Names starting "
                     + "with session- belong to chat upload stores and are refused (400).")
     @PostMapping("/stores")
-    public ResponseEntity<StoreView> createStore(@RequestBody CreateStoreRequest request,
-                                                 @CurrentUser UserId caller) {
-        if (request.name() == null || request.name().isBlank() || access.isReserved(request.name())) {
+    public ResponseEntity<StoreView> createStore(@RequestBody CreateStoreRequest request) {
+        if (request.name() == null || request.name().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        require(request.name(), caller, AccessAction.MANAGE);
         return service.createStore(request.name(), request.template())
                 .map(StoreView::of)
                 .map(ResponseEntity::ok)
@@ -182,8 +188,7 @@ public class VectorStoreApiController {
             description = "Removes the store and its list; the chunks of stored files stay in the "
                     + "embedding index for the other stores that list them.")
     @DeleteMapping("/stores/{name}")
-    public ResponseEntity<Void> deleteStore(@PathVariable String name, @CurrentUser UserId caller) {
-        require(name, caller, AccessAction.MANAGE);
+    public ResponseEntity<Void> deleteStore(@PathVariable String name) {
         service.deleteStore(name);
         return ResponseEntity.noContent().build();
     }
@@ -205,11 +210,7 @@ public class VectorStoreApiController {
                     + "definition that does not check out.")
     @PostMapping("/indexes")
     public ResponseEntity<IndexView> saveIndex(@RequestBody IndexDefinition index) {
-        try {
-            return ResponseEntity.ok(service.saveIndex(index));
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
+        return ResponseEntity.ok(service.saveIndex(index));
     }
 
     @Operation(summary = "Delete an index",
@@ -235,7 +236,6 @@ public class VectorStoreApiController {
         if (request.fileId() == null || request.fileId().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        require(name, caller, AccessAction.WRITE);
         try {
             String summary = service.ingestStoredFile(name, request.fileId(), caller);
             return ResponseEntity.ok(new IngestResult(request.fileId(), summary));
@@ -250,21 +250,18 @@ public class VectorStoreApiController {
                     + "document had. The same chunks again are not embedded again.")
     @PutMapping("/stores/{name}/documents/{id}")
     public ResponseEntity<VectorStoreRestService.UpsertedDocument> putDocument(
-            @PathVariable String name, @PathVariable String id, @RequestBody DocumentRequest request,
-            @CurrentUser UserId caller) {
+            @PathVariable String name, @PathVariable String id, @RequestBody DocumentRequest request) {
         if (request.chunks() == null || request.chunks().isEmpty()
                 || request.chunks().stream().anyMatch(c -> c.text() == null || c.text().isBlank())) {
             return ResponseEntity.badRequest().build();
         }
-        require(name, caller, AccessAction.WRITE);
         return ResponseEntity.ok(service.upsertDocument(name, id, request.chunks()));
     }
 
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
-    public ResponseEntity<List<VectorStoreRestService.Entry>> entries(@PathVariable String name, @CurrentUser UserId caller) {
-        require(name, caller, AccessAction.READ);
+    public ResponseEntity<List<VectorStoreRestService.Entry>> entries(@PathVariable String name) {
         return ResponseEntity.ok(service.entries(name));
     }
 
@@ -272,9 +269,7 @@ public class VectorStoreApiController {
             description = "Takes the file or document off the store. A document leaves the index with "
                     + "it; a stored file stays for the other stores and chats that list it.")
     @DeleteMapping("/stores/{name}/entries/{entityId}")
-    public ResponseEntity<Void> removeEntry(@PathVariable String name, @PathVariable String entityId,
-                                            @CurrentUser UserId caller) {
-        require(name, caller, AccessAction.WRITE);
+    public ResponseEntity<Void> removeEntry(@PathVariable String name, @PathVariable String entityId) {
         return service.removeEntry(name, entityId) == 0
                 ? ResponseEntity.notFound().build() : ResponseEntity.noContent().build();
     }
@@ -288,33 +283,13 @@ public class VectorStoreApiController {
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
     public ResponseEntity<List<VectorStoreRestService.Hit>> search(@PathVariable String name,
-                                                               @RequestBody SearchRequest request,
-                                                               @CurrentUser UserId caller) {
+                                                               @RequestBody SearchRequest request) {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        require(name, caller, AccessAction.USE);
         int topK = request.topK() == null || request.topK() <= 0 ? 5 : request.topK();
-        try {
-            return ResponseEntity.ok(service.search(name, request.query(), topK, 0,
-                    Optional.ofNullable(request.entities()).filter(entities -> !entities.isEmpty()),
-                    request.filters() == null ? List.of() : request.filters()));
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-    }
-
-    /**
-     * A 404 for the request when the store is a chat's upload store that is not the caller's; a 403 when
-     * the caller reaches the store but may not do {@code action} with it ({@link VectorStoreAccess#allows}).
-     */
-    private void require(String name, UserId caller, AccessAction action) {
-        if (!access.isReachable(name, caller)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such store");
-        }
-        if (!access.allows(name, caller, action)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "You may not " + action.name().toLowerCase(java.util.Locale.ROOT) + " store '" + name + "'");
-        }
+        return ResponseEntity.ok(service.search(name, request.query(), topK, 0,
+                Optional.ofNullable(request.entities()).filter(entities -> !entities.isEmpty()),
+                request.filters() == null ? List.of() : request.filters()));
     }
 }

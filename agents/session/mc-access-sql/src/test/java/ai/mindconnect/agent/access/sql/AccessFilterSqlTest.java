@@ -29,12 +29,4 @@ class AccessFilterSqlTest {
         assertThat((String[]) either.parameters().get(1)).containsExactly("s9");
     }
 
-    @Test
-    void keys_left_out_by_pattern_are_a_like_on_the_key_column() {
-        SqlCondition except = AccessFilterSql.of(AccessFilter.except(AccessFilter.all(), Set.of("bank_*", "help%desk")),
-                "NULL", "name");
-
-        assertThat(except.sql()).isEqualTo("(TRUE AND NOT (name LIKE ANY(?)))");
-        assertThat((String[]) except.parameters().getFirst()).containsExactly("bank\\_%", "help\\%desk");
-    }
 }

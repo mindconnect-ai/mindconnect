@@ -47,7 +47,7 @@ class RunningTurnApiControllerTest {
     @BeforeEach
     void setUp() {
         var controller = new RunningTurnApiController(sessionTurns, sessions.runtime(),
-                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)));
+                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
         alices = sessions.openOn("a1", "alice").id();
         callers.actAs("alice");

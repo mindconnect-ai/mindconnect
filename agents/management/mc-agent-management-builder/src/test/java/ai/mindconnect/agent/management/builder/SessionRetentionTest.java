@@ -174,6 +174,23 @@ class SessionRetentionTest {
     }
 
     @Test
+    void the_sweep_runs_as_the_system_though_it_is_called_in_a_users_scope() {
+        try (ManagementRuntime runtime = installation()
+                .setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1)).build()) {
+            Session adas = open(runtime);
+            ScopeSupplier scope = registry.get(ScopeSupplier.class);
+
+            // bob may not even read ada's session: as bob, the sweep would find nothing to delete.
+            int deleted = runtime.runIn(Scope.of(Scope.local().namespace(), UserId.of("bob")),
+                    () -> sweep().sweep(Instant.now().plus(Duration.ofHours(2))));
+
+            assertThat(deleted).isEqualTo(1);
+            assertThat(registry.get(SessionService.class).findSession(adas.id())).isEmpty();
+            assertThat(scope.get().userIfAny()).as("the scope is the caller's again").isEmpty();
+        }
+    }
+
+    @Test
     void a_sweep_that_fails_still_queues_the_sweep_of_the_next_hour() throws InterruptedException {
         try (ManagementRuntime runtime = installation().build()) {
             open(runtime);

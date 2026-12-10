@@ -8,7 +8,9 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 /**
  * The {@link AccessPolicy} asked for the work at hand: for whoever the calling thread's scope runs for, a
  * user or the system. For a module that knows no scope of its own — the stores, the skills, the MCP
- * gateway — and finds the guard in the registry; where there is none, nothing is checked.
+ * gateway — and finds the guard in the registry; where there is none, nothing is checked. Such a module tells
+ * the guard, too, when it renames or deletes one of its definitions, so that the access kept by the
+ * definition's name — the grants on it — goes with it.
  */
 public interface AccessGuard {
 
@@ -27,4 +29,19 @@ public interface AccessGuard {
      * @throws AccessDeniedException if the answer is no
      */
     void require(AccessAction action, AccessResource what);
+
+    /**
+     * The definition {@code from} is called as {@code to} now, in the namespace of the current work: the
+     * grants on its name move to the new one, those on a pattern of names stay as they are. Nothing happens
+     * where the name is the same, nor by default, for a guard that keeps nothing by name.
+     */
+    default void renamed(AccessResource from, AccessResource to) {
+    }
+
+    /**
+     * The definition {@code what} is gone from the namespace of the current work, and the grants on its name
+     * with it; by default nothing happens, as for {@link #renamed}.
+     */
+    default void deleted(AccessResource what) {
+    }
 }

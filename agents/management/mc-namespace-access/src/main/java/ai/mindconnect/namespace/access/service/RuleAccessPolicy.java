@@ -1,9 +1,7 @@
 package ai.mindconnect.namespace.access.service;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -63,22 +61,19 @@ public final class RuleAccessPolicy implements AccessPolicy {
 
     /**
      * What any rule lets through: of each rule that concerns the kind what it {@linkplain AccessRule#narrow
-     * narrows} to, and every one, imprecise, of a rule that cannot say. A refusal is not subtracted — the check of each one does
-     * that — so a rule can cost speed here, never widen what is reached. What a rule {@linkplain
-     * AccessRule#refuses refuses} is left out of it, whatever another lets through.
+     * narrows} to, and every one, imprecise, of a rule that cannot say. A refusal is not subtracted — the
+     * check of each one does that — so a rule can cost speed here, never widen what is reached.
      */
     @Override
     public AccessFilter filterFor(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         List<AccessFilter> narrowed = new ArrayList<>();
-        Set<String> refused = new LinkedHashSet<>();
         for (AccessRule rule : rules) {
             if (!rule.concerns(type)) {
                 continue;
             }
-            refused.addAll(rule.refuses(who, action, type));
             narrowed.add(rule.narrow(who, action, type).orElseGet(AccessFilter::allImprecise));
         }
-        return AccessFilter.except(AccessFilter.anyOf(narrowed), refused);
+        return AccessFilter.anyOf(narrowed);
     }
 
     private boolean decide(AccessPrincipal who, AccessAction action, AccessResource what) {

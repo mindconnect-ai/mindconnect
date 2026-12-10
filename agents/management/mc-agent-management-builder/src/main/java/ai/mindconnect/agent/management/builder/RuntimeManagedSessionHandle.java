@@ -38,8 +38,9 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 /**
  * The {@link ManagedSessionHandle} a {@link PluginManagementRuntime} hands out. It holds a
  * {@link RuntimeSessionHandle} for the session's turns, messages and listeners and passes those on to
- * it; what is done to the session as a managed one it does on the session and agent management. Every
- * service it is given works in the handle's scope ({@link InScope}), so whatever it does runs there.
+ * it; what is done to the session as a managed one it does on the session and agent management, which ask
+ * the access policy themselves. Every service it is given works in the handle's scope ({@link InScope}), so
+ * whatever it does runs there, and is checked there.
  *
  * <p>The handle is handed out only to a scope that may read the session; what changes it — a turn, a
  * steer, a cancel, a rename — asks the access policy first and refuses with
@@ -62,9 +63,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
         this.runtime = runtime;
         this.scope = scope;
         this.resource = AccessResource.Session.of(session.id(), session.userId());
-        this.sessionManagement = new AccessCheckedSessionManagement(
-                InScope.of(SessionManagement.class, runtime.sessionManagement(), scopeSupplier, scope),
-                runtime, () -> scope);
+        this.sessionManagement = InScope.of(SessionManagement.class, runtime.sessionManagement(), scopeSupplier, scope);
         this.agentManagement = InScope.of(AgentManagement.class, runtime.agentManagement(), scopeSupplier, scope);
         SessionService sessionService = InScope.of(SessionService.class, runtime.sessionService(), scopeSupplier, scope);
         this.session = new RuntimeSessionHandle(sessionService,
@@ -217,7 +216,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
      * @throws AccessDeniedException where it may not
      */
     private void requireWrite() {
-        runtime.access().require(runtime.principalOf(scope), AccessAction.WRITE, resource);
+        runtime.require(scope, AccessAction.WRITE, resource);
     }
 
     @Override

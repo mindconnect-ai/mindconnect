@@ -77,14 +77,4 @@ public interface AccessRule {
     default Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         return Optional.empty();
     }
-
-    /**
-     * The keys of resources of {@code type} this rule refuses {@code who} {@code action}, as names or
-     * patterns where {@code *} stands for any run of characters: a store leaves them out of its lists
-     * whatever the other rules let through, so a rule that says any stands before every rule that could
-     * allow one of them. Empty, as by default, where it refuses none or cannot say.
-     */
-    default Set<String> refuses(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
-        return Set.of();
-    }
 }

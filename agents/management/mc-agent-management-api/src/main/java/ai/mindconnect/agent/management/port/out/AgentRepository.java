@@ -15,6 +15,9 @@ public interface AgentRepository {
 
     Optional<ManagedAgent> findById(AgentId id);
 
+    /** The agent of {@code name}, whoever may read it: names are unique in a namespace. */
+    Optional<ManagedAgent> findByName(String name);
+
     List<ManagedAgent> findAll();
 
     /**
