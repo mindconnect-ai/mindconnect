@@ -99,7 +99,7 @@ was closed, and answers it:
 
 ```java
 try (SessionRuntime runtime = runtimeOver(dataDirectory);
-     SessionHandle session = runtime.findSession(sessionId).orElseThrow()) {
+     SessionHandle session = runtime.openExistingSession(sessionId).orElseThrow()) {
     Turn open = session.findTurn(waitingTurn).orElseThrow();
     System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
     Turn ended = session.resume(List.of(InterruptionAnswer.approve(open.interruptions().getFirst().id())));

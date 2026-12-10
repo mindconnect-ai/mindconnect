@@ -69,7 +69,7 @@ class SessionHandleLookupTest {
             opened.ask("Hi");
         }
 
-        try (SessionHandle found = runtime.findSession(id).orElseThrow()) {
+        try (SessionHandle found = runtime.openExistingSession(id).orElseThrow()) {
             assertThat(found.getSessionId()).isEqualTo(id);
             assertThat(found.ask("Are you there?")).isEqualTo("Still here.");
             assertThat(found.getMessages()).extracting(TurnMessage::text)
@@ -79,13 +79,13 @@ class SessionHandleLookupTest {
 
     @Test
     void no_session_is_found_under_an_unknown_id() {
-        assertThat(runtime.findSession(SessionId.of("nowhere"))).isEmpty();
+        assertThat(runtime.openExistingSession(SessionId.of("nowhere"))).isEmpty();
     }
 
     @Test
     void closing_the_runtime_closes_the_handles_it_found() {
         SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
-        SessionHandle found = runtime.findSession(id).orElseThrow();
+        SessionHandle found = runtime.openExistingSession(id).orElseThrow();
         assertThat(runtime.holds(found)).isTrue();
 
         runtime.close();
@@ -115,7 +115,7 @@ class SessionHandleLookupTest {
         runtime.close();
 
         assertThatThrownBy(() -> runtime.openSession(SessionSpec.of(ASSISTANT))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> runtime.findSession(id)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> runtime.openExistingSession(id)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

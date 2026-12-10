@@ -55,5 +55,5 @@ public interface SessionRuntime extends AutoCloseable {
      *
      * @throws IllegalStateException once the runtime is closed
      */
-    Optional<SessionHandle> findSession(SessionId sessionId);
+    Optional<SessionHandle> openExistingSession(SessionId sessionId);
 }

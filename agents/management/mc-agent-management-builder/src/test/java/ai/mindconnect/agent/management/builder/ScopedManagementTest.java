@@ -98,9 +98,9 @@ class ScopedManagementTest {
             assertThat(byName.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             assertThat(acme.sessionManagement().getSessions(ANNA)).extracting(ManagedSession::id)
                     .containsExactlyInAnyOrder(byName.getSessionId(), bySpec.getSessionId());
-            assertThat(acme.findSession(byName.getSessionId())).get()
+            assertThat(acme.openExistingSession(byName.getSessionId())).get()
                     .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(runtime.in(Scope.local()).findSession(byName.getSessionId())).as("not in local").isEmpty();
+            assertThat(runtime.in(Scope.local()).openExistingSession(byName.getSessionId())).as("not in local").isEmpty();
             assertThatThrownBy(() -> acme.openSession("nobody")).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -128,11 +128,11 @@ class ScopedManagementTest {
             SessionId annasSession = annas.openSession("assistant").getSessionId();
             SessionId bensSession = bens.openSession("assistant").getSessionId();
 
-            assertThat(annas.findSession(annasSession)).as("her own").isPresent();
-            assertThat(annas.findSession(bensSession)).as("ben's, as if there were none").isEmpty();
-            assertThat(bens.findSession(annasSession)).as("anna's, as if there were none").isEmpty();
-            assertThat(namespace.findSession(annasSession)).as("without a user").isPresent();
-            assertThat(namespace.findSession(bensSession)).as("without a user").isPresent();
+            assertThat(annas.openExistingSession(annasSession)).as("her own").isPresent();
+            assertThat(annas.openExistingSession(bensSession)).as("ben's, as if there were none").isEmpty();
+            assertThat(bens.openExistingSession(annasSession)).as("anna's, as if there were none").isEmpty();
+            assertThat(namespace.openExistingSession(annasSession)).as("without a user").isPresent();
+            assertThat(namespace.openExistingSession(bensSession)).as("without a user").isPresent();
             PluginManagementRuntime held = (PluginManagementRuntime) runtime;
             assertThatThrownBy(() -> held.handOut(Scope.of(ACME, ANNA), bensSession))
                     .isInstanceOf(IllegalArgumentException.class);
@@ -166,7 +166,7 @@ class ScopedManagementTest {
         ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
         acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
         ManagedSessionHandle opened = acme.openSession("assistant");
-        ManagedSessionHandle found = acme.findSession(opened.getSessionId()).orElseThrow();
+        ManagedSessionHandle found = acme.openExistingSession(opened.getSessionId()).orElseThrow();
 
         runtime.close();
 
@@ -186,7 +186,7 @@ class ScopedManagementTest {
                 assertThat(current.agentManagement().findByName("assistant")).isPresent();
                 SessionId id = current.openSession("assistant").getSessionId();
                 assertThat(current.sessionManagement().findSession(id)).isPresent();
-                assertThat(current.findSession(id)).get()
+                assertThat(current.openExistingSession(id)).get()
                         .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
             });
             assertThat(current.getScope()).as("outside runIn again").isEqualTo(Scope.local());
@@ -207,7 +207,7 @@ class ScopedManagementTest {
             assertThat(opened.rename("Kept in acme").title()).contains("Kept in acme");
             assertThat(runtime.in(Scope.of(ACME, ANNA)).sessionManagement().findSession(opened.getSessionId())
                     .orElseThrow().title()).contains("Kept in acme");
-            assertThat(runtime.current().findSession(opened.getSessionId())).as("not in local").isEmpty();
+            assertThat(runtime.current().openExistingSession(opened.getSessionId())).as("not in local").isEmpty();
         }
     }
 

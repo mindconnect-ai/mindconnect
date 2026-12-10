@@ -62,7 +62,7 @@ installation-wide `userService()`, `userToolService()` (any user's own tools, by
 `namespaceService()`, `runIn(scope, body)` for the special cases, `get(type)` and `close()`.
 `in(scope)` hands out a `ScopedManagement` with `agentManagement()`, `sessionManagement()`,
 `ownToolService()` (the scope user's own tools), `openSession(spec)`, `openSession(agentName)`,
-`findSession(sessionId)` and `listen(sessionListener)`. A user's sessions are listed with
+`openExistingSession(sessionId)` and `listen(sessionListener)`. A user's sessions are listed with
 `sessionManagement().getSessions(user)`; `sessionManagement().listen(user, listener)` tells what
 changes about a user's sessions, in every namespace ([Listening](./streaming.md#listening)); `listen(sessionListener)`
 on the view hears every session of the scope's user in its namespace — what changes about them and
@@ -84,7 +84,7 @@ and what the management does to a session: `fork()` (a handle on the copy), `ren
 `useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Whoever holds
 it needs no `runIn`.
 `openSession(agentName)` opens the scope user's session on the stored agent of that name.
-`findSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
+`openExistingSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
 sees only that user's sessions — another user's is not found, as one that does not exist — and a
 scope without a user, as an admin or a job acts, every session of the namespace. Closing the
 runtime closes every handle it handed out.

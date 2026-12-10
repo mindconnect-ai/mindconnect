@@ -91,7 +91,7 @@ public final class SessionEditingDemo {
     /** Asks in the session and prints the answer under the name of the agent the session runs on now. */
     private static void ask(ScopedManagement management, SessionId session, String question) {
         String agent = management.sessionManagement().findAgent(session).orElseThrow().name();
-        try (ManagedSessionHandle handle = management.findSession(session).orElseThrow()) {
+        try (ManagedSessionHandle handle = management.openExistingSession(session).orElseThrow()) {
             System.out.println(agent + " answers \"" + question + "\": " + handle.ask(question));
         }
     }

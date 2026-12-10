@@ -42,7 +42,7 @@ class SessionPersistenceDemoTest {
         SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.MEMORY));
 
         try (SessionRuntime runtime = runtime(PersistenceSetting.of(Persistence.MEMORY))) {
-            assertThat(runtime.findSession(session)).isEmpty();
+            assertThat(runtime.openExistingSession(session)).isEmpty();
         }
     }
 
@@ -51,7 +51,7 @@ class SessionPersistenceDemoTest {
         SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.FILE));
 
         try (SessionRuntime runtime = runtime(PersistenceSetting.of(Persistence.FILE))) {
-            assertThat(runtime.findSession(session).orElseThrow().getMessages()).extracting(TurnMessage::text)
+            assertThat(runtime.openExistingSession(session).orElseThrow().getMessages()).extracting(TurnMessage::text)
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }
         assertThat(data.resolve("local")).isDirectory();
@@ -63,7 +63,7 @@ class SessionPersistenceDemoTest {
         SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.POSTGRES), database);
 
         try (SessionRuntime runtime = runtime(PersistenceSetting.of(Persistence.POSTGRES), database)) {
-            assertThat(runtime.findSession(session).orElseThrow().getMessages()).extracting(TurnMessage::text)
+            assertThat(runtime.openExistingSession(session).orElseThrow().getMessages()).extracting(TurnMessage::text)
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }
     }

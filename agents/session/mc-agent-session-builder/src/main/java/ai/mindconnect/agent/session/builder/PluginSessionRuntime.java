@@ -54,7 +54,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Optional<SessionHandle> findSession(SessionId sessionId) {
+    public Optional<SessionHandle> openExistingSession(SessionId sessionId) {
         requireOpen();
         return sessionService().findSession(sessionId).map(this::handOut);
     }
