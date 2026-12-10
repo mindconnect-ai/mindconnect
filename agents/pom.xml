@@ -175,6 +175,7 @@
         <module>platform/spring/mc-agent-admin-ui-app</module>
         <module>platform/spring/mc-agent-starter-scripted-model</module>
         <module>platform/spring/mc-agent-smoke-tests</module>
+        <module>platform/spring/mc-agent-browser-tests</module>
         <!-- Entry bundles: no code, one dependency per use case or add-on. -->
         <module>session/mc-agent-bundle</module>
         <module>management/mc-agent-management-bundle</module>
