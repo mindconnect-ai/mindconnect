@@ -184,26 +184,26 @@ public interface SessionManagement {
      * @throws IllegalArgumentException if there is no such session
      * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
-    default int deleteMessageFrom(SessionId sessionId, long sequence) {
+    default int deleteMessagesFrom(SessionId sessionId, long sequence) {
         return deleteMessagesInRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     /**
-     * As {@link #deleteMessageFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
+     * As {@link #deleteMessagesFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
      * a client holds the message, not where it stands.
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session, or no such message in it
      * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
-    default int deleteMessageFrom(SessionId sessionId, String messageId) {
+    default int deleteMessagesFrom(SessionId sessionId, String messageId) {
         long sequence = getMessages(sessionId).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         "There is no message " + messageId + " in session " + sessionId.value()));
-        return deleteMessageFrom(sessionId, sequence);
+        return deleteMessagesFrom(sessionId, sequence);
     }
 
     /**

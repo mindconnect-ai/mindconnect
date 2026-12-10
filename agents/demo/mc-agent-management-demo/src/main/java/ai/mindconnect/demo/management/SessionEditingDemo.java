@@ -81,7 +81,7 @@ public final class SessionEditingDemo {
                         && SECOND_QUESTION.equals(message.message().text()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst().orElseThrow();
-        sessionManagement.deleteMessageFrom(kitchen, secondQuestion);
+        sessionManagement.deleteMessagesFrom(kitchen, secondQuestion);
         System.out.println("deleted from sequence " + secondQuestion + ", asked again:");
         ask(local, kitchen, SECOND_QUESTION);
         printMessages(sessionManagement, kitchen);

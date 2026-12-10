@@ -411,7 +411,7 @@ class RepositorySessionManagementTest {
                 .containsExactly("First question", "First answer", "Second question", "Second answer");
         assertThat(said).allSatisfy(message -> assertThat(message.sentAt()).isNotNull());
 
-        management.deleteMessageFrom(id, 3);
+        management.deleteMessagesFrom(id, 3);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("First question", "First answer");
     }
@@ -433,7 +433,7 @@ class RepositorySessionManagementTest {
                 sessions, session -> unfinished.get(), session -> SessionStatus.NEEDS_APPROVAL,
                 List.of()));
 
-        assertThatThrownBy(() -> whileAsking.deleteMessageFrom(id, 3)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> whileAsking.deleteMessagesFrom(id, 3)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("t2");
         assertThatThrownBy(() -> whileAsking.deleteMessagesInRange(id, 1, 4)).isInstanceOf(IllegalStateException.class);
         assertThat(runtime.messages(id)).hasSize(4);
@@ -441,7 +441,7 @@ class RepositorySessionManagementTest {
         // What an earlier turn wrote is nobody's any more, and once the turn has ended so is what it wrote.
         assertThat(whileAsking.deleteMessagesInRange(id, 1, 2)).isEqualTo(2);
         unfinished.set(Optional.empty());
-        assertThat(whileAsking.deleteMessageFrom(id, 3)).isEqualTo(2);
+        assertThat(whileAsking.deleteMessagesFrom(id, 3)).isEqualTo(2);
     }
 
     @Test
@@ -451,12 +451,12 @@ class RepositorySessionManagementTest {
                 TurnMessage.assistant("three")));
         String second = management.getMessages(id).get(1).id();
 
-        assertThat(management.deleteMessageFrom(id, second)).isEqualTo(2);
+        assertThat(management.deleteMessagesFrom(id, second)).isEqualTo(2);
 
         assertThat(runtime.messages(id)).extracting(TurnMessage::text).containsExactly("one");
-        assertThatThrownBy(() -> management.deleteMessageFrom(id, "no-such-message"))
+        assertThatThrownBy(() -> management.deleteMessagesFrom(id, "no-such-message"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
-        assertThatThrownBy(() -> management.deleteMessageFrom(SessionId.of("gone"), second))
+        assertThatThrownBy(() -> management.deleteMessagesFrom(SessionId.of("gone"), second))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

@@ -1386,7 +1386,7 @@ public class ChatUiController {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
         try {
-            sessionManagement.deleteMessageFrom(sessionId, fromSeq);
+            sessionManagement.deleteMessagesFrom(sessionId, fromSeq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }
@@ -1483,7 +1483,7 @@ public class ChatUiController {
 
         // Inclusive: the turn below adds the user message again.
         try {
-            sessionManagement.deleteMessageFrom(sessionId, seq);
+            sessionManagement.deleteMessagesFrom(sessionId, seq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }
