@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.hamcrest.Matchers;
 
-@SpringBootTest(properties = {"mindconnect.llm.persistence=memory",
+@SpringBootTest(properties = {"mindconnect.persistence.llm-configs.kind=memory",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"})
 @AutoConfigureMockMvc
 class LlmGatewayApplicationTest {

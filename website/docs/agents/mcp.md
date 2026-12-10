@@ -104,7 +104,7 @@ return new SessionRuntimeBuilder()
         .plugin(new FileMcpStorePlugin())
         .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
         // The users' own variables and the configs' credentials are stored encrypted with it.
-        .setting(LlmGatewayPlugin.ENCRYPTION_KEY, encryptionKey)
+        .setting(LlmConfigPlugin.ENCRYPTION_KEY, encryptionKey)
         .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
         // An MCP tool asks before it runs; the order server only reads, and this program allows it.
         .permissionRule(PermissionRule.allow("orders_order_status"))

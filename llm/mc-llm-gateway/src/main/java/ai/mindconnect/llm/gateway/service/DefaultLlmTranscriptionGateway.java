@@ -33,16 +33,15 @@ public class DefaultLlmTranscriptionGateway implements LlmTranscriptionGateway {
     }
 
     @Override
-    public LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request) {
-        LlmConfig config = resolveConfig(configName);
+    public LlmTranscriptionResult transcribe(LlmTranscriptionGatewayRequest request) {
+        LlmConfig config = resolveConfig(request.configName());
         return transcriptionModel.transcribe(LlmModelRequestMapper.endpoint(config),
                 LlmModelRequestMapper.transcriptionRequest(config, request));
     }
 
     @Override
-    public LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request,
-                                          Consumer<String> onDelta) {
-        LlmConfig config = resolveConfig(configName);
+    public LlmTranscriptionResult transcribe(LlmTranscriptionGatewayRequest request, Consumer<String> onDelta) {
+        LlmConfig config = resolveConfig(request.configName());
         return transcriptionModel.transcribe(LlmModelRequestMapper.endpoint(config),
                 LlmModelRequestMapper.transcriptionRequest(config, request), onDelta);
     }

@@ -86,7 +86,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

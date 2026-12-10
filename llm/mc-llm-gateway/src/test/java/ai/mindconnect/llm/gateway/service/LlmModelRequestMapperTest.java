@@ -72,7 +72,7 @@ class LlmModelRequestMapperTest {
                 "whisper-1", null, "key", 0.0, 0,
                 Map.of("language", "en", "prompt", "Mindconnect", "temperature", "0.2"),
                 null, false, null, null, null, LlmConfigType.SPEECH_TO_TEXT, null, List.of(), null);
-        LlmTranscriptionGatewayRequest recording = LlmTranscriptionGatewayRequest.of(
+        LlmTranscriptionGatewayRequest recording = LlmTranscriptionGatewayRequest.of("whisper",
                 "audio".getBytes(StandardCharsets.UTF_8), "speech.webm", "audio/webm").withLanguage("de");
 
         LlmTranscriptionModelRequest request = LlmModelRequestMapper.transcriptionRequest(whisper, recording);
@@ -91,7 +91,7 @@ class LlmModelRequestMapperTest {
                 .withApiKey("key");
 
         LlmTranscriptionModelRequest request = LlmModelRequestMapper.transcriptionRequest(whisper,
-                LlmTranscriptionGatewayRequest.of("audio".getBytes(StandardCharsets.UTF_8), "speech.webm", null));
+                LlmTranscriptionGatewayRequest.of("whisper", "audio".getBytes(StandardCharsets.UTF_8), "speech.webm", null));
 
         assertThat(request.language()).isNull();
         assertThat(request.prompt()).isNull();

@@ -1,1 +1,1 @@
-ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin
+ai.mindconnect.llm.management.adapter.pg.plugin.PgLlmConfigPlugin

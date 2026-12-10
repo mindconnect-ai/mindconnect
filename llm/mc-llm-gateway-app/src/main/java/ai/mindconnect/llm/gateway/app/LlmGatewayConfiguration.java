@@ -1,79 +1,84 @@
 package ai.mindconnect.llm.gateway.app;
 
-import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
+import ai.mindconnect.llm.gateway.app.pg.ApplicationDataSource;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
-import ai.mindconnect.llm.gateway.service.LlmPriceService;
-import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
-import com.fasterxml.jackson.databind.Module;
+import ai.mindconnect.llm.jackson.LlmJsonPlugin;
+import ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin;
+import ai.mindconnect.llm.management.adapter.pg.plugin.PgLlmConfigPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SettingSource;
+import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import org.springframework.context.annotation.Conditional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+
+import javax.sql.DataSource;
+import java.util.List;
+import java.util.Optional;
 
 /**
- * The gateway as the harness wires it, with configs and prices per namespace
- * in Postgres ({@code PgLlmRepositoryConfiguration}), or in memory with
- * {@code mindconnect.llm.persistence=memory} ({@link LlmPersistence}). A
- * {@code ${VAR}} in a config resolves in the process environment; keys are
- * stored as given, which is why the seeded configs carry placeholders only.
+ * The gateway as every host assembles it: the {@code llm-configs} plugin with the store plugins, which
+ * pick themselves by {@code mindconnect.persistence.llm-configs.kind}, else
+ * {@code mindconnect.persistence.kind} — {@code postgres} on the application's data source, {@code file}
+ * or {@code memory} — and the {@code llm-gateway} plugin over our models. A plugin's setting is the
+ * application's property of that name under {@code mindconnect}. The stores answer per request from the
+ * namespace the {@link NamespaceFilter} binds.
  */
 @Configuration
 class LlmGatewayConfiguration {
 
     @Bean
-    ThreadBoundLlmScopeSupplier scope() {
-        return new ThreadBoundLlmScopeSupplier();
+    BoundTenantScope scope() {
+        return new BoundTenantScope();
     }
 
-    @Bean
-    Module llmJsonModule() {
-        return new LlmJsonModule();
-    }
-
-    @Bean
-    @Conditional(LlmPersistence.InMemory.class)
-    LlmConfigRepository memoryLlmConfigRepository(LlmScopeSupplier scope) {
-        return new InMemoryLlmConfigRepository(scope);
-    }
-
-    @Bean
-    @Conditional(LlmPersistence.InMemory.class)
-    LlmPriceRepository memoryLlmPriceRepository(LlmScopeSupplier scope) {
-        return new InMemoryLlmPriceRepository(scope);
-    }
-
-    @Bean
-    LlmPriceService llmPriceService(LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
-        return new LlmPriceService(llmPriceRepository, llmConfigRepository);
-    }
-
-    @Bean
-    LlmConfigService llmConfigService(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService) {
-        return new LlmConfigService(llmConfigRepository, llmPriceService);
-    }
-
-    /** Closed with the context, so okhttp's threads do not outlive it. */
     @Bean(destroyMethod = "close")
-    LlmStandardModelBundle llmModelBundle(ObjectMapper json) {
-        return LlmStandardModelBundle.create(json);
+    PluginRegistry llmRegistry(Environment environment, BoundTenantScope scope, ObjectProvider<DataSource> dataSource) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
+        registry.install(Plugin.of("application", into -> {
+            into.provide(TenantScope.class, () -> scope);
+            into.provide(LlmModelBundle.class, StandardLlmModelBundle::create);
+            ApplicationDataSource.provide(into, dataSource);
+        }));
+        List.of(new JacksonPlugin(), new LlmJsonPlugin(), new LlmConfigPlugin(), new FileLlmConfigPlugin(),
+                new PgLlmConfigPlugin(), new LlmGatewayPlugin()).forEach(registry::install);
+        registry.start();
+        return registry;
+    }
+
+    /** The registry's mapper is the application's: one mapper, which knows the LLM configs. */
+    @Bean
+    ObjectMapper objectMapper(PluginRegistry llmRegistry) {
+        return llmRegistry.get(ObjectMapper.class);
     }
 
     @Bean
-    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle) {
-        LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), SecretCipher.noEncryption());
-        return new DefaultLlmChatGateway(llmConfigRepository, llmModelBundle.chatModel(), resolver);
+    LlmChatGateway llmChat(PluginRegistry llmRegistry) {
+        return llmRegistry.get(LlmChatGateway.class);
+    }
+
+    @Bean
+    LlmConfigService llmConfigService(PluginRegistry llmRegistry) {
+        return llmRegistry.get(LlmConfigService.class);
+    }
+
+    @Bean
+    LlmPriceService llmPriceService(PluginRegistry llmRegistry) {
+        return llmRegistry.get(LlmPriceService.class);
     }
 
     @Bean

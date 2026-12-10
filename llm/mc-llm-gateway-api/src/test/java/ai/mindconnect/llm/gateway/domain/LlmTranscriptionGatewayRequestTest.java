@@ -8,7 +8,7 @@ class LlmTranscriptionGatewayRequestTest {
 
     @Test
     void anEmptyRecordingIsRejectedBeforeAnyCall() {
-        assertThatThrownBy(() -> LlmTranscriptionGatewayRequest.of(new byte[0], "speech.webm", "audio/webm"))
+        assertThatThrownBy(() -> LlmTranscriptionGatewayRequest.of("whisper", new byte[0], "speech.webm", "audio/webm"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("audio");
     }

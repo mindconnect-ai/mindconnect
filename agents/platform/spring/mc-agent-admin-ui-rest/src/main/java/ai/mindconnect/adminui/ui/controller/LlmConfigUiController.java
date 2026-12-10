@@ -11,15 +11,15 @@ import ai.mindconnect.adminui.ui.page.LlmConfigDetailPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigFormPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigListPage;
 import ai.mindconnect.chatui.ui.controller.FormBody;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.catalog.ModelListing;
 import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
@@ -48,22 +48,22 @@ import java.util.stream.Collectors;
 @RequestMapping("/admin/api/llm-configs")
 public class LlmConfigUiController {
 
-    private final LlmConfigRepository repository;
     private final LlmConfigService llmConfigService;
+    private final LlmPriceService llmPriceService;
     private final SecretCipher encryption;
     private final EnvVarResolver environment;
     private final LmStudioModelCatalog lmStudio;
     private final ProviderModelCatalog providerModelCatalog;
     private final ObjectProvider<PluginRegistry> registry;
 
-    public LlmConfigUiController(LlmConfigRepository repository,
-                                 LlmConfigService llmConfigService,
+    public LlmConfigUiController(LlmConfigService llmConfigService,
+                                 LlmPriceService llmPriceService,
                                  SecretCipher encryption,
                                  ObjectProvider<EnvVarResolver> environment,
                                  OkHttpClient httpClient,
                                  ObjectMapper objectMapper,
                                  ObjectProvider<PluginRegistry> registry) {
-        this.repository = repository;
+        this.llmPriceService = llmPriceService;
         this.registry = registry;
         this.llmConfigService = llmConfigService;
         this.encryption = encryption;
@@ -72,11 +72,11 @@ public class LlmConfigUiController {
         this.providerModelCatalog = new ProviderModelCatalog(httpClient, objectMapper);
     }
 
-    /** The Pricing section under a config, or null when this host keeps no prices. */
+    /** The Pricing section under a config. */
     private UiNode pricing(LlmConfig config) {
-        return llmConfigService.prices().map(llmPriceService -> LlmPricingComponent.render(config, llmPriceService.pricesOf(config.name()),
+        return LlmPricingComponent.render(config, llmPriceService.getPrices(config.name()),
                 java.time.LocalDate.now(java.time.ZoneOffset.UTC),
-                LlmPriceUiController.currentModel(config, environment))).orElse(null);
+                LlmPriceUiController.currentModel(config, environment));
     }
 
     /**
@@ -122,7 +122,7 @@ public class LlmConfigUiController {
         var body = new FormBody(raw);
         LlmConfigId id = idValue == null || idValue.isBlank()
                 ? null : LlmConfigId.of(idValue);
-        LlmConfig config = id == null ? null : repository.findById(id).orElse(null);
+        LlmConfig config = id == null ? null : llmConfigService.findConfig(id).orElse(null);
         boolean isAlias = body.bool("isAlias",
                 config != null && config.isAlias());
         LlmConfigType type = LlmConfigForm.typeFrom(body, config != null ? config.type() : LlmConfigType.CHAT);
@@ -176,7 +176,7 @@ public class LlmConfigUiController {
                 .patch(UiPatch.Operation.replace("llm-alias-cfg",
                         LlmConfigFormComponent.aliasGroup(isAlias,
                                 or(body.str("delegatesTo"), config == null ? null : config.delegatesTo()),
-                                config == null ? null : config.id(), repository.findAll())))
+                                config == null ? null : config.id(), llmConfigService.getConfigs())))
                 .patch(UiPatch.Operation.replace("llm-base-cfg",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
                                 LlmConfigFormComponent.baseGroup(new LlmConfigFormComponent.BaseValues(
@@ -189,7 +189,7 @@ public class LlmConfigUiController {
                 .patch(UiPatch.Operation.replace("llm-type-cfg",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
                                 LlmConfigFormComponent.typeGroup(type, config, prefill,
-                                        repository.findAll()))))
+                                        llmConfigService.getConfigs()))))
                 .patch(UiPatch.Operation.replace("llm-provider-params",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
                                 LlmConfigFormComponent.providerParamsGroup(provider, type, config))));
@@ -227,25 +227,25 @@ public class LlmConfigUiController {
 
     @GetMapping
     public UiPage list() {
-        return new LlmConfigListPage(repository.findAll(), fromConfiguration()).render();
+        return new LlmConfigListPage(llmConfigService.getConfigs(), fromConfiguration()).render();
     }
 
     @GetMapping("/new")
     public UiPage newForm() {
-        return new LlmConfigFormPage(null, repository.findAll()).render();
+        return new LlmConfigFormPage(null, llmConfigService.getConfigs()).render();
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue) {
         LlmConfigId id = LlmConfigId.of(idValue);
-        return repository.findById(id)
+        return llmConfigService.findConfig(id)
                 .map(c -> ResponseEntity.ok(detailPage(c)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/byName/{name}")
     public ResponseEntity<UiPage> detailByName(@PathVariable String name) {
-        return repository.findByName(name)
+        return llmConfigService.findConfig(name)
                 .map(c -> ResponseEntity.ok(detailPage(c)))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -260,8 +260,8 @@ public class LlmConfigUiController {
         if (fromConfiguration().contains(id)) {
             return detail(idValue);
         }
-        return repository.findById(id)
-                .map(c -> ResponseEntity.ok(new LlmConfigFormPage(c, repository.findAll(),
+        return llmConfigService.findConfig(id)
+                .map(c -> ResponseEntity.ok(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
                         modelChoicesFor(c)).pricing(pricing(c)).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -304,7 +304,7 @@ public class LlmConfigUiController {
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw) {
-        LlmConfig existing = repository.findById(LlmConfigId.of(idValue)).orElse(null);
+        LlmConfig existing = llmConfigService.findConfig(LlmConfigId.of(idValue)).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }

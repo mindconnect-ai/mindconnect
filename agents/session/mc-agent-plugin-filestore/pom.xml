@@ -16,9 +16,7 @@
     <packaging>jar</packaging>
     <description>
         The agent runtime with the files of an installation: as FilePlugin the store uploads go
-        into, the vector stores they are indexed in, and the reader that hands a model the bytes of
-        a file a message refers to. Apart from the stores themselves, which know nothing of the
-        runtime.
+        into, and the reader that hands a model the bytes of a file a message refers to.
     </description>
 
     <dependencies>
@@ -29,10 +27,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -53,10 +47,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-file-store-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

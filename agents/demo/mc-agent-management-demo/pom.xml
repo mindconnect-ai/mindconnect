@@ -26,16 +26,29 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- The installation put together: ManagementRuntimeBuilder, with the users, the namespaces and the tool registry on files, on top of mc-agent-bundle. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-bundle</artifactId>
             <type>pom</type>
         </dependency>
-        <!-- The knowledge tools (vector_search and the others) and the vector stores they search, for KnowledgeDemo. -->
+        <!-- The knowledge tools (vector_search and the others) and the vector stores they search, on files, for KnowledgeDemo. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-agent-tools-vector</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-file</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

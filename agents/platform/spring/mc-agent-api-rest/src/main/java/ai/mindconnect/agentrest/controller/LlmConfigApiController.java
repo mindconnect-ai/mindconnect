@@ -8,8 +8,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -26,9 +25,11 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * External REST API for LLM configs. Persistence goes through the host's
- * {@link LlmConfigRepository}, so an {@code apiKey} is stored the same way as a
- * UI save. A config the application's configuration states is listed and read
+ * External REST API for LLM configs. Saving goes through the same
+ * {@link LlmConfigService} as a UI save, so an {@code apiKey} is stored the same
+ * way. A key never comes back: a config is answered with
+ * {@link LlmConfig#MASKED_API_KEY} where it has one, and saved with it keeps the
+ * key it had. A config the application's configuration states is listed and read
  * like a stored one; saving or deleting it answers 409 Conflict.
  */
 @Tag(name = "LLM Configs", description = "Provider configurations (model, base URL, API "
@@ -41,13 +42,10 @@ public class LlmConfigApiController {
 
     public record TestRequest(String message) {}
 
-    private final LlmConfigRepository repository;
     private final LlmConfigTestService testService;
     private final LlmConfigService llmConfigService;
 
-    public LlmConfigApiController(LlmConfigRepository repository, LlmConfigTestService testService,
-                                  LlmConfigService llmConfigService) {
-        this.repository = repository;
+    public LlmConfigApiController(LlmConfigTestService testService, LlmConfigService llmConfigService) {
         this.testService = testService;
         this.llmConfigService = llmConfigService;
     }
@@ -71,22 +69,23 @@ public class LlmConfigApiController {
     @GetMapping
     public List<LlmConfig> findAll() {
         log.info("GET /api/llm-configs");
-        return repository.findAll();
+        return llmConfigService.getConfigs().stream().map(LlmConfig::withMaskedApiKey).toList();
     }
 
     @Operation(summary = "Get an LLM config")
     @GetMapping("/{id}")
     public ResponseEntity<LlmConfig> findById(@PathVariable String id) {
         log.info("GET /api/llm-configs/{}", id);
-        return repository.findById(LlmConfigId.of(id))
-                .map(ResponseEntity::ok)
+        return llmConfigService.findConfig(LlmConfigId.of(id))
+                .map(config -> ResponseEntity.ok(config.withMaskedApiKey()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @Operation(summary = "Create or replace an LLM config",
             description = "Saves the config under its id. A plaintext apiKey is encrypted "
                     + "(enc: prefix) by the repository before it hits disk — same as a UI "
-                    + "save; enc:/plain:-tagged and ${VAR} values are stored as-is. A renamed "
+                    + "save; enc:/plain:-tagged and ${VAR} values are stored as-is, and the masked key "
+                    + "*** keeps the stored key. A renamed "
                     + "config takes its prices along, and an LM Studio config without a key "
                     + "gets the placeholder key its local server expects.")
     @PostMapping
@@ -115,7 +114,7 @@ public class LlmConfigApiController {
         if (request.message() == null || request.message().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        return repository.findById(LlmConfigId.of(id))
+        return llmConfigService.findConfig(LlmConfigId.of(id))
                 .map(config -> ResponseEntity.ok(testService.test(config, request.message())))
                 .orElse(ResponseEntity.notFound().build());
     }

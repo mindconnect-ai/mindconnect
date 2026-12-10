@@ -254,14 +254,13 @@ public class TranscriptionJobService {
         try (InputStream content = fileStore.content(fileId)) {
             audio = content.readAllBytes();
         }
-        LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(audio,
-                string(payload, "filename"), string(payload, "contentType"),
-                string(payload, "language"), string(payload, "prompt"));
-
         String configName = payload.get("configName") == null
                 ? DEFAULT_CONFIG_NAME : string(payload, "configName");
+        LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(configName, audio,
+                string(payload, "filename"), string(payload, "contentType"),
+                string(payload, "language"), string(payload, "prompt"));
         // The transcript goes onto the channel as it forms, so a watcher reads along.
-        LlmTranscriptionResult result = speech.transcribe(configName, request,
+        LlmTranscriptionResult result = speech.transcribe(request,
                 fragment -> channels.publish(taskId, TranscriptionEvent.delta(fragment)));
 
         channels.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));

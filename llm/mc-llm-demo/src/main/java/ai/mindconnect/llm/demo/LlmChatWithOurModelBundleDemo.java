@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.demo;
 
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;

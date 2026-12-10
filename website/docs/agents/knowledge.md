@@ -7,7 +7,7 @@ description: Let an agent answer from documents — index text into a vector sto
 
 Demo: `KnowledgeDemo` in `agents/demo/mc-agent-management-demo`.
 
-Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles) and [`mc-vector-store-tools`](./dependencies.md#add-ons-without-a-bundle).
+Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles) and [`mc-agent-tools-vector` with `mc-vector-store-file` or `mc-vector-store-pgvector`](./dependencies.md#add-ons-without-a-bundle).
 
 The knowledge layer of the agents area lives in `agents/vectorstore/` — small
 modules that give agents semantic search over everything with text and an
@@ -15,14 +15,16 @@ id-addressed file storage for uploads:
 
 | Module | What it is |
 |--------|------------|
-| `mc-vector-store` | The embedding index — `EmbeddingIndex`, `EntityRef`, `EntityType`, `EmbeddingQuery`, `MetadataField` — with its heap implementation, on files or without persistence. |
-| `mc-vector-store-pgvector` | `PgEmbeddingIndex`: the index in one pgvector table, on plain JDBC. |
-| `mc-vector-store-tools` | Named stores (templates, instances, member lists) and the `knowledge` tool group (`vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`). |
+| `mc-vector-store-api` | Domain and ports: `VectorStoreService`, the `VectorStore` handle, `EmbeddingIndex`, `EntityRef`, `EntityType`, `EmbeddingQuery`, `MetadataField`, `TextChunker`. |
+| `mc-vector-store` | Named stores (templates, definitions, member lists), `DefaultChunker`, the heap index and in-memory records, and `VectorStorePlugin`, which provides the `VectorStoreService`. |
+| `mc-vector-store-file` | The stores and the index on files under the data directory. |
+| `mc-vector-store-pgvector` | All Postgres: `PgEmbeddingIndex` in one pgvector table and the stores' records in tables, on plain JDBC. |
+| `mc-agent-tools-vector` | The `knowledge` tool group (`vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`). |
 | `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — with a `filesystem` backend built in. |
 
 ## An agent that answers from a document
 
-The knowledge tools come with `mc-vector-store-tools` on the class path of an installation
+The knowledge tools come with `mc-agent-tools-vector` on the class path of an installation
 (`ManagementRuntimeBuilder`, the Spring starters, the Admin UI): the tool registry offers
 `vector_search` and the others to an agent that names them. They embed through an LLM config of
 type `EMBEDDING`, by default the one named `embeddings` ([Embeddings](#embeddings)). `KnowledgeDemo`
@@ -40,19 +42,18 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
 ```
 
 The program writes the staff handbook into the store `handbook`, in chunks of up to 60 tokens
-([Splitting text](#splitting-text)). `VectorStores.fromEnvironment(…)` opens the same stores the
-tools use; `put` embeds the chunks and lists the document in the store:
+([Splitting text](#splitting-text)). The runtime's `VectorStoreService` opens the same stores the
+tools use; `index` embeds the chunks and lists the document in the store:
 
 ```java
 static long index(ManagementRuntime runtime) {
-    VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
-    VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
+    VectorStore handbook = runtime.get(VectorStoreService.class).getOrCreate(STORE, VectorStoreSpec.of());
     // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
     TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
-    List<VectorStore.TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
-            .map(text -> VectorStore.TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
+    List<TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
+            .map(text -> TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
             .toList();
-    return handbook.put(handbook.documentRef("handbook.md"), null, "1", chunks);
+    return handbook.index(handbook.documentRef("handbook.md"), "1", chunks);
 }
 ```
 
@@ -77,7 +78,7 @@ the **[Vector Stores](./admin-ui/vector-stores.md)** section uploads files and r
 
 A document is embedded in pieces: a search finds the piece that answers, not the whole document. A
 `TextChunker` splits a text — one method, `List<String> chunk(String text)` — and a program that cuts
-its own way, by headings or pages, implements it. The one that comes with `mc-vector-store-tools` is
+its own way, by headings or pages, implements it. The one that comes with `mc-vector-store` is
 `DefaultChunker`: chunks of at most `maxTokens` tokens, each beginning with up to `overlapTokens`
 tokens of the one before — by default 800 and 400, as OpenAI's vector stores have it; an overlap not
 set is half the maximum, and the two may be set in either order: an overlap not less than the maximum
@@ -194,14 +195,15 @@ A **vector store** is a named list of entities — files, documents, mail — pl
 its settings: the embedding model, an optional ingestion workflow, a scope and
 an owner. The chunks are not the store's: they live once per entity in the
 index, and a file listed by three stores, or attached to three chats, is
-embedded once. `VectorStores.open(…)` returns a `VectorStore` handle:
+embedded once. `VectorStoreService.getOrCreate(…)` returns a `VectorStore` handle:
 
 ```java
-VectorStore store = stores.open("handbook", VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);   // name, template, scope, scope ref
-store.put(EntityRef.file(fileId), owner, "1", chunks);   // embeds unless indexed already, then lists it
-store.add(EntityRef.file(otherFileId));                  // lists an entity that is indexed
-store.search("cancellation period", 5, onlyTheseFiles, List.of(filter));
-store.remove(ref);   // a document of the store leaves the index; a stored file stays for the others
+VectorStore store = vectorStores.getOrCreate("handbook", VectorStoreSpec.of()
+        .withTemplate("default").withScope(StoreScope.GLOBAL));   // or StoreScope.agent(…), StoreScope.session(…)
+store.index(EntityRef.file(fileId), "1", chunks);   // embeds unless indexed already, then lists it
+store.addMember(EntityRef.file(otherFileId));       // lists an entity that is indexed
+store.search("cancellation period", 5, Optional.of(onlyTheseFiles), List.of(filter));
+store.removeMember(ref);   // a document of the store leaves the index; a stored file stays for the others
 ```
 
 A search only ever sees the store's members, and may narrow down further — to
@@ -311,7 +313,7 @@ The tools and the API apply one rule for all this, `ChatStorePolicy`.
 
 | Property | Default | Notes |
 |----------|---------|-------|
-| `mindconnect.vector-store.persistence` | follows the persistence | Where the embedding index lives: `postgres` (pgvector) or `file`. Unset: under Postgres persistence the index is in the application's database when it has pgvector, in the database `vector-store.url` names when that is set, in files otherwise. No vector store keeps its index in memory: `memory` is read as `file`, with a warning. Formerly `mindconnect.vector-store.backend` with `pgvector`; still read in @mc.version@, with a warning at start. |
+| `mindconnect.persistence.vector-store.kind` | `mindconnect.persistence.kind` | Where the stores' records and the embedding index live: `postgres`, `file` or `memory`, picked once at start. The index is in the database `vector-store.url` names when that is set, else in the application's database under `postgres` (pgvector), else in files, or on the heap under `memory`. Replaces `mindconnect.vector-store.backend`, which is no longer read. |
 | `mindconnect.vector-store.url` / `.user` / `.password` | — | A pgvector database of the index's own; unset under Postgres persistence: the application's database. |
 | `mindconnect.vector-store.embedding-config` | `embeddings` | Name of the `EMBEDDING` LLM config of the built-in template. |
 | `mindconnect.file-store.persistence` | follows the persistence | Where the uploads go: `file`, `postgres` or a backend registered for the SPI. |

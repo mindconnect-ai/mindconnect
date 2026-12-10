@@ -11,7 +11,7 @@ import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.vectorstore.tools.FileTextReader;
+import ai.mindconnect.agent.tools.vector.FileTextReader;
 
 /**
  * A Word file uploaded to a vector store, through the REST API or {@code vector_ingest_file}, is read

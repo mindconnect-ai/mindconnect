@@ -4,13 +4,14 @@ import ai.mindconnect.common.Page;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.IndexedEntity;
-import ai.mindconnect.vectorstore.embedding.EntityRef;
-import ai.mindconnect.vectorstore.embedding.EntityType;
-import ai.mindconnect.vectorstore.tools.EntitySelector;
-import ai.mindconnect.vectorstore.tools.VectorStore;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.ChunkPage;
+import ai.mindconnect.vectorstore.domain.EntityRef;
+import ai.mindconnect.vectorstore.domain.EntitySelector;
+import ai.mindconnect.vectorstore.domain.EntityType;
+import ai.mindconnect.vectorstore.domain.IndexedEntity;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -25,40 +27,40 @@ import java.util.function.Predicate;
 /**
  * What the vector stores hold, for someone who looks through them: how much
  * each store has, its entries by name and its chunks, searched and a page at
- * a time. Read-only; changing a store is the {@link VectorStoreService}'s.
+ * a time. Read-only; changing a store is the {@link VectorStoreRestService}'s.
  */
 @Service
 public class VectorStoreContents {
 
-    private final ObjectProvider<VectorStores> stores;
+    private final ObjectProvider<VectorStoreService> stores;
     private final ObjectProvider<FileStore> files;
 
-    public VectorStoreContents(ObjectProvider<VectorStores> stores, ObjectProvider<FileStore> files) {
+    public VectorStoreContents(ObjectProvider<VectorStoreService> stores, ObjectProvider<FileStore> files) {
         this.stores = stores;
         this.files = files;
     }
 
     /** A store as an overview shows it; a size is empty when the store cannot say. */
-    public record StoreSummary(VectorStoreInstance instance, String index, OptionalLong entries, OptionalLong chunks) {}
+    public record StoreSummary(VectorStoreDefinition definition, String index, OptionalLong entries,
+                               OptionalLong chunks) {}
 
     /** The stores {@code shown} lets through, each with its index and how much it holds. */
-    public List<StoreSummary> summaries(Predicate<VectorStoreInstance> shown) {
-        VectorStores vs = stores.getObject();
-        // Opening the index first migrates older registrations.
-        vs.index();
-        return vs.registry().instances().stream().filter(shown).map(instance -> {
+    public List<StoreSummary> summaries(Predicate<VectorStoreDefinition> shown) {
+        VectorStoreService vs = stores.getObject();
+        return vs.findDefinitions().stream().filter(shown).map(definition -> {
+            VectorStore store = vs.get(definition.name());
             try {
-                List<IndexedEntity> entities = vs.store(instance.name()).entities();
-                return new StoreSummary(instance, vs.indexOf(instance), OptionalLong.of(entities.size()),
+                List<IndexedEntity> entities = store.findIndexedMembers();
+                return new StoreSummary(definition, store.indexName(), OptionalLong.of(entities.size()),
                         OptionalLong.of(entities.stream().mapToLong(IndexedEntity::chunks).sum()));
             } catch (RuntimeException e) {
-                return new StoreSummary(instance, vs.indexOf(instance), OptionalLong.empty(), OptionalLong.empty());
+                return new StoreSummary(definition, store.indexName(), OptionalLong.empty(), OptionalLong.empty());
             }
         }).toList();
     }
 
     /** An entry under the name a person knows it by: a stored file's name, anything else its id. */
-    public record NamedEntry(VectorStoreService.Entry entry, String name) {}
+    public record NamedEntry(VectorStoreRestService.Entry entry, String name) {}
 
     /**
      * One page of what the store lists, counted from 0: the entries whose name, id or type
@@ -66,8 +68,8 @@ public class VectorStoreContents {
      */
     public Page<NamedEntry> entries(String storeName, String query, int page, int size) {
         String needle = query == null || query.isBlank() ? null : query.toLowerCase(Locale.ROOT);
-        List<NamedEntry> matching = stores.getObject().store(storeName).entities().stream()
-                .map(entity -> new NamedEntry(VectorStoreService.entry(entity), nameOf(entity.ref())))
+        List<NamedEntry> matching = stores.getObject().get(storeName).findIndexedMembers().stream()
+                .map(entity -> new NamedEntry(VectorStoreRestService.entry(entity), nameOf(entity.ref())))
                 .filter(named -> needle == null
                         || (named.name() + " " + named.entry().entityId() + " " + named.entry().entityType())
                                 .toLowerCase(Locale.ROOT).contains(needle))
@@ -79,7 +81,7 @@ public class VectorStoreContents {
     /** The names of the entries a store lists, by id, in the order it lists them. */
     public Map<String, String> entryNames(String storeName) {
         Map<String, String> names = new LinkedHashMap<>();
-        stores.getObject().store(storeName).members().forEach(ref -> names.put(ref.id(), nameOf(ref)));
+        stores.getObject().get(storeName).members().forEach(ref -> names.put(ref.id(), nameOf(ref)));
         return names;
     }
 
@@ -93,19 +95,20 @@ public class VectorStoreContents {
      * past the last is the last.
      */
     public Page<Chunk> chunks(String storeName, String entityId, String query, int page, int size) {
-        VectorStore store = stores.getObject().store(storeName);
+        VectorStore store = stores.getObject().get(storeName);
         Map<String, String> names = entryNames(storeName);
-        Set<EntityRef> within = entityId == null || entityId.isBlank() ? null
-                : store.select(List.of(EntitySelector.id(entityId)));
+        Optional<Set<EntityRef>> within = entityId == null || entityId.isBlank() ? Optional.empty()
+                : Optional.of(store.select(List.of(EntitySelector.of(entityId))));
+        Optional<String> text = Optional.ofNullable(query).filter(q -> !q.isBlank());
         int current = page;
-        var found = store.chunks(within, query, current * size, size);
+        ChunkPage found = store.findChunks(within, text, current * size, size);
         int last = (int) Math.max(0, (found.total() - 1) / size);
         if (current > last) {
             current = last;
-            found = store.chunks(within, query, current * size, size);
+            found = store.findChunks(within, text, current * size, size);
         }
         return new Page<>(found.chunks().stream()
-                .map(chunk -> new Chunk(chunk.ref().type().value(), chunk.ref().id(),
+                .map(chunk -> new Chunk(chunk.ref().type().wireName(), chunk.ref().id(),
                         names.getOrDefault(chunk.ref().id(), chunk.ref().id()), chunk.chunk().id(),
                         chunk.chunk().ordinal(), chunk.chunk().text(), chunk.chunk().metadata()))
                 .toList(), current, size, found.total());

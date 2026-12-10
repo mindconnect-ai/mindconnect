@@ -6,32 +6,56 @@
 
     <parent>
         <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-java-parent</artifactId>
+        <artifactId>mc-agents-parent</artifactId>
         <version>${revision}${sha1}${changelist}</version>
-        <relativePath>../../../mc-java-parent/pom.xml</relativePath>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
     </parent>
 
     <artifactId>mc-vector-store</artifactId>
     <name>mc-vector-store</name>
     <packaging>jar</packaging>
-    <description>The embedding index (chunks, metadata filters, similarity search) and its
-        in-memory backend, with its entries kept on files. Heavier backends (pgvector, ...) live in
-        sibling modules.</description>
+    <description>
+        The VectorStoreService of mc-vector-store-api: stores, templates and indexes per namespace, the
+        direct ingestion and its chunker, the embedding index on the heap, the chat-store rule, the
+        import of pre-0.9 stores, the repositories in memory as the default, and the vector stores'
+        plugin of the runtime (VectorStorePlugin). No storage library and no Jackson: files are
+        mc-vector-store-file, Postgres is mc-vector-store-pgvector.
+    </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-vector-store-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-common</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-agent-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-scope</artifactId>
+        </dependency>
+        <!-- TokenCounter: the chunker counts with the runtime's tokenizer, or the estimate. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-api</artifactId>
+        </dependency>
+        <!-- Versions, StaleVersionException, SecretCipher, EnvVarResolver. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -47,6 +71,10 @@
             <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
-
 </project>

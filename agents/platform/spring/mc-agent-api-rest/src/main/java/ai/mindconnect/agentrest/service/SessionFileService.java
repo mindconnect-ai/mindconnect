@@ -2,25 +2,20 @@ package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.common.file.FileTrees;
-import ai.mindconnect.vectorstore.tools.VectorTools;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.vectorstore.embedding.EntityRef;
-import ai.mindconnect.vectorstore.embedding.EntityType;
-import ai.mindconnect.vectorstore.tools.DirectIngestion;
-import ai.mindconnect.vectorstore.tools.VectorStore;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.EntityRef;
+import ai.mindconnect.vectorstore.domain.EntityType;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -56,12 +51,10 @@ public class SessionFileService {
 
     private static final Logger log = LoggerFactory.getLogger(SessionFileService.class);
 
-    public static final String CHAT_UPLOADS_TEMPLATE = "chat-uploads";
-
     public record AttachResult(StoredFile file, String store, boolean success, String message) {}
 
     private final FileStore fileStore;
-    private final ObjectProvider<VectorStores> storesProvider;
+    private final ObjectProvider<VectorStoreService> storesProvider;
     private final ObjectProvider<ToolActivation> activationsProvider;
     private final PluginRegistry pluginRegistry;
     private final ObjectProvider<WorkflowDataRepository> workflowsProvider;
@@ -72,7 +65,7 @@ public class SessionFileService {
     private final ai.mindconnect.agent.management.directory.UserHome userHome;
 
     public SessionFileService(FileStore fileStore,
-                              ObjectProvider<VectorStores> storesProvider,
+                              ObjectProvider<VectorStoreService> storesProvider,
                               ObjectProvider<ToolActivation> activationsProvider,
                               PluginRegistry pluginRegistry,
                               ObjectProvider<WorkflowDataRepository> workflowsProvider,
@@ -163,14 +156,14 @@ public class SessionFileService {
      * API may refer to them.
      */
     public void deleted(SessionId sessionId, ai.mindconnect.agent.UserId userId) {
-        String storeName = VectorTools.sessionStoreName(sessionId);
-        VectorStores stores = storesProvider.getIfAvailable();
-        if (stores != null && stores.registry().instance(storeName).isPresent()) {
-            VectorStore store = stores.store(storeName);
-            store.members().forEach(store::remove);
-            stores.registry().deleteInstance(storeName);
+        VectorStoreService vectorStoreService = storesProvider.getIfAvailable();
+        if (vectorStoreService != null) {
+            String storeName = vectorStoreService.chatStoreName(sessionId);
+            if (vectorStoreService.findDefinition(storeName).isPresent()) {
+                vectorStoreService.deleteDefinition(storeName);
+            }
+            deleteTree(spoolBase.resolve("vector-store-uploads").resolve(storeName));
         }
-        deleteTree(spoolBase.resolve("vector-store-uploads").resolve(storeName));
         userHome.existingSessionDirOf(userId == null ? null : userId.value(), sessionId.value()).ifPresent(dir -> {
             deleteTree(dir.resolve("uploads"));
             try {
@@ -204,16 +197,16 @@ public class SessionFileService {
      * nothing is indexed.
      */
     public Map<String, Long> listAttachments(SessionId sessionId) {
-        VectorStores stores = storesProvider.getIfAvailable();
-        if (stores == null) return Map.of();
-        String storeName = VectorTools.sessionStoreName(sessionId);
+        VectorStoreService vectorStoreService = storesProvider.getIfAvailable();
+        if (vectorStoreService == null) return Map.of();
+        String storeName = vectorStoreService.chatStoreName(sessionId);
         try {
-            if (stores.registry().instance(storeName).isEmpty()) {
+            if (vectorStoreService.findDefinition(storeName).isEmpty()) {
                 return Map.of();
             }
             List<SessionAttachment> attached = attachments(sessionId);
             Map<String, Long> chunks = new java.util.LinkedHashMap<>();
-            for (var entity : stores.store(storeName).entities()) {
+            for (var entity : vectorStoreService.get(storeName).findIndexedMembers()) {
                 String fileId = attachedFileOf(entity.ref(), attached).flatMap(SessionAttachment::id).orElse(entity.ref().id());
                 chunks.merge(fileId, entity.chunks(), Long::sum);
             }
@@ -243,15 +236,14 @@ public class SessionFileService {
         List<SessionAttachment> attached = attachments(sessionId);
         String fileName = attached.stream().filter(f -> f.id().filter(fileIdOrName::equals).isPresent()).map(SessionAttachment::name)
                 .findFirst().orElse(Path.of(fileIdOrName).getFileName().toString());
-        VectorStores stores = storesProvider.getIfAvailable();
-        String storeName = VectorTools.sessionStoreName(sessionId);
-        if (stores != null && stores.registry().instance(storeName).isPresent()) {
-            VectorStore store = stores.store(storeName);
+        VectorStoreService vectorStoreService = storesProvider.getIfAvailable();
+        if (vectorStoreService != null && vectorStoreService.findDefinition(vectorStoreService.chatStoreName(sessionId)).isPresent()) {
+            VectorStore store = vectorStoreService.get(vectorStoreService.chatStoreName(sessionId));
             for (EntityRef ref : store.members()) {
                 boolean match = ref.id().equals(fileIdOrName)
                         || attachedFileOf(ref, attached).map(f -> f.name().equals(fileName)).orElse(false);
                 if (!match) continue;
-                store.remove(ref);
+                store.removeMember(ref);
                 // An older copy spooled under the tools base dir carries its
                 // directory in the id; a bare name is a copy in the session's
                 // directory, removed below, never a file of that name in the base dir.
@@ -342,22 +334,15 @@ public class SessionFileService {
             return new AttachResult(stored, null, true,
                     stored.name() + " attached — it goes to the model with your next message.");
         }
-        VectorStores stores = storesProvider.getIfAvailable();
-        if (stores == null) {
+        VectorStoreService vectorStoreService = storesProvider.getIfAvailable();
+        if (vectorStoreService == null) {
             return new AttachResult(stored, null, false,
                     stored.name() + ": vector stores are not configured in this application.");
         }
-        String storeName = VectorTools.sessionStoreName(sessionId);
-        VectorStoreTemplate template = stores.template(CHAT_UPLOADS_TEMPLATE).orElseGet(() -> {
-            VectorStoreTemplate created = new VectorStoreTemplate(CHAT_UPLOADS_TEMPLATE, "embeddings", "file-ingestion",
-                    Map.of("description", "Per-chat-session upload stores (auto-created)"));
-            stores.registry().saveTemplate(created);
-            return created;
-        });
         // The store is the chat's user's: the vector tools reach it only on that user's behalf.
-        VectorStore store = stores.open(storeName, template.name(), VectorStoreInstance.Scope.SESSION,
-                sessionId.value(), session.userId() == null ? null : session.userId().value());
-        VectorStoreInstance instance = store.settings();
+        VectorStore store = vectorStoreService.getOrCreateChatStore(sessionId, Optional.ofNullable(session.userId()));
+        String storeName = store.name();
+        Optional<String> ingestionWorkflow = store.definition().ingestionWorkflow();
         // The stored file is one entity, whichever chats it is attached to: indexed
         // once, then only listed in the next chat's store.
         EntityRef ref = EntityRef.file(stored.id().value());
@@ -371,18 +356,17 @@ public class SessionFileService {
             if (copy.isPresent()) {
                 attached = attached.withPath(copy.get().toString());
             }
-            // Chunks counted by the runtime's tokenizer, as vector_ingest_file counts them; a stored file
-            // never changes, so it is cut and embedded again only when the chunker does.
-            boolean direct = instance.ingestionWorkflow() == null || instance.ingestionWorkflow().isBlank();
-            DirectIngestion ingestion = DirectIngestion.countingWith(pluginRegistry.find(TokenCounter.class));
-            if (direct ? store.indexed(ref, ingestion.version()) : store.indexed(ref)) {
-                store.add(ref);
+            // Chunked as vector_ingest_file chunks; a stored file never changes, so it is cut and
+            // embedded again only when the chunker does.
+            boolean direct = ingestionWorkflow.isEmpty();
+            if (direct ? store.isIngested(ref) : store.isIndexed(ref)) {
+                store.addMember(ref);
             } else if (direct) {
                 String text;
                 try (InputStream content = fileStore.content(stored.id())) {
                     text = new String(content.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 }
-                ingestion.ingest(store, ref, session.userId(), ingestion.version(), stored.name(), text);
+                store.ingest(ref, stored.name(), text);
             } else {
                 WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
                 if (workflowDataRepository == null) {
@@ -390,9 +374,8 @@ public class SessionFileService {
                     return new AttachResult(stored, storeName, false,
                             stored.name() + ": the workflow engine is not configured in this application.");
                 }
-                var workflow = workflowDataRepository.findById(instance.ingestionWorkflow()).orElseThrow(() ->
-                        new IllegalStateException("Ingestion workflow '" + instance.ingestionWorkflow()
-                                + "' not found"));
+                var workflow = workflowDataRepository.findById(ingestionWorkflow.get()).orElseThrow(() ->
+                        new IllegalStateException("Ingestion workflow '" + ingestionWorkflow.get() + "' not found"));
                 var executor = new WorkflowExecutorService(SpiWorkflowContextFactory.create(
                         pluginRegistry.get(JsonMapperFactory.class)))
                         .withEnvironment(environment.shared()::asMap);

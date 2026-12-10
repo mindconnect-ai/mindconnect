@@ -19,9 +19,10 @@ It is a **library** (a plain `jar`), not a server. The main ports:
   completion: they send an `LlmChatGatewayRequest` with a config's name, the
   messages, the tools and what this call wants differently (temperature,
   output limit, provider parameters).
-- **`LlmEmbeddingGateway`** (in-port) — embeddings, used by the vector store.
-- **`LlmTranscriptionGateway`** (in-port) — speech to text, since 0.5.3: name a
-  config, hand over one recording (`LlmTranscriptionGatewayRequest`), get one
+- **`LlmEmbeddingGateway`** (in-port) — embeddings, used by the vector store:
+  an `LlmEmbeddingGatewayRequest` with a config's name and the texts.
+- **`LlmTranscriptionGateway`** (in-port) — speech to text, since 0.5.3: hand
+  over one recording with a config's name (`LlmTranscriptionGatewayRequest`), get one
   transcript (`LlmTranscriptionResult`). Routing works as it does for chat, so
   an alias is followed.
 - **`LlmChatModel`** (out-port) — the connection to one provider; an

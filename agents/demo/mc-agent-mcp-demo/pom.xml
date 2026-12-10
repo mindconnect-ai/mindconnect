@@ -25,6 +25,10 @@
 
     <!-- Only what this user really needs. Every dependency added here is part of the design. -->
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+        </dependency>
         <!-- An agent embedded in a program: AgentLoopBuilder and SessionRuntimeBuilder with the model, the built-in tools, annotated tools and the stores on files. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

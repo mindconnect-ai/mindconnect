@@ -52,14 +52,14 @@ The caller knows the name of a config, nothing else: no provider, no model, no k
 The builder keeps the configs in memory for the `local` namespace and resolves `${VAR}`
 from the process environment; `.configRepository(...)`, `.priceRepository(...)` and
 `.secretResolver(...)` replace
-those defaults, with a store whose `LlmScopeSupplier` answers per call for a host that
+those defaults, with a store whose `TenantScope` answers per call for a host that
 serves several namespaces. Only the providers whose chat models you hand in are reachable; a config
 naming another provider fails at the call.
 [`LlmGatewayConfiguration`](../mc-llm-gateway-app/src/main/java/ai/mindconnect/llm/gateway/app/LlmGatewayConfiguration.java)
 wires the same for the REST server.
 
 `LlmChatWithOurModelBundleDemo` is this code as a program; `OurLlmChatModelDemo`
-calls OpenAI's chat model from `LlmStandardModelBundle` alone, without the gateway.
+calls OpenAI's chat model from `StandardLlmModelBundle` alone, without the gateway.
 
 ## 2. Through LlmChatModel, with a chat model of your own
 
@@ -88,14 +88,14 @@ LlmChatModel chatModel = new OpenAiSdkChatModel();
 chatModel.chatStreaming(LlmModelRequestMapper.endpoint(config),
         LlmModelRequestMapper.chatRequest(config, LlmChatGatewayRequest.of(config.name(), messages)),
         chunk -> { if (chunk instanceof LlmChatStreamChunk.TextDelta d) System.out.print(d.text()); },
-        Cancellation.none(), LlmCallListener.NOOP);
+        Cancellation.none(), LlmCallListener.NONE);
 ```
 
 The same chat model plugs into the gateway, and callers again only name the
 config. `LlmChatWithOwnChatModelDemo` wires it with the configs in memory:
 
 ```java
-LlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
+LlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.fixed("demo"));
 configs.save(config);                                   // model, endpoint, key: ${VAR} placeholders allowed
 
 LlmChatGateway chat = new DefaultLlmChatGateway(configs,
@@ -115,6 +115,6 @@ does the same through `LlmChatGateway`.
 - A chat model of one's own needs `mc-llm-model-api` only; the SDK brings okhttp, Jackson and
   Kotlin, and only to whoever picks it. (This module carries both ways, so it has both
   sets of dependencies; `OpenAiSdkChatModel` itself imports nothing beyond the model API and the SDK.)
-- Our models bring their HTTP client and mapper: `LlmStandardModelBundle.create()` needs nothing
+- Our models bring their HTTP client and mapper: `StandardLlmModelBundle.create()` needs nothing
   from the caller, and the `LlmGatewayBundle` it is given to through `modelBundle(...)` closes the
   client, so a program ends without stopping okhttp by hand.

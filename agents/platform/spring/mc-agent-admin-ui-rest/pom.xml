@@ -24,6 +24,10 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
         </dependency>
         <!-- The config form asks a provider which models it serves. -->
@@ -69,7 +73,7 @@
         <!-- Tool providers (discovered via ServiceLoader SPI) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

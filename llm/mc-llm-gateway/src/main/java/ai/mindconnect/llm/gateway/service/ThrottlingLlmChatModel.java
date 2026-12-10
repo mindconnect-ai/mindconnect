@@ -5,7 +5,7 @@ import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
 import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +64,7 @@ final class ThrottlingLlmChatModel implements LlmChatModelCall {
      * seen on first use.
      */
     private Semaphore semaphoreFor(LlmConfig config) {
-        RateLimitConfig rl = config.rateLimit();
+        RateLimit rl = config.rateLimit();
         if (rl == null || rl.maxConcurrentRequests() < 1) return null;
         return semaphores.computeIfAbsent(config.name(), n -> {
             log.info("Throttling LLM config '{}' to {} concurrent request(s)",

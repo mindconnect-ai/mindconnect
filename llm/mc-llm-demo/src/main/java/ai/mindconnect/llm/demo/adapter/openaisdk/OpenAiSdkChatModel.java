@@ -94,7 +94,7 @@ public final class OpenAiSdkChatModel implements LlmChatModel {
         String baseUrl = endpoint.baseUrl() + "/v1";
         return clients.computeIfAbsent(baseUrl + " " + endpoint.apiKey(), key ->
                 OpenAIOkHttpClient.builder().baseUrl(baseUrl).apiKey(endpoint.apiKey())
-                        // Retrying is the gateway's business, by the config's RetryConfig; the SDK must not do it twice.
+                        // Retrying is the gateway's business, by the config's RetryPolicy; the SDK must not do it twice.
                         .maxRetries(0)
                         .build());
     }

@@ -5,6 +5,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -55,6 +57,8 @@ public class NamespaceWriteGuardConfig {
                 if (bean instanceof GuardedRepositories.ManagedAgents
                         || bean instanceof GuardedRepositories.LlmConfigs
                         || bean instanceof GuardedRepositories.LlmPrices
+                        || bean instanceof GuardedRepositories.ConfigService
+                        || bean instanceof GuardedRepositories.PriceService
                         || bean instanceof GuardedRepositories.Skills
                         || bean instanceof GuardedRepositories.Workflows
                         || bean instanceof GuardedRepositories.McpServers) {
@@ -68,6 +72,12 @@ public class NamespaceWriteGuardConfig {
                 }
                 if (bean instanceof LlmPriceRepository llmPriceRepository) {
                     return new GuardedRepositories.LlmPrices(llmPriceRepository, guard());
+                }
+                if (bean instanceof LlmConfigService llmConfigService) {
+                    return new GuardedRepositories.ConfigService(llmConfigService, guard());
+                }
+                if (bean instanceof LlmPriceService llmPriceService) {
+                    return new GuardedRepositories.PriceService(llmPriceService, guard());
                 }
                 if (bean instanceof SkillRepository skillRepository) {
                     return new GuardedRepositories.Skills(skillRepository, guard());

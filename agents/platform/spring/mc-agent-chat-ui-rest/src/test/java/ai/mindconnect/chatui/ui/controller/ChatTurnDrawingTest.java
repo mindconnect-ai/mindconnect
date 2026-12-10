@@ -180,7 +180,7 @@ class ChatTurnDrawingTest {
                 new ActiveStreams(), sessionStreams,
                 mock(ai.mindconnect.agentrest.service.SessionFileService.class),
                 beans.getBeanProvider(ai.mindconnect.chatui.ui.ChatHostLinks.class),
-                mock(ai.mindconnect.llm.management.port.out.LlmConfigRepository.class),
+                mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class),
                 mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
                 beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
         controller.watchSessions();

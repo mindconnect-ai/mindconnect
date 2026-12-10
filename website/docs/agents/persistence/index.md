@@ -154,7 +154,6 @@ datasource.traces.url=jdbc:postgresql://db/traces
 | `datasource.<name>.url`, … | | a named data source; what it leaves out comes from the default |
 | `task-queue.persistence` (Spring only; formerly `task-queue.store`) | `memory` (default), `file`, `postgres` | the turns' task queue, see [below](#areas-with-a-switch-of-their-own) |
 | `file-store.persistence` (formerly `file-store.backend`) | `file`, `postgres`, or a backend of the SPI | the uploads; unset, `postgres` under Postgres persistence and `file` otherwise |
-| `vector-store.persistence` (formerly `vector-store.backend`) | `file`, `postgres` | the vector indexes; unset, as the persistence says |
 
 ### In Spring
 
@@ -204,7 +203,7 @@ Three areas have a key of their own and do not follow `persistence.kind` alone:
 | The turns' task queue, `ManagementRuntimeBuilder` | — | — | on files where `persistence.kind` is `file`, in memory otherwise | |
 | The turns' task queue, `SessionRuntimeBuilder` | — | — | in memory | a plugin such as `FileTaskQueuePlugin` brings another ([Turns on files](./files.md#turns-on-files)) |
 | Uploaded files | `file-store.persistence` | `file` (under the data directory), `postgres` (table `mc_file`), or a backend registered for the file store SPI | `postgres` under Postgres persistence, `file` otherwise | records in Postgres and files on a volume is a valid pairing |
-| The vector indexes | `vector-store.persistence` | `postgres` (pgvector), `file` | the database `vector-store.url` names when one is set, else the application's database under Postgres persistence, files otherwise | see [Knowledge](../knowledge.md#the-embedding-index) |
+| The vector indexes | `vector-store.url` | a pgvector database | the application's database where `persistence.vector-store.kind` (else `persistence.kind`) is `postgres`, files otherwise | the stores themselves follow `persistence.vector-store.kind`; see [Knowledge](../knowledge.md#the-embedding-index) |
 
 The queue alone, without agents: [JDBC persistence & clustering](../../taskqueue/persistence-and-clustering.md).
 

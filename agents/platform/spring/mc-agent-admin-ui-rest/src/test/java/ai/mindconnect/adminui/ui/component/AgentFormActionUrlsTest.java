@@ -47,7 +47,7 @@ class AgentFormActionUrlsTest {
     private static String render(ManagedAgent agent) throws Exception {
         var mapper = new ObjectMapper();
         return mapper.writeValueAsString(
-                new AgentFormComponent(agent, NO_CONFIGS, null, List.of(), mapper, null).render());
+                new AgentFormComponent(agent, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(NO_CONFIGS, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(ai.mindconnect.scope.TenantScope.local())), null, List.of(), mapper, null).render());
     }
 
     @Test

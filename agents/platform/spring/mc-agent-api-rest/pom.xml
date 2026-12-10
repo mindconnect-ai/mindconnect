@@ -19,6 +19,11 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
         </dependency>
         <dependency>
@@ -51,7 +56,12 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-vector-store-tools</artifactId>
+            <artifactId>mc-vector-store-api</artifactId>
+        </dependency>
+        <!-- FileTextReader: an upload is read as vector_ingest_file reads a file. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <!-- Ingestion runs the store template's workflow: the engine with every
              step type on the classpath, and the store it is read from. -->
@@ -86,6 +96,11 @@
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

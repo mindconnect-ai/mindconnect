@@ -11,13 +11,13 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiSection;
@@ -51,8 +51,8 @@ class SessionUsageComponentTest {
             new Usage(1_000_000, 100_000, 200_000, 20_000));
     private static final ModelUsage GPT = new ModelUsage("openai", "gpt-5", DAY, Usage.of(1000, 10));
 
-    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
+    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
     private SessionCostService service;
 
     @BeforeEach
@@ -63,7 +63,7 @@ class SessionUsageComponentTest {
         var sessionService = new SessionServiceStub()
                 .session(PARENT, usage(CLAUDE).plus(usage(GPT)))
                 .session(IDLE, SessionUsage.NONE);
-        service = new SessionCostService(sessionService, prices, configs);
+        service = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
     }
 
     @Test

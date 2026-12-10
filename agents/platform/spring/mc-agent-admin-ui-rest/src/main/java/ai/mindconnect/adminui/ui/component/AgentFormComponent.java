@@ -12,7 +12,7 @@ import ai.mindconnect.adminui.ui.controller.AgentUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.ui.model.UiAction;
@@ -36,7 +36,7 @@ public final class AgentFormComponent implements UiComponent {
     private final ManagedAgent agent;
     /** Null with {@link #agent}. */
     private final AgentDefinition definition;
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     /** The config a new agent starts on; null where the installation has none. */
     private final String defaultModel;
     private final List<ManagedAgent> all;
@@ -45,14 +45,14 @@ public final class AgentFormComponent implements UiComponent {
     private final SkillRepository skillRepository;
 
     public AgentFormComponent(ManagedAgent agent,
-                              LlmConfigRepository llmConfigRepository,
+                              LlmConfigService llmConfigService,
                               String defaultModel,
                               List<ManagedAgent> all,
                               com.fasterxml.jackson.databind.ObjectMapper objectMapper,
                               SkillRepository skillRepository) {
         this.agent = agent;
         this.definition = agent == null ? null : agent.definition();
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.defaultModel = defaultModel;
         this.all = all;
         this.objectMapper = objectMapper;
@@ -74,7 +74,7 @@ public final class AgentFormComponent implements UiComponent {
         List<UiField.Option> llmOptions = new java.util.ArrayList<>();
         String model = isNew ? defaultModel : definition.modelSettings().model();
         if (model == null) llmOptions.add(UiField.Option.of("", "Choose a config"));
-        llmConfigRepository.findAll().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
+        llmConfigService.getConfigs().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
         if (model != null && llmOptions.stream().noneMatch(option -> option.getValue().equals(model))) {
             llmOptions.add(UiField.Option.of(model, model + " (missing)"));
         }

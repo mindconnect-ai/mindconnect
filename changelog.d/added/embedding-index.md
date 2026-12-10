@@ -1,5 +1,5 @@
 - **agents:** **one embedding index for everything with text — files, mail, calendar events, todos.**
-  `EmbeddingIndex` (in `mc-vector-store`) keeps embedded chunks by entity
+  `EmbeddingIndex` (in `mc-vector-store-api`) keeps embedded chunks by entity
   (`type`, `source`, `container`, `id`) and embedding model, with the owner and
   a version beside them, so an entity is embedded once and only again when its
   version changes. A search either names the entities — a data pool's or a chat

@@ -7,13 +7,13 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
 import ai.mindconnect.agent.trace.domain.TraceId;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.ui.model.UiRow;
 import ai.mindconnect.ui.model.UiTable;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class TraceTableCostColumnTest {
 
     private static final SessionId SESSION = SessionId.of("11111111-1111-1111-1111-111111111111");
 
-    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
+    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
 
     @Test
     void each_call_is_priced_by_its_config_model_and_day() {
@@ -45,7 +45,7 @@ class TraceTableCostColumnTest {
         // From 2026-11-30 (UTC) on, so a call late on the 29th in UTC is not covered.
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-11-30"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
-        var costs = new SessionCostService(new SessionServiceStub(), prices, configs);
+        var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
         List<LlmCallTrace> calls = List.of(
                 // 800k at 3 + 200k cached at 0.30 + 100k out at 15 = 3.96 USD
                 call("priced", Instant.parse("2026-11-30T00:30:00Z"), "claude", "claude-sonnet-5",

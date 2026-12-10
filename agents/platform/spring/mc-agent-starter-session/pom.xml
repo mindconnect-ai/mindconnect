@@ -24,6 +24,10 @@
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+        </dependency>
         <!-- The stores on files and in memory; the Postgres ones come with mc-agent-starter-postgres. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -95,6 +99,23 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-filestore</artifactId>
+        </dependency>
+        <!-- The vector stores, on files or in Postgres (pgvector), and the knowledge tools over them. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-pgvector</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-vector</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

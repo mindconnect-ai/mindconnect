@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent.Draft;
@@ -10,9 +10,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.gateway.service.LlmPriceService;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
@@ -46,21 +45,21 @@ import java.util.Optional;
 @RequestMapping("/admin/api/llm-configs")
 public class LlmPriceUiController {
 
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     private final LlmPriceService llmPriceService;
     private final Clock clock;
     private final EnvVarResolver environment;
 
     @Autowired
-    public LlmPriceUiController(LlmConfigRepository llmConfigRepository, LlmPriceRepository llmPriceRepository,
+    public LlmPriceUiController(LlmConfigService llmConfigService, LlmPriceService llmPriceService,
                                 ObjectProvider<EnvVarResolver> environment) {
-        this(llmConfigRepository, new LlmPriceService(llmPriceRepository, llmConfigRepository), Clock.systemUTC(),
+        this(llmConfigService, llmPriceService, Clock.systemUTC(),
                 environment.getIfAvailable(EnvVarResolver::system));
     }
 
-    LlmPriceUiController(LlmConfigRepository llmConfigRepository, LlmPriceService llmPriceService, Clock clock,
+    LlmPriceUiController(LlmConfigService llmConfigService, LlmPriceService llmPriceService, Clock clock,
                          EnvVarResolver environment) {
-        this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
+        this.llmConfigService = Objects.requireNonNull(llmConfigService, "llmConfigService");
         this.llmPriceService = Objects.requireNonNull(llmPriceService, "llmPriceService");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.environment = Objects.requireNonNull(environment, "environment");
@@ -87,7 +86,7 @@ public class LlmPriceUiController {
     @GetMapping("/{id}/prices")
     public ResponseEntity<UiNode> section(@PathVariable("id") String configId) {
         return config(configId)
-                .map(c -> ResponseEntity.ok(LlmPricingComponent.render(c, llmPriceService.pricesOf(c.name()), today(),
+                .map(c -> ResponseEntity.ok(LlmPricingComponent.render(c, llmPriceService.getPrices(c.name()), today(),
                         currentModel(c))))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -173,19 +172,19 @@ public class LlmPriceUiController {
     }
 
     private Optional<LlmConfig> config(String configId) {
-        return llmConfigRepository.findById(LlmConfigId.of(configId));
+        return llmConfigService.findConfig(LlmConfigId.of(configId));
     }
 
     /** A period of this config — an id of another config's period is treated as unknown. */
     private Optional<LlmPrice> ownPrice(LlmConfig config, String priceId) {
-        return llmPriceService.find(LlmPriceId.of(priceId)).filter(p -> p.configName().equals(config.name()));
+        return llmPriceService.findPrice(LlmPriceId.of(priceId)).filter(p -> p.configName().equals(config.name()));
     }
 
     private UiPatch refreshed(LlmConfig config) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(LlmPricingComponent.DIALOG_ID))
                 .patch(UiPatch.Operation.replace(LlmPricingComponent.TABLE_ID,
-                        LlmPricingComponent.table(config, llmPriceService.pricesOf(config.name()), today())));
+                        LlmPricingComponent.table(config, llmPriceService.getPrices(config.name()), today())));
     }
 
     private static UiPatch dialog(String title, UiNode body) {

@@ -2,7 +2,7 @@ package ai.mindconnect.llm.gateway.service;
 
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ class StandardProviderModelTest {
 
     @Test
     void every_provider_an_admin_can_pick_has_one_of_our_chat_models() {
-        try (LlmStandardModelBundle bundle = new LlmStandardModelBundle(new OkHttpClient(),
+        try (StandardLlmModelBundle bundle = new StandardLlmModelBundle(new OkHttpClient(),
                 new ObjectMapper())) {
             assertThat(bundle.chatModel().keySet()).extracting(Object::toString)
                     .containsExactlyInAnyOrder(Arrays.stream(StandardLlmModelProvider.values())

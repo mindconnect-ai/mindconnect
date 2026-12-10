@@ -4,16 +4,17 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.NotConfiguredException;
-import ai.mindconnect.agentrest.service.VectorStoreService;
-import ai.mindconnect.vectorstore.embedding.MetadataFilter;
-import ai.mindconnect.vectorstore.tools.EntitySelector;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStore;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
+import ai.mindconnect.agentrest.service.VectorStoreRestService;
+import ai.mindconnect.vectorstore.domain.EntitySelector;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.domain.MetadataFilter;
+import ai.mindconnect.vectorstore.domain.StoreScope;
+import ai.mindconnect.vectorstore.domain.TextChunk;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,11 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * External REST API for vector stores, a thin shell over
- * {@link VectorStoreService}.
+ * {@link VectorStoreRestService}.
  *
  * <p>Templates and knowledge bases are shared configuration, open to every
  * authenticated caller. A chat's upload store is its user's alone
@@ -63,12 +67,39 @@ public class VectorStoreApiController {
 
     public record IngestResult(String fileId, String summary) {}
 
-    public record DocumentRequest(List<VectorStore.TextChunk> chunks) {}
+    public record DocumentRequest(List<TextChunk> chunks) {}
 
-    private final VectorStoreService service;
+    /**
+     * A store as the API shows it: the scope as {@code GLOBAL}, {@code AGENT} or {@code SESSION} with the
+     * agent's or session's id as {@code scopeRef}.
+     */
+    public record StoreView(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
+                            Map<String, String> metadata, String scope, String scopeRef, String owner,
+                            Instant createdAt, String index) {
+
+        static StoreView of(VectorStoreDefinition definition) {
+            String scope = switch (definition.scope()) {
+                case StoreScope.Global global -> "GLOBAL";
+                case StoreScope.Agent agent -> "AGENT";
+                case StoreScope.Session session -> "SESSION";
+            };
+            String scopeRef = switch (definition.scope()) {
+                case StoreScope.Global global -> null;
+                case StoreScope.Agent agent -> agent.id().value();
+                case StoreScope.Session session -> session.id().value();
+            };
+            return new StoreView(definition.name(), definition.templateName().orElse(null),
+                    definition.embeddingConfig(), definition.ingestionWorkflow().orElse(null), definition.metadata(),
+                    scope, scopeRef,
+                    definition.owner().map(UserId::value).orElse(null), definition.createdAt(),
+                    definition.effectiveIndex());
+        }
+    }
+
+    private final VectorStoreRestService service;
     private final VectorStoreAccess access;
 
-    public VectorStoreApiController(VectorStoreService service, VectorStoreAccess access) {
+    public VectorStoreApiController(VectorStoreRestService service, VectorStoreAccess access) {
         this.service = service;
         this.access = access;
     }
@@ -94,18 +125,17 @@ public class VectorStoreApiController {
     @PostMapping("/templates")
     public ResponseEntity<VectorStoreTemplate> saveTemplate(@RequestBody VectorStoreTemplate template) {
         if (template.name() == null || template.name().isBlank()
-                || VectorStores.DEFAULT_TEMPLATE.equals(template.name())) {
+                || VectorStoreTemplate.DEFAULT.equals(template.name())) {
             return ResponseEntity.badRequest().build();
         }
-        service.saveTemplate(template);
-        return ResponseEntity.ok(template);
+        return ResponseEntity.ok(service.saveTemplate(template));
     }
 
     @Operation(summary = "Delete a template",
             description = "Existing stores keep their copied settings.")
     @DeleteMapping("/templates/{name}")
     public ResponseEntity<Void> deleteTemplate(@PathVariable String name) {
-        if (VectorStores.DEFAULT_TEMPLATE.equals(name)) return ResponseEntity.badRequest().build();
+        if (VectorStoreTemplate.DEFAULT.equals(name)) return ResponseEntity.badRequest().build();
         service.deleteTemplate(name);
         return ResponseEntity.noContent().build();
     }
@@ -115,15 +145,17 @@ public class VectorStoreApiController {
     @Operation(summary = "List store instances",
             description = "The knowledge bases, and of the chat upload stores only the caller's own.")
     @GetMapping("/stores")
-    public List<VectorStoreInstance> listStores(@CurrentUser UserId caller) {
-        return service.instances().stream().filter(store -> access.reachable(store, caller)).toList();
+    public List<StoreView> listStores(@CurrentUser UserId caller) {
+        return service.definitions().stream().filter(store -> access.isReachable(store.name(), caller))
+                .map(StoreView::of).toList();
     }
 
     @Operation(summary = "Get a store instance")
     @GetMapping("/stores/{name}")
-    public ResponseEntity<VectorStoreInstance> getStore(@PathVariable String name, @CurrentUser UserId caller) {
-        return service.instance(name)
-                .filter(store -> access.reachable(store, caller))
+    public ResponseEntity<StoreView> getStore(@PathVariable String name, @CurrentUser UserId caller) {
+        return service.definition(name)
+                .filter(store -> access.isReachable(store.name(), caller))
+                .map(StoreView::of)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -133,12 +165,12 @@ public class VectorStoreApiController {
                     + "template; the template's settings are copied onto the store. Names starting "
                     + "with session- belong to chat upload stores and are refused (400).")
     @PostMapping("/stores")
-    public ResponseEntity<VectorStoreInstance> createStore(@RequestBody CreateStoreRequest request) {
-        if (request.name() == null || request.name().isBlank()
-                || VectorStoreAccess.isChatStoreName(request.name())) {
+    public ResponseEntity<StoreView> createStore(@RequestBody CreateStoreRequest request) {
+        if (request.name() == null || request.name().isBlank() || access.isReserved(request.name())) {
             return ResponseEntity.badRequest().build();
         }
         return service.createStore(request.name(), request.template())
+                .map(StoreView::of)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.internalServerError().build());
     }
@@ -160,7 +192,7 @@ public class VectorStoreApiController {
                     + "and the namespace's own — pgvector tables, in the application's database or one of their "
                     + "own, or files. Passwords are never returned.")
     @GetMapping("/indexes")
-    public List<VectorStoreService.IndexInfo> indexes() {
+    public List<IndexView> indexes() {
         return service.indexes();
     }
 
@@ -169,7 +201,7 @@ public class VectorStoreApiController {
                     + "The password is stored encrypted; leave it out to keep the stored one. 400 for a "
                     + "definition that does not check out.")
     @PostMapping("/indexes")
-    public ResponseEntity<VectorStoreService.IndexInfo> saveIndex(@RequestBody IndexDefinition index) {
+    public ResponseEntity<IndexView> saveIndex(@RequestBody IndexDefinition index) {
         try {
             return ResponseEntity.ok(service.saveIndex(index));
         } catch (IllegalArgumentException e) {
@@ -214,7 +246,7 @@ public class VectorStoreApiController {
                     + "document {id} of this store — text with no file behind it — replacing what the "
                     + "document had. The same chunks again are not embedded again.")
     @PutMapping("/stores/{name}/documents/{id}")
-    public ResponseEntity<VectorStoreService.UpsertedDocument> putDocument(
+    public ResponseEntity<VectorStoreRestService.UpsertedDocument> putDocument(
             @PathVariable String name, @PathVariable String id, @RequestBody DocumentRequest request,
             @CurrentUser UserId caller) {
         if (request.chunks() == null || request.chunks().isEmpty()
@@ -228,7 +260,7 @@ public class VectorStoreApiController {
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
-    public ResponseEntity<List<VectorStoreService.Entry>> entries(@PathVariable String name, @CurrentUser UserId caller) {
+    public ResponseEntity<List<VectorStoreRestService.Entry>> entries(@PathVariable String name, @CurrentUser UserId caller) {
         requireReachable(name, caller);
         return ResponseEntity.ok(service.entries(name));
     }
@@ -252,7 +284,7 @@ public class VectorStoreApiController {
                     + "similarity) — among the given entities only (id, plus type/source/container where needed), and passing the metadata filters. "
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
-    public ResponseEntity<List<VectorStoreService.Hit>> search(@PathVariable String name,
+    public ResponseEntity<List<VectorStoreRestService.Hit>> search(@PathVariable String name,
                                                                @RequestBody SearchRequest request,
                                                                @CurrentUser UserId caller) {
         if (request.query() == null || request.query().isBlank()) {
@@ -262,7 +294,7 @@ public class VectorStoreApiController {
         int topK = request.topK() == null || request.topK() <= 0 ? 5 : request.topK();
         try {
             return ResponseEntity.ok(service.search(name, request.query(), topK, 0,
-                    request.entities() == null || request.entities().isEmpty() ? null : request.entities(),
+                    Optional.ofNullable(request.entities()).filter(entities -> !entities.isEmpty()),
                     request.filters() == null ? List.of() : request.filters()));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
@@ -271,7 +303,7 @@ public class VectorStoreApiController {
 
     /** A 404 for the request when the store is a chat's upload store that is not the caller's. */
     private void requireReachable(String name, UserId caller) {
-        if (!access.reachable(name, service.instance(name).orElse(null), caller)) {
+        if (!access.isReachable(name, caller)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such store");
         }
     }

@@ -29,7 +29,7 @@ public final class LoopAdapterFactory {
     private static final OptionalModule LLM_BUILDER = OptionalModule.ours("mc-llm-builder",
             "ai.mindconnect.llm.builder.LlmGatewayBuilder");
     private static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
-            "ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle");
+            "ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle");
     private static final OptionalModule MCP = OptionalModule.ours("mc-agent-tools-mcp",
             "ai.mindconnect.agent.tools.mcp.McpToolResolver");
 

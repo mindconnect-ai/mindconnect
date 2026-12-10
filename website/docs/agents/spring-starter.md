@@ -119,7 +119,7 @@ Each export is the runtime's own service, `registry.get(X.class)` on the registr
   `TodoListService`, `UserMemoryService`, `UserHome`, `WorkingDirBrowser`, `WorkingDirPolicy`;
 - models and stores: `LlmConfigRepository`, `LlmPriceRepository`, `LlmCallTraceRepository`, the
   gateways (`DefaultLlmChatGateway`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`,
-  `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStores`,
+  `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStoreService`,
   `WorkflowDataRepository`, `WorkflowInstanceRepository`;
 - JSON: `ObjectMapper`, `JsonMapperFactory`, and `EnvVarResolver` unless the application has one.
 

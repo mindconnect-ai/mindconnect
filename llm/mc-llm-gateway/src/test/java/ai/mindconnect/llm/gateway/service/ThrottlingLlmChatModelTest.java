@@ -8,7 +8,7 @@ import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.LlmParameterMap;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
 import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ThrottlingLlmChatModelTest {
 
-    private static LlmConfig config(String name, RateLimitConfig rateLimit) {
+    private static LlmConfig config(String name, RateLimit rateLimit) {
         return new LlmConfig(LlmConfigId.random(), name, StandardLlmModelProvider.OPENAI,
                 "model", "http://x", "key", 0.7, 4096, Map.of(), null,
                 false, null, null, rateLimit, null, null, List.of(), null);
@@ -66,7 +66,7 @@ class ThrottlingLlmChatModelTest {
         CountDownLatch release = new CountDownLatch(1);
         BlockingChatModel delegate = new BlockingChatModel(release);
         ThrottlingLlmChatModel throttled = new ThrottlingLlmChatModel(delegate);
-        LlmConfig cfg = config("limited", RateLimitConfig.of(2));
+        LlmConfig cfg = config("limited", RateLimit.of(2));
         LlmChatModelRequest req = request();
 
         ExecutorService pool = Executors.newFixedThreadPool(8);
@@ -74,7 +74,7 @@ class ThrottlingLlmChatModelTest {
         for (int i = 0; i < 8; i++) {
             pool.submit(() -> {
                 started.countDown();
-                throttled.chatStreaming(cfg, ENDPOINT, req, c -> {}, Cancellation.none(), LlmCallListener.NOOP);
+                throttled.chatStreaming(cfg, ENDPOINT, req, c -> {}, Cancellation.none(), LlmCallListener.NONE);
             });
         }
         started.await(2, TimeUnit.SECONDS);
@@ -102,7 +102,7 @@ class ThrottlingLlmChatModelTest {
         ExecutorService pool = Executors.newFixedThreadPool(5);
         for (int i = 0; i < 5; i++) {
             pool.submit(() -> throttled.chatStreaming(
-                    cfg, ENDPOINT, req, c -> {}, Cancellation.none(), LlmCallListener.NOOP));
+                    cfg, ENDPOINT, req, c -> {}, Cancellation.none(), LlmCallListener.NONE));
         }
         Thread.sleep(300);
 

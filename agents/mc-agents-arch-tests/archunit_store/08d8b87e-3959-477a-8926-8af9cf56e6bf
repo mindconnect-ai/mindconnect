@@ -93,8 +93,3 @@ ai.mindconnect.user.service.PreferenceService has 2 constructors
 ai.mindconnect.user.service.DefaultUserService has 2 constructors
 ai.mindconnect.user.service.UserTimeZones has 3 constructors
 ai.mindconnect.user.service.DefaultUserToolService has 2 constructors
-ai.mindconnect.vectorstore.embedding.MemoryEmbeddingIndex has 2 constructors
-ai.mindconnect.vectorstore.pgvector.PgEmbeddingIndex has 4 constructors
-ai.mindconnect.vectorstore.tools.DefaultVectorStores has 2 constructors
-ai.mindconnect.vectorstore.tools.VectorStoreInstance has 2 constructors
-ai.mindconnect.vectorstore.tools.VectorStoreTemplate has 3 constructors

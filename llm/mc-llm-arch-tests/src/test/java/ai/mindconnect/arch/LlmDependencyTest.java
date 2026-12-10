@@ -55,7 +55,7 @@ class LlmDependencyTest {
 
     /** Every module of the area but the model API: what stands above it. */
     private static final Set<String> ABOVE_THE_MODEL_API = Set.of("llm/mc-llm-gateway-api", "llm/mc-llm-management-api",
-            "llm/mc-llm-model-standard", "llm/mc-llm-model-catalog", "llm/mc-llm-gateway", "llm/mc-llm-management-file",
+            "llm/mc-llm-model-standard", "llm/mc-llm-model-catalog", "llm/mc-llm-gateway", "llm/mc-llm-management", "llm/mc-llm-management-file",
             "llm/mc-llm-management-pg", "llm/mc-llm-builder", "llm/mc-llm-jackson", "llm/mc-llm-demo",
             "llm/mc-llm-gateway-app");
 }

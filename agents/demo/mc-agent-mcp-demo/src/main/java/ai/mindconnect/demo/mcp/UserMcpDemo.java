@@ -23,7 +23,7 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.mcp.McpServer;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStorePlugin;
@@ -44,7 +44,7 @@ import ai.mindconnect.user.port.in.UserToolService;
  * A second runtime over the same directory finds the registration and the row where the first left them.
  *
  * <p>The users' own variables are kept encrypted, as in every program that stores users: the key is the
- * setting {@code LlmGatewayPlugin.ENCRYPTION_KEY}, taken from where a real program keeps its secrets —
+ * setting {@code LlmConfigPlugin.ENCRYPTION_KEY}, taken from where a real program keeps its secrets —
  * here {@code MINDCONNECT_ENCRYPTION_SECRET_KEY}, the Admin UI's variable — and never from the data
  * directory. Without it the demo makes one for this run, since its data lives in a temporary
  * directory that is gone with it; a program whose data outlives it must keep the same key.
@@ -132,7 +132,7 @@ public final class UserMcpDemo {
                 .plugin(new FileMcpStorePlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
                 // The users' own variables and the configs' credentials are stored encrypted with it.
-                .setting(LlmGatewayPlugin.ENCRYPTION_KEY, encryptionKey)
+                .setting(LlmConfigPlugin.ENCRYPTION_KEY, encryptionKey)
                 .setting(McpGatewayPlugin.ALLOW_PROCESS, true)
                 // An MCP tool asks before it runs; the order server only reads, and this program allows it.
                 .permissionRule(PermissionRule.allow("orders_order_status"))

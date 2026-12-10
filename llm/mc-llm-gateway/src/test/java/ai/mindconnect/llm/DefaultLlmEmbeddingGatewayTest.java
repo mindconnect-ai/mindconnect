@@ -5,14 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.service.DefaultLlmEmbeddingGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ class DefaultLlmEmbeddingGatewayTest {
 
     @BeforeEach
     void setUp() {
-        repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        repository = new InMemoryLlmConfigRepository(TenantScope.local());
         LlmEmbeddingModel model = (endpoint, name, texts) -> {
             models.add(name);
             return texts.stream().map(text -> new float[] {1f}).toList();
@@ -54,7 +55,7 @@ class DefaultLlmEmbeddingGatewayTest {
     void an_embedding_config_embeds() {
         save("embeddings", LlmConfigType.EMBEDDING);
 
-        assertThat(gateway.embed("embeddings", List.of("a", "b"))).hasSize(2);
+        assertThat(gateway.embed(LlmEmbeddingGatewayRequest.of("embeddings", List.of("a", "b")))).hasSize(2);
         assertThat(models).containsExactly("embeddings-model");
     }
 
@@ -62,8 +63,8 @@ class DefaultLlmEmbeddingGatewayTest {
     void a_chat_config_still_embeds_because_old_data_reads_as_chat() {
         save("old-embeddings", LlmConfigType.CHAT);
 
-        gateway.embed("old-embeddings", List.of("a"));
-        gateway.embed("old-embeddings", List.of("b"));
+        gateway.embed(LlmEmbeddingGatewayRequest.of("old-embeddings", List.of("a")));
+        gateway.embed(LlmEmbeddingGatewayRequest.of("old-embeddings", List.of("b")));
 
         assertThat(models).containsExactly("old-embeddings-model", "old-embeddings-model");
     }
@@ -72,7 +73,7 @@ class DefaultLlmEmbeddingGatewayTest {
     void a_speech_to_text_config_is_refused_before_the_call() {
         save("whisper", LlmConfigType.SPEECH_TO_TEXT);
 
-        assertThatThrownBy(() -> gateway.embed("whisper", List.of("a")))
+        assertThatThrownBy(() -> gateway.embed(LlmEmbeddingGatewayRequest.of("whisper", List.of("a"))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("whisper")
                 .hasMessageContaining("not an embedding one");

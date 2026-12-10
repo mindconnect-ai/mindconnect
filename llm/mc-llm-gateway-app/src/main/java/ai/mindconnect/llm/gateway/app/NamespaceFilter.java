@@ -20,9 +20,9 @@ class NamespaceFilter extends OncePerRequestFilter {
 
     private static final Pattern NAMESPACED = Pattern.compile("^/api/ns/([^/]+)(/.*)?$");
 
-    private final ThreadBoundLlmScopeSupplier scope;
+    private final BoundTenantScope scope;
 
-    NamespaceFilter(ThreadBoundLlmScopeSupplier scope) {
+    NamespaceFilter(BoundTenantScope scope) {
         this.scope = scope;
     }
 

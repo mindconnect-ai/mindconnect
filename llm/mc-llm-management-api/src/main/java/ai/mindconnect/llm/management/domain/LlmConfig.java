@@ -3,6 +3,7 @@ package ai.mindconnect.llm.management.domain;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,9 +37,9 @@ public record LlmConfig(
         /** Only meaningful when {@link #isAlias} is true. */
         String delegatesTo,
         /** Retry of transient provider errors (429/529); {@code null} means no retry, the call fails fast. */
-        RetryConfig retry,
+        RetryPolicy retry,
         /** Concurrency limit for in-flight requests of this config; {@code null} means no limit. */
-        RateLimitConfig rateLimit,
+        RateLimit rateLimit,
         /**
          * {@link LlmConfigType#CHAT} by default. Only chat models have sampling settings,
          * and each type is reached through its own port.
@@ -165,6 +166,21 @@ public record LlmConfig(
 
     public boolean isSpeechToText() {
         return type == LlmConfigType.SPEECH_TO_TEXT;
+    }
+
+    /**
+     * What a config shows of its key where it leaves the server: that one is set, never the key. A
+     * config saved with this key keeps the one it is stored with.
+     */
+    public static final String MASKED_API_KEY = "***";
+
+    /** The order every store lists its configs in: by name, then by id. */
+    public static final Comparator<LlmConfig> BY_NAME =
+            Comparator.comparing(LlmConfig::name).thenComparing(config -> config.id().value());
+
+    /** This config as it is shown outside: its key, where it has one, as {@link #MASKED_API_KEY}. */
+    public LlmConfig withMaskedApiKey() {
+        return apiKey == null || apiKey.isBlank() ? this : withApiKey(MASKED_API_KEY);
     }
 
     /** As a record prints itself, except the API key: it never travels into a log or an exception message. */
@@ -307,14 +323,14 @@ public record LlmConfig(
     }
 
     /** Returns a copy with the given retry policy ({@code null}: no retry — the call fails fast). */
-    public LlmConfig withRetry(RetryConfig retry) {
+    public LlmConfig withRetry(RetryPolicy retry) {
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
                 additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
                 fallbackModels, version);
     }
 
     /** Returns a copy with the given concurrency limit ({@code null}: no limit). */
-    public LlmConfig withRateLimit(RateLimitConfig rateLimit) {
+    public LlmConfig withRateLimit(RateLimit rateLimit) {
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
                 additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
                 fallbackModels, version);
