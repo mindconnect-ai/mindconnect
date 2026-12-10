@@ -1,6 +1,6 @@
 ---
 title: Dependencies & bundles
-description: What to put into the POM — the mc-bom import, the four bundles and which level each is for, and the add-on modules that have no bundle.
+description: What to put into the POM — the mc-bom import, the bundles and which level each is for, and the add-on modules that have no bundle.
 ---
 
 # Dependencies & bundles
@@ -47,10 +47,16 @@ A bundle has no code, only dependencies, so it is declared with
         <artifactId>mc-agent-mcp-bundle</artifactId>
         <type>pom</type>
     </dependency>
+    <!-- Add-on: every store in Postgres, without Spring. -->
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-postgres-bundle</artifactId>
+        <type>pom</type>
+    </dependency>
 </dependencies>
 ```
 
-Take one of the first three, and the fourth beside it where you want MCP servers:
+Take one of the first three, and the add-ons beside it where you want MCP servers or Postgres:
 
 | Bundle | Level | What it brings |
 |--------|-------|----------------|
@@ -58,6 +64,7 @@ Take one of the first three, and the fourth beside it where you want MCP servers
 | `mc-agent-management-bundle` | One installation for several users and namespaces, without Spring (`ManagementRuntimeBuilder`) | `mc-agent-bundle` and `mc-agent-management-builder`: users, namespaces, stored agents and skills, each user's own tools and the tool registry, on files. |
 | `mc-agent-starter-bundle` | A Spring Boot application | The session starter with the stores on files (`mc-agent-starter-session`, `mc-agent-starter-file`), Pebble templates (`mc-agent-loop-pebble`) and JTokkit token counts (`mc-agent-plugin-jtokkit`), the built-in file, bash and web tools, the tools of MCP servers with the gateway's starter (`mc-agent-tools-mcp`, `mc-agent-starter-mcp`). |
 | `mc-agent-mcp-bundle` | Add-on: MCP servers, beside `mc-agent-bundle` or `mc-agent-management-bundle` (the starter bundle has them already) | `McpServer` for a loop (`mc-agent-tools-mcp`); `McpGatewayPlugin` with its registrations on files (`mc-mcp-gateway`), the tool registry (`mc-agent-plugin-toolregistry`), and the users' own tools on files that switch a server on per user (`mc-user`, `mc-user-file`). |
+| `mc-agent-postgres-bundle` | Add-on: every store in Postgres, beside `mc-agent-bundle` or `mc-agent-management-bundle`; in Spring Boot take `mc-agent-starter-postgres`, which brings it | The `-pg` module of every area — sessions, stored agents and skills, LLM traces, todo lists, user memories, migration log, namespaces, users, credentials, MCP registrations, uploaded files, LLM configurations, workflows — with `mc-jdbc-plugin` and the driver `org.postgresql:postgresql` (`<scope>runtime</scope>`). |
 
 ## Add-ons without a bundle
 
@@ -75,8 +82,37 @@ a version and without `<type>pom</type>`:
 | Todo lists, a user's memory | `mc-agent-tools-todo`, `mc-agent-tools-usermemory` | any bundle |
 | Mail and calendar | `mc-agent-tools-mail` with `mc-mail-imap`; `mc-agent-tools-calendar` with `mc-calendar-caldav` | any bundle; the accounts are a user's |
 | Tests without a model ([guide](./testing.md)) | `mc-agent-loop-scripted-model`, `<scope>test</scope>` | any bundle |
-| Postgres in Spring Boot ([guide](./persistence/index.md#what-the-class-path-must-contain)) | `mc-agent-starter-postgres` (brings every `-pg` module, `mc-jdbc-plugin` and the driver) | `mc-agent-starter-bundle` |
-| Postgres without Spring ([guide](./persistence/index.md#what-the-class-path-must-contain)) | one `-pg` module per area, each bringing `mc-jdbc-plugin`: `mc-agent-session-pg`, `mc-agent-management-pg`, `mc-agent-management-skill-pg`, `mc-agent-plugin-llmtrace-pg`, `mc-agent-tools-todo-pg`, `mc-agent-tools-usermemory-pg`, `mc-agent-migration-pg`, and `mc-llm-management-pg`, `mc-workflow-persistence-pg` for LLM configurations and workflows; plus the driver `org.postgresql:postgresql` (`<scope>runtime</scope>`) | `mc-agent-bundle` or `mc-agent-management-bundle` |
+| Postgres in Spring Boot ([guide](./persistence/index.md#what-the-class-path-must-contain)) | `mc-agent-starter-postgres` (brings `mc-agent-postgres-bundle`) | `mc-agent-starter-bundle` |
+| Only some stores in Postgres, without Spring | one `-pg` module per store, see [below](#postgres-for-single-stores) | `mc-agent-bundle` or `mc-agent-management-bundle` |
 | More for a Spring Boot server | `mc-agent-starter-namespace`, `mc-agent-starter-registry`, `mc-agent-starter-extension`, `mc-agent-starter-virtual-env` | `mc-agent-starter-bundle` |
+
+## Postgres for single stores
+
+`mc-agent-postgres-bundle` puts every store in Postgres. A program that keeps only some there, the
+LLM traces say, takes the `-pg` modules of those stores instead
+([One store somewhere else](./persistence/index.md#one-store-somewhere-else)):
+
+| Area | Module |
+|---|---|
+| Sessions and messages | `mc-agent-session-pg` |
+| Stored agents | `mc-agent-management-pg` |
+| Skills | `mc-agent-management-skill-pg` |
+| LLM traces | `mc-agent-plugin-llmtrace-pg` |
+| Todo lists | `mc-agent-tools-todo-pg` |
+| User memories | `mc-agent-tools-usermemory-pg` |
+| Migration log | `mc-agent-migration-pg` |
+| LLM configurations | `mc-llm-management-pg` |
+| Workflows | `mc-workflow-persistence-pg` |
+
+Each brings `mc-jdbc-plugin`, which makes one HikariCP pool per data source on first use. The driver
+you add yourself, with a version unless your build manages one:
+
+```xml
+<dependency>
+    <groupId>org.postgresql</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>runtime</scope>
+</dependency>
+```
 
 Which jar holds what, level by level, is on [Modules](./modules.md).

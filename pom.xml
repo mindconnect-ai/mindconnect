@@ -256,6 +256,7 @@
         <module>agents/session/mc-agent-bundle</module>
         <module>agents/management/mc-agent-management-bundle</module>
         <module>agents/management/mc-agent-mcp-bundle</module>
+        <module>agents/management/mc-agent-postgres-bundle</module>
         <module>agents/platform/spring/mc-agent-starter-bundle</module>
 
         <module>common/mc-common-arch-tests</module>

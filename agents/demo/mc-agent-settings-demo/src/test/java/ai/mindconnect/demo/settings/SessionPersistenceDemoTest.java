@@ -1,5 +1,7 @@
 package ai.mindconnect.demo.settings;
 
+import static ai.mindconnect.demo.settings.DemoDatabase.PASSWORD;
+import static ai.mindconnect.demo.settings.DemoDatabase.USER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -55,8 +57,8 @@ class SessionPersistenceDemoTest {
 
     @Test
     void in_postgres_a_session_survives_a_restart() {
-        DataSourceSetting database = DemoDatabase.freshSchema();
-        assertThat(afterRestart(() -> inPostgres(database))).hasValueSatisfying(said -> assertThat(said)
+        String jdbcUrl = DemoDatabase.freshSchemaUrl();
+        assertThat(afterRestart(() -> inPostgres(jdbcUrl))).hasValueSatisfying(said -> assertThat(said)
                 .containsSubsequence("I am Ada.", "Hello, Ada."));
     }
 
@@ -98,13 +100,13 @@ class SessionPersistenceDemoTest {
                 .build();
     }
 
-    private SessionRuntime inPostgres(DataSourceSetting database) {
+    private SessionRuntime inPostgres(String jdbcUrl) {
         return new SessionRuntimeBuilder()
                 .modelGateway(model)
                 .dataDirectory(data)
                 .agent(ASSISTANT)
                 .setting(PersistenceSetting.of(Persistence.POSTGRES))
-                .setting(database)
+                .setting(DataSourceSetting.of(jdbcUrl, USER, PASSWORD))
                 .build();
     }
 }
