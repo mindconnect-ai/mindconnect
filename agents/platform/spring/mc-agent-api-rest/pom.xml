@@ -49,6 +49,15 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-api</artifactId>
         </dependency>
+        <!-- Who may do what: the installation's access policy, and its default rules where a registry has none. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-access</artifactId>
+        </dependency>
         <!-- Turns run on the runtime on the plugin kernel, behind the chat service the bridge offers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

@@ -1,0 +1,123 @@
+package ai.mindconnect.mcp.gateway.local.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.Test;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Registering, changing and deleting an MCP server asks the installation's access guard for
+ * {@code MANAGE} on it, with how it runs: here, as the default rules have it for a namespace's manager, a
+ * remote server may be managed and one that runs on the host may not.
+ */
+class McpRegistryAccessTest {
+
+    private final List<AccessResource> asked = new CopyOnWriteArrayList<>();
+
+    /** A manager's guard: everything but a server that runs on the host. */
+    private final AccessGuard managers = new AccessGuard() {
+        @Override
+        public boolean allows(AccessAction action, AccessResource what) {
+            asked.add(what);
+            return !(what instanceof AccessResource.McpServer server && server.runsOnHost());
+        }
+
+        @Override
+        public boolean allows(UserId user, AccessAction action, AccessResource what) {
+            return allows(action, what);
+        }
+
+        @Override
+        public void require(AccessAction action, AccessResource what) {
+            if (!allows(action, what)) {
+                throw new AccessDeniedException(AccessPrincipal.of(Scope.local().withUser(UserId.of("carol"))), action, what);
+            }
+        }
+    };
+
+    private PluginRegistry registry(boolean guarded) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        if (guarded) {
+            registry.provide(AccessGuard.class, () -> managers);
+        }
+        registry.install(new McpGatewayPlugin());
+        registry.start();
+        return registry;
+    }
+
+    @Test
+    void a_manager_registers_and_deletes_a_remote_server() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+
+            admin.save(remote("wiki"));
+            admin.delete(McpServerId.of("wiki"));
+
+            assertThat(admin.all()).isEmpty();
+            assertThat(asked).contains(AccessResource.McpServer.of("wiki", AccessResource.McpServer.Transport.REMOTE));
+        }
+    }
+
+    @Test
+    void a_server_that_runs_on_the_host_is_refused_and_not_stored() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+
+            assertThatThrownBy(() -> admin.save(process("shell"))).isInstanceOf(AccessDeniedException.class)
+                    .hasMessageContaining("may not manage McpServer[name=shell, transport=PROCESS]");
+            assertThatThrownBy(() -> admin.probe(process("shell"))).isInstanceOf(AccessDeniedException.class);
+            assertThat(admin.all()).isEmpty();
+        }
+    }
+
+    @Test
+    void a_remote_server_may_not_be_turned_into_one_that_runs_on_the_host() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(remote("wiki"));
+
+            assertThatThrownBy(() -> admin.save(process("wiki"))).isInstanceOf(AccessDeniedException.class);
+            assertThat(admin.findById(McpServerId.of("wiki")).orElseThrow().target())
+                    .isInstanceOf(McpTarget.Http.class);
+        }
+    }
+
+    @Test
+    void without_an_access_guard_nothing_is_asked() {
+        try (PluginRegistry registry = registry(false)) {
+            registry.get(McpRegistryAdmin.class).save(process("shell"));
+
+            assertThat(registry.get(McpRegistryAdmin.class).all()).hasSize(1);
+            assertThat(asked).isEmpty();
+        }
+    }
+
+    private static McpServerRegistration remote(String id) {
+        return new McpServerRegistration(McpServerId.of(id), id, null, true, id,
+                new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null);
+    }
+
+    private static McpServerRegistration process(String id) {
+        return new McpServerRegistration(McpServerId.of(id), id, null, true, id,
+                new McpTarget.Process(List.of("echo", "hi"), Map.of()), null);
+    }
+}

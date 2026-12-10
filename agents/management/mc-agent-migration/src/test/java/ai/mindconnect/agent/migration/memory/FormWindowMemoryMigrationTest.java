@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.migration.memory;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -12,6 +10,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
@@ -28,6 +27,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** Stored agents and sessions on files, with the memory settings the versions before stored. */
 class FormWindowMemoryMigrationTest {
@@ -53,23 +54,23 @@ class FormWindowMemoryMigrationTest {
     }
 
     private void stored(String name, Object memory) {
-        new FileAgentRepository(data, json, SCOPE).insert(new ManagedAgent(AgentId.of(name), agent(name, memory),
+        new FileAgentRepository(data, json, SCOPE, AccessFilterSupplier.ALL).insert(new ManagedAgent(AgentId.of(name), agent(name, memory),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(),
                 Optional.empty(), 1));
     }
 
     private void session(String id, Optional<SessionId> parent, Object memory) {
-        new FileSessionRepository(data, json, SCOPE).insert(new Session(SessionId.of(id), UserId.of("ada"), parent,
+        new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL).insert(new Session(SessionId.of(id), UserId.of("ada"), parent,
                 agent("owl", memory), Map.of("title", "Owls"), THEN));
     }
 
     private Object memoryOf(String agent) {
-        return new FileAgentRepository(data, json, SCOPE).findById(AgentId.of(agent)).orElseThrow()
+        return new FileAgentRepository(data, json, SCOPE, AccessFilterSupplier.ALL).findById(AgentId.of(agent)).orElseThrow()
                 .definition().metadata().get("memory");
     }
 
     private Object sessionMemoryOf(String session) {
-        return new FileSessionRepository(data, json, SCOPE).findById(SessionId.of(session)).orElseThrow()
+        return new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL).findById(SessionId.of(session)).orElseThrow()
                 .agent().metadata().get("memory");
     }
 
@@ -107,7 +108,7 @@ class FormWindowMemoryMigrationTest {
         assertThat(sessionMemoryOf("chat-of-its-own")).isNull();
         assertThat(sessionMemoryOf("sub-agent")).isNull();
         assertThat(sessionMemoryOf("chosen")).isEqualTo(Map.of("strategy", "window", "maxMessages", 8));
-        assertThat(new FileSessionRepository(data, json, SCOPE).findById(SessionId.of("sub-agent")).orElseThrow()
+        assertThat(new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL).findById(SessionId.of("sub-agent")).orElseThrow()
                 .parentId()).contains(SessionId.of("chat-of-its-own"));
         assertThat(Files.readString(data.resolve("local/managed-agents/window-of-twenty.json")))
                 .as("a document it leaves is not written").isEqualTo(untouched);

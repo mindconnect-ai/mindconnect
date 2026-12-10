@@ -1,26 +1,19 @@
 package ai.mindconnect.agent.session.adapter.file;
 
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-
-import org.junit.jupiter.api.Test;
-
-import org.junit.jupiter.api.io.TempDir;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
@@ -28,9 +21,13 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.service.SessionStoreContract;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** The store that keeps a session's messages in a repository of their own, over the repositories on files. */
 class FileSessionStoreContractTest extends SessionStoreContract {
@@ -51,7 +48,7 @@ class FileSessionStoreContractTest extends SessionStoreContract {
     protected SessionStore store() {
         ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
                 .registerModule(new JavaTimeModule());
-        sessions = new FileSessionRepository(directory, json, SCOPE);
+        sessions = new FileSessionRepository(directory, json, SCOPE, AccessFilterSupplier.ALL);
         return new DefaultSessionStore(sessions,
                 new FileSessionMessageRepository(directory, json, SCOPE, Clock.systemUTC()));
     }

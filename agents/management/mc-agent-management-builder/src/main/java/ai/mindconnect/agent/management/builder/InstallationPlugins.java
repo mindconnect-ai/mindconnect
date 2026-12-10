@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
@@ -47,7 +48,7 @@ final class InstallationPlugins {
         // Sessions in memory, kept a day unless set otherwise.
         Duration sessionRetention = settingService.get(PersistenceSetting.class, "sessions").kind() == Persistence.MEMORY
                 ? SessionRetentionPlugin.IN_MEMORY_RETENTION : Duration.ZERO;
-        plugins.addAll(List.of(new ManagementPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
+        plugins.addAll(List.of(new ManagementPlugin(), new AccessPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
                 new TodoPlugin(), new UserMemoryPlugin()));
         if (files) {
             // A turn waiting for an answer outlives the process.

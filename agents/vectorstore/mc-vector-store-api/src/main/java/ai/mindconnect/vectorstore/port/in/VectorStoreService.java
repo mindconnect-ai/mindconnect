@@ -2,6 +2,7 @@ package ai.mindconnect.vectorstore.port.in;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
@@ -49,6 +50,12 @@ public interface VectorStoreService {
 
     /** Whether {@code caller} may reach the store: a knowledge base is open, a chat's upload store is not. */
     boolean isReachable(String name, VectorStoreCaller caller);
+
+    /**
+     * The store as the installation's access policy knows it: by its name, with the scope it is
+     * registered with and the user it belongs to, if any.
+     */
+    AccessResource.VectorStore resourceOf(String name);
 
     List<VectorStoreDefinition> findDefinitions();
 

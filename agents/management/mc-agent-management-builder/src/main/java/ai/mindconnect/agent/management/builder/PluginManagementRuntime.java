@@ -7,6 +7,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessPolicy;
+import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -54,6 +59,22 @@ final class PluginManagementRuntime implements ManagementRuntime {
         this.scope = scope;
     }
 
+    /** The installation's access policy, looked up when asked, so that a policy a plugin provides counts. */
+    AccessPolicy access() {
+        return get(AccessPolicy.class);
+    }
+
+    /** Who {@code where} works for, as the installation's {@link PrincipalResolver} makes the principal. */
+    AccessPrincipal principalOf(Scope where) {
+        return get(PrincipalResolver.class).principalOf(where);
+    }
+
+    /** Whether {@code where} may read {@code session}: one it may not is, to it, one that does not exist. */
+    boolean reads(Scope where, Session session) {
+        return access().allows(principalOf(where), AccessAction.READ,
+                AccessResource.Session.of(session.id(), session.userId()));
+    }
+
     /** The session runtime underneath, which works in the calling thread's scope; not handed out. */
     SessionRuntime sessionRuntime() {
         return sessionRuntime;
@@ -98,22 +119,22 @@ final class PluginManagementRuntime implements ManagementRuntime {
     /**
      * A handle on a session of {@code where}, held until it or the runtime is closed.
      *
-     * @throws IllegalArgumentException for an id no session {@code where} {@link #sees sees} has
+     * @throws IllegalArgumentException for an id no session {@code where} may read has
      */
     ManagedSessionHandle handOut(Scope where, SessionId sessionId) {
         return callIn(where, () -> handOut(where, sessionService().findSession(sessionId)
-                .filter(session -> sees(where, session))
+                .filter(session -> reads(where, session))
                 .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
     /**
      * A handle on {@code session} of {@code where}; the listeners of its user hear it from its first turn on.
      *
-     * @throws IllegalArgumentException for a session {@code where} does not {@link #sees see}, as for none
+     * @throws IllegalArgumentException for a session {@code where} may not read, as for none
      */
     ManagedSessionHandle handOut(Scope where, Session session) {
         requireOpen();
-        if (!sees(where, session)) {
+        if (!reads(where, session)) {
             throw new IllegalArgumentException("There is no session " + session.id().value());
         }
         listenings.forEach(listening -> listening.opened(where, session));
@@ -124,14 +145,6 @@ final class PluginManagementRuntime implements ManagementRuntime {
             requireOpen();
         }
         return handle;
-    }
-
-    /**
-     * Whether {@code where} sees {@code session} of its namespace: a scope with a user only that user's
-     * sessions, one without — the namespace's, as an admin or a job acts — every one.
-     */
-    static boolean sees(Scope where, Session session) {
-        return where.userIfAny().map(user -> user.equals(session.userId())).orElse(true);
     }
 
     private void requireOpen() {

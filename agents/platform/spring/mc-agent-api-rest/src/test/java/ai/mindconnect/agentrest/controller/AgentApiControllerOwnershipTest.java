@@ -84,6 +84,14 @@ class AgentApiControllerOwnershipTest {
             public boolean overseesOthers(UserId caller) {
                 return UserId.of("carol").equals(caller);
             }
+
+            /** carol as the default rules have an overseer: she reads and deletes, and writes nothing of others. */
+            @Override
+            public boolean allows(UserId caller, ai.mindconnect.agent.access.domain.AccessAction action,
+                                  ai.mindconnect.agent.access.domain.AccessResource what) {
+                return UserId.of("carol").equals(caller) && action == ai.mindconnect.agent.access.domain.AccessAction.DELETE
+                        || super.allows(caller, action, what);
+            }
         });
     }
 
@@ -139,7 +147,7 @@ class AgentApiControllerOwnershipTest {
     }
 
     @Test
-    void anAdminOpensAndActsOnSomebodyElsesSessionOfTheNamespace_anyoneElseFindsNone() throws Exception {
+    void anOverseerReadsAndDeletesSomebodyElsesSessionButDoesNotWriteIt_anyoneElseFindsNone() throws Exception {
         String alices = sessions.openOn(AGENT, "alice").id().value();
         MockMvc overseen = mvcWhereCarolOversees();
 
@@ -151,6 +159,8 @@ class AgentApiControllerOwnershipTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value("alice"));
         overseen.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
+        overseen.perform(delete("/api/sessions/{id}/chat", alices)).andExpect(status().isForbidden());
+        overseen.perform(post("/api/sessions/{id}/compress", alices)).andExpect(status().isForbidden());
         overseen.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
         assertThat(sessionsOf("alice")).isEmpty();
     }

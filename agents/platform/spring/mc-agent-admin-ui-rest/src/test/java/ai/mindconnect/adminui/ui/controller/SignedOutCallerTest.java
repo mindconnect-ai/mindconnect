@@ -53,7 +53,7 @@ class SignedOutCallerTest {
         var skills = new StaticListableBeanFactory();
         skills.addBean("skillRepository", new InMemorySkillRepository(ScopeSupplier.local()));
         var skillController = new SkillUiController(skills.getBeanProvider(SkillRepository.class),
-                UserSkillDirectory.of("off"));
+                UserSkillDirectory.of("off"), TestAccess.none());
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, OneAgent::new);

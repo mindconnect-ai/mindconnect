@@ -1,27 +1,26 @@
 package ai.mindconnect.chatui.service;
 
-import ai.mindconnect.chatui.ChatFixture;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.chatui.ChatFixture;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,7 +35,7 @@ class SessionOwnershipTest {
     private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
     private final SessionManagement management = new RepositorySessionManagement(stored, new DefaultSessionStore(stored, messages),
             new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
-            ChatFixture.lifecycleWithoutTurns(stored));
+            ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
     private final SessionOwnership ownership = new SessionOwnership(runtimeOver(management));
 
     private final ManagedSession alices = opened("alice");
@@ -75,7 +74,6 @@ class SessionOwnershipTest {
     void withoutACallerNoSessionIsOwned() {
         opened("mc_user");
         assertThat(ownership.owned(id(alices), null)).isEmpty();
-        assertThat(SessionOwnership.owns(alices, null)).isFalse();
     }
 
     @Test

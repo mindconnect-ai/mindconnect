@@ -1,33 +1,34 @@
 package ai.mindconnect.agent.management;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.io.TempDir;
-
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.common.StaleVersionException;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-
-import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.out.AgentRepository;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** The same management over both kinds of repository. */
 class RepositoryAgentManagementTest {
@@ -42,7 +43,7 @@ class RepositoryAgentManagementTest {
         return Stream.of(
                 new InMemoryAgentRepository(NAMESPACES),
                 new FileAgentRepository(directory.resolve(String.valueOf(System.nanoTime())),
-                        new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES));
+                        new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES, AccessFilterSupplier.ALL));
     }
 
     private static AgentDefinition definition(String name) {
@@ -139,7 +140,7 @@ class RepositoryAgentManagementTest {
     void an_agent_file_that_is_no_agent_any_more_is_left_out_and_the_others_are_listed() throws Exception {
         Path base = directory.resolve(String.valueOf(System.nanoTime()));
         AgentManagement agents = new RepositoryAgentManagement(new FileAgentRepository(base,
-                new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES));
+                new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES, AccessFilterSupplier.ALL));
         ManagedAgent kept = agents.create(ManagedAgent.of(definition("researcher")));
         Path stored = base.resolve("test").resolve("managed-agents").resolve(kept.id().value() + ".json");
         // An agent stored before every agent had to name its model.
@@ -154,5 +155,22 @@ class RepositoryAgentManagementTest {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
         metadata.put(AgentDefinition.AGENT_ID, id.value());
         return definition.withMetadata(metadata);
+    }
+
+    @org.junit.jupiter.api.Test
+    void a_list_on_files_holds_the_agents_the_scope_may_read_by_their_names() {
+        AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.all());
+        AgentManagement agents = new RepositoryAgentManagement(new FileAgentRepository(
+                directory.resolve(String.valueOf(System.nanoTime())),
+                new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES,
+                (action, type) -> readable.get()));
+        agents.create(ManagedAgent.of(definition("researcher")));
+        agents.create(ManagedAgent.of(definition("trader")));
+
+        readable.set(AccessFilter.keys(Set.of("trader")));
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("trader");
+
+        readable.set(AccessFilter.ownedBy(ai.mindconnect.agent.UserId.of("ada")));
+        assertThat(agents.getAgents()).as("an agent names no owner").isEmpty();
     }
 }

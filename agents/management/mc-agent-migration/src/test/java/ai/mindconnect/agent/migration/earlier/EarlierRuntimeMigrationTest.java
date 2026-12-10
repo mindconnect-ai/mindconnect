@@ -1,9 +1,5 @@
 package ai.mindconnect.agent.migration.earlier;
 
-import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,32 +9,35 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.format.AgentJson;
+import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
+import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
-import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A data directory the earlier runtime wrote, taken over on files: an agent,
@@ -97,10 +96,10 @@ class EarlierRuntimeMigrationTest {
         // A sub-agent's session had a conversation of its own, under an id that is not the session's.
         message(local, "c2", 1, "m6", "CHAT", "AGENT", "Mice hide.", "t1");
 
-        sessions = new FileSessionRepository(data, json, SCOPE);
+        sessions = new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL);
         target = new FileSessionMessageRepository(data, json, SCOPE, NOW);
         migration = new EarlierRuntimeMigration(new FileEarlierRuntimeData(data, json, SCOPE),
-                new FileAgentRepository(data, json, SCOPE), sessions, target, new AgentJson(json), json, NOW);
+                new FileAgentRepository(data, json, SCOPE, AccessFilterSupplier.ALL), sessions, target, new AgentJson(json), json, NOW);
     }
 
     private static void message(Path namespace, String conversation, int place, String id, String type,
@@ -124,7 +123,7 @@ class EarlierRuntimeMigrationTest {
 
         assertThat(report).isEqualTo("agents: 1 taken over, 0 there before; "
                 + "sessions: 3 taken over, 0 there before, 1 with a summary");
-        var agent = new FileAgentRepository(data, json, SCOPE).findById(AgentId.of("a1")).orElseThrow();
+        var agent = new FileAgentRepository(data, json, SCOPE, AccessFilterSupplier.ALL).findById(AgentId.of("a1")).orElseThrow();
         assertThat(agent.definition().instructions()).isEqualTo("You know owls.");
 
         Session owls = sessions.findById(SessionId.of("s1")).orElseThrow();

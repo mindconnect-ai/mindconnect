@@ -29,8 +29,21 @@ public interface ScopedManagement {
     /** The agents of the scope's namespace. */
     AgentManagement agentManagement();
 
-    /** The sessions of the scope's namespace. */
+    /**
+     * The sessions of the scope's namespace, as the installation's access policy lets the scope's
+     * principal reach them: a session it may not read is absent from every list and answers as one that
+     * does not exist; changing or deleting one it may read but not change throws
+     * {@code AccessDeniedException}. By default a user reaches their own sessions, a namespace admin reads
+     * and deletes everyone's, and a scope without a user — the system — reaches every one.
+     */
     SessionManagement sessionManagement();
+
+    /**
+     * The groups of the scope's namespace and the grants on its definitions — who may use which agent,
+     * tool, MCP server, vector store or skill. Every call needs {@code MANAGE} on the namespace: its managers
+     * and the installation's admins.
+     */
+    AccessManagement accessManagement();
 
     /**
      * The caller's own tools: those the scope's user keeps in their own account. The admin view over
@@ -48,7 +61,8 @@ public interface ScopedManagement {
      * program's {@link SessionSpec#LOCAL_USER} as {@code SessionSpec.of(agent)}
      * does, is opened for the scope's user. A scope without a user opens the spec as it is.
      *
-     * @throws IllegalArgumentException if the scope has a user and the spec names another one, if the
+     * @throws IllegalArgumentException if the scope has a user and the spec names another one whose
+     *                                  sessions the access policy does not let it write, if the
      *                                  spec is a fork ({@link SessionSpec#forkOf}: use
      *                                  {@link ManagedSessionHandle#fork()}), or for a directory the
      *                                  policy refuses
@@ -64,13 +78,13 @@ public interface ScopedManagement {
     ManagedSessionHandle openSession(String agentName);
 
     /**
-     * A handle on a session of the scope's namespace that exists, to be closed like one
-     * {@link #openSession(SessionSpec)} hands out. A scope with a user sees that user's sessions
-     * alone; one without a user — as an admin or a job acts for the whole namespace — every session
-     * of the namespace.
+     * A handle on a session of the scope's namespace that exists and the scope may read, as the
+     * installation's access policy answers, to be closed like one {@link #openSession(SessionSpec)} hands
+     * out: by default a user's own sessions, a namespace overseer's every one, and for a scope without a
+     * user — as a job acts for the whole namespace — every session of the namespace.
      *
-     * @return empty for an id no session there has, and for another user's session where the scope
-     *         has a user — as for one that does not exist
+     * @return empty for an id no session there has, and for a session the scope may not read — as for one
+     *         that does not exist
      */
     Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId);
 

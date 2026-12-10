@@ -9,18 +9,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.filerepo.FileRepoException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Agents under {@code {base}/{namespace}/managed-agents/{agentId}.json}, one
@@ -36,10 +38,12 @@ public final class FileAgentRepository implements AgentRepository {
     private final Path base;
     private final ScopeSupplier scope;
     private final DocumentDirectory<AgentId, ManagedAgent> agentDirectory;
+    private final AccessFilterSupplier access;
 
-    public FileAgentRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
+    public FileAgentRepository(Path base, ObjectMapper json, ScopeSupplier scope, AccessFilterSupplier access) {
         this.base = base;
         this.scope = scope;
+        this.access = access;
         this.agentDirectory = DocumentDirectory.of(ManagedAgent.class)
                 .path((AgentId id) -> AGENTS + "/" + id.value() + ".json")
                 // The partition of the namespace the current call works in.
@@ -59,13 +63,19 @@ public final class FileAgentRepository implements AgentRepository {
         return agentDirectory.findById(id);
     }
 
-    /** Every agent of the namespace; a file that is no agent any more is logged and left out, the rest still listed. */
+    /**
+     * Every agent of the namespace the current scope may read; a file that is no agent any more is logged
+     * and left out, the rest still listed.
+     */
     @Override
     public List<ManagedAgent> findAll() {
+        AccessFilter readable = access.filterFor(AccessAction.READ, AccessResource.Agent.class);
         List<ManagedAgent> found = new ArrayList<>();
         for (AgentId id : storedIds()) {
             try {
-                agentDirectory.findById(id).ifPresent(found::add);
+                // An agent names no owner; its name is its key.
+                agentDirectory.findById(id).filter(agent -> readable.matches(null, agent.definition().name()))
+                        .ifPresent(found::add);
             } catch (FileRepoException e) {
                 log.warn("Agent {} cannot be read and is left out: {}", id.value(), e.getMessage());
             }

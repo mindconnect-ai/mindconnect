@@ -47,7 +47,7 @@ class NamespaceDefinitionTest {
 
     @Test
     void theCreatorIsAlwaysAnAdminAndStaysOne() {
-        NamespaceDefinition ns = new NamespaceDefinition(ACME, "ACME", DAVID, NOW, Set.of(), Set.of(DAVID), null, null);
+        NamespaceDefinition ns = new NamespaceDefinition(ACME, "ACME", DAVID, NOW, Set.of(), Set.of(DAVID), null, null, null, null);
 
         assertThat(ns.admins()).as("the creator is not a mere user, whatever the lists say").containsExactly(DAVID);
         assertThat(ns.users()).isEmpty();
@@ -115,4 +115,40 @@ class NamespaceDefinitionTest {
         assertThat(acme().isCreator(nameless)).isFalse();
     }
 
+    @Test
+    void aGroupListsItsMembersAndLeavesTheGrantsThatNamedItWhenDeleted() {
+        AccessGrant helpdesk = AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk",
+                Set.of(AccessGrant.group("support"), AccessGrant.user(BOB)));
+        NamespaceDefinition ns = acme().withUser(ALICE).withGroup(" support ", Set.of(ALICE)).withGrant(helpdesk);
+
+        assertThat(ns.groupsOf(who(ALICE))).containsExactly("support");
+        assertThat(ns.groupsOf(who(BOB))).isEmpty();
+        assertThat(ns.withoutGroup("support").groups()).isEmpty();
+        assertThat(ns.withoutGroup("support").grants()).singleElement()
+                .extracting(AccessGrant::grantees).isEqualTo(Set.of("user:bob@acme.example"));
+    }
+
+    @Test
+    void aGrantCoversItsDefinitionOrEveryNameItsPatternMatchesAndReplacesTheOneBefore() {
+        NamespaceDefinition ns = acme()
+                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("group:traders")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:first-level")));
+
+        assertThat(ns.grantsOn(AccessGrant.Kind.TOOL, "bank_transfer")).hasSize(1);
+        assertThat(ns.grantsOn(AccessGrant.Kind.TOOL, "web_search")).isEmpty();
+        assertThat(ns.grantsOn(AccessGrant.Kind.AGENT, "bank_transfer")).isEmpty();
+        assertThat(ns.grantsOn(AccessGrant.Kind.AGENT, "helpdesk")).singleElement()
+                .extracting(AccessGrant::grantees).isEqualTo(Set.of("group:first-level"));
+        assertThat(ns.withoutGrants(AccessGrant.Kind.AGENT, "helpdesk").grantsOn(AccessGrant.Kind.AGENT, "helpdesk"))
+                .isEmpty();
+    }
+
+    @Test
+    void aGrantNamesGroupsAndPeopleOnly() {
+        assertThatThrownBy(() -> AccessGrant.of(AccessGrant.Kind.SKILL, "x", Set.of("support")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(AccessGrant.of(AccessGrant.Kind.SKILL, "x", Set.of("user: Anna@Acme.example ")).grantees())
+                .containsExactly("user:anna@acme.example");
+    }
 }

@@ -5,10 +5,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.access.sql.AccessFilterSql;
+import ai.mindconnect.jdbc.SqlCondition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -16,6 +18,8 @@ import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.JdbcException;
 import ai.mindconnect.jdbc.RowMapper;
 import ai.mindconnect.jdbc.Sql;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * {@link AgentRepository} on Postgres: one row of {@code mc_managed_agent}
@@ -30,10 +34,12 @@ public final class PgAgentRepository implements AgentRepository {
     private final Sql sql;
     private final DocumentTable<ManagedAgent> agents;
     private final ScopeSupplier scope;
+    private final AccessFilterSupplier access;
 
-    public PgAgentRepository(Sql sql, ScopeSupplier scope) {
+    public PgAgentRepository(Sql sql, ScopeSupplier scope, AccessFilterSupplier access) {
         this.sql = sql;
         this.scope = scope;
+        this.access = access;
         this.agents = DocumentTable.of(ManagedAgent.class)
                 .table("mc_managed_agent")
                 .partitionKey("namespace", "TEXT", agent -> scope.namespace().value())
@@ -62,11 +68,18 @@ public final class PgAgentRepository implements AgentRepository {
         return agents.findById(scope.namespace().value(), id.value());
     }
 
-    /** Every agent of the namespace; a row that is no agent any more is logged and left out, the rest still listed. */
+    /**
+     * Every agent of the namespace the current scope may read, asked for in the query; a row that is no agent
+     * any more is logged and left out, the rest still listed.
+     */
     @Override
     public List<ManagedAgent> findAll() {
         RowMapper<ManagedAgent> agent = agents.mapper();
-        return sql.query("SELECT id, namespace, doc FROM mc_managed_agent WHERE namespace = ? ORDER BY name, id",
+        // An agent names no owner: only a filter of every one or of names lets one through.
+        SqlCondition readable = AccessFilterSql.of(access.filterFor(AccessAction.READ, AccessResource.Agent.class),
+                "NULL", "name");
+        return sql.query("SELECT id, namespace, doc FROM mc_managed_agent WHERE namespace = ? AND "
+                        + readable.sql() + " ORDER BY name, id",
                 row -> {
                     try {
                         return agent.map(row);
@@ -74,7 +87,7 @@ public final class PgAgentRepository implements AgentRepository {
                         log.warn("Agent {} cannot be read and is left out: {}", row.string("id"), e.getMessage());
                         return null;
                     }
-                }, scope.namespace().value())
+                }, readable.parametersAfter(scope.namespace().value()))
                 .stream().filter(Objects::nonNull).toList();
     }
 

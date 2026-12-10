@@ -1,44 +1,43 @@
 package ai.mindconnect.agent.management;
 
-import ai.mindconnect.agent.loop.domain.TurnId;
 import java.nio.file.Path;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-
-import org.junit.jupiter.api.Test;
-
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.port.out.AgentRepository;
 import java.util.Optional;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.session.domain.SessionStatus;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
+
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
+import ai.mindconnect.agent.management.domain.SessionAttachment;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** The management API over the same repositories the runtime's session store writes to. */
 class RepositorySessionManagementTest {
@@ -66,7 +65,7 @@ class RepositorySessionManagementTest {
     }
 
     private SessionManagement management(SessionDirectoryPolicy policy, SessionLifecycle lifecycle) {
-        return new RepositorySessionManagement(sessions, runtime, agents, policy, lifecycle);
+        return new RepositorySessionManagement(sessions, runtime, agents, policy, lifecycle, ScopeSupplier.local());
     }
 
     private Session open(String id, String user, String parent, String createdAt, Map<String, Object> metadata) {

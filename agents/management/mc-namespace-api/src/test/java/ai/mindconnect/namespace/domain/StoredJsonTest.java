@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,21 @@ class StoredJsonTest {
     void a_namespace_keeps_its_stored_form() throws IOException {
         assertStoredForm("namespace", new NamespaceDefinition(new Namespace("team-a"), "Team A",
                 Email.of("david@example.com"), CREATED, Set.of(Email.of("david@example.com")),
-                Set.of(Email.of("anna@example.com")), Map.of("API_KEY", "enc:abc123"), new Namespace("brand-x")));
+                Set.of(Email.of("anna@example.com")), Map.of("API_KEY", "enc:abc123"), new Namespace("brand-x"),
+                Map.of("support", Set.of(Email.of("anna@example.com"))),
+                List.of(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))));
+    }
+
+    /** A record written before namespaces had groups and grants reads with none: every definition open. */
+    @Test
+    void a_namespace_stored_before_groups_and_grants_reads_with_none() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/stored/namespace-before-groups.json")) {
+            NamespaceDefinition read = json.readValue(in, NamespaceDefinition.class);
+
+            assertThat(read.groups()).isEmpty();
+            assertThat(read.grants()).isEmpty();
+            assertThat(read.users()).containsExactly(Email.of("anna@example.com"));
+        }
     }
 
     /**

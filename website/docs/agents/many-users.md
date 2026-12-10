@@ -203,6 +203,9 @@ below the files: project over user over stored.
 
 ## Who may work where
 
+Which user may read, change or delete which session — their own, an admin's oversight, a rule of your
+own — is the installation's access policy: [Permissions: who may do what](./permissions.md).
+
 On a server, who may work in which namespace — admins and users by e-mail address, a namespace per
 brand, a namespace of one's own — is configured for the application:
 [Deploying the Admin UI](./admin-ui/deploying.md#who-may-work-where). In Spring Boot the same runtime is

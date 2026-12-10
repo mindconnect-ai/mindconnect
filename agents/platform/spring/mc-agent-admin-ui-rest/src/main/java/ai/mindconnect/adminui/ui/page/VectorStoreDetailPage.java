@@ -79,6 +79,8 @@ public final class VectorStoreDetailPage extends AdminPage {
         UiList header = UiList.of("vs-detail-head", name).icon("server");
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
                 .onClick(UiTrigger.go(BASE)));
+        header.action(UiAction.secondary("access", "Access").icon("lock")
+                .dispatch("GET", "/admin/api/access/vector-stores/" + name));
         page.child(header);
         page.child(UiText.of("vs-detail-meta", "template " + definition.templateName().orElse("")
                 + " · embedding " + definition.embeddingConfig()

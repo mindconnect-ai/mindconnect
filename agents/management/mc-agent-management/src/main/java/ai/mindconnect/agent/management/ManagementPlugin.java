@@ -1,20 +1,20 @@
 package ai.mindconnect.agent.management;
 
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
-import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
-import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -47,7 +47,7 @@ public final class ManagementPlugin implements Plugin {
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),
                 registry.get(AgentRepository.class),
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted),
-                registry.get(SessionLifecycle.class)));
+                registry.get(SessionLifecycle.class), registry.get(ScopeSupplier.class)));
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
         registry.contribute(SessionLifecycleListener.class,
                 event -> registry.get(SessionLifecycle.class).session(event));

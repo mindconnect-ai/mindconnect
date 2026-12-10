@@ -74,7 +74,7 @@ class VectorStoreApiControllerOwnershipTest {
         beans.addBean("vectorStoreService", stores);
         VectorStoreApiController controller = new VectorStoreApiController(service, new VectorStoreAccess(
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)),
-                beans.getBeanProvider(VectorStoreService.class)));
+                beans.getBeanProvider(VectorStoreService.class), new Oversight(sessions.runtime(), false)));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 

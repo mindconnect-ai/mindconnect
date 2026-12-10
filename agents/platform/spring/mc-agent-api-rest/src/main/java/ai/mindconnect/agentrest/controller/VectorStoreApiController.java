@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.NotConfiguredException;
@@ -165,10 +166,12 @@ public class VectorStoreApiController {
                     + "template; the template's settings are copied onto the store. Names starting "
                     + "with session- belong to chat upload stores and are refused (400).")
     @PostMapping("/stores")
-    public ResponseEntity<StoreView> createStore(@RequestBody CreateStoreRequest request) {
+    public ResponseEntity<StoreView> createStore(@RequestBody CreateStoreRequest request,
+                                                 @CurrentUser UserId caller) {
         if (request.name() == null || request.name().isBlank() || access.isReserved(request.name())) {
             return ResponseEntity.badRequest().build();
         }
+        require(request.name(), caller, AccessAction.MANAGE);
         return service.createStore(request.name(), request.template())
                 .map(StoreView::of)
                 .map(ResponseEntity::ok)
@@ -180,7 +183,7 @@ public class VectorStoreApiController {
                     + "embedding index for the other stores that list them.")
     @DeleteMapping("/stores/{name}")
     public ResponseEntity<Void> deleteStore(@PathVariable String name, @CurrentUser UserId caller) {
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.MANAGE);
         service.deleteStore(name);
         return ResponseEntity.noContent().build();
     }
@@ -232,7 +235,7 @@ public class VectorStoreApiController {
         if (request.fileId() == null || request.fileId().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.WRITE);
         try {
             String summary = service.ingestStoredFile(name, request.fileId(), caller);
             return ResponseEntity.ok(new IngestResult(request.fileId(), summary));
@@ -253,7 +256,7 @@ public class VectorStoreApiController {
                 || request.chunks().stream().anyMatch(c -> c.text() == null || c.text().isBlank())) {
             return ResponseEntity.badRequest().build();
         }
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.WRITE);
         return ResponseEntity.ok(service.upsertDocument(name, id, request.chunks()));
     }
 
@@ -261,7 +264,7 @@ public class VectorStoreApiController {
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
     public ResponseEntity<List<VectorStoreRestService.Entry>> entries(@PathVariable String name, @CurrentUser UserId caller) {
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.READ);
         return ResponseEntity.ok(service.entries(name));
     }
 
@@ -271,7 +274,7 @@ public class VectorStoreApiController {
     @DeleteMapping("/stores/{name}/entries/{entityId}")
     public ResponseEntity<Void> removeEntry(@PathVariable String name, @PathVariable String entityId,
                                             @CurrentUser UserId caller) {
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.WRITE);
         return service.removeEntry(name, entityId) == 0
                 ? ResponseEntity.notFound().build() : ResponseEntity.noContent().build();
     }
@@ -290,7 +293,7 @@ public class VectorStoreApiController {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        requireReachable(name, caller);
+        require(name, caller, AccessAction.USE);
         int topK = request.topK() == null || request.topK() <= 0 ? 5 : request.topK();
         try {
             return ResponseEntity.ok(service.search(name, request.query(), topK, 0,
@@ -301,10 +304,17 @@ public class VectorStoreApiController {
         }
     }
 
-    /** A 404 for the request when the store is a chat's upload store that is not the caller's. */
-    private void requireReachable(String name, UserId caller) {
+    /**
+     * A 404 for the request when the store is a chat's upload store that is not the caller's; a 403 when
+     * the caller reaches the store but may not do {@code action} with it ({@link VectorStoreAccess#allows}).
+     */
+    private void require(String name, UserId caller, AccessAction action) {
         if (!access.isReachable(name, caller)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such store");
+        }
+        if (!access.allows(name, caller, action)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You may not " + action.name().toLowerCase(java.util.Locale.ROOT) + " store '" + name + "'");
         }
     }
 }

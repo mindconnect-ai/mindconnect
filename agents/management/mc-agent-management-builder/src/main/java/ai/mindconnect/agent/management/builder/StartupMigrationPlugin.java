@@ -72,7 +72,9 @@ final class StartupMigrationPlugin implements Plugin {
                     migrationRunner.dataVersion().orElse("(none migrated)"));
         };
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data", migrate);
+            // As the system: the user whose request entered the namespace first must not narrow what is migrated.
+            NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data",
+                    namespace -> bound.runIn(Scope.of(namespace), () -> migrate.accept(namespace)));
             bound.onBind(firstUse);
             bound.runIn(Scope.of(startup), () -> {
                 firstUse.ensure(startup);

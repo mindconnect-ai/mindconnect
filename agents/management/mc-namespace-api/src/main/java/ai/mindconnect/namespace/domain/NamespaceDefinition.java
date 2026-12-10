@@ -3,12 +3,16 @@ package ai.mindconnect.namespace.domain;
 import ai.mindconnect.agent.scope.Namespace;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A namespace as the installation knows it: the partition everything else
@@ -30,6 +34,10 @@ import java.util.Set;
  *                    before the process's; values are stored encrypted, {@code enc:} prefixed
  * @param brand       the brand this namespace belongs to, as that brand's own namespace id; null
  *                    for none. A namespace is offered under the addresses of its brand only
+ * @param groups      the namespace's groups by name, each with its members by e-mail; never null. The
+ *                    access policy knows them as {@code group:<name>}
+ * @param grants      which definitions are for whom ({@link AccessGrant}); never null. A definition no
+ *                    grant covers is open to every member
  */
 public record NamespaceDefinition(
         Namespace id,
@@ -39,7 +47,9 @@ public record NamespaceDefinition(
         Set<Email> admins,
         Set<Email> users,
         Map<String, String> environment,
-        Namespace brand
+        Namespace brand,
+        Map<String, Set<Email>> groups,
+        List<AccessGrant> grants
 ) {
     public NamespaceDefinition {
         Objects.requireNonNull(id, "A namespace needs an id");
@@ -51,6 +61,10 @@ public record NamespaceDefinition(
         admins = Set.copyOf(shapers);
         users = Set.copyOf(workers);
         environment = environment == null ? Map.of() : Map.copyOf(environment);
+        Map<String, Set<Email>> named = new LinkedHashMap<>();
+        if (groups != null) groups.forEach((name, members) -> named.put(groupName(name), Set.copyOf(entries(members))));
+        groups = Collections.unmodifiableMap(named);
+        grants = grants == null ? List.of() : List.copyOf(grants);
     }
 
     /**
@@ -65,7 +79,7 @@ public record NamespaceDefinition(
         List<Email> shapers = admins == null ? List.of() : admins.stream().filter(Objects::nonNull).toList();
         Email creator = shapers.stream().findFirst().orElse(null);
         return new NamespaceDefinition(id, displayName, creator, now, new LinkedHashSet<>(shapers), Set.of(),
-                null, brand);
+                null, brand, Map.of(), List.of());
     }
 
     /** Whether this namespace belongs to {@code brand} — null being "no brand", which is a brand of its own kind. */
@@ -118,7 +132,7 @@ public record NamespaceDefinition(
         shapers.add(value);
         Set<Email> workers = entries(users);
         workers.remove(value);
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand, groups, grants);
     }
 
     /**
@@ -131,7 +145,7 @@ public record NamespaceDefinition(
         if (admins.contains(value) || users.contains(value)) return this;
         Set<Email> workers = entries(users);
         workers.add(value);
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, workers, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, workers, environment, brand, groups, grants);
     }
 
     /** This namespace with {@code entry} in the given role. */
@@ -150,7 +164,7 @@ public record NamespaceDefinition(
         shapers.remove(value);
         Set<Email> workers = entries(users);
         workers.add(value);
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand, groups, grants);
     }
 
     /** This namespace without {@code entry} in either list; the creator cannot be removed. */
@@ -164,16 +178,90 @@ public record NamespaceDefinition(
         shapers.remove(value);
         Set<Email> workers = entries(users);
         workers.remove(value);
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, shapers, workers, environment, brand, groups, grants);
     }
 
     public NamespaceDefinition withDisplayName(String displayName) {
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand, groups, grants);
     }
 
     /** This namespace with exactly {@code environment} as its variables ({@code null}: none). */
     public NamespaceDefinition withEnvironment(Map<String, String> environment) {
-        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand);
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand, groups, grants);
+    }
+
+    public NamespaceDefinition withGroups(Map<String, Set<Email>> groups) {
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand, groups, grants);
+    }
+
+    public NamespaceDefinition withGrants(List<AccessGrant> grants) {
+        return new NamespaceDefinition(id, displayName, createdBy, createdAt, admins, users, environment, brand, groups, grants);
+    }
+
+    /** This namespace with the group {@code name} of exactly {@code members}, made if it is new. */
+    public NamespaceDefinition withGroup(String name, Set<Email> members) {
+        Map<String, Set<Email>> named = new LinkedHashMap<>(groups);
+        named.put(groupName(name), members == null ? Set.of() : members);
+        return withGroups(named);
+    }
+
+    /** This namespace without the group {@code name}, which its grants then no longer name either. */
+    public NamespaceDefinition withoutGroup(String name) {
+        String group = groupName(name);
+        if (!groups.containsKey(group)) return this;
+        Map<String, Set<Email>> named = new LinkedHashMap<>(groups);
+        named.remove(group);
+        String entry = AccessGrant.group(group);
+        List<AccessGrant> kept = grants.stream().map(grant -> grant.grantees().contains(entry)
+                ? grant.withGrantees(grant.grantees().stream().filter(other -> !other.equals(entry)).collect(Collectors.toSet()))
+                : grant).toList();
+        return withGroups(named).withGrants(kept);
+    }
+
+    /** The groups {@code who} is a member of, by name. */
+    public Set<String> groupsOf(Actor who) {
+        Set<String> found = new LinkedHashSet<>();
+        if (who == null) return found;
+        groups.forEach((name, members) -> {
+            if (matches(members, who)) found.add(name);
+        });
+        return found;
+    }
+
+    /**
+     * This namespace with {@code grant} in place of the one for the same kind, name and action; a grant
+     * that names nobody stays, and keeps the definition for the managers.
+     */
+    public NamespaceDefinition withGrant(AccessGrant grant) {
+        Objects.requireNonNull(grant, "grant");
+        List<AccessGrant> kept = new ArrayList<>(grants.stream().filter(other -> !sameTarget(other, grant)).toList());
+        kept.add(grant);
+        return withGrants(kept);
+    }
+
+    /** This namespace without the grants on the definition or pattern {@code name} of {@code kind}: open again. */
+    public NamespaceDefinition withoutGrants(AccessGrant.Kind kind, String name) {
+        String target = name == null ? "" : name.strip();
+        return withGrants(grants.stream().filter(grant -> !(grant.kind() == kind && grant.name().equals(target))).toList());
+    }
+
+    /** The grants that cover the definition {@code name} of {@code kind}, by its name or a pattern. */
+    public List<AccessGrant> grantsOn(AccessGrant.Kind kind, String name) {
+        return grants.stream().filter(grant -> grant.covers(kind, name)).toList();
+    }
+
+    private static boolean sameTarget(AccessGrant one, AccessGrant other) {
+        return one.kind() == other.kind() && one.name().equals(other.name()) && one.action() == other.action();
+    }
+
+    /** A group's name: letters and digits, with spaces, dots, dashes and underscores between them. */
+    private static String groupName(String raw) {
+        String name = raw == null ? "" : raw.strip();
+        if (!name.matches("[\\p{L}\\p{N}]([\\p{L}\\p{N} ._-]*[\\p{L}\\p{N}])?")) {
+            throw new IllegalArgumentException("'" + name + "' is no group name: use letters, digits, spaces, dots,"
+                    + " dashes and underscores");
+        }
+        return name;
     }
 
     private static boolean matches(Set<Email> list, Actor who) {

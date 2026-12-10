@@ -7,6 +7,10 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -88,7 +92,7 @@ class NamespaceWriteGuardTest {
 
     private AgentManagement guardedFor(Scope scope) {
         return new GuardedRepositories.ManagedAgents(store,
-                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(scope)));
+                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(scope), () -> null));
     }
 
     private static ManagedAgent agent() {
@@ -153,7 +157,7 @@ class NamespaceWriteGuardTest {
             }
         };
         var guarded = new GuardedRepositories.ManagedAgents(managed,
-                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(Scope.of(ACME, ALICE))));
+                NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(Scope.of(ACME, ALICE)), () -> null));
         var id = AgentId.of("a1");
 
         assertThat(guarded.getAgents()).isEmpty();
@@ -187,5 +191,38 @@ class NamespaceWriteGuardTest {
         guardedFor(Scope.of(Namespace.DEFAULT, ALICE)).create(agent());
 
         assertThat(store.saved).containsExactly("helper");
+    }
+
+    @Test
+    void withTheRuntimesAccessGuardThePolicyDecidesAndItsNoIsAForbidden() {
+        AccessGuard onlyHelpers = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return what.equals(AccessResource.Agent.of("helper"));
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return allows(action, what);
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                if (!allows(action, what)) {
+                    throw new ai.mindconnect.agent.access.domain.AccessDeniedException(
+                            AccessPrincipal.of(Scope.of(ACME, ALICE)), action, what);
+                }
+            }
+        };
+        AgentManagement guarded = new GuardedRepositories.ManagedAgents(store, NamespaceWriteGuard.deferred(
+                () -> namespaces, () -> ScopeSupplier.fixed(Scope.of(ACME, ALICE)), () -> onlyHelpers));
+
+        guarded.create(agent());
+        assertThatThrownBy(() -> guarded.create(ManagedAgent.of(ai.mindconnect.agent.loop.domain.AgentDefinition
+                .of("trader", "any").withDescription("Trades").withInstructions("Trade."))))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("alice in acme may not manage Agent[name=trader, owner=null]");
+
+        assertThat(store.saved).as("alice is no admin; the policy lets her shape the helper").containsExactly("helper");
     }
 }

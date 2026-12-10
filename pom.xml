@@ -112,6 +112,7 @@
         <module>agents/management/mc-user-file</module>
         <module>agents/management/mc-user-pg</module>
         <module>agents/management/mc-credentials-pg</module>
+        <module>agents/management/mc-namespace-access</module>
         <module>agents/management/mc-namespace-api</module>
         <module>agents/management/mc-namespace</module>
         <module>agents/management/mc-namespace-file</module>
@@ -162,6 +163,7 @@
         <module>agents/session/mc-agent-plugin-toolregistry</module>
         <module>agents/session/mc-agent-plugin-filestore</module>
         <module>agents/session/mc-agent-session-api</module>
+        <module>agents/session/mc-agent-access-api</module>
         <module>agents/session/mc-agent-session</module>
         <module>agents/session/mc-agent-plugins-standard</module>
         <module>agents/session/mc-agent-session-file</module>
@@ -201,6 +203,7 @@
         <module>agents/session/mc-agent-plugin-llm</module>
         <module>agents/session/mc-agent-plugin-jtokkit</module>
         <module>agents/session/mc-agent-session-pg</module>
+        <module>agents/session/mc-access-sql</module>
         <module>agents/management/mc-agent-migration-pg</module>
         <module>agents/session/mc-agent-session-builder</module>
         <module>agents/management/mc-agent-management-builder</module>

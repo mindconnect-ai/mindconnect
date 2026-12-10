@@ -2,6 +2,7 @@ package ai.mindconnect.vectorstore.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
@@ -104,6 +105,12 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     public boolean isReachable(String name, VectorStoreCaller caller) {
         namespacePreparation.ensure();
         return ChatStorePolicy.isReachable(name, vectorStoreDefinitionRepository.findById(name), caller);
+    }
+
+    @Override
+    public AccessResource.VectorStore resourceOf(String name) {
+        namespacePreparation.ensure();
+        return ChatStorePolicy.resource(name, vectorStoreDefinitionRepository.findById(name));
     }
 
     @Override

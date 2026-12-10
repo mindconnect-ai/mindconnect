@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /** Keeps the rules of {@link NamespaceService} over a repository, changing one namespace at a time per process. */
 public class DefaultNamespaceService implements NamespaceService {
@@ -298,5 +299,10 @@ public class DefaultNamespaceService implements NamespaceService {
     @Override
     public Optional<NamespaceDefinition> removeVariable(Namespace id, UserId actor, String name) {
         return variables.remove(id, actor, name);
+    }
+
+    @Override
+    public NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change) {
+        return records.changeAccess(id, change);
     }
 }

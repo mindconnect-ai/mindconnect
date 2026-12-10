@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.tools.vector;
 
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -271,6 +275,47 @@ class VectorToolsTest {
      * from its own chat only — until its chat writes to it again, through the
      * upload pipeline or a tool, and the chat's user is recorded as its owner.
      */
+    @Test
+    void aKnowledgeBaseIsTheAccessPolicysToAnswerWhereThereIsAGuard() {
+        AccessGuard bobReadsOnly = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return true;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return !(user.equals(UserId.of("bob")) && action == AccessAction.WRITE
+                        && what.equals(AccessResource.VectorStore.of("kb")));
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+            }
+        };
+        ToolEnvironment unguarded = env;
+        env = new ToolEnvironment() {
+            @Override
+            public <T> Optional<T> get(Class<T> type) {
+                return type == AccessGuard.class ? Optional.of(type.cast(bobReadsOnly)) : unguarded.get(type);
+            }
+
+            @Override
+            public Optional<String> getString(String key) {
+                return unguarded.getString(key);
+            }
+        };
+
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("alice", SessionId.random())),
+                chunk("kb", "d", "shared knowledge"))).contains("Stored 1 chunk(s)");
+        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", SessionId.random())),
+                chunk("kb", "x", "planted"))).isEqualTo("Error: you may not write store 'kb'.");
+        assertThat(answer(tool(new VectorTools.DeleteFileFactory(), chat("bob", SessionId.random())),
+                Map.of("store", "kb", "file_id", "d"))).isEqualTo("Error: you may not write store 'kb'.");
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random())),
+                Map.of("store", "kb", "query", "knowledge"))).contains("shared knowledge");
+    }
+
     @Test
     void anUploadStoreWithoutOwnerIsReachableFromItsOwnChatUntilItGetsOne() {
         SessionId oldChat = SessionId.random();

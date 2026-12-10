@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.migration.keys;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -12,6 +10,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -28,6 +27,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** Stored sessions and managed agents on files, as the versions before the rename wrote them. */
 class StoredKeysMigrationTest {
@@ -92,10 +93,10 @@ class StoredKeysMigrationTest {
                 Session.ADDITIONAL_DIRECTORIES, List.of("/work/mice"),
                 "attachments", List.of(Map.of("id", "f1", "name", "owl.png")),
                 "title", "Owls"), Instant.parse("2026-11-02T00:00:00Z"));
-        new FileSessionRepository(data, json, SCOPE).insert(session);
+        new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL).insert(session);
         ManagedAgent managed = new ManagedAgent(AgentId.of("a1"), agent(), Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1);
-        new FileAgentRepository(data, json, SCOPE).insert(managed);
+        new FileAgentRepository(data, json, SCOPE, AccessFilterSupplier.ALL).insert(managed);
         Path sessionFile = data.resolve("local/sessions/s1/runtime-session.json");
         Path agentFile = data.resolve("local/managed-agents/a1.json");
         String currentSession = Files.readString(sessionFile);
@@ -111,7 +112,7 @@ class StoredKeysMigrationTest {
 
         assertThat(json.readTree(sessionFile.toFile())).isEqualTo(json.readTree(currentSession));
         assertThat(json.readTree(agentFile.toFile())).isEqualTo(json.readTree(currentAgent));
-        Session read = new FileSessionRepository(data, json, SCOPE).findById(sessionId).orElseThrow();
+        Session read = new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL).findById(sessionId).orElseThrow();
         assertThat(read.directories().workingDirectory()).contains(Path.of("/work/owls"));
         assertThat(read.agent().tools().getFirst().fixedParameters()).isEqualTo(Map.of("site", "example.org"));
         assertThat(migration(SCOPE).migrate()).as("a second run").contains("in 0 session(s) and 0 managed");

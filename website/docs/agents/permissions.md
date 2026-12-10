@@ -1,0 +1,344 @@
+---
+title: "Permissions: who may do what"
+description: The access policy of an installation — principals, actions, resources, the default rules, groups, where the runtime asks it (sessions, agents, tools, MCP servers, stores, skills), writing a rule of your own, replacing the policy, the audit listener, and how the Spring apps ask it.
+---
+
+# Permissions: who may do what
+
+Demos: `AccessDemo` and `ToolAccessDemo` in `agents/demo/mc-agent-management-demo`.
+
+Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles); the API alone is
+`mc-agent-access-api`, the default policy `mc-namespace-access`.
+
+One installation serves many users. Whether one of them may read, change or delete a session, shape
+an agent, have a tool called or search a store is a single question, asked in one place: the
+installation's `AccessPolicy`. The runtime asks it wherever a scope reaches a session or an agent, a
+model is offered tools, an MCP server is registered, a store or a skill is used — see
+[Where the runtime asks](#where-the-runtime-asks) — and the Spring apps ask the same policy. It is a
+plugin's service like any other: rules and groups are contributions, and a plugin of your own may
+replace the whole policy.
+
+This is not the same as [approvals](./approvals.md), which decide which tool an agent may call.
+
+## Principal, action, resource
+
+```java
+boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
+```
+
+- **`AccessPrincipal`** — who asks: a user, or nobody. A principal without a user is **the system** — a
+  job, a migration, the command line in `Scope.local()` — and acts for the whole namespace. It holds
+  the namespace the call works in and the groups the user is in there. The runtime makes it from the
+  call's `Scope` with the `PrincipalResolver`, which asks every `GroupProvider`.
+- **`AccessAction`** — five fixed verbs: `READ` (see it), `USE` (chat with an agent, have a tool
+  called, search a store, load a skill), `WRITE` (submit, steer, cancel, resume, fork, rename, attach,
+  switch the agent), `DELETE`, and `MANAGE` (create, change, delete and register agents, tools,
+  stores, MCP servers, namespace settings).
+- **`AccessResource`** — what the call acts on, typed, with its owner where it has one:
+  `Session(id, owner)` (also `Session.ofOwner(user)`, the sessions of one user, and `Session.any()`,
+  every user's), `Agent(name, owner)`, `Tool(name, group)`, `McpServer(name, transport)` with
+  `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `Namespace(id)`.
+
+What a refusal looks like depends on the action. A session or an agent the principal may not
+**read** does not exist for it: it is missing from every list, a find is empty, and a call that needs
+it says "There is no session …" — never "access denied", which would tell that it is there. What it
+may read but not use, change or delete refuses with `AccessDeniedException`.
+
+## The default rules
+
+`AccessPlugin` installs them, and the management builder installs the plugin by default. A namespace's
+admins are in two groups, one for each half of what an admin does:
+
+- **`namespace-manager`** shapes the configuration: agents, tools, stores, skills, remote MCP
+  servers, the namespace itself.
+- **`namespace-overseer`** oversees the other users' data: reads and deletes their sessions, and
+  changes them only with `access.admin-writes-foreign-sessions`.
+
+The namespace role admin gives both. In the open default namespace every user is a manager, and an
+overseer only with `access.open-default-namespace-overseers`. The installation's admins are in
+`installation-admin`, which counts as both groups in every namespace, and they alone register an MCP
+server that runs on the host.
+
+| Who | Sessions | Agents, tools, skills, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
+|---|---|---|---|---|
+| The system (no user) | everything | everything | everything | everything |
+| The owner | everything with their own sessions | — | — | — |
+| A user of the namespace | nothing of another user's | `READ`, `USE` | `READ`, `USE`, `WRITE` | `READ`, `USE` |
+| A manager (`namespace-manager`) | as a user | everything | everything | `READ`, `USE` |
+| An overseer (`namespace-overseer`) | `READ`, `DELETE` on every session; `WRITE` only with `access.admin-writes-foreign-sessions` | as a user | as a user | as a user |
+| An installation admin (`installation-admin`) | as an overseer | everything | everything | everything |
+
+A store with an owner (a chat's upload store) answers to its owner alone, admins included; one of a
+chat without an owner to its chat. A user's own agent is theirs to shape. Every user writes into a
+knowledge base, as their agents' `vector_upsert` always did; creating and deleting one is the
+managers'.
+
+Settings ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares)):
+
+| Setting | Default | What it decides |
+|---|---|---|
+| `access.admin-writes-foreign-sessions` | `false` | whether an overseer may also change another user's session — ask in it, steer, rename |
+| `access.open-default-namespace-overseers` | `false` | whether the users of the open default namespace, each a manager of its configuration, also oversee each other's sessions; the Spring starter turns it on while sign-in is off |
+| `access.installation-admins` | _(empty)_ | the installation's admins, by user id or e-mail address, comma-separated; the Spring starter names the dev user while sign-in is off |
+
+`AccessDemo` shows the rules at work — anna's session, ben who is a user like her, carol the admin,
+and sam of the support team, whose rule follows below:
+
+```java
+// carol creates the namespace, and so is its admin; anna, ben and sam work in it as users.
+runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
+ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+SessionId annasSession;
+try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT))) {
+    System.out.println("anna asks: " + session.ask("What is a thermos bottle for?"));
+    annasSession = session.sessionId();
+}
+
+// To ben, anna's session does not exist: not found, not listed.
+ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+System.out.println("ben finds anna's session: " + ben.openExistingSession(annasSession).isPresent());
+System.out.println("ben lists " + ben.sessionManagement().getSessions().size() + " sessions");
+
+// sam reads it through the support rule, and may not change it.
+ScopedManagement sam = runtime.in(Scope.of(ACME, SAM));
+System.out.println("sam reads " + sam.sessionManagement().getMessages(annasSession).size() + " messages");
+try {
+    sam.sessionManagement().rename(annasSession, "Read by support");
+} catch (AccessDeniedException refused) {
+    System.out.println("sam may not rename it: " + refused.getMessage());
+}
+
+// carol, the admin, reads it and deletes it, but may not ask in it.
+ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+try (ManagedSessionHandle session = carol.openExistingSession(annasSession).orElseThrow()) {
+    System.out.println("carol reads " + session.getMessages().size() + " messages");
+    try {
+        session.ask("Anything else?");
+    } catch (AccessDeniedException refused) {
+        System.out.println("carol may not ask in it: " + refused.getMessage());
+    }
+    session.delete();
+}
+System.out.println("anna finds her session after carol deleted it: " + anna.openExistingSession(annasSession).isPresent());
+```
+
+## Groups
+
+A `GroupProvider` answers `groupsOf(user, namespace)`; every one contributed is asked, and the
+principal is in each group any of them names. The plugin contributes two: the namespace roles
+(`namespace-manager` and `namespace-overseer` for a namespace's admins — in the open default
+namespace every user is a manager, and an overseer only with `access.open-default-namespace-overseers`,
+see [The open default namespace](./authentication.md#the-open-default-namespace)) and the
+installation's admins of `access.installation-admins`. Without a namespace service there are no
+roles to have: every user is a manager, nobody an overseer.
+
+In the Spring apps the groups of the caller's token can join them: set
+`mindconnect.access.token-groups-claim` to the claim that lists them — `groups` for Keycloak's group
+mapper — and each group becomes `group:<name>` (`/support` becomes `group:support`). Off unless set.
+
+## Groups and grants
+
+A namespace's admins can say who may use which of its definitions — agents, tools, MCP servers, vector
+stores, skills — without code. The namespace keeps its own groups, each a list of members by e-mail, and
+its grants: a kind, a name (or a pattern such as `bank_*`), the grantees — `group:<name>` and `user:<email>` — and
+the action, `USE`, which reading comes with. Both are stored with the namespace (`groups` and `grants` in
+its record, on files and in Postgres alike); a record written before reads with none.
+
+- A definition no grant covers is open to every member of the namespace, as before.
+- One a grant covers is for those the grant names, and the namespace's managers and the installation's
+  admins. Everybody else may neither use nor read it: it is missing from their lists of agents, the model
+  is not offered the tool, a call of it is refused, the knowledge tools and the REST API refuse the store,
+  a session does not load the skill.
+- Managing a definition stays the managers'. There are no deny entries.
+
+The plugin's group provider puts a user in `group:<name>` for each group of the namespace that lists their
+address — the same form a token's groups take — and `GrantAccessRule` stands after the rules of other
+plugins and before the default ones: on a definition with grants it allows those they name and refuses the
+rest, managers and the system it leaves to the default rules. For the lists it `refuses` the names granted
+only to others, so a store's query leaves them out (`AccessFilter.except`).
+
+From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
+`deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
+`GrantsDemo`, where carol restricts the agent `helpdesk` to the group `support`:
+
+```java
+// The group support with sam in it, and helpdesk for support only: stored with the namespace.
+AccessManagement access = carol.accessManagement();
+access.setGroupMembers("support", Set.of(samsEmail));
+access.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"), AccessAction.USE);
+```
+
+sam lists `helpdesk` and runs it; ben, a user like him, lists only `writer`, which has no grants, and
+opening a session on `helpdesk` is refused. `clearGrants` opens a definition to every member again.
+
+In the Admin UI a namespace's card has a **Groups** table for its admins — a group's members are entered
+like an invitation. The agent and skill forms have an **Access** field, *Everyone in the namespace* or
+*Selected groups and people*; tools and vector stores have an **Access** button that opens the same in a
+dialog. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`,
+and `GET`, `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
+`vector-stores`, `skills` — for the managers alone, 403 for anybody else.
+
+Every change to a group or a grant is told to the `AccessAuditListener`s as an `AccessChange` — who,
+on what, and what changed; the plugin's audit log writes it at `INFO`.
+
+## Where the runtime asks
+
+| Where | Asks | What a refusal looks like |
+|---|---|---|
+| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one | `USE` on the agent | `AccessDeniedException` |
+| The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
+| The knowledge tools on a knowledge base | `USE` to search, `WRITE` to add or remove | the tool's error |
+| The skills of a session | `USE` on the skill | the skill is not there |
+
+The tools, the stores and the skills are asked for the session's user, in the namespace the session
+runs in: a session acts for its user, and so does each sub-agent's session — what its agent names and
+its user may, both. A session without a user is the system's and keeps every tool and skill. A module
+below the management finds the policy as `AccessGuard` in the registry, which asks it for the work at
+hand; where there is none, nothing is checked.
+
+`ToolAccessDemo` lets the group `trading` alone use the `bank_*` tools. The rule:
+
+```java
+static Plugin tradingDesk() {
+    return Plugin.of("trading-desk", registry -> {
+        registry.contribute(GroupProvider.class,
+                (user, namespace) -> user.equals(ADA) ? Set.of("trading") : Set.of());
+        registry.contribute(AccessRule.class, AccessRule.on(AccessResource.Tool.class, (who, action, tool) ->
+                action == AccessAction.USE && tool.name().startsWith("bank_")
+                        ? (who.inGroup("trading") ? AccessVote.ALLOW : AccessVote.DENY)
+                        : AccessVote.ABSTAIN));
+    });
+}
+```
+
+The teller names `bank_balance`, `bank_transfer` and `weather`. In ada's session the model is offered
+all three, in bob's `weather` alone; when bob's model calls `bank_transfer` all the same, the call is
+answered with `Error: bank_transfer is not permitted for this user` and the bank runs nothing.
+
+## Writing a rule
+
+An `AccessRule` votes `ALLOW`, `DENY` or `ABSTAIN`. The policy asks the rules in their order and the
+first that does not abstain decides; where none decides, the answer is no. The default rules stand at
+`Ordered.LAST`, so a rule contributed at the default order is asked before them. `AccessDemo`'s
+support team brings its group and its rule in one plugin:
+
+```java
+static Plugin supportTeam() {
+    return Plugin.of("support-team", registry -> {
+        registry.contribute(GroupProvider.class,
+                (user, namespace) -> user.equals(SAM) ? Set.of("support") : Set.of());
+        registry.contribute(AccessRule.class, new SupportReadsSessions());
+    });
+}
+```
+
+The rule votes, and it also says which sessions it lets support read, so that lists stay in the store's
+query — see [Lists are filtered in the store](#lists-are-filtered-in-the-store):
+
+```java
+record SupportReadsSessions() implements AccessRule {
+
+    @Override
+    public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
+        return who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
+                ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+    }
+
+    @Override
+    public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
+        return Optional.of(who.inGroup("support") && action == AccessAction.READ
+                && type == AccessResource.Session.class ? AccessFilter.all() : AccessFilter.none());
+    }
+}
+```
+
+A rule before the default ones may also refuse what they would grant — here, deleting:
+
+```java
+PluginRegistry registry = registry(Plugin.of("read-only", into -> into.contribute(AccessRule.class,
+        (who, action, what) -> action == AccessAction.DELETE ? AccessVote.DENY : AccessVote.ABSTAIN)));
+```
+
+A rule decides from what it is given: the principal's groups, the resource's owner. What it needs to
+know about a user goes into a group, from a `GroupProvider`.
+
+## Lists are filtered in the store
+
+A list does not load the namespace to check each session or agent: the store asks for the ones the scope
+may read in its own query — on Postgres a condition such as `user_id = ANY(?)`, on files a test of each
+one as it is read. The session stores filter `findAll`, `findByUser` and `findByParent`, the agent stores
+`findAll`; reading one by its id is not filtered there, the management checks it.
+
+The filter is the policy's answer to `filterFor(principal, action, type)`, an `AccessFilter`: `all()`,
+`none()`, `ownedBy(users)`, `keys(ids or names)`, `anyOf(filters)` or `except(filter, names or patterns)`. The default policy gathers what each
+rule `narrow`s to — by the default rules a user lists their own sessions, an overseer and the system every
+one, everybody every agent. A rule counts only for the kinds it `concerns()` — by default every kind;
+`AccessRule.on(AccessResource.Tool.class, …)` makes one about tools alone, as `ToolAccessDemo`'s is, and
+the lists of sessions and agents stay filtered. A rule that concerns the kind and does not narrow, as a
+lambda does not, makes the list every one, marked imprecise: it costs speed, never access, since the check
+of each one behind the list stays. A
+refusal is not taken off the filter either, for the same reason. A rule that only ever abstains or
+refuses for some principal says `AccessFilter.none()` for them. What a rule `refuses` — the grants' rule
+the names granted only to others — is left out whatever the others let through.
+
+A store gets the filter from the `AccessFilterSupplier` in the registry, for the scope at hand, as it gets
+the namespace from the `ScopeSupplier`; without the access plugin it lists every one. A store on Postgres
+turns it into SQL with `AccessFilterSql.of(filter, ownerColumn, keyColumn)` (`mc-access-sql`), which
+answers with an `mc-jdbc` `SqlCondition`: its `sql()` goes into the query, its `parametersAfter(...)` to
+`Sql`.
+
+What the runtime does for the whole namespace runs as the system and sees every session, whichever user's
+call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
+session, a caller's sub-agent sessions, the usage of a session with those under it, the turns under a
+session that is stopped. Code of your own that must see beyond the user binds `Scope.of(namespace)`
+around it with the `ScopeSupplier`'s `runIn`, or lists through `SystemSessionRepository.of(…)`.
+
+## Replacing the policy
+
+The plugin offers its policy with `provideDefault`; a plugin that provides `AccessPolicy` replaces it,
+rules and all. From `SessionAccessTest`:
+
+```java
+AccessPolicy nobodyButTheSystem = (who, action, what) -> who.isSystem();
+try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
+        registry.provide(AccessPolicy.class, () -> nobodyButTheSystem)))) {
+```
+
+`PrincipalResolver` is replaced the same way, for an installation whose groups come from elsewhere.
+
+## The audit listener
+
+Every decision of the default policy is told to each contributed `AccessAuditListener`, after it
+is made; a listener that fails changes no decision. `AccessDecision.reachesForeignResource()` says
+whether a user was let at what belongs to another user — with the refusals, what an audit trail
+keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
+`INFO`, and every refusal and every look at another user's resource at `DEBUG` (category
+`ai.mindconnect.namespace.access.service.AccessAuditLog`). A listener of your own:
+
+```java
+try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+        registry.contribute(AccessAuditListener.class, decisions::add)))) {
+```
+
+## Spring
+
+The REST API, the Admin UI and the chat page ask the runtime's policy for the caller of the request:
+`SessionAccess` (and with it `CallerSessionAccess`), `VectorStoreAccess`, `Oversight` and
+`SessionOwnership`. Reading a session (`ownedOrAdministered`) is `READ`, chatting in it (`owned`) is
+`WRITE`, overseeing other users' data — usage, traces, working memory, memories — is `READ` on every
+user's sessions. A request without a caller reaches nothing.
+
+The REST endpoints that change a session — chat, steer, cancel, answer a question, withdraw a waiting
+message, fork as child, compress, change the working directory, attach and detach files, delete
+messages — ask for `WRITE`, deleting it for `DELETE`: a session the caller may not read answers 404,
+one they may read but not change 403. The vector store endpoints ask `USE` to search, `WRITE` to
+ingest or remove, `MANAGE` to create or delete a store. In the Admin UI, writing an agent or a skill
+asks the policy for `MANAGE`; the other stores of a namespace's admins, and the routes
+(`NamespaceAccessInterceptor`), still ask the role.
+
+The rules, groups and listeners of your application are plugins: a `Plugin` bean is installed into
+the runtime ([Spring Boot](./spring-starter.md)), and the settings above are properties under
+`mindconnect.`, such as `mindconnect.access.admin-writes-foreign-sessions=true`.

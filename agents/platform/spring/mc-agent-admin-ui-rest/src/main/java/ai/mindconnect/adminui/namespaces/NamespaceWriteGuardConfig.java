@@ -1,5 +1,8 @@
 package ai.mindconnect.adminui.namespaces;
 
+import java.util.Optional;
+
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
@@ -9,6 +12,7 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
@@ -43,10 +47,12 @@ public class NamespaceWriteGuardConfig {
      */
     @Bean
     static BeanPostProcessor namespaceWriteGuards(ObjectProvider<NamespaceService> namespaces,
-                                                  ObjectProvider<ScopeSupplier> scope) {
+                                                  ObjectProvider<ScopeSupplier> scope,
+                                                  ObjectProvider<PluginRegistry> registry) {
         return new BeanPostProcessor() {
-            private final NamespaceWriteGuard guard =
-                    NamespaceWriteGuard.deferred(namespaces::getIfAvailable, scope::getIfAvailable);
+            private final NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(namespaces::getIfAvailable,
+                    scope::getIfAvailable, () -> Optional.ofNullable(registry.getIfAvailable())
+                            .flatMap(found -> found.find(AccessGuard.class)).orElse(null));
 
             private NamespaceWriteGuard guard() {
                 return guard;

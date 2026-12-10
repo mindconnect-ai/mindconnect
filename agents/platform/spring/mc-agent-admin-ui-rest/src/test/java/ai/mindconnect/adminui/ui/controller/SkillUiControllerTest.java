@@ -30,7 +30,7 @@ class SkillUiControllerTest {
         var beans = new StaticListableBeanFactory();
         beans.addBean("skillRepository", repository);
         return new SkillUiController(beans.getBeanProvider(SkillRepository.class),
-                ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"));
+                ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"), TestAccess.none());
     }
 
     private static Skill stored(String name, boolean enabled) {
@@ -71,6 +71,33 @@ class SkillUiControllerTest {
 
         assertThat(created).contains("'weekly report' cannot be used as a name here");
         assertThat(repository.findAll()).isEmpty();
+    }
+
+    @Test
+    void aManagerCreatesASkillForAGroup_andItsFormShowsTheSelection() throws Exception {
+        var namespaces = new ai.mindconnect.namespace.service.DefaultNamespaceService(
+                new ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository(),
+                ai.mindconnect.agent.scope.Namespace.DEFAULT);
+        var acme = new ai.mindconnect.agent.scope.Namespace("acme");
+        namespaces.create("acme", null, ALICE);
+        namespaces.changeAccess(acme, ns -> ns.withGroup("support", java.util.Set.of()));
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("skillRepository", repository);
+        var managed = new SkillUiController(beans.getBeanProvider(SkillRepository.class),
+                ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"),
+                TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, ALICE)));
+
+        assertThat(json(managed.newForm())).contains("Everyone in the namespace").contains("group:support");
+        managed.create(Map.of("name", "release", "description", "d", "instructions", "i",
+                "access", "SELECTED", "accessWho", List.of("group:support")), ALICE);
+
+        assertThat(namespaces.findNamespace(acme).orElseThrow().grants()).singleElement().satisfies(grant -> {
+            assertThat(grant.kind()).isEqualTo(ai.mindconnect.namespace.domain.AccessGrant.Kind.SKILL);
+            assertThat(grant.name()).isEqualTo("release");
+            assertThat(grant.grantees()).containsExactly("group:support");
+        });
+        Skill release = repository.findAll().getFirst();
+        assertThat(json(managed.editForm(release.id().value()).getBody())).contains("\"value\":\"SELECTED\"");
     }
 
     private static String json(Object node) throws Exception {

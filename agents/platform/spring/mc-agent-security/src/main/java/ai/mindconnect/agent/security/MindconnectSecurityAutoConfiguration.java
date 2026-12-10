@@ -25,6 +25,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import ai.mindconnect.agent.access.port.out.GroupProvider;
+import ai.mindconnect.plugin.Plugin;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -78,6 +80,17 @@ public class MindconnectSecurityAutoConfiguration {
     ApiAuthentication apiAuthentication(ApiTokenService tokens, UserRecorder recorder, JwtDecoder jwtDecoder,
                                         JsonMapperFactory json) {
         return new ApiAuthentication(tokens, recorder, jwtDecoder, json);
+    }
+
+    /**
+     * The groups of the caller's token as access groups ({@link TokenGroupProvider}), where
+     * {@code mindconnect.access.token-groups-claim} names the claim that lists them — off otherwise.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "mindconnect.access.token-groups-claim")
+    Plugin tokenGroupPlugin(@Value("${mindconnect.access.token-groups-claim}") String claim) {
+        TokenGroupProvider provider = new TokenGroupProvider(claim.strip());
+        return Plugin.of("token-groups", registry -> registry.contribute(GroupProvider.class, provider));
     }
 
     /**

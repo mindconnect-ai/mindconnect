@@ -1,20 +1,25 @@
 package ai.mindconnect.mcp.gateway.local.service;
 
-import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
-
-import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
-import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
-import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
-import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
-import ai.mindconnect.mcp.gateway.domain.McpServerId;
-import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.domain.McpTool;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
+import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
+import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
+import ai.mindconnect.mcp.gateway.domain.McpTool;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Administering the registrations of the in-process gateway.
@@ -22,6 +27,13 @@ import java.util.Optional;
  * <p>Writes go to the repository; whatever the gateway had discovered for
  * that server is dropped in the same breath, so a saved change is visible on
  * the next lookup instead of at the next restart.
+ *
+ * <p>Registering, changing, probing, refreshing and deleting a server needs
+ * {@link AccessAction#MANAGE} on it, asked of the installation's {@link AccessGuard}
+ * where there is one: by the default rules the namespace's managers', and for a
+ * server that runs on the host — a process or a container — the installation's
+ * admins' alone. Whether such a server starts at all stays {@link
+ * ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy}'s question.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -29,10 +41,14 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     private final McpServerRepository repository;
     private final LocalMcpGateway gateway;
+    private final Supplier<Optional<AccessGuard>> guard;
 
-    public LocalMcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway) {
+    /** @param guard the installation's access guard, if there is one, looked up at each write */
+    public LocalMcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway,
+                                 Supplier<Optional<AccessGuard>> guard) {
         this.repository = repository;
         this.gateway = gateway;
+        this.guard = guard;
     }
 
     @Override
@@ -47,6 +63,8 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void save(McpServerRegistration registration) {
+        repository.findById(registration.id()).ifPresent(this::requireManage);
+        requireManage(registration);
         McpServerRegistration stamped = new McpServerRegistration(
                 registration.id(),
                 registration.displayName(),
@@ -61,6 +79,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void delete(McpServerId id) {
+        repository.findById(id).ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
     }
@@ -72,12 +91,14 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void refresh(McpServerId id) {
+        repository.findById(id).ifPresent(this::requireManage);
         gateway.forget(id);
         log.info("MCP server '{}': discovery dropped, next lookup asks again", id);
     }
 
     @Override
     public McpProbeResult probe(McpServerRegistration draft) {
+        requireManage(draft);
         long started = System.currentTimeMillis();
         try {
             List<McpTool> tools = gateway.probeTools(draft);
@@ -86,6 +107,21 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
             log.info("probe of MCP server '{}' failed: {}", draft.id(), e.toString());
             return McpProbeResult.failure(rootMessage(e), System.currentTimeMillis() - started);
         }
+    }
+
+    /** @throws AccessDeniedException if whoever the work runs for may not manage the server */
+    private void requireManage(McpServerRegistration registration) {
+        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE, resource(registration)));
+    }
+
+    /** The server as the access policy knows it: by the name it shows, as its tools' subgroup does, and how it runs. */
+    static AccessResource.McpServer resource(McpServerRegistration registration) {
+        AccessResource.McpServer.Transport transport = switch (registration.target()) {
+            case McpTarget.Process ignored -> AccessResource.McpServer.Transport.PROCESS;
+            case McpTarget.Docker ignored -> AccessResource.McpServer.Transport.DOCKER;
+            case McpTarget.Http ignored -> AccessResource.McpServer.Transport.REMOTE;
+        };
+        return AccessResource.McpServer.of(registration.displayName(), transport);
     }
 
     /**

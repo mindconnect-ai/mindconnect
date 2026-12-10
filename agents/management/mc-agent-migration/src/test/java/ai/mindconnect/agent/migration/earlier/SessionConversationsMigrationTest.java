@@ -1,10 +1,5 @@
 package ai.mindconnect.agent.migration.earlier;
 
-import java.util.Optional;
-
-import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,24 +8,27 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
-import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;
+import ai.mindconnect.agent.migration.adapter.file.FileEarlierRuntimeData;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.file.FileSessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Sessions of the runtime whose messages were kept as conversations: one at
@@ -61,7 +59,7 @@ class SessionConversationsMigrationTest {
 
     @Test
     void each_session_gets_the_messages_of_its_conversation_once() throws IOException {
-        FileSessionRepository sessions = new FileSessionRepository(data, json, SCOPE);
+        FileSessionRepository sessions = new FileSessionRepository(data, json, SCOPE, AccessFilterSupplier.ALL);
         FileSessionMessageRepository target = new FileSessionMessageRepository(data, json, SCOPE, NOW);
         Map<String, Object> continuing = Map.of(SessionConversationsMigration.CONVERSATION_ID, "c9");
         sessions.insert(new Session(SessionId.of("root"), UserId.of("ada"), Optional.empty(), null, continuing, Instant.EPOCH));

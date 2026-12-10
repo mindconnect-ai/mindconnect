@@ -22,9 +22,9 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
-import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -91,7 +91,9 @@ public final class SubAgentPlugin implements Plugin {
                     new SubAgentToolResolver(subAgentsCallableBy(caller, session, sessionAgentResolver, projects), true))));
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(sessionAgentResolver, projects,
-                registry.supplier(SessionService.class), registry.supplier(SessionRepository.class),
+                registry.supplier(SessionService.class),
+                // A caller's children are found whoever the turn runs for.
+                SystemSessionRepository.of(registry),
                 // Not a default of its own: one this plugin offered would win over the management level's.
                 registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.setting(MAX_DEPTH)));
 

@@ -4,6 +4,7 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +31,7 @@ class PgNamespaceRepositoryTest {
 
     private static NamespaceDefinition acme(Email... users) {
         return new NamespaceDefinition(new Namespace("acme"), "ACME", DAVID,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null);
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null, null, null);
     }
 
     private static Actor who(String name) {
@@ -60,7 +61,7 @@ class PgNamespaceRepositoryTest {
     void findForAnswersTheNMSide() {
         repo.save(acme(ALICE));
         repo.save(new NamespaceDefinition(new Namespace("beta"), null, ALICE,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null, null, null));
 
         assertThat(repo.findFor(who("alice"))).extracting(NamespaceDefinition::id)
                 .containsExactly(new Namespace("acme"), new Namespace("beta"));
@@ -75,5 +76,26 @@ class PgNamespaceRepositoryTest {
         assertThat(repo.deleteById(new Namespace("acme"))).isTrue();
         assertThat(repo.deleteById(new Namespace("acme"))).isFalse();
         assertThat(repo.findAll()).isEmpty();
+    }
+
+    @Test
+    void theGroupsAndGrantsSurviveTheRoundTrip() {
+        NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("user:alice@local")));
+        repo.save(acme);
+
+        assertThat(repo.findById(new Namespace("acme"))).contains(acme);
+    }
+
+    @Test
+    void aRowWrittenBeforeGroupsAndGrantsReadsWithNone() {
+        repo.save(acme(ALICE));
+        // The row as it was stored before there were groups and grants: without the two keys.
+        Sql.of(TestDb.require()).execute("UPDATE mc_namespace SET doc = doc - 'groups' - 'grants'");
+
+        assertThat(repo.findById(new Namespace("acme"))).get()
+                .satisfies(ns -> assertThat(ns.groups()).isEmpty())
+                .satisfies(ns -> assertThat(ns.grants()).isEmpty())
+                .satisfies(ns -> assertThat(ns.users()).containsExactly(ALICE));
     }
 }

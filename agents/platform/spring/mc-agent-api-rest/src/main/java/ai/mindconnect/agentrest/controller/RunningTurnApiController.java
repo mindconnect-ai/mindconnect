@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.controller;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,7 +63,7 @@ public class RunningTurnApiController {
     @PostMapping("/steer")
     public SteeringJson steer(@PathVariable String sessionId, @RequestBody String message,
                               @CurrentUser UserId caller) {
-        Steering steering = sessionTurns.steer(accessible(sessionId, caller), List.of(new ContentPart.Text(message)));
+        Steering steering = sessionTurns.steer(accessible(sessionId, caller, AccessAction.WRITE), List.of(new ContentPart.Text(message)));
         log.info("POST /api/sessions/{}/steer → {}", sessionId, steering);
         return new SteeringJson(steering.name());
     }
@@ -73,7 +74,7 @@ public class RunningTurnApiController {
                     + "turn (FOLLOW_UP).")
     @GetMapping("/waiting-messages")
     public List<WaitingMessageJson> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionTurns.getWaitingMessages(accessible(sessionId, caller)).stream()
+        return sessionTurns.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ)).stream()
                 .map(WaitingMessageJson::of).toList();
     }
 
@@ -83,7 +84,7 @@ public class RunningTurnApiController {
     @DeleteMapping("/waiting-messages/{messageId}")
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId,
                                                 @CurrentUser UserId caller) {
-        boolean withdrawn = sessionTurns.withdrawMessage(accessible(sessionId, caller), messageId);
+        boolean withdrawn = sessionTurns.withdrawMessage(accessible(sessionId, caller, AccessAction.WRITE), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -94,15 +95,15 @@ public class RunningTurnApiController {
                     + "on only in this session.")
     @PostMapping("/fork-as-child")
     public SessionResponse forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        ManagedSession forked = management.forkAsChild(accessible(sessionId, caller));
+        ManagedSession forked = management.forkAsChild(accessible(sessionId, caller, AccessAction.WRITE));
         log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
         return SessionResponse.of(forked, Optional.empty());
     }
 
-    /** A 404 for the request whether the session is missing or someone else's that the caller does not administer. */
-    private SessionId accessible(String sessionId, UserId caller) {
+    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
+    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
         SessionId id = SessionId.of(sessionId);
-        sessionAccess.requireOwnedOrAdministered(id, caller);
+        sessionAccess.require(id, caller, action);
         return id;
     }
 }

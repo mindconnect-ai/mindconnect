@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agentrest.SessionFixture;
 import ai.mindconnect.agentrest.VectorStoreFixture;
 import ai.mindconnect.vectorstore.domain.StoreScope;
@@ -26,7 +28,8 @@ class VectorStoreAccessTest {
     private final SessionFixture sessions = new SessionFixture();
     private final VectorStoreService stores = VectorStoreFixture.inMemory();
     private final VectorStoreAccess access = new VectorStoreAccess(
-            new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)), provider(stores));
+            new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)), provider(stores),
+            new Oversight(sessions.runtime(), false));
 
     private static org.springframework.beans.factory.ObjectProvider<VectorStoreService> provider(VectorStoreService stores) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
@@ -85,5 +88,27 @@ class VectorStoreAccessTest {
         assertThat(access.isReachable("handbook", BOB)).isTrue();
         assertThat(access.isReserved("handbook")).isFalse();
         assertThat(access.isReserved("session-anything")).isTrue();
+    }
+
+    @Test
+    void what_a_caller_may_do_with_a_knowledge_base_is_the_policys_and_a_chats_store_is_its_users_whole() {
+        Oversight aliceManages = new Oversight(sessions.runtime(), false) {
+            @Override
+            public boolean allows(UserId caller, AccessAction action, AccessResource what) {
+                return action != AccessAction.MANAGE || ALICE.equals(caller);
+            }
+        };
+        VectorStoreAccess guarded = new VectorStoreAccess(new SessionAccess(sessions.runtime(), aliceManages),
+                provider(stores), aliceManages);
+        register("kb", StoreScope.GLOBAL, null);
+        SessionId gone = SessionId.random();
+        String bobsUploads = register("session-" + gone.value(), StoreScope.session(gone), "bob");
+
+        assertThat(guarded.allows("kb", BOB, AccessAction.USE)).isTrue();
+        assertThat(guarded.allows("kb", BOB, AccessAction.WRITE)).isTrue();
+        assertThat(guarded.allows("kb", BOB, AccessAction.MANAGE)).isFalse();
+        assertThat(guarded.allows("kb", ALICE, AccessAction.MANAGE)).isTrue();
+        assertThat(guarded.allows(bobsUploads, BOB, AccessAction.MANAGE)).isTrue();
+        assertThat(guarded.allows(bobsUploads, ALICE, AccessAction.USE)).isFalse();
     }
 }

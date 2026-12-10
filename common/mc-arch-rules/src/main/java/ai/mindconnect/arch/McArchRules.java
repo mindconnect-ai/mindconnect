@@ -122,12 +122,12 @@ public final class McArchRules {
             .as("D2: an adapter does not import another module's adapter"));
 
     /**
-     * D2: JDBC stays in the pg, jdbc and pgvector packages, so a module's
-     * other packages run without a database.
+     * D2: JDBC stays in the pg, jdbc, pgvector and sql packages, so a module's
+     * other packages run without a database. The rule's name stays as it is: it keys the frozen store.
      */
     @ArchTest
     static final ArchRule jdbcOnlyInDatabasePackages = FreezingArchRule.freeze(
-        noClasses().that().resideOutsideOfPackages("..pg..", "..jdbc..", "..pgvector..")
+        noClasses().that().resideOutsideOfPackages("..pg..", "..jdbc..", "..pgvector..", "..sql..")
             .should().dependOnClassesThat().resideInAnyPackage("ai.mindconnect.jdbc..", "java.sql..")
             .as("D2: only a pg, jdbc or pgvector package uses JDBC"));
 

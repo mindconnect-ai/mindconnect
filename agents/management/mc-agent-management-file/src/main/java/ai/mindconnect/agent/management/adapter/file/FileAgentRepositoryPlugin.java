@@ -2,6 +2,7 @@ package ai.mindconnect.agent.management.adapter.file;
 
 import java.util.List;
 
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
@@ -35,6 +36,6 @@ public final class FileAgentRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(AgentRepository.class, () -> new FileAgentRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
-                registry.get(ScopeSupplier.class)));
+                registry.get(ScopeSupplier.class), AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))));
     }
 }

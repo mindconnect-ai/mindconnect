@@ -31,6 +31,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-domain</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
         <!-- Without an embedding gateway the knowledge tools are not offered. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

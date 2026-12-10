@@ -1,34 +1,37 @@
 package ai.mindconnect.adminui.namespaces;
 
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
+
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
-import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
-import java.util.List;
-import java.util.Optional;
-
 /**
  * The stores a namespace's admins own, each wrapped in the one question that
- * decides it ({@link NamespaceWriteGuard}). Reading is untouched — a user of a
+ * decides it ({@link NamespaceWriteGuard}): for agents and skills the
+ * installation's access policy ({@code MANAGE}), for the rest the role. Reading is untouched — a user of a
  * namespace chats with its agents, which means loading them — so only the
  * writing methods ask.
  *
@@ -49,26 +52,26 @@ public final class GuardedRepositories {
 
         @Override
         public ManagedAgent create(ManagedAgent agent) {
-            guard.requireAdmin("an agent");
+            guard.require(AccessAction.MANAGE, () -> AccessResource.Agent.of(agent.definition().name()), "an agent");
             return delegate.create(agent);
         }
 
         @Override
         public ManagedAgent update(AgentId id, long expectedVersion,
                                    UnaryOperator<ManagedAgent> change) {
-            guard.requireAdmin("an agent");
+            manage(id);
             return delegate.update(id, expectedVersion, change);
         }
 
         @Override
         public ManagedAgent copy(AgentId id) {
-            guard.requireAdmin("an agent");
+            manage(id);
             return delegate.copy(id);
         }
 
         @Override
         public void delete(AgentId id) {
-            guard.requireAdmin("an agent");
+            manage(id);
             delegate.delete(id);
         }
 
@@ -85,6 +88,13 @@ public final class GuardedRepositories {
         @Override
         public Optional<ManagedAgent> findAgentByName(String name) {
             return delegate.findAgentByName(name);
+        }
+
+        /** One that does not exist is asked about by the role alone. */
+        private void manage(AgentId id) {
+            delegate.findAgentById(id).ifPresentOrElse(agent -> guard.require(AccessAction.MANAGE,
+                    () -> AccessResource.Agent.of(agent.definition().name()), "an agent"),
+                    () -> guard.requireAdmin("an agent"));
         }
     }
 
@@ -224,13 +234,15 @@ public final class GuardedRepositories {
 
         @Override
         public Skill save(Skill skill) {
-            guard.requireAdmin("a skill");
+            guard.require(AccessAction.MANAGE, () -> AccessResource.Skill.of(skill.name()), "a skill");
             return delegate.save(skill);
         }
 
         @Override
         public void deleteById(SkillId id) {
-            guard.requireAdmin("a skill");
+            delegate.findById(id).ifPresentOrElse(
+                    skill -> guard.require(AccessAction.MANAGE, () -> AccessResource.Skill.of(skill.name()), "a skill"),
+                    () -> guard.requireAdmin("a skill"));
             delegate.deleteById(id);
         }
 

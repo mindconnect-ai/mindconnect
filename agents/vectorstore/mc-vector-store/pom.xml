@@ -40,6 +40,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
         <!-- Versions, StaleVersionException, SecretCipher, EnvVarResolver. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

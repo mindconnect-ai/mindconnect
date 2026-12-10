@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -41,13 +43,19 @@ public final class VectorIngestFileTool implements Tool {
     private final FileRoots roots;
     private final ToolCallScope callScope;
     private final FileTextReader reader;
+    private final AccessGuard guard;
 
-    /** @param reader turns a file into text; see {@link FileTextReader#chained} */
-    VectorIngestFileTool(VectorStoreService service, FileRoots roots, ToolCallScope callScope, FileTextReader reader) {
+    /**
+     * @param reader turns a file into text; see {@link FileTextReader#chained}
+     * @param guard  the installation's access guard; {@code null} for none
+     */
+    VectorIngestFileTool(VectorStoreService service, FileRoots roots, ToolCallScope callScope, FileTextReader reader,
+                         AccessGuard guard) {
         this.service = service;
         this.roots = roots;
         this.callScope = callScope;
         this.reader = reader;
+        this.guard = guard;
     }
 
     private Map<String, Object> parametersSchema() {
@@ -88,7 +96,7 @@ public final class VectorIngestFileTool implements Tool {
         if (relative == null || storeName == null) {
             return "Error: 'path' and 'store' are required.";
         }
-        String denied = VectorTools.refusedStore(service, storeName, callScope);
+        String denied = VectorTools.refusedStore(service, storeName, callScope, guard, AccessAction.WRITE);
         if (denied != null) {
             return denied;
         }
@@ -132,7 +140,7 @@ public final class VectorIngestFileTool implements Tool {
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
             ToolCallScope scope = caller.orElse(ToolCallScope.NONE);
-            return new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader);
+            return new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader, guard());
         }
     }
 }

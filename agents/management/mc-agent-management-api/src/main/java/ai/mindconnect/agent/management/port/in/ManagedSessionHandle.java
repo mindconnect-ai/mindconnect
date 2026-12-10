@@ -16,6 +16,10 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
  * {@link #fork()} hands out included. A closed handle does nothing more, as a {@link SessionHandle}:
  * what is done to the session here throws {@link IllegalStateException} too. The runtime makes it; a
  * program only holds it.
+ *
+ * <p>The runtime hands it out to a scope that may read the session. A turn, a steer, a cancel and what
+ * changes the session ask the installation's access policy first, and throw {@code AccessDeniedException}
+ * where the scope may not write the session — or, for {@link #delete()}, delete it.
  */
 public interface ManagedSessionHandle extends SessionHandle {
 
