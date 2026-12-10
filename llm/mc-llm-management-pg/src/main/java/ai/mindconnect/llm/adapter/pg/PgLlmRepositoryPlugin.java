@@ -2,7 +2,7 @@ package ai.mindconnect.llm.adapter.pg;
 
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import java.util.function.Supplier;
@@ -14,7 +14,7 @@ import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The LLM configurations and prices in the Postgres database the registry's {@link Sql} works on, a
- * namespace column per table, from the registry's {@link LlmScopeSupplier}.
+ * namespace column per table, from the registry's {@link TenantScope}.
  */
 public final class PgLlmRepositoryPlugin implements Plugin {
 
@@ -38,6 +38,6 @@ public final class PgLlmRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(LlmRepositoryFactory.class,
-                () -> new PgLlmRepositoryFactory(sql.get(), registry.get(LlmScopeSupplier.class)));
+                () -> new PgLlmRepositoryFactory(sql.get(), registry.get(TenantScope.class)));
     }
 }

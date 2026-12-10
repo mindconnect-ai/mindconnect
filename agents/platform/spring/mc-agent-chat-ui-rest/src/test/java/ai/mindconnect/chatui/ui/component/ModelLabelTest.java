@@ -1,7 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ModelLabelTest {
 
-    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
     private final EnvVarResolver env = EnvVarResolver.of(Map.of("OPENAI_MODEL", "bonsai-27b"));
 
     @Test

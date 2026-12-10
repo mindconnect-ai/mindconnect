@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.common.Versions;
 import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
@@ -25,10 +25,10 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     private final DocumentDirectory<LlmConfigId, LlmConfig> configDirectory;
 
-    public FileLlmConfigRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
+    public FileLlmConfigRepository(Path storageDir, ObjectMapper objectMapper, TenantScope scope) {
         this.configDirectory = DocumentDirectory.of(LlmConfig.class)
                 .path((LlmConfigId id) -> DIR + "/" + id.value() + ".json")
-                .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
+                .build(() -> FileRepo.open(storageDir, scope.tenant().namespace()), objectMapper);
     }
 
     @Override

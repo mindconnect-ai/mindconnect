@@ -6,7 +6,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
@@ -16,7 +16,7 @@ import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The LLM configurations and prices on files under the data directory, a folder per namespace of the
- * registry's {@link LlmScopeSupplier}, written with the registry's mapper.
+ * registry's {@link TenantScope}, written with the registry's mapper.
  */
 public final class FileLlmRepositoryPlugin implements Plugin {
 
@@ -40,6 +40,6 @@ public final class FileLlmRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(LlmRepositoryFactory.class, () -> new FileLlmRepositoryFactory(
-                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class), registry.get(LlmScopeSupplier.class)));
+                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class), registry.get(TenantScope.class)));
     }
 }

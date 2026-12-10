@@ -34,7 +34,7 @@ import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
@@ -110,7 +110,7 @@ class EffectiveConfigurationTest {
                     assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("file");
                     assertThat(registry.get(ToolSettingSource.class).get("dataBaseDir"))
                             .contains(dataDirectory.toString());
-                    assertThat(registry.get(LlmScopeSupplier.class).namespace()).isEqualTo("acme");
+                    assertThat(registry.get(TenantScope.class).tenant().namespace()).isEqualTo("acme");
                     assertThat(registry.get(WorkflowPartition.class).partition()).isEqualTo("acme");
                 });
     }

@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.memory;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.domain.LlmPriceList;
@@ -14,10 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /** In-memory {@link LlmPriceRepository} — process-lifetime storage, no persistence. */
 public class InMemoryLlmPriceRepository implements LlmPriceRepository {
 
-    private final LlmScopeSupplier scope;
+    private final TenantScope scope;
     private final Map<String, Map<LlmPriceId, LlmPrice>> store;
 
-    public InMemoryLlmPriceRepository(LlmScopeSupplier scope) {
+    public InMemoryLlmPriceRepository(TenantScope scope) {
         this.scope = scope;
         this.store = new ConcurrentHashMap<>();
     }
@@ -50,6 +50,6 @@ public class InMemoryLlmPriceRepository implements LlmPriceRepository {
 
     /** The entries of the namespace the scope names now, empty the first time it asks. */
     private Map<LlmPriceId, LlmPrice> namespace() {
-        return store.computeIfAbsent(scope.namespace(), namespace -> new ConcurrentHashMap<>());
+        return store.computeIfAbsent(scope.tenant().namespace(), namespace -> new ConcurrentHashMap<>());
     }
 }

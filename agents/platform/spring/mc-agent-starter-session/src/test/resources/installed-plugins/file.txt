@@ -114,7 +114,7 @@ ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
 ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-repository
 ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-repository
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-repository-file
-ai.mindconnect.llm.management.port.out.LlmScopeSupplier <- namespace-scope
+ai.mindconnect.scope.TenantScope <- namespace-scope
 ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- application
 ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
@@ -150,7 +150,7 @@ ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
-ai.mindconnect.llm.management.port.out.LlmScopeSupplier
+ai.mindconnect.scope.TenantScope
 ai.mindconnect.plugin.setting.SettingService
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue

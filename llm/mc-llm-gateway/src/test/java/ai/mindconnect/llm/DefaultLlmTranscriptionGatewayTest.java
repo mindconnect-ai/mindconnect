@@ -13,7 +13,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
@@ -41,7 +41,7 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @BeforeEach
     void setUp() {
-        repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        repository = new InMemoryLlmConfigRepository(TenantScope.local());
         repository.save(LlmConfig.of("whisper", StandardLlmModelProvider.OPENAI, "whisper-1")
                 .withType(LlmConfigType.SPEECH_TO_TEXT)
                 .withBaseUrl("https://api.openai.com")

@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.llm.management.domain.LlmPrice;
@@ -23,10 +23,10 @@ public class FileLlmPriceRepository implements LlmPriceRepository {
 
     private final DocumentDirectory<LlmPriceId, LlmPrice> priceDirectory;
 
-    public FileLlmPriceRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
+    public FileLlmPriceRepository(Path storageDir, ObjectMapper objectMapper, TenantScope scope) {
         this.priceDirectory = DocumentDirectory.of(LlmPrice.class)
                 .path((LlmPriceId id) -> DIR + "/" + id.value() + ".json")
-                .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
+                .build(() -> FileRepo.open(storageDir, scope.tenant().namespace()), objectMapper);
     }
 
     @Override

@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.pg;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -26,14 +26,14 @@ import ai.mindconnect.common.Versions;
 public final class PgLlmConfigRepository implements LlmConfigRepository {
 
     private final DocumentTable<LlmConfig> configs;
-    private final LlmScopeSupplier scope;
+    private final TenantScope scope;
 
     /** Takes the application's {@link Sql} and with it its JSON mapper, which needs mc-llm-jackson's module. */
-    public PgLlmConfigRepository(Sql sql, LlmScopeSupplier scope) {
+    public PgLlmConfigRepository(Sql sql, TenantScope scope) {
         this.scope = Objects.requireNonNull(scope, "scope");
         this.configs = DocumentTable.of(LlmConfig.class)
                 .table("mc_llm_config")
-                .partitionKey("namespace", "TEXT", c -> scope.namespace())
+                .partitionKey("namespace", "TEXT", c -> scope.tenant().namespace())
                 .id("id", "TEXT", c -> c.id().value())
                 .requiredColumn("name", "TEXT", LlmConfig::name)
                 .index("namespace", "name")
@@ -49,7 +49,7 @@ public final class PgLlmConfigRepository implements LlmConfigRepository {
     /** Checks the version against the row read {@code FOR UPDATE} and stores it one higher, in one transaction. */
     @Override
     public void save(LlmConfig config) {
-        configs.compute(scope.namespace(), config.id().value(), current ->
+        configs.compute(scope.tenant().namespace(), config.id().value(), current ->
                 config.withVersion(Versions.next(
                         current.map(LlmConfig::version).orElse(null), config.version(),
                         "LlmConfig", config.id().value())));
@@ -57,21 +57,21 @@ public final class PgLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public Optional<LlmConfig> findById(LlmConfigId id) {
-        return configs.findById(scope.namespace(), id.value());
+        return configs.findById(scope.tenant().namespace(), id.value());
     }
 
     @Override
     public Optional<LlmConfig> findByName(String name) {
-        return configs.findOne("WHERE namespace = ? AND name = ? ORDER BY id LIMIT 1", scope.namespace(), name);
+        return configs.findOne("WHERE namespace = ? AND name = ? ORDER BY id LIMIT 1", scope.tenant().namespace(), name);
     }
 
     @Override
     public List<LlmConfig> findAll() {
-        return configs.find("WHERE namespace = ? ORDER BY name, id", scope.namespace());
+        return configs.find("WHERE namespace = ? ORDER BY name, id", scope.tenant().namespace());
     }
 
     @Override
     public void deleteById(LlmConfigId id) {
-        configs.deleteById(scope.namespace(), id.value());
+        configs.deleteById(scope.tenant().namespace(), id.value());
     }
 }

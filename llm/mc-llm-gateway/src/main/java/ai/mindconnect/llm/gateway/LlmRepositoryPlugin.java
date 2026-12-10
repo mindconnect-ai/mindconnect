@@ -8,14 +8,14 @@ import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The LLM configurations and their prices, from the {@link LlmRepositoryFactory}
  * a store plugin provides — on files, in a database — and kept in memory where
- * none does, in the one namespace {@code local} unless an {@link LlmScopeSupplier}
+ * none does, in the one namespace {@code local} unless an {@link TenantScope}
  * says otherwise. With an {@link SecretCipher} in the registry, a
  * configuration's credentials are kept encrypted: the store stays plain, the key
  * wraps it. With a {@link ReadOnlyLlmConfigRepository} in the registry — the configs an
@@ -31,9 +31,9 @@ public final class LlmRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provideDefault(LlmScopeSupplier.class, LlmScopeSupplier::local);
+        registry.provideDefault(TenantScope.class, TenantScope::local);
         registry.provideDefault(LlmRepositoryFactory.class,
-                () -> new InMemoryLlmRepositoryFactory(registry.get(LlmScopeSupplier.class)));
+                () -> new InMemoryLlmRepositoryFactory(registry.get(TenantScope.class)));
         registry.provide(LlmConfigRepository.class, () -> {
             LlmConfigRepository stored = registry.get(LlmRepositoryFactory.class).llmConfigRepository();
             LlmConfigRepository kept = registry.find(SecretCipher.class)

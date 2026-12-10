@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.pg;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
@@ -10,9 +10,9 @@ import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 public class PgLlmRepositoryFactory implements LlmRepositoryFactory {
 
     private final Sql sql;
-    private final LlmScopeSupplier scope;
+    private final TenantScope scope;
 
-    public PgLlmRepositoryFactory(Sql sql, LlmScopeSupplier scope) {
+    public PgLlmRepositoryFactory(Sql sql, TenantScope scope) {
         this.sql = sql;
         this.scope = scope;
     }

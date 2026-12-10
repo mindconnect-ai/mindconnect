@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.adminui.namespaces.GuardedRepositories;
 import ai.mindconnect.adminui.namespaces.NamespaceWriteGuard;
@@ -113,7 +113,7 @@ class NamespaceSeedingTest {
         NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
         NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(() -> namespaceService, () -> scope);
         LlmConfigRepository llm = new GuardedRepositories.LlmConfigs(perNamespace(LlmConfigRepository.class,
-                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(LlmScopeSupplier.local()))), guard);
+                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))), guard);
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
                 AgentManagement.class,
                 ns -> agentStores.computeIfAbsent(ns, n -> agentStore())), guard);

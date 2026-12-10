@@ -14,7 +14,7 @@ import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +65,7 @@ class LlmChatGatewayWithConfigInMemoryTest {
         server.start();
 
         // The configs of one namespace, in memory.
-        configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
+        configs = new InMemoryLlmConfigRepository(TenantScope.fixed("demo"));
         chat = new DefaultLlmChatGateway(configs,
                 Map.of(StandardLlmModelProvider.OPENAI.providerId(), new OpenAiSdkChatModel()),
                 // Placeholders such as ${DEMO_OPENAI_KEY:sk-test} resolve from the process environment.

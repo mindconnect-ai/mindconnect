@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.memory;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.common.Versions;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -14,17 +14,17 @@ import java.util.concurrent.ConcurrentHashMap;
 /** In-memory {@link LlmConfigRepository} — process-lifetime storage, no persistence. */
 public class InMemoryLlmConfigRepository implements LlmConfigRepository {
 
-    private final LlmScopeSupplier scope;
+    private final TenantScope scope;
     private final Map<String, Map<LlmConfigId, LlmConfig>> store;
 
-    public InMemoryLlmConfigRepository(LlmScopeSupplier scope) {
+    public InMemoryLlmConfigRepository(TenantScope scope) {
         this.scope = scope;
         this.store = new ConcurrentHashMap<>();
     }
 
     /** A store for a program of its own, the {@code local} namespace, holding these configs. */
     public static InMemoryLlmConfigRepository of(LlmConfig... configs) {
-        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(TenantScope.local());
         for (LlmConfig config : configs) {
             repository.save(config);
         }
@@ -61,6 +61,6 @@ public class InMemoryLlmConfigRepository implements LlmConfigRepository {
 
     /** The entries of the namespace the scope names now, empty the first time it asks. */
     private Map<LlmConfigId, LlmConfig> namespace() {
-        return store.computeIfAbsent(scope.namespace(), namespace -> new ConcurrentHashMap<>());
+        return store.computeIfAbsent(scope.tenant().namespace(), namespace -> new ConcurrentHashMap<>());
     }
 }

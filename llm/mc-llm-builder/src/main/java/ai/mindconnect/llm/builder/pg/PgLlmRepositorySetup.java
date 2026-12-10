@@ -12,7 +12,7 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 
 /**
  * The Postgres store, in a class of its own so that the builder touches the optional modules
@@ -24,7 +24,7 @@ public final class PgLlmRepositorySetup {
     private PgLlmRepositorySetup() {
     }
 
-    public static LlmRepositoryFactory create(DataSource dataSource, LlmScopeSupplier scope) {
+    public static LlmRepositoryFactory create(DataSource dataSource, TenantScope scope) {
         Json json = new Json(new JsonMapperFactory(List.of(new JavaTimeModule(), new LlmJsonModule())).create());
         return new PgLlmRepositoryFactory(Sql.of(dataSource, json), scope);
     }

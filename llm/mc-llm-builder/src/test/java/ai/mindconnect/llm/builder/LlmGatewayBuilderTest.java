@@ -4,7 +4,7 @@ import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmGatewayBundle;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
@@ -84,7 +84,7 @@ class LlmGatewayBuilderTest {
 
     @Test
     void configsSavedThroughTheRuntimeLandInTheRepositoryGivenAndKeepTheirPlaceholder() {
-        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("tenant"));
+        InMemoryLlmConfigRepository repository = new InMemoryLlmConfigRepository(TenantScope.fixed("tenant"));
 
         new LlmGatewayBuilder()
                 .configRepository(repository)

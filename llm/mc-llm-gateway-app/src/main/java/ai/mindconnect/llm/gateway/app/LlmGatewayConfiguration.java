@@ -12,7 +12,7 @@ import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,8 +33,8 @@ import org.springframework.context.annotation.Configuration;
 class LlmGatewayConfiguration {
 
     @Bean
-    ThreadBoundLlmScopeSupplier scope() {
-        return new ThreadBoundLlmScopeSupplier();
+    BoundTenantScope scope() {
+        return new BoundTenantScope();
     }
 
     @Bean
@@ -44,13 +44,13 @@ class LlmGatewayConfiguration {
 
     @Bean
     @Conditional(LlmPersistence.InMemory.class)
-    LlmConfigRepository memoryLlmConfigRepository(LlmScopeSupplier scope) {
+    LlmConfigRepository memoryLlmConfigRepository(TenantScope scope) {
         return new InMemoryLlmConfigRepository(scope);
     }
 
     @Bean
     @Conditional(LlmPersistence.InMemory.class)
-    LlmPriceRepository memoryLlmPriceRepository(LlmScopeSupplier scope) {
+    LlmPriceRepository memoryLlmPriceRepository(TenantScope scope) {
         return new InMemoryLlmPriceRepository(scope);
     }
 

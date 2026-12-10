@@ -27,9 +27,9 @@ class ChatController {
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
     private final LlmChatGateway chat;
-    private final ThreadBoundLlmScopeSupplier scope;
+    private final BoundTenantScope scope;
 
-    ChatController(LlmChatGateway chat, ThreadBoundLlmScopeSupplier scope) {
+    ChatController(LlmChatGateway chat, BoundTenantScope scope) {
         this.chat = chat;
         this.scope = scope;
     }
@@ -49,7 +49,7 @@ class ChatController {
     @PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter stream(@PathVariable String namespace, @RequestBody ChatRequest request) {
         var llmRequest = request.toLlmRequest();
-        String bound = scope.namespace();
+        String bound = scope.tenant().namespace();
         SseEmitter emitter = new SseEmitter(0L);
         Cancellation cancellation = Cancellation.none();
         emitter.onCompletion(cancellation::cancel);

@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.memory;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
@@ -8,9 +8,9 @@ import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 /** The LLM repositories in memory, one store per namespace — nothing survives the process. */
 public class InMemoryLlmRepositoryFactory implements LlmRepositoryFactory {
 
-    private final LlmScopeSupplier scope;
+    private final TenantScope scope;
 
-    public InMemoryLlmRepositoryFactory(LlmScopeSupplier scope) {
+    public InMemoryLlmRepositoryFactory(TenantScope scope) {
         this.scope = scope;
     }
 

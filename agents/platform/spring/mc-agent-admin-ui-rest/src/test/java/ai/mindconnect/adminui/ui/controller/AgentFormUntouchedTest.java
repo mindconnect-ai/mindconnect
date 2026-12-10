@@ -33,7 +33,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
@@ -48,7 +48,7 @@ class AgentFormUntouchedTest {
             .registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private final SeedReader seeds = new SeedReader(json,
             pattern -> InitialDataPatternResolver.resolve("classpath*:initial-data/" + pattern));
-    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(TenantScope.local());
 
     private static ManagedAgent agent(AgentDefinition definition) {
         return new ManagedAgent(AgentId.random(), definition, Optional.empty(), Optional.empty(), Optional.empty(),

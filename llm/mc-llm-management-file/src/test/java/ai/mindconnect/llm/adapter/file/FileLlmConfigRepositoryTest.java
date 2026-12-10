@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
@@ -27,7 +27,7 @@ class FileLlmConfigRepositoryTest {
 
     @Test
     void a_config_written_with_a_field_this_version_does_not_know_still_loads() throws IOException {
-        FileLlmConfigRepository repo = new FileLlmConfigRepository(dir, strict, LlmScopeSupplier.fixed("test"));
+        FileLlmConfigRepository repo = new FileLlmConfigRepository(dir, strict, TenantScope.fixed("test"));
         LlmConfig stored = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
                 .withBaseUrl("http://localhost:1234");
         repo.save(stored);

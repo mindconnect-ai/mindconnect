@@ -6,7 +6,7 @@ import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import org.springframework.context.annotation.Conditional;
 import ai.mindconnect.llm.gateway.app.LlmPersistence;
 import org.springframework.context.annotation.Bean;
@@ -24,7 +24,7 @@ import javax.sql.DataSource;
 class PgLlmRepositoryConfiguration {
 
     @Bean
-    PgLlmRepositoryFactory pgLlmRepositoryFactory(DataSource dataSource, LlmScopeSupplier scope) {
+    PgLlmRepositoryFactory pgLlmRepositoryFactory(DataSource dataSource, TenantScope scope) {
         Json json = new Json(Json.defaults().mapper().copy().registerModule(new LlmJsonModule()));
         return new PgLlmRepositoryFactory(Sql.of(dataSource, json), scope);
     }

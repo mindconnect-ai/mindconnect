@@ -8,7 +8,7 @@ import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmUsage;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -24,7 +24,7 @@ class LlmCostServiceTest {
     private final InMemoryLlmConfigRepository configs = InMemoryLlmConfigRepository.of(
             concrete("openai", "gpt-5-mini"), concrete("claude", "claude-sonnet-4-6"),
             LlmConfig.alias("default", "openai"), LlmConfig.alias("broken", "gone"));
-    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
     private final LlmCostService service = new LlmCostService(prices, configs);
 
     {

@@ -14,7 +14,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,7 +50,7 @@ class MigrationServiceFileRepoTest {
         ObjectMapper json = new ObjectMapper().registerModule(new LlmJsonModule()).registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        repo = new EncryptingLlmConfigRepository(new FileLlmConfigRepository(dir, json, LlmScopeSupplier.fixed("test")), ENCRYPTION);
+        repo = new EncryptingLlmConfigRepository(new FileLlmConfigRepository(dir, json, TenantScope.fixed("test")), ENCRYPTION);
         service = new MigrationService(repo,
                 new ai.mindconnect.agent.management.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))), new InMemorySkillRepository(ScopeSupplier.local()), new InMemoryWorkflowDataRepository(),
                 json, encryption, new JsonMapperFactory(List.of(new LlmJsonModule())));

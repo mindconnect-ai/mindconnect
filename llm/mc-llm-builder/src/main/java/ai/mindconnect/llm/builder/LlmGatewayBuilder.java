@@ -24,7 +24,7 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
 import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
@@ -75,7 +75,7 @@ public final class LlmGatewayBuilder {
     private LlmPriceRepository priceRepository;
     private LlmRepositoryFactory repositoryFactory;
     private SecretResolver secretResolver = LlmConfigResolver::resolved;
-    private LlmScopeSupplier scope = LlmScopeSupplier.local();
+    private TenantScope scope = TenantScope.local();
 
     /**
      * Configs kept in memory, the program's whole store of them: configs from
@@ -166,7 +166,7 @@ public final class LlmGatewayBuilder {
      * The namespace configs and prices are kept in, asked on every call; {@code local} unless
      * said otherwise. Name it before {@link #configDirectory} or {@link #dataSource}.
      */
-    public LlmGatewayBuilder scope(LlmScopeSupplier scope) {
+    public LlmGatewayBuilder scope(TenantScope scope) {
         this.scope = scope;
         return this;
     }

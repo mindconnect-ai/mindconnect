@@ -11,7 +11,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 
 import java.util.List;
 import java.util.Map;
@@ -33,7 +33,7 @@ public final class LlmChatWithOwnChatModelDemo {
     public static void main(String[] args) {
         // The configs of one namespace. The key stays a placeholder in the store and
         // resolves on every call, here from mc.env.
-        LlmConfigRepository llmConfigRepository = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
+        LlmConfigRepository llmConfigRepository = new InMemoryLlmConfigRepository(TenantScope.fixed("demo"));
         llmConfigRepository.save(LlmConfig.of("openai-mini", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                 .withApiKey("${OPENAI_API_KEY}"));
         llmConfigRepository.save(LlmConfig.alias("agent-default", "openai-mini"));

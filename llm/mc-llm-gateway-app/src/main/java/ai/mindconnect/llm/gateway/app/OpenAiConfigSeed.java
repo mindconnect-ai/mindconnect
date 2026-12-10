@@ -29,10 +29,10 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static final String KEY = "${OPENAI_API_KEY}";
 
     private final LlmConfigRepository llmConfigRepository;
-    private final ThreadBoundLlmScopeSupplier scope;
+    private final BoundTenantScope scope;
     private final String namespace;
 
-    OpenAiConfigSeed(LlmConfigRepository llmConfigRepository, ThreadBoundLlmScopeSupplier scope,
+    OpenAiConfigSeed(LlmConfigRepository llmConfigRepository, BoundTenantScope scope,
                      @Value("${mindconnect.llm.seed-namespace:default}") String namespace) {
         this.llmConfigRepository = llmConfigRepository;
         this.scope = scope;

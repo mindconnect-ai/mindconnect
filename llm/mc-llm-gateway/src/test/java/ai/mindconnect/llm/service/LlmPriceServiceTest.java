@@ -2,7 +2,7 @@ package ai.mindconnect.llm.service;
 
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -26,8 +26,8 @@ class LlmPriceServiceTest {
 
     @BeforeEach
     void setUp() {
-        configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+        configs = new InMemoryLlmConfigRepository(TenantScope.local());
+        prices = new InMemoryLlmPriceRepository(TenantScope.local());
         service = new LlmPriceService(prices, configs);
         configs.save(LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
                 .withApiKey("key"));

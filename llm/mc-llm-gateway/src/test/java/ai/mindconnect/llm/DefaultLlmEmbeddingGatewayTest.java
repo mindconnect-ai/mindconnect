@@ -12,7 +12,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 
 import java.util.ArrayList;
@@ -34,7 +34,7 @@ class DefaultLlmEmbeddingGatewayTest {
 
     @BeforeEach
     void setUp() {
-        repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        repository = new InMemoryLlmConfigRepository(TenantScope.local());
         LlmEmbeddingModel model = (endpoint, name, texts) -> {
             models.add(name);
             return texts.stream().map(text -> new float[] {1f}).toList();

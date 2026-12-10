@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
@@ -44,7 +44,7 @@ class MigrationServiceApplyFieldTest {
 
     @BeforeEach
     void setUp() {
-        llmConfigs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        llmConfigs = new InMemoryLlmConfigRepository(TenantScope.local());
         service = new MigrationService(
                 llmConfigs,
                 new ai.mindconnect.agent.management.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))),

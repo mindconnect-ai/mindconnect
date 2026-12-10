@@ -22,7 +22,7 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.llm.management.domain.LlmPrice;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 
 /**
  * The prices of the home: every {@code llm-prices/*.json} in the stored form of an {@link LlmPrice}
@@ -42,7 +42,7 @@ final class ConfiguredPrice {
         // The configs only say which config an alias points at; no variable of theirs is resolved.
         InMemoryLlmConfigRepository inMemoryLlmConfigRepository = InMemoryLlmConfigRepository.of(
                 new ConfiguredModel(EnvVarResolver.system()).configs(home).toArray(LlmConfig[]::new));
-        InMemoryLlmPriceRepository inMemoryLlmPriceRepository = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
+        InMemoryLlmPriceRepository inMemoryLlmPriceRepository = new InMemoryLlmPriceRepository(TenantScope.local());
         prices(home).forEach(inMemoryLlmPriceRepository::save);
         return new LlmCostService(inMemoryLlmPriceRepository, inMemoryLlmConfigRepository).cost(SessionUsageMapper.llmUsages(usage));
     }

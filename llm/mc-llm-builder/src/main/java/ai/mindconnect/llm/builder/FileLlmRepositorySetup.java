@@ -9,7 +9,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.file.FileLlmRepositoryFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 
 /**
  * The file store, in a class of their own so that the builder touches the optional modules it
@@ -21,7 +21,7 @@ final class FileLlmRepositorySetup {
     private FileLlmRepositorySetup() {
     }
 
-    static LlmRepositoryFactory create(Path directory, LlmScopeSupplier scope) {
+    static LlmRepositoryFactory create(Path directory, TenantScope scope) {
         return new FileLlmRepositoryFactory(directory,
                 new JsonMapperFactory(List.of(new JavaTimeModule(), new LlmJsonModule())).create(), scope);
     }
