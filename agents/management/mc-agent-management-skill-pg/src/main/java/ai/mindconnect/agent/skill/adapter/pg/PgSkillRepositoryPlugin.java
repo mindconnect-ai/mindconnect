@@ -2,6 +2,7 @@ package ai.mindconnect.agent.skill.adapter.pg;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.skill.service.AccessFollowingSkillRepository;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -35,6 +36,7 @@ public final class PgSkillRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(SkillRepository.class,
-                () -> new PgSkillRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
+                () -> AccessFollowingSkillRepository.of(
+                        new PgSkillRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema(), registry));
     }
 }

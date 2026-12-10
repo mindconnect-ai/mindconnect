@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.List;
 
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -53,7 +54,8 @@ public final class SessionRetentionPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.provide(SessionRetentionSweep.class, () -> new SessionRetentionSweep(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),
-                registry.get(TurnService.class), registry.get(SessionManagement.class), retention(registry)));
+                registry.get(TurnService.class), registry.get(SessionManagement.class), retention(registry),
+                registry.get(ScopeSupplier.class)));
     }
 
     /**

@@ -49,4 +49,36 @@ class StartupMigrationPluginTest {
             });
         }
     }
+
+    @Test
+    void a_runtime_fixed_to_a_scope_with_a_user_migrates_as_the_system() {
+        java.util.concurrent.atomic.AtomicReference<ai.mindconnect.agent.scope.Scope> seen =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        ai.mindconnect.plugin.PluginRegistry registry = new ai.mindconnect.plugin.DefaultPluginRegistry();
+        ai.mindconnect.agent.scope.Scope annas = ai.mindconnect.agent.scope.Scope.of(
+                new ai.mindconnect.agent.scope.Namespace("acme"), ai.mindconnect.agent.UserId.of("anna"));
+        ai.mindconnect.plugin.Plugin migration = ai.mindconnect.plugin.Plugin.of("watching-migration", into ->
+                into.contribute(ai.mindconnect.agent.migration.Migration.class, new ai.mindconnect.agent.migration.Migration() {
+                    @Override
+                    public String id() {
+                        return "watching";
+                    }
+
+                    @Override
+                    public String version() {
+                        return "99.0.0";
+                    }
+
+                    @Override
+                    public String migrate() {
+                        seen.set(registry.get(ai.mindconnect.agent.scope.ScopeSupplier.class).get());
+                        return "watched";
+                    }
+                }));
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry)
+                .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
+                .scope(ai.mindconnect.agent.scope.ScopeSupplier.fixed(annas)).plugin(migration).build()) {
+            assertThat(seen.get()).isEqualTo(annas.withUser(null));
+        }
+    }
 }

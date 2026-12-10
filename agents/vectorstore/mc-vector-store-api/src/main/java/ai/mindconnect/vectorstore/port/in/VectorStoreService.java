@@ -2,17 +2,16 @@ package ai.mindconnect.vectorstore.port.in;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
-import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
@@ -21,10 +20,23 @@ import java.util.Optional;
  *
  * <p>The host's {@code vector-store.*} settings form the built-in {@value VectorStoreTemplate#DEFAULT}
  * template (not persisted, always present); a store name nobody registered resolves to it.
+ *
+ * <p>The service the registry hands out asks the installation's access guard for whoever the current work
+ * runs for, store by store ({@link ai.mindconnect.agent.access.domain.AccessResource.VectorStore}): a store
+ * the caller may not {@code READ} does not exist to it — it is missing from the lists, and naming it throws
+ * {@link NoSuchElementException}; searching needs {@code USE}, changing the entries {@code WRITE}, registering,
+ * changing and deleting a store {@code MANAGE}, refused with
+ * {@link ai.mindconnect.agent.access.domain.AccessDeniedException}. A chat's upload store belongs to the
+ * chat's user. Templates and indexes are not checked here. Work that must reach every store runs as the
+ * system.
  */
 public interface VectorStoreService {
 
-    /** The store by its definition as it is — registered or the default template's — registering nothing. */
+    /**
+     * The store by its definition as it is — registered or the default template's — registering nothing.
+     *
+     * @throws NoSuchElementException for a store the caller may not read
+     */
     VectorStore get(String name);
 
     /**
@@ -32,7 +44,8 @@ public interface VectorStoreService {
      * keeps its own settings. A chat's own upload store is registered as that chat's, owned by the
      * caller's user, and claimed for it when it has no owner yet.
      *
-     * @throws IllegalArgumentException for an unknown template
+     * @throws IllegalArgumentException for an unknown template, and for a chat store's name registered for
+     *                                  anything but its own chat
      */
     VectorStore getOrCreate(String name, VectorStoreSpec spec);
 
@@ -47,15 +60,6 @@ public interface VectorStoreService {
      * carries; empty for a knowledge base.
      */
     Optional<SessionId> chatOf(String name);
-
-    /** Whether {@code caller} may reach the store: a knowledge base is open, a chat's upload store is not. */
-    boolean isReachable(String name, VectorStoreCaller caller);
-
-    /**
-     * The store as the installation's access policy knows it: by its name, with the scope it is
-     * registered with and the user it belongs to, if any.
-     */
-    AccessResource.VectorStore resourceOf(String name);
 
     List<VectorStoreDefinition> findDefinitions();
 

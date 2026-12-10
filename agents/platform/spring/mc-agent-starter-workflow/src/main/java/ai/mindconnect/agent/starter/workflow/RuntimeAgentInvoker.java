@@ -20,6 +20,7 @@ import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -66,8 +67,16 @@ final class RuntimeAgentInvoker implements AgentInvoker {
      * is, the tools are the ones it names. A new agent without a model runs
      * on the installation's default config.
      */
+    /**
+     * As the system: the step brings the agent up to what the workflow says, whoever the run is for — a user
+     * who may not shape agents included; the workflow is the namespace's configuration, shaped by its managers.
+     */
     @Override
     public String upsertAgent(Map<String, Object> spec) {
+        return registry.get(ScopeSupplier.class).callAsSystem(() -> upsert(spec));
+    }
+
+    private String upsert(Map<String, Object> spec) {
         String name = text(spec.get("name"));
         if (name == null) {
             throw new IllegalArgumentException("agentSpec needs a 'name'");

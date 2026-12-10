@@ -147,9 +147,11 @@ public class NamespaceSeeding implements SmartInitializingSingleton {
             missing.add(namespace);
             return;
         }
-        ranHere.set(scope.getIfAvailable() instanceof ThreadBoundScopeSupplier bound
-                // Same namespace: no new entry, so this does not trigger the seeding again.
+        ScopeSupplier current = scope.getIfAvailable();
+        // As the system. Same namespace: no new entry, so this does not trigger the seeding again.
+        ranHere.set(current instanceof ThreadBoundScopeSupplier bound
                 ? bound.runIn(Scope.of(namespace), () -> seeder.installMissing(namespace))
+                : current != null ? current.callAsSystem(() -> seeder.installMissing(namespace))
                 : seeder.installMissing(namespace));
     }
 }

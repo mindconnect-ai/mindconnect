@@ -183,7 +183,7 @@ class NamespaceUiControllerTest {
         underBrand().create(user("alice"), Map.of("id", "team"), create);
 
         var bound = ai.mindconnect.agent.scope.ThreadBoundScopeSupplier.strict();
-        var filter = new ai.mindconnect.agent.starter.namespace.ScopeBindingFilter(bound, namespaces, users, BRAND_HOST);
+        var filter = new ai.mindconnect.agent.starter.namespace.ScopeBindingFilter(bound, namespaces, users, BRAND_HOST, null);
         MockHttpServletRequest next = atBrandHost("GET", "/chat");
         next.setSession(create.getSession());
         java.util.concurrent.atomic.AtomicReference<Namespace> seen = new java.util.concurrent.atomic.AtomicReference<>();

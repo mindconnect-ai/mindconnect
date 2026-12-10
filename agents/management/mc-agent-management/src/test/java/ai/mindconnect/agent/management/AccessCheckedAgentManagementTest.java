@@ -1,0 +1,63 @@
+package ai.mindconnect.agent.management;
+
+import java.util.Optional;
+import java.util.concurrent.Callable;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import org.junit.jupiter.api.Test;
+
+import static ai.mindconnect.agent.management.RuleGuard.OWNER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** The agent management the registry hands out: an agent that may not be read does not exist, shaping one is managing. */
+class AccessCheckedAgentManagementTest {
+
+    private static final Namespace TEST = new Namespace("test");
+    private static final UserId BEN = UserId.of("ben");
+
+    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final AgentManagement raw = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
+    private final AgentManagement checked = new AccessCheckedAgentManagement(raw,
+            () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
+
+    private static ManagedAgent agent(String name) {
+        return ManagedAgent.of(AgentDefinition.of(name, "any").withDescription("An agent.").withInstructions("Work."));
+    }
+
+    private <T> T as(UserId user, Callable<T> body) throws Exception {
+        return scope.callIn(Scope.of(TEST, user), body);
+    }
+
+    @Test
+    void an_agent_a_user_may_not_read_does_not_exist_for_them() throws Exception {
+        ManagedAgent secret = raw.create(agent(RuleGuard.SECRET));
+        raw.create(agent("helper"));
+
+        assertThat(as(BEN, checked::getAgents)).extracting(found -> found.definition().name()).containsExactly("helper");
+        assertThat(as(BEN, () -> checked.findAgentById(secret.id()))).isEmpty();
+        assertThat(as(BEN, () -> checked.findAgentByName(RuleGuard.SECRET))).isEmpty();
+        assertThat(as(OWNER, () -> checked.findAgentByName(RuleGuard.SECRET))).isPresent();
+    }
+
+    @Test
+    void creating_changing_copying_and_deleting_an_agent_is_the_managers() throws Exception {
+        ManagedAgent helper = raw.create(agent("helper"));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.create(agent("other")))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.update(helper.id(), helper.version(), stored -> stored)))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.copy(helper.id()))).isInstanceOf(AccessDeniedException.class);
+        assertThat(as(OWNER, () -> checked.copy(helper.id()))).isNotNull();
+        assertThat(checked.create(agent("by-the-system"))).as("the system shapes every agent").isNotNull();
+    }
+}

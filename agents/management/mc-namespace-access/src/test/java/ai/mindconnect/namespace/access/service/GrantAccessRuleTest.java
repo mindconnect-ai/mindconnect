@@ -97,17 +97,29 @@ class GrantAccessRuleTest {
     }
 
     @Test
-    void a_list_leaves_out_what_is_granted_to_others_and_keeps_what_is_open_or_theirs() {
+    void a_grant_narrows_no_list_and_the_check_of_each_leaves_out_what_is_granted_to_others() {
         AccessFilter bobs = policy.filterFor(who(BOB), AccessAction.READ, AccessResource.Agent.class);
-        AccessFilter annas = policy.filterFor(who(ANNA), AccessAction.READ, AccessResource.Agent.class);
-        AccessFilter carols = policy.filterFor(who(CAROL), AccessAction.READ, AccessResource.Agent.class);
 
-        assertThat(bobs.matches(null, "helpdesk")).isFalse();
-        assertThat(bobs.matches(null, "writer")).isTrue();
-        assertThat(annas.matches(null, "helpdesk")).isTrue();
-        assertThat(carols).isEqualTo(AccessFilter.all());
-        assertThat(policy.filterFor(who(ANNA), AccessAction.READ, AccessResource.Tool.class).matches(null, "bank_x"))
-                .isFalse();
+        assertThat(new GrantAccessRule(() -> Optional.of(namespaces))
+                .narrow(who(BOB), AccessAction.READ, AccessResource.Agent.class)).isEmpty();
+        assertThat(bobs.isAll()).as("the store loads every one").isTrue();
+        assertThat(policy.allows(who(BOB), AccessAction.READ, AccessResource.Agent.of("helpdesk"))).isFalse();
+        assertThat(policy.allows(who(BOB), AccessAction.READ, AccessResource.Agent.of("writer"))).isTrue();
+        assertThat(policy.allows(who(ANNA), AccessAction.READ, AccessResource.Agent.of("helpdesk"))).isTrue();
+        assertThat(policy.filterFor(who(BOB), AccessAction.READ, AccessResource.Session.class))
+                .as("sessions stay filtered in the store").isEqualTo(AccessFilter.ownedBy(BOB));
+    }
+
+    @Test
+    void one_named_only_for_another_action_may_neither_use_nor_read_it() {
+        namespaces.changeAccess(ACME, ns -> ns.withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "ledger",
+                Set.of("group:support")).withAction(AccessAction.WRITE)));
+        AccessResource ledger = AccessResource.Agent.of("ledger");
+
+        assertThat(policy.allows(who(ANNA), AccessAction.USE, ledger)).isFalse();
+        assertThat(policy.allows(who(ANNA), AccessAction.READ, ledger)).isFalse();
+        assertThat(policy.allows(who(BOB), AccessAction.USE, ledger)).isFalse();
+        assertThat(policy.allows(who(CAROL), AccessAction.USE, ledger)).isTrue();
     }
 
     @Test

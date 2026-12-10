@@ -23,8 +23,8 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <p>Work that leaves its thread — a queued task, its completion — is
- * resumed with {@link #runIn} or {@link #callIn} in the scope it started in.
- * A scope fixed for good has nothing to bind and simply runs the body.
+ * resumed with {@link #runIn} or {@link #callIn} in the scope it started in;
+ * work that must see everything runs {@linkplain #runAsSystem as the system}.
  */
 @FunctionalInterface
 public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
@@ -55,7 +55,31 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
         return body.call();
     }
 
-    /** One scope for the life of the runtime — the library case. */
+    /**
+     * Runs {@code body} as the system: in the current namespace, on nobody's behalf — for internal work that
+     * must see and change everything whoever's work started it, such as a sweep, a migration or a seeding.
+     * A supplier that binds nothing runs it as it is.
+     */
+    default void runAsSystem(Runnable body) {
+        runIn(get().withUser(null), body);
+    }
+
+    /** {@link #runAsSystem(Runnable)} for a body that answers. */
+    default <T> T callAsSystem(Supplier<T> body) {
+        try {
+            return callIn(get().withUser(null), body::get);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * One scope for the life of the runtime — the library case. {@link #runIn} and {@link #callIn} put
+     * another in its place for the body, on the calling thread and the threads it starts, and restore it
+     * after: so the library's work runs as the system, or for a user, where it says so.
+     */
     static ScopeSupplier fixed(Scope scope) {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
         return new Fixed(scope);
@@ -71,11 +95,60 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
         return fixed(Scope.local());
     }
 
-    /** A named record rather than a lambda so a fixed supplier prints as what it is. */
-    record Fixed(Scope scope) implements ScopeSupplier {
+    /** A named class rather than a lambda so a fixed supplier prints as what it is. */
+    final class Fixed implements ScopeSupplier {
+
+        private final Scope scope;
+        private final ThreadLocal<Scope> bound = new InheritableThreadLocal<>();
+
+        private Fixed(Scope scope) {
+            this.scope = scope;
+        }
+
+        /** The scope a body runs in where one is bound, else the one fixed. */
         @Override
         public Scope get() {
-            return scope;
+            Scope current = bound.get();
+            return current != null ? current : scope;
+        }
+
+        @Override
+        public void runIn(Scope scope, Runnable body) {
+            callAs(scope, () -> {
+                body.run();
+                return null;
+            });
+        }
+
+        @Override
+        public <T> T callIn(Scope scope, Callable<T> body) throws Exception {
+            if (scope == null) throw new IllegalArgumentException("scope must not be null");
+            Scope before = bound.get();
+            bound.set(scope);
+            try {
+                return body.call();
+            } finally {
+                if (before == null) {
+                    bound.remove();
+                } else {
+                    bound.set(before);
+                }
+            }
+        }
+
+        private <T> T callAs(Scope scope, Supplier<T> body) {
+            try {
+                return callIn(scope, body::get);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "Fixed[scope=" + scope + "]";
         }
     }
 }

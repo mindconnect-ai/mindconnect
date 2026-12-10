@@ -12,7 +12,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -80,7 +79,8 @@ final class StartupMigrationPlugin implements Plugin {
                 firstUse.ensure(startup);
             });
         } else {
-            StartupScope.run(scope, startup, () -> migrate.accept(startup));
+            // A runtime fixed to one namespace migrates that one, as the system: the scope it was given may name a user.
+            scope.runAsSystem(() -> migrate.accept(scope.namespace()));
         }
     }
 }

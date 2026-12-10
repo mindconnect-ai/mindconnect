@@ -10,6 +10,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -97,8 +98,8 @@ public final class ToolAccessHook {
     }
 
     private AccessPrincipal principalOf(UserId user) {
-        Scope current = scope.get();
-        return principalResolver.get().principalOf(new Scope(current.namespace(), user, current.attributes()));
+        // The session's user, with the token groups of the turn's scope where the turn runs for that user.
+        return principalResolver.get().principalOf(TokenGroupAttribute.forUser(scope.get(), user));
     }
 
     private static Map<String, String> groupsByTool(Optional<ToolRegistry> registry) {

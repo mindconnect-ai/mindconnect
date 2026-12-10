@@ -14,6 +14,7 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.EntityType;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
@@ -159,9 +160,14 @@ public class SessionFileService {
         VectorStoreService vectorStoreService = storesProvider.getIfAvailable();
         if (vectorStoreService != null) {
             String storeName = vectorStoreService.chatStoreName(sessionId);
-            if (vectorStoreService.findDefinition(storeName).isPresent()) {
-                vectorStoreService.deleteDefinition(storeName);
-            }
+            // The chat's store goes with it whoever deletes the session — its user, an overseer, the retention
+            // sweep — so as the system: the store is its user's alone.
+            Runnable deleteStore = () -> {
+                if (vectorStoreService.findDefinition(storeName).isPresent()) {
+                    vectorStoreService.deleteDefinition(storeName);
+                }
+            };
+            pluginRegistry.find(ScopeSupplier.class).ifPresentOrElse(scope -> scope.runAsSystem(deleteStore), deleteStore);
             deleteTree(spoolBase.resolve("vector-store-uploads").resolve(storeName));
         }
         userHome.existingSessionDirOf(userId == null ? null : userId.value(), sessionId.value()).ifPresent(dir -> {

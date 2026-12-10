@@ -32,6 +32,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 class McpRegistryAccessTest {
 
     private final List<AccessResource> asked = new CopyOnWriteArrayList<>();
+    private final List<String> told = new CopyOnWriteArrayList<>();
 
     /** A manager's guard: everything but a server that runs on the host. */
     private final AccessGuard managers = new AccessGuard() {
@@ -51,6 +52,17 @@ class McpRegistryAccessTest {
             if (!allows(action, what)) {
                 throw new AccessDeniedException(AccessPrincipal.of(Scope.local().withUser(UserId.of("carol"))), action, what);
             }
+        }
+
+        @Override
+        public void renamed(AccessResource from, AccessResource to) {
+            told.add("renamed " + AccessResource.McpServer.class.cast(from).name() + " to "
+                    + AccessResource.McpServer.class.cast(to).name());
+        }
+
+        @Override
+        public void deleted(AccessResource what) {
+            told.add("deleted " + AccessResource.McpServer.class.cast(what).name());
         }
     };
 
@@ -98,6 +110,21 @@ class McpRegistryAccessTest {
             assertThatThrownBy(() -> admin.save(process("wiki"))).isInstanceOf(AccessDeniedException.class);
             assertThat(admin.findById(McpServerId.of("wiki")).orElseThrow().target())
                     .isInstanceOf(McpTarget.Http.class);
+        }
+    }
+
+    @Test
+    void a_server_renamed_or_deleted_is_told_to_the_guard_so_its_grants_go_along() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(remote("wiki"));
+            McpServerRegistration wiki = admin.findById(McpServerId.of("wiki")).orElseThrow();
+
+            admin.save(new McpServerRegistration(wiki.id(), "Team wiki", wiki.description(), wiki.enabled(),
+                    wiki.toolNamePrefix(), wiki.target(), null));
+            admin.delete(McpServerId.of("wiki"));
+
+            assertThat(told).containsExactly("renamed wiki to Team wiki", "deleted Team wiki");
         }
     }
 

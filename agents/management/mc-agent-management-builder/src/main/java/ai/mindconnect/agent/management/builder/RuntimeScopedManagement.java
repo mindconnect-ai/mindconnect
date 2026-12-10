@@ -4,10 +4,6 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.AccessPrincipal;
-import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -26,13 +22,15 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  *
  * <ul>
  *   <li>{@link #in}: fixed to one scope — each call is made in it on the runtime's services, each
- *       service handed out is the runtime's, wrapped to work in that scope ({@link InScope});</li>
+ *       service handed out is the registry's, wrapped to work in that scope ({@link InScope});</li>
  *   <li>{@link #current}: following the calling thread's scope — each call is made in the scope the
  *       scope supplier answers at that moment, and the services are the runtime's as they are, which
  *       read the thread's scope themselves.</li>
  * </ul>
  *
- * The handles either opens are held by the runtime and keep the scope they were opened in.
+ * The handles either opens are held by the runtime and keep the scope they were opened in. Who may do
+ * what is not asked here: the registry's services ask the access policy themselves, in the scope a call is
+ * made in, so the view binds the scope and nothing more.
  */
 final class RuntimeScopedManagement implements ScopedManagement {
 
@@ -64,14 +62,12 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public AgentManagement agentManagement() {
-        return new AccessCheckedAgentManagement(inScope(AgentManagement.class, runtime.agentManagement()),
-                runtime, this::scope);
+        return inScope(AgentManagement.class, runtime.agentManagement());
     }
 
     @Override
     public SessionManagement sessionManagement() {
-        return new AccessCheckedSessionManagement(inScope(SessionManagement.class, runtime.sessionManagement()),
-                runtime, this::scope);
+        return inScope(SessionManagement.class, runtime.sessionManagement());
     }
 
     @Override
@@ -84,60 +80,37 @@ final class RuntimeScopedManagement implements ScopedManagement {
         return new RuntimeOwnToolService(runtime, this::scope);
     }
 
+    /**
+     * Opens the spec through the session management, which asks the access policy: one that names nobody or
+     * the program's {@link SessionSpec#LOCAL_USER} becomes the scope's user's; one of another user is refused
+     * unless the scope may write that user's sessions.
+     */
     @Override
-    public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
-        if (sessionSpec.source().isPresent()) {
+    public ManagedSessionHandle openSession(SessionSpec spec) {
+        if (spec.source().isPresent()) {
             throw new IllegalArgumentException("A fork is opened with fork() on the handle of its source, not with openSession");
         }
         Scope scope = scope();
-        SessionSpec spec = forUserOf(scope, sessionSpec);
-        AccessCheckedSessionManagement.requireUse(runtime, runtime.principalOf(scope), spec.agent());
         return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().createSession(spec).id()));
     }
 
-    /**
-     * {@code spec} as the scope's user opens it: one that names nobody or the program's
-     * {@link SessionSpec#LOCAL_USER} becomes the user's; one of another user is refused unless the
-     * access policy lets the scope write that user's sessions.
-     */
-    private SessionSpec forUserOf(Scope scope, SessionSpec spec) {
-        if (scope.userIfAny().isEmpty() || scope.user().equals(spec.userId())) {
-            return spec;
-        }
-        if (spec.userId() == null || SessionSpec.LOCAL_USER.equals(spec.userId())) {
-            return new SessionSpec(scope.user(), spec.parentId(), spec.agent(), spec.metadata(), spec.source());
-        }
-        if (runtime.access().allows(runtime.principalOf(scope), AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()))) {
-            return spec;
-        }
-        throw new IllegalArgumentException("A session of " + spec.userId().value() + " cannot be opened for "
-                + scope.user().value());
-    }
-
+    /** One the scope may not read does not exist for it; one it may read but not use opens no session. */
     @Override
     public ManagedSessionHandle openSession(String agentName) {
         Scope scope = scope();
         UserId user = user(scope);
         return runtime.callIn(scope, () -> {
-            AccessPolicy access = runtime.access();
-            AccessPrincipal who = runtime.principalOf(scope);
-            // One the scope may not read does not exist for it.
             ManagedAgent agent = runtime.agentManagement().findAgentByName(agentName)
-                    .filter(found -> access.allows(who, AccessAction.READ, AccessResource.Agent.of(found.definition().name())))
                     .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
-            AccessCheckedSessionManagement.requireUse(runtime, who, agent.definition());
-            SessionManagement management = runtime.sessionManagement();
-            SessionId opened = management.createSession(agent.sessionSpec(user)).id();
-            return runtime.handOut(scope, opened);
+            return runtime.handOut(scope, runtime.sessionManagement().createSession(agent.sessionSpec(user)).id());
         });
     }
 
     @Override
     public Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId) {
         Scope scope = scope();
-        return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
-                .filter(session -> runtime.reads(scope, session))
-                .map(session -> runtime.handOut(scope, session)));
+        return runtime.callIn(scope, () -> runtime.sessionManagement().findSession(sessionId)
+                .map(found -> runtime.handOut(scope, sessionId)));
     }
 
     @Override

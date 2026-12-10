@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
@@ -138,16 +139,18 @@ public class NamespaceAutoConfiguration {
 
     /**
      * Right after Spring Security: the authentication is known, the scope can be
-     * bound. A {@link HostNamespaces} bean makes the address bar decide where the work happens.
+     * bound, with the caller's token groups where a {@link TokenGroupClaim} reads them. A
+     * {@link HostNamespaces} bean makes the address bar decide where the work happens.
      */
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService,
                                                                   ObjectProvider<UserService> users,
-                                                                  ObjectProvider<HostNamespaces> hosts) {
+                                                                  ObjectProvider<HostNamespaces> hosts,
+                                                                  ObjectProvider<TokenGroupClaim> tokenGroupClaim) {
         FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
                 new ScopeBindingFilter(scope, namespaceService, users.getIfAvailable(),
-                        hosts.getIfAvailable(HostNamespaces::none)));
+                        hosts.getIfAvailable(HostNamespaces::none), tokenGroupClaim.getIfAvailable()));
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
         registration.setName("scopeBindingFilter");
         return registration;

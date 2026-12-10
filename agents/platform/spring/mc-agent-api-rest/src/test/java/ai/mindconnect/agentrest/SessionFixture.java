@@ -74,6 +74,8 @@ public final class SessionFixture {
         org.mockito.Mockito.when(found.findSession(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> store.findById(call.getArgument(0)));
         registry.provide(SessionService.class, () -> found);
+        // The installation's rules, as the runtime has them: without namespaces, nobody oversees anybody.
+        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
         runtime = registry;
     }

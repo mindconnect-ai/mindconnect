@@ -12,6 +12,7 @@ import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
+import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -20,8 +21,9 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
- * The {@link AccessManagement} of a scope's namespace: each call asks {@code MANAGE} on the namespace, each
- * change is saved through the namespace service and told to the policy, which hands it to its listeners.
+ * The {@link AccessManagement} of a scope's namespace: each call asks the installation's access guard, in
+ * that scope, for {@code MANAGE} on the namespace; each change is saved through the namespace service and
+ * told to the policy, which hands it to its listeners.
  */
 final class RuntimeAccessManagement implements AccessManagement {
 
@@ -82,9 +84,9 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     /** @throws ai.mindconnect.agent.access.domain.AccessDeniedException unless the scope manages its namespace */
     private AccessPrincipal manager(Scope where) {
-        AccessPrincipal who = runtime.principalOf(where);
-        runtime.access().require(who, AccessAction.MANAGE, AccessResource.Namespace.of(where.namespace().value()));
-        return who;
+        runtime.require(where, AccessAction.MANAGE, AccessResource.Namespace.of(where.namespace().value()));
+        // Who made the change, as the audit trail names them.
+        return runtime.get(PrincipalResolver.class).principalOf(where);
     }
 
     private NamespaceDefinition namespace(Scope where) {

@@ -270,7 +270,9 @@ class TaskMonitorTest {
         Namespace acme = namespaces.create("acme", null, UserId.of("root")).id();
         PluginRegistry withNamespaces = new DefaultPluginRegistry();
         withNamespaces.provide(NamespaceService.class, () -> namespaces);
-        var oversight = new ai.mindconnect.agentrest.auth.Oversight(withNamespaces, true);
+        withNamespaces.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+        withNamespaces.start();
+        var oversight = new ai.mindconnect.agentrest.auth.Oversight(withNamespaces);
         var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
         var callers = new ai.mindconnect.agentrest.auth.CurrentUsers(provider(() -> Optional.of(asking.get())), true, "nobody");
         TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(acme)),
@@ -296,7 +298,7 @@ class TaskMonitorTest {
 
     /** Sees every task, as an admin of a namespace with sign-in on does. */
     static final ai.mindconnect.agentrest.auth.Oversight OVERSEES_ALL =
-            new ai.mindconnect.agentrest.auth.Oversight(new DefaultPluginRegistry(), false) {
+            new ai.mindconnect.agentrest.auth.Oversight(new DefaultPluginRegistry()) {
                 @Override
                 public boolean overseesOthers(UserId caller, Namespace namespace) {
                     return true;

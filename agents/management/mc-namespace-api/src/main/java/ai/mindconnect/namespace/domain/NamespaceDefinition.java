@@ -245,6 +245,21 @@ public record NamespaceDefinition(
         return withGrants(grants.stream().filter(grant -> !(grant.kind() == kind && grant.name().equals(target))).toList());
     }
 
+    /**
+     * This namespace with the grants on the definition {@code from} of {@code kind} on {@code to}, its new
+     * name, in place of any left there; grants on a pattern stay as they are.
+     */
+    public NamespaceDefinition withGrantsRenamed(AccessGrant.Kind kind, String from, String to) {
+        List<AccessGrant> moved = grantsNamed(kind, from).stream().map(grant -> grant.withName(to)).toList();
+        List<AccessGrant> kept = new ArrayList<>(withoutGrants(kind, from).withoutGrants(kind, to).grants());
+        kept.addAll(moved);
+        return withGrants(kept);
+    }
+
+    private List<AccessGrant> grantsNamed(AccessGrant.Kind kind, String name) {
+        return grants.stream().filter(grant -> grant.kind() == kind && grant.name().equals(name)).toList();
+    }
+
     /** The grants that cover the definition {@code name} of {@code kind}, by its name or a pattern. */
     public List<AccessGrant> grantsOn(AccessGrant.Kind kind, String name) {
         return grants.stream().filter(grant -> grant.covers(kind, name)).toList();

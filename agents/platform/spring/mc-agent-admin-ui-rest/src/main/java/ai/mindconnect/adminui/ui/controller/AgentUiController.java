@@ -182,7 +182,7 @@ public class AgentUiController {
         Long opened = VersionedForms.version(body);
         try {
             agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
-            // Grants are kept by name: a renamed agent's form writes them under its new name.
+            // A rename took the grants along already; the form says who may use it now.
             access.save(AGENTS, name, body);
             return detail(idValue, null, null, user);
         } catch (StaleVersionException e) {

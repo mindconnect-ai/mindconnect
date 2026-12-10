@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.StoredMessage;
@@ -33,22 +34,34 @@ public final class SessionRetentionSweep {
     private final TurnService turnService;
     private final SessionManagement sessionManagement;
     private final Duration retention;
+    private final ScopeSupplier scope;
 
-    /** @param retention how long a tree without activity is kept; zero or negative keeps every tree */
+    /**
+     * @param retention how long a tree without activity is kept; zero or negative keeps every tree
+     * @param scope     the namespace swept, as the system: whoever's work calls it, every user's trees are swept
+     */
     public SessionRetentionSweep(SessionRepository sessionRepository, SessionStore sessionStore, TurnService turnService,
-                                 SessionManagement sessionManagement, Duration retention) {
+                                 SessionManagement sessionManagement, Duration retention, ScopeSupplier scope) {
         this.sessionRepository = sessionRepository;
         this.sessionStore = sessionStore;
         this.turnService = turnService;
         this.sessionManagement = sessionManagement;
         this.retention = retention;
+        this.scope = scope;
     }
 
-    /** Deletes, in the namespace current now, every tree idle since before {@code now} less the retention; how many. */
+    /**
+     * Deletes, in the namespace current now and as the system, every tree idle since before {@code now} less
+     * the retention; how many.
+     */
     public int sweep(Instant now) {
         if (!retention.isPositive()) {
             return 0;
         }
+        return scope.callAsSystem(() -> sweepAll(now));
+    }
+
+    private int sweepAll(Instant now) {
         Instant idleSince = now.minus(retention);
         List<Session> sessions = sessionRepository.findAll();
         Map<SessionId, List<Session>> children = sessions.stream().filter(session -> session.parentId().isPresent())

@@ -1,14 +1,11 @@
 package ai.mindconnect.namespace.access.service;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
@@ -21,7 +18,8 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
  * The grants a namespace's managers set on its definitions ({@link AccessGrant}): a definition no grant
  * covers is the default rules' to answer, as for every member; one a grant covers is for the groups and
  * people the grant names — they may use and read it, the default rules answer the rest — and refused to
- * everybody else, in lists too. The namespace's managers, the installation's admins and the system are
+ * everybody else. A grant narrows no list: a list of the kinds it concerns is loaded whole and each one in
+ * it checked. The namespace's managers, the installation's admins and the system are
  * left to the default rules, and so is a store that belongs to a user, as a chat's upload store does.
  *
  * <p>The namespace's record is read once per principal: for every tool of one offer, for every check of one
@@ -60,33 +58,11 @@ public final class GrantAccessRule implements AccessRule {
         if (theirs.isEmpty()) {
             return AccessVote.DENY;
         }
-        return theirs.stream().anyMatch(grant -> lets(grant, action)) ? AccessVote.ALLOW : AccessVote.ABSTAIN;
-    }
-
-    /**
-     * The definitions of {@code type} a grant covers and none names {@code who} in: by name or pattern, left
-     * out of the lists whatever the default rules would let through.
-     */
-    @Override
-    public Set<String> refuses(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
-        Optional<AccessGrant.Kind> kind = AccessGrant.Kind.of(type);
-        Optional<Read> read = leftToDefaults(who) ? Optional.empty() : read(who);
-        if (kind.isEmpty() || read.isEmpty()) {
-            return Set.of();
+        if (theirs.stream().anyMatch(grant -> lets(grant, action))) {
+            return AccessVote.ALLOW;
         }
-        Set<String> granted = new LinkedHashSet<>();
-        Set<String> covered = new LinkedHashSet<>();
-        for (AccessGrant grant : read.get().definition().grants()) {
-            if (grant.kind() == kind.get()) {
-                covered.add(grant.name());
-                if (read.get().names(grant)) granted.add(grant.name());
-            }
-        }
-        covered.removeAll(granted);
-        // A pattern refused may cover a name granted on its own: such a name stays to be checked one by one.
-        return covered.stream().filter(pattern -> granted.stream().noneMatch(name ->
-                AccessFilter.Except.named(pattern, name)))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        // Named only for another action: using and reading are still the grants' to give, the rest the defaults'.
+        return action == AccessAction.USE || action == AccessAction.READ ? AccessVote.DENY : AccessVote.ABSTAIN;
     }
 
     private static boolean leftToDefaults(AccessPrincipal who) {
