@@ -33,8 +33,8 @@ public interface ScopedManagement {
     SessionManagement sessionManagement();
 
     /**
-     * The tools the scope's user keeps in their own account; for any user's, the runtime's
-     * {@link ManagementRuntime#userToolService()}.
+     * The caller's own tools: those the scope's user keeps in their own account. The admin view over
+     * every user's is the runtime's {@link ManagementRuntime#userToolService()}.
      */
     OwnToolService ownToolService();
 

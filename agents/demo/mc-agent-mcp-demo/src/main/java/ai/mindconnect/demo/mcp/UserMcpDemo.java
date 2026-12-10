@@ -80,7 +80,7 @@ public final class UserMcpDemo {
             System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
+            UserTool ordersForAda = userToolService.create(ada, NewUserTool.of("group:mcp/orders"));
             try (SessionHandle adaSession = runtime.openSession(SessionSpec.of(ada, assistant))) {
                 System.out.println("2. Switched on for ada; her session is offered "
                         + offered(registry, adaSession.getSession(), assistant));

@@ -55,7 +55,7 @@ public class StoredUserToolSource implements UserToolSource {
         if (userId == null) {
             return agentRefs;                       // work on nobody's behalf keeps the agent's list
         }
-        List<UserTool> mine = userToolService.forAgent(userId, agentId);
+        List<UserTool> mine = userToolService.getUserTools(userId, agentId);
         if (mine.isEmpty()) {
             return agentRefs;
         }

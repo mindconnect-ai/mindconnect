@@ -77,7 +77,7 @@ class ScopedManagementTest {
             SessionId id = acme.openSession("assistant").getSessionId();
             assertThat(acme.sessionManagement().findSession(id)).isPresent();
             assertThat(runtime.in(Scope.local()).sessionManagement().findSession(id)).as("not in local").isEmpty();
-            UserTool added = acme.ownToolService().add(NewUserTool.of("deploy"));
+            UserTool added = acme.ownToolService().create(NewUserTool.of("deploy"));
             assertThat(acme.ownToolService().getUserTools()).extracting(UserTool::id).contains(added.id());
             assertThat(runtime.userToolService().getUserTools(ANNA)).extracting(UserTool::id).contains(added.id());
         }
@@ -316,7 +316,7 @@ class ScopedManagementTest {
     @Test
     void the_own_tools_of_a_view_are_its_users_and_a_view_without_a_user_has_none() {
         try (ManagementRuntime runtime = runtime()) {
-            UserTool added = runtime.in(Scope.of(ACME, ANNA)).ownToolService().add(NewUserTool.of("deploy"));
+            UserTool added = runtime.in(Scope.of(ACME, ANNA)).ownToolService().create(NewUserTool.of("deploy"));
 
             assertThat(runtime.userToolService().findUserTool(ANNA, added.id())).isPresent();
             assertThat(runtime.in(Scope.of(ACME, UserId.of("bob"))).ownToolService().getUserTools()).isEmpty();

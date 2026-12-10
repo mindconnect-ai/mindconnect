@@ -23,18 +23,18 @@ public interface OwnToolService {
     /** As {@link UserToolService#getUserTools}: everything the user keeps, by the name it appears under. */
     List<UserTool> getUserTools();
 
-    /** As {@link UserToolService#forAgent}: what applies when the user chats with {@code agentId}. */
-    List<UserTool> forAgent(AgentId agentId);
+    /** As {@link UserToolService#getUserTools} with the agent: what applies when the user chats with {@code agentId}. */
+    List<UserTool> getUserTools(AgentId agentId);
 
     /** As {@link UserToolService#findUserTool}. */
     Optional<UserTool> findUserTool(UserToolId id);
 
     /**
-     * As {@link UserToolService#add}: adds a tool to the user's account, switched on.
+     * As {@link UserToolService#create}: adds a tool to the user's account, switched on.
      *
      * @throws IllegalArgumentException when the name it appears under is already taken
      */
-    UserTool add(NewUserTool tool);
+    UserTool create(NewUserTool tool);
 
     /**
      * As {@link UserToolService#update}; empty when the id is not the user's.
@@ -46,8 +46,8 @@ public interface OwnToolService {
     /** As {@link UserToolService#updateMembers}; empty when the id is not the user's. */
     Optional<UserTool> updateMembers(UserToolId id, Map<String, UserTool.Member> members);
 
-    /** As {@link UserToolService#remove}; false when the id is not the user's. */
-    boolean remove(UserToolId id);
+    /** As {@link UserToolService#delete}; false when the id is not the user's. */
+    boolean delete(UserToolId id);
 
     /** As {@link UserToolService#setEnabled}. */
     Optional<UserTool> setEnabled(UserToolId id, boolean enabled);
