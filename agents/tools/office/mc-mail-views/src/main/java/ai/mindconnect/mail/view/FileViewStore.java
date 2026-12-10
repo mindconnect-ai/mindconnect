@@ -98,12 +98,27 @@ public final class FileViewStore implements ViewStore {
                 .resolve(safe(user.value()) + ".json");
     }
 
-    private static String safe(String name) {
+    /**
+     * The file name of a user id, escaped so that two ids never share a file:
+     * the identity provider decides what an id holds, and a file name must not
+     * reach outside the folder.
+     */
+    static String safe(String name) {
+        return java.net.URLEncoder.encode(name, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The name files had before: anything but letters, digits and {@code ._@-}
+     * an underscore, so {@code a b} and {@code a_b} shared one. Read only to
+     * move it to {@link #safe}.
+     */
+    static String legacy(String name) {
         return name.replaceAll("[^A-Za-z0-9._@-]", "_");
     }
 
     private Map<String, Record> read(UserId user) {
         Path file = file(user);
+        adoptLegacy(user, file);
         if (!Files.exists(file)) return new LinkedHashMap<>();
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
@@ -111,6 +126,26 @@ public final class FileViewStore implements ViewStore {
             return all == null ? new LinkedHashMap<>() : all;
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read the mail views of " + user.value(), e);
+        }
+    }
+
+    /**
+     * The file under its old name moved to the new one, once, under the file's
+     * lock, when only the old one is there: the views stay, under a name
+     * nobody else's id can have.
+     */
+    private void adoptLegacy(UserId user, Path file) {
+        Path old = file.resolveSibling(legacy(user.value()) + ".json");
+        if (old.equals(file) || Files.exists(file) || !Files.exists(old)) return;
+        java.util.concurrent.locks.ReentrantLock lock = lockOf(user);
+        lock.lock();
+        try {
+            if (Files.exists(file) || !Files.exists(old)) return;
+            Files.move(old, file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not move the mail views of " + user.value() + " to their new name", e);
+        } finally {
+            lock.unlock();
         }
     }
 
