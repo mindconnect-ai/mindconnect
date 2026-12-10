@@ -26,7 +26,7 @@ import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;

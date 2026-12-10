@@ -15,9 +15,10 @@ import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.gateway.service.LlmCostService;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmCostService;
+import ai.mindconnect.llm.management.service.DefaultLlmCostService;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmCost;
@@ -44,7 +45,7 @@ final class ConfiguredPrice {
                 new ConfiguredModel(EnvVarResolver.system()).configs(home).toArray(LlmConfig[]::new));
         InMemoryLlmPriceRepository inMemoryLlmPriceRepository = new InMemoryLlmPriceRepository(TenantScope.local());
         prices(home).forEach(inMemoryLlmPriceRepository::save);
-        return new LlmCostService(inMemoryLlmPriceRepository, inMemoryLlmConfigRepository).cost(SessionUsageMapper.llmUsages(usage));
+        return new DefaultLlmCostService(inMemoryLlmPriceRepository, inMemoryLlmConfigRepository).getCost(SessionUsageMapper.llmUsages(usage));
     }
 
     private static List<LlmPrice> prices(Path home) {

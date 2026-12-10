@@ -35,8 +35,8 @@ import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.namespace.domain.Email;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -131,8 +131,7 @@ class SessionDialogAccessTest {
         var sessionService = new SessionServiceStub()
                 .session(ALICES, SessionUsage.NONE)
                 .session(BOBS, SessionUsage.NONE);
-        var costs = new SessionCostService(sessionService, new InMemoryLlmPriceRepository(TenantScope.local()),
-                new InMemoryLlmConfigRepository(TenantScope.local()));
+        var costs = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry, authEnabled)),
                 currentUsers());
         sessionUiController = new SessionUiController(registry,

@@ -16,11 +16,12 @@
     <packaging>jar</packaging>
     <description>
         LlmGatewayBuilder: the one way in for a program that wants an LlmGatewayBundle without
-        wiring the gateway's services by hand. The gateway and the three APIs are fixed
-        dependencies; the adapters that bring foreign jars are optional and taken when the
-        program adds them: our models (okhttp), the file store and the Postgres store of
-        configs and prices (Jackson, JDBC). A builder method whose module is missing fails
-        at once with the artifact to add.
+        a plugin runtime of its own. It installs the same plugins every host installs
+        (llm-configs, the store the persistence names, llm-gateway). The gateway, the management
+        and the three APIs are fixed dependencies; the adapters that bring foreign jars are
+        optional and taken when the program adds them: our models (okhttp), the file store and
+        the Postgres store of configs and prices (Jackson, JDBC). A builder method whose module
+        is missing fails at once with the artifact to add.
     </description>
 
     <dependencies>
@@ -37,6 +38,16 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-management-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -77,13 +88,14 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
+            <artifactId>mc-jackson-plugin</artifactId>
             <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jdbc-plugin</artifactId>
+            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
 

@@ -6,7 +6,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;

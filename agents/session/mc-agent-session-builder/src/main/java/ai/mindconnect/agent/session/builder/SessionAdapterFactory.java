@@ -13,8 +13,8 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.common.assembly.OptionalModule;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
@@ -58,7 +58,7 @@ final class SessionAdapterFactory {
         Plugin configured = new Plugin() {
             @Override
             public String name() {
-                return "llm-configs";
+                return "llm-configs-given";
             }
 
             @Override
@@ -75,7 +75,7 @@ final class SessionAdapterFactory {
                 given.forEach(stored::save);
             }
         };
-        return List.of(new LlmRepositoryPlugin(), configured, new LlmGatewayPlugin(), new ModelGatewayPlugin());
+        return List.of(new LlmConfigPlugin(), configured, new LlmGatewayPlugin(), new ModelGatewayPlugin());
     }
 
     /** Our models, found by name: the module is optional, and its classes are touched only when it is there. */

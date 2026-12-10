@@ -16,8 +16,8 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agentrest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -59,9 +59,7 @@ class SignedOutCallerTest {
         registry.provide(AgentManagement.class, OneAgent::new);
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.start();
-        var costs = new SessionCostService(new SessionServiceStub(),
-                new InMemoryLlmPriceRepository(TenantScope.local()),
-                new InMemoryLlmConfigRepository(TenantScope.local()));
+        var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var usageController = new SessionUsageUiController(registry, costs,
                 new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry,
                         new ai.mindconnect.agentrest.auth.Oversight(registry, true)), nobody));

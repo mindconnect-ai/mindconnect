@@ -4,7 +4,7 @@ import ai.mindconnect.adminui.ui.page.VectorStoreTemplateFormPage;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -29,13 +29,13 @@ import java.util.Map;
 public class VectorStoreTemplateUiController {
 
     private final VectorStoreRestService vectorStoreService;
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     private final VectorStoreOverview overview;
 
-    VectorStoreTemplateUiController(VectorStoreRestService vectorStoreService, LlmConfigRepository llmConfigRepository,
+    VectorStoreTemplateUiController(VectorStoreRestService vectorStoreService, LlmConfigService llmConfigService,
                                     VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.overview = overview;
     }
 
@@ -56,7 +56,7 @@ public class VectorStoreTemplateUiController {
 
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
-                llmConfigRepository.findAll().stream().map(config -> config.name()).toList(),
+                llmConfigService.getConfigs().stream().map(config -> config.name()).toList(),
                 vectorStoreService.indexes().stream().map(i -> i.definition().name()).toList()).render();
     }
 

@@ -2,7 +2,7 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
 /**
  * What the composer's model button says: the model the chat really runs on,
@@ -12,7 +12,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
  * resolved as a call resolves them.
  *
  * <p>Falls back to the config's own name when there is nothing better to
- * say — no repository, no such config, a broken or circular alias, a
+ * say — no llmConfigService, no such config, a broken or circular alias, a
  * config without a model, or a placeholder nothing resolves.
  */
 public final class ModelLabel {
@@ -20,10 +20,10 @@ public final class ModelLabel {
     private ModelLabel() {
     }
 
-    public static String of(LlmConfigRepository llmConfigRepository, EnvVarResolver environment, String configName) {
-        if (llmConfigRepository == null || configName == null || configName.isBlank()) return configName;
+    public static String of(LlmConfigService llmConfigService, EnvVarResolver environment, String configName) {
+        if (llmConfigService == null || configName == null || configName.isBlank()) return configName;
         try {
-            return llmConfigRepository.findResolvedByName(configName)
+            return llmConfigService.findResolvedConfig(configName)
                     .map(LlmConfig::model)
                     .map(environment.shared()::resolve)
                     .map(String::strip)

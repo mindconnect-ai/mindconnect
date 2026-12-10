@@ -19,6 +19,8 @@ import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -45,7 +47,7 @@ class LlmGatewayPluginTest {
     void a_registry_with_the_two_llm_plugins_chats_on_a_stored_configuration() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(LlmModelBundle.class, () -> models);
-        registry.install(new LlmRepositoryPlugin());
+        registry.install(new LlmConfigPlugin());
         registry.install(new LlmGatewayPlugin());
         registry.start();
         registry.get(LlmConfigRepository.class).save(LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini").withApiKey("key"));

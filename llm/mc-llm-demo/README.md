@@ -52,7 +52,7 @@ The caller knows the name of a config, nothing else: no provider, no model, no k
 The builder keeps the configs in memory for the `local` namespace and resolves `${VAR}`
 from the process environment; `.configRepository(...)`, `.priceRepository(...)` and
 `.secretResolver(...)` replace
-those defaults, with a store whose `LlmScopeSupplier` answers per call for a host that
+those defaults, with a store whose `TenantScope` answers per call for a host that
 serves several namespaces. Only the providers whose chat models you hand in are reachable; a config
 naming another provider fails at the call.
 [`LlmGatewayConfiguration`](../mc-llm-gateway-app/src/main/java/ai/mindconnect/llm/gateway/app/LlmGatewayConfiguration.java)
@@ -95,7 +95,7 @@ The same chat model plugs into the gateway, and callers again only name the
 config. `LlmChatWithOwnChatModelDemo` wires it with the configs in memory:
 
 ```java
-LlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("demo"));
+LlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.fixed("demo"));
 configs.save(config);                                   // model, endpoint, key: ${VAR} placeholders allowed
 
 LlmChatGateway chat = new DefaultLlmChatGateway(configs,

@@ -135,6 +135,7 @@
         <module>llm/mc-llm-management-api</module>
         <module>llm/mc-llm-model-standard</module>
         <module>llm/mc-llm-model-catalog</module>
+        <module>llm/mc-llm-management</module>
         <module>llm/mc-llm-gateway</module>
         <module>llm/mc-llm-management-file</module>
         <module>llm/mc-llm-management-pg</module>

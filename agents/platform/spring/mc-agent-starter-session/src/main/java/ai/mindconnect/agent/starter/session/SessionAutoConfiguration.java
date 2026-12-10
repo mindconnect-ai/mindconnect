@@ -65,9 +65,9 @@ import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
@@ -75,6 +75,9 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmCostService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
@@ -176,7 +179,7 @@ public class SessionAutoConfiguration {
                     into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(StandardLlmModelBundle.create(),
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmRepositoryPlugin(),
+                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmConfigPlugin(),
                 new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin())
                 .forEach(registry::install);
 
@@ -375,6 +378,9 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
+                    RegistryExport.of("llmConfigService", LlmConfigService.class),
+                    RegistryExport.of("llmPriceService", LlmPriceService.class),
+                    RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
                     RegistryExport.of("llmEmbeddingModel", LlmEmbeddingModel.class),
                     RegistryExport.of("llmTranscription", LlmTranscriptionGateway.class),

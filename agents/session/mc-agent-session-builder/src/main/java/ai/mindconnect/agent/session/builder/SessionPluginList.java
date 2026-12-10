@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
-import ai.mindconnect.agent.jackson.LlmJsonPlugin;
+import ai.mindconnect.llm.jackson.LlmJsonPlugin;
 import ai.mindconnect.agent.loop.builder.UnnamedToolWarning;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;

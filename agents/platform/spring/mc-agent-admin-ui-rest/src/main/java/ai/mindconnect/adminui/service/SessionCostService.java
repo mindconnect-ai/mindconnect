@@ -8,11 +8,9 @@ import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.trace.domain.TraceId;
-import ai.mindconnect.llm.gateway.service.LlmCostService;
+import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.llm.management.domain.LlmUsage;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -37,9 +35,9 @@ public class SessionCostService {
     private final SessionService sessionService;
     private final LlmCostService llmCostService;
 
-    public SessionCostService(SessionService sessionService, LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
+    public SessionCostService(SessionService sessionService, LlmCostService llmCostService) {
         this.sessionService = Objects.requireNonNull(sessionService, "sessionService");
-        this.llmCostService = new LlmCostService(llmPriceRepository, llmConfigRepository);
+        this.llmCostService = llmCostService;
     }
 
     /** What the session and every session under it cost; empty for no such session. */
@@ -60,7 +58,7 @@ public class SessionCostService {
     /** What {@code usage} costs at the stored prices, in all and per model and day. */
     public SessionCost costOf(SessionUsage usage) {
         List<LlmUsage> usages = SessionUsageMapper.llmUsages(usage);
-        return new SessionCost(usage, llmCostService.cost(usages), llmCostService.costOfEach(usages));
+        return new SessionCost(usage, llmCostService.getCost(usages), llmCostService.getCosts(usages));
     }
 
     /**
@@ -69,7 +67,7 @@ public class SessionCostService {
      */
     public Map<TraceId, LlmCost> costOfCalls(List<? extends LlmCallTraceHeader> calls) {
         List<? extends LlmCallTraceHeader> priced = calls.stream().filter(SessionCostService::hasUsage).toList();
-        List<LlmCost> each = llmCostService.costOfEach(priced.stream().map(SessionCostService::usageOf).toList());
+        List<LlmCost> each = llmCostService.getCosts(priced.stream().map(SessionCostService::usageOf).toList());
         Map<TraceId, LlmCost> byId = new HashMap<>();
         for (int i = 0; i < priced.size(); i++) {
             byId.put(priced.get(i).id(), each.get(i));

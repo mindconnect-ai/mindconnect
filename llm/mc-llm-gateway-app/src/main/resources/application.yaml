@@ -12,9 +12,11 @@ server:
   port: ${MC_LLM_GATEWAY_PORT:8095}
 
 mindconnect:
+  persistence:
+    llm-configs:
+      # postgres on the data source above, file under mindconnect.data.base-dir, or memory
+      kind: ${MC_LLM_GATEWAY_PERSISTENCE:postgres}
   llm:
-    # postgres, or memory for a run without a database
-    persistence: postgres
     # where the OpenAI chat, embedding and transcription configs are seeded
     seed-namespace: default
 

@@ -146,8 +146,8 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 
 | Plugin | Brings |
 |---|---|
-| `File…`, `Pg…RepositoryPlugin` of each area, `LlmRepositoryPlugin` | the repositories the others ask for, in memory where none is installed — LLM configs and prices, messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
-| `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
+| `File…`, `Pg…RepositoryPlugin` of each area, `LlmConfigPlugin` with `FileLlmConfigPlugin`, `PgLlmConfigPlugin` | the repositories the others ask for, in memory where none is installed — LLM configs and prices (with their services and credentials encrypted), messages, sessions, agents, skills, traces, todo lists, the users' memory, workflows — on files under a data directory, in memory, or in one Postgres database; one plugin per area and place, each from the area's own module |
+| `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
 | `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.listen`) |
@@ -167,7 +167,7 @@ PluginRegistry registry = new DefaultPluginRegistry();
 SessionRuntime runtime = new SessionRuntimeBuilder()
         .registry(registry)                                  // the demo asks it for the management
         .plugin(environment)                                 // provides the ScopeSupplier, the model bundle, the tool settings
-        .plugin(new LlmRepositoryPlugin())
+        .plugin(new LlmConfigPlugin())
         .plugin(new LlmGatewayPlugin())
         .plugin(new ModelGatewayPlugin())
         .plugin(new LlmCallTracePlugin())

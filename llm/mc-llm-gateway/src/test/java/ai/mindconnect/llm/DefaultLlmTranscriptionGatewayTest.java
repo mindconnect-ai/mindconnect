@@ -3,9 +3,9 @@ package ai.mindconnect.llm;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import java.util.Map;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;

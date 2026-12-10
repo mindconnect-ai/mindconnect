@@ -11,8 +11,8 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
@@ -63,7 +63,7 @@ class SessionUsageComponentTest {
         var sessionService = new SessionServiceStub()
                 .session(PARENT, usage(CLAUDE).plus(usage(GPT)))
                 .session(IDLE, SessionUsage.NONE);
-        service = new SessionCostService(sessionService, prices, configs);
+        service = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
     }
 
     @Test

@@ -245,7 +245,7 @@ a program needs.
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |
 | `mc-llm-builder` | `LlmGatewayBuilder`, the gateway without wiring it by hand. | Jackson |
-| `mc-llm-management-api`, `mc-llm-management-file`, `mc-llm-management-pg` | LLM configs and prices: the API, on files, on Postgres. | Jackson (`-file`) |
+| `mc-llm-management-api`, `mc-llm-management`, `mc-llm-management-file`, `mc-llm-management-pg` | LLM configs and prices: the API, the services and stores in memory with the `llm-configs` plugin, on files, on Postgres. | Jackson (`-file`) |
 | `mc-file-store-api`, `mc-file-store`, `mc-file-store-file`, `mc-file-store-pg` | The file store of uploads: the ports and `FileStoreBackend` SPI, the backend picked by type, on the filesystem, on Postgres. | Jackson (`-file`), PostgreSQL driver (`-pg`) |
 | `mc-task-queue`, `mc-task-queue-file` | The task queue turns run on, and its stores on files. | Jackson (`-file`) |
 | `mc-file-repo`, `mc-jdbc` | The document store on files and the JDBC helper the `-file` and `-pg` adapters build on. | Jackson |

@@ -4,7 +4,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,13 +28,13 @@ class OpenAiConfigSeed implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(OpenAiConfigSeed.class);
     private static final String KEY = "${OPENAI_API_KEY}";
 
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     private final BoundTenantScope scope;
     private final String namespace;
 
-    OpenAiConfigSeed(LlmConfigRepository llmConfigRepository, BoundTenantScope scope,
+    OpenAiConfigSeed(LlmConfigService llmConfigService, BoundTenantScope scope,
                      @Value("${mindconnect.llm.seed-namespace:default}") String namespace) {
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.scope = scope;
         this.namespace = namespace;
     }
@@ -43,8 +43,8 @@ class OpenAiConfigSeed implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         scope.runIn(namespace, () -> {
             for (LlmConfig config : seeds()) {
-                if (llmConfigRepository.findByName(config.name()).isEmpty()) {
-                    llmConfigRepository.save(config);
+                if (llmConfigService.findConfig(config.name()).isEmpty()) {
+                    llmConfigService.save(config);
                     log.info("Seeded LLM config '{}' ({}) in namespace '{}'", config.name(), config.model(), namespace);
                 }
             }

@@ -6,7 +6,7 @@ import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.http.ResponseEntity;
@@ -28,18 +28,18 @@ import java.util.Map;
 @RequestMapping("/admin/api/llm-configs")
 public class LlmConfigTestUiController {
 
-    private final LlmConfigRepository repository;
+    private final LlmConfigService llmConfigService;
     private final LlmConfigTestService testService;
 
-    public LlmConfigTestUiController(LlmConfigRepository repository, LlmConfigTestService testService) {
-        this.repository = repository;
+    public LlmConfigTestUiController(LlmConfigService llmConfigService, LlmConfigTestService testService) {
+        this.llmConfigService = llmConfigService;
         this.testService = testService;
     }
 
     @GetMapping("/{id}/test")
     public ResponseEntity<UiPatch> testDialog(@PathVariable("id") String idValue) {
         LlmConfigId id = LlmConfigId.of(idValue);
-        return repository.findById(id)
+        return llmConfigService.findConfig(id)
                 .map(c -> ResponseEntity.ok(testPatch(c, null, null)))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -50,7 +50,7 @@ public class LlmConfigTestUiController {
         LlmConfigId id = LlmConfigId.of(idValue);
         var body = new FormBody(raw);
         String message = body.str("message");
-        return repository.findById(id)
+        return llmConfigService.findConfig(id)
                 .map(c -> {
                     LlmConfigTestService.Result result = testService.test(c, message);
                     return ResponseEntity.ok(testPatch(c, message, result));
@@ -65,7 +65,7 @@ public class LlmConfigTestUiController {
             @PathVariable("id") String idValue,
             @RequestParam("audio") org.springframework.web.multipart.MultipartFile audio) {
         LlmConfigId id = LlmConfigId.of(idValue);
-        return repository.findById(id)
+        return llmConfigService.findConfig(id)
                 .map(c -> {
                     byte[] bytes;
                     try {
@@ -88,7 +88,7 @@ public class LlmConfigTestUiController {
     private LlmConfigType effectiveType(LlmConfig config) {
         if (!config.isAlias()) return config.type();
         try {
-            return repository.findResolvedByName(config.name())
+            return llmConfigService.findResolvedConfig(config.name())
                     .map(LlmConfig::type)
                     .orElse(config.type());
         } catch (RuntimeException e) {

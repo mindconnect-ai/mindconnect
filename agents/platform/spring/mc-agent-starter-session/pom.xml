@@ -24,6 +24,10 @@
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+        </dependency>
         <!-- The stores on files and in memory; the Postgres ones come with mc-agent-starter-postgres. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

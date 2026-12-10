@@ -24,6 +24,7 @@
         <module>mc-llm-management-api</module>
         <module>mc-llm-model-standard</module>
         <module>mc-llm-model-catalog</module>
+        <module>mc-llm-management</module>
         <module>mc-llm-gateway</module>
         <module>mc-llm-management-file</module>
         <module>mc-llm-management-pg</module>

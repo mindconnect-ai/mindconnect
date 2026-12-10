@@ -52,7 +52,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
+            <artifactId>mc-llm-management</artifactId>
             <version>${project.version}</version>
             <type>test-jar</type>
             <scope>test</scope>

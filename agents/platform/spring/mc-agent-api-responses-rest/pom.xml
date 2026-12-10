@@ -17,6 +17,11 @@
     <description>OpenAI Responses API over the Mindconnect runtime — controllers and wire DTOs, no Spring Boot main class</description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- The protocol vocabulary this API is the wire format of, and the
              backend that executes it against the runtime. Everything else
              here is translation between the two. -->

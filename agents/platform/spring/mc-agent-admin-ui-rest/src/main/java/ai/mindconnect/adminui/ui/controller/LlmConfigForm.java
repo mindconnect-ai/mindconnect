@@ -10,7 +10,7 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.domain.RateLimit;
 import ai.mindconnect.llm.management.domain.RetryPolicy;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
 import java.util.Map;
 

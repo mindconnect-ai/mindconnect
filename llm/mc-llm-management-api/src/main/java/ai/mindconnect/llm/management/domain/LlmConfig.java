@@ -167,6 +167,17 @@ public record LlmConfig(
         return type == LlmConfigType.SPEECH_TO_TEXT;
     }
 
+    /**
+     * What a config shows of its key where it leaves the server: that one is set, never the key. A
+     * config saved with this key keeps the one it is stored with.
+     */
+    public static final String MASKED_API_KEY = "***";
+
+    /** This config as it is shown outside: its key, where it has one, as {@link #MASKED_API_KEY}. */
+    public LlmConfig withMaskedApiKey() {
+        return apiKey == null || apiKey.isBlank() ? this : withApiKey(MASKED_API_KEY);
+    }
+
     /** As a record prints itself, except the API key: it never travels into a log or an exception message. */
     @Override
     public String toString() {

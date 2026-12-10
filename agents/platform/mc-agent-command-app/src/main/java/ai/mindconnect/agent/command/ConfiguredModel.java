@@ -19,10 +19,10 @@ import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
-import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin;
+import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
@@ -65,12 +65,12 @@ final class ConfiguredModel implements ModelSource {
         // The home's configs are read beside the stored ones, never stored themselves; a stored
         // config of the same name wins.
         builder.defaultModel(chosen.name())
-                .plugin(new LlmRepositoryPlugin(),
-                        Plugin.of("llm-configs", into -> {
+                .plugin(new LlmConfigPlugin(),
+                        Plugin.of("llm-configs-home", into -> {
                             into.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configs));
                             into.provide(LlmModelBundle.class, StandardLlmModelBundle::create);
                         }),
-                        new FileLlmRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
+                        new FileLlmConfigPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
         return chosen.name();
     }
 

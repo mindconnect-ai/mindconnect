@@ -225,14 +225,14 @@ counted. A message stored before messages named their model counts with the
 model unknown.
 
 The money is not the session's business: prices live with the LLM configs
-(`LlmPrice`, per config, model and period). `LlmCostService` (`mc-llm-gateway`)
-prices a list of `LlmUsage` over the price and config repositories; for a
+(`LlmPrice`, per config, model and period). `LlmCostService` (`mc-llm-management-api`,
+provided by the `llm-configs` plugin) prices a list of `LlmUsage` over the prices and configs; for a
 session, `SessionUsageMapper.llmUsages(usage)` (`mc-agent-plugin-llm`) makes that
 list from `byModel()`:
 
 ```java
-LlmCostService costs = new LlmCostService(priceRepository, configRepository);
-LlmCost cost = costs.cost(SessionUsageMapper.llmUsages(all));
+LlmCostService costs = registry.get(LlmCostService.class);
+LlmCost cost = costs.getCost(SessionUsageMapper.llmUsages(all));
 cost.amountByCurrency();   // {USD=0.0123}, unrounded
 cost.unpriced();           // the usages no price covers
 ```
@@ -243,7 +243,7 @@ its UTC day, its cached input at the price's cached-input rate where the price
 has one and at the input rate otherwise; the sums are per currency. What no
 price covers is listed as unpriced: a model without a price on that day, a
 usage that does not say its model, an alias whose target is gone.
-`costOfEach(usages)` prices each usage on its own, for a table with a row per
+`getCosts(usages)` prices each usage on its own, for a table with a row per
 model or call. The admin UI shows a session's usage and cost this way, and `mc
 session show` prints it at the prices in the home's `llm-prices/`.
 
