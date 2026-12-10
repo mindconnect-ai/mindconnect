@@ -1,6 +1,6 @@
 package ai.mindconnect.taskqueue.file;
 
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.TaskQueueException;
 

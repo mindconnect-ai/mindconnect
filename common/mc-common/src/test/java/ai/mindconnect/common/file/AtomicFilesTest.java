@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util;
+package ai.mindconnect.common.file;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

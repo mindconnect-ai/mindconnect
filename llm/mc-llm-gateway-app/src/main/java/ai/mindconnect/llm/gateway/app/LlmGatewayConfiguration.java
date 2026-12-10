@@ -1,19 +1,19 @@
 package ai.mindconnect.llm.gateway.app;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.llm.gateway.service.LlmConfigService;
+import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
-import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
-import ai.mindconnect.llm.gateway.service.LlmPriceService;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -72,7 +72,7 @@ class LlmGatewayConfiguration {
 
     @Bean
     LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle) {
-        LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
+        LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), SecretCipher.noEncryption());
         return new DefaultLlmChatGateway(llmConfigRepository, llmModelBundle.chatModel(), resolver);
     }
 

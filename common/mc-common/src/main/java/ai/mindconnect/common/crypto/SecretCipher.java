@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util.encryption;
+package ai.mindconnect.common.crypto;
 
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -26,8 +26,8 @@ import java.util.Base64;
  * earlier AES/ECB scheme are still told apart, read, and rewritten when next saved.
  */
 @RequiredArgsConstructor
-public class EncryptionHelper {
-    private static final Logger log = LoggerFactory.getLogger(EncryptionHelper.class);
+public class SecretCipher {
+    private static final Logger log = LoggerFactory.getLogger(SecretCipher.class);
     public static final String PLAIN = "plain:";
     public static final String ENC = "enc:";
 
@@ -44,8 +44,8 @@ public class EncryptionHelper {
     private static final Set<String> UNREADABLE_TOLD = ConcurrentHashMap.newKeySet();
 
     /** Returns an instance that resolves {@code plain:} prefixes but cannot decrypt {@code enc:} values. */
-    public static EncryptionHelper noEncryption() {
-        return new EncryptionHelper(null);
+    public static SecretCipher noEncryption() {
+        return new SecretCipher(null);
     }
 
 

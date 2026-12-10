@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
-import ai.mindconnect.common.util.ContainerRuntime;
+import ai.mindconnect.common.env.ContainerRuntime;
 
 /**
  * Thin wrapper around a docker-CLI-compatible container binary: talking to the

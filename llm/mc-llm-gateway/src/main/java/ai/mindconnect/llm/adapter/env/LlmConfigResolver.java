@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.adapter.env;
 
 import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.management.port.out.SecretResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.port.out.SecretResolver;
 
 /**
  * The harness's {@link SecretResolver}: placeholders from its environment chain,
@@ -15,10 +15,10 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 public final class LlmConfigResolver implements SecretResolver {
 
     private final EnvVarResolver env;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
     /** @param env where {@code ${VAR}} placeholders resolve from: on a server the user's, the namespace's and the process's variables, in that order */
-    public LlmConfigResolver(EnvVarResolver env, EncryptionHelper encryption) {
+    public LlmConfigResolver(EnvVarResolver env, SecretCipher encryption) {
         this.env = env;
         this.encryption = encryption;
     }
@@ -78,12 +78,12 @@ public final class LlmConfigResolver implements SecretResolver {
     }
 
     @TestOnly
-    public static LlmConfig resolved(LlmConfig config, EncryptionHelper encryption) {
+    public static LlmConfig resolved(LlmConfig config, SecretCipher encryption) {
         return resolved(config, EnvVarResolver.system(), encryption);
     }
 
     /** Resolves against {@code env}, then decrypts the API key. */
-    public static LlmConfig resolved(LlmConfig config, EnvVarResolver env, EncryptionHelper encryption) {
+    public static LlmConfig resolved(LlmConfig config, EnvVarResolver env, SecretCipher encryption) {
         LlmConfig r = resolved(config, env);
         return r.withApiKey(encryption.resolve(r.apiKey()));
     }

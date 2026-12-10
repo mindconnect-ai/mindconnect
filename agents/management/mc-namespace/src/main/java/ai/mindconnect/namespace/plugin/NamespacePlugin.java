@@ -10,8 +10,8 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarSource;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.namespace.adapter.env.EncryptingNamespaceRepository;
 import ai.mindconnect.namespace.adapter.env.NamespaceEnvVarResolver;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -34,7 +34,7 @@ import ai.mindconnect.plugin.setting.Setting;
  *
  * <p>Installation-wide: it is the store that says which namespaces exist. A
  * namespace's variables are secrets, kept encrypted when the registry has an
- * {@link EncryptionHelper}.
+ * {@link SecretCipher}.
  */
 public final class NamespacePlugin implements Plugin {
 
@@ -93,9 +93,9 @@ public final class NamespacePlugin implements Plugin {
     }
 
     private static NamespaceRepository encrypting(NamespaceRepository repository, PluginRegistry registry) {
-        EncryptionHelper encryption = registry.find(EncryptionHelper.class).orElse(null);
+        SecretCipher encryption = registry.find(SecretCipher.class).orElse(null);
         if (encryption == null) {
-            log.warn("No EncryptionHelper — a namespace's variables are stored unencrypted");
+            log.warn("No SecretCipher — a namespace's variables are stored unencrypted");
             return repository;
         }
         EncryptingNamespaceRepository encrypting = new EncryptingNamespaceRepository(repository, encryption);

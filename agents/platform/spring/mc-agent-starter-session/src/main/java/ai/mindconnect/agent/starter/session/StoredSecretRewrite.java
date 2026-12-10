@@ -3,10 +3,10 @@ package ai.mindconnect.agent.starter.session;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.vectorstore.tools.IndexDefinition;
 import ai.mindconnect.vectorstore.tools.VectorStores;
 import org.slf4j.Logger;
@@ -25,12 +25,12 @@ class StoredSecretRewrite {
 
     private static final Logger log = LoggerFactory.getLogger(StoredSecretRewrite.class);
 
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
     private final LlmConfigRepository llmConfigRepository;
     private final VectorStores vectorStores;
     private final ScopeSupplier scope;
 
-    StoredSecretRewrite(EncryptionHelper encryption, LlmConfigRepository llmConfigRepository, VectorStores vectorStores,
+    StoredSecretRewrite(SecretCipher encryption, LlmConfigRepository llmConfigRepository, VectorStores vectorStores,
                         ScopeSupplier scope) {
         this.encryption = encryption;
         this.llmConfigRepository = llmConfigRepository;

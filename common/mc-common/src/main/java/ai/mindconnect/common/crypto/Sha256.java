@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util;
+package ai.mindconnect.common.crypto;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

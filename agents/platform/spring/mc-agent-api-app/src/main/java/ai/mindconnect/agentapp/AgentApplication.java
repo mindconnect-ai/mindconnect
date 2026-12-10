@@ -1,6 +1,6 @@
 package ai.mindconnect.agentapp;
 
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -45,7 +45,7 @@ public class AgentApplication {
 
     /** The key the runtime encrypts stored LLM credentials with — required on a server. */
     @Bean
-    EncryptionHelper encryptionHelper(
+    SecretCipher secretCipher(
             @Value("${mindconnect.encryption.secret-key:}") String secretKey) {
         if (secretKey == null || secretKey.isBlank()) {
             throw new IllegalStateException(
@@ -54,6 +54,6 @@ public class AgentApplication {
                 + "MINDCONNECT_ENCRYPTION_SECRET_KEY environment variable (use a strong, "
                 + "private 32-character value).");
         }
-        return new EncryptionHelper(secretKey);
+        return new SecretCipher(secretKey);
     }
 }

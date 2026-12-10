@@ -2,8 +2,8 @@ package ai.mindconnect.llm.adapter.env;
 
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 
@@ -13,7 +13,7 @@ import java.util.Optional;
 /**
  * Decorator that encrypts the {@code apiKey} with an {@code enc:} prefix before
  * delegating to the underlying repository. Reads pass through unchanged —
- * decryption happens at the gateway level via {@link EncryptionHelper#resolve}.
+ * decryption happens at the gateway level via {@link SecretCipher#resolve}.
  * <p>
  * Keys already carrying an {@code enc:} or {@code plain:} prefix are stored
  * as-is so re-saving an already-encrypted config is idempotent — except an
@@ -24,9 +24,9 @@ import java.util.Optional;
 public class EncryptingLlmConfigRepository implements LlmConfigRepository {
 
     private final LlmConfigRepository delegate;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
-    public EncryptingLlmConfigRepository(LlmConfigRepository delegate, EncryptionHelper encryption) {
+    public EncryptingLlmConfigRepository(LlmConfigRepository delegate, SecretCipher encryption) {
         this.delegate = delegate;
         this.encryption = encryption;
     }
@@ -58,10 +58,10 @@ public class EncryptingLlmConfigRepository implements LlmConfigRepository {
 
     private String encryptKey(String apiKey) {
         if (apiKey == null) return null;
-        if (apiKey.startsWith(EncryptionHelper.ENC)) {
+        if (apiKey.startsWith(SecretCipher.ENC)) {
             return encryption.reencryptEarlierScheme(apiKey);
         }
-        if (apiKey.startsWith(EncryptionHelper.PLAIN)) {
+        if (apiKey.startsWith(SecretCipher.PLAIN)) {
             return apiKey;
         }
         if (EnvVarResolver.containsPlaceholder(apiKey)) {

@@ -5,9 +5,9 @@ import ai.mindconnect.plugin.setting.Setting;
 import java.util.Comparator;
 import java.util.List;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
@@ -60,10 +60,10 @@ public final class LlmGatewayPlugin implements Plugin {
         modelBundle = registry.find(LlmModelBundle.class).orElseThrow(() -> new IllegalStateException(
                 "LlmGatewayPlugin needs an LlmModelBundle provided before it is installed, such as LlmStandardModelBundle.create()"));
         String encryptionKey = blankToNull(registry.setting(ENCRYPTION_KEY));
-        EncryptionHelper encryption = new EncryptionHelper(encryptionKey);
+        SecretCipher encryption = new SecretCipher(encryptionKey);
         if (encryptionKey != null) {
             // Its presence is what makes the store keep credentials encrypted.
-            registry.provide(EncryptionHelper.class, () -> encryption);
+            registry.provide(SecretCipher.class, () -> encryption);
         }
         // A resolver of the host's own wins; else the sources the plugins contribute, then the process environment.
         registry.provideDefault(EnvVarResolver.class, () -> contributed(registry));

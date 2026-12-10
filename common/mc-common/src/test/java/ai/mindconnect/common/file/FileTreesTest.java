@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util;
+package ai.mindconnect.common.file;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

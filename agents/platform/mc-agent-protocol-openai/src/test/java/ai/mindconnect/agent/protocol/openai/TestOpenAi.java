@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.protocol.openai;
 
-import ai.mindconnect.common.util.McEnv;
+import ai.mindconnect.common.env.McEnv;
 
 /**
  * Whether the tests in this module may talk to the real OpenAI API.

@@ -1,7 +1,7 @@
 package ai.mindconnect.filerepo;
 
 import ai.mindconnect.common.TestOnly;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;

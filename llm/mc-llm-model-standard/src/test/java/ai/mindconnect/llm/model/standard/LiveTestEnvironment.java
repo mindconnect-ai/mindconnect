@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.model.standard;
 
-import ai.mindconnect.common.util.McEnv;
+import ai.mindconnect.common.env.McEnv;
 
 /**
  * Which hosted models the live tests talk to, and whether they run at all.

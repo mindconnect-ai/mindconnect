@@ -1,15 +1,15 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,7 @@ class LlmPriceUiControllerTest {
     private final LlmPriceUiController controller = new LlmPriceUiController(configs, service, clock,
             EnvVarResolver.none());
     private final LlmConfigUiController configController = new LlmConfigUiController(configs,
-            new ai.mindconnect.llm.gateway.service.LlmConfigService(configs, service), EncryptionHelper.noEncryption(),
+            new ai.mindconnect.llm.gateway.service.LlmConfigService(configs, service), SecretCipher.noEncryption(),
             new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(EnvVarResolver.class),
             new OkHttpClient(), new ObjectMapper(),
             new org.springframework.beans.factory.support.StaticListableBeanFactory()

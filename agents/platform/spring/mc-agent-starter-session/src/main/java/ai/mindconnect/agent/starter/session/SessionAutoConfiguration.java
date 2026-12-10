@@ -60,8 +60,8 @@ import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -251,7 +251,7 @@ public class SessionAutoConfiguration {
      */
     @Bean
     ApplicationListener<ContextRefreshedEvent> storedSecretRewrite(
-            ObjectProvider<EncryptionHelper> encryption, ObjectProvider<NamespaceService> namespaces,
+            ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
             ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStores> vectorStores,
             ScopeSupplier scope, Environment environment) {
         Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));

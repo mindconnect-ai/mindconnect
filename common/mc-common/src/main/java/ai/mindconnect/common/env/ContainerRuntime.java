@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util;
+package ai.mindconnect.common.env;
 
 import java.io.IOException;
 import java.time.Duration;

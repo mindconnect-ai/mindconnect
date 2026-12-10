@@ -1,22 +1,22 @@
 package ai.mindconnect.llm;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import java.util.Map;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
-import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -51,7 +51,7 @@ class DefaultLlmTranscriptionGatewayTest {
             used.set(request);
             return LlmTranscriptionResult.of("what the model heard");
         };
-        service = new DefaultLlmTranscriptionGateway(repository, transcriptionModel, new LlmConfigResolver(EnvVarResolver.of(Map.of()), EncryptionHelper.noEncryption()));
+        service = new DefaultLlmTranscriptionGateway(repository, transcriptionModel, new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
     @Test

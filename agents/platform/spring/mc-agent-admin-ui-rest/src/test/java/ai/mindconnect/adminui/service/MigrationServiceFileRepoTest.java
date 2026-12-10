@@ -1,20 +1,20 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
+import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.adapter.env.EncryptingLlmConfigRepository;
 import ai.mindconnect.llm.adapter.file.FileLlmConfigRepository;
+import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,14 +39,14 @@ class MigrationServiceFileRepoTest {
 
     private static final String NAME = "migration-field-test";
     private static final String ID = "llm-config:" + NAME;
-    private static final EncryptionHelper ENCRYPTION = new EncryptionHelper("0123456789abcdef");
+    private static final SecretCipher ENCRYPTION = new SecretCipher("0123456789abcdef");
     /** Same id as the bundled file, so the diff is only what the test changes. */
     private static final LlmConfigId RECORD_ID = new LlmConfigId("aaaaaaaa-0000-0000-0000-000000000001");
 
     private LlmConfigRepository repo;
     private MigrationService service;
 
-    private void wire(Path dir, Optional<EncryptionHelper> encryption) {
+    private void wire(Path dir, Optional<SecretCipher> encryption) {
         ObjectMapper json = new ObjectMapper().registerModule(new LlmJsonModule()).registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);

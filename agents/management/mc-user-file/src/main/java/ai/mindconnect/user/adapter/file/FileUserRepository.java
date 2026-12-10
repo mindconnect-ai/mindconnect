@@ -1,7 +1,7 @@
 package ai.mindconnect.user.adapter.file;
 
-import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;

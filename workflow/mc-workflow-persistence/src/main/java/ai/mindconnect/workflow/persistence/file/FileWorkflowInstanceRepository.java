@@ -1,6 +1,6 @@
 package ai.mindconnect.workflow.persistence.file;
 
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;

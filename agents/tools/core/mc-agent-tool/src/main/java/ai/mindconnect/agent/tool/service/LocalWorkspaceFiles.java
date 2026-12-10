@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.tool.service;
 
-import ai.mindconnect.common.util.FileTrees;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.WorkspaceEntry;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceWalker;
+import ai.mindconnect.common.file.FileTrees;
 
 import java.io.IOException;
 import java.io.InputStream;

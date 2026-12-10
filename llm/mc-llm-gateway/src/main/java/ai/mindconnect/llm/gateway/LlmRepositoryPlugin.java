@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.gateway;
 
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.adapter.composite.CompositeLlmConfigRepository;
 import ai.mindconnect.llm.adapter.env.EncryptingLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmRepositoryFactory;
@@ -16,7 +16,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The LLM configurations and their prices, from the {@link LlmRepositoryFactory}
  * a store plugin provides — on files, in a database — and kept in memory where
  * none does, in the one namespace {@code local} unless an {@link LlmScopeSupplier}
- * says otherwise. With an {@link EncryptionHelper} in the registry, a
+ * says otherwise. With an {@link SecretCipher} in the registry, a
  * configuration's credentials are kept encrypted: the store stays plain, the key
  * wraps it. With a {@link ReadOnlyLlmConfigRepository} in the registry — the configs an
  * application states in its configuration — the configs read are both, the stored ones
@@ -36,7 +36,7 @@ public final class LlmRepositoryPlugin implements Plugin {
                 () -> new InMemoryLlmRepositoryFactory(registry.get(LlmScopeSupplier.class)));
         registry.provide(LlmConfigRepository.class, () -> {
             LlmConfigRepository stored = registry.get(LlmRepositoryFactory.class).llmConfigRepository();
-            LlmConfigRepository kept = registry.find(EncryptionHelper.class)
+            LlmConfigRepository kept = registry.find(SecretCipher.class)
                     .<LlmConfigRepository>map(key -> new EncryptingLlmConfigRepository(stored, key))
                     .orElse(stored);
             return registry.find(ReadOnlyLlmConfigRepository.class)

@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util.encryption;
+package ai.mindconnect.common.crypto;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,16 +11,16 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class EncryptionHelperTest {
+class SecretCipherTest {
 
     private static final String KEY = "0123456789abcdef";
-    private static final EncryptionHelper ENCRYPTION = new EncryptionHelper(KEY);
+    private static final SecretCipher ENCRYPTION = new SecretCipher(KEY);
 
     /** A stored value as the scheme before AES-GCM wrote it: {@code enc:} and the Base64 of AES/ECB. */
     private static String writtenByTheEarlierScheme(String plain) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(KEY.getBytes(StandardCharsets.UTF_8), "AES"));
-        return EncryptionHelper.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
+        return SecretCipher.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static String withOneCharacterChanged(String stored) {
@@ -39,13 +39,13 @@ class EncryptionHelperTest {
 
     @Test
     void the_prefix_and_the_bare_ciphertext_make_a_stored_value() throws Exception {
-        assertThat(ENCRYPTION.resolve(EncryptionHelper.ENC + ENCRYPTION.encrypt("sk-secret"))).isEqualTo("sk-secret");
+        assertThat(ENCRYPTION.resolve(SecretCipher.ENC + ENCRYPTION.encrypt("sk-secret"))).isEqualTo("sk-secret");
     }
 
     @Test
     void every_supported_key_length_encrypts() {
         for (String key : new String[] {KEY, KEY + "01234567", KEY + KEY}) {
-            EncryptionHelper encryption = new EncryptionHelper(key);
+            SecretCipher encryption = new SecretCipher(key);
             assertThat(encryption.resolve(encryption.encryptTagged("v"))).isEqualTo("v");
         }
     }
@@ -69,7 +69,7 @@ class EncryptionHelperTest {
 
     @Test
     void a_value_of_another_key_is_refused() {
-        String stored = new EncryptionHelper("fedcba9876543210").encryptTagged("sk-secret");
+        String stored = new SecretCipher("fedcba9876543210").encryptTagged("sk-secret");
 
         assertThat(ENCRYPTION.decrypts(stored)).isFalse();
     }
@@ -103,8 +103,8 @@ class EncryptionHelperTest {
     @Test
     void rewriting_leaves_alone_what_is_current_plain_or_unreadable() throws Exception {
         String current = ENCRYPTION.encryptTagged("sk-secret");
-        String ofAnotherKey = new EncryptionHelper("fedcba9876543210").reencryptEarlierScheme(writtenByTheEarlierScheme("sk-secret"));
-        String unreadable = EncryptionHelper.ENC + "somebase64==";
+        String ofAnotherKey = new SecretCipher("fedcba9876543210").reencryptEarlierScheme(writtenByTheEarlierScheme("sk-secret"));
+        String unreadable = SecretCipher.ENC + "somebase64==";
 
         assertThat(ENCRYPTION.reencryptEarlierScheme(current)).isEqualTo(current);
         assertThat(ENCRYPTION.reencryptEarlierScheme(unreadable)).isEqualTo(unreadable);
@@ -117,7 +117,7 @@ class EncryptionHelperTest {
     @Test
     void of_several_values_only_those_of_the_earlier_scheme_are_rewritten() throws Exception {
         String current = ENCRYPTION.encryptTagged("a");
-        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+        String stale = new SecretCipher("fedcba9876543210").encryptTagged("w");
 
         Map<String, String> rewritten = ENCRYPTION.reencryptValuesOfEarlierScheme(
                 Map.of("CURRENT", current, "STALE", stale, "EARLIER", writtenByTheEarlierScheme("b")));
@@ -130,7 +130,7 @@ class EncryptionHelperTest {
 
     @Test
     void saving_values_back_keeps_an_unreadable_one_and_rewrites_the_rest() throws Exception {
-        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+        String stale = new SecretCipher("fedcba9876543210").encryptTagged("w");
         Map<String, String> stored = Map.of("STALE", stale, "GOOD", writtenByTheEarlierScheme("v"));
 
         Map<String, String> plain = ENCRYPTION.decryptValues(stored, "test");
@@ -143,24 +143,24 @@ class EncryptionHelperTest {
 
     @Test
     void a_variable_that_does_not_decrypt_is_told_once_per_owner_and_name() {
-        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isTrue();
-        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isFalse();
-        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'told-once'", "OTHER_KEY")).isTrue();
-        assertThat(EncryptionHelper.firstTimeUnreadable("user 'told-once'", "API_KEY")).isTrue();
+        assertThat(SecretCipher.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isTrue();
+        assertThat(SecretCipher.firstTimeUnreadable("namespace 'told-once'", "API_KEY")).isFalse();
+        assertThat(SecretCipher.firstTimeUnreadable("namespace 'told-once'", "OTHER_KEY")).isTrue();
+        assertThat(SecretCipher.firstTimeUnreadable("user 'told-once'", "API_KEY")).isTrue();
     }
 
     @Test
     void reading_an_unreadable_variable_again_still_leaves_it_out() {
-        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+        String stale = new SecretCipher("fedcba9876543210").encryptTagged("w");
 
         assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
         assertThat(ENCRYPTION.decryptValues(Map.of("STALE", stale), "namespace 'again'")).isEmpty();
-        assertThat(EncryptionHelper.firstTimeUnreadable("namespace 'again'", "STALE")).isFalse();
+        assertThat(SecretCipher.firstTimeUnreadable("namespace 'again'", "STALE")).isFalse();
     }
 
     @Test
     void without_a_key_plain_values_resolve_and_encrypted_ones_are_refused() {
-        EncryptionHelper none = EncryptionHelper.noEncryption();
+        SecretCipher none = SecretCipher.noEncryption();
 
         assertThat(none.resolve("plain:sk")).isEqualTo("sk");
         assertThat(none.resolve("sk-bare")).isEqualTo("sk-bare");

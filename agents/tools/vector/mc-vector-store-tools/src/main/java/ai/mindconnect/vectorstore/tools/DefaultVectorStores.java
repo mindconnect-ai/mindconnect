@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.common.TestOnly;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
@@ -72,7 +72,7 @@ public final class DefaultVectorStores implements VectorStores {
      * every store and index on files writes with.
      */
     record Host(Path baseDir, Sql runtimeSql, DataSource runtimeDb, Map<String, IndexDefinition> builtIn,
-                String fileReason, EncryptionHelper encryption, JsonMapperFactory json) {}
+                String fileReason, SecretCipher encryption, JsonMapperFactory json) {}
 
     private record Opened(IndexDefinition definition, EmbeddingIndex index, String location) {}
 
@@ -149,7 +149,7 @@ public final class DefaultVectorStores implements VectorStores {
                 ? fileRegistries(baseDir, json)
                 : new PostgresVectorStores(sql, baseDir, json)::open;
         Host host = new Host(baseDir, sql, runtimeDb, builtIn, fileReason,
-                env.get(EncryptionHelper.class).orElse(null), json);
+                env.get(SecretCipher.class).orElse(null), json);
         return Optional.of(new DefaultVectorStores(defaultTemplate, registries,
                 new LegacyVectorStores(baseDir, runtimeDb, json), host, llmEmbeddingGateway, llmConfigRepository,
                 // The host's scope, else the default namespace.
@@ -262,7 +262,7 @@ public final class DefaultVectorStores implements VectorStores {
         // Kept encrypted like an LLM config's key; a ${VAR} placeholder stays as it is.
         if (password != null && host.encryption() != null
                 && !ai.mindconnect.common.env.EnvVarResolver.containsPlaceholder(password)) {
-            index = index.withPassword(password.startsWith(EncryptionHelper.ENC)
+            index = index.withPassword(password.startsWith(SecretCipher.ENC)
                     ? host.encryption().reencryptEarlierScheme(password)
                     : host.encryption().encryptTagged(password));
         }

@@ -1,7 +1,7 @@
 package ai.mindconnect.mail.index;
 
-import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mail.domain.Location;
 import com.fasterxml.jackson.databind.ObjectMapper;

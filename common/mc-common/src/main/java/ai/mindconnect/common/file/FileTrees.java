@@ -1,4 +1,4 @@
-package ai.mindconnect.common.util;
+package ai.mindconnect.common.file;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;

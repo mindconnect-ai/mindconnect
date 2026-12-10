@@ -1,10 +1,10 @@
 package ai.mindconnect.user.adapter.env;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
@@ -27,7 +27,7 @@ class UserEnvVarResolverTest {
 
     private static final UserId ALICE = UserId.of("alice");
     private static final Instant NOW = Instant.parse("2026-09-15T12:00:00Z");
-    private static final EncryptionHelper ENCRYPTION = new EncryptionHelper("0123456789abcdef");
+    private static final SecretCipher ENCRYPTION = new SecretCipher("0123456789abcdef");
 
     private final InMemoryUserRepository store = new InMemoryUserRepository();
     private final UserRepository users = new EncryptingUserRepository(store, ENCRYPTION);
@@ -36,12 +36,12 @@ class UserEnvVarResolverTest {
     private static String writtenByTheEarlierScheme(String plain) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("0123456789abcdef".getBytes(StandardCharsets.UTF_8), "AES"));
-        return EncryptionHelper.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
+        return SecretCipher.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     void at_start_a_value_of_the_earlier_scheme_is_stored_in_the_current_one_and_nothing_else_is_touched() throws Exception {
-        String stale = new EncryptionHelper("fedcba9876543210").encryptTagged("w");
+        String stale = new SecretCipher("fedcba9876543210").encryptTagged("w");
         store.save(alice(Map.of("EARLIER", writtenByTheEarlierScheme("sk-alice"), "STALE", stale)));
         EncryptingUserRepository encrypting = new EncryptingUserRepository(store, ENCRYPTION);
 
@@ -64,8 +64,8 @@ class UserEnvVarResolverTest {
         users.save(alice(Map.of("OPENAI_API_KEY", "sk-alice", "ODD", "enc:looks-like-a-tag")));
 
         Map<String, String> stored = store.findById(ALICE).orElseThrow().environment();
-        assertThat(stored.get("OPENAI_API_KEY")).startsWith(EncryptionHelper.ENC).doesNotContain("sk-alice");
-        assertThat(stored.get("ODD")).startsWith(EncryptionHelper.ENC).isNotEqualTo("enc:looks-like-a-tag");
+        assertThat(stored.get("OPENAI_API_KEY")).startsWith(SecretCipher.ENC).doesNotContain("sk-alice");
+        assertThat(stored.get("ODD")).startsWith(SecretCipher.ENC).isNotEqualTo("enc:looks-like-a-tag");
         assertThat(users.findById(ALICE)).get().extracting(User::environment)
                 .isEqualTo(Map.of("OPENAI_API_KEY", "sk-alice", "ODD", "enc:looks-like-a-tag"));
         assertThat(users.findAll()).singleElement().extracting(User::environment)
@@ -81,7 +81,7 @@ class UserEnvVarResolverTest {
 
     @Test
     void aValueTheKeyNoLongerDecryptsIsLeftOutInsteadOfFailingTheRecord() {
-        store.save(alice(Map.of("GOOD", ENCRYPTION.encryptTagged("v"), "STALE", new EncryptionHelper("fedcba9876543210").encryptTagged("w"))));
+        store.save(alice(Map.of("GOOD", ENCRYPTION.encryptTagged("v"), "STALE", new SecretCipher("fedcba9876543210").encryptTagged("w"))));
 
         assertThat(users.findById(ALICE)).get().extracting(User::environment).isEqualTo(Map.of("GOOD", "v"));
     }
@@ -93,7 +93,7 @@ class UserEnvVarResolverTest {
      */
     @Test
     void aValueTheKeyNoLongerDecryptsSurvivesASaveAndReadsAgainWithTheRightKey() {
-        EncryptionHelper original = new EncryptionHelper("fedcba9876543210");
+        SecretCipher original = new SecretCipher("fedcba9876543210");
         store.save(alice(Map.of("STALE", original.encryptTagged("w"))));
 
         users.save(users.findById(ALICE).orElseThrow().withEnvironment(Map.of("NEW", "n")));

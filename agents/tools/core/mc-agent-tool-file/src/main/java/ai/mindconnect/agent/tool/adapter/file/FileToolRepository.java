@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.tool.adapter.file;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;

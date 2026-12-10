@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.tool.port.out.Connections;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.credentials.adapter.env.EncryptingConnectionRepository;
 import ai.mindconnect.credentials.adapter.env.EncryptingOAuthProviderRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
@@ -33,7 +33,7 @@ import ai.mindconnect.user.port.out.UserRepository;
  *
  * <p>Installation-wide like the users. A connection's credentials and an app's
  * client secret are kept encrypted when the registry has an
- * {@link EncryptionHelper}.
+ * {@link SecretCipher}.
  */
 public final class CredentialsPlugin implements Plugin {
 
@@ -56,15 +56,15 @@ public final class CredentialsPlugin implements Plugin {
         Supplier<CredentialsRepositoryFactory> stores = registry.supplier(CredentialsRepositoryFactory.class);
         registry.provide(OAuthProviderRepository.class, () -> {
             OAuthProviderRepository stored = stores.get().oAuthProviders();
-            return registry.find(EncryptionHelper.class)
+            return registry.find(SecretCipher.class)
                     .<OAuthProviderRepository>map(key -> new EncryptingOAuthProviderRepository(stored, key))
                     .orElse(stored);
         });
         registry.provide(ConnectionRepository.class, () -> {
             ConnectionRepository stored = stores.get().connections();
-            EncryptionHelper key = registry.find(EncryptionHelper.class).orElse(null);
+            SecretCipher key = registry.find(SecretCipher.class).orElse(null);
             if (key == null) {
-                log.warn("No EncryptionHelper — connection credentials are stored unencrypted");
+                log.warn("No SecretCipher — connection credentials are stored unencrypted");
                 return stored;
             }
             return new EncryptingConnectionRepository(stored, key);
