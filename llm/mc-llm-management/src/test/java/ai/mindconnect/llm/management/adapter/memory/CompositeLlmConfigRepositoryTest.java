@@ -45,7 +45,7 @@ class CompositeLlmConfigRepositoryTest {
         stored.save(config("stored-claude", "claude-sonnet-4-6"));
 
         assertThat(repository.findAll()).extracting(LlmConfig::name)
-                .containsExactlyInAnyOrder("openai", "stored-claude", "agent-default");
+                .containsExactly("agent-default", "openai", "stored-claude");
         assertThat(repository.findAll()).filteredOn(config -> config.name().equals("openai"))
                 .singleElement().extracting(LlmConfig::model).isEqualTo("gpt-6-luna-mini");
     }

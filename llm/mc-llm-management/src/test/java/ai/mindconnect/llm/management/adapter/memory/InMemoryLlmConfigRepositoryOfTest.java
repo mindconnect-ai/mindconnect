@@ -16,7 +16,7 @@ class InMemoryLlmConfigRepositoryOfTest {
                         .withApiKey("${OPENAI_API_KEY}"),
                 LlmConfig.alias("default", "mini"));
 
-        assertThat(repository.findAll()).extracting(LlmConfig::name).containsExactlyInAnyOrder("mini", "default");
+        assertThat(repository.findAll()).extracting(LlmConfig::name).containsExactly("default", "mini");
         assertThat(repository.findByName("mini")).get()
                 .extracting(LlmConfig::apiKey).isEqualTo("${OPENAI_API_KEY}");
     }

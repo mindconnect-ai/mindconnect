@@ -15,9 +15,9 @@ class ReadOnlyLlmConfigRepositoryTest {
     private final LlmConfig luna = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna");
 
     @Test
-    void reads_the_configs_it_is_given_in_their_order() {
+    void reads_the_configs_it_is_given_by_name() {
         LlmConfig alias = LlmConfig.alias("agent-default", "luna");
-        ReadOnlyLlmConfigRepository repository = new ReadOnlyLlmConfigRepository(List.of(alias, luna));
+        ReadOnlyLlmConfigRepository repository = new ReadOnlyLlmConfigRepository(List.of(luna, alias));
 
         assertThat(repository.findAll()).containsExactly(alias, luna);
         assertThat(repository.findByName("luna")).contains(luna);

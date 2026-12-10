@@ -18,6 +18,7 @@ public interface LlmConfigRepository {
 
     Optional<LlmConfig> findByName(String name);
 
+    /** Every config of the namespace, in the order of {@link LlmConfig#BY_NAME}. */
     List<LlmConfig> findAll();
 
     void deleteById(LlmConfigId id);

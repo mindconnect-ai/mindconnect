@@ -24,6 +24,7 @@ public interface LlmPriceRepository {
     /** The periods of one config, every model's, oldest first. */
     List<LlmPrice> findByConfigName(String configName);
 
+    /** Every period of the namespace, oldest first ({@link ai.mindconnect.llm.management.domain.LlmPriceList#CHRONOLOGICAL}). */
     List<LlmPrice> findAll();
 
     void deleteById(LlmPriceId id);

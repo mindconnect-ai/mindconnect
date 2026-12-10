@@ -26,6 +26,16 @@ class FileLlmConfigRepositoryTest {
             .registerModule(new LlmJsonModule());
 
     @Test
+    void the_configs_are_listed_by_name() {
+        FileLlmConfigRepository repo = new FileLlmConfigRepository(dir, strict, TenantScope.fixed("test"));
+        repo.save(LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna"));
+        repo.save(LlmConfig.alias("agent-default", "luna"));
+        repo.save(LlmConfig.of("bonsai", StandardLlmModelProvider.LM_STUDIO, "bonsai-27b"));
+
+        assertThat(repo.findAll()).extracting(LlmConfig::name).containsExactly("agent-default", "bonsai", "luna");
+    }
+
+    @Test
     void a_config_written_with_a_field_this_version_does_not_know_still_loads() throws IOException {
         FileLlmConfigRepository repo = new FileLlmConfigRepository(dir, strict, TenantScope.fixed("test"));
         LlmConfig stored = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")

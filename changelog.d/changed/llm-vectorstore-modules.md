@@ -9,4 +9,7 @@
   the gateway app's `mindconnect.llm.persistence` is gone (`MC_LLM_GATEWAY_PERSISTENCE`
   sets it there). Renamed: `getPrices`, `findPrice`, `getCost`/`getCosts`,
   `LlmCallListener.NONE`, `StandardLlmModelBundle`, `RetryPolicy`, `RateLimit`;
-  `LlmScopeSupplier` gave way to `mc-scope`'s `TenantScope`. Stored data is unchanged.
+  `LlmScopeSupplier` gave way to `mc-scope`'s `TenantScope`. The embedding and
+  transcription gateways take the config name in their request
+  (`LlmEmbeddingGatewayRequest`, `LlmTranscriptionGatewayRequest.configName`), as
+  chat does. Every store lists configs by name, then id. Stored data is unchanged.

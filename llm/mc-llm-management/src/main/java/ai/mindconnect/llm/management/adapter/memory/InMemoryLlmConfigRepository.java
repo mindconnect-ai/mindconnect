@@ -51,7 +51,7 @@ public class InMemoryLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public List<LlmConfig> findAll() {
-        return namespace().values().stream().toList();
+        return namespace().values().stream().sorted(LlmConfig.BY_NAME).toList();
     }
 
     @Override

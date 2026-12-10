@@ -49,7 +49,7 @@ public final class ReadOnlyLlmConfigRepository implements LlmConfigRepository {
     /** Every config, in the order given. */
     @Override
     public List<LlmConfig> findAll() {
-        return configs;
+        return configs.stream().sorted(LlmConfig.BY_NAME).toList();
     }
 
     /** @throws UnsupportedOperationException always: nothing here is deleted */

@@ -51,7 +51,7 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public List<LlmConfig> findAll() {
-        return configDirectory.findAll(DIR);
+        return configDirectory.findAll(DIR).stream().sorted(LlmConfig.BY_NAME).toList();
     }
 
     @Override

@@ -3,6 +3,7 @@ package ai.mindconnect.llm.management.domain;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -172,6 +173,10 @@ public record LlmConfig(
      * config saved with this key keeps the one it is stored with.
      */
     public static final String MASKED_API_KEY = "***";
+
+    /** The order every store lists its configs in: by name, then by id. */
+    public static final Comparator<LlmConfig> BY_NAME =
+            Comparator.comparing(LlmConfig::name).thenComparing(config -> config.id().value());
 
     /** This config as it is shown outside: its key, where it has one, as {@link #MASKED_API_KEY}. */
     public LlmConfig withMaskedApiKey() {

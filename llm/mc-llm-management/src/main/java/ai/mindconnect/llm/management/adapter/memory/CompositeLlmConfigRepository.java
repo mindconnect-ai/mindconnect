@@ -56,6 +56,7 @@ public final class CompositeLlmConfigRepository implements LlmConfigRepository {
         List<LlmConfig> all = new ArrayList<>(stored.findAll());
         Set<String> names = all.stream().map(LlmConfig::name).collect(Collectors.toSet());
         readOnly.findAll().stream().filter(config -> !names.contains(config.name())).forEach(all::add);
+        all.sort(LlmConfig.BY_NAME);
         return all;
     }
 
