@@ -1,16 +1,16 @@
 package ai.mindconnect.agent.access.domain;
 
 /**
- * A change to who may do what, as an {@code AccessDecisionListener} is told it: who changed a namespace's
+ * A change to who may do what, as an {@code AccessAuditListener} is told it: who changed a namespace's
  * groups or the grants on one of its definitions, and to what.
  *
  * @param who    who made the change
  * @param what   the namespace whose group changed, or the definition whose grants did
  * @param change what changed, as an audit trail writes it down, such as {@code group support = [anna@acme.example]}
  */
-public record AccessChange(Principal who, AccessResource what, String change) {
+public record AccessChange(AccessPrincipal who, AccessResource what, String change) {
 
-    public static AccessChange of(Principal who, AccessResource what, String change) {
+    public static AccessChange of(AccessPrincipal who, AccessResource what, String change) {
         return new AccessChange(who, what, change);
     }
 }

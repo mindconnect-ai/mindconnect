@@ -5,7 +5,7 @@ import java.util.List;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.namespace.access.service.DefaultAccessRules;
@@ -39,7 +39,7 @@ record CallerAccess(PluginRegistry registry, boolean openDefaultOverseers) {
         if (caller == null || namespace == null) {
             return false;
         }
-        Principal who = registry.find(PrincipalResolver.class).orElseGet(this::defaultResolver)
+        AccessPrincipal who = registry.find(PrincipalResolver.class).orElseGet(this::defaultResolver)
                 .principalOf(Scope.of(namespace, caller));
         return registry.find(AccessPolicy.class).orElseGet(CallerAccess::defaultPolicy).allows(who, action, what);
     }

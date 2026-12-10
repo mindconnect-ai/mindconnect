@@ -5,7 +5,7 @@ import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 
 /**
  * The one answer to "may this principal do this with that". The runtime asks it wherever a session is
@@ -14,14 +14,14 @@ import ai.mindconnect.agent.access.domain.Principal;
  */
 public interface AccessPolicy {
 
-    boolean allows(Principal who, AccessAction action, AccessResource what);
+    boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 
     /**
      * Which resources of {@code type} {@code who} may {@code action}, for a store's list query: at least every
      * one {@link #allows} lets through, perhaps more — each one listed is still checked. By default every one,
      * {@linkplain AccessFilter#allImprecise() imprecise}: a policy that cannot say leaves it to the check.
      */
-    default AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    default AccessFilter filterFor(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         return AccessFilter.allImprecise();
     }
 
@@ -30,7 +30,7 @@ public interface AccessPolicy {
      *
      * @throws AccessDeniedException if the answer is no
      */
-    default void require(Principal who, AccessAction action, AccessResource what) {
+    default void require(AccessPrincipal who, AccessAction action, AccessResource what) {
         if (!allows(who, action, what)) {
             throw new AccessDeniedException(who, action, what);
         }

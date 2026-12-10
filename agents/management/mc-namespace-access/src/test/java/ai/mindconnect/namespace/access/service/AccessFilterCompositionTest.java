@@ -15,7 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.scope.Namespace;
@@ -26,12 +26,12 @@ class AccessFilterCompositionTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
-    private static final Principal SYSTEM = Principal.of(Scope.of(ACME));
-    private static final Principal USER = Principal.of(Scope.of(ACME, ANNA));
-    private static final Principal OVERSEER = Principal.of(Scope.of(ACME, UserId.of("olga")),
-            Set.of(Principal.NAMESPACE_OVERSEER));
-    private static final Principal MANAGER = Principal.of(Scope.of(ACME, UserId.of("max")),
-            Set.of(Principal.NAMESPACE_MANAGER));
+    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.of(ACME));
+    private static final AccessPrincipal USER = AccessPrincipal.of(Scope.of(ACME, ANNA));
+    private static final AccessPrincipal OVERSEER = AccessPrincipal.of(Scope.of(ACME, UserId.of("olga")),
+            Set.of(AccessPrincipal.NAMESPACE_OVERSEER));
+    private static final AccessPrincipal MANAGER = AccessPrincipal.of(Scope.of(ACME, UserId.of("max")),
+            Set.of(AccessPrincipal.NAMESPACE_MANAGER));
 
     private static AccessPolicy policy(List<AccessRule> before) {
         List<AccessRule> rules = new java.util.ArrayList<>(before);
@@ -70,12 +70,12 @@ class AccessFilterCompositionTest {
     void a_rule_that_narrows_itself_adds_what_it_allows() {
         AccessRule ownersFriends = new AccessRule() {
             @Override
-            public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+            public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
                 return AccessVote.ABSTAIN;
             }
 
             @Override
-            public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+            public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
                 return Optional.of(AccessFilter.keys(Set.of("shared-1")));
             }
         };
@@ -108,9 +108,9 @@ class AccessFilterCompositionTest {
     void the_scoped_filter_resolves_the_principal_once_per_binding_and_again_for_the_next() {
         AtomicInteger resolved = new AtomicInteger();
         AtomicReference<Scope> bound = new AtomicReference<>(Scope.of(ACME, ANNA));
-        ScopedAccessFilter filter = new ScopedAccessFilter(bound::get, scope -> {
+        ScopedAccessFilterSupplier filter = new ScopedAccessFilterSupplier(bound::get, scope -> {
             resolved.incrementAndGet();
-            return Principal.of(scope);
+            return AccessPrincipal.of(scope);
         }, policy(List.of()));
 
         filter.filterFor(AccessAction.READ, AccessResource.Session.class);

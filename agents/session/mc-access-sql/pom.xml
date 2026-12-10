@@ -11,19 +11,23 @@
         <relativePath>../../mc-agents-parent/pom.xml</relativePath>
     </parent>
 
-    <artifactId>mc-agent-access-pg</artifactId>
-    <name>mc-agent-access-pg</name>
+    <artifactId>mc-access-sql</artifactId>
+    <name>mc-access-sql</name>
     <packaging>jar</packaging>
     <description>
         The access filter as SQL, for the stores on Postgres: AccessFilterSql turns an AccessFilter
         into a condition on a table's owner and key columns, so a list query asks for what the
-        current scope may read. The API knows no SQL; this module knows no JDBC.
+        current scope may read. The API knows no SQL; the SQL itself is mc-jdbc's SqlCondition.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

@@ -39,7 +39,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * place: a group {@code trading} alone uses the {@code bank_*} tools, and the tools of an MCP server answer
  * to the server too. A session without a user is the system's and keeps every tool.
  */
-class ToolAccessFilterTest {
+class ToolAccessHookTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final UserId BOB = UserId.of("bob");
@@ -70,7 +70,7 @@ class ToolAccessFilterTest {
             @Override
             public Map<String, Set<String>> toolNamesByGroup() {
                 return Map.of("banking", Set.of("bank_transfer", "bank_balance"), "web", Set.of("web_search"),
-                        ToolAccessFilter.MCP_GROUP, Set.of("wiki_read"));
+                        ToolAccessHook.MCP_GROUP, Set.of("wiki_read"));
             }
 
             @Override

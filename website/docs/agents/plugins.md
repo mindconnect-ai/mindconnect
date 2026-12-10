@@ -102,7 +102,7 @@ permission rule's effect has no order: the strongest rule of every source holds
 ([which calls ask](./approvals.md#which-calls-ask)).
 
 Who may do what with a session is asked of contributions too: an `AccessRule` votes, the first that
-does not abstain decides; a `GroupProvider` puts a user in groups; an `AccessDecisionListener` is told
+does not abstain decides; a `GroupProvider` puts a user in groups; an `AccessAuditListener` is told
 every decision ([Permissions](./permissions.md)).
 
 ## Hooks

@@ -18,7 +18,7 @@ import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -51,8 +51,8 @@ class AccessManagementTest {
         ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
-                .plugin(Plugin.of("audit", registry -> registry.contribute(AccessDecisionListener.class,
-                        new AccessDecisionListener() {
+                .plugin(Plugin.of("audit", registry -> registry.contribute(AccessAuditListener.class,
+                        new AccessAuditListener() {
                             @Override
                             public void decided(AccessDecision decision) {
                             }

@@ -18,7 +18,7 @@ import ai.mindconnect.agent.scope.Scope;
  * @param namespace where the call works
  * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_MANAGER}
  */
-public record Principal(UserId user, Namespace namespace, Set<String> groups) {
+public record AccessPrincipal(UserId user, Namespace namespace, Set<String> groups) {
 
     /** Who shapes a namespace's configuration: its agents, tools, stores, skills, MCP servers, itself. */
     public static final String NAMESPACE_MANAGER = "namespace-manager";
@@ -29,30 +29,30 @@ public record Principal(UserId user, Namespace namespace, Set<String> groups) {
     /** The group of the installation's admins: manager and overseer everywhere, and what runs on the host. */
     public static final String INSTALLATION_ADMIN = "installation-admin";
 
-    public Principal {
+    public AccessPrincipal {
         if (namespace == null) throw new IllegalArgumentException("namespace must not be null");
         groups = groups == null ? Set.of() : Set.copyOf(groups);
     }
 
     /** The scope's user in its namespace, in no group. */
-    public static Principal of(Scope scope) {
-        return new Principal(scope.user(), scope.namespace(), Set.of());
+    public static AccessPrincipal of(Scope scope) {
+        return new AccessPrincipal(scope.user(), scope.namespace(), Set.of());
     }
 
     /** The scope's user in its namespace, in {@code groups}. */
-    public static Principal of(Scope scope, Set<String> groups) {
-        return new Principal(scope.user(), scope.namespace(), groups);
+    public static AccessPrincipal of(Scope scope, Set<String> groups) {
+        return new AccessPrincipal(scope.user(), scope.namespace(), groups);
     }
 
-    public Principal withGroups(Set<String> groups) {
-        return new Principal(user, namespace, groups);
+    public AccessPrincipal withGroups(Set<String> groups) {
+        return new AccessPrincipal(user, namespace, groups);
     }
 
     /** This principal in {@code group} as well. */
-    public Principal withGroup(String group) {
+    public AccessPrincipal withGroup(String group) {
         Set<String> more = new HashSet<>(groups);
         more.add(group);
-        return new Principal(user, namespace, more);
+        return new AccessPrincipal(user, namespace, more);
     }
 
     public Optional<UserId> userIfAny() {

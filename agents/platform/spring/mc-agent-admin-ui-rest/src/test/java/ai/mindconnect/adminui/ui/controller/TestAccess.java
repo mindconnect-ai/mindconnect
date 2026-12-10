@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
@@ -109,7 +109,7 @@ final class TestAccess {
             Scope where = scope.get();
             AccessResource.Namespace resource = AccessResource.Namespace.of(where.namespace().value());
             if (where.user() == null || !namespaces.isAdmin(where.user(), where.namespace())) {
-                throw new AccessDeniedException(Principal.of(where), AccessAction.MANAGE, resource);
+                throw new AccessDeniedException(AccessPrincipal.of(where), AccessAction.MANAGE, resource);
             }
             return namespaces.findNamespace(where.namespace()).orElseThrow();
         }

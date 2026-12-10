@@ -6,7 +6,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -64,13 +65,13 @@ final class RuntimeScopedManagement implements ScopedManagement {
     @Override
     public AgentManagement agentManagement() {
         return new AccessCheckedAgentManagement(inScope(AgentManagement.class, runtime.agentManagement()),
-                runtime.access(), this::scope);
+                runtime, this::scope);
     }
 
     @Override
     public SessionManagement sessionManagement() {
         return new AccessCheckedSessionManagement(inScope(SessionManagement.class, runtime.sessionManagement()),
-                runtime.access(), this::scope);
+                runtime, this::scope);
     }
 
     @Override
@@ -90,7 +91,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
         }
         Scope scope = scope();
         SessionSpec spec = forUserOf(scope, sessionSpec);
-        runtime.access().requireUse(runtime.access().principalOf(scope), spec.agent());
+        AccessCheckedSessionManagement.requireUse(runtime, runtime.principalOf(scope), spec.agent());
         return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().createSession(spec).id()));
     }
 
@@ -106,8 +107,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
         if (spec.userId() == null || SessionSpec.LOCAL_USER.equals(spec.userId())) {
             return new SessionSpec(scope.user(), spec.parentId(), spec.agent(), spec.metadata(), spec.source());
         }
-        AccessCheck access = runtime.access();
-        if (access.allows(access.principalOf(scope), AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()))) {
+        if (runtime.access().allows(runtime.principalOf(scope), AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()))) {
             return spec;
         }
         throw new IllegalArgumentException("A session of " + spec.userId().value() + " cannot be opened for "
@@ -119,13 +119,13 @@ final class RuntimeScopedManagement implements ScopedManagement {
         Scope scope = scope();
         UserId user = user(scope);
         return runtime.callIn(scope, () -> {
-            AccessCheck access = runtime.access();
-            Principal who = access.principalOf(scope);
+            AccessPolicy access = runtime.access();
+            AccessPrincipal who = runtime.principalOf(scope);
             // One the scope may not read does not exist for it.
             ManagedAgent agent = runtime.agentManagement().findAgentByName(agentName)
                     .filter(found -> access.allows(who, AccessAction.READ, AccessResource.Agent.of(found.definition().name())))
                     .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
-            access.requireUse(who, agent.definition());
+            AccessCheckedSessionManagement.requireUse(runtime, who, agent.definition());
             SessionManagement management = runtime.sessionManagement();
             SessionId opened = management.createSession(agent.sessionSpec(user)).id();
             return runtime.handOut(scope, opened);
@@ -136,7 +136,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
     public Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId) {
         Scope scope = scope();
         return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
-                .filter(session -> runtime.access().reads(scope, session))
+                .filter(session -> runtime.reads(scope, session))
                 .map(session -> runtime.handOut(scope, session)));
     }
 

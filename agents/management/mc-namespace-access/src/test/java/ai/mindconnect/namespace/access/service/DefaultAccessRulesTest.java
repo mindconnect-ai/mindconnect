@@ -11,7 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessResource.McpServer.Transport;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -27,23 +27,23 @@ class DefaultAccessRulesTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
-    private static final Principal SYSTEM = Principal.of(Scope.of(ACME));
-    private static final Principal OWNER = Principal.of(Scope.of(ACME, ANNA));
-    private static final Principal USER = Principal.of(Scope.of(ACME, UserId.of("ben")));
-    private static final Principal ADMIN = Principal.of(Scope.of(ACME, UserId.of("carol")),
-            Set.of(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER));
-    private static final Principal MANAGER = Principal.of(Scope.of(ACME, UserId.of("max")),
-            Set.of(Principal.NAMESPACE_MANAGER));
-    private static final Principal OVERSEER = Principal.of(Scope.of(ACME, UserId.of("olga")),
-            Set.of(Principal.NAMESPACE_OVERSEER));
-    private static final Principal INSTALLATION_ADMIN = Principal.of(Scope.of(ACME, UserId.of("ida")),
-            Set.of(Principal.INSTALLATION_ADMIN));
+    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.of(ACME));
+    private static final AccessPrincipal OWNER = AccessPrincipal.of(Scope.of(ACME, ANNA));
+    private static final AccessPrincipal USER = AccessPrincipal.of(Scope.of(ACME, UserId.of("ben")));
+    private static final AccessPrincipal ADMIN = AccessPrincipal.of(Scope.of(ACME, UserId.of("carol")),
+            Set.of(AccessPrincipal.NAMESPACE_MANAGER, AccessPrincipal.NAMESPACE_OVERSEER));
+    private static final AccessPrincipal MANAGER = AccessPrincipal.of(Scope.of(ACME, UserId.of("max")),
+            Set.of(AccessPrincipal.NAMESPACE_MANAGER));
+    private static final AccessPrincipal OVERSEER = AccessPrincipal.of(Scope.of(ACME, UserId.of("olga")),
+            Set.of(AccessPrincipal.NAMESPACE_OVERSEER));
+    private static final AccessPrincipal INSTALLATION_ADMIN = AccessPrincipal.of(Scope.of(ACME, UserId.of("ida")),
+            Set.of(AccessPrincipal.INSTALLATION_ADMIN));
     private static final AccessResource.Session ANNAS = AccessResource.Session.of(SessionId.of("s-1"), ANNA);
 
     private final AccessPolicy policy = new RuleAccessPolicy(DefaultAccessRules.of(false), java.util.List.of());
     private final AccessPolicy adminsWrite = new RuleAccessPolicy(DefaultAccessRules.of(true), java.util.List.of());
 
-    private static boolean[] each(AccessPolicy policy, Principal who, AccessResource what) {
+    private static boolean[] each(AccessPolicy policy, AccessPrincipal who, AccessResource what) {
         AccessAction[] actions = AccessAction.values();
         boolean[] allowed = new boolean[actions.length];
         for (int i = 0; i < actions.length; i++) {

@@ -6,7 +6,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 
 /**
@@ -18,12 +18,12 @@ import ai.mindconnect.agent.access.port.out.AccessRule;
 final class DefinitionAccessRule implements AccessRule {
 
     @Override
-    public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+    public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
         return switch (what) {
             case AccessResource.Session ignored -> AccessVote.ABSTAIN;
             case AccessResource.VectorStore store -> store(who, action, store);
             case AccessResource.McpServer server when action == AccessAction.MANAGE && server.runsOnHost() ->
-                    who.inGroup(Principal.INSTALLATION_ADMIN) ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+                    who.inGroup(AccessPrincipal.INSTALLATION_ADMIN) ? AccessVote.ALLOW : AccessVote.ABSTAIN;
             case AccessResource.Agent agent when who.is(agent.owner()) -> AccessVote.ALLOW;
             case AccessResource.Namespace namespace when !namespace.id().equals(who.namespace().value()) ->
                     AccessVote.ABSTAIN;
@@ -37,7 +37,7 @@ final class DefinitionAccessRule implements AccessRule {
      * say.
      */
     @Override
-    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         if (type == AccessResource.Session.class) {
             return Optional.of(AccessFilter.none());
         }
@@ -49,7 +49,7 @@ final class DefinitionAccessRule implements AccessRule {
                 : who.userIfAny().map(AccessFilter::ownedBy).orElseGet(AccessFilter::none));
     }
 
-    private static AccessVote store(Principal who, AccessAction action, AccessResource.VectorStore store) {
+    private static AccessVote store(AccessPrincipal who, AccessAction action, AccessResource.VectorStore store) {
         if (store.owner() != null) {
             return who.is(store.owner()) ? AccessVote.ALLOW : AccessVote.DENY;
         }
@@ -61,7 +61,7 @@ final class DefinitionAccessRule implements AccessRule {
         return action == AccessAction.WRITE ? AccessVote.ALLOW : shared(who, action);
     }
 
-    private static AccessVote shared(Principal who, AccessAction action) {
+    private static AccessVote shared(AccessPrincipal who, AccessAction action) {
         return switch (action) {
             case READ, USE -> AccessVote.ALLOW;
             case WRITE, DELETE, MANAGE -> who.managesNamespace() ? AccessVote.ALLOW : AccessVote.ABSTAIN;

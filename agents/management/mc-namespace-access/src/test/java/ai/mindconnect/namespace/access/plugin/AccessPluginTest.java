@@ -11,7 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.access.port.out.AccessRule;
@@ -43,7 +43,7 @@ class AccessPluginTest {
     }
 
     private static boolean allows(PluginRegistry registry, Scope scope, AccessAction action, AccessResource what) {
-        Principal who = registry.get(PrincipalResolver.class).principalOf(scope);
+        AccessPrincipal who = registry.get(PrincipalResolver.class).principalOf(scope);
         return registry.get(AccessPolicy.class).allows(who, action, what);
     }
 
@@ -84,6 +84,6 @@ class AccessPluginTest {
         registry.start();
 
         assertThat(registry.get(PrincipalResolver.class).principalOf(SAM).groups())
-                .contains(Principal.INSTALLATION_ADMIN);
+                .contains(AccessPrincipal.INSTALLATION_ADMIN);
     }
 }

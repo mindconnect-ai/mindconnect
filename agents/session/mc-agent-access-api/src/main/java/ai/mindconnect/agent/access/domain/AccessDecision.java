@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.access.domain;
 
 /**
- * One answer of the policy, as an {@code AccessDecisionListener} is told it: who asked to do what with
+ * One answer of the policy, as an {@code AccessAuditListener} is told it: who asked to do what with
  * what, and whether they may.
  */
-public record AccessDecision(Principal who, AccessAction action, AccessResource what, boolean allowed) {
+public record AccessDecision(AccessPrincipal who, AccessAction action, AccessResource what, boolean allowed) {
 
-    public static AccessDecision of(Principal who, AccessAction action, AccessResource what, boolean allowed) {
+    public static AccessDecision of(AccessPrincipal who, AccessAction action, AccessResource what, boolean allowed) {
         return new AccessDecision(who, action, what, allowed);
     }
 

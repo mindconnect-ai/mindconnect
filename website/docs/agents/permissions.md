@@ -23,10 +23,10 @@ This is not the same as [approvals](./approvals.md), which decide which tool an 
 ## Principal, action, resource
 
 ```java
-boolean allows(Principal who, AccessAction action, AccessResource what);
+boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 ```
 
-- **`Principal`** — who asks: a user, or nobody. A principal without a user is **the system** — a
+- **`AccessPrincipal`** — who asks: a user, or nobody. A principal without a user is **the system** — a
   job, a migration, the command line in `Scope.local()` — and acts for the whole namespace. It holds
   the namespace the call works in and the groups the user is in there. The runtime makes it from the
   call's `Scope` with the `PrincipalResolver`, which asks every `GroupProvider`.
@@ -178,7 +178,7 @@ dialog. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and 
 and `GET`, `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
 `vector-stores`, `skills` — for the managers alone, 403 for anybody else.
 
-Every change to a group or a grant is told to the `AccessDecisionListener`s as an `AccessChange` — who,
+Every change to a group or a grant is told to the `AccessAuditListener`s as an `AccessChange` — who,
 on what, and what changed; the plugin's audit log writes it at `INFO`.
 
 ## Where the runtime asks
@@ -242,13 +242,13 @@ query — see [Lists are filtered in the store](#lists-are-filtered-in-the-store
 record SupportReadsSessions() implements AccessRule {
 
     @Override
-    public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+    public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
         return who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
                 ? AccessVote.ALLOW : AccessVote.ABSTAIN;
     }
 
     @Override
-    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         return Optional.of(who.inGroup("support") && action == AccessAction.READ
                 && type == AccessResource.Session.class ? AccessFilter.all() : AccessFilter.none());
     }
@@ -285,7 +285,10 @@ refuses for some principal says `AccessFilter.none()` for them. What a rule `ref
 the names granted only to others — is left out whatever the others let through.
 
 A store gets the filter from the `AccessFilterSupplier` in the registry, for the scope at hand, as it gets
-the namespace from the `ScopeSupplier`; without the access plugin it lists every one.
+the namespace from the `ScopeSupplier`; without the access plugin it lists every one. A store on Postgres
+turns it into SQL with `AccessFilterSql.of(filter, ownerColumn, keyColumn)` (`mc-access-sql`), which
+answers with an `mc-jdbc` `SqlCondition`: its `sql()` goes into the query, its `parametersAfter(...)` to
+`Sql`.
 
 What the runtime does for the whole namespace runs as the system and sees every session, whichever user's
 call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
@@ -308,7 +311,7 @@ try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
 
 ## The audit listener
 
-Every decision of the default policy is told to each contributed `AccessDecisionListener`, after it
+Every decision of the default policy is told to each contributed `AccessAuditListener`, after it
 is made; a listener that fails changes no decision. `AccessDecision.reachesForeignResource()` says
 whether a user was let at what belongs to another user — with the refusals, what an audit trail
 keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
@@ -317,7 +320,7 @@ keeps. A change to a namespace's groups or grants comes to `changed(AccessChange
 
 ```java
 try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
-        registry.contribute(AccessDecisionListener.class, decisions::add)))) {
+        registry.contribute(AccessAuditListener.class, decisions::add)))) {
 ```
 
 ## Spring

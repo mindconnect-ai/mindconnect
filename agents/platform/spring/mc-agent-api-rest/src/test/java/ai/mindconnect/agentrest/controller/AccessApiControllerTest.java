@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
@@ -42,7 +42,7 @@ class AccessApiControllerTest {
 
         private void manage() {
             if (!manager) {
-                throw new AccessDeniedException(new Principal(null, new Namespace("acme"), Set.of()),
+                throw new AccessDeniedException(new AccessPrincipal(null, new Namespace("acme"), Set.of()),
                         AccessAction.MANAGE, AccessResource.Namespace.of("acme"));
             }
         }

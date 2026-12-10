@@ -1,0 +1,1 @@
+- **common:** `mc-jdbc` has `SqlCondition`, a `WHERE` condition with its parameters put together from `in`, `notLike` (`*` patterns), `or` and `and`; `AccessFilterSql` (`mc-access-sql`) answers with one.

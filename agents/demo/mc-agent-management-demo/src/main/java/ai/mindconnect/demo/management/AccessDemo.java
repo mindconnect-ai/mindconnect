@@ -12,7 +12,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -85,13 +85,13 @@ public final class AccessDemo {
     record SupportReadsSessions() implements AccessRule {
 
         @Override
-        public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+        public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
             return who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
                     ? AccessVote.ALLOW : AccessVote.ABSTAIN;
         }
 
         @Override
-        public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
             return Optional.of(who.inGroup("support") && action == AccessAction.READ
                     && type == AccessResource.Session.class ? AccessFilter.all() : AccessFilter.none());
         }

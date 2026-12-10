@@ -12,9 +12,9 @@ import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
-import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,15 +30,15 @@ public final class RuleAccessPolicy implements AccessPolicy {
     private static final Logger log = LoggerFactory.getLogger(RuleAccessPolicy.class);
 
     private final List<AccessRule> rules;
-    private final List<AccessDecisionListener> listeners;
+    private final List<AccessAuditListener> listeners;
 
-    public RuleAccessPolicy(List<AccessRule> rules, List<AccessDecisionListener> listeners) {
+    public RuleAccessPolicy(List<AccessRule> rules, List<AccessAuditListener> listeners) {
         this.rules = List.copyOf(rules);
         this.listeners = List.copyOf(listeners);
     }
 
     @Override
-    public boolean allows(Principal who, AccessAction action, AccessResource what) {
+    public boolean allows(AccessPrincipal who, AccessAction action, AccessResource what) {
         boolean allowed = decide(who, action, what);
         AccessDecision decision = AccessDecision.of(who, action, what, allowed);
         tell(decision, listener -> listener.decided(decision));
@@ -50,13 +50,13 @@ public final class RuleAccessPolicy implements AccessPolicy {
         tell(change, listener -> listener.changed(change));
     }
 
-    private void tell(Object what, Consumer<AccessDecisionListener> told) {
-        for (AccessDecisionListener listener : listeners) {
+    private void tell(Object what, Consumer<AccessAuditListener> told) {
+        for (AccessAuditListener listener : listeners) {
             try {
                 told.accept(listener);
             } catch (RuntimeException e) {
                 // A listener records; what it fails to record must not turn a decision around.
-                log.warn("An access decision listener failed on {}: {}", what, e.getMessage(), e);
+                log.warn("An access audit listener failed on {}: {}", what, e.getMessage(), e);
             }
         }
     }
@@ -68,7 +68,7 @@ public final class RuleAccessPolicy implements AccessPolicy {
      * AccessRule#refuses refuses} is left out of it, whatever another lets through.
      */
     @Override
-    public AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    public AccessFilter filterFor(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         List<AccessFilter> narrowed = new ArrayList<>();
         Set<String> refused = new LinkedHashSet<>();
         for (AccessRule rule : rules) {
@@ -81,7 +81,7 @@ public final class RuleAccessPolicy implements AccessPolicy {
         return AccessFilter.except(AccessFilter.anyOf(narrowed), refused);
     }
 
-    private boolean decide(Principal who, AccessAction action, AccessResource what) {
+    private boolean decide(AccessPrincipal who, AccessAction action, AccessResource what) {
         for (AccessRule rule : rules) {
             // One that does not concern the kind abstains on it, and is not asked.
             if (!rule.concerns(what.getClass())) {

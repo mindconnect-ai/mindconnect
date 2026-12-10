@@ -11,7 +11,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
@@ -43,7 +43,7 @@ public final class GrantAccessRule implements AccessRule {
     }
 
     @Override
-    public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+    public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
         if (leftToDefaults(who) || what.ownerIfAny().isPresent() || chatStore(what)) {
             return AccessVote.ABSTAIN;
         }
@@ -68,7 +68,7 @@ public final class GrantAccessRule implements AccessRule {
      * out of the lists whatever the default rules would let through.
      */
     @Override
-    public Set<String> refuses(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    public Set<String> refuses(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         Optional<AccessGrant.Kind> kind = AccessGrant.Kind.of(type);
         Optional<Read> read = leftToDefaults(who) ? Optional.empty() : read(who);
         if (kind.isEmpty() || read.isEmpty()) {
@@ -89,7 +89,7 @@ public final class GrantAccessRule implements AccessRule {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    private static boolean leftToDefaults(Principal who) {
+    private static boolean leftToDefaults(AccessPrincipal who) {
         return who.isSystem() || who.managesNamespace();
     }
 
@@ -103,7 +103,7 @@ public final class GrantAccessRule implements AccessRule {
     }
 
     /** The principal's namespace record and what the principal is there, read once for the same principal. */
-    private Optional<Read> read(Principal who) {
+    private Optional<Read> read(AccessPrincipal who) {
         Read kept = last.get();
         if (kept != null && kept.who() == who) {
             return Optional.of(kept);
@@ -117,7 +117,7 @@ public final class GrantAccessRule implements AccessRule {
     }
 
     /** @param entry the principal as a grant names one person, {@code user:<email>}; null without an address */
-    private record Read(Principal who, NamespaceDefinition definition, String entry) {
+    private record Read(AccessPrincipal who, NamespaceDefinition definition, String entry) {
 
         boolean names(AccessGrant grant) {
             return (entry != null && grant.grantees().contains(entry))

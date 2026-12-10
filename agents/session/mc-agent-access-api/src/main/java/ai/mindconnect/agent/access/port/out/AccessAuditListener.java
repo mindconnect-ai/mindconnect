@@ -10,7 +10,7 @@ import ai.mindconnect.agent.access.domain.AccessDecision;
  * ({@link #changed}). A listener that fails changes no decision.
  */
 @FunctionalInterface
-public interface AccessDecisionListener {
+public interface AccessAuditListener {
 
     void decided(AccessDecision decision);
 

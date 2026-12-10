@@ -14,7 +14,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -49,7 +49,7 @@ class McpRegistryAccessTest {
         @Override
         public void require(AccessAction action, AccessResource what) {
             if (!allows(action, what)) {
-                throw new AccessDeniedException(Principal.of(Scope.local().withUser(UserId.of("carol"))), action, what);
+                throw new AccessDeniedException(AccessPrincipal.of(Scope.local().withUser(UserId.of("carol"))), action, what);
             }
         }
     };

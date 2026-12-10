@@ -9,7 +9,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -210,7 +210,7 @@ class NamespaceWriteGuardTest {
             public void require(AccessAction action, AccessResource what) {
                 if (!allows(action, what)) {
                     throw new ai.mindconnect.agent.access.domain.AccessDeniedException(
-                            Principal.of(Scope.of(ACME, ALICE)), action, what);
+                            AccessPrincipal.of(Scope.of(ACME, ALICE)), action, what);
                 }
             }
         };

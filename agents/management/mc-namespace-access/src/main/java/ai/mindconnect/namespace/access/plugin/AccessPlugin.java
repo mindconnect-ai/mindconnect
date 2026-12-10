@@ -4,7 +4,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
-import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.namespace.access.service.AccessAuditLog;
@@ -74,10 +74,10 @@ public final class AccessPlugin implements Plugin {
                 () -> registry.find(NamespaceService.class), registry.setting(OPEN_DEFAULT_NAMESPACE_OVERSEERS)));
         registry.contribute(GroupProvider.class, new InstallationAdminGroupProvider(
                 registry.setting(INSTALLATION_ADMINS), () -> registry.find(NamespaceService.class)));
-        registry.contribute(AccessDecisionListener.class, new AccessAuditLog());
+        registry.contribute(AccessAuditListener.class, new AccessAuditLog());
         // Made on first use, once every plugin has contributed its rules, groups and listeners.
         registry.provideDefault(AccessPolicy.class, () -> new RuleAccessPolicy(registry.all(AccessRule.class),
-                registry.all(AccessDecisionListener.class)));
+                registry.all(AccessAuditListener.class)));
         registry.provideDefault(PrincipalResolver.class,
                 () -> new GroupPrincipalResolver(registry.all(GroupProvider.class)));
         ScopedAccessGuard.hookInto(registry);

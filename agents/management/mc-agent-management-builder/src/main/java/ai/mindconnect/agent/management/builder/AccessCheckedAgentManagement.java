@@ -9,7 +9,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.Scope;
@@ -23,36 +23,37 @@ import ai.mindconnect.agent.scope.Scope;
 final class AccessCheckedAgentManagement implements AgentManagement {
 
     private final AgentManagement agentManagement;
-    private final AccessCheck check;
+    private final PluginManagementRuntime runtime;
     private final Supplier<Scope> scope;
 
-    AccessCheckedAgentManagement(AgentManagement agentManagement, AccessCheck check, Supplier<Scope> scope) {
+    AccessCheckedAgentManagement(AgentManagement agentManagement, PluginManagementRuntime runtime,
+                                 Supplier<Scope> scope) {
         this.agentManagement = agentManagement;
-        this.check = check;
+        this.runtime = runtime;
         this.scope = scope;
     }
 
     @Override
     public List<ManagedAgent> getAgents() {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         return agentManagement.getAgents().stream().filter(agent -> allows(who, AccessAction.READ, agent)).toList();
     }
 
     @Override
     public Optional<ManagedAgent> findAgentById(AgentId id) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         return agentManagement.findAgentById(id).filter(agent -> allows(who, AccessAction.READ, agent));
     }
 
     @Override
     public Optional<ManagedAgent> findAgentByName(String name) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         return agentManagement.findAgentByName(name).filter(agent -> allows(who, AccessAction.READ, agent));
     }
 
     @Override
     public ManagedAgent create(ManagedAgent agent) {
-        check.require(principal(), AccessAction.MANAGE, resource(agent));
+        runtime.access().require(principal(), AccessAction.MANAGE, resource(agent));
         return agentManagement.create(agent);
     }
 
@@ -76,16 +77,16 @@ final class AccessCheckedAgentManagement implements AgentManagement {
 
     /** One that does not exist is the management's to refuse, as it does for everybody. */
     private void manage(AgentId id) {
-        Principal who = principal();
-        agentManagement.findAgentById(id).ifPresent(agent -> check.require(who, AccessAction.MANAGE, resource(agent)));
+        AccessPrincipal who = principal();
+        agentManagement.findAgentById(id).ifPresent(agent -> runtime.access().require(who, AccessAction.MANAGE, resource(agent)));
     }
 
-    private boolean allows(Principal who, AccessAction action, ManagedAgent agent) {
-        return check.allows(who, action, resource(agent));
+    private boolean allows(AccessPrincipal who, AccessAction action, ManagedAgent agent) {
+        return runtime.access().allows(who, action, resource(agent));
     }
 
-    private Principal principal() {
-        return check.principalOf(scope.get());
+    private AccessPrincipal principal() {
+        return runtime.principalOf(scope.get());
     }
 
     private static AccessResource.Agent resource(ManagedAgent agent) {

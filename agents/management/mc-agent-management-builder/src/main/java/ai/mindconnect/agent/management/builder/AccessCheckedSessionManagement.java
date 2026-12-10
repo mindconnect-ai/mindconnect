@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -10,7 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -33,12 +34,13 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 final class AccessCheckedSessionManagement implements SessionManagement {
 
     private final SessionManagement sessionManagement;
-    private final AccessCheck check;
+    private final PluginManagementRuntime runtime;
     private final Supplier<Scope> scope;
 
-    AccessCheckedSessionManagement(SessionManagement sessionManagement, AccessCheck check, Supplier<Scope> scope) {
+    AccessCheckedSessionManagement(SessionManagement sessionManagement, PluginManagementRuntime runtime,
+                                   Supplier<Scope> scope) {
         this.sessionManagement = sessionManagement;
-        this.check = check;
+        this.runtime = runtime;
         this.scope = scope;
     }
 
@@ -58,11 +60,11 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      */
     @Override
     public ManagedSession createSession(SessionSpec spec) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         if (!who.isSystem() && !who.is(spec.userId())) {
-            check.require(who, AccessAction.WRITE, new AccessResource.Session(null, spec.userId()));
+            runtime.access().require(who, AccessAction.WRITE, new AccessResource.Session(null, spec.userId()));
         }
-        check.requireUse(who, spec.agent());
+        requireUse(runtime, who, spec.agent());
         return sessionManagement.createSession(spec);
     }
 
@@ -85,7 +87,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
 
     @Override
     public Optional<ManagedSession> findSession(SessionId sessionId) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         return sessionManagement.findSession(sessionId).filter(session -> reads(who, session));
     }
 
@@ -122,14 +124,14 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent) {
         require(sessionId, AccessAction.WRITE);
-        check.requireUse(principal(), agent);
+        requireUse(runtime, principal(), agent);
         return sessionManagement.changeAgent(sessionId, agent);
     }
 
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
-        check.requireUse(principal(), agent);
+        requireUse(runtime, principal(), agent);
         return sessionManagement.useAgent(sessionId, agent);
     }
 
@@ -142,12 +144,12 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     /** Nothing happens for a session the principal may not read, as for one that does not exist. */
     @Override
     public void delete(SessionId sessionId) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         Optional<ManagedSession> found = sessionManagement.findSession(sessionId);
         if (found.isPresent() && !reads(who, found.get())) {
             return;
         }
-        found.ifPresent(session -> check.require(who, AccessAction.DELETE, resource(session)));
+        found.ifPresent(session -> runtime.access().require(who, AccessAction.DELETE, resource(session)));
         sessionManagement.delete(sessionId);
     }
 
@@ -166,7 +168,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     /** Hears {@code user}'s sessions where the principal may read them. */
     @Override
     public Subscription listen(UserId user, SessionLifecycleListener listener) {
-        check.require(principal(), AccessAction.READ, AccessResource.Session.ofOwner(user));
+        runtime.access().require(principal(), AccessAction.READ, AccessResource.Session.ofOwner(user));
         return sessionManagement.listen(user, listener);
     }
 
@@ -178,7 +180,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * @throws AccessDeniedException    for one it may read but not do {@code action} with
      */
     private void require(SessionId sessionId, AccessAction action) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         Optional<ManagedSession> found = sessionManagement.findSession(sessionId);
         if (found.isEmpty()) {
             return;
@@ -187,21 +189,35 @@ final class AccessCheckedSessionManagement implements SessionManagement {
             throw new IllegalArgumentException("There is no session " + sessionId.value());
         }
         if (action != AccessAction.READ) {
-            check.require(who, action, resource(found.get()));
+            runtime.access().require(who, action, resource(found.get()));
         }
     }
 
     private List<ManagedSession> readable(List<ManagedSession> sessions) {
-        Principal who = principal();
+        AccessPrincipal who = principal();
         return sessions.stream().filter(session -> reads(who, session)).toList();
     }
 
-    private boolean reads(Principal who, ManagedSession session) {
-        return check.allows(who, AccessAction.READ, resource(session));
+    private boolean reads(AccessPrincipal who, ManagedSession session) {
+        return runtime.access().allows(who, AccessAction.READ, resource(session));
     }
 
-    private Principal principal() {
-        return check.principalOf(scope.get());
+    private AccessPrincipal principal() {
+        return runtime.principalOf(scope.get());
+    }
+
+    /** @throws AccessDeniedException if {@code who} may not run a session on {@code agent}; no agent, no question */
+    static void requireUse(PluginManagementRuntime runtime, AccessPrincipal who, AgentDefinition agent) {
+        if (agent != null && agent.name() != null) {
+            runtime.access().require(who, AccessAction.USE, AccessResource.Agent.of(agent.name()));
+        }
+    }
+
+    /** As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse. */
+    static void requireUse(PluginManagementRuntime runtime, AccessPrincipal who, AgentId agent) {
+        Scope where = new Scope(who.namespace(), who.user(), Map.of());
+        runtime.callIn(where, () -> runtime.agentManagement().findAgentById(agent))
+                .ifPresent(found -> requireUse(runtime, who, found.definition()));
     }
 
     private static AccessResource.Session resource(ManagedSession session) {

@@ -10,7 +10,7 @@ import java.util.function.UnaryOperator;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.scope.Scope;
@@ -75,14 +75,14 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     private void change(AccessResource what, String change, UnaryOperator<NamespaceDefinition> edit) {
         Scope where = scope.get();
-        Principal who = manager(where);
+        AccessPrincipal who = manager(where);
         runtime.get(NamespaceService.class).changeAccess(where.namespace(), edit);
         runtime.get(AccessPolicy.class).changed(AccessChange.of(who, what, change));
     }
 
     /** @throws ai.mindconnect.agent.access.domain.AccessDeniedException unless the scope manages its namespace */
-    private Principal manager(Scope where) {
-        Principal who = runtime.access().principalOf(where);
+    private AccessPrincipal manager(Scope where) {
+        AccessPrincipal who = runtime.principalOf(where);
         runtime.access().require(who, AccessAction.MANAGE, AccessResource.Namespace.of(where.namespace().value()));
         return who;
     }

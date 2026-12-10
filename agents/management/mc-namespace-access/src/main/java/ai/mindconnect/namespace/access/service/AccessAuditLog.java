@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDecision;
-import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 
 /**
  * The decisions worth keeping, in the log: a user who changed, deleted or shaped what belongs to another
@@ -14,7 +14,7 @@ import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
  * once per session — at DEBUG; every change to a namespace's groups and grants at INFO. An installation that keeps an audit trail of its own contributes a listener
  * of its own beside this one.
  */
-public final class AccessAuditLog implements AccessDecisionListener {
+public final class AccessAuditLog implements AccessAuditListener {
 
     private static final Logger log = LoggerFactory.getLogger(AccessAuditLog.class);
 

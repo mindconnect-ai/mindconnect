@@ -128,7 +128,7 @@
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>
-        <module>session/mc-agent-access-pg</module>
+        <module>session/mc-access-sql</module>
         <module>management/mc-agent-migration-pg</module>
         <module>session/mc-agent-session-builder</module>
         <module>management/mc-agent-management-builder</module>

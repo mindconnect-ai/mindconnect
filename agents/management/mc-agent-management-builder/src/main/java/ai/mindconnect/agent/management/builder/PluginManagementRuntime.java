@@ -7,6 +7,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessPolicy;
+import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -47,7 +52,6 @@ final class PluginManagementRuntime implements ManagementRuntime {
     private final Set<SessionHandle> handles = ConcurrentHashMap.newKeySet();
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
-    private final AccessCheck access = new AccessCheck(this);
 
     PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope) {
         this.sessionRuntime = sessionRuntime;
@@ -55,9 +59,20 @@ final class PluginManagementRuntime implements ManagementRuntime {
         this.scope = scope;
     }
 
-    /** Who may do what with which session, as the installation's access policy answers. */
-    AccessCheck access() {
-        return access;
+    /** The installation's access policy, looked up when asked, so that a policy a plugin provides counts. */
+    AccessPolicy access() {
+        return get(AccessPolicy.class);
+    }
+
+    /** Who {@code where} works for, as the installation's {@link PrincipalResolver} makes the principal. */
+    AccessPrincipal principalOf(Scope where) {
+        return get(PrincipalResolver.class).principalOf(where);
+    }
+
+    /** Whether {@code where} may read {@code session}: one it may not is, to it, one that does not exist. */
+    boolean reads(Scope where, Session session) {
+        return access().allows(principalOf(where), AccessAction.READ,
+                AccessResource.Session.of(session.id(), session.userId()));
     }
 
     /** The session runtime underneath, which works in the calling thread's scope; not handed out. */
@@ -108,7 +123,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
      */
     ManagedSessionHandle handOut(Scope where, SessionId sessionId) {
         return callIn(where, () -> handOut(where, sessionService().findSession(sessionId)
-                .filter(session -> access.reads(where, session))
+                .filter(session -> reads(where, session))
                 .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
@@ -119,7 +134,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
      */
     ManagedSessionHandle handOut(Scope where, Session session) {
         requireOpen();
-        if (!access.reads(where, session)) {
+        if (!reads(where, session)) {
             throw new IllegalArgumentException("There is no session " + session.id().value());
         }
         listenings.forEach(listening -> listening.opened(where, session));

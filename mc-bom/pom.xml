@@ -884,7 +884,7 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-agent-access-pg</artifactId>
+                <artifactId>mc-access-sql</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

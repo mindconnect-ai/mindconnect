@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
@@ -19,7 +19,7 @@ import ai.mindconnect.agent.scope.Scope;
  * same bound scope on the same thread, and no longer than {@link #FRESH_NANOS}, so a role, a group or a
  * grant given or taken is seen by the next request.
  */
-final class ScopedAccessFilter implements AccessFilterSupplier {
+final class ScopedAccessFilterSupplier implements AccessFilterSupplier {
 
     static final long FRESH_NANOS = 1_000_000_000L;
 
@@ -28,7 +28,7 @@ final class ScopedAccessFilter implements AccessFilterSupplier {
     private final AccessPolicy policy;
     private final ThreadLocal<Resolved> last = new ThreadLocal<>();
 
-    ScopedAccessFilter(Supplier<Scope> scope, PrincipalResolver principalResolver, AccessPolicy policy) {
+    ScopedAccessFilterSupplier(Supplier<Scope> scope, PrincipalResolver principalResolver, AccessPolicy policy) {
         this.scope = scope;
         this.principalResolver = principalResolver;
         this.policy = policy;
@@ -54,6 +54,6 @@ final class ScopedAccessFilter implements AccessFilterSupplier {
         return resolved;
     }
 
-    private record Resolved(Scope scope, Principal principal, long at, Map<String, AccessFilter> filters) {
+    private record Resolved(Scope scope, AccessPrincipal principal, long at, Map<String, AccessFilter> filters) {
     }
 }

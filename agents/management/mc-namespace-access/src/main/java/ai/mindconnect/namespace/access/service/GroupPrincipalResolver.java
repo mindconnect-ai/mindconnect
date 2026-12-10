@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.scope.Scope;
@@ -19,12 +19,12 @@ public final class GroupPrincipalResolver implements PrincipalResolver {
     }
 
     @Override
-    public Principal principalOf(Scope scope) {
+    public AccessPrincipal principalOf(Scope scope) {
         if (scope.userIfAny().isEmpty()) {
-            return Principal.of(scope);
+            return AccessPrincipal.of(scope);
         }
         Set<String> groups = new HashSet<>();
         providers.forEach(provider -> groups.addAll(provider.groupsOf(scope.user(), scope.namespace())));
-        return Principal.of(scope, groups);
+        return AccessPrincipal.of(scope, groups);
     }
 }

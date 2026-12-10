@@ -9,7 +9,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -32,7 +32,7 @@ class GroupProviderTest {
         NamespaceGroupProvider provider = new NamespaceGroupProvider(() -> Optional.of(namespaces), false);
 
         assertThat(provider.groupsOf(CAROL, ACME))
-                .containsExactlyInAnyOrder(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER);
+                .containsExactlyInAnyOrder(AccessPrincipal.NAMESPACE_MANAGER, AccessPrincipal.NAMESPACE_OVERSEER);
         assertThat(provider.groupsOf(ANNA, ACME)).isEmpty();
         assertThat(provider.groupsOf(CAROL, new Namespace("globex"))).isEmpty();
     }
@@ -40,15 +40,15 @@ class GroupProviderTest {
     @Test
     void the_open_default_namespace_makes_everybody_manager_and_overseer_only_if_the_installation_says_so() {
         assertThat(new NamespaceGroupProvider(() -> Optional.of(namespaces), false).groupsOf(ANNA, Namespace.DEFAULT))
-                .containsExactly(Principal.NAMESPACE_MANAGER);
+                .containsExactly(AccessPrincipal.NAMESPACE_MANAGER);
         assertThat(new NamespaceGroupProvider(() -> Optional.of(namespaces), true).groupsOf(ANNA, Namespace.DEFAULT))
-                .containsExactlyInAnyOrder(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER);
+                .containsExactlyInAnyOrder(AccessPrincipal.NAMESPACE_MANAGER, AccessPrincipal.NAMESPACE_OVERSEER);
     }
 
     @Test
     void without_a_namespace_service_everybody_is_manager_and_nobody_overseer() {
         assertThat(new NamespaceGroupProvider(Optional::empty, true).groupsOf(CAROL, ACME))
-                .containsExactly(Principal.NAMESPACE_MANAGER);
+                .containsExactly(AccessPrincipal.NAMESPACE_MANAGER);
     }
 
     @Test
@@ -56,8 +56,8 @@ class GroupProviderTest {
         InstallationAdminGroupProvider provider = new InstallationAdminGroupProvider(" ida , " + namespaces.actor(CAROL).email(),
                 () -> Optional.of(namespaces));
 
-        assertThat(provider.groupsOf(UserId.of("ida"), ACME)).containsExactly(Principal.INSTALLATION_ADMIN);
-        assertThat(provider.groupsOf(CAROL, new Namespace("globex"))).containsExactly(Principal.INSTALLATION_ADMIN);
+        assertThat(provider.groupsOf(UserId.of("ida"), ACME)).containsExactly(AccessPrincipal.INSTALLATION_ADMIN);
+        assertThat(provider.groupsOf(CAROL, new Namespace("globex"))).containsExactly(AccessPrincipal.INSTALLATION_ADMIN);
         assertThat(provider.groupsOf(ANNA, ACME)).isEmpty();
         assertThat(new InstallationAdminGroupProvider("", () -> Optional.of(namespaces)).groupsOf(CAROL, ACME)).isEmpty();
     }

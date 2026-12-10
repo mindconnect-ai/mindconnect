@@ -8,18 +8,18 @@ import java.util.Locale;
  */
 public class AccessDeniedException extends RuntimeException {
 
-    private final transient Principal principal;
+    private final transient AccessPrincipal principal;
     private final AccessAction action;
     private final transient AccessResource resource;
 
-    public AccessDeniedException(Principal principal, AccessAction action, AccessResource resource) {
+    public AccessDeniedException(AccessPrincipal principal, AccessAction action, AccessResource resource) {
         super(principal + " may not " + action.name().toLowerCase(Locale.ROOT) + " " + resource);
         this.principal = principal;
         this.action = action;
         this.resource = resource;
     }
 
-    public Principal principal() {
+    public AccessPrincipal principal() {
         return principal;
     }
 

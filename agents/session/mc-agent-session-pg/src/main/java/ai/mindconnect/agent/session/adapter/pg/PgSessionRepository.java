@@ -9,7 +9,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
-import ai.mindconnect.agent.access.pg.AccessFilterSql;
+import ai.mindconnect.agent.access.sql.AccessFilterSql;
+import ai.mindconnect.jdbc.SqlCondition;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
@@ -81,27 +82,27 @@ public final class PgSessionRepository implements SessionRepository {
 
     @Override
     public List<Session> findByUser(UserId user) {
-        AccessFilterSql readable = readable();
-        return sessions.find("WHERE namespace = ? AND user_id = ? AND parent_id IS NULL AND " + readable.condition()
-                + " ORDER BY created_at DESC, id", readable.appendedTo(scope.namespace().value(), user.value()));
+        SqlCondition readable = readable();
+        return sessions.find("WHERE namespace = ? AND user_id = ? AND parent_id IS NULL AND " + readable.sql()
+                + " ORDER BY created_at DESC, id", readable.parametersAfter(scope.namespace().value(), user.value()));
     }
 
     @Override
     public List<Session> findByParent(SessionId parent) {
-        AccessFilterSql readable = readable();
-        return sessions.find("WHERE namespace = ? AND parent_id = ? AND " + readable.condition()
-                + " ORDER BY created_at, id", readable.appendedTo(scope.namespace().value(), parent.value()));
+        SqlCondition readable = readable();
+        return sessions.find("WHERE namespace = ? AND parent_id = ? AND " + readable.sql()
+                + " ORDER BY created_at, id", readable.parametersAfter(scope.namespace().value(), parent.value()));
     }
 
     @Override
     public List<Session> findAll() {
-        AccessFilterSql readable = readable();
-        return sessions.find("WHERE namespace = ? AND " + readable.condition() + " ORDER BY created_at, id",
-                readable.appendedTo(scope.namespace().value()));
+        SqlCondition readable = readable();
+        return sessions.find("WHERE namespace = ? AND " + readable.sql() + " ORDER BY created_at, id",
+                readable.parametersAfter(scope.namespace().value()));
     }
 
     /** The sessions the current scope may read, as a condition on the owner and the id. */
-    private AccessFilterSql readable() {
+    private SqlCondition readable() {
         return AccessFilterSql.of(access.filterFor(AccessAction.READ, AccessResource.Session.class), "user_id", "id");
     }
 

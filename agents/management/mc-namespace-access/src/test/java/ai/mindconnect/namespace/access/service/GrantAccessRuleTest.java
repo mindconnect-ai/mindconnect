@@ -13,7 +13,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -53,7 +53,7 @@ class GrantAccessRuleTest {
                         Set.of(AccessGrant.user(namespaces.actor(BOB).email())))));
     }
 
-    private Principal who(UserId user) {
+    private AccessPrincipal who(UserId user) {
         return resolver.principalOf(Scope.of(ACME, user));
     }
 
@@ -61,7 +61,7 @@ class GrantAccessRuleTest {
     void the_stored_groups_a_user_is_in_are_their_groups_as_a_token_names_them() {
         assertThat(who(ANNA).groups()).containsExactly("group:support");
         assertThat(who(BOB).groups()).isEmpty();
-        assertThat(who(CAROL).groups()).contains(Principal.NAMESPACE_MANAGER).doesNotContain("group:support");
+        assertThat(who(CAROL).groups()).contains(AccessPrincipal.NAMESPACE_MANAGER).doesNotContain("group:support");
     }
 
     @Test
@@ -92,7 +92,7 @@ class GrantAccessRuleTest {
     void managers_and_the_system_are_left_to_the_default_rules() {
         assertThat(policy.allows(who(CAROL), AccessAction.USE, AccessResource.Agent.of("helpdesk"))).isTrue();
         assertThat(policy.allows(who(CAROL), AccessAction.MANAGE, AccessResource.Tool.of("bank_transfer"))).isTrue();
-        Principal system = resolver.principalOf(Scope.of(ACME));
+        AccessPrincipal system = resolver.principalOf(Scope.of(ACME));
         assertThat(policy.allows(system, AccessAction.USE, AccessResource.Agent.of("helpdesk"))).isTrue();
     }
 
@@ -112,7 +112,7 @@ class GrantAccessRuleTest {
 
     @Test
     void a_grant_given_or_taken_counts_from_the_next_principal_on() {
-        Principal bob = who(BOB);
+        AccessPrincipal bob = who(BOB);
         assertThat(policy.allows(bob, AccessAction.USE, AccessResource.Agent.of("helpdesk"))).isFalse();
         namespaces.changeAccess(ACME, ns -> ns.withoutGrants(AccessGrant.Kind.AGENT, "helpdesk"));
 

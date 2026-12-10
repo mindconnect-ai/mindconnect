@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -30,7 +30,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * what its agent names and its user may, both. A session without a user is the system's, and keeps every
  * tool.
  */
-public final class ToolAccessFilter {
+public final class ToolAccessHook {
 
     /** The group the tools of the MCP servers are registered in, the server being the subgroup. */
     static final String MCP_GROUP = "mcp";
@@ -40,7 +40,7 @@ public final class ToolAccessFilter {
     private final Supplier<AccessPolicy> policy;
     private final Supplier<Optional<ToolRegistry>> toolRegistry;
 
-    ToolAccessFilter(Supplier<Scope> scope, Supplier<PrincipalResolver> principalResolver,
+    ToolAccessHook(Supplier<Scope> scope, Supplier<PrincipalResolver> principalResolver,
                      Supplier<AccessPolicy> policy, Supplier<Optional<ToolRegistry>> toolRegistry) {
         this.scope = scope;
         this.principalResolver = principalResolver;
@@ -54,7 +54,7 @@ public final class ToolAccessFilter {
      * not offered, is answered in the tool's place before anything else is asked.
      */
     public static void hookInto(PluginRegistry registry, Supplier<Scope> scope) {
-        ToolAccessFilter filter = new ToolAccessFilter(scope, () -> registry.get(PrincipalResolver.class),
+        ToolAccessHook filter = new ToolAccessHook(scope, () -> registry.get(PrincipalResolver.class),
                 () -> registry.get(AccessPolicy.class), () -> registry.find(ToolRegistry.class));
         // After-hooks run the highest order first: at the first order, the filter runs after every other.
         registry.after(SessionHook.TOOL_OFFER, filter::offered, Ordered.FIRST);
@@ -70,7 +70,7 @@ public final class ToolAccessFilter {
         if (user == null || offered.isEmpty()) {
             return offered;
         }
-        Principal who = principalOf(user);
+        AccessPrincipal who = principalOf(user);
         Optional<ToolRegistry> registry = toolRegistry.get();
         Map<String, String> groups = groupsByTool(registry);
         return offered.stream().filter(tool -> uses(who, tool.name(), groups, registry)).toList();
@@ -86,7 +86,7 @@ public final class ToolAccessFilter {
         return uses(principalOf(user), toolName, groupsByTool(registry), registry);
     }
 
-    private boolean uses(Principal who, String toolName, Map<String, String> groups, Optional<ToolRegistry> registry) {
+    private boolean uses(AccessPrincipal who, String toolName, Map<String, String> groups, Optional<ToolRegistry> registry) {
         String group = groups.get(toolName);
         AccessResource.Tool tool = AccessResource.Tool.of(toolName).withGroup(group);
         if (!policy.get().allows(who, AccessAction.USE, tool)) {
@@ -96,7 +96,7 @@ public final class ToolAccessFilter {
         return server == null || policy.get().allows(who, AccessAction.USE, AccessResource.McpServer.of(server));
     }
 
-    private Principal principalOf(UserId user) {
+    private AccessPrincipal principalOf(UserId user) {
         Scope current = scope.get();
         return principalResolver.get().principalOf(new Scope(current.namespace(), user, current.attributes()));
     }

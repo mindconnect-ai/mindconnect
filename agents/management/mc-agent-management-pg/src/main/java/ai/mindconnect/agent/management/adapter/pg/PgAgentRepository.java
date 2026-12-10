@@ -9,7 +9,8 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
-import ai.mindconnect.agent.access.pg.AccessFilterSql;
+import ai.mindconnect.agent.access.sql.AccessFilterSql;
+import ai.mindconnect.jdbc.SqlCondition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -75,10 +76,10 @@ public final class PgAgentRepository implements AgentRepository {
     public List<ManagedAgent> findAll() {
         RowMapper<ManagedAgent> agent = agents.mapper();
         // An agent names no owner: only a filter of every one or of names lets one through.
-        AccessFilterSql readable = AccessFilterSql.of(access.filterFor(AccessAction.READ, AccessResource.Agent.class),
+        SqlCondition readable = AccessFilterSql.of(access.filterFor(AccessAction.READ, AccessResource.Agent.class),
                 "NULL", "name");
         return sql.query("SELECT id, namespace, doc FROM mc_managed_agent WHERE namespace = ? AND "
-                        + readable.condition() + " ORDER BY name, id",
+                        + readable.sql() + " ORDER BY name, id",
                 row -> {
                     try {
                         return agent.map(row);
@@ -86,7 +87,7 @@ public final class PgAgentRepository implements AgentRepository {
                         log.warn("Agent {} cannot be read and is left out: {}", row.string("id"), e.getMessage());
                         return null;
                     }
-                }, readable.appendedTo(scope.namespace().value()))
+                }, readable.parametersAfter(scope.namespace().value()))
                 .stream().filter(Objects::nonNull).toList();
     }
 

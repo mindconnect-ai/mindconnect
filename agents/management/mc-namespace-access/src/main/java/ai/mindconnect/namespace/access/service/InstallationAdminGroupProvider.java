@@ -7,14 +7,14 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
- * The installation's admins as the group {@value Principal#INSTALLATION_ADMIN}, in every namespace: the
+ * The installation's admins as the group {@value AccessPrincipal#INSTALLATION_ADMIN}, in every namespace: the
  * users the configuration lists, by user id or by e-mail address — an address as the namespaces list
  * people, a bare name with the installation's domain.
  */
@@ -32,7 +32,7 @@ public final class InstallationAdminGroupProvider implements GroupProvider {
 
     @Override
     public Set<String> groupsOf(UserId user, Namespace namespace) {
-        return isListed(user) ? Set.of(Principal.INSTALLATION_ADMIN) : Set.of();
+        return isListed(user) ? Set.of(AccessPrincipal.INSTALLATION_ADMIN) : Set.of();
     }
 
     private boolean isListed(UserId user) {

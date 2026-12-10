@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -79,8 +79,8 @@ class ToolAccessDemoTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel())
                 .dataDirectory(data).plugin(ToolAccessDemo.tradingDesk(), Plugin.of("registry", registry::set)).build()) {
             AccessPolicy policy = registry.get().get(AccessPolicy.class);
-            Principal bob = Principal.of(Scope.local().withUser(ToolAccessDemo.BOB));
-            Principal ada = Principal.of(Scope.local().withUser(ToolAccessDemo.ADA), Set.of("trading"));
+            AccessPrincipal bob = AccessPrincipal.of(Scope.local().withUser(ToolAccessDemo.BOB));
+            AccessPrincipal ada = AccessPrincipal.of(Scope.local().withUser(ToolAccessDemo.ADA), Set.of("trading"));
 
             assertThat(policy.filterFor(bob, AccessAction.READ, AccessResource.Session.class))
                     .isEqualTo(AccessFilter.ownedBy(ToolAccessDemo.BOB));

@@ -14,7 +14,7 @@ import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -22,7 +22,7 @@ import ai.mindconnect.agent.scope.Scope;
 /** The rules are asked in order; the first that does not abstain decides, and no decision is a no. */
 class RuleAccessPolicyTest {
 
-    private static final Principal ANNA = Principal.of(Scope.of(new Namespace("acme"), UserId.of("anna")));
+    private static final AccessPrincipal ANNA = AccessPrincipal.of(Scope.of(new Namespace("acme"), UserId.of("anna")));
     private static final AccessResource SKILL = AccessResource.Skill.of("pdf");
 
     private static AccessRule always(AccessVote vote) {

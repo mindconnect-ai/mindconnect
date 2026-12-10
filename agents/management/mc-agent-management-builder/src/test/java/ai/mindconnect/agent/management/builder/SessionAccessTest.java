@@ -18,7 +18,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
-import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -209,7 +209,7 @@ class SessionAccessTest {
     void every_decision_is_told_to_the_listeners_with_whether_it_reached_another_users_session() {
         List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
         try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
-                registry.contribute(AccessDecisionListener.class, decisions::add)))) {
+                registry.contribute(AccessAuditListener.class, decisions::add)))) {
             SessionId annas = annasSession(runtime);
             decisions.clear();
 

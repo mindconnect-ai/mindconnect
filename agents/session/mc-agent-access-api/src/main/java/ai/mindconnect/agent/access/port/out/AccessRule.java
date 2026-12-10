@@ -7,7 +7,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 
 /**
  * One line of who may do what, contributed by a plugin. The default policy asks the rules in their order
@@ -28,7 +28,7 @@ public interface AccessRule {
     Set<Class<? extends AccessResource>> EVERY_KIND = Set.of((Class<? extends AccessResource>[])
             AccessResource.class.getPermittedSubclasses());
 
-    AccessVote vote(Principal who, AccessAction action, AccessResource what);
+    AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what);
 
     /**
      * The kinds of resource the rule has a say on, by default every kind. On another kind it abstains, and
@@ -50,7 +50,7 @@ public interface AccessRule {
     static <T extends AccessResource> AccessRule on(Class<T> type, TypedVote<T> vote) {
         return new AccessRule() {
             @Override
-            public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+            public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
                 return type.isInstance(what) ? vote.vote(who, action, type.cast(what)) : AccessVote.ABSTAIN;
             }
 
@@ -64,7 +64,7 @@ public interface AccessRule {
     /** A vote on a resource of one kind, for {@link #on}. */
     @FunctionalInterface
     interface TypedVote<T extends AccessResource> {
-        AccessVote vote(Principal who, AccessAction action, T what);
+        AccessVote vote(AccessPrincipal who, AccessAction action, T what);
     }
 
     /**
@@ -74,7 +74,7 @@ public interface AccessRule {
      * them all and the check of each decides. A rule that only refuses or abstains for {@code who} says
      * {@link AccessFilter#none()}.
      */
-    default Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    default Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         return Optional.empty();
     }
 
@@ -84,7 +84,7 @@ public interface AccessRule {
      * whatever the other rules let through, so a rule that says any stands before every rule that could
      * allow one of them. Empty, as by default, where it refuses none or cannot say.
      */
-    default Set<String> refuses(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    default Set<String> refuses(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         return Set.of();
     }
 }

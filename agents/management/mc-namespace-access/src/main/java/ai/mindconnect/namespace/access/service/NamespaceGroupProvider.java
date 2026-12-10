@@ -6,15 +6,15 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
- * A namespace's admins, from its roles, as {@value Principal#NAMESPACE_MANAGER} and
- * {@value Principal#NAMESPACE_OVERSEER}. The open default namespace makes every user a manager of the shared
+ * A namespace's admins, from its roles, as {@value AccessPrincipal#NAMESPACE_MANAGER} and
+ * {@value AccessPrincipal#NAMESPACE_OVERSEER}. The open default namespace makes every user a manager of the shared
  * configuration; whether that also lets them oversee each other's data is the installation's choice
  * ({@code openDefaultOverseers}): not where several people sign in, while a single user without sign-in
  * loses nothing either way. Without a namespace service there are no roles to have: everybody is a
@@ -36,7 +36,7 @@ public final class NamespaceGroupProvider implements GroupProvider {
         Optional<NamespaceService> found = namespaceService.get();
         if (found.isEmpty()) {
             // No namespaces, no roles to have in them: nobody to keep from shaping the configuration.
-            return Set.of(Principal.NAMESPACE_MANAGER);
+            return Set.of(AccessPrincipal.NAMESPACE_MANAGER);
         }
         NamespaceService service = found.get();
         Set<String> groups = new HashSet<>();
@@ -44,9 +44,9 @@ public final class NamespaceGroupProvider implements GroupProvider {
                 .forEach(group -> groups.add(AccessGrant.group(group))));
         if (service.isAdmin(user, namespace)) {
             boolean openDefault = namespace.equals(service.defaultNamespace()) && service.defaultIsOpen();
-            groups.add(Principal.NAMESPACE_MANAGER);
+            groups.add(AccessPrincipal.NAMESPACE_MANAGER);
             if (!openDefault || openDefaultOverseers) {
-                groups.add(Principal.NAMESPACE_OVERSEER);
+                groups.add(AccessPrincipal.NAMESPACE_OVERSEER);
             }
         }
         return groups;

@@ -20,7 +20,7 @@ class AccessDecisionTest {
 
     @Test
     void a_user_let_at_another_users_session_reaches_a_foreign_resource() {
-        Principal carol = Principal.of(ACME.withUser(UserId.of("carol")), Set.of(Principal.NAMESPACE_OVERSEER));
+        AccessPrincipal carol = AccessPrincipal.of(ACME.withUser(UserId.of("carol")), Set.of(AccessPrincipal.NAMESPACE_OVERSEER));
 
         assertThat(AccessDecision.of(carol, AccessAction.READ, ANNAS, true).reachesForeignResource()).isTrue();
         assertThat(AccessDecision.of(carol, AccessAction.WRITE, ANNAS, false).reachesForeignResource()).isFalse();
@@ -28,22 +28,22 @@ class AccessDecisionTest {
 
     @Test
     void the_owner_the_system_and_what_the_namespace_shares_are_not_foreign() {
-        assertThat(AccessDecision.of(Principal.of(ACME.withUser(ANNA)), AccessAction.WRITE, ANNAS, true)
+        assertThat(AccessDecision.of(AccessPrincipal.of(ACME.withUser(ANNA)), AccessAction.WRITE, ANNAS, true)
                 .reachesForeignResource()).isFalse();
-        assertThat(AccessDecision.of(Principal.of(ACME), AccessAction.DELETE, ANNAS, true)
+        assertThat(AccessDecision.of(AccessPrincipal.of(ACME), AccessAction.DELETE, ANNAS, true)
                 .reachesForeignResource()).isFalse();
-        assertThat(AccessDecision.of(Principal.of(ACME.withUser(ANNA)), AccessAction.USE,
+        assertThat(AccessDecision.of(AccessPrincipal.of(ACME.withUser(ANNA)), AccessAction.USE,
                 AccessResource.Agent.of("assistant"), true).reachesForeignResource()).isFalse();
     }
 
     @Test
     void a_principal_without_a_user_is_the_system_and_is_nobody() {
-        Principal system = Principal.of(ACME);
+        AccessPrincipal system = AccessPrincipal.of(ACME);
 
         assertThat(system.isSystem()).isTrue();
         assertThat(system.is(null)).isFalse();
         assertThat(system.withGroup("support").groups()).containsExactly("support");
-        assertThat(Principal.of(ACME.withUser(ANNA), Set.of(Principal.INSTALLATION_ADMIN)).managesNamespace()).isTrue();
-        assertThat(Principal.of(ACME.withUser(ANNA), Set.of(Principal.INSTALLATION_ADMIN)).overseesNamespace()).isTrue();
+        assertThat(AccessPrincipal.of(ACME.withUser(ANNA), Set.of(AccessPrincipal.INSTALLATION_ADMIN)).managesNamespace()).isTrue();
+        assertThat(AccessPrincipal.of(ACME.withUser(ANNA), Set.of(AccessPrincipal.INSTALLATION_ADMIN)).overseesNamespace()).isTrue();
     }
 }

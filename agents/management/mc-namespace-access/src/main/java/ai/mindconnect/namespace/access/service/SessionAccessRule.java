@@ -6,7 +6,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
-import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 
 /**
@@ -23,7 +23,7 @@ final class SessionAccessRule implements AccessRule {
     }
 
     @Override
-    public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+    public AccessVote vote(AccessPrincipal who, AccessAction action, AccessResource what) {
         if (!(what instanceof AccessResource.Session session)) {
             return AccessVote.ABSTAIN;
         }
@@ -38,7 +38,7 @@ final class SessionAccessRule implements AccessRule {
 
     /** Every session to an overseer where it may {@code action} them, else the principal's own. */
     @Override
-    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+    public Optional<AccessFilter> narrow(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
         if (type != AccessResource.Session.class) {
             return Optional.of(AccessFilter.none());
         }
