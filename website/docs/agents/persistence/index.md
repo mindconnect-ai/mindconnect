@@ -77,7 +77,26 @@ private SessionRuntime inPostgres(DataSourceSetting database) {
 }
 ```
 
-`database` is `DataSourceSetting.of(url, user, password)`; the demo makes an empty schema for each run.
+`database` says where the database is: the JDBC URL, the user, the password and, if 10 connections
+are not right, the pool size. For example:
+
+```java
+DataSourceSetting database = DataSourceSetting.of(
+                "jdbc:postgresql://localhost:5432/mindconnect", "mindconnect", password)
+        .withPoolSize(20);
+```
+
+A server sets the same as properties:
+
+```properties
+persistence.kind=postgres
+datasource.url=jdbc:postgresql://localhost:5432/mindconnect
+datasource.username=mindconnect
+datasource.password=${MC_DB_PASSWORD}
+datasource.pool-size=20
+```
+
+The demo points `database` at a new, empty schema for each run (`DemoDatabase.freshSchema()`).
 
 `ManagementRuntimeBuilder` takes the same settings, and one `PersistenceSetting` moves every store
 of the installation — sessions, stored agents and skills, traces, todo lists, memories
