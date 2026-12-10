@@ -18,6 +18,8 @@ import java.util.Map;
  * Prefer the lightweight {@code file_read} tool for plain text files.
  */
 public class DocumentFileReadTool implements Tool {
+    public static final String NAME = "document_file_read";
+
 
     private final Path baseDir;
     private final FileRoots roots;
@@ -41,7 +43,7 @@ public class DocumentFileReadTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("document_file_read", "Reads the contents of a file at the given path (relative to the base directory). " +
+        return new ToolDefinition(NAME, "Reads the contents of a file at the given path (relative to the base directory). " +
                "Supports plain text, PDF, Word, HTML, and other document formats via Apache Tika. " +
                "For large multi-page documents prefer document_outline + read_document for targeted access. " +
                "A file the user attached to this chat is on the filesystem too when the prompt names " +

@@ -25,6 +25,8 @@ import java.util.Optional;
  * continue. A binary file is refused with a pointer to the document tools.
  */
 public class FileReadTool implements Tool {
+    public static final String NAME = "file_read";
+
 
     /** The most one call returns — a page, not the file. */
     static final int MAX_CHARS = 20_000;
@@ -57,7 +59,7 @@ public class FileReadTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("file_read", "Reads a text file and returns its lines numbered, `cat -n` style. Reads up to " + DEFAULT_LIMIT
+        return new ToolDefinition(NAME, "Reads a text file and returns its lines numbered, `cat -n` style. Reads up to " + DEFAULT_LIMIT
                 + " lines (at most " + MAX_CHARS + " characters) per call; for a longer file pass `offset` "
                 + "(the first line to read, 1-based) and `limit`, and the result says where to continue. "
                 + "Paths are relative to the working directory " + baseDir + " or absolute into one of the "

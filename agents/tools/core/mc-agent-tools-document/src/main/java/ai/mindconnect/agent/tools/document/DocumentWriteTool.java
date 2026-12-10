@@ -28,6 +28,8 @@ import java.util.Map;
  * split into paragraphs at blank lines.
  */
 public final class DocumentWriteTool implements Tool {
+    public static final String NAME = "document_write";
+
 
     private final Path baseDir;
     private final FileRoots roots;
@@ -78,7 +80,7 @@ public final class DocumentWriteTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("document_write", "Writes a Word (.docx) document from sections. Each section is an object with "
+        return new ToolDefinition(NAME, "Writes a Word (.docx) document from sections. Each section is an object with "
                 + "'title', optional 'level' (1-4, default 1) and 'content'. Pass 'template' "
                 + "(path to an existing .docx) to inherit its styles; otherwise headings are "
                 + "formatted directly. Overwrites the target file.", parametersSchema());

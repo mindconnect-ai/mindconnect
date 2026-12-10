@@ -20,7 +20,7 @@ public final class WebReadToolFactory implements ToolFactory {
     /** Turns what a URL answers with into Markdown; HTML and text only until {@link #bind}. */
     private DocumentTextReader reader = new HtmlTextReader();
 
-    @Override public String name() { return "web_read"; }
+    @Override public String name() { return WebReadTool.NAME; }
 
     @Override public String group() { return "web"; }
 

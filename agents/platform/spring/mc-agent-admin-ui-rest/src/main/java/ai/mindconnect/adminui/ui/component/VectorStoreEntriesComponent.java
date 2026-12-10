@@ -76,7 +76,7 @@ public final class VectorStoreEntriesComponent implements UiComponent {
                     "type", named.entry().entityType(),
                     "chunks", String.valueOf(named.entry().chunks())));
         }
-        table.paginate(found.page(), found.size(), (int) found.total(), UiTrigger.api("GET",
+        table.paginate(found.page() + 1, found.size(), (int) found.total(), UiTrigger.api("GET",
                 BASE + "/stores/" + enc + "/entries/table?page={page}" + param("q", query)));
         return table;
     }

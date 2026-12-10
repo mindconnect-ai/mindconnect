@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 
 public class WebSearchTool implements Tool {
+    public static final String NAME = "web_search";
+
 
     private static final Logger log = LoggerFactory.getLogger(WebSearchTool.class);
     private static final String TAVILY_URL = "https://api.tavily.com/search";
@@ -35,7 +37,7 @@ public class WebSearchTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("web_search", "ALWAYS use this tool first when you need information from the web. " +
+        return new ToolDefinition(NAME, "ALWAYS use this tool first when you need information from the web. " +
                "Searches the web using Tavily and returns, per result, the title, the URL, and " +
                "the passages of the page that bear on your query — Tavily fetches the pages, so " +
                "sites that refuse direct access are usually still readable here.\n" +

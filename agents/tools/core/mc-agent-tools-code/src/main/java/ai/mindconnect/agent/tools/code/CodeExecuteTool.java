@@ -21,6 +21,8 @@ import java.util.Map;
  * which LLMs handle more reliably than JSON-escaped program output.
  */
 public final class CodeExecuteTool implements Tool {
+    public static final String NAME = "code_execute";
+
 
     private final CodeExecutionService service;
     private final Map<String, CodeLanguage> languages;
@@ -146,7 +148,7 @@ public final class CodeExecuteTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("code_execute", "Runs a program in a container and returns its exit code, stdout and stderr. "
+        return new ToolDefinition(NAME, "Runs a program in a container and returns its exit code, stdout and stderr. "
                 + languagesNote()
                 + networkNote()
                 + filesNote()

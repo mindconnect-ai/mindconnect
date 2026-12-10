@@ -110,7 +110,7 @@ public class VectorStoreUiController {
             location = "unknown (" + e.getMessage() + ")";
         }
         return new VectorStoreDetailPage(name, instance, indexName, location,
-                entriesTable(name, null, 1), chunksTable(name, null, entry, 1));
+                entriesTable(name, null, 0), chunksTable(name, null, entry, 0));
     }
 
     private UiNode entriesTable(String name, String q, int page) {
@@ -139,7 +139,12 @@ public class VectorStoreUiController {
             return UiPatch.of().toast(UiToast.error("There is no store '" + name + "'."));
         }
         return UiPatch.of().patch(UiPatch.Operation.replace(
-                VectorStoreEntriesComponent.ID, entriesTable(name, q, page == null ? 1 : page)));
+                VectorStoreEntriesComponent.ID, entriesTable(name, q, shownPage(page))));
+    }
+
+    /** The table numbers its pages from 1, the contents from 0. */
+    private static int shownPage(Integer page) {
+        return page == null ? 0 : Math.max(page - 1, 0);
     }
 
     /** The search field: a new search starts on page 1. */
@@ -157,7 +162,7 @@ public class VectorStoreUiController {
             return UiPatch.of().toast(UiToast.error("There is no store '" + name + "'."));
         }
         return UiPatch.of().patch(UiPatch.Operation.replace(
-                VectorStoreChunksComponent.ID, chunksTable(name, q, entry, page == null ? 1 : page)));
+                VectorStoreChunksComponent.ID, chunksTable(name, q, entry, shownPage(page))));
     }
 
     /** The search field and the entry choice: a new search starts on page 1. */

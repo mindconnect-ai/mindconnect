@@ -35,6 +35,8 @@ import java.util.stream.Stream;
  * keep running goes to the background with a log file instead.
  */
 public class BashTool implements Tool {
+    public static final String NAME = "bash";
+
 
     private static final Logger log = LoggerFactory.getLogger(BashTool.class);
 
@@ -114,7 +116,7 @@ public class BashTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("bash", description(), parametersSchema());
+        return new ToolDefinition(NAME, description(), parametersSchema());
     }
 
     @Override

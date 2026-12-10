@@ -87,7 +87,7 @@ public final class VectorStoreChunksComponent implements UiComponent {
             row.put("text", chunk.text());
             table.row(row);
         }
-        table.paginate(found.page(), found.size(), found.total(), UiTrigger.api("GET",
+        table.paginate(found.page() + 1, found.size(), found.total(), UiTrigger.api("GET",
                 BASE + "/stores/" + enc + "/chunks/table?page={page}"
                         + VectorStoreEntriesComponent.param("q", query)
                         + VectorStoreEntriesComponent.param("entry", selected)));

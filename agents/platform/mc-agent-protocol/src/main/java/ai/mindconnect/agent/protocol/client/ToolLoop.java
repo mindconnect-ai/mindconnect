@@ -29,12 +29,12 @@ public final class ToolLoop {
     private final Map<String, ToolHandler> handlers = new LinkedHashMap<>();
     private final int maxRounds;
 
-    public ToolLoop(ResponsesApi responses, List<ToolHandler> handlers) {
-        this(responses, handlers, 10);
+    public ToolLoop(ResponsesApi responsesApi, List<ToolHandler> handlers) {
+        this(responsesApi, handlers, 10);
     }
 
-    public ToolLoop(ResponsesApi responses, List<ToolHandler> handlers, int maxRounds) {
-        this.responsesApi = responses;
+    public ToolLoop(ResponsesApi responsesApi, List<ToolHandler> handlers, int maxRounds) {
+        this.responsesApi = responsesApi;
         handlers.forEach(h -> this.handlers.put(h.definition().name(), h));
         this.maxRounds = maxRounds;
     }

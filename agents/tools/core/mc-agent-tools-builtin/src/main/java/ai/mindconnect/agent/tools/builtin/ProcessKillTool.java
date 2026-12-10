@@ -16,6 +16,8 @@ import java.util.stream.Collectors;
  * one started elsewhere is not the model's to kill.
  */
 public class ProcessKillTool implements Tool {
+    public static final String NAME = "process_kill";
+
 
     /** What a call without a pid is answered: listing is {@code process_list}'s, not this tool's. */
     static final String NO_PID = "Error: process_kill needs the pid of the process to end. "
@@ -35,7 +37,7 @@ public class ProcessKillTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("process_kill", "Ends a process that bash started with background=true, with everything it spawned — "
+        return new ToolDefinition(NAME, "Ends a process that bash started with background=true, with everything it spawned — "
                 + "a dev server, a watcher. `pid` is the process to end, as bash or process_list reported "
                 + "it. To see what is running, call process_list instead.", Map.of(
                 "type", "object",

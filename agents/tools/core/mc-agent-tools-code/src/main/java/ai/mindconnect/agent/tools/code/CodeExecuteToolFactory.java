@@ -38,7 +38,7 @@ public final class CodeExecuteToolFactory implements ToolFactory {
 
     @Override
     public String name() {
-        return "code_execute";
+        return CodeExecuteTool.NAME;
     }
 
     @Override

@@ -55,7 +55,7 @@ public class RemoteCodeExecuteTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("code_execute", "Executes a program in this session's own Linux container and returns its exit code and output. "
+        return new ToolDefinition(CodeExecuteTool.NAME, "Executes a program in this session's own Linux container and returns its exit code and output. "
                 + "Languages: " + String.join(", ", languages()) + ". The working directory "
                 + runner.workingDirectory() + " holds the session's files — the same ones bash and the file "
                 + "tools see — and persists for the session. Each call runs a fresh interpreter process, so "

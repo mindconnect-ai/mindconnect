@@ -15,7 +15,7 @@ public final class CurrentDateTimeToolFactory implements ToolFactory {
     /** Whose local time: the host's resolver, the JVM's zone without one. */
     private UserTimeZone userTimeZone = UserTimeZone.system();
 
-    @Override public String name() { return "get_current_datetime"; }
+    @Override public String name() { return CurrentDateTimeTool.NAME; }
 
     @Override public String group() { return "utilities"; }
 

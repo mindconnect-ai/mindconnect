@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The YAML-ish header a Markdown file may open with, and the body after it:
@@ -118,22 +119,22 @@ public final class FrontMatter {
     }
 
     /**
-     * A header list. {@code null} when the key is absent or has no value at
+     * A header list. Empty when the key is absent or has no value at
      * all — YAML's null, nothing said — and a list, possibly empty, when it
      * names one: {@code []} is an answer, and the answer is none.
      */
-    public static List<String> listOf(String value) {
-        if (value == null || value.isBlank()) return null;
+    public static Optional<List<String>> listOf(String value) {
+        if (value == null || value.isBlank()) return Optional.empty();
         String inner = value.strip();
         if (inner.startsWith("[") && inner.endsWith("]")) {
             inner = inner.substring(1, inner.length() - 1);
         }
-        return Arrays.stream(inner.split(","))
+        return Optional.of(Arrays.stream(inner.split(","))
                 .map(String::strip)
                 .map(FrontMatter::unquote)
                 .map(String::strip)
                 .filter(s -> !s.isEmpty())
-                .toList();
+                .toList());
     }
 
     /** The header fields of one file and everything after them. */
@@ -150,7 +151,7 @@ public final class FrontMatter {
         }
 
         /** The field as a list; see {@link FrontMatter#listOf(String)}. */
-        public List<String> list(String key) {
+        public Optional<List<String>> list(String key) {
             return listOf(fields.get(key));
         }
     }

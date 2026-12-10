@@ -11,7 +11,7 @@ import java.util.Optional;
 
 
 public final class DocumentSectionsToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "document_sections"; }
+    @Override public String name() { return DocumentSectionsTool.NAME; }
 
     @Override public String group() { return "documents"; }
 

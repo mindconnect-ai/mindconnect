@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 public class FileWriteTool implements Tool {
+    public static final String NAME = "file_write";
+
 
     private final Path baseDir;
     private final FileRoots roots;
@@ -46,7 +48,7 @@ public class FileWriteTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("file_write", "Writes content to a file at the given path (relative to the base directory). Creates parent directories if needed.", Map.of(
+        return new ToolDefinition(NAME, "Writes content to a file at the given path (relative to the base directory). Creates parent directories if needed.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(

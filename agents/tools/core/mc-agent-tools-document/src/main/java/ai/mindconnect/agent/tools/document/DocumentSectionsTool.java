@@ -25,6 +25,8 @@ import java.util.Map;
  * Output is strict JSON, so workflows can {@code JSON.parse} it directly.
  */
 public final class DocumentSectionsTool implements Tool {
+    public static final String NAME = "document_sections";
+
 
     private static final Logger log = LoggerFactory.getLogger(DocumentSectionsTool.class);
 
@@ -56,7 +58,7 @@ public final class DocumentSectionsTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("document_sections", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+        return new ToolDefinition(NAME, "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Splits a document (PDF, Word .docx, text/markdown) into its sections — one per " +
                "heading, each with its exact content — and returns them as a JSON array: " +
                "{\"path\", \"sectionCount\", \"sections\": [{\"index\", \"level\", \"title\", \"content\"}]}. " +

@@ -4,6 +4,7 @@ import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
@@ -80,22 +81,23 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
                         .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
     }
 
-    /** A list field of the file as it was written; {@code null} when the file has no such field. */
-    private static List<String> listed(AgentDefinition file, String field) {
-        return file.metadata().get(field) instanceof String value ? FrontMatter.listOf(value) : null;
+    /** A list field of the file as it was written; empty when the file has no such field. */
+    private static Optional<List<String>> listed(AgentDefinition file, String field) {
+        return file.metadata().get(field) instanceof String value ? FrontMatter.listOf(value) : Optional.empty();
     }
 
     /**
-     * @param kept the tools the file names; {@code null} for a file without
+     * @param kept the tools the file names; empty for a file without
      *             the field, which keeps the caller's own — an empty list
      *             keeps none: reading it as "no restriction" would hand the
      *             widest set to the file that asked for the narrowest
      */
-    private static List<ToolBinding> narrowed(List<ToolBinding> callers, List<String> kept, List<String> disallowed) {
+    private static List<ToolBinding> narrowed(List<ToolBinding> callers, Optional<List<String>> kept,
+                                              Optional<List<String>> disallowed) {
         List<ToolBinding> tools = new ArrayList<>();
         for (ToolBinding tool : callers) {
-            boolean named = kept != null && namedIn(kept, tool.name());
-            if ((disallowed != null && namedIn(disallowed, tool.name())) || (kept != null && !named)) {
+            boolean named = kept.filter(names -> namedIn(names, tool.name())).isPresent();
+            if (disallowed.filter(names -> namedIn(names, tool.name())).isPresent() || (kept.isPresent() && !named)) {
                 continue;
             }
             // A deferred tool waits for a tool search; one the file names by hand is offered outright.

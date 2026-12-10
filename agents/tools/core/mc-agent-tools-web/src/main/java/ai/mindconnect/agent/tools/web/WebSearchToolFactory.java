@@ -24,7 +24,7 @@ public final class WebSearchToolFactory implements ToolFactory {
     private String apiKey;
     private JsonMapperFactory json;
 
-    @Override public String name() { return "web_search"; }
+    @Override public String name() { return WebSearchTool.NAME; }
 
     @Override public String group() { return "web"; }
 

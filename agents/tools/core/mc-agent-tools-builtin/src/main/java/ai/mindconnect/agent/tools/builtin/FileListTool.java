@@ -18,6 +18,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class FileListTool implements Tool {
+    public static final String NAME = "file_list";
+
 
     private final Path baseDir;
     private final FileRoots roots;
@@ -43,7 +45,7 @@ public class FileListTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("file_list", "Lists files and directories under a given path (relative to the base directory). " +
+        return new ToolDefinition(NAME, "Lists files and directories under a given path (relative to the base directory). " +
                 "Use '.' or empty string for the base directory itself.", Map.of(
                 "type", "object",
                 "properties", Map.of(
