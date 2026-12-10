@@ -89,7 +89,10 @@ class TikaDocumentTextReaderTest {
             WebReadToolFactory factory = new WebReadToolFactory();
             factory.bind(new ToolEnvironment() {
                 @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-                @Override public Optional<String> getString(String key) { return Optional.empty(); }
+                // The PDF is served on loopback, which web_read refuses unless the operator allows it.
+                @Override public Optional<String> getString(String key) {
+                    return key.equals(WebReadToolFactory.INTERNAL_ADDRESSES.key()) ? Optional.of("true") : Optional.empty();
+                }
             });
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/report.pdf";
 

@@ -7,6 +7,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.common.env.InheritedEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,24 +59,28 @@ public class BashTool implements Tool {
     private final FileRoots roots;
     /** The session a background process belongs to; {@code null} outside a session. */
     private final SessionId sessionId;
+    /** What a command inherits of the server's environment: never its secrets. */
+    private final InheritedEnvironment inheritedEnvironment;
 
     @TestOnly
     public BashTool(File workingDir) {
         this.workingDir = workingDir;
         this.roots = null;
         this.sessionId = null;
+        this.inheritedEnvironment = InheritedEnvironment.standard();
     }
 
     @TestOnly
     public BashTool(FileRoots roots) {
-        this(roots, null);
+        this(roots, null, InheritedEnvironment.standard());
     }
 
     /** Rooted at the session's directories, background processes filed under the session. */
-    public BashTool(FileRoots roots, SessionId sessionId) {
+    public BashTool(FileRoots roots, SessionId sessionId, InheritedEnvironment inheritedEnvironment) {
         this.workingDir = roots.base().toFile();
         this.roots = roots;
         this.sessionId = sessionId;
+        this.inheritedEnvironment = inheritedEnvironment;
     }
 
     private String description() {
@@ -160,10 +165,7 @@ public class BashTool implements Tool {
         // its handle still reaches it.
         Set<ProcessHandle> started = new LinkedHashSet<>();
         try {
-            process = new ProcessBuilder("bash", "-c", command)
-                    .directory(workingDir)
-                    .redirectErrorStream(true)
-                    .start();
+            process = shell(command).start();
             // Drain concurrently: waitFor before reading deadlocks on a full
             // pipe as soon as the command prints more than the OS buffers.
             Process p = process;
@@ -228,6 +230,19 @@ public class BashTool implements Tool {
     }
 
     /**
+     * The shell for one command, in the working directory, stderr into stdout. It starts from the
+     * trimmed environment: a command's output goes to the model, and so would {@code env}'s — with
+     * the database password and the provider keys of the server.
+     */
+    private ProcessBuilder shell(String command) {
+        ProcessBuilder builder = new ProcessBuilder("bash", "-c", command)
+                .directory(workingDir)
+                .redirectErrorStream(true);
+        inheritedEnvironment.trim(builder.environment());
+        return builder;
+    }
+
+    /**
      * Waits for the shell until the deadline, noting on the way every process
      * it started — looked at often at first, then less often, so a long build
      * does not scan the process table many times a second.
@@ -272,9 +287,7 @@ public class BashTool implements Tool {
         }
         log.info("bash (background)> {} -> {}", command, logFile);
         try {
-            Process process = new ProcessBuilder("bash", "-c", command)
-                    .directory(workingDir)
-                    .redirectErrorStream(true)
+            Process process = shell(command)
                     .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile.toFile()))
                     .start();
             BackgroundProcesses.register(sessionId, process, command, logFile);

@@ -8,6 +8,27 @@ and the rule it violates.
 
 ## Open
 
+### Accepted while namespace admins are trusted
+
+Namespace admins are trusted by the operator: an installation that hosts parties who do not trust each other needs one installation per party until the gaps below are closed.
+
+- [ ] **llm/mc-llm-management, mc-llm-gateway** The default `environment.allowed-variables` contains the provider API keys, so a namespace admin can point a config at another base URL with `${OPENAI_API_KEY}` and receive the key. Tie installation keys to their provider's host, or advise namespace variables per namespace.
+  Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: secrets go only where they belong.
+- [ ] **llm/mc-llm-management** "The stored key only for the base URL it was saved with" (`DefaultLlmConfigService.save`, `LlmConfig.sendsTo`) compares the unresolved base URL, so a namespace variable can redirect a `${VAR}` base URL after the save.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
+- [ ] **agents/tools/core/mc-agent-tool-api, mc-agent-starter-namespace** Tool path confinement (`FileRoots`, `NamespaceToolPaths`) is lexical: a symlink inside the area is followed out of it.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/spring/mc-agent-starter-namespace** The confined area is the whole `<data.base-dir>/<namespace>` directory, which also holds the users' homes, memories and traces, so a tool an admin points there reads them.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/spring/mc-agent-starter-namespace** Calls without a working directory (the tool test, a tool outside a chat) share `<namespace>/tools`.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** A `baseDir` outside the area is refused on save only in the Admin UI tool dialog (`ToolPathRule`); the REST API, agent files and other paths rely on the drop at run time.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: one rule, enforced once where it is stored.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `MigrationService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
+  Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
+
+### Other
+
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
   Found 2026-10-14 by the ArchUnit baseline (41 entries on 2026-10-15) and mc-sandbox refactorings.md. Size: one wave. Rule: D1, reuse.
 - [ ] **agents/runtime/mc-agent-runtime-core** `Persistence.Postgres` takes a `javax.sql.DataSource`; a core type names a JDBC type.
@@ -139,8 +160,6 @@ and the rule it violates.
   Found 2026-11-30 while making usage and cost correct. Size: small. Rule: completeness.
 - [ ] **llm/mc-llm-management-api** `LlmPrice` has one flat rate per token kind, so two parts of OpenAI's Standard pricing for `gpt-6-luna` cannot be stated: a request with more than 272,000 input tokens costs twice the input and cached-input rate and 1.5 times the output rate, and a cache write costs 1.25 times the input rate. Both make `LlmPrice.cost` price such calls too low; a tier above an input-token threshold and a cache-write rate (with the cache-write tokens in `LlmUsage`) would cover them.
   Found 2026-11-30 in feature/refactor-tools-api while switching the small default model to `gpt-6-luna`. Size: small. Rule: correctness.
-- [ ] **llm/mc-llm-gateway** an allowed installation key (`OPENAI_API_KEY`) can still be sent by a namespace admin to any `baseUrl` they type with `${OPENAI_API_KEY}`. Tie installation keys to their provider's host, or advise namespace variables per namespace.
-  Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: secrets go only where they belong.
 - [ ] **agents/platform/spring/mc-agent-api-rest** `SessionFileService`'s upload spool `tools.base-dir/vector-store-uploads` is one directory for every namespace (files are short-lived and randomly named). It belongs under `<data.base-dir>/<namespace>/`.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: namespace isolation.
 - [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserTools` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.

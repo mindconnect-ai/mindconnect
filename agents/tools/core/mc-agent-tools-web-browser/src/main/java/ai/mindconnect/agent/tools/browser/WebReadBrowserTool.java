@@ -7,9 +7,12 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tools.web.HtmlLinkExtractor;
 import ai.mindconnect.agent.tools.web.HtmlToMarkdown;
 import ai.mindconnect.agent.tools.web.RelevantExcerpts;
+import ai.mindconnect.agent.tools.web.WebAddressPolicy;
+import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.WaitUntilState;
 import org.jsoup.Jsoup;
@@ -17,8 +20,11 @@ import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.URI;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Browser-rendered counterpart to {@code web_read}, for sites whose static HTML
@@ -36,6 +42,15 @@ public class WebReadBrowserTool implements Tool {
     private static final double NAV_TIMEOUT_MS = 20_000;
     /** Best-effort wait for the page to fetch its data; what is there then is taken. */
     private static final double SETTLE_TIMEOUT_MS = 8_000;
+    /** The most redirects one navigation follows, as a browser would give up too. */
+    private static final int MAX_REDIRECTS = 10;
+
+    /** Whether loopback, private and link-local addresses may be read; see {@link WebAddressPolicy}. */
+    private final boolean internalAddresses;
+
+    public WebReadBrowserTool(boolean internalAddresses) {
+        this.internalAddresses = internalAddresses;
+    }
 
     @Override
     public ToolDefinition definition() {
@@ -84,6 +99,13 @@ public class WebReadBrowserTool implements Tool {
         String query = arguments.get("query") instanceof String q && !q.isBlank() ? q : null;
 
         log.info("web_read_browser url={} query={} createLinkList={}", url, query, createLinkList);
+        if (!internalAddresses) {
+            Optional<String> refusal = WebAddressPolicy.refusal(url);
+            if (refusal.isPresent()) {
+                log.warn("web_read_browser refused {}: internal address or scheme", url);
+                return refusal.get();
+            }
+        }
         long t0 = System.currentTimeMillis();
         Browser browser = PlaywrightSharedBrowser.browser();
         // Fresh context per call: isolated cookies, no leak between requests.
@@ -95,7 +117,8 @@ public class WebReadBrowserTool implements Tool {
                 .setViewportSize(1280, 800));
              Page page = newStealthPage(context)) {
 
-            blockJunkResources(page);
+            AtomicReference<String> refused = new AtomicReference<>();
+            blockJunkResources(page, refused);
 
             page.setDefaultTimeout(NAV_TIMEOUT_MS);
             // Not `load`: on bloated sites trackers and images keep loading past any timeout.
@@ -104,6 +127,10 @@ public class WebReadBrowserTool implements Tool {
                         .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
                         .setTimeout(NAV_TIMEOUT_MS));
             } catch (Exception navEx) {
+                if (refused.get() != null) {
+                    log.warn("web_read_browser refused a hop of {}: {}", url, refused.get());
+                    return refused.get();
+                }
                 long durMs = System.currentTimeMillis() - t0;
                 log.warn("web_read_browser DCL failed for {} after {} ms: {}",
                         url, durMs, navEx.getMessage());
@@ -145,7 +172,7 @@ public class WebReadBrowserTool implements Tool {
      * images, media, fonts, stylesheets and tracker hosts. Scripts and fetches
      * stay, since the page needs them to fill in its text.
      */
-    private static void blockJunkResources(Page page) {
+    private void blockJunkResources(Page page, AtomicReference<String> refused) {
         page.route("**/*", route -> {
             String type = route.request().resourceType();
             if ("image".equals(type) || "media".equals(type)
@@ -158,8 +185,58 @@ public class WebReadBrowserTool implements Tool {
                 route.abort();
                 return;
             }
-            route.resume();
+            if (internalAddresses) {
+                route.resume();
+                return;
+            }
+            boolean navigation = route.request().isNavigationRequest();
+            Optional<String> refusal = WebAddressPolicy.refusal(url);
+            if (refusal.isPresent()) {
+                if (navigation) refused.compareAndSet(null, refusal.get());
+                route.abort("blockedbyclient");
+            } else if (navigation) {
+                navigateChecked(route, refused);
+            } else {
+                route.resume();
+            }
         });
+    }
+
+    /**
+     * Follows a navigation's redirects here, each target checked before it is asked for: a route
+     * handler does not see the browser's own redirects, so a public page answering 302 to an internal
+     * address would get through. The response is handed over as it came; after a redirect the browser
+     * is sent to the checked target itself, so the page keeps its real address.
+     */
+    private static void navigateChecked(Route route, AtomicReference<String> refused) {
+        String original = route.request().url();
+        String current = original;
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            APIResponse response = route.fetch(new Route.FetchOptions().setUrl(current).setMaxRedirects(0));
+            String location = response.headers().get("location");
+            if (response.status() < 300 || response.status() >= 400 || location == null) {
+                if (current.equals(original)) {
+                    route.fulfill(new Route.FulfillOptions().setResponse(response));
+                } else {
+                    route.fulfill(new Route.FulfillOptions().setStatus(302).setHeaders(Map.of("Location", current)));
+                }
+                return;
+            }
+            response.dispose();
+            try {
+                current = URI.create(current).resolve(location.strip()).toString();
+            } catch (IllegalArgumentException e) {
+                route.abort("failed");
+                return;
+            }
+            Optional<String> refusal = WebAddressPolicy.refusal(current);
+            if (refusal.isPresent()) {
+                refused.compareAndSet(null, refusal.get());
+                route.abort("blockedbyclient");
+                return;
+            }
+        }
+        route.abort("failed");
     }
 
     /** The chronic offenders only, not an exhaustive list. */

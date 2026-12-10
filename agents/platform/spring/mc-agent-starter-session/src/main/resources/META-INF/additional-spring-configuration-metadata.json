@@ -322,6 +322,13 @@
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
+      "name": "mindconnect.tools.bash.inherited-variables",
+      "type": "java.lang.String",
+      "description": "The server's environment variables a bash command inherits beyond PATH, HOME, locale and proxies, comma-separated (GH_TOKEN); every other variable stays behind.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
       "name": "mindconnect.tools.disabled",
       "type": "java.lang.String",
       "description": "The tools the installation switches off, by name, comma-separated.",
@@ -341,6 +348,13 @@
       "description": "Whether the tools bind their providers when the runtime starts.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": true
+    },
+    {
+      "name": "mindconnect.tools.web.internal-addresses",
+      "type": "java.lang.Boolean",
+      "description": "Whether web_read and web_read_browser may read loopback, private-network and link-local addresses; off, they read public http and https pages only.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": false
     },
     {
       "name": "mindconnect.tools.working-dir-root",

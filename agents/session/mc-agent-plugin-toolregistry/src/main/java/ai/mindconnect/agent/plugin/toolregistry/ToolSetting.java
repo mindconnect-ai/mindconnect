@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,17 @@ import ai.mindconnect.plugin.setting.Setting;
 final class ToolSetting {
 
     private static final Map<String, Setting<String>> BY_TOOL_KEY = new LinkedHashMap<>();
+
+    /**
+     * Settings the tools read typed and under no key of their own, declared here for the same reason as
+     * the Tavily key: {@code WebReadToolFactory.INTERNAL_ADDRESSES} and
+     * {@code BashToolFactory.INHERITED_VARIABLES}.
+     */
+    private static final List<Setting<?>> TYPED = List.of(
+            Setting.flag("tools.web.internal-addresses", "whether web_read and web_read_browser may read "
+                    + "loopback, private-network and link-local addresses").defaultsTo(false),
+            Setting.list("tools.bash.inherited-variables", "the server's environment variables a bash command "
+                    + "inherits beyond PATH, HOME, locale and proxies").defaultsTo(List.of()));
 
     static {
         text(ToolEnvironment.DEFAULT_BASE_DIR, "tools.base-dir", "the directory a file tool works in without one",
@@ -48,7 +60,9 @@ final class ToolSetting {
 
     /** Every setting a tool reads, for the registry to know and check. */
     static List<Setting<?>> all() {
-        return List.copyOf(BY_TOOL_KEY.values());
+        List<Setting<?>> all = new ArrayList<>(BY_TOOL_KEY.values());
+        all.addAll(TYPED);
+        return List.copyOf(all);
     }
 
     /** The text set for a tool's key, the setting's default where nothing is; empty for a key no tool reads. */

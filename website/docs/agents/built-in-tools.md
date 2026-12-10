@@ -61,7 +61,7 @@ Always available; no API keys required.
 |------|-------------|-------|
 | `get_current_datetime` | Returns the current date and time in the user's [time zone](./prompt-renderer.md#the-users-time-zone), in ISO-8601 with the offset and the zone id (`2026-09-24T17:36:05+02:00[Europe/Zurich]`). | — |
 | `list_agents` | Lists the agents this one may call, with their names and descriptions. Added by the runtime with `run_agent`. | — |
-| `bash` | Runs a bash command in the session's working directory; output drained as it comes, capped at 30,000 characters; `timeout` per call (default 120 s, max 600); a timed-out or cancelled command is killed with everything it spawned. `background` starts a server or watcher detached, watches it for three seconds and returns its pid, whether it is still running or already exited with which code, the log so far, and the log file (`logs/` in the session's directory). | Working dir |
+| `bash` | Runs a bash command in the session's working directory; output drained as it comes, capped at 30,000 characters; `timeout` per call (default 120 s, max 600); a timed-out or cancelled command is killed with everything it spawned. `background` starts a server or watcher detached, watches it for three seconds and returns its pid, whether it is still running or already exited with which code, the log so far, and the log file (`logs/` in the session's directory). A command inherits none of the server's environment variables beyond what it needs to run (`PATH`, `HOME`, locale, proxies); `mindconnect.tools.bash.inherited-variables` passes more through. | Working dir |
 | `process_list` | Lists the background processes of this session: pid, running or exited, command and log file. Read-only. | — |
 | `process_kill` | Ends a background process of this session by pid, with everything it spawned; without a pid it ends nothing and points to `process_list`. Whatever still runs when the runtime stops is killed with it. | — |
 | `file_read` | Reads a text file with numbered lines, `cat -n` style; `offset` and `limit` page through a long one (2,000 lines or 20,000 characters per call); refuses binary files. | Working dir |
@@ -139,7 +139,7 @@ such a session works in `<data.base-dir>/<namespace>/tools`.
 | Tool | Description | Needs |
 |------|-------------|-------|
 | `web_search` | Searches the web — the agent's first stop for web information. | **`TAVILY_API_KEY`** — the tool is disabled if it's not set |
-| `web_read` | Fetches and reads the full content of a specific URL as text (HTML converted to text). | — |
+| `web_read` | Fetches and reads the full content of a specific URL as text (HTML converted to text). Public `http` and `https` pages only: loopback, private-network and link-local addresses are refused, redirects included, unless `mindconnect.tools.web.internal-addresses` is `true`. | — |
 
 `web_search` uses [Tavily](https://tavily.com). Provide the key via the
 `TAVILY_API_KEY` environment variable; without it the factory reports the tool
@@ -149,7 +149,7 @@ as unavailable.
 
 | Tool | Description | Needs |
 |------|-------------|-------|
-| `web_read_browser` | Fetches a URL via a **headless browser** (JavaScript executed) and returns the rendered page — for JS-heavy sites `web_read` can't handle. | Playwright Chromium (downloaded on first use) |
+| `web_read_browser` | Fetches a URL via a **headless browser** (JavaScript executed) and returns the rendered page — for JS-heavy sites `web_read` can't handle. The same addresses as `web_read`: no `file:`, no internal address, redirects included. | Playwright Chromium (downloaded on first use) |
 
 ## Document tools (`mc-agent-tools-document`)
 

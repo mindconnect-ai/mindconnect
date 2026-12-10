@@ -235,9 +235,11 @@ task-queue.persistence
 task-queue.retention
 task-queue.run-workers
 tools.base-dir
+tools.bash.inherited-variables
 tools.disabled
 tools.tavily-api-key
 tools.warm-up-at-start
+tools.web.internal-addresses
 tools.working-dir-root
 users.home
 vector-store.embedding-config
