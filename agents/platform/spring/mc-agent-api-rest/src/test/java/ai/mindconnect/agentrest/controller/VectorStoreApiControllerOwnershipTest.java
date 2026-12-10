@@ -64,7 +64,8 @@ class VectorStoreApiControllerOwnershipTest {
         when(service.instance("handbook")).thenReturn(Optional.of(knowledgeBase));
 
         VectorStoreApiController controller =
-                new VectorStoreApiController(service, new VectorStoreAccess(new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false))));
+                new VectorStoreApiController(service, new VectorStoreAccess(new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)),
+                new Oversight(sessions.runtime(), false)));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 

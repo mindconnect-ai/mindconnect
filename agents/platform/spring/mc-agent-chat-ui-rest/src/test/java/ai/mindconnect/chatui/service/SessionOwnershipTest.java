@@ -75,7 +75,6 @@ class SessionOwnershipTest {
     void withoutACallerNoSessionIsOwned() {
         opened("mc_user");
         assertThat(ownership.owned(id(alices), null)).isEmpty();
-        assertThat(SessionOwnership.owns(alices, null)).isFalse();
     }
 
     @Test

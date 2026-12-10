@@ -47,7 +47,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     private final Set<SessionHandle> handles = ConcurrentHashMap.newKeySet();
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
-    private final SessionAccessCheck access = new SessionAccessCheck(this);
+    private final AccessCheck access = new AccessCheck(this);
 
     PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope) {
         this.sessionRuntime = sessionRuntime;
@@ -56,7 +56,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     /** Who may do what with which session, as the installation's access policy answers. */
-    SessionAccessCheck access() {
+    AccessCheck access() {
         return access;
     }
 

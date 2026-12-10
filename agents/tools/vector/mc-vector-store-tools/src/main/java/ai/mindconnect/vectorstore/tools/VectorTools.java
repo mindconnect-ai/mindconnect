@@ -1,13 +1,26 @@
 package ai.mindconnect.vectorstore.tools;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -15,17 +28,6 @@ import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.EmbeddingHit;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
-
-import java.util.Optional;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.Set;
-import java.util.List;
-import java.util.Map;
 
 /**
  * The three knowledge tools over {@link VectorStores}. All of them take a
@@ -62,12 +64,22 @@ public final class VectorTools {
         /** What the environment lacked at the bind; said by the registry once an agent names the tool. */
         private volatile String lacking = "not bound yet";
 
+        /** Where the installation's access guard is looked up, at each tool made; none until the bind. */
+        private volatile ToolEnvironment environment;
+
         @Override public String group() { return "knowledge"; }
 
         /** One look at the environment: what it lacks, and the stores only where it lacks nothing. */
         @Override public void bind(ToolEnvironment env) {
             this.lacking = DefaultVectorStores.lacking(env).orElse(null);
             this.stores = lacking == null ? VectorStores.fromEnvironment(env).orElse(null) : null;
+            this.environment = env;
+        }
+
+        /** The installation's access guard; {@code null} where there is none, and nothing beyond the chat rule is asked. */
+        protected AccessGuard guard() {
+            ToolEnvironment env = environment;
+            return env == null ? null : env.get(AccessGuard.class).orElse(null);
         }
 
         @Override public boolean isAvailable() { return stores != null; }
@@ -80,25 +92,25 @@ public final class VectorTools {
     public static final class UpsertFactory extends BaseFactory {
         @Override public String name() { return "vector_upsert"; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new UpsertTool(stores, caller.orElse(null));
+            return new UpsertTool(stores, caller.orElse(null), guard());
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
         @Override public String name() { return "vector_search"; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new SearchTool(stores, caller.orElse(null));
+            return new SearchTool(stores, caller.orElse(null), guard());
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
         @Override public String name() { return "vector_delete_file"; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new DeleteFileTool(stores, caller.orElse(null));
+            return new DeleteFileTool(stores, caller.orElse(null), guard());
         }
     }
 
-    record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record UpsertTool(VectorStores stores, ToolCallScope callScope, AccessGuard guard) implements Tool {
 
         /** Changes what a vector store holds, which everyone who searches it reads. */
         @Override
@@ -151,7 +163,7 @@ public final class VectorTools {
                     || !(arguments.get("chunks") instanceof List<?> rawChunks) || rawChunks.isEmpty()) {
                 return "Error: 'store', 'file_id' and a non-empty 'chunks' array are required.";
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(stores, storeName, callScope, guard, AccessAction.WRITE);
             if (denied != null) {
                 return denied;
             }
@@ -218,7 +230,7 @@ public final class VectorTools {
         }
     }
 
-    record SearchTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record SearchTool(VectorStores stores, ToolCallScope callScope, AccessGuard guard) implements Tool {
 
         @Override
         public ToolDefinition definition() {
@@ -271,7 +283,7 @@ public final class VectorTools {
                 }
                 storeName = sessionStoreName(chat);
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(stores, storeName, callScope, guard, AccessAction.USE);
             if (denied != null) {
                 return denied;
             }
@@ -312,7 +324,7 @@ public final class VectorTools {
         }
     }
 
-    record DeleteFileTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record DeleteFileTool(VectorStores stores, ToolCallScope callScope, AccessGuard guard) implements Tool {
 
         /** Takes an entry off a vector store, which everyone who searches it reads. */
         @Override
@@ -340,7 +352,7 @@ public final class VectorTools {
             if (storeName == null || fileId == null) {
                 return "Error: 'store' and 'file_id' are required.";
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(stores, storeName, callScope, guard, AccessAction.WRITE);
             if (denied != null) {
                 return denied;
             }
@@ -378,15 +390,25 @@ public final class VectorTools {
      * {@link ChatStorePolicy} for a tool call: the call's user counts only inside a chat, and the
      * chat is the call's session or the top of its sub-agent chain. A call outside any chat
      * reaches no chat's store: such runs act as a fixed {@code workflow} user, a name a real
-     * account may have.
+     * account may have. A knowledge base is then the installation's access policy's to answer,
+     * where there is a {@code guard}: whether the call's user may {@code action} it —
+     * {@link AccessAction#USE} to search, {@link AccessAction#WRITE} to add or remove.
      *
+     * @param guard the installation's access guard; {@code null} for none
      * @return the tool's error text, or {@code null} when access is fine
      */
-    static String refusedStore(VectorStores stores, String storeName, ToolCallScope callScope) {
+    static String refusedStore(VectorStores stores, String storeName, ToolCallScope callScope, AccessGuard guard,
+                               AccessAction action) {
         VectorStoreInstance registered = stores.registry().instance(storeName).orElse(null);
         UserId user = callScope == null || callScope.sessionId().isEmpty() ? null : callScope.userId().orElse(null);
-        return ChatStorePolicy.reachable(storeName, registered, user, session -> inChat(session, callScope))
-                ? null : refusal(storeName);
+        if (!ChatStorePolicy.reachable(storeName, registered, user, session -> inChat(session, callScope))) {
+            return refusal(storeName);
+        }
+        if (guard == null || user == null || ChatStorePolicy.isChatStore(storeName, registered)
+                || guard.allows(user, action, ChatStorePolicy.resource(storeName, registered))) {
+            return null;
+        }
+        return "Error: you may not " + action.name().toLowerCase(java.util.Locale.ROOT) + " store '" + storeName + "'.";
     }
 
     /** The chat whose own upload store {@code storeName} is — the call's session or its root — or null. */

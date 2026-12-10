@@ -40,6 +40,7 @@ public class AgentUiController {
     private final PluginRegistry registry;
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
+    private final SessionOwnership ownership;
     private final LlmConfigRepository llmConfigRepository;
     private final ObjectMapper objectMapper;
     /** Fills the form's skills picker; optional, like the skills screen's own store. */
@@ -55,6 +56,7 @@ public class AgentUiController {
         this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
+        this.ownership = new SessionOwnership(registry);
         this.llmConfigRepository = llmConfigRepository;
         this.objectMapper = objectMapper;
         this.skillCatalog = skillCatalog;
@@ -106,7 +108,7 @@ public class AgentUiController {
                                                  @CurrentUser UserId user) {
         var sessionId = SessionId.of(sessionIdValue);
         // The tab lists the caller's sessions only; someone else's is answered like a missing one.
-        if (SessionOwnership.owned(sessionManagement, sessionId, user).isEmpty()) {
+        if (ownership.owned(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         // Through the management: what else is kept of the session goes with it.

@@ -80,7 +80,7 @@ public class RunningTurnUiController {
                                                    @PathVariable("messageId") String messageId,
                                                    @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        if (SessionOwnership.owned(sessionManagement, sessionId, user).isEmpty()) {
+        if (chatUi.ownedSession(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         boolean withdrawn = sessionTurns.withdrawMessage(sessionId, messageId);
@@ -97,7 +97,7 @@ public class RunningTurnUiController {
     public ResponseEntity<UiPage> branchOff(@PathVariable("sessionId") String sessionIdValue,
                                             @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        if (SessionOwnership.owned(sessionManagement, sessionId, user).isEmpty()) {
+        if (chatUi.ownedSession(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         ManagedSession child = sessionManagement.forkAsChild(sessionId);
@@ -111,7 +111,7 @@ public class RunningTurnUiController {
         if (text == null || text.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        if (SessionOwnership.owned(sessionManagement, sessionId, user).isEmpty()) {
+        if (chatUi.ownedSession(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         List<ContentPart> content = List.of(new ContentPart.Text(text));

@@ -1,20 +1,22 @@
 ---
 title: "Permissions: who may do what"
-description: The access policy of an installation — principals, actions, resources, the default rules, groups, writing a rule of your own, replacing the policy, the audit listener, and how the Spring apps ask it.
+description: The access policy of an installation — principals, actions, resources, the default rules, groups, where the runtime asks it (sessions, agents, tools, MCP servers, stores, skills), writing a rule of your own, replacing the policy, the audit listener, and how the Spring apps ask it.
 ---
 
 # Permissions: who may do what
 
-Demo: `AccessDemo` in `agents/demo/mc-agent-management-demo`.
+Demos: `AccessDemo` and `ToolAccessDemo` in `agents/demo/mc-agent-management-demo`.
 
 Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles); the API alone is
 `mc-agent-access-api`, the default policy `mc-agent-access`.
 
-One installation serves many users. Whether one of them may read, change or delete a session is a
-single question, asked in one place: the installation's `AccessPolicy`. The runtime asks it wherever
-a scope reaches a session — the `SessionManagement` a `ScopedManagement` hands out, `findSession`,
-the `ManagedSessionHandle`s — and the Spring apps ask the same policy. It is a plugin's service like
-any other: rules and groups are contributions, and a plugin of your own may replace the whole policy.
+One installation serves many users. Whether one of them may read, change or delete a session, shape
+an agent, have a tool called or search a store is a single question, asked in one place: the
+installation's `AccessPolicy`. The runtime asks it wherever a scope reaches a session or an agent, a
+model is offered tools, an MCP server is registered, a store or a skill is used — see
+[Where the runtime asks](#where-the-runtime-asks) — and the Spring apps ask the same policy. It is a
+plugin's service like any other: rules and groups are contributions, and a plugin of your own may
+replace the whole policy.
 
 This is not the same as [approvals](./approvals.md), which decide which tool an agent may call.
 
@@ -37,36 +39,47 @@ boolean allows(Principal who, AccessAction action, AccessResource what);
   every user's), `Agent(name, owner)`, `Tool(name, group)`, `McpServer(name, transport)` with
   `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `Namespace(id)`.
 
-What a refusal looks like depends on the action. A session the principal may not **read** does not
-exist for it: it is missing from every list, `findSession` is empty, and a call that needs it says
-"There is no session …" — never "access denied", which would tell that it is there. A session it
-may read but not change or delete refuses with `AccessDeniedException`.
+What a refusal looks like depends on the action. A session or an agent the principal may not
+**read** does not exist for it: it is missing from every list, a find is empty, and a call that needs
+it says "There is no session …" — never "access denied", which would tell that it is there. What it
+may read but not use, change or delete refuses with `AccessDeniedException`.
 
 ## The default rules
 
-`AccessPlugin` installs them, and the management builder installs the plugin by default. A namespace
-admin is a principal in the group `admin`, the installation's admins are in `installation-admin`.
+`AccessPlugin` installs them, and the management builder installs the plugin by default. A namespace's
+admins are in two groups, one for each half of what an admin does:
 
-| Who | Sessions | Agents, tools, skills, stores, remote MCP servers, the namespace | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
-|---|---|---|---|
-| The system (no user) | everything | everything | everything |
-| The owner | everything with their own sessions | — | — |
-| A user of the namespace | nothing of another user's | `READ`, `USE`¹ | `READ`, `USE`¹ |
-| A namespace admin (`admin`) | `READ`, `DELETE` on every session; `WRITE` only with `access.admin-writes-foreign-sessions` | everything¹ | `READ`, `USE`¹ |
-| An installation admin (`installation-admin`) | as a namespace admin | everything¹ | everything¹ |
+- **`namespace-manager`** shapes the configuration: agents, tools, stores, skills, remote MCP
+  servers, the namespace itself.
+- **`namespace-overseer`** oversees the other users' data: reads and deletes their sessions, and
+  changes them only with `access.admin-writes-foreign-sessions`.
 
-¹ Enforced from phase 2: today the runtime asks the policy about sessions only; the agents, tools,
-stores, skills and MCP servers keep the checks they have. A store with an owner (a chat's upload
-store) answers to its owner alone, admins included; one of a chat without an owner to its chat. A
-user's own agent is theirs to shape.
+The namespace role admin gives both. In the open default namespace every user is a manager, and an
+overseer only with `access.open-default-namespace-overseers`. The installation's admins are in
+`installation-admin`, which counts as both groups in every namespace, and they alone register an MCP
+server that runs on the host.
+
+| Who | Sessions | Agents, tools, skills, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
+|---|---|---|---|---|
+| The system (no user) | everything | everything | everything | everything |
+| The owner | everything with their own sessions | — | — | — |
+| A user of the namespace | nothing of another user's | `READ`, `USE` | `READ`, `USE`, `WRITE` | `READ`, `USE` |
+| A manager (`namespace-manager`) | as a user | everything | everything | `READ`, `USE` |
+| An overseer (`namespace-overseer`) | `READ`, `DELETE` on every session; `WRITE` only with `access.admin-writes-foreign-sessions` | as a user | as a user | as a user |
+| An installation admin (`installation-admin`) | as an overseer | everything | everything | everything |
+
+A store with an owner (a chat's upload store) answers to its owner alone, admins included; one of a
+chat without an owner to its chat. A user's own agent is theirs to shape. Every user writes into a
+knowledge base, as their agents' `vector_upsert` always did; creating and deleting one is the
+managers'.
 
 Settings ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares)):
 
 | Setting | Default | What it decides |
 |---|---|---|
-| `access.admin-writes-foreign-sessions` | `false` | whether a namespace admin may also change another user's session — ask in it, steer, rename |
-| `access.open-default-namespace-admins` | `false` | whether the users of the open default namespace, each an admin of its configuration, see each other's sessions; the Spring starter turns it on while sign-in is off |
-| `access.installation-admins` | _(empty)_ | the installation's admins, by user id or e-mail address, comma-separated |
+| `access.admin-writes-foreign-sessions` | `false` | whether an overseer may also change another user's session — ask in it, steer, rename |
+| `access.open-default-namespace-overseers` | `false` | whether the users of the open default namespace, each a manager of its configuration, also oversee each other's sessions; the Spring starter turns it on while sign-in is off |
+| `access.installation-admins` | _(empty)_ | the installation's admins, by user id or e-mail address, comma-separated; the Spring starter names the dev user while sign-in is off |
 
 `AccessDemo` shows the rules at work — anna's session, ben who is a user like her, carol the admin,
 and sam of the support team, whose rule follows below:
@@ -113,14 +126,53 @@ System.out.println("anna finds her session after carol deleted it: " + anna.find
 
 A `GroupProvider` answers `groupsOf(user, namespace)`; every one contributed is asked, and the
 principal is in each group any of them names. The plugin contributes two: the namespace roles
-(`admin` for a namespace's admins — in the open default namespace only with
-`access.open-default-namespace-admins`, see [The open default namespace](./authentication.md#the-open-default-namespace))
-and the installation's admins of `access.installation-admins`. Without a namespace service there are
-no admins.
+(`namespace-manager` and `namespace-overseer` for a namespace's admins — in the open default
+namespace every user is a manager, and an overseer only with `access.open-default-namespace-overseers`,
+see [The open default namespace](./authentication.md#the-open-default-namespace)) and the
+installation's admins of `access.installation-admins`. Without a namespace service there are no
+roles to have: every user is a manager, nobody an overseer.
 
 In the Spring apps the groups of the caller's token can join them: set
 `mindconnect.access.token-groups-claim` to the claim that lists them — `groups` for Keycloak's group
 mapper — and each group becomes `group:<name>` (`/support` becomes `group:support`). Off unless set.
+
+## Where the runtime asks
+
+| Where | Asks | What a refusal looks like |
+|---|---|---|
+| The `SessionManagement`, `findSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one | `USE` on the agent | `AccessDeniedException` |
+| The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
+| The knowledge tools on a knowledge base | `USE` to search, `WRITE` to add or remove | the tool's error |
+| The skills of a session | `USE` on the skill | the skill is not there |
+
+The tools, the stores and the skills are asked for the session's user, in the namespace the session
+runs in: a session acts for its user, and so does each sub-agent's session — what its agent names and
+its user may, both. A session without a user is the system's and keeps every tool and skill. A module
+below the management finds the policy as `AccessGuard` in the registry, which asks it for the work at
+hand; where there is none, nothing is checked.
+
+`ToolAccessDemo` lets the group `trading` alone use the `bank_*` tools. The rule:
+
+```java
+static Plugin tradingDesk() {
+    return Plugin.of("trading-desk", registry -> {
+        registry.contribute(GroupProvider.class,
+                (user, namespace) -> user.equals(ADA) ? Set.of("trading") : Set.of());
+        registry.contribute(AccessRule.class, (who, action, what) ->
+                what instanceof AccessResource.Tool tool && action == AccessAction.USE
+                        && tool.name().startsWith("bank_")
+                        ? (who.inGroup("trading") ? AccessVote.ALLOW : AccessVote.DENY)
+                        : AccessVote.ABSTAIN);
+    });
+}
+```
+
+The teller names `bank_balance`, `bank_transfer` and `weather`. In ada's session the model is offered
+all three, in bob's `weather` alone; when bob's model calls `bank_transfer` all the same, the call is
+answered with `Error: bank_transfer is not permitted for this user` and the bank runs nothing.
 
 ## Writing a rule
 
@@ -181,11 +233,18 @@ try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
 ## Spring
 
 The REST API, the Admin UI and the chat page ask the runtime's policy for the caller of the request:
-`SessionAccess` (and with it `CallerSessionAccess` and the vector stores of a chat), `Oversight` and
+`SessionAccess` (and with it `CallerSessionAccess`), `VectorStoreAccess`, `Oversight` and
 `SessionOwnership`. Reading a session (`ownedOrAdministered`) is `READ`, chatting in it (`owned`) is
 `WRITE`, overseeing other users' data — usage, traces, working memory, memories — is `READ` on every
-user's sessions. A request without a caller reaches nothing. The REST endpoints that change a session
-still ask whether the caller may read it, as before.
+user's sessions. A request without a caller reaches nothing.
+
+The REST endpoints that change a session — chat, steer, cancel, answer a question, withdraw a waiting
+message, fork as child, compress, change the working directory, attach and detach files, delete
+messages — ask for `WRITE`, deleting it for `DELETE`: a session the caller may not read answers 404,
+one they may read but not change 403. The vector store endpoints ask `USE` to search, `WRITE` to
+ingest or remove, `MANAGE` to create or delete a store. In the Admin UI, writing an agent or a skill
+asks the policy for `MANAGE`; the other stores of a namespace's admins, and the routes
+(`NamespaceAccessInterceptor`), still ask the role.
 
 The rules, groups and listeners of your application are plugins: a `Plugin` bean is installed into
 the runtime ([Spring Boot](./spring-starter.md)), and the settings above are properties under

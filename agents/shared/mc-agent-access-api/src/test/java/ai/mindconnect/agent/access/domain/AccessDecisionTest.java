@@ -20,7 +20,7 @@ class AccessDecisionTest {
 
     @Test
     void a_user_let_at_another_users_session_reaches_a_foreign_resource() {
-        Principal carol = Principal.of(ACME.withUser(UserId.of("carol")), Set.of(Principal.NAMESPACE_ADMIN));
+        Principal carol = Principal.of(ACME.withUser(UserId.of("carol")), Set.of(Principal.NAMESPACE_OVERSEER));
 
         assertThat(AccessDecision.of(carol, AccessAction.READ, ANNAS, true).reachesForeignResource()).isTrue();
         assertThat(AccessDecision.of(carol, AccessAction.WRITE, ANNAS, false).reachesForeignResource()).isFalse();
@@ -43,6 +43,7 @@ class AccessDecisionTest {
         assertThat(system.isSystem()).isTrue();
         assertThat(system.is(null)).isFalse();
         assertThat(system.withGroup("support").groups()).containsExactly("support");
-        assertThat(Principal.of(ACME.withUser(ANNA), Set.of(Principal.INSTALLATION_ADMIN)).isAdmin()).isTrue();
+        assertThat(Principal.of(ACME.withUser(ANNA), Set.of(Principal.INSTALLATION_ADMIN)).managesNamespace()).isTrue();
+        assertThat(Principal.of(ACME.withUser(ANNA), Set.of(Principal.INSTALLATION_ADMIN)).overseesNamespace()).isTrue();
     }
 }

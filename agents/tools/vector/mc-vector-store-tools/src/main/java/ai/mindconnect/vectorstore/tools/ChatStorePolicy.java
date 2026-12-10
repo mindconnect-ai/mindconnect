@@ -1,9 +1,10 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.agent.UserId;
-
 import java.util.Optional;
 import java.util.function.Predicate;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessResource;
 
 /**
  * Who may reach a vector store: the one rule the model's tools and the REST API and admin UI share.
@@ -60,6 +61,25 @@ public final class ChatStorePolicy {
             return Optional.of(registered.scopeRef());
         }
         return nameSession(name);
+    }
+
+    /**
+     * The store as the installation's access policy knows it: by its name, with the scope it is registered
+     * with and the user it belongs to, if any; a chat's store by its name alone is {@code SESSION}.
+     *
+     * @param registered the store's registration; null when it has none
+     */
+    public static AccessResource.VectorStore resource(String name, VectorStoreInstance registered) {
+        AccessResource.VectorStore store = AccessResource.VectorStore.of(name);
+        if (registered == null) {
+            return isChatStoreName(name) ? store.withScope(AccessResource.VectorStore.Scope.SESSION) : store;
+        }
+        AccessResource.VectorStore scoped = store.withScope(switch (registered.scope()) {
+            case GLOBAL -> AccessResource.VectorStore.Scope.GLOBAL;
+            case AGENT -> AccessResource.VectorStore.Scope.AGENT;
+            case SESSION -> AccessResource.VectorStore.Scope.SESSION;
+        });
+        return registered.owner() == null ? scoped : scoped.withOwner(UserId.of(registered.owner()));
     }
 
     /** The session a chat store's name carries; empty for any other name. */

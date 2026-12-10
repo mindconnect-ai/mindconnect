@@ -8,9 +8,9 @@ import ai.mindconnect.agent.access.port.out.AccessRule;
 
 /**
  * What the namespace shares — agents, tools, MCP servers, stores, skills, the namespace itself: every user
- * of the namespace sees and uses it, its admins shape it. Two exceptions: an MCP server that runs on the
- * host is registered by the installation's admins alone, and a store with an owner answers to that user
- * alone, admins included, as a chat's upload store does.
+ * of the namespace sees and uses it, its managers shape it. The exceptions: every user also writes into a
+ * knowledge base, an MCP server that runs on the host is registered by the installation's admins alone,
+ * and a store with an owner answers to that user alone, admins included, as a chat's upload store does.
  */
 final class DefinitionAccessRule implements AccessRule {
 
@@ -33,13 +33,17 @@ final class DefinitionAccessRule implements AccessRule {
             return who.is(store.owner()) ? AccessVote.ALLOW : AccessVote.DENY;
         }
         // A chat's store without an owner answers to its chat, which only the caller can tell.
-        return store.scope() == AccessResource.VectorStore.Scope.SESSION ? AccessVote.ABSTAIN : shared(who, action);
+        if (store.scope() == AccessResource.VectorStore.Scope.SESSION) {
+            return AccessVote.ABSTAIN;
+        }
+        // A knowledge base takes what every user's agent adds to it; creating and deleting it is the managers'.
+        return action == AccessAction.WRITE ? AccessVote.ALLOW : shared(who, action);
     }
 
     private static AccessVote shared(Principal who, AccessAction action) {
         return switch (action) {
             case READ, USE -> AccessVote.ALLOW;
-            case WRITE, DELETE, MANAGE -> who.isAdmin() ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+            case WRITE, DELETE, MANAGE -> who.managesNamespace() ? AccessVote.ALLOW : AccessVote.ABSTAIN;
         };
     }
 }

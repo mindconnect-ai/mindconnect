@@ -44,6 +44,7 @@
         <module>agents/mc-agents-parent</module>
         <module>agents/shared/mc-agent-domain</module>
         <module>agents/shared/mc-agent-scope</module>
+        <module>agents/shared/mc-agent-access-api</module>
         <module>agents/shared/mc-agent-jackson</module>
         <module>workflow/mc-workflow-parent</module>
 
@@ -110,7 +111,6 @@
         <module>agents/management/mc-user-file</module>
         <module>agents/management/mc-user-pg</module>
         <module>agents/management/mc-credentials-pg</module>
-        <module>agents/management/mc-agent-access-api</module>
         <module>agents/management/mc-agent-access</module>
         <module>agents/management/mc-namespace-api</module>
         <module>agents/management/mc-namespace</module>

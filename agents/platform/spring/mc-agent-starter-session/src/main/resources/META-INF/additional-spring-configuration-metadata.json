@@ -161,17 +161,16 @@
       "defaultValue": false
     },
     {
-      "name": "mindconnect.access.open-default-namespace-admins",
+      "name": "mindconnect.access.open-default-namespace-overseers",
       "type": "java.lang.Boolean",
-      "description": "Whether the users of the open default namespace, each an admin of its configuration, see each other's sessions; unset, true while mindconnect.auth.enabled is false and false once sign-in is on.",
+      "description": "Whether the users of the open default namespace, each a manager of its configuration, also oversee each other's sessions; unset, true while mindconnect.auth.enabled is false and false once sign-in is on.",
       "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin"
     },
     {
       "name": "mindconnect.access.installation-admins",
       "type": "java.lang.String",
-      "description": "The installation's admins, by user id or e-mail address, comma-separated: everything a namespace admin may in every namespace, and registering MCP servers that run on the host.",
-      "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin",
-      "defaultValue": ""
+      "description": "The installation's admins, by user id or e-mail address, comma-separated: manager and overseer in every namespace, and registering MCP servers that run on the host; unset, the dev user (mindconnect.auth.dev-user) while mindconnect.auth.enabled is false and nobody once sign-in is on.",
+      "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin"
     },
     {
       "name": "mindconnect.agent.tools.unruled",

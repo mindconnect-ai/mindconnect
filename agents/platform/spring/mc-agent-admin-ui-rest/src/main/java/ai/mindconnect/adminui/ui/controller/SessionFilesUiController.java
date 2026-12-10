@@ -7,7 +7,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
@@ -78,7 +77,7 @@ public class SessionFilesUiController {
         return Map.copyOf(viewable);
     }
 
-    private final PluginRegistry registry;
+    private final SessionOwnership ownership;
     private final CurrentUsers currentUsers;
     private final UserHome userHome;
     /** Where the tools keep a session's files when not on this machine — a virtual environment server. */
@@ -86,7 +85,7 @@ public class SessionFilesUiController {
 
     public SessionFilesUiController(PluginRegistry registry, CurrentUsers currentUsers, UserHome userHome,
                                     ObjectProvider<WorkspaceProvider> workspaces) {
-        this.registry = registry;
+        this.ownership = new SessionOwnership(registry);
         this.currentUsers = currentUsers;
         this.userHome = userHome;
         this.workspaces = workspaces;
@@ -230,7 +229,7 @@ public class SessionFilesUiController {
     private Optional<SessionFileBrowser> directoriesOfOwned(SessionId sessionId) {
         var caller = currentUsers.current().orElse(null);
         if (caller == null) return Optional.empty();
-        return SessionOwnership.owned(registry.get(SessionManagement.class), sessionId, caller)
+        return ownership.owned(sessionId, caller)
                 .map(session -> {
                     WorkspaceProvider provider = workspaces.getIfAvailable();
                     if (provider == null) return SessionFileBrowser.of(session, userHome);

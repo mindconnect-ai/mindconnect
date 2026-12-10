@@ -7,8 +7,8 @@ import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 
 /**
- * Sessions: the owner does everything with their own; a namespace admin oversees the others' — reads and
- * deletes them, and changes them only where the installation lets admins write into other users'
+ * Sessions: the owner does everything with their own; the namespace's overseer reads and deletes the
+ * others', and changes them only where the installation lets admins write into other users'
  * conversations. Everybody else has no say here.
  */
 final class SessionAccessRule implements AccessRule {
@@ -27,7 +27,7 @@ final class SessionAccessRule implements AccessRule {
         if (session.ownerIfAny().filter(who::is).isPresent()) {
             return AccessVote.ALLOW;
         }
-        if (!who.isAdmin()) {
+        if (!who.overseesNamespace()) {
             return AccessVote.ABSTAIN;
         }
         return switch (action) {

@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -90,6 +93,39 @@ class SkillPluginTest {
 
         assertThat(told).singleElement().satisfies(event -> assertThat(event.as(SkillPlugin.SKILL_LOADED))
                 .contains(new SkillPlugin.SkillLoaded("java-test", null)));
+    }
+
+    @Test
+    void a_skill_the_sessions_user_may_not_use_is_not_there_for_them_and_a_system_session_has_every_skill() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("java-test", "How tests are written.", "Write a main."),
+                SkillDefinition.of("trading", "How to trade.", "Buy low."))));
+        registry.provide(AccessGuard.class, () -> new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return true;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return !(action == AccessAction.USE && what.equals(AccessResource.Skill.of("trading")));
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+            }
+        });
+        registry.install(new SkillPlugin());
+        registry.start();
+        AgentContext system = new AgentContext(new Session(SessionId.of("s2"), null, Optional.empty(), null,
+                Map.of(), Instant.EPOCH), CODER.agent(), TurnId.of("t2"));
+
+        String adas = registry.run(SessionHook.INSTRUCTIONS, CODER, context -> "You code.");
+        String systems = registry.run(SessionHook.INSTRUCTIONS, system, context -> "You code.");
+
+        assertThat(adas).contains("java-test").doesNotContain("trading");
+        assertThat(systems).contains("java-test", "trading");
     }
 
     private static void load(PluginRegistry registry, String skill, ToolOutput output) {

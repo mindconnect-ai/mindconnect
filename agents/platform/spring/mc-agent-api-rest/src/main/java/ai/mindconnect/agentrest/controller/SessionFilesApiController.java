@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.controller;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUser;
@@ -66,7 +67,7 @@ public class SessionFilesApiController {
                                                                @RequestParam("file") MultipartFile file,
                                                                @CurrentUser UserId caller)
             throws IOException {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         StoredFile stored;
         try (InputStream content = file.getInputStream()) {
             stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
@@ -81,7 +82,7 @@ public class SessionFilesApiController {
     public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
                                                               @RequestBody Map<String, String> body,
                                                               @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         String fileId = body.get("fileId");
         StoredFile stored = fileId == null ? null
                 : fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(caller.value())).orElse(null);
@@ -99,7 +100,7 @@ public class SessionFilesApiController {
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> listAttachments(@PathVariable String sessionId,
                                                                      @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.READ);
         Map<String, Long> chunksByFile = sessionFileService.listAttachments(id);
         var files = sessionFileService.attachments(id).stream()
                 .map(f -> {
@@ -122,14 +123,14 @@ public class SessionFilesApiController {
     public ResponseEntity<Void> detach(@PathVariable String sessionId,
                                        @RequestParam("file") String fileIdOrName,
                                        @CurrentUser UserId caller) {
-        sessionFileService.deleteAttachment(accessible(sessionId, caller), fileIdOrName);
+        sessionFileService.deleteAttachment(accessible(sessionId, caller, AccessAction.WRITE), fileIdOrName);
         return ResponseEntity.noContent().build();
     }
 
-    /** The session's id, once it is known to be the caller's or administered by them; a 404 for the request otherwise. */
-    private SessionId accessible(String sessionId, UserId caller) {
+    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
+    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
         SessionId id = SessionId.of(sessionId);
-        sessionAccess.requireOwnedOrAdministered(id, caller);
+        sessionAccess.require(id, caller, action);
         return id;
     }
 

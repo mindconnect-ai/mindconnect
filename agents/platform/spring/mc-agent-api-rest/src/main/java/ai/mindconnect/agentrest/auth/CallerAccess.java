@@ -23,10 +23,10 @@ import ai.mindconnect.plugin.PluginRegistry;
  * provides, or — on a registry without one, as a host that wires only some services has — the default
  * rules over the namespace roles. A request without a caller may do nothing: nobody is never the system.
  *
- * @param openDefaultAdmins for the default rules only: whether the users of the open default namespace see
- *                          each other's sessions, which holds while sign-in is off
+ * @param openDefaultOverseers for the default rules only: whether the users of the open default namespace
+ *                             oversee each other's sessions, which holds while sign-in is off
  */
-record CallerAccess(PluginRegistry registry, boolean openDefaultAdmins) {
+record CallerAccess(PluginRegistry registry, boolean openDefaultOverseers) {
 
     /** Whether {@code caller} may do {@code action} with {@code what} in the namespace the request works in. */
     boolean allows(UserId caller, AccessAction action, AccessResource what) {
@@ -46,7 +46,7 @@ record CallerAccess(PluginRegistry registry, boolean openDefaultAdmins) {
 
     private PrincipalResolver defaultResolver() {
         return new GroupPrincipalResolver(List.of(
-                new NamespaceGroupProvider(() -> registry.find(NamespaceService.class), openDefaultAdmins)));
+                new NamespaceGroupProvider(() -> registry.find(NamespaceService.class), openDefaultOverseers)));
     }
 
     private static AccessPolicy defaultPolicy() {

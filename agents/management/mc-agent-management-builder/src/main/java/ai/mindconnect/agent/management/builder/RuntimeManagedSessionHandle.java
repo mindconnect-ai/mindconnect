@@ -60,7 +60,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
                                 Session session, Consumer<SessionHandle> closed) {
         this.runtime = runtime;
         this.scope = scope;
-        this.resource = SessionAccessCheck.of(session);
+        this.resource = AccessCheck.of(session);
         this.sessionManagement = new AccessCheckedSessionManagement(
                 InScope.of(SessionManagement.class, runtime.sessionManagement(), scopeSupplier, scope),
                 runtime.access(), () -> scope);
@@ -216,7 +216,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
      * @throws AccessDeniedException where it may not
      */
     private void requireWrite() {
-        SessionAccessCheck access = runtime.access();
+        AccessCheck access = runtime.access();
         access.require(access.principalOf(scope), AccessAction.WRITE, resource);
     }
 

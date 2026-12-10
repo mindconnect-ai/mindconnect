@@ -1,26 +1,31 @@
 package ai.mindconnect.agent.starter.mcp;
 
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
-import ai.mindconnect.mcp.gateway.local.config.BundledMcpRegistrations;
-import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
-import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
-import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
-import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
-import ai.mindconnect.mcp.gateway.local.service.LocalMcpRegistryAdmin;
-import ai.mindconnect.mcp.gateway.local.adapter.catalog.DockerMcpCatalog;
-import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.local.adapter.catalog.DockerMcpCatalog;
+import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory;
+import ai.mindconnect.mcp.gateway.local.config.BundledMcpRegistrations;
+import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
+import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
+import ai.mindconnect.mcp.gateway.local.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.McpProxy;
 import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
+import ai.mindconnect.plugin.PluginRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -31,9 +36,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
-
-import java.nio.file.Path;
-import java.time.Duration;
 
 /**
  * Wires the in-process gateway when this module is on the classpath. A host
@@ -166,11 +168,15 @@ public class McpGatewayAutoConfiguration {
      * <p><b>Must stay below {@link #mcpGateway}.</b> Within one configuration
      * class, {@code @ConditionalOnBean} only sees the bean methods declared
      * before it.
+     *
+     * <p>Its writes ask the runtime's access guard, found at each write.
      */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnBean(LocalMcpGateway.class)
-    public McpRegistryAdmin mcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway) {
-        return new LocalMcpRegistryAdmin(repository, gateway);
+    public McpRegistryAdmin mcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway,
+                                             ObjectProvider<PluginRegistry> registry) {
+        return new LocalMcpRegistryAdmin(repository, gateway,
+                () -> Optional.ofNullable(registry.getIfAvailable()).flatMap(found -> found.find(AccessGuard.class)));
     }
 }

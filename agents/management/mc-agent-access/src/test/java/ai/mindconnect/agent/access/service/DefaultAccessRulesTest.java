@@ -30,7 +30,12 @@ class DefaultAccessRulesTest {
     private static final Principal SYSTEM = Principal.of(Scope.of(ACME));
     private static final Principal OWNER = Principal.of(Scope.of(ACME, ANNA));
     private static final Principal USER = Principal.of(Scope.of(ACME, UserId.of("ben")));
-    private static final Principal ADMIN = Principal.of(Scope.of(ACME, UserId.of("carol")), Set.of(Principal.NAMESPACE_ADMIN));
+    private static final Principal ADMIN = Principal.of(Scope.of(ACME, UserId.of("carol")),
+            Set.of(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER));
+    private static final Principal MANAGER = Principal.of(Scope.of(ACME, UserId.of("max")),
+            Set.of(Principal.NAMESPACE_MANAGER));
+    private static final Principal OVERSEER = Principal.of(Scope.of(ACME, UserId.of("olga")),
+            Set.of(Principal.NAMESPACE_OVERSEER));
     private static final Principal INSTALLATION_ADMIN = Principal.of(Scope.of(ACME, UserId.of("ida")),
             Set.of(Principal.INSTALLATION_ADMIN));
     private static final AccessResource.Session ANNAS = AccessResource.Session.of(SessionId.of("s-1"), ANNA);
@@ -79,14 +84,30 @@ class DefaultAccessRulesTest {
     }
 
     @Test
+    void the_overseer_oversees_the_others_sessions_and_the_manager_does_not() {
+        assertThat(each(policy, OVERSEER, ANNAS)).containsExactly(actions(true, false, false, true, false));
+        assertThat(each(policy, MANAGER, ANNAS)).containsExactly(actions(false, false, false, false, false));
+        assertThat(policy.allows(MANAGER, READ, AccessResource.Session.any())).isFalse();
+    }
+
+    @Test
+    void the_manager_shapes_the_configuration_and_the_overseer_does_not() {
+        AccessResource.Agent agent = AccessResource.Agent.of("assistant");
+        assertThat(each(policy, MANAGER, agent)).containsExactly(actions(true, true, true, true, true));
+        assertThat(each(policy, OVERSEER, agent)).containsExactly(actions(true, true, false, false, false));
+    }
+
+    @Test
     void the_installation_admin_may_what_a_namespace_admin_may() {
         assertThat(each(policy, INSTALLATION_ADMIN, ANNAS)).containsExactly(actions(true, false, false, true, false));
+        assertThat(each(policy, INSTALLATION_ADMIN, AccessResource.Skill.of("pdf")))
+                .containsExactly(actions(true, true, true, true, true));
     }
 
     @Test
     void every_user_reads_and_uses_what_the_namespace_shares_and_only_its_admins_shape_it() {
         for (AccessResource shared : new AccessResource[] {AccessResource.Agent.of("assistant"),
-                AccessResource.Tool.of("search").withGroup("web"), AccessResource.VectorStore.of("handbook"),
+                AccessResource.Tool.of("search").withGroup("web"),
                 AccessResource.Skill.of("pdf"), AccessResource.McpServer.of("wiki", Transport.REMOTE),
                 AccessResource.Namespace.of("acme")}) {
             assertThat(each(policy, USER, shared)).as("a user and %s", shared)
@@ -94,6 +115,14 @@ class DefaultAccessRulesTest {
             assertThat(each(policy, ADMIN, shared)).as("an admin and %s", shared)
                     .containsExactly(actions(true, true, true, true, true));
         }
+    }
+
+    @Test
+    void every_user_also_writes_into_a_knowledge_base_and_only_its_managers_create_and_delete_it() {
+        AccessResource.VectorStore handbook = AccessResource.VectorStore.of("handbook");
+
+        assertThat(each(policy, USER, handbook)).containsExactly(actions(true, true, true, false, false));
+        assertThat(each(policy, MANAGER, handbook)).containsExactly(actions(true, true, true, true, true));
     }
 
     @Test
@@ -106,6 +135,8 @@ class DefaultAccessRulesTest {
             assertThat(policy.allows(INSTALLATION_ADMIN, MANAGE, server)).isTrue();
             assertThat(policy.allows(USER, USE, server)).isTrue();
         }
+        assertThat(policy.allows(MANAGER, MANAGE, AccessResource.McpServer.of("wiki"))).as("how it runs not told")
+                .isTrue();
     }
 
     @Test

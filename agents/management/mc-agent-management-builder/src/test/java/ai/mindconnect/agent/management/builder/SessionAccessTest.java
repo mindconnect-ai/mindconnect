@@ -198,7 +198,7 @@ class SessionAccessTest {
         }
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
-                .setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS, true).build()) {
+                .setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, true).build()) {
             SessionId annas = runtime.in(anna).openSession(SessionSpec.of(ASSISTANT)).getSessionId();
 
             assertThat(runtime.in(ben).findSession(annas)).isPresent();

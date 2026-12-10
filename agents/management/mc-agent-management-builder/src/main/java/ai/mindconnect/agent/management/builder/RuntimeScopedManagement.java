@@ -6,6 +6,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -61,7 +62,8 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public AgentManagement agentManagement() {
-        return inScope(AgentManagement.class, runtime.agentManagement());
+        return new AccessCheckedAgentManagement(inScope(AgentManagement.class, runtime.agentManagement()),
+                runtime.access(), this::getScope);
     }
 
     @Override
@@ -82,6 +84,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
         }
         Scope scope = getScope();
         SessionSpec spec = forUserOf(scope, sessionSpec);
+        runtime.access().requireUse(runtime.access().principalOf(scope), spec.agent());
         return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().open(spec).id()));
     }
 
@@ -97,7 +100,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
         if (spec.userId() == null || SessionSpec.LOCAL_USER.equals(spec.userId())) {
             return new SessionSpec(scope.user(), spec.parentId(), spec.agent(), spec.metadata(), spec.source());
         }
-        SessionAccessCheck access = runtime.access();
+        AccessCheck access = runtime.access();
         if (access.allows(access.principalOf(scope), AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()))) {
             return spec;
         }
@@ -110,8 +113,13 @@ final class RuntimeScopedManagement implements ScopedManagement {
         Scope scope = getScope();
         UserId user = user(scope);
         return runtime.callIn(scope, () -> {
-            ManagedAgent agent = runtime.agentManagement().findByName(agentName).orElseThrow(() ->
-                    new IllegalArgumentException("There is no agent " + agentName));
+            AccessCheck access = runtime.access();
+            Principal who = access.principalOf(scope);
+            // One the scope may not read does not exist for it.
+            ManagedAgent agent = runtime.agentManagement().findByName(agentName)
+                    .filter(found -> access.allows(who, AccessAction.READ, AccessResource.Agent.of(found.definition().name())))
+                    .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
+            access.requireUse(who, agent.definition());
             SessionManagement management = runtime.sessionManagement();
             SessionId opened = management.open(management.specOn(user, agent.id())).id();
             return runtime.handOut(scope, opened);

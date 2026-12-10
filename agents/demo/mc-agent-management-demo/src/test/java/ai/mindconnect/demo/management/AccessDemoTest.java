@@ -46,7 +46,7 @@ class AccessDemoTest {
                 .contains("sam reads ")
                 .contains("sam may not rename it: sam in acme [support] may not write")
                 .contains("carol reads ")
-                .contains("carol may not ask in it: carol in acme [admin] may not write")
+                .contains("carol may not ask in it: carol in acme [namespace-manager, namespace-overseer] may not write")
                 .contains("anna finds her session after carol deleted it: false")
                 .doesNotContain("sam reads 0 messages").doesNotContain("carol reads 0 messages");
     }

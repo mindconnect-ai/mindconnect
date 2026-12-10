@@ -4,23 +4,29 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
-import ai.mindconnect.agent.loop.port.out.SkillResolver;
-import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
-import ai.mindconnect.agent.loop.service.SkillToolResolver;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.session.domain.ToolInvocation;
-import ai.mindconnect.agent.session.domain.ToolOffer;
-import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.ToolInvocation;
+import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -31,7 +37,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * needs it — with the skills taken from every {@link SessionSkillResolver}
  * someone contributes, for the session and as far as the agent picks them.
  * Each skill loaded is told to whoever follows the session as a
- * {@link SkillLoaded}, with where it was found.
+ * {@link SkillLoaded}, with where it was found. A skill the session's user
+ * may not use, as the installation's access guard answers, is not there for it.
  */
 public final class SkillPlugin implements Plugin {
 
@@ -65,20 +72,21 @@ public final class SkillPlugin implements Plugin {
         registry.contribute(PluginTool.class, PluginTool.offered(SkillToolResolver.TOOL));
         SessionSkillResolver every = SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class));
         registry.contribute(SessionToolResolver.class,
-                (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session))));
+                (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session), usable(registry, session))));
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) -> {
-            String listing = new SkillToolResolver(picked(context.agent(), every.forSession(context.session())))
-                    .listing();
+            String listing = new SkillToolResolver(picked(context.agent(), every.forSession(context.session()),
+                    usable(registry, context.session()))).listing();
             return listing.isBlank() ? instructions : instructions + "\n\n" + listing;
         });
         // Offered without the agent naming it: an agent that has skills must be able to load them.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> ToolOffer.adding(tools,
-                new SkillToolResolver(picked(context.agent(), every.forSession(context.session()))).toolDefinitions()));
+                new SkillToolResolver(picked(context.agent(), every.forSession(context.session()),
+                        usable(registry, context.session()))).toolDefinitions()));
         registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
             Optional<String> loaded = loadedSkill(invocation);
             if (loaded.isPresent() && output instanceof ToolOutput.Completed done && !done.failed()) {
                 AgentContext context = invocation.context();
-                picked(context.agent(), every.forSession(context.session()))
+                picked(context.agent(), every.forSession(context.session()), usable(registry, context.session()))
                         .resolve(loaded.get())
                         .ifPresent(skill -> registry.find(SessionEventPublisher.class).ifPresent(events ->
                                 events.publish(TurnEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),
@@ -107,11 +115,28 @@ public final class SkillPlugin implements Plugin {
         return details.get(key) instanceof String text ? text : null;
     }
 
-    /** The skills there are for the session that this agent may load; one it did not pick it cannot load either. */
-    private static SkillResolver picked(AgentDefinition agent, SkillResolver skillResolver) {
+    /**
+     * The skills there are for the session that this agent may load: one it did not pick it cannot load
+     * either, nor one the session's user may not use.
+     */
+    private static SkillResolver picked(AgentDefinition agent, SkillResolver skillResolver, Predicate<String> usable) {
         Optional<List<String>> picked = agent.skills();
         return () -> skillResolver.all().stream()
                 .filter(skill -> picked.map(names -> names.stream().anyMatch(skill.name()::equalsIgnoreCase)).orElse(true))
+                .filter(skill -> usable.test(skill.name()))
                 .toList();
+    }
+
+    /**
+     * Whether the session's user may {@link AccessAction#USE use} a skill, as the installation's access guard
+     * answers where there is one; a session without a user is the system's, and uses every skill.
+     */
+    private static Predicate<String> usable(PluginRegistry registry, Session session) {
+        UserId user = session.userId();
+        if (user == null) {
+            return name -> true;
+        }
+        Optional<AccessGuard> guard = registry.find(AccessGuard.class);
+        return name -> guard.map(found -> found.allows(user, AccessAction.USE, AccessResource.Skill.of(name))).orElse(true);
     }
 }

@@ -197,11 +197,16 @@ public class SessionAutoConfiguration {
                 .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
                 // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
                 .without(FileTaskQueuePlugin.class);
-        // The users of the open default namespace see each other's sessions only while sign-in is off, where
-        // every request is the one dev user — unless mindconnect.access.open-default-namespace-admins says otherwise.
-        if (environment.getProperty("mindconnect." + AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS.key()) == null) {
-            builder.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS,
-                    !environment.getProperty("mindconnect.auth.enabled", Boolean.class, false));
+        // While sign-in is off every request is the one dev user: the users of the open default namespace
+        // oversee each other's sessions, and the dev user is the installation's admin — unless
+        // mindconnect.access.open-default-namespace-overseers and mindconnect.access.installation-admins say otherwise.
+        boolean signInOff = !environment.getProperty("mindconnect.auth.enabled", Boolean.class, false);
+        if (environment.getProperty("mindconnect." + AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS.key()) == null) {
+            builder.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, signInOff);
+        }
+        if (signInOff && environment.getProperty("mindconnect." + AccessPlugin.INSTALLATION_ADMINS.key()) == null) {
+            builder.setting(AccessPlugin.INSTALLATION_ADMINS,
+                    environment.getProperty("mindconnect.auth.dev-user", "mc_user"));
         }
         OptionalAdapters.addTo(builder);
         if (persistence == Persistence.POSTGRES && postgresTaskQueue.getIfAvailable() == null) {

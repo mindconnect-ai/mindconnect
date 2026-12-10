@@ -20,7 +20,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * anything: may the caller see this session? A session id is not a secret —
  * it travels in URLs, logs and client state — so the id alone must not open a
  * session. A session the caller may not see is reported exactly like one that
- * does not exist. The answers are the installation's access policy's
+ * does not exist; one they see but may not change answers 403. The answers are the installation's access policy's
  * ({@link Oversight#allows}).
  */
 @Component
@@ -75,7 +75,21 @@ public class SessionAccess {
 
     /** The session, or a 404 for the request when it does not exist or is neither the caller's nor administered by them. */
     public ManagedSession requireOwnedOrAdministered(SessionId sessionId, UserId caller) {
-        return ownedOrAdministered(sessionId, caller)
+        return require(sessionId, caller, AccessAction.READ);
+    }
+
+    /**
+     * The session, once {@code caller} may do {@code action} with it: a 404 for the request when it does
+     * not exist or the caller may not read it, as if it did not exist; a 403 when they may read it but not
+     * do {@code action} — an overseer who may not write into another user's session.
+     */
+    public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+        ManagedSession session = ownedOrAdministered(sessionId, caller)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such session"));
+        if (action != AccessAction.READ && !oversight.allows(caller, action, resource(session))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You may not " + action.name().toLowerCase(java.util.Locale.ROOT) + " this session");
+        }
+        return session;
     }
 }

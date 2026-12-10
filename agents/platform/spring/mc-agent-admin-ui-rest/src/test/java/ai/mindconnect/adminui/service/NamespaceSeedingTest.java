@@ -111,7 +111,7 @@ class NamespaceSeedingTest {
         scope = ThreadBoundScopeSupplier.strict();
         // Guarded as the admin app guards them: "plain-user" is an admin of nothing but the open default.
         NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
-        NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(() -> namespaceService, () -> scope);
+        NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(() -> namespaceService, () -> scope, () -> null);
         LlmConfigRepository llm = new GuardedRepositories.LlmConfigs(perNamespace(LlmConfigRepository.class,
                 ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(LlmScopeSupplier.local()))), guard);
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(

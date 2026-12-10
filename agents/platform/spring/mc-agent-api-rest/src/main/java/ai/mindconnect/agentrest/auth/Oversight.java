@@ -18,12 +18,13 @@ import java.util.Optional;
  * installation's access policy gives it: whether the caller may read the
  * sessions of every user ({@link AccessResource.Session#any()}).
  *
- * <p>By the default rules an admin of the namespace may. The open default
- * namespace, which makes every signed-in user an admin until admins are named,
- * is the exception while sign-in is on: there each user is admin of the shared
- * configuration but sees only their own data, because several people may sign
- * in. Without sign-in every request is the one dev user, and nothing changes
- * for it. Without a namespace service there are no admins, and nobody may.
+ * <p>By the default rules the namespace's overseers may: its admins. The open
+ * default namespace, which makes every signed-in user an admin until admins are
+ * named, is the exception while sign-in is on: there each user manages the
+ * shared configuration but sees only their own data, because several people may
+ * sign in. Without sign-in every request is the one dev user, and nothing
+ * changes for it. Without a namespace service there are no overseers, and
+ * nobody may.
  */
 @Component
 public class Oversight {
@@ -54,11 +55,11 @@ public class Oversight {
     }
 
     /**
-     * Whether {@code caller} may do {@code action} with {@code session} in the namespace the request works
+     * Whether {@code caller} may do {@code action} with {@code what} in the namespace the request works
      * in. Who oversees others reads every session; everybody else what the policy lets them.
      */
-    public boolean allows(UserId caller, AccessAction action, AccessResource.Session session) {
-        if (action == AccessAction.READ && overseesOthers(caller)) return true;
-        return access.allows(caller, action, session);
+    public boolean allows(UserId caller, AccessAction action, AccessResource what) {
+        if (what instanceof AccessResource.Session && action == AccessAction.READ && overseesOthers(caller)) return true;
+        return access.allows(caller, action, what);
     }
 }

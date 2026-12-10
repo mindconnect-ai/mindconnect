@@ -40,6 +40,7 @@ class ManagementBundleTest {
                         .withApiKey("not-used"))
                 .dataDirectory(data)
                 .build()) {
+            runtime.namespaceService().create("acme", "Acme", anna);
             ScopedManagement inAcme = runtime.in(acme);
             inAcme.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
                     .withDescription("Answers for Acme.")

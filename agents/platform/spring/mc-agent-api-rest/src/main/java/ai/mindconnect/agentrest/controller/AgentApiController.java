@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.controller;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
 import java.nio.file.Path;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -292,7 +293,7 @@ public class AgentApiController {
     public SessionResponse changeWorkingDir(@PathVariable String sessionId,
                                          @RequestBody Map<String, Object> body,
                                          @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         Object dir = body == null ? null : body.get("workingDir");
         String workingDir = dir == null ? null : dir.toString();
         List<String> additionalDirs = null;
@@ -323,7 +324,7 @@ public class AgentApiController {
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
     public SessionResponse getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return answered(management.getSession(accessible(sessionId, caller)));
+        return answered(management.getSession(accessible(sessionId, caller, AccessAction.READ)));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent",
@@ -351,7 +352,7 @@ public class AgentApiController {
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message);
         return streamTurn(id, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
@@ -369,7 +370,7 @@ public class AgentApiController {
     public SseEmitter streamingWithParts(@PathVariable String sessionId,
                                          @RequestBody ai.mindconnect.agentrest.dto.ChatRequest request,
                                          @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         String message = request.message() == null ? "" : request.message();
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message,
@@ -518,7 +519,7 @@ public class AgentApiController {
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancelChat(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        boolean cancelled = sessionTurns.cancel(accessible(sessionId, caller));
+        boolean cancelled = sessionTurns.cancel(accessible(sessionId, caller, AccessAction.WRITE));
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -542,7 +543,7 @@ public class AgentApiController {
                                     @RequestParam(defaultValue = "0") long afterSeq,
                                     @RequestParam(defaultValue = "true") boolean deltas,
                                     @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/stream afterSeq={} deltas={}", sessionId, afterSeq, deltas);
         // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
@@ -589,7 +590,7 @@ public class AgentApiController {
     @Operation(tags = "Sessions", summary = "Load the session's message history")
     @GetMapping("/sessions/{sessionId}/history")
     public List<SessionMessageResponse> loadHistory(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/history", sessionId);
         List<SessionMessageResponse> history = management.getMessages(id).stream()
                 .map(SessionMessageResponse::of).toList();
@@ -600,7 +601,7 @@ public class AgentApiController {
     @Operation(tags = "Sessions", summary = "Delete a session")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<Void> deleteSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.DELETE);
         log.info("DELETE /api/sessions/{}", sessionId);
         management.delete(id);
         return ResponseEntity.noContent().build();
@@ -615,7 +616,7 @@ public class AgentApiController {
                                                                @RequestParam int fromSeq,
                                                                @RequestParam int toSeq,
                                                                @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         int deleted;
@@ -634,7 +635,7 @@ public class AgentApiController {
                     + "truncated, plus token accounting.")
     @GetMapping("/sessions/{sessionId}/memory")
     public WorkingMemoryResponse getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/memory", sessionId);
         return WorkingMemoryResponse.of(registry.get(MemoryInspection.class).inspect(
                 id));
@@ -646,7 +647,7 @@ public class AgentApiController {
     @PostMapping("/sessions/{sessionId}/compress")
     public ResponseEntity<Map<String, Object>> compressMemory(@PathVariable String sessionId,
                                                               @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller);
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/compress", sessionId);
         int compressed = compaction.compact(id);
         return ResponseEntity.ok(Map.of(
@@ -662,7 +663,7 @@ public class AgentApiController {
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
     public List<InterruptionJson> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<InterruptionJson> open = openInterruptions(accessible(sessionId, caller));
+        List<InterruptionJson> open = openInterruptions(accessible(sessionId, caller, AccessAction.READ));
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
@@ -683,7 +684,7 @@ public class AgentApiController {
                                                                  @PathVariable String interruptionId,
                                                                  @RequestBody InterruptionAnswerJson answer,
                                                                  @CurrentUser UserId caller) {
-        AnswerDeliveryJson delivery = sessionTurns.submitResume(accessible(sessionId, caller), answer.answerTo(interruptionId));
+        AnswerDeliveryJson delivery = sessionTurns.submitResume(accessible(sessionId, caller, AccessAction.WRITE), answer.answerTo(interruptionId));
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}",
                 sessionId, interruptionId, delivery.delivered());
         return ResponseEntity.status(delivery.delivered() ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
@@ -701,10 +702,10 @@ public class AgentApiController {
         heartbeat.close();
     }
 
-    /** A 404 for the request whether the session is missing or someone else's that the caller does not administer. */
-    private SessionId accessible(String sessionId, UserId caller) {
+    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
+    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
         SessionId id = SessionId.of(sessionId);
-        sessionAccess.requireOwnedOrAdministered(id, caller);
+        sessionAccess.require(id, caller, action);
         return id;
     }
 }

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.access.domain;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -15,14 +16,17 @@ import ai.mindconnect.agent.scope.Scope;
  *
  * @param user      the user behind the call; {@code null} for the system
  * @param namespace where the call works
- * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_ADMIN}
+ * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_MANAGER}
  */
 public record Principal(UserId user, Namespace namespace, Set<String> groups) {
 
-    /** The group of a namespace's admins: who shapes it. */
-    public static final String NAMESPACE_ADMIN = "admin";
+    /** Who shapes a namespace's configuration: its agents, tools, stores, skills, MCP servers, itself. */
+    public static final String NAMESPACE_MANAGER = "namespace-manager";
 
-    /** The group of the installation's admins: everything a namespace admin may, and what runs on the host. */
+    /** Who oversees the other users' data in a namespace: reads and deletes their sessions. */
+    public static final String NAMESPACE_OVERSEER = "namespace-overseer";
+
+    /** The group of the installation's admins: manager and overseer everywhere, and what runs on the host. */
     public static final String INSTALLATION_ADMIN = "installation-admin";
 
     public Principal {
@@ -69,14 +73,19 @@ public record Principal(UserId user, Namespace namespace, Set<String> groups) {
         return groups.contains(group);
     }
 
-    /** Whether the principal shapes the namespace: its admin, or the installation's. */
-    public boolean isAdmin() {
-        return inGroup(NAMESPACE_ADMIN) || inGroup(INSTALLATION_ADMIN);
+    /** Whether the principal shapes the namespace's configuration: its manager, or the installation's admin. */
+    public boolean managesNamespace() {
+        return inGroup(NAMESPACE_MANAGER) || inGroup(INSTALLATION_ADMIN);
+    }
+
+    /** Whether the principal oversees the other users' data: the namespace's overseer, or the installation's admin. */
+    public boolean overseesNamespace() {
+        return inGroup(NAMESPACE_OVERSEER) || inGroup(INSTALLATION_ADMIN);
     }
 
     @Override
     public String toString() {
         return (user == null ? "the system" : user.value()) + " in " + namespace.value()
-                + (groups.isEmpty() ? "" : " " + groups);
+                + (groups.isEmpty() ? "" : " " + new TreeSet<>(groups));
     }
 }

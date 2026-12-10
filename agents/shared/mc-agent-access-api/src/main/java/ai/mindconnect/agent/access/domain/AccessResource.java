@@ -88,7 +88,7 @@ public sealed interface AccessResource {
         }
     }
 
-    /** An MCP server, by how it runs: a process or a container on the host, or a remote one. */
+    /** An MCP server, by how it runs: a process or a container on the host, or a remote one; {@code null} where not known. */
     record McpServer(String name, Transport transport) implements AccessResource {
 
         /** How an MCP server runs: what runs on the host is the installation's business. */
@@ -99,13 +99,22 @@ public sealed interface AccessResource {
             return new McpServer(name, transport);
         }
 
+        /** The server by its name alone, where how it runs is not known, as for one of its tools. */
+        public static McpServer of(String name) {
+            return new McpServer(name, null);
+        }
+
         public McpServer withTransport(Transport transport) {
             return of(name, transport);
         }
 
+        public Optional<Transport> transportIfAny() {
+            return Optional.ofNullable(transport);
+        }
+
         /** Whether it runs on the host: as a process or a container. */
         public boolean runsOnHost() {
-            return transport != Transport.REMOTE;
+            return transport == Transport.PROCESS || transport == Transport.DOCKER;
         }
     }
 

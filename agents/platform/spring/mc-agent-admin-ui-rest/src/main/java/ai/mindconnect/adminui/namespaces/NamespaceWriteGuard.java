@@ -1,14 +1,17 @@
 package ai.mindconnect.adminui.namespaces;
 
+import java.util.Objects;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.springframework.security.access.AccessDeniedException;
-
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Asks, at the last place before something is written, whether whoever this
@@ -33,20 +36,48 @@ public class NamespaceWriteGuard {
 
     private final Supplier<NamespaceService> namespaces;
     private final Supplier<ScopeSupplier> scope;
+    private final Supplier<AccessGuard> access;
 
-    private NamespaceWriteGuard(Supplier<NamespaceService> namespaces, Supplier<ScopeSupplier> scope) {
+    private NamespaceWriteGuard(Supplier<NamespaceService> namespaces, Supplier<ScopeSupplier> scope,
+                                Supplier<AccessGuard> access) {
         this.namespaces = namespaces;
         this.scope = scope;
+        this.access = access;
     }
 
     /**
      * A guard that finds the namespace service and the scope at the write,
      * for a caller built before either exists. While there is neither there
      * are no namespaces to have roles in, and every write passes.
+     *
+     * @param access the runtime's access guard, answering {@code null} while there is none
      */
-    public static NamespaceWriteGuard deferred(Supplier<NamespaceService> namespaces, Supplier<ScopeSupplier> scope) {
+    public static NamespaceWriteGuard deferred(Supplier<NamespaceService> namespaces, Supplier<ScopeSupplier> scope,
+                                               Supplier<AccessGuard> access) {
         return new NamespaceWriteGuard(Objects.requireNonNull(namespaces, "namespaces"),
-                Objects.requireNonNull(scope, "scope"));
+                Objects.requireNonNull(scope, "scope"), Objects.requireNonNull(access, "access"));
+    }
+
+    /**
+     * Lets the write happen, or refuses it, as the installation's access policy answers whether whoever this
+     * work runs for may do {@code action} with {@code resource} — by the default rules, a namespace's
+     * managers shape its agents and skills. Without the runtime's access guard, the role decides
+     * ({@link #requireAdmin}), and the resource is not made.
+     *
+     * @param what what is being written, for the message without a guard: "an agent", "a skill"
+     * @throws AccessDeniedException when the policy says no
+     */
+    public void require(AccessAction action, Supplier<AccessResource> resource, String what) {
+        AccessGuard guard = access.get();
+        if (guard == null) {
+            requireAdmin(what);
+            return;
+        }
+        try {
+            guard.require(action, resource.get());
+        } catch (ai.mindconnect.agent.access.domain.AccessDeniedException denied) {
+            throw new AccessDeniedException(denied.getMessage());
+        }
     }
 
     /**

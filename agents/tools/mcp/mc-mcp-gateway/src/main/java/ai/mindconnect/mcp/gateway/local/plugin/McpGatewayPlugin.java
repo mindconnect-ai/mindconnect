@@ -2,17 +2,18 @@ package ai.mindconnect.mcp.gateway.local.plugin;
 
 import java.util.List;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
-import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
-import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -56,7 +57,7 @@ public final class McpGatewayPlugin implements Plugin {
         registry.provide(McpGateway.class, () -> gateway(registry));
         registry.provide(McpRegistryAdmin.class, () -> {
             LocalMcpGateway made = gateway(registry);
-            return new LocalMcpRegistryAdmin(repository, made);
+            return new LocalMcpRegistryAdmin(repository, made, () -> registry.find(AccessGuard.class));
         });
     }
 

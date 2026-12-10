@@ -13,6 +13,7 @@ import ai.mindconnect.agent.access.service.GroupPrincipalResolver;
 import ai.mindconnect.agent.access.service.InstallationAdminGroupProvider;
 import ai.mindconnect.agent.access.service.NamespaceGroupProvider;
 import ai.mindconnect.agent.access.service.RuleAccessPolicy;
+import ai.mindconnect.agent.access.service.ScopedAccessGuard;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
@@ -24,24 +25,26 @@ import ai.mindconnect.plugin.Setting;
  * the {@link PrincipalResolver} of the contributed {@link GroupProvider}s, each a default a plugin that
  * provides its own replaces. The installation's rules stand {@link Ordered#LAST}, so that a rule a plugin
  * contributes at the default order is asked before them and may refuse what they would grant. Its group
- * providers name a namespace's admins and the installation's; its listener logs what an audit wants.
+ * providers name a namespace's managers and overseers and the installation's admins; its listener logs what
+ * an audit wants; its access guard asks for the scope at hand, and its tool filter takes the tools a session's
+ * user may not use from what the model is offered ({@link ScopedAccessGuard#hookInto}).
  */
 public final class AccessPlugin implements Plugin {
 
-    /** Whether a namespace admin may change another user's session, not only read and delete it. */
+    /** Whether a namespace overseer may change another user's session, not only read and delete it. */
     public static final Setting<Boolean> ADMIN_WRITES_FOREIGN_SESSIONS = Setting.flag(
             "access.admin-writes-foreign-sessions",
             "whether a namespace admin may change another user's session, not only read and delete it")
             .defaultsTo(false);
 
     /**
-     * Whether the users of the open default namespace, each an admin of its shared configuration, also see
-     * each other's sessions: off where several people sign in; the Spring starter turns it on while sign-in
-     * is off, where every request is the one dev user.
+     * Whether the users of the open default namespace, each a manager of its shared configuration, also
+     * oversee each other's sessions: off where several people sign in; the Spring starter turns it on while
+     * sign-in is off, where every request is the one dev user.
      */
-    public static final Setting<Boolean> OPEN_DEFAULT_NAMESPACE_ADMINS = Setting.flag(
-            "access.open-default-namespace-admins",
-            "whether the users of the open default namespace see each other's sessions as its admins")
+    public static final Setting<Boolean> OPEN_DEFAULT_NAMESPACE_OVERSEERS = Setting.flag(
+            "access.open-default-namespace-overseers",
+            "whether the users of the open default namespace oversee each other's sessions")
             .defaultsTo(false);
 
     /** The installation's admins, by user id or e-mail address, comma-separated; blank for nobody. */
@@ -55,7 +58,7 @@ public final class AccessPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(ADMIN_WRITES_FOREIGN_SESSIONS, OPEN_DEFAULT_NAMESPACE_ADMINS, INSTALLATION_ADMINS);
+        return List.of(ADMIN_WRITES_FOREIGN_SESSIONS, OPEN_DEFAULT_NAMESPACE_OVERSEERS, INSTALLATION_ADMINS);
     }
 
     @Override
@@ -63,7 +66,7 @@ public final class AccessPlugin implements Plugin {
         DefaultAccessRules.of(registry.setting(ADMIN_WRITES_FOREIGN_SESSIONS))
                 .forEach(rule -> registry.contribute(AccessRule.class, rule, Ordered.LAST));
         registry.contribute(GroupProvider.class, new NamespaceGroupProvider(
-                () -> registry.find(NamespaceService.class), registry.setting(OPEN_DEFAULT_NAMESPACE_ADMINS)));
+                () -> registry.find(NamespaceService.class), registry.setting(OPEN_DEFAULT_NAMESPACE_OVERSEERS)));
         registry.contribute(GroupProvider.class, new InstallationAdminGroupProvider(
                 registry.setting(INSTALLATION_ADMINS), () -> registry.find(NamespaceService.class)));
         registry.contribute(AccessDecisionListener.class, new AccessAuditLog());
@@ -72,5 +75,6 @@ public final class AccessPlugin implements Plugin {
                 registry.all(AccessDecisionListener.class)));
         registry.provideDefault(PrincipalResolver.class,
                 () -> new GroupPrincipalResolver(registry.all(GroupProvider.class)));
+        ScopedAccessGuard.hookInto(registry);
     }
 }

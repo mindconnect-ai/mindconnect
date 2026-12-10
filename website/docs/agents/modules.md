@@ -27,7 +27,7 @@ management, the session and the tools know no management, and nothing outside
 
 | Directory | What lives there |
 |-----------|------------------|
-| `shared/` | The ids, the scope and their JSON form, shared by every level. |
+| `shared/` | The ids, the scope and their JSON form, and the access API, shared by every level. |
 | `loop/` | The agent loop on its own: one turn as rounds of model calls and tool calls, no storage. |
 | `session/` | Sessions around the loop: the runtime API, turns on a task queue, the session stores, the capabilities as plugins. |
 | `tools/` | The tool SPI and the tools: built-in (`core/`), mail and calendar (`office/`), MCP servers (`mcp/`), knowledge (`vector/`). |
@@ -48,6 +48,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 |--------|---------------|--------|
 | `mc-agent-domain` | The ids the area shares: `SessionId`, `UserId`, `AgentId`, `EntityId`. | — |
 | `mc-agent-scope` | Who works where: `Namespace`, `Scope`, `ScopeSupplier`, `NamespaceMap`, the thread-bound scope of a server. | — |
+| `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, `AccessGuard` for the modules below the management, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). | — |
 | `mc-agent-jackson` | How the ids stand in JSON (`IdJsonModule`). | Jackson |
 
 ### `loop/`
@@ -154,8 +155,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-user` | The services, the stores in memory, the users' plugin. | — |
 | `mc-user-file` | The user stores on files (`FileUserPlugin`). | Jackson |
 | `mc-user-pg` | The user stores on Postgres. | — |
-| `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). | — |
-| `mc-agent-access` | The default policy of the rules, the default rules, the group providers of the namespace roles and the installation's admins (`AccessPlugin`). | — |
+| `mc-agent-access` | The default policy of the rules, the default rules, the group providers of the namespace roles and the installation's admins, the tool filter (`AccessPlugin`). | — |
 | `mc-namespace-api` | Namespaces and who belongs to them: `NamespaceService`. | — |
 | `mc-namespace` | The service, the store in memory, the namespaces' plugin. | — |
 | `mc-namespace-file` | The namespaces on files. | Jackson |

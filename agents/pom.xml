@@ -37,6 +37,7 @@
         <module>../taskqueue/mc-task-queue-file</module>
         <module>shared/mc-agent-domain</module>
         <module>shared/mc-agent-scope</module>
+        <module>shared/mc-agent-access-api</module>
         <module>shared/mc-agent-jackson</module>
         <module>vectorstore/mc-vector-store</module>
         <module>vectorstore/mc-vector-store-pgvector</module>
@@ -54,7 +55,6 @@
         <module>management/mc-user-file</module>
         <module>management/mc-user-pg</module>
         <module>management/mc-credentials-pg</module>
-        <module>management/mc-agent-access-api</module>
         <module>management/mc-agent-access</module>
         <module>management/mc-namespace-api</module>
         <module>management/mc-namespace</module>

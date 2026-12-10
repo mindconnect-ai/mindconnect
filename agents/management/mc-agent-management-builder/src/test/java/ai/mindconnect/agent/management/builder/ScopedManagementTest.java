@@ -60,8 +60,16 @@ class ScopedManagementTest {
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
 
     private ManagementRuntime runtime() {
-        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .without(SessionTitleGeneratorPlugin.class).build();
+        return withAcme(new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .without(SessionTitleGeneratorPlugin.class).build());
+    }
+
+    /** The runtime with the namespace acme, which anna manages: she shapes its agents. */
+    private static ManagementRuntime withAcme(ManagementRuntime runtime) {
+        if (runtime.namespaceService().findNamespace(ACME).isEmpty()) {
+            runtime.namespaceService().create(ACME.value(), "Acme", ANNA);
+        }
+        return runtime;
     }
 
     @Test
@@ -119,12 +127,14 @@ class ScopedManagementTest {
 
     @Test
     void a_view_with_a_user_finds_its_own_sessions_alone_one_without_a_user_finds_every_one() {
-        try (ManagementRuntime runtime = runtime()) {
+        // Not runtime(): anna would manage acme, and oversee it as well.
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .without(SessionTitleGeneratorPlugin.class).build()) {
             UserId ben = UserId.of("ben");
             ScopedManagement annas = runtime.in(Scope.of(ACME, ANNA));
             ScopedManagement bens = runtime.in(Scope.of(ACME, ben));
             ScopedManagement namespace = runtime.in(Scope.of(ACME));
-            annas.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            namespace.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId annasSession = annas.openSession("assistant").getSessionId();
             SessionId bensSession = bens.openSession("assistant").getSessionId();
 
@@ -235,9 +245,9 @@ class ScopedManagementTest {
 
     @Test
     void the_current_view_of_a_runtime_fixed_to_one_scope_is_that_scope() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (ManagementRuntime runtime = withAcme(new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .scope(ScopeSupplier.fixed(Scope.of(ACME, ANNA)))
-                .without(SessionTitleGeneratorPlugin.class).build()) {
+                .without(SessionTitleGeneratorPlugin.class).build())) {
             runtime.current().agentManagement().create(ManagedAgent.of(ASSISTANT));
 
             assertThat(runtime.current().getScope()).isEqualTo(Scope.of(ACME, ANNA));

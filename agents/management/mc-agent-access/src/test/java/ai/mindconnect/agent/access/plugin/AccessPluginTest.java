@@ -84,6 +84,6 @@ class AccessPluginTest {
         registry.start();
 
         assertThat(registry.get(PrincipalResolver.class).principalOf(SAM).groups())
-                .containsExactly(Principal.INSTALLATION_ADMIN);
+                .contains(Principal.INSTALLATION_ADMIN);
     }
 }

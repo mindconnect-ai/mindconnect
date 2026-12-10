@@ -96,6 +96,8 @@ public class ChatUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
+    private final SessionOwnership ownership;
+
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
     private ai.mindconnect.chatui.ui.component.ConnectionChips connectionChips;
 
@@ -124,6 +126,7 @@ public class ChatUiController {
         this.chatOpener = chatOpener;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = sessionManagement;
+        this.ownership = new SessionOwnership(registry);
         this.todoListService = todoListService;
         this.objectMapper = objectMapper;
         this.traceRepository = traceRepository;
@@ -571,10 +574,12 @@ public class ChatUiController {
         return ResponseEntity.ok(shell(newest.get(), sessions));
     }
 
-    /** Every endpoint that addresses a session by id goes through here: an id is not a secret. */
-    private java.util.Optional<ManagedSession> ownedSession(
-            SessionId sessionId, UserId user) {
-        return SessionOwnership.owned(sessionManagement, sessionId, user);
+    /**
+     * Every endpoint that addresses a session by id goes through here, the running turn's too: an id is not
+     * a secret. The session, if the caller may chat in it ({@link SessionOwnership#owned}).
+     */
+    java.util.Optional<ManagedSession> ownedSession(SessionId sessionId, UserId user) {
+        return ownership.owned(sessionId, user);
     }
 
     /** Closes the open chat dialog without touching anything. */

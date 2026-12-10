@@ -33,10 +33,10 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 final class AccessCheckedSessionManagement implements SessionManagement {
 
     private final SessionManagement sessionManagement;
-    private final SessionAccessCheck check;
+    private final AccessCheck check;
     private final Supplier<Scope> scope;
 
-    AccessCheckedSessionManagement(SessionManagement sessionManagement, SessionAccessCheck check, Supplier<Scope> scope) {
+    AccessCheckedSessionManagement(SessionManagement sessionManagement, AccessCheck check, Supplier<Scope> scope) {
         this.sessionManagement = sessionManagement;
         this.check = check;
         this.scope = scope;
@@ -52,13 +52,17 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         return readable(sessionManagement.getSessions());
     }
 
-    /** Opens the spec; one for another user only where the principal may write that user's sessions. */
+    /**
+     * Opens the spec, on an agent the principal may {@link AccessAction#USE use}; one for another user only
+     * where the principal may write that user's sessions.
+     */
     @Override
     public ManagedSession open(SessionSpec spec) {
         Principal who = principal();
         if (!who.isSystem() && !who.is(spec.userId())) {
             check.require(who, AccessAction.WRITE, new AccessResource.Session(null, spec.userId()));
         }
+        check.requireUse(who, spec.agent());
         return sessionManagement.open(spec);
     }
 
@@ -123,12 +127,14 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent) {
         require(sessionId, AccessAction.WRITE);
+        check.requireUse(principal(), agent);
         return sessionManagement.changeAgent(sessionId, agent);
     }
 
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
+        check.requireUse(principal(), agent);
         return sessionManagement.useAgent(sessionId, agent);
     }
 

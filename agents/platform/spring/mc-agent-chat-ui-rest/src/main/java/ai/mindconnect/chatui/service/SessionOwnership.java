@@ -3,7 +3,6 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import org.springframework.stereotype.Component;
@@ -18,8 +17,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  *
  * <p>Whether a session is the caller's to chat in is the installation's access
  * policy's answer to {@code WRITE}, through {@link SessionAccess#owned}:
- * by the default rules their own session. The static checks for a caller that
- * holds the management itself compare the owner alone.
+ * by the default rules their own session, and another user's only for an
+ * overseer where the installation lets admins write into other users' sessions.
  *
  * <p>A channel ({@code msg-list-<sessionId>}) is owned exactly when the
  * session it names is.
@@ -41,18 +40,8 @@ public class SessionOwnership {
         return sessionAccess.owned(sessionId, user);
     }
 
-    /** As {@link #owned(SessionId, UserId)}, for a caller that holds the management itself. */
-    public static Optional<ManagedSession> owned(SessionManagement sessionManagement, SessionId sessionId, UserId user) {
-        return sessionManagement.findSession(sessionId).filter(session -> owns(session, user));
-    }
-
     public Optional<ManagedSession> ownedByChannel(String channelId, UserId user) {
         return sessionIdOf(channelId).flatMap(id -> owned(id, user));
-    }
-
-    /** Whether {@code user}, the caller as {@code @CurrentUser} established it, owns the session; nobody owns nothing. */
-    public static boolean owns(ManagedSession session, UserId user) {
-        return user != null && session.isOwnedBy(user);
     }
 
     public static SessionId idOf(ManagedSession session) {

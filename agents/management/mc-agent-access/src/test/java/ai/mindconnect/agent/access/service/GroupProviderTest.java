@@ -27,28 +27,28 @@ class GroupProviderTest {
             Namespace.DEFAULT);
 
     @Test
-    void a_namespace_admin_is_in_the_group_admin_there_and_a_user_is_not() {
+    void a_namespace_admin_is_manager_and_overseer_there_and_a_user_is_neither() {
         namespaces.create(ACME.value(), "Acme", CAROL);
         NamespaceGroupProvider provider = new NamespaceGroupProvider(() -> Optional.of(namespaces), false);
 
-        assertThat(provider.groupsOf(CAROL, ACME)).containsExactly(Principal.NAMESPACE_ADMIN);
+        assertThat(provider.groupsOf(CAROL, ACME))
+                .containsExactlyInAnyOrder(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER);
         assertThat(provider.groupsOf(ANNA, ACME)).isEmpty();
         assertThat(provider.groupsOf(CAROL, new Namespace("globex"))).isEmpty();
     }
 
     @Test
-    void the_open_default_namespace_makes_nobody_admin_of_the_others_data_unless_the_installation_says_so() {
-        assertThat(namespaces.isAdmin(ANNA, Namespace.DEFAULT)).as("admin of the shared configuration").isTrue();
-
+    void the_open_default_namespace_makes_everybody_manager_and_overseer_only_if_the_installation_says_so() {
         assertThat(new NamespaceGroupProvider(() -> Optional.of(namespaces), false).groupsOf(ANNA, Namespace.DEFAULT))
-                .isEmpty();
+                .containsExactly(Principal.NAMESPACE_MANAGER);
         assertThat(new NamespaceGroupProvider(() -> Optional.of(namespaces), true).groupsOf(ANNA, Namespace.DEFAULT))
-                .containsExactly(Principal.NAMESPACE_ADMIN);
+                .containsExactlyInAnyOrder(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER);
     }
 
     @Test
-    void without_a_namespace_service_there_are_no_admins() {
-        assertThat(new NamespaceGroupProvider(Optional::empty, true).groupsOf(CAROL, ACME)).isEmpty();
+    void without_a_namespace_service_everybody_is_manager_and_nobody_overseer() {
+        assertThat(new NamespaceGroupProvider(Optional::empty, true).groupsOf(CAROL, ACME))
+                .containsExactly(Principal.NAMESPACE_MANAGER);
     }
 
     @Test

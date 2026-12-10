@@ -1,24 +1,26 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.port.out.TokenCounter;
-import ai.mindconnect.agent.tool.domain.FileRoots;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-
-import java.util.Optional;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
+import ai.mindconnect.agent.tool.domain.FileRoots;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
 /**
  * {@code vector_ingest_file}: path in, searchable store content out — the
@@ -40,18 +42,21 @@ public final class VectorIngestFileTool implements Tool {
     private final ToolCallScope callScope;
     private final FileTextReader reader;
     private final DirectIngestion ingestion;
+    private final AccessGuard guard;
 
     /**
      * @param reader    turns a file into text; see {@link FileTextReader#chained}
      * @param ingestion chunks and embeds the text
+     * @param guard     the installation's access guard; {@code null} for none
      */
     VectorIngestFileTool(VectorStores stores, FileRoots roots, ToolCallScope callScope, FileTextReader reader,
-                         DirectIngestion ingestion) {
+                         DirectIngestion ingestion, AccessGuard guard) {
         this.stores = stores;
         this.roots = roots;
         this.callScope = callScope;
         this.reader = reader;
         this.ingestion = ingestion;
+        this.guard = guard;
     }
 
     private String name() {
@@ -96,7 +101,7 @@ public final class VectorIngestFileTool implements Tool {
         if (relative == null || storeName == null) {
             return "Error: 'path' and 'store' are required.";
         }
-        String denied = VectorTools.refusedStore(stores, storeName, callScope);
+        String denied = VectorTools.refusedStore(stores, storeName, callScope, guard, AccessAction.WRITE);
         if (denied != null) {
             return denied;
         }
@@ -149,7 +154,7 @@ public final class VectorIngestFileTool implements Tool {
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
             FileRoots roots = caller.orElse(ToolCallScope.NONE).fileRoots(baseDir);
-            return new VectorIngestFileTool(stores, roots, caller.orElse(null), reader, ingestion);
+            return new VectorIngestFileTool(stores, roots, caller.orElse(null), reader, ingestion, guard());
         }
     }
 }
