@@ -6,6 +6,7 @@ package ai.mindconnect.llm.gateway.domain;
  * WAV, MP3, M4A, FLAC) — and the provider sniffs the container, so the
  * {@link #filename} matters: its extension is what most endpoints look at.
  *
+ * @param configName  the config's name, or the name of an alias pointing at it
  * @param audio       the encoded audio file's bytes; never empty
  * @param filename    file name including the extension, e.g. {@code speech.webm}
  * @param contentType the media type when known, e.g. {@code audio/webm};
@@ -15,6 +16,7 @@ package ai.mindconnect.llm.gateway.domain;
  * @param prompt      optional context that steers spelling of names and terms
  */
 public record LlmTranscriptionGatewayRequest(
+        String configName,
         byte[] audio,
         String filename,
         String contentType,
@@ -22,6 +24,9 @@ public record LlmTranscriptionGatewayRequest(
         String prompt
 ) {
     public LlmTranscriptionGatewayRequest {
+        if (configName == null || configName.isBlank()) {
+            throw new IllegalArgumentException("configName must not be blank");
+        }
         if (audio == null || audio.length == 0) {
             throw new IllegalArgumentException("audio must not be empty");
         }
@@ -31,15 +36,19 @@ public record LlmTranscriptionGatewayRequest(
     }
 
     /** A recording with no language hint and no prompt — the common case. */
-    public static LlmTranscriptionGatewayRequest of(byte[] audio, String filename, String contentType) {
-        return new LlmTranscriptionGatewayRequest(audio, filename, contentType, null, null);
+    public static LlmTranscriptionGatewayRequest of(String configName, byte[] audio, String filename, String contentType) {
+        return new LlmTranscriptionGatewayRequest(configName, audio, filename, contentType, null, null);
+    }
+
+    public LlmTranscriptionGatewayRequest withConfigName(String configName) {
+        return new LlmTranscriptionGatewayRequest(configName, audio, filename, contentType, language, prompt);
     }
 
     public LlmTranscriptionGatewayRequest withLanguage(String language) {
-        return new LlmTranscriptionGatewayRequest(audio, filename, contentType, language, prompt);
+        return new LlmTranscriptionGatewayRequest(configName, audio, filename, contentType, language, prompt);
     }
 
     public LlmTranscriptionGatewayRequest withPrompt(String prompt) {
-        return new LlmTranscriptionGatewayRequest(audio, filename, contentType, language, prompt);
+        return new LlmTranscriptionGatewayRequest(configName, audio, filename, contentType, language, prompt);
     }
 }

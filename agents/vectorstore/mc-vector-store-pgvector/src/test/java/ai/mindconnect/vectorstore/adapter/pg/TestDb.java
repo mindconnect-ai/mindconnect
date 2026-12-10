@@ -118,7 +118,7 @@ final class TestDb {
 
     static PluginRegistry registry(Namespace namespace, Persistence persistence, DataSource database, Path dataDir,
                                    Map<Setting<String>, String> settings) {
-        LlmEmbeddingGateway embeddings = (config, texts) -> texts.stream()
+        LlmEmbeddingGateway embeddings = request -> request.texts().stream()
                 .map(t -> t.contains("container") ? new float[]{1f, 0f, 0f} : new float[]{0f, 0f, 1f})
                 .toList();
         LlmConfigRepository configs = new LlmConfigRepository() {

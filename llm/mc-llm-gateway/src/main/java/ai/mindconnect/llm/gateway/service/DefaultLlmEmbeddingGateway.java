@@ -6,6 +6,7 @@ import ai.mindconnect.llm.management.port.out.SecretResolver;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 
 import java.util.List;
@@ -35,12 +36,13 @@ public class DefaultLlmEmbeddingGateway implements LlmEmbeddingGateway {
     }
 
     @Override
-    public List<float[]> embed(String configName, List<String> texts) {
+    public List<float[]> embed(LlmEmbeddingGatewayRequest request) {
+        String configName = request.configName();
         LlmConfig config = configRepository.findResolvedByName(configName)
                 .orElseThrow(() -> new UnknownLlmConfigException(configName));
         checkType(configName, config);
         config = secretResolver.resolve(config);
-        return embeddingModel.embed(LlmModelRequestMapper.endpoint(config), config.model(), texts);
+        return embeddingModel.embed(LlmModelRequestMapper.endpoint(config), config.model(), request.texts());
     }
 
     /**

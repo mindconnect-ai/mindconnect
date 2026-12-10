@@ -58,7 +58,7 @@ class VectorToolsPgVectorTest {
     /** Where every store's chunks live: the embedding index, one table for all namespaces. */
     private static final String TABLE = "mc_embedding";
 
-    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
+    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = request -> request.texts().stream()
             .map(t -> {
                 if (t.contains("container")) return new float[]{1f, 0f, 0f};
                 if (t.contains("finance")) return new float[]{0f, 1f, 0f};

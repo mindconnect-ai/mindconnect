@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import ai.mindconnect.common.env.EnvVarResolver;
+import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -33,7 +34,7 @@ public final class EmbeddingModelResolver {
     }
 
     public List<float[]> embed(VectorStoreDefinition definition, List<String> texts) {
-        return llmEmbeddingGateway.get().embed(config(definition).name(), texts);
+        return llmEmbeddingGateway.get().embed(LlmEmbeddingGatewayRequest.of(config(definition).name(), texts));
     }
 
     private LlmConfig config(VectorStoreDefinition definition) {

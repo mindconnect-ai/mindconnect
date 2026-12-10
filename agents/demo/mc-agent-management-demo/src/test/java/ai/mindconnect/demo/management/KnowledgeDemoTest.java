@@ -38,7 +38,7 @@ import ai.mindconnect.plugin.Plugin;
 class KnowledgeDemoTest {
 
     /** Texts about holidays point one way, everything else another: the holiday paragraphs rank first. */
-    private static final LlmEmbeddingGateway EMBEDDINGS = (config, texts) -> texts.stream()
+    private static final LlmEmbeddingGateway EMBEDDINGS = request -> request.texts().stream()
             .map(text -> text.toLowerCase().contains("holiday") ? new float[]{1f, 0f} : new float[]{0f, 1f})
             .toList();
 

@@ -116,7 +116,7 @@ and the rule it violates.
 
 - [ ] **llm/mc-llm-gateway** `RetryingLlmChatModel` and `ThrottlingLlmChatModel` keep their names but no longer implement `LlmChatModel`: they wrap the gateway-internal `LlmChatModelCall`, which carries the config beside the model's request. A name such as `RetryingChatCall` would say what they wrap.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: Classes (named after its pattern).
-- [ ] **llm/mc-llm-gateway-api** The chat gateway's request carries the config name (`LlmChatGatewayRequest.configName()`), the transcription and embedding gateways take it as a parameter beside the request; one shape for the three would read better.
+- [x] **llm/mc-llm-gateway-api** The chat gateway's request carries the config name (`LlmChatGatewayRequest.configName()`), the transcription and embedding gateways take it as a parameter beside the request; one shape for the three would read better.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: one type per concept.
 - [ ] **llm/mc-llm-model-standard, mc-llm-management-api** The ids of our providers are listed twice: `StandardLlmModelProviderId` (what our models are bound to) and `StandardLlmModelProvider` (what the admin form shows). `StandardProviderModelTest` in `mc-llm-gateway` holds them together; a provider added to one list fails it until added to the other.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: Look left and right (one list).

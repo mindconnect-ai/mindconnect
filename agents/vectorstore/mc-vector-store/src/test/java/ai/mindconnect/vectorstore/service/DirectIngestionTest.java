@@ -28,9 +28,9 @@ class DirectIngestionTest {
 
     @BeforeEach
     void setUp() {
-        LlmEmbeddingGateway counting = (config, texts) -> {
-            embedded.addAndGet(texts.size());
-            return FakeEmbeddings.gateway().embed(config, texts);
+        LlmEmbeddingGateway counting = request -> {
+            embedded.addAndGet(request.texts().size());
+            return FakeEmbeddings.gateway().embed(request);
         };
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));

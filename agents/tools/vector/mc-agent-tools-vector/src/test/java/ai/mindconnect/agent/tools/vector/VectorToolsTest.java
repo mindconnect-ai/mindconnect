@@ -57,7 +57,7 @@ class VectorToolsTest {
     Path dir;
 
     /** Maps known texts to fixed vectors so ranking is predictable. */
-    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = (config, texts) -> texts.stream()
+    private static final LlmEmbeddingGateway FAKE_EMBEDDINGS = request -> request.texts().stream()
             .map(t -> {
                 if (t.contains("container")) return new float[]{1f, 0f, 0f};
                 if (t.contains("finance")) return new float[]{0f, 1f, 0f};
@@ -379,12 +379,12 @@ class VectorToolsTest {
         // alias record names no model, URL or key; handed to the endpoint as
         // it is, every upload failed while testing its target succeeded.
         List<String> embeddedWith = new java.util.ArrayList<>();
-        LlmEmbeddingGateway concreteOnly = (configName, texts) -> {
-            if (configName.equals("embeddings")) {
-                throw new IllegalStateException("embedded with the alias itself: " + configName);
+        LlmEmbeddingGateway concreteOnly = request -> {
+            if (request.configName().equals("embeddings")) {
+                throw new IllegalStateException("embedded with the alias itself: " + request.configName());
             }
-            embeddedWith.add(configName);
-            return FAKE_EMBEDDINGS.embed(configName, texts);
+            embeddedWith.add(request.configName());
+            return FAKE_EMBEDDINGS.embed(request);
         };
         LlmConfigRepository aliased = new LlmConfigRepository() {
             @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
@@ -479,9 +479,9 @@ class VectorToolsTest {
     @Test
     void aStoredFileListedByTwoStoresIsEmbeddedOnce_andStaysWhileOneListsIt() {
         java.util.concurrent.atomic.AtomicInteger embedded = new java.util.concurrent.atomic.AtomicInteger();
-        env = environment((config, texts) -> {
-            embedded.addAndGet(texts.size());
-            return FAKE_EMBEDDINGS.embed(config, texts);
+        env = environment(request -> {
+            embedded.addAndGet(request.texts().size());
+            return FAKE_EMBEDDINGS.embed(request);
         }, FAKE_CONFIGS);
         Tool upsert = tool(new VectorTools.UpsertFactory());
         Tool search = tool(new VectorTools.SearchFactory());

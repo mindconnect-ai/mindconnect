@@ -75,7 +75,7 @@ public class ChatVoiceUiController {
         String filename = audio.getOriginalFilename() == null ? "recording.webm" : audio.getOriginalFilename();
         LlmTranscriptionResult result;
         try {
-            result = speech.transcribe(CONFIG_NAME, LlmTranscriptionGatewayRequest.of(
+            result = speech.transcribe(LlmTranscriptionGatewayRequest.of(CONFIG_NAME,
                     audio.getBytes(), filename, audio.getContentType()));
         } catch (Exception e) {
             log.warn("Dictation in session {} failed: {}", sessionId, e.toString());

@@ -16,7 +16,7 @@ final class FakeEmbeddings {
     }
 
     public static LlmEmbeddingGateway gateway() {
-        return (config, texts) -> texts.stream()
+        return request -> request.texts().stream()
                 .map(t -> t.contains("container") ? new float[]{1f, 0f, 0f} : new float[]{0f, 0f, 1f})
                 .toList();
     }
