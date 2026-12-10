@@ -91,7 +91,7 @@ their dependencies.
       in JSON an id is its plain value. Ids, domain objects, ports and services carry no
       namespace. `mc-agent-scope` (package `ai.mindconnect.agent.scope`) says who works where:
       `Namespace`, `Scope`, `ScopeSupplier`, and `NamespaceMap` for stores that keep their data
-      in memory. Persistence adapters (File, Pg, the file-store backends, `VectorStores`) and
+      in memory. Persistence adapters (File, Pg, the file-store backends, the vector-store repositories) and
       the runtime take the `ScopeSupplier` in their constructor and ask it on every call for the namespace to
       work in — one adapter serves every namespace (`Scope` =
       namespace + optional `UserId` + host attributes; a library embeds with `ScopeSupplier.fixed`,
@@ -126,8 +126,8 @@ their dependencies.
       (workspace per chat, commands in its container, calls signed per user) when
       `mindconnect.virtual-env.client.url` is set (`VirtualEnvPlugin`; a Spring server gets it from
       `mc-agent-starter-virtual-env`); the server itself is not part of this repo
-  - `tools/vector/` — `mc-vector-store-tools`: named stores as member lists of entity refs,
-    templates, the `vector_*` tools over the knowledge layer in `vectorstore/`
+  - `tools/vector/` — `mc-agent-tools-vector`: the `vector_*` tools, against the
+    `VectorStoreService` port of `vectorstore/`
   - `tools/office/` — a person's own things, one port per kind
     - `mc-mail-api`, `mc-mail`, `mc-mail-imap`, `mc-agent-tools-mail`:
       a person's mail. `MailStore` is the port and `MailProvider` the seam a kind
@@ -161,11 +161,14 @@ their dependencies.
       `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
     - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
-  - `vectorstore/` — the knowledge layer: `mc-vector-store` (the `EmbeddingIndex` — one per
-    namespace for everything with text, keyed by `EntityRef`; heap/file implementation),
-    `mc-vector-store-pgvector` (`PgEmbeddingIndex`, one `mc_embedding` table). A side area
-    that only lies here: it knows no agents, takes the namespace from `common/mc-scope`
-    (`TenantScope`) and names owners with its own `OwnerId`
+  - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
+    `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).
+    `mc-vector-store-api` (domain and ports: `VectorStoreService`, the `VectorStore` handle,
+    `EmbeddingIndex`, the repositories), `mc-vector-store` (services, in-memory adapters,
+    `VectorStorePlugin`, which picks the persistence from `persistence.vector-store.kind`),
+    `mc-vector-store-file` (file adapters), `mc-vector-store-pgvector` (all Postgres:
+    `PgEmbeddingIndex` in one `mc_embedding` table, the Pg repositories). Owners are `UserId`s
+    of `mc-agent-domain`
   - the Postgres adapters lie beside their module in its level directory; the `mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
   - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-session` builds the runtime

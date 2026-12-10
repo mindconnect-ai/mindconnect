@@ -27,7 +27,7 @@
   `…/chunks` is replaced by `PUT …/documents/{id}`, new `GET`/`DELETE
   …/entries`, search takes `entities` and `filters`, hits name their entity.
   Templates and instances lose `backend` and `backendConfig` and gain `index`;
-  `mindconnect.vector-store.persistence` (formerly `mindconnect.vector-store.backend`) picks `postgres` or `file`. A store's
+  `mindconnect.persistence.vector-store.kind` (was `mindconnect.vector-store.backend`, no longer read) picks `postgres`, `file` or `memory`; unset, `mindconnect.persistence.kind`. A store's
   page has Entries and Chunks tabs with search and paging; the Files tab says
   where each file is used. On first use of a namespace the stores kept before
   — JSONL files and `vs_*` tables — are imported into their indexes once and

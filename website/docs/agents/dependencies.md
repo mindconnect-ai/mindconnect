@@ -74,7 +74,7 @@ a version and without `<type>pom</type>`:
 | Add-on | Module(s) | Beside |
 |--------|-----------|--------|
 | A coding harness on a home directory ([guide](./coding-harness.md)) | `mc-agent-session-directory-builder` | `mc-agent-bundle` |
-| Knowledge: vector stores and the `knowledge` tools ([guide](./knowledge.md)) | `mc-vector-store-tools` (brings the pgvector index, `mc-vector-store-pgvector`) | `mc-agent-management-bundle` or the starter |
+| Knowledge: vector stores and the `knowledge` tools ([guide](./knowledge.md)) | `mc-agent-tools-vector` with `mc-vector-store-file` (on files) or `mc-vector-store-pgvector` (in Postgres) | `mc-agent-management-bundle` or the starter |
 | Documents: PDF, Word and text, also for the web tools ([tools](./built-in-tools.md#document-tools-mc-agent-tools-document)) | `mc-agent-tools-document` | any bundle |
 | Code execution in containers | `mc-agent-tools-code` | any bundle |
 | A headless browser | `mc-agent-tools-web-browser` | any bundle |

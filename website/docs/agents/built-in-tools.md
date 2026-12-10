@@ -169,7 +169,7 @@ file tools).
 |------|-------------|-------|
 | `code_execute` | Runs code in a disposable **container sandbox** (docker/podman). The chat's working and additional directories are mounted writable under their own host paths (the working one also as `/workspace`), so files it writes are where `bash`, the file tools and the chat's Files dialog find them; a session without a working directory gets a scratch directory. Python runs in `ghcr.io/mindconnect-ai/code-exec-python`, which carries python-pptx, python-docx, openpyxl, matplotlib, pandas and the `mc_office` generators the office skills call. | A container runtime; limits via `mindconnect.code-exec.*` (`runtime`, `network`, `languages`, `memory`, `cpus`, `timeout-seconds`, `idle-seconds`) |
 
-## Knowledge tools (`mc-vector-store-tools`)
+## Knowledge tools (`mc-agent-tools-vector`)
 
 Semantic search over vector stores; embedding happens inside the tool. Needs an
 `EMBEDDING`-type [LLM config](./llm-config-json.md) (default name `embeddings`,
