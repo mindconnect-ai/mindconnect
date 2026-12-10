@@ -122,14 +122,16 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
 | `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `MultiToolProvider`. | — |
-| `mc-vector-store-tools` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, …; `TextChunker` and `DefaultChunker`, which splits text by the runtime's `TokenCounter`. | Jackson |
+| `mc-agent-tools-vector` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`, over the runtime's `VectorStoreService`. | — |
 
 ### `vectorstore/`
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-vector-store` | The embedding index (`EmbeddingIndex`: chunks by entity, similarity search) and its implementation on the heap, with or without files. | Jackson |
-| `mc-vector-store-pgvector` | The index in one pgvector table (`PgEmbeddingIndex`). | PostgreSQL driver |
+| `mc-vector-store-api` | The vector stores' domain and ports: `VectorStoreService`, the `VectorStore` handle, templates, indexes, `EmbeddingIndex`. | — |
+| `mc-vector-store` | The service, the store and index definitions in memory, `DefaultChunker` (splits text by the runtime's `TokenCounter`), the index on the heap and `VectorStorePlugin`. | — |
+| `mc-vector-store-file` | Definitions and indexes on files (`FileVectorStorePlugin`). | Jackson |
+| `mc-vector-store-pgvector` | Definitions on Postgres and the index in a pgvector table (`PgVectorStorePlugin`). | PostgreSQL driver, Jackson |
 
 See [Knowledge (vector stores)](./knowledge.md).
 
