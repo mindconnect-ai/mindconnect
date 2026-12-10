@@ -1,36 +1,35 @@
 package ai.mindconnect.agent.session.adapter.pg;
 
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import java.util.ArrayList;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
 import java.sql.Connection;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.postgresql.ds.PGSimpleDataSource;
-
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.service.SessionStoreContract;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The store that keeps a session's messages in a table of their own, against a
@@ -67,7 +66,7 @@ class PgSessionStoreContractTest extends SessionStoreContract {
 
     @Override
     protected SessionStore store() {
-        sessions = new PgSessionRepository(sql, SCOPE).initSchema();
+        sessions = new PgSessionRepository(sql, SCOPE, AccessFilterSupplier.ALL).initSchema();
         return new DefaultSessionStore(sessions,
                 new PgSessionMessageRepository(sql, SCOPE, Clock.systemUTC()).initSchema());
     }
@@ -96,7 +95,7 @@ class PgSessionStoreContractTest extends SessionStoreContract {
 
     @Test
     void restored_messages_keep_place_and_time_and_the_session_carries_on_above_them() {
-        PgSessionRepository sessions = new PgSessionRepository(sql, SCOPE).initSchema();
+        PgSessionRepository sessions = new PgSessionRepository(sql, SCOPE, AccessFilterSupplier.ALL).initSchema();
         PgSessionMessageRepository messages = new PgSessionMessageRepository(sql, SCOPE, Clock.systemUTC()).initSchema();
         SessionId id = SessionId.of("s1");
         sessions.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));

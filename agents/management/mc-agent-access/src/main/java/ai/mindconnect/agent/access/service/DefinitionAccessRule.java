@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.Principal;
@@ -26,6 +29,24 @@ final class DefinitionAccessRule implements AccessRule {
                     AccessVote.ABSTAIN;
             default -> shared(who, action);
         };
+    }
+
+    /**
+     * Agents: every one to read and use, every one to a manager, else none but the principal's own — agents
+     * name their owner, the filter does not see it. Sessions are not this rule's; the other kinds it cannot
+     * say.
+     */
+    @Override
+    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        if (type == AccessResource.Session.class) {
+            return Optional.of(AccessFilter.none());
+        }
+        if (type != AccessResource.Agent.class) {
+            return Optional.empty();
+        }
+        boolean every = shared(who, action) == AccessVote.ALLOW;
+        return Optional.of(every ? AccessFilter.all()
+                : who.userIfAny().map(AccessFilter::ownedBy).orElseGet(AccessFilter::none));
     }
 
     private static AccessVote store(Principal who, AccessAction action, AccessResource.VectorStore store) {

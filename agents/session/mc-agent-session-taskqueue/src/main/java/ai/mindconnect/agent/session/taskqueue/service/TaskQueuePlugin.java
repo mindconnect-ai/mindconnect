@@ -7,15 +7,14 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -24,7 +23,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.BackgroundWork;
 import ai.mindconnect.agent.session.port.out.BackgroundWorker;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
-import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
@@ -32,17 +30,17 @@ import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.port.out.ToolOfferPolicy;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
 import ai.mindconnect.agent.session.service.HookRunner;
 import ai.mindconnect.agent.session.service.HookedModelGateway;
-import ai.mindconnect.agent.session.port.out.ToolOfferPolicy;
-import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionFork;
 import ai.mindconnect.agent.session.service.SessionUsageReader;
+import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
@@ -53,6 +51,8 @@ import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskStore;
 import ai.mindconnect.taskqueue.TaskWorker;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
+import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * The turn service on the task queue, as a plugin: provides the session and turn services and
@@ -143,7 +143,9 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
                 new SessionFork(registry.get(SessionStore.class)),
-                new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
+                // A session's usage counts every session under it, whoever asks.
+                new SessionUsageReader(registry.get(SessionStore.class), SystemSessionRepository.of(
+                        registry.get(SessionRepository.class), registry.get(ScopeSupplier.class)),
                         turnId -> registry.get(TurnService.class).findTurn(turnId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
@@ -174,8 +176,9 @@ public final class TaskQueuePlugin implements Plugin {
         ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                 registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
         TurnQueueing queueing = new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope);
-        Function<SessionId, List<SessionId>> childSessions = sessionId ->
-                registry.get(SessionRepository.class).findByParent(sessionId).stream().map(Session::id).toList();
+        // The turns under a session are stopped and cleaned up whoever the call runs for.
+        Function<SessionId, List<SessionId>> childSessions = sessionId -> SystemSessionRepository.of(
+                registry.get(SessionRepository.class), scope).findByParent(sessionId).stream().map(Session::id).toList();
         DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue, queueing, hub, childSessions);
         stopWaiters = turnService.stopWaiters();
         SessionTurnCleanup cleanup = new SessionTurnCleanup(queue, queueing, sessionStore, childSessions,

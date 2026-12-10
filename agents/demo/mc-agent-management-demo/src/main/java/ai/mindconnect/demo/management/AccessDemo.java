@@ -2,14 +2,17 @@ package ai.mindconnect.demo.management;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Optional;
 import java.util.Set;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
+import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -64,17 +67,34 @@ public final class AccessDemo {
     /**
      * The support team: sam is in the group {@code support} — an identity provider's token would say so,
      * here the group provider does — and support may read every session, which the default rules let
-     * nobody but the owner and the admins do. Contributed at the default order, the rule is asked before
+     * nobody but the owner and the overseers do. Contributed at the default order, the rule is asked before
      * the installation's own.
      */
     static Plugin supportTeam() {
         return Plugin.of("support-team", registry -> {
             registry.contribute(GroupProvider.class,
                     (user, namespace) -> user.equals(SAM) ? Set.of("support") : Set.of());
-            registry.contribute(AccessRule.class, (who, action, what) ->
-                    who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
-                            ? AccessVote.ALLOW : AccessVote.ABSTAIN);
+            registry.contribute(AccessRule.class, new SupportReadsSessions());
         });
+    }
+
+    /**
+     * Support reads every session. It says so as a filter too, so that a list of sessions is still asked
+     * for in the store's query: every session to support, none by this rule to anybody else.
+     */
+    record SupportReadsSessions() implements AccessRule {
+
+        @Override
+        public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+            return who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
+                    ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+        }
+
+        @Override
+        public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+            return Optional.of(who.inGroup("support") && action == AccessAction.READ
+                    && type == AccessResource.Session.class ? AccessFilter.all() : AccessFilter.none());
+        }
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */

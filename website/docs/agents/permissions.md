@@ -186,10 +186,28 @@ static Plugin supportTeam() {
     return Plugin.of("support-team", registry -> {
         registry.contribute(GroupProvider.class,
                 (user, namespace) -> user.equals(SAM) ? Set.of("support") : Set.of());
-        registry.contribute(AccessRule.class, (who, action, what) ->
-                who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
-                        ? AccessVote.ALLOW : AccessVote.ABSTAIN);
+        registry.contribute(AccessRule.class, new SupportReadsSessions());
     });
+}
+```
+
+The rule votes, and it also says which sessions it lets support read, so that lists stay in the store's
+query — see [Lists are filtered in the store](#lists-are-filtered-in-the-store):
+
+```java
+record SupportReadsSessions() implements AccessRule {
+
+    @Override
+    public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
+        return who.inGroup("support") && action == AccessAction.READ && what instanceof AccessResource.Session
+                ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+    }
+
+    @Override
+    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        return Optional.of(who.inGroup("support") && action == AccessAction.READ
+                && type == AccessResource.Session.class ? AccessFilter.all() : AccessFilter.none());
+    }
 }
 ```
 
@@ -202,6 +220,30 @@ PluginRegistry registry = registry(Plugin.of("read-only", into -> into.contribut
 
 A rule decides from what it is given: the principal's groups, the resource's owner. What it needs to
 know about a user goes into a group, from a `GroupProvider`.
+
+## Lists are filtered in the store
+
+A list does not load the namespace to check each session or agent: the store asks for the ones the scope
+may read in its own query — on Postgres a condition such as `user_id = ANY(?)`, on files a test of each
+one as it is read. The session stores filter `findAll`, `findByUser` and `findByParent`, the agent stores
+`findAll`; reading one by its id is not filtered there, the management checks it.
+
+The filter is the policy's answer to `filterFor(principal, action, type)`, an `AccessFilter`: `all()`,
+`none()`, `ownedBy(users)`, `keys(ids or names)` or `anyOf(filters)`. The default policy gathers what each
+rule `narrow`s to — by the default rules a user lists their own sessions, an overseer and the system every
+one, everybody every agent. A rule that does not narrow, as a lambda does not, makes the list every one,
+marked imprecise: it costs speed, never access, since the check of each one behind the list stays. A
+refusal is not taken off the filter either, for the same reason. A rule that only ever abstains or
+refuses for some principal says `AccessFilter.none()` for them.
+
+A store gets the filter from the `AccessFilterSupplier` in the registry, for the scope at hand, as it gets
+the namespace from the `ScopeSupplier`; without the access plugin it lists every one.
+
+What the runtime does for the whole namespace runs as the system and sees every session, whichever user's
+call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
+session, a caller's sub-agent sessions, the usage of a session with those under it, the turns under a
+session that is stopped. Code of your own that must see beyond the user binds `Scope.of(namespace)`
+around it with the `ScopeSupplier`'s `runIn`, or lists through `SystemSessionRepository.of(…)`.
 
 ## Replacing the policy
 

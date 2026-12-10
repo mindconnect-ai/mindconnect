@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.Principal;
@@ -12,5 +15,10 @@ final class SystemAccessRule implements AccessRule {
     @Override
     public AccessVote vote(Principal who, AccessAction action, AccessResource what) {
         return who.isSystem() ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+    }
+
+    @Override
+    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        return Optional.of(who.isSystem() ? AccessFilter.all() : AccessFilter.none());
     }
 }

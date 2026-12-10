@@ -1,27 +1,31 @@
 package ai.mindconnect.agent.management.adapter.pg;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
 import java.sql.Connection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.RepositoryAgentManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.common.StaleVersionException;
+import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
-import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.agent.management.RepositoryAgentManagement;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jdbc.Sql;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Against a real Postgres, or skipped:
@@ -48,7 +52,7 @@ class PgAgentRepositoryTest {
 
     private AgentManagement in(String namespace) {
         return new RepositoryAgentManagement(
-                new PgAgentRepository(sql, ScopeSupplier.fixed(new Namespace(namespace))).initSchema());
+                new PgAgentRepository(sql, ScopeSupplier.fixed(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema());
     }
 
     private static AgentDefinition definition(String name) {
@@ -122,5 +126,23 @@ class PgAgentRepositoryTest {
                 + "WHERE id = ?", broken.id().value());
 
         assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
+    }
+
+    @Test
+    void a_list_holds_the_agents_the_scope_may_read_asked_for_in_the_query() {
+        AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.all());
+        AgentManagement agents = new RepositoryAgentManagement(new PgAgentRepository(sql,
+                ScopeSupplier.fixed(new Namespace("a")), (action, type) -> readable.get()).initSchema());
+        agents.create(ManagedAgent.of(definition("researcher")));
+        agents.create(ManagedAgent.of(definition("trader")));
+
+        readable.set(AccessFilter.keys(Set.of("trader")));
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("trader");
+
+        readable.set(AccessFilter.anyOf(List.of(AccessFilter.ownedBy(UserId.of("ada")), AccessFilter.keys(Set.of("researcher")))));
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
+
+        readable.set(AccessFilter.none());
+        assertThat(agents.getAgents()).isEmpty();
     }
 }

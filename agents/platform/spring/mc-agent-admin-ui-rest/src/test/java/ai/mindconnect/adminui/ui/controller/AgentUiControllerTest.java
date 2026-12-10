@@ -1,27 +1,30 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.LifecycleWithoutRuntime;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.adminui.LifecycleWithoutRuntime;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,10 +32,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.ResponseEntity;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,7 +66,7 @@ class AgentUiControllerTest {
         agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
                 SessionDirectoryPolicy.unrestricted(),
-                LifecycleWithoutRuntime.over(sessionRepository));
+                LifecycleWithoutRuntime.over(sessionRepository), ScopeSupplier.local());
         scout = agents.create(ManagedAgent.of(SCOUT));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
 

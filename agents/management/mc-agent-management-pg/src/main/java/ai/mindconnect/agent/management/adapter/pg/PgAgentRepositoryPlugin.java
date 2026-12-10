@@ -1,16 +1,18 @@
 package ai.mindconnect.agent.management.adapter.pg;
 
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
-import java.util.function.Supplier;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
 import ai.mindconnect.plugin.Persistence;
 import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Agents in the Postgres database the {@link Sql} works on, created on first use. */
 public final class PgAgentRepositoryPlugin implements Plugin {
@@ -35,6 +37,7 @@ public final class PgAgentRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(AgentRepository.class,
-                () -> new PgAgentRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
+                () -> new PgAgentRepository(sql.get(), registry.get(ScopeSupplier.class),
+                        AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))).initSchema());
     }
 }

@@ -1,32 +1,39 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.adminui.LifecycleWithoutRuntime;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
-import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.adminui.service.TaskMonitor.CancelResult;
 import ai.mindconnect.adminui.service.TaskMonitor.Snapshot;
 import ai.mindconnect.adminui.service.TaskMonitor.TaskView;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.taskqueue.TaskSubmission;
@@ -34,14 +41,6 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -99,7 +98,7 @@ class TaskMonitorTest {
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(),
-                LifecycleWithoutRuntime.over(sessions));
+                LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,
                 UserId.of("alice"), Optional.empty(),

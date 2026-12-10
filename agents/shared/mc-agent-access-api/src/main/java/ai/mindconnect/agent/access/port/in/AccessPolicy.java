@@ -2,6 +2,7 @@ package ai.mindconnect.agent.access.port.in;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.Principal;
 
@@ -13,6 +14,15 @@ import ai.mindconnect.agent.access.domain.Principal;
 public interface AccessPolicy {
 
     boolean allows(Principal who, AccessAction action, AccessResource what);
+
+    /**
+     * Which resources of {@code type} {@code who} may {@code action}, for a store's list query: at least every
+     * one {@link #allows} lets through, perhaps more — each one listed is still checked. By default every one,
+     * {@linkplain AccessFilter#allImprecise() imprecise}: a policy that cannot say leaves it to the check.
+     */
+    default AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        return AccessFilter.allImprecise();
+    }
 
     /**
      * As {@link #allows}, for a caller that goes on only if the answer is yes.

@@ -1,18 +1,19 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.ArrayList;
 import java.util.List;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDecision;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
 import ai.mindconnect.agent.access.port.out.AccessRule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The policy of the rules: asked in their order, the first that does not abstain decides, and where none
@@ -44,6 +45,24 @@ public final class RuleAccessPolicy implements AccessPolicy {
             }
         }
         return allowed;
+    }
+
+    /**
+     * What any rule lets through: of each rule what it {@linkplain AccessRule#narrow narrows} to, and every
+     * one, imprecise, of a rule that cannot say. A refusal is not subtracted — the check of each one does
+     * that — so a rule can cost speed here, never widen what is reached.
+     */
+    @Override
+    public AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        List<AccessFilter> narrowed = new ArrayList<>();
+        for (AccessRule rule : rules) {
+            AccessFilter filter = rule.narrow(who, action, type).orElseGet(AccessFilter::allImprecise);
+            if (filter instanceof AccessFilter.All all && all.precise()) {
+                return filter;
+            }
+            narrowed.add(filter);
+        }
+        return AccessFilter.anyOf(narrowed);
     }
 
     private boolean decide(Principal who, AccessAction action, AccessResource what) {

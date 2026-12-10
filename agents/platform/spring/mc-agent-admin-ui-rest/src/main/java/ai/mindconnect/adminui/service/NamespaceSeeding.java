@@ -86,7 +86,8 @@ public class NamespaceSeeding implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         if (scope.getIfAvailable() instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(entered -> ensure(entered.namespace()));
+            // As the system: the user whose request entered the namespace first must not narrow what is seeded.
+            bound.onBind(entered -> bound.runIn(Scope.of(entered.namespace()), () -> ensure(entered.namespace())));
         }
     }
 

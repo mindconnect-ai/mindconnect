@@ -1,28 +1,30 @@
 package ai.mindconnect.agent.session.adapter.pg;
 
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
 import java.sql.Connection;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jdbc.Sql;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Against a real Postgres, or skipped:
@@ -57,7 +59,7 @@ class PgSessionRepositoryTest {
     }
 
     private PgSessionRepository in(String namespace) {
-        return new PgSessionRepository(sql, ScopeSupplier.fixed(new Namespace(namespace))).initSchema();
+        return new PgSessionRepository(sql, ScopeSupplier.fixed(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema();
     }
 
     @Test
@@ -109,5 +111,43 @@ class PgSessionRepositoryTest {
         assertThat(in("b").find(SESSION.id())).isEmpty();
         in("b").create(SESSION.withMetadata("title", "In b"));
         assertThat(in("a").find(SESSION.id())).contains(SESSION);
+    }
+
+    @Test
+    void a_list_holds_what_the_scope_may_read_and_the_query_returns_nothing_else() {
+        AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.ownedBy(UserId.of("ada")));
+        PgSessionRepository sessions = new PgSessionRepository(sql, ScopeSupplier.fixed(new Namespace("a")),
+                (action, type) -> readable.get()).initSchema();
+        Session adas = owned("s1", "ada", null);
+        Session bobs = owned("s2", "bob", null);
+        Session bobsUnderAdas = owned("s3", "bob", "s1");
+        Session systems = owned("s4", null, null);
+        List.of(adas, bobs, bobsUnderAdas, systems).forEach(sessions::create);
+
+        assertThat(ids(sessions.findAll())).containsExactly("s1");
+        assertThat(sessions.findByUser(UserId.of("bob"))).isEmpty();
+        assertThat(sessions.findByParent(adas.id())).as("a child of another user").isEmpty();
+        assertThat(sessions.find(bobs.id())).as("one by its id is the caller's to check").isPresent();
+
+        readable.set(AccessFilter.anyOf(List.of(AccessFilter.ownedBy(UserId.of("ada")), AccessFilter.keys(Set.of("s3")))));
+        assertThat(ids(sessions.findAll())).containsExactly("s1", "s3");
+        assertThat(ids(sessions.findByParent(adas.id()))).containsExactly("s3");
+
+        readable.set(AccessFilter.none());
+        assertThat(sessions.findAll()).isEmpty();
+
+        readable.set(AccessFilter.all());
+        assertThat(ids(sessions.findAll())).containsExactly("s1", "s2", "s3", "s4");
+        assertThat(ids(sessions.findByUser(UserId.of("bob")))).containsExactly("s2");
+    }
+
+    private static Session owned(String id, String user, String parent) {
+        return new Session(SessionId.of(id), user == null ? null : UserId.of(user),
+                Optional.ofNullable(parent).map(SessionId::of), SESSION.agent(), Map.of(),
+                Instant.parse("2026-11-23T10:00:00Z").plusSeconds(Integer.parseInt(id.substring(1))));
+    }
+
+    private static List<String> ids(List<Session> sessions) {
+        return sessions.stream().map(session -> session.id().value()).toList();
     }
 }

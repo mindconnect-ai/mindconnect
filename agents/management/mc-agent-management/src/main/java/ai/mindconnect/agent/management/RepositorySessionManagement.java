@@ -17,24 +17,26 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.service.SystemSessionRepository;
 
 /**
  * Session management on the session repository and the runtime's session
@@ -47,6 +49,8 @@ public final class RepositorySessionManagement implements SessionManagement {
 
 
     private final SessionRepository sessionRepository;
+    /** The same sessions as the system sees them: a session's children all go with it. */
+    private final SessionRepository everySession;
     /** The runtime's store, for what was said in a session: the management reads it as a turn does. */
     private final SessionStore store;
     private final AgentRepository agentRepository;
@@ -58,12 +62,15 @@ public final class RepositorySessionManagement implements SessionManagement {
     /**
      * @param lifecycle where a session's status is read and kept, what is done to a session is said
      *                  and cleaned up after, and a user's listeners hear
+     * @param scope     the scope of each call: a list holds what its user may read, a session's children
+     *                  are deleted as the system
      */
     public RepositorySessionManagement(SessionRepository sessionRepository, SessionStore store,
                                        AgentRepository agentRepository, SessionDirectoryPolicy directoryPolicy,
-                                       SessionLifecycle lifecycle) {
+                                       SessionLifecycle lifecycle, ScopeSupplier scope) {
         this.lifecycle = lifecycle;
         this.sessionRepository = sessionRepository;
+        this.everySession = SystemSessionRepository.of(sessionRepository, scope);
         this.store = store;
         this.agentRepository = agentRepository;
         this.directoryPolicy = directoryPolicy;
@@ -267,7 +274,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     /** Deletes the session, in which nothing works any more, after those under it. */
     private void remove(Session session) {
-        sessionRepository.findByParent(session.id()).forEach(this::remove);
+        everySession.findByParent(session.id()).forEach(this::remove);
         lifecycle.deleting(session.id());
         store.deleteMessages(session.id());
         sessionRepository.delete(session.id());

@@ -1,32 +1,32 @@
 package ai.mindconnect.agent.plugin.subagent;
 
 import java.util.ArrayList;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
-import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.session.domain.ToolOffer;
-import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
-import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
+import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 
 /**
  * Sub-agents: an agent that names sub-agents, or works in a session that
@@ -91,7 +91,9 @@ public final class SubAgentPlugin implements Plugin {
                     new SubAgentToolResolver(subAgentsCallableBy(caller, session, sessionAgentResolver, projects), true))));
         });
         registry.provide(ChildSessionFactory.class, () -> new SubAgentSessionFactory(sessionAgentResolver, projects,
-                registry.supplier(SessionService.class), registry.supplier(SessionRepository.class),
+                registry.supplier(SessionService.class),
+                // A caller's children are found whoever the turn runs for.
+                SystemSessionRepository.of(registry),
                 // Not a default of its own: one this plugin offered would win over the management level's.
                 registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.setting(MAX_DEPTH)));
 

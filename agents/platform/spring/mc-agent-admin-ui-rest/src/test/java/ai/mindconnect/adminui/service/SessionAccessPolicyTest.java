@@ -1,14 +1,10 @@
 package ai.mindconnect.adminui.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
-import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.SessionId;
@@ -38,6 +34,9 @@ import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The REST and admin UI ask the runtime's access policy where the registry has one: a rule a plugin
@@ -66,7 +65,7 @@ class SessionAccessPolicyTest {
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
-                new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), LifecycleWithoutRuntime.over(sessions));
+                new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());
         new DefaultSessionStore(sessions, messages).create(new Session(ALICES, ALICE, Optional.empty(),
                 AgentDefinition.of("helper", "any").withDescription("Helps.").withInstructions("You help."),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));

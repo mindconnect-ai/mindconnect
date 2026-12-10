@@ -6,6 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
@@ -18,11 +19,14 @@ public final class ScopedAccessGuard implements AccessGuard {
 
     /**
      * The guard as {@code registry}'s default, in the scope of its {@link ScopeSupplier} — the program's own,
-     * {@link Scope#local()}, where there is none — and the {@link ToolAccessFilter} in that scope.
+     * {@link Scope#local()}, where there is none — with the {@link AccessFilterSupplier} the stores
+     * filter their lists by and the {@link ToolAccessFilter}, in that scope.
      */
     public static void hookInto(PluginRegistry registry) {
         Supplier<Scope> scope = () -> registry.find(ScopeSupplier.class).map(ScopeSupplier::get).orElseGet(Scope::local);
         registry.provideDefault(AccessGuard.class, () -> new ScopedAccessGuard(scope,
+                registry.get(PrincipalResolver.class), registry.get(AccessPolicy.class)));
+        registry.provideDefault(AccessFilterSupplier.class, () -> new ScopedAccessFilter(scope,
                 registry.get(PrincipalResolver.class), registry.get(AccessPolicy.class)));
         ToolAccessFilter.hookInto(registry, scope);
     }

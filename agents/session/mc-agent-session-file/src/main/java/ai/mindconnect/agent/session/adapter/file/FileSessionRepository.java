@@ -10,23 +10,27 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredSteering;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.filerepo.DocumentExistsException;
 import ai.mindconnect.filerepo.Documents;
 import ai.mindconnect.filerepo.FileRepo;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Sessions under {@code {base}/{namespace}/sessions/{sessionId}/runtime-session.json}.
  * Not {@code session.json}: that name in the same folder is the earlier runtime's, which the
  * migration reads. The path follows from the session id alone, which is what lets
- * {@link #update} lock exactly this session's file.
+ * {@link #update} lock exactly this session's file. A list holds the sessions the current scope may
+ * read; the others are left out as they are read.
  */
 public final class FileSessionRepository implements SessionRepository {
 
@@ -39,10 +43,12 @@ public final class FileSessionRepository implements SessionRepository {
     private final Documents<SessionId, StoredSteering> steering;
     private final Path base;
     private final ScopeSupplier scope;
+    private final AccessFilterSupplier access;
 
-    public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
+    public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope, AccessFilterSupplier access) {
         this.base = base;
         this.scope = scope;
+        this.access = access;
         this.sessions = Documents.of(Session.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
@@ -73,7 +79,9 @@ public final class FileSessionRepository implements SessionRepository {
 
     @Override
     public List<Session> findAll() {
+        AccessFilter readable = access.filterFor(AccessAction.READ, AccessResource.Session.class);
         return sessions.findAll(SESSIONS, FILE_NAME).stream()
+                .filter(session -> readable.matches(session.userId(), session.id().value()))
                 .sorted(Comparator.comparing(Session::createdAt))
                 .toList();
     }

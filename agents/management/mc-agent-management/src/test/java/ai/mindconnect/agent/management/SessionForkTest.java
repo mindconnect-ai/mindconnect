@@ -1,10 +1,6 @@
 package ai.mindconnect.agent.management;
 
 import java.nio.file.Path;
-import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
@@ -14,22 +10,18 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
-import org.junit.jupiter.api.Test;
-
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.session.domain.SessionStatus;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
@@ -37,14 +29,21 @@ import ai.mindconnect.agent.plugin.memory.ConversationSummary;
 import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /** A fork starts where its source stands, as the same kind of managed session, and goes its own way. */
 class SessionForkTest {
@@ -65,7 +64,7 @@ class SessionForkTest {
     private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions,
             session -> Optional.ofNullable(running.get(session)), session -> SessionStatus.IDLE, List.of());
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
-            SessionDirectoryPolicy.unrestricted(), lifecycle);
+            SessionDirectoryPolicy.unrestricted(), lifecycle, ScopeSupplier.local());
     /** Told on the listener's own thread, in the order things happened. */
     private final List<SessionLifecycleEvent> told = new CopyOnWriteArrayList<>();
 

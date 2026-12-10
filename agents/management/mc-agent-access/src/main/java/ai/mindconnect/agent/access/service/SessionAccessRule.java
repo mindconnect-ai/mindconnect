@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.Principal;
@@ -30,10 +33,26 @@ final class SessionAccessRule implements AccessRule {
         if (!who.overseesNamespace()) {
             return AccessVote.ABSTAIN;
         }
+        return oversees(action) ? AccessVote.ALLOW : AccessVote.ABSTAIN;
+    }
+
+    /** Every session to an overseer where it may {@code action} them, else the principal's own. */
+    @Override
+    public Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        if (type != AccessResource.Session.class) {
+            return Optional.of(AccessFilter.none());
+        }
+        if (who.overseesNamespace() && oversees(action)) {
+            return Optional.of(AccessFilter.all());
+        }
+        return Optional.of(who.userIfAny().map(AccessFilter::ownedBy).orElseGet(AccessFilter::none));
+    }
+
+    private boolean oversees(AccessAction action) {
         return switch (action) {
-            case READ, DELETE -> AccessVote.ALLOW;
-            case USE, WRITE -> adminWritesForeignSessions ? AccessVote.ALLOW : AccessVote.ABSTAIN;
-            case MANAGE -> AccessVote.ABSTAIN;
+            case READ, DELETE -> true;
+            case USE, WRITE -> adminWritesForeignSessions;
+            case MANAGE -> false;
         };
     }
 }

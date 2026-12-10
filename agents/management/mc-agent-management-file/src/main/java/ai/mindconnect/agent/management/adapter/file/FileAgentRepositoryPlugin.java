@@ -2,16 +2,17 @@ package ai.mindconnect.agent.management.adapter.file;
 
 import java.util.List;
 
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.SettingService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Agents on files under the data directory, a folder per namespace. */
 public final class FileAgentRepositoryPlugin implements Plugin {
@@ -35,6 +36,6 @@ public final class FileAgentRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(AgentRepository.class, () -> new FileAgentRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
-                registry.get(ScopeSupplier.class)));
+                registry.get(ScopeSupplier.class), AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))));
     }
 }

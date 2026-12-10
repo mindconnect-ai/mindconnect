@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.access.port.out;
 
+import java.util.Optional;
+
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.domain.Principal;
@@ -15,4 +18,15 @@ import ai.mindconnect.agent.access.domain.Principal;
 public interface AccessRule {
 
     AccessVote vote(Principal who, AccessAction action, AccessResource what);
+
+    /**
+     * Which resources of {@code type} this rule lets {@code who} {@code action}, as a filter a store can
+     * query by: at least every one it votes {@link AccessVote#ALLOW} for — more costs speed, never access,
+     * since each one is still checked. Empty, as by default, where the rule cannot say: then the store loads
+     * them all and the check of each decides. A rule that only refuses or abstains for {@code who} says
+     * {@link AccessFilter#none()}.
+     */
+    default Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        return Optional.empty();
+    }
 }

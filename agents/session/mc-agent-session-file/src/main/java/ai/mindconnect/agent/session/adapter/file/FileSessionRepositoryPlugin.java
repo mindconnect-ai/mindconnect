@@ -1,19 +1,20 @@
 package ai.mindconnect.agent.session.adapter.file;
 
-import java.util.List;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.time.Clock;
+import java.util.List;
 
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Persistence;
 import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.plugin.SettingService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Sessions and their messages on files under the data directory, a folder per namespace. */
 public final class FileSessionRepositoryPlugin implements Plugin {
@@ -37,7 +38,7 @@ public final class FileSessionRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(SessionRepository.class, () -> new FileSessionRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
-                registry.get(ScopeSupplier.class)));
+                registry.get(ScopeSupplier.class), AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))));
         registry.provide(SessionMessageRepository.class, () -> new FileSessionMessageRepository(registry.setting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.get(ScopeSupplier.class), Clock.systemUTC()));
     }
