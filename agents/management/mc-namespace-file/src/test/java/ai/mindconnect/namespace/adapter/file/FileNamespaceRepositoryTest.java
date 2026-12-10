@@ -4,6 +4,7 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -33,7 +34,7 @@ class FileNamespaceRepositoryTest {
 
     private static NamespaceDefinition acme(Email... users) {
         return new NamespaceDefinition(new Namespace("acme"), "ACME", DAVID,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null);
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(users), null, null, null, null);
     }
 
     private static Actor who(String name) {
@@ -72,7 +73,7 @@ class FileNamespaceRepositoryTest {
 
         assertThat(repo.insert(acme())).isTrue();
         assertThat(repo.insert(new NamespaceDefinition(new Namespace("acme"), "Other", Email.of("bob@local"),
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null))).isFalse();
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null, null, null))).isFalse();
         assertThat(repo.findById(new Namespace("acme"))).get().extracting(NamespaceDefinition::createdBy).isEqualTo(DAVID);
     }
 
@@ -118,7 +119,7 @@ class FileNamespaceRepositoryTest {
         var repo = new FileNamespaceRepository(dir, mapper);
         repo.save(acme(ALICE));
         repo.save(new NamespaceDefinition(new Namespace("beta"), null, ALICE,
-                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null));
+                Instant.parse("2026-09-15T12:00:00Z"), Set.of(), Set.of(), null, null, null, null));
 
         assertThat(repo.findFor(who("alice"))).extracting(NamespaceDefinition::id)
                 .containsExactly(new Namespace("acme"), new Namespace("beta"));
@@ -139,5 +140,28 @@ class FileNamespaceRepositoryTest {
         assertThat(repo.deleteById(new Namespace("acme"))).isTrue();
         assertThat(repo.deleteById(new Namespace("acme"))).isFalse();
         assertThat(repo.findAll()).isEmpty();
+    }
+
+    @Test
+    void theGroupsAndGrantsSurviveTheRoundTrip() {
+        var repo = new FileNamespaceRepository(dir, mapper);
+        NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")));
+        repo.save(acme);
+
+        assertThat(repo.findById(new Namespace("acme"))).contains(acme);
+    }
+
+    @Test
+    void aRecordWrittenBeforeGroupsAndGrantsReadsWithNone() throws Exception {
+        Files.createDirectories(dir.resolve("system/namespaces"));
+        Files.writeString(dir.resolve("system/namespaces/old.json"), """
+                {"id":"old","displayName":"Old","createdBy":"david@local","createdAt":"2026-09-15T12:00:00Z",\
+                "admins":["david@local"],"users":["alice@local"],"environment":{},"brand":null}
+                """);
+
+        assertThat(new FileNamespaceRepository(dir, mapper).findById(new Namespace("old"))).get()
+                .satisfies(ns -> assertThat(ns.groups()).isEmpty())
+                .satisfies(ns -> assertThat(ns.grants()).isEmpty());
     }
 }

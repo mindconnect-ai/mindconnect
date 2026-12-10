@@ -4,6 +4,7 @@ import ai.mindconnect.adminui.ui.page.SkillDetailPage;
 import ai.mindconnect.adminui.ui.page.SkillFormPage;
 import ai.mindconnect.adminui.ui.page.SkillListPage;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.domain.SkillSource;
@@ -47,11 +48,15 @@ public class SkillUiController {
 
     private final ObjectProvider<SkillRepository> repositoryProvider;
     private final UserSkillDirectory userSkillDirectory;
+    /** The form's "Access" field: who may use the skill. */
+    private final DefinitionAccess access;
 
     /** A host that wires no store still gets the screen, reading whatever files there are. */
-    public SkillUiController(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory) {
+    public SkillUiController(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory,
+                             DefinitionAccess access) {
         this.repositoryProvider = repository;
         this.userSkillDirectory = userSkillDirectory;
+        this.access = access;
     }
 
     /** The store, or one that holds nothing when this host wires none. */
@@ -78,7 +83,13 @@ public class SkillUiController {
 
     @GetMapping("/new")
     public UiPage newForm() {
-        return new SkillFormPage(null).render();
+        return withAccess(new SkillFormPage(null).render(), null);
+    }
+
+    /** The page with the form's "Access" field for those who may manage the namespace. */
+    private UiPage withAccess(UiPage page, Skill skill) {
+        access.addTo(page, skill == null ? null : AccessResource.Skill.of(skill.name()));
+        return page;
     }
 
     @GetMapping("/{id}")
@@ -92,7 +103,7 @@ public class SkillUiController {
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
         return repository().findById(SkillId.of(idValue))
-                .map(skill -> ResponseEntity.ok(new SkillFormPage(skill).render()))
+                .map(skill -> ResponseEntity.ok(withAccess(new SkillFormPage(skill).render(), skill)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -119,6 +130,7 @@ public class SkillUiController {
         var refused = refusal(skill);
         if (refused != null) return ResponseEntity.ok(refused);
         Skill saved = repository().save(skill);
+        access.save(AccessResource.Skill.of(saved.name()), body);
         return detail(saved.id().value(), user);
     }
 
@@ -143,6 +155,8 @@ public class SkillUiController {
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
         }
+        // Grants are kept by name: a renamed skill's form writes them under its new name.
+        access.save(AccessResource.Skill.of(updated.name()), body);
         return detail(idValue, user);
     }
 

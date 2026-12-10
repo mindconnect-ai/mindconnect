@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.access.port.in;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -33,5 +34,12 @@ public interface AccessPolicy {
         if (!allows(who, action, what)) {
             throw new AccessDeniedException(who, action, what);
         }
+    }
+
+    /**
+     * Told a change to who may do what — a namespace's group, the grants on a definition — once it is saved,
+     * to hand on to whatever keeps the audit trail. By default nobody hears it.
+     */
+    default void changed(AccessChange change) {
     }
 }

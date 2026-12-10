@@ -39,6 +39,13 @@ public interface ScopedManagement {
     SessionManagement sessionManagement();
 
     /**
+     * The groups of the scope's namespace and the grants on its definitions — who may use which agent,
+     * tool, MCP server, vector store or skill. Every call needs {@code MANAGE} on the namespace: its managers
+     * and the installation's admins.
+     */
+    AccessManagement accessManagement();
+
+    /**
      * The caller's own tools: those the scope's user keeps in their own account. The admin view over
      * every user's is the runtime's {@link ManagementRuntime#userToolService()}.
      */

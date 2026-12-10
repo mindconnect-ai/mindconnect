@@ -136,6 +136,51 @@ In the Spring apps the groups of the caller's token can join them: set
 `mindconnect.access.token-groups-claim` to the claim that lists them — `groups` for Keycloak's group
 mapper — and each group becomes `group:<name>` (`/support` becomes `group:support`). Off unless set.
 
+## Groups and grants
+
+A namespace's admins can say who may use which of its definitions — agents, tools, MCP servers, vector
+stores, skills — without code. The namespace keeps its own groups, each a list of members by e-mail, and
+its grants: a kind, a name (or a pattern such as `bank_*`), the grantees — `group:<name>` and `user:<email>` — and
+the action, `USE`, which reading comes with. Both are stored with the namespace (`groups` and `grants` in
+its record, on files and in Postgres alike); a record written before reads with none.
+
+- A definition no grant covers is open to every member of the namespace, as before.
+- One a grant covers is for those the grant names, and the namespace's managers and the installation's
+  admins. Everybody else may neither use nor read it: it is missing from their lists of agents, the model
+  is not offered the tool, a call of it is refused, the knowledge tools and the REST API refuse the store,
+  a session does not load the skill.
+- Managing a definition stays the managers'. There are no deny entries.
+
+The plugin's group provider puts a user in `group:<name>` for each group of the namespace that lists their
+address — the same form a token's groups take — and `GrantAccessRule` stands after the rules of other
+plugins and before the default ones: on a definition with grants it allows those they name and refuses the
+rest, managers and the system it leaves to the default rules. For the lists it `refuses` the names granted
+only to others, so a store's query leaves them out (`AccessFilter.except`).
+
+From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
+`deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
+`GrantsDemo`, where carol restricts the agent `helpdesk` to the group `support`:
+
+```java
+// The group support with sam in it, and helpdesk for support only: stored with the namespace.
+AccessManagement access = carol.accessManagement();
+access.setGroupMembers("support", Set.of(samsEmail));
+access.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"), AccessAction.USE);
+```
+
+sam lists `helpdesk` and runs it; ben, a user like him, lists only `writer`, which has no grants, and
+opening a session on `helpdesk` is refused. `clearGrants` opens a definition to every member again.
+
+In the Admin UI a namespace's card has a **Groups** table for its admins — a group's members are entered
+like an invitation. The agent and skill forms have an **Access** field, *Everyone in the namespace* or
+*Selected groups and people*; tools and vector stores have an **Access** button that opens the same in a
+dialog. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`,
+and `GET`, `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
+`vector-stores`, `skills` — for the managers alone, 403 for anybody else.
+
+Every change to a group or a grant is told to the `AccessDecisionListener`s as an `AccessChange` — who,
+on what, and what changed; the plugin's audit log writes it at `INFO`.
+
 ## Where the runtime asks
 
 | Where | Asks | What a refusal looks like |
@@ -228,7 +273,7 @@ one as it is read. The session stores filter `findAll`, `findByUser` and `findBy
 `findAll`; reading one by its id is not filtered there, the management checks it.
 
 The filter is the policy's answer to `filterFor(principal, action, type)`, an `AccessFilter`: `all()`,
-`none()`, `ownedBy(users)`, `keys(ids or names)` or `anyOf(filters)`. The default policy gathers what each
+`none()`, `ownedBy(users)`, `keys(ids or names)`, `anyOf(filters)` or `except(filter, names or patterns)`. The default policy gathers what each
 rule `narrow`s to — by the default rules a user lists their own sessions, an overseer and the system every
 one, everybody every agent. A rule counts only for the kinds it `concerns()` — by default every kind;
 `AccessRule.on(AccessResource.Tool.class, …)` makes one about tools alone, as `ToolAccessDemo`'s is, and
@@ -236,7 +281,8 @@ the lists of sessions and agents stay filtered. A rule that concerns the kind an
 lambda does not, makes the list every one, marked imprecise: it costs speed, never access, since the check
 of each one behind the list stays. A
 refusal is not taken off the filter either, for the same reason. A rule that only ever abstains or
-refuses for some principal says `AccessFilter.none()` for them.
+refuses for some principal says `AccessFilter.none()` for them. What a rule `refuses` — the grants' rule
+the names granted only to others — is left out whatever the others let through.
 
 A store gets the filter from the `AccessFilterSupplier` in the registry, for the scope at hand, as it gets
 the namespace from the `ScopeSupplier`; without the access plugin it lists every one.
@@ -265,7 +311,7 @@ try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
 Every decision of the default policy is told to each contributed `AccessDecisionListener`, after it
 is made; a listener that fails changes no decision. `AccessDecision.reachesForeignResource()` says
 whether a user was let at what belongs to another user — with the refusals, what an audit trail
-keeps. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
+keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
 `INFO`, and every refusal and every look at another user's resource at `DEBUG` (category
 `ai.mindconnect.agent.access.service.AccessAuditLog`). A listener of your own:
 

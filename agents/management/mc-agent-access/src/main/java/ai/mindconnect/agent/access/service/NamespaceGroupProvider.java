@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -8,6 +9,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
@@ -16,7 +18,8 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
  * configuration; whether that also lets them oversee each other's data is the installation's choice
  * ({@code openDefaultOverseers}): not where several people sign in, while a single user without sign-in
  * loses nothing either way. Without a namespace service there are no roles to have: everybody is a
- * manager, nobody an overseer.
+ * manager, nobody an overseer. Each group of the namespace the user is a member of, matched by e-mail as the
+ * roles are, is {@code group:<name>}, as a token's groups are.
  */
 public final class NamespaceGroupProvider implements GroupProvider {
 
@@ -35,12 +38,17 @@ public final class NamespaceGroupProvider implements GroupProvider {
             // No namespaces, no roles to have in them: nobody to keep from shaping the configuration.
             return Set.of(Principal.NAMESPACE_MANAGER);
         }
-        if (!found.get().isAdmin(user, namespace)) {
-            return Set.of();
-        }
         NamespaceService service = found.get();
-        boolean openDefault = namespace.equals(service.defaultNamespace()) && service.defaultIsOpen();
-        return openDefault && !openDefaultOverseers ? Set.of(Principal.NAMESPACE_MANAGER)
-                : Set.of(Principal.NAMESPACE_MANAGER, Principal.NAMESPACE_OVERSEER);
+        Set<String> groups = new HashSet<>();
+        service.findNamespace(namespace).ifPresent(definition -> definition.groupsOf(service.actor(user))
+                .forEach(group -> groups.add(AccessGrant.group(group))));
+        if (service.isAdmin(user, namespace)) {
+            boolean openDefault = namespace.equals(service.defaultNamespace()) && service.defaultIsOpen();
+            groups.add(Principal.NAMESPACE_MANAGER);
+            if (!openDefault || openDefaultOverseers) {
+                groups.add(Principal.NAMESPACE_OVERSEER);
+            }
+        }
+        return groups;
     }
 }

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.access.service;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -13,8 +15,9 @@ import ai.mindconnect.agent.scope.Scope;
 
 /**
  * The policy's filter for the scope the supplier answers at each call. The principal — the groups take a
- * look at the namespace — is kept for the binding at hand: for the same bound scope on the same thread,
- * and no longer than {@link #FRESH_NANOS}, so a role given or taken is seen by the next request.
+ * look at the namespace — and each filter — the grants do too — are kept for the binding at hand: for the
+ * same bound scope on the same thread, and no longer than {@link #FRESH_NANOS}, so a role, a group or a
+ * grant given or taken is seen by the next request.
  */
 final class ScopedAccessFilter implements AccessFilterSupplier {
 
@@ -33,22 +36,24 @@ final class ScopedAccessFilter implements AccessFilterSupplier {
 
     @Override
     public AccessFilter filterFor(AccessAction action, Class<? extends AccessResource> type) {
-        return policy.filterFor(principal(), action, type);
+        Resolved resolved = resolved();
+        return resolved.filters().computeIfAbsent(action + " " + type.getName(),
+                key -> policy.filterFor(resolved.principal(), action, type));
     }
 
-    private Principal principal() {
+    private Resolved resolved() {
         Scope current = scope.get();
         long now = System.nanoTime();
         Resolved kept = last.get();
         // The same binding is the same scope instance; an equal one bound later is another request.
         if (kept != null && kept.scope() == current && now - kept.at() < FRESH_NANOS) {
-            return kept.principal();
+            return kept;
         }
-        Principal resolved = principalResolver.principalOf(current);
-        last.set(new Resolved(current, resolved, now));
+        Resolved resolved = new Resolved(current, principalResolver.principalOf(current), now, new HashMap<>());
+        last.set(resolved);
         return resolved;
     }
 
-    private record Resolved(Scope scope, Principal principal, long at) {
+    private record Resolved(Scope scope, Principal principal, long at, Map<String, AccessFilter> filters) {
     }
 }

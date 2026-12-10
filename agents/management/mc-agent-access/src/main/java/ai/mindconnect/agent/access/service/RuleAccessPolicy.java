@@ -1,9 +1,13 @@
 package ai.mindconnect.agent.access.service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -18,7 +22,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The policy of the rules: asked in their order, the first that does not abstain decides, and where none
  * decides the answer is no — a question nobody thought of is refused, not let through. Every decision is
- * told to the listeners; one that fails is logged and changes nothing.
+ * told to the listeners, and so is every change to who may do what; one that fails is logged and changes
+ * nothing.
  */
 public final class RuleAccessPolicy implements AccessPolicy {
 
@@ -36,36 +41,44 @@ public final class RuleAccessPolicy implements AccessPolicy {
     public boolean allows(Principal who, AccessAction action, AccessResource what) {
         boolean allowed = decide(who, action, what);
         AccessDecision decision = AccessDecision.of(who, action, what, allowed);
+        tell(decision, listener -> listener.decided(decision));
+        return allowed;
+    }
+
+    @Override
+    public void changed(AccessChange change) {
+        tell(change, listener -> listener.changed(change));
+    }
+
+    private void tell(Object what, Consumer<AccessDecisionListener> told) {
         for (AccessDecisionListener listener : listeners) {
             try {
-                listener.decided(decision);
+                told.accept(listener);
             } catch (RuntimeException e) {
                 // A listener records; what it fails to record must not turn a decision around.
-                log.warn("An access decision listener failed on {}: {}", decision, e.getMessage(), e);
+                log.warn("An access decision listener failed on {}: {}", what, e.getMessage(), e);
             }
         }
-        return allowed;
     }
 
     /**
      * What any rule lets through: of each rule that concerns the kind what it {@linkplain AccessRule#narrow
      * narrows} to, and every one, imprecise, of a rule that cannot say. A refusal is not subtracted — the check of each one does
-     * that — so a rule can cost speed here, never widen what is reached.
+     * that — so a rule can cost speed here, never widen what is reached. What a rule {@linkplain
+     * AccessRule#refuses refuses} is left out of it, whatever another lets through.
      */
     @Override
     public AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
         List<AccessFilter> narrowed = new ArrayList<>();
+        Set<String> refused = new LinkedHashSet<>();
         for (AccessRule rule : rules) {
             if (!rule.concerns(type)) {
                 continue;
             }
-            AccessFilter filter = rule.narrow(who, action, type).orElseGet(AccessFilter::allImprecise);
-            if (filter instanceof AccessFilter.All all && all.precise()) {
-                return filter;
-            }
-            narrowed.add(filter);
+            refused.addAll(rule.refuses(who, action, type));
+            narrowed.add(rule.narrow(who, action, type).orElseGet(AccessFilter::allImprecise));
         }
-        return AccessFilter.anyOf(narrowed);
+        return AccessFilter.except(AccessFilter.anyOf(narrowed), refused);
     }
 
     private boolean decide(Principal who, AccessAction action, AccessResource what) {

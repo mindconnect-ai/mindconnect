@@ -7,14 +7,11 @@ import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.adminui.ui.page.AgentFormPage;
 import ai.mindconnect.adminui.ui.page.AgentListPage;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
-import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -39,29 +36,32 @@ public class AgentUiController {
 
     private final PluginRegistry registry;
     private final AgentManagement agentManagement;
-    private final SessionManagement sessionManagement;
-    private final SessionOwnership ownership;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
     /** Fills the form's skills picker; optional, like the skills screen's own store. */
     private final ObjectProvider<SkillRepository> skillCatalog;
     private final AgentForm form;
     private final AgentDetailView detail;
+    /** The kind of definition the form's "Access" field is about. */
+    private static final String AGENTS = "agents";
+
+    /** The form's "Access" field: who may use the agent. */
+    private final DefinitionAccess access;
 
     public AgentUiController(PluginRegistry registry,
                              LlmConfigService llmConfigService,
                              ObjectMapper objectMapper,
                              ObjectProvider<SkillRepository> skillCatalog,
-                             AgentDetailView detail) {
+                             AgentDetailView detail,
+                             DefinitionAccess access) {
         this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
-        this.sessionManagement = registry.get(SessionManagement.class);
-        this.ownership = new SessionOwnership(registry);
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
         this.skillCatalog = skillCatalog;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
+        this.access = access;
     }
 
     @GetMapping
@@ -85,7 +85,13 @@ public class AgentUiController {
 
     @GetMapping("/new")
     public UiPage newForm() {
-        return formPage(null).render();
+        return withAccess(formPage(null).render(), null);
+    }
+
+    /** The page with the form's "Access" field for those who may manage the namespace. */
+    private UiPage withAccess(UiPage page, ManagedAgent agent) {
+        access.addTo(page, AGENTS, agent == null ? null : agent.definition().name());
+        return page;
     }
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
@@ -106,22 +112,13 @@ public class AgentUiController {
     public ResponseEntity<UiPatch> deleteSession(@PathVariable("id") String idValue,
                                                  @PathVariable("sessionId") String sessionIdValue,
                                                  @CurrentUser UserId user) {
-        var sessionId = SessionId.of(sessionIdValue);
-        // The tab lists the caller's sessions only; someone else's is answered like a missing one.
-        if (ownership.owned(sessionId, user).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        // Through the management: what else is kept of the session goes with it.
-        sessionManagement.delete(sessionId);
-        return agentManagement.findAgentById(AgentId.of(idValue))
-                .map(a -> ResponseEntity.ok(detail.of(a, user).refreshSessions()))
-                .orElse(ResponseEntity.notFound().build());
+        return detail.deleteSession(idValue, sessionIdValue, user);
     }
 
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
         return agentManagement.findAgentById(AgentId.of(idValue))
-                .map(a -> ResponseEntity.ok(formPage(a).render()))
+                .map(a -> ResponseEntity.ok(withAccess(formPage(a).render(), a)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -152,6 +149,7 @@ public class AgentUiController {
         }
         // Only now is there an id to write into the definition.
         agentManagement.update(created.id(), created.version(), java.util.function.UnaryOperator.identity());
+        access.save(AGENTS, name, body);
         return detail(created.id().value(), null, null, user);
     }
 
@@ -184,6 +182,8 @@ public class AgentUiController {
         Long opened = VersionedForms.version(body);
         try {
             agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
+            // Grants are kept by name: a renamed agent's form writes them under its new name.
+            access.save(AGENTS, name, body);
             return detail(idValue, null, null, user);
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
@@ -226,8 +226,8 @@ public class AgentUiController {
         }
         ManagedAgent copy = agentManagement.copy(id);
         // The copy is an agent of its own: its id in its definition, not the original's.
-        return ResponseEntity.ok(formPage(agentManagement.update(copy.id(), copy.version(), java.util.function.UnaryOperator.identity()))
-                .render());
+        ManagedAgent saved = agentManagement.update(copy.id(), copy.version(), java.util.function.UnaryOperator.identity());
+        return ResponseEntity.ok(withAccess(formPage(saved).render(), saved));
     }
 
     @DeleteMapping("/{id}")

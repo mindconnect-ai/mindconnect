@@ -7,7 +7,8 @@ import ai.mindconnect.agent.access.domain.AccessFilter;
 
 /**
  * An {@link AccessFilter} as a condition of a SQL query, for a store on Postgres: the owners as
- * {@code owner = ANY(?)}, the keys as {@code key = ANY(?)}, each with a {@code String[]} parameter.
+ * {@code owner = ANY(?)}, the keys as {@code key = ANY(?)}, each with a {@code String[]} parameter; keys left
+ * out by pattern as {@code NOT (key LIKE ANY(?))}, {@code *} standing for {@code %}.
  *
  * @param condition  to stand after {@code AND}, in parentheses where it has more than one part
  * @param parameters for the condition's placeholders, in their order
@@ -27,7 +28,29 @@ public record AccessFilterSql(String condition, List<Object> parameters) {
                     ownedBy.owners().stream().map(owner -> owner.value()).sorted().toArray(String[]::new));
             case AccessFilter.Keys keys -> anyIn(keyColumn, keys.keys().stream().sorted().toArray(String[]::new));
             case AccessFilter.AnyOf any -> anyOf(any, ownerColumn, keyColumn);
+            case AccessFilter.Except except -> except(except, ownerColumn, keyColumn);
         };
+    }
+
+    private static AccessFilterSql except(AccessFilter.Except except, String ownerColumn, String keyColumn) {
+        AccessFilterSql kept = of(except.filter(), ownerColumn, keyColumn);
+        String[] likes = except.patterns().stream().map(AccessFilterSql::like).sorted().toArray(String[]::new);
+        List<Object> parameters = new ArrayList<>(kept.parameters());
+        parameters.add(likes);
+        return new AccessFilterSql("(" + kept.condition() + " AND NOT (" + keyColumn + " LIKE ANY(?)))", parameters);
+    }
+
+    /** A key or a {@code *} pattern as a {@code LIKE} pattern: what LIKE reads as a wildcard escaped. */
+    private static String like(String pattern) {
+        StringBuilder like = new StringBuilder();
+        for (char c : pattern.toCharArray()) {
+            switch (c) {
+                case '\\', '%', '_' -> like.append('\\').append(c);
+                case '*' -> like.append('%');
+                default -> like.append(c);
+            }
+        }
+        return like.toString();
     }
 
     private static AccessFilterSql anyIn(String column, String[] values) {

@@ -42,4 +42,13 @@ class AccessFilterSqlTest {
         assertThat(all[1]).isEqualTo("s1");
         assertThat((String[]) all[2]).containsExactly("ada");
     }
+
+    @Test
+    void keys_left_out_by_pattern_are_a_like_with_what_like_reads_as_a_wildcard_escaped() {
+        AccessFilterSql except = AccessFilterSql.of(AccessFilter.except(AccessFilter.all(), Set.of("bank_*", "help%desk")),
+                "NULL", "name");
+
+        assertThat(except.condition()).isEqualTo("(TRUE AND NOT (name LIKE ANY(?)))");
+        assertThat((String[]) except.parameters().getFirst()).containsExactly("bank\\_%", "help\\%desk");
+    }
 }

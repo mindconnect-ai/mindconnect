@@ -118,6 +118,8 @@ public final class ToolCatalogComponent implements UiComponent {
                 .dispatch("GET", "/admin/api/tools/" + e.name() + "/test"));
         content.child(UiAction.secondary("settings-" + e.name(), "Settings").icon("tools")
                 .dispatch("GET", "/admin/api/tools/" + e.name() + "/settings"));
+        content.child(UiAction.secondary("access-" + e.name(), "Access").icon("lock")
+                .dispatch("GET", "/admin/api/access/tools/" + e.name()));
         return UiList.Item.of("tool-" + e.name(), e.name())
                 .content(content)
                 // Client-controlled: the user's toggle survives any re-render.

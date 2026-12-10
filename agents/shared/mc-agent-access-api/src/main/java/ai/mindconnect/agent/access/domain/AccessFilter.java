@@ -69,6 +69,34 @@ public sealed interface AccessFilter {
         }
     }
 
+    /**
+     * What {@code filter} lets through but those whose key one of {@code patterns} names: a key, or a
+     * pattern where {@code *} stands for any run of characters, such as {@code bank_*}.
+     */
+    record Except(AccessFilter filter, Set<String> patterns) implements AccessFilter {
+        public Except {
+            patterns = Set.copyOf(patterns);
+        }
+
+        @Override
+        public boolean matches(UserId owner, String key) {
+            return filter.matches(owner, key) && (key == null || patterns.stream().noneMatch(p -> named(p, key)));
+        }
+
+        /** Whether {@code pattern} names {@code key}. */
+        public static boolean named(String pattern, String key) {
+            if (pattern.indexOf('*') < 0) {
+                return pattern.equals(key);
+            }
+            StringBuilder regex = new StringBuilder();
+            for (String part : pattern.split("\\*", -1)) {
+                if (!regex.isEmpty()) regex.append(".*");
+                regex.append(java.util.regex.Pattern.quote(part));
+            }
+            return key.matches(regex.toString());
+        }
+    }
+
     /** Whether the resource of {@code owner} ({@code null} for none) and {@code key} gets through. */
     boolean matches(UserId owner, String key);
 
@@ -102,6 +130,11 @@ public sealed interface AccessFilter {
         return keys.isEmpty() ? none() : new Keys(keys);
     }
 
+    /** What {@code filter} lets through but the keys {@code patterns} name; {@code filter} itself where there are none. */
+    static AccessFilter except(AccessFilter filter, Set<String> patterns) {
+        return patterns.isEmpty() || filter instanceof None ? filter : new Except(filter, patterns);
+    }
+
     /**
      * What any of {@code filters} lets through, as simple as it gets: every one where one of them is — precise
      * where one of those is —, nothing of {@link None}, the owners and the keys each gathered into one.
@@ -109,6 +142,7 @@ public sealed interface AccessFilter {
     static AccessFilter anyOf(List<AccessFilter> filters) {
         Set<UserId> owners = new LinkedHashSet<>();
         Set<String> keys = new LinkedHashSet<>();
+        List<AccessFilter> others = new ArrayList<>();
         AccessFilter all = null;
         for (AccessFilter filter : flat(filters)) {
             switch (filter) {
@@ -119,6 +153,7 @@ public sealed interface AccessFilter {
                 case OwnedBy ownedBy -> owners.addAll(ownedBy.owners());
                 case Keys some -> keys.addAll(some.keys());
                 case None ignored -> { }
+                case Except except -> others.add(except);
                 case AnyOf ignored -> throw new IllegalStateException("flattened");
             }
         }
@@ -128,6 +163,7 @@ public sealed interface AccessFilter {
         List<AccessFilter> left = new ArrayList<>();
         if (!owners.isEmpty()) left.add(new OwnedBy(owners));
         if (!keys.isEmpty()) left.add(new Keys(keys));
+        left.addAll(others);
         return switch (left.size()) {
             case 0 -> none();
             case 1 -> left.getFirst();

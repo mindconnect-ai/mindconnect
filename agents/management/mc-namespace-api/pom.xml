@@ -33,6 +33,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-domain</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
         <!-- An address reads and writes as its plain value; the test proves it with a real mapper. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

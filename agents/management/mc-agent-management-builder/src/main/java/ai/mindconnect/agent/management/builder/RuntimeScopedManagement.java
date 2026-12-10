@@ -8,6 +8,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.Principal;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.OwnToolService;
@@ -70,6 +71,11 @@ final class RuntimeScopedManagement implements ScopedManagement {
     public SessionManagement sessionManagement() {
         return new AccessCheckedSessionManagement(inScope(SessionManagement.class, runtime.sessionManagement()),
                 runtime.access(), this::scope);
+    }
+
+    @Override
+    public AccessManagement accessManagement() {
+        return new RuntimeAccessManagement(runtime, this::scope);
     }
 
     @Override

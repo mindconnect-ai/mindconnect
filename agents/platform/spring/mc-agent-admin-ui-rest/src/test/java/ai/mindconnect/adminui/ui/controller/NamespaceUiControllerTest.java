@@ -122,6 +122,8 @@ class NamespaceUiControllerTest {
         assertThat(alices).contains("ACME").doesNotContain("beta").contains("Delete namespace").doesNotContain("\"Leave\"");
         assertThat(bobs).contains("ACME").contains("\"Leave\"").doesNotContain("Delete namespace")
                 .doesNotContain("namespace-acme-invite");
+        assertThat(alices).as("a manager keeps the groups").contains("namespace-acme-groups");
+        assertThat(bobs).doesNotContain("namespace-acme-groups");
     }
 
     @Test

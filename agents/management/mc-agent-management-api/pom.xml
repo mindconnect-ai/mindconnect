@@ -41,6 +41,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
     </dependencies>
 
 </project>

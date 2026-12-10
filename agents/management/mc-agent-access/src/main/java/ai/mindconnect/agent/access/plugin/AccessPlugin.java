@@ -9,6 +9,7 @@ import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.access.service.AccessAuditLog;
 import ai.mindconnect.agent.access.service.DefaultAccessRules;
+import ai.mindconnect.agent.access.service.GrantAccessRule;
 import ai.mindconnect.agent.access.service.GroupPrincipalResolver;
 import ai.mindconnect.agent.access.service.InstallationAdminGroupProvider;
 import ai.mindconnect.agent.access.service.NamespaceGroupProvider;
@@ -24,7 +25,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * Who may do what in an installation: the {@link AccessPolicy} of the contributed {@link AccessRule}s and
  * the {@link PrincipalResolver} of the contributed {@link GroupProvider}s, each a default a plugin that
  * provides its own replaces. The installation's rules stand {@link Ordered#LAST}, so that a rule a plugin
- * contributes at the default order is asked before them and may refuse what they would grant. Its group
+ * contributes at the default order is asked before them and may refuse what they would grant; the grants a
+ * namespace's managers set on its definitions ({@link GrantAccessRule}) stand between the two. Its group
  * providers name a namespace's managers and overseers and the installation's admins; its listener logs what
  * an audit wants; its access guard asks for the scope at hand, and its tool filter takes the tools a session's
  * user may not use from what the model is offered ({@link ScopedAccessGuard#hookInto}).
@@ -63,6 +65,9 @@ public final class AccessPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        // The grants of the namespace's definitions: after the rules of other plugins, before the defaults.
+        registry.contribute(AccessRule.class, new GrantAccessRule(() -> registry.find(NamespaceService.class)),
+                Ordered.LAST - 1);
         DefaultAccessRules.of(registry.setting(ADMIN_WRITES_FOREIGN_SESSIONS))
                 .forEach(rule -> registry.contribute(AccessRule.class, rule, Ordered.LAST));
         registry.contribute(GroupProvider.class, new NamespaceGroupProvider(

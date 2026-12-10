@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.page;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
 import ai.mindconnect.adminui.ui.component.InviteForm;
+import ai.mindconnect.adminui.ui.component.NamespaceGroups;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Actor;
@@ -141,6 +142,7 @@ public final class NamespacesPage extends AdminPage {
         card.child(table);
         if (iAmAdmin) {
             card.child(inviteForm(ns));
+            card.child(NamespaceGroups.table(ns.id(), ns.groups(), API));
             card.child(EnvironmentVariables.namespaceTable(ns, API));
         }
         return card;

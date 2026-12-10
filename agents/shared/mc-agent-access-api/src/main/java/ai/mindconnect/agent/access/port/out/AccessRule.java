@@ -13,7 +13,8 @@ import ai.mindconnect.agent.access.domain.Principal;
  * One line of who may do what, contributed by a plugin. The default policy asks the rules in their order
  * ({@code Ordered}: the lower first; the installation's own stand last) and the first that does not
  * abstain decides; where none decides, the answer is no. A rule decides from what it is given — the
- * principal's groups, the resource's owner — and looks nothing up.
+ * principal's groups, the resource's owner — and looks nothing up, but for the namespace's own record
+ * where that is what it stands for, as the grants of the namespace's definitions.
  *
  * <p>A rule {@linkplain #concerns() concerns} some kinds of resource, by default every kind; on the others
  * it abstains and is not asked, neither for a decision nor for a list's filter. A rule about one kind is
@@ -75,5 +76,15 @@ public interface AccessRule {
      */
     default Optional<AccessFilter> narrow(Principal who, AccessAction action, Class<? extends AccessResource> type) {
         return Optional.empty();
+    }
+
+    /**
+     * The keys of resources of {@code type} this rule refuses {@code who} {@code action}, as names or
+     * patterns where {@code *} stands for any run of characters: a store leaves them out of its lists
+     * whatever the other rules let through, so a rule that says any stands before every rule that could
+     * allow one of them. Empty, as by default, where it refuses none or cannot say.
+     */
+    default Set<String> refuses(Principal who, AccessAction action, Class<? extends AccessResource> type) {
+        return Set.of();
     }
 }

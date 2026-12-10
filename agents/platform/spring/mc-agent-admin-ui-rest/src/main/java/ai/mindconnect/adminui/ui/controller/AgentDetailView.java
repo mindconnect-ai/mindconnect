@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.adminui.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.chatui.service.SessionOwnership;
+import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -39,6 +42,7 @@ class AgentDetailView {
     private final ObjectMapper json;
     private final ToolRegistry toolRegistry;
     private final PluginRegistry registry;
+    private final SessionOwnership ownership;
 
     AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json,
                     ToolRegistry toolRegistry) {
@@ -48,6 +52,21 @@ class AgentDetailView {
         this.sessionManagement = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
         this.json = json.create();
+        this.ownership = new SessionOwnership(registry);
+    }
+
+    /** Deletes one of the caller's sessions of the agent and answers with the refreshed sessions tab. */
+    ResponseEntity<UiPatch> deleteSession(String agentId, String sessionIdValue, UserId user) {
+        var sessionId = SessionId.of(sessionIdValue);
+        // The tab lists the caller's sessions only; someone else's is answered like a missing one.
+        if (ownership.owned(sessionId, user).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        // Through the management: what else is kept of the session goes with it.
+        sessionManagement.delete(sessionId);
+        return agentManagement.findAgentById(AgentId.of(agentId))
+                .map(a -> ResponseEntity.ok(of(a, user).refreshSessions()))
+                .orElse(ResponseEntity.notFound().build());
     }
 
     /** The screen of the agent with this id, opened on a section and a row of it; not found for no such agent. */

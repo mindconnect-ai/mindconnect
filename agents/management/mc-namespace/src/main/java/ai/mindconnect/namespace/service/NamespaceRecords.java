@@ -117,6 +117,17 @@ final class NamespaceRecords {
         }
     }
 
+    /** Under the lock: the groups and grants {@code change} gives the namespace, saved where they changed. */
+    NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change) {
+        synchronized (lockFor(id)) {
+            NamespaceDefinition ns = find(id).orElseThrow(() -> new IllegalArgumentException("No namespace '" + id + "'"));
+            NamespaceDefinition changed = change.apply(ns);
+            NamespaceDefinition updated = ns.withGroups(changed.groups()).withGrants(changed.grants());
+            if (!updated.equals(ns)) repository.save(updated);
+            return updated;
+        }
+    }
+
     /** The namespace, when {@code actor} shapes it. */
     NamespaceDefinition adminOnly(Namespace id, UserId actor, String verb) {
         NamespaceDefinition ns = memberOnly(id, actor, verb);

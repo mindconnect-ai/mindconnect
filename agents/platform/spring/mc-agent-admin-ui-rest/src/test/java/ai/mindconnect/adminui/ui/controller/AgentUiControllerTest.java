@@ -56,6 +56,11 @@ class AgentUiControllerTest {
     private SessionManagement sessions;
     private ManagedAgent scout;
     private AgentUiController controller;
+    /** The namespace "test", alice its admin and bob a user of it; the forms work as {@link #caller}. */
+    private final ai.mindconnect.namespace.port.in.NamespaceService namespaces =
+            new ai.mindconnect.namespace.service.DefaultNamespaceService(
+                    new ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private UserId caller = UserId.of("alice");
 
     @BeforeEach
     void setUp() {
@@ -80,7 +85,55 @@ class AgentUiControllerTest {
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
                 beans.getBeanProvider(ai.mindconnect.agent.skill.port.out.SkillRepository.class),
                 new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
-                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()));
+                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
+                TestAccess.definitionAccess(namespaces,
+                        () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));
+        namespaces.create("test", null, UserId.of("alice"));
+        namespaces.invite(new Namespace("test"), UserId.of("alice"), namespaces.address("bob"),
+                ai.mindconnect.namespace.domain.NamespaceRole.USER);
+        namespaces.changeAccess(new Namespace("test"), ns -> ns.withGroup("support",
+                java.util.Set.of(ai.mindconnect.namespace.domain.Email.of("bob@local"))));
+    }
+
+    @Test
+    void aManagerRestrictsTheAgentToAGroup_andTheReopenedFormShowsIt() throws Exception {
+        String opened = json.writeValueAsString(controller.editForm(scout.id().value()).getBody());
+        assertThat(opened).contains("\"id\":\"access\"").contains("Everyone in the namespace")
+                .contains("group:support").contains("user:bob@local");
+
+        controller.update(scout.id().value(), Map.of("name", "Scout", "access", "SELECTED",
+                "accessWho", List.of("group:support")), user("alice"));
+
+        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants())
+                .singleElement().satisfies(grant -> {
+                    assertThat(grant.name()).isEqualTo("Scout");
+                    assertThat(grant.grantees()).containsExactly("group:support");
+                });
+        var form = (ai.mindconnect.ui.model.UiStack) controller.editForm(scout.id().value()).getBody().getNode();
+        var fields = ((ai.mindconnect.ui.model.UiForm) form.getChildren().get(1)).getFields();
+        assertThat(fields).filteredOn(field -> field.getId().equals("access"))
+                .singleElement().extracting(ai.mindconnect.ui.model.UiField::getValue).isEqualTo("SELECTED");
+        assertThat(fields).filteredOn(field -> field.getId().equals("accessWho"))
+                .singleElement().satisfies(field -> assertThat(field.selectedValues()).containsExactly("group:support"));
+
+        controller.update(scout.id().value(), Map.of("name", "Scout", "access", "EVERYONE"), user("alice"));
+        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).isEmpty();
+    }
+
+    @Test
+    void aNonManagerGetsNoAccessField_andAFormWithoutOneLeavesTheGrantsAlone() throws Exception {
+        namespaces.changeAccess(new Namespace("test"), ns -> ns.withGrant(ai.mindconnect.namespace.domain.AccessGrant
+                .of(ai.mindconnect.namespace.domain.AccessGrant.Kind.AGENT, "Scout", java.util.Set.of("group:support"))));
+        caller = UserId.of("bob");
+
+        String opened = json.writeValueAsString(controller.editForm(scout.id().value()).getBody());
+        assertThat(opened).doesNotContain("accessWho").doesNotContain("Everyone in the namespace");
+
+        controller.update(scout.id().value(), Map.of("name", "Scout"), user("bob"));
+        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).hasSize(1);
+        assertThatThrownBy(() -> controller.update(scout.id().value(), Map.of("name", "Scout", "access", "EVERYONE"),
+                user("bob"))).isInstanceOf(ai.mindconnect.agent.access.domain.AccessDeniedException.class);
+        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).hasSize(1);
     }
 
     @Test

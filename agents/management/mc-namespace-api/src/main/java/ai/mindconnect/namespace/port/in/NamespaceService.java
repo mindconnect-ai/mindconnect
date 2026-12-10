@@ -1,17 +1,19 @@
 package ai.mindconnect.namespace.port.in;
 
-import ai.mindconnect.namespace.domain.Email;
-import ai.mindconnect.agent.scope.Namespace;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Actor;
+import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.out.UserEmails;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * What the installation does with namespaces: creates them, invites people
@@ -180,4 +182,14 @@ public interface NamespaceService {
      * @return the namespace afterwards, empty when it had no variable of that name
      */
     Optional<NamespaceDefinition> removeVariable(Namespace id, UserId actor, String name);
+
+    /**
+     * Saves the groups and grants {@code change} gives the namespace, under its lock; nothing else of what
+     * {@code change} returns is taken. Who may is the caller's to ask — the access policy's
+     * {@code MANAGE} on the namespace — so that an installation's admin and the system may too.
+     *
+     * @return the namespace afterwards
+     * @throws IllegalArgumentException when the namespace does not exist
+     */
+    NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change);
 }

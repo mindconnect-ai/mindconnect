@@ -179,7 +179,7 @@ ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
 java.time.Clock
 == contributions
 ai.mindconnect.agent.access.port.out.AccessDecisionListener [ai.mindconnect.agent.access.service.AccessAuditLog]
-ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.agent.access.service.SystemAccessRule @1000, ai.mindconnect.agent.access.service.SessionAccessRule @1000, ai.mindconnect.agent.access.service.DefinitionAccessRule @1000]
+ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.agent.access.service.GrantAccessRule @999, ai.mindconnect.agent.access.service.SystemAccessRule @1000, ai.mindconnect.agent.access.service.SessionAccessRule @1000, ai.mindconnect.agent.access.service.DefinitionAccessRule @1000]
 ai.mindconnect.agent.access.port.out.GroupProvider [ai.mindconnect.agent.access.service.NamespaceGroupProvider, ai.mindconnect.agent.access.service.InstallationAdminGroupProvider]
 ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.attachment.AttachmentPlugin]
 ai.mindconnect.agent.session.domain.PluginTool [ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool]
