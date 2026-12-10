@@ -3,6 +3,7 @@ package ai.mindconnect.demo.settings;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,9 +43,15 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void in_memory_the_installation_forgets_with_the_process() {
-        haveOneTurn(PersistenceSetting.of(Persistence.MEMORY));
+        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.MEMORY))
+                .build();
 
-        try (ManagementRuntime runtime = installation(PersistenceSetting.of(Persistence.MEMORY))) {
+        haveOneTurnIn(installation);
+
+        try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
             assertThat(ada.agentManagement().findByName("assistant")).isEmpty();
             assertThat(ada.sessionManagement().getSessions(ADA)).isEmpty();
@@ -53,32 +60,31 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void on_files_agents_and_sessions_survive_a_restart() {
-        SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.FILE));
+        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.FILE))
+                .build();
 
-        assertSurvived(session, PersistenceSetting.of(Persistence.FILE));
+        assertSurvived(installation, haveOneTurnIn(installation));
     }
 
     @Test
     void in_postgres_agents_and_sessions_survive_a_restart() {
         DataSourceSetting database = DemoDatabase.freshSchema();
-        SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.POSTGRES), database);
-
-        assertSurvived(session, PersistenceSetting.of(Persistence.POSTGRES), database);
-    }
-
-    /** The same program whatever the persistence: the settings are the only difference. */
-    private ManagementRuntime installation(Object... settings) {
-        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
+        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
                 .modelGateway(model)
-                .dataDirectory(data);
-        for (Object setting : settings) {
-            builder.setting(setting);
-        }
-        return builder.build();
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.POSTGRES))
+                .setting(database)
+                .build();
+
+        assertSurvived(installation, haveOneTurnIn(installation));
     }
 
-    private SessionId haveOneTurn(Object... settings) {
-        try (ManagementRuntime runtime = installation(settings)) {
+    /** Stores the agent and has one turn in a session on it; the session's id. */
+    private static SessionId haveOneTurnIn(Supplier<ManagementRuntime> installation) {
+        try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             try (ManagedSessionHandle session = ada.openSession("assistant")) {
@@ -88,8 +94,9 @@ class ManagementPersistenceDemoTest {
         }
     }
 
-    private void assertSurvived(SessionId session, Object... settings) {
-        try (ManagementRuntime runtime = installation(settings)) {
+    /** Builds the installation again and finds the agent and what was said in the session. */
+    private static void assertSurvived(Supplier<ManagementRuntime> installation, SessionId session) {
+        try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
             assertThat(ada.agentManagement().findByName("assistant")).isPresent();
             assertThat(ada.sessionManagement().getMessages(session)).extracting(message -> message.message().text())

@@ -33,57 +33,57 @@ directory keeps everything in memory. What lies where on disk, and what a restar
 
 ## Every store at once
 
-Give the builder a `PersistenceSetting`. `SessionPersistenceDemoTest` builds the same runtime for all
-three kinds; the settings are the only difference:
-
-```java
-/** The same program whatever the persistence: the settings are the only difference. */
-private SessionRuntime runtime(Object... settings) {
-    SessionRuntimeBuilder builder = new SessionRuntimeBuilder()
-            .modelGateway(model)
-            .dataDirectory(data)
-            .agent(ASSISTANT);
-    for (Object setting : settings) {
-        builder.setting(setting);
-    }
-    return builder.build();
-}
-```
+Give the builder a `PersistenceSetting`; it is the only difference between the three kinds
+(`SessionPersistenceDemoTest`).
 
 In memory, a session ends with the runtime:
 
 ```java
-SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.MEMORY));
+() -> new SessionRuntimeBuilder()
+        .modelGateway(model)
+        .dataDirectory(data)
+        .agent(ASSISTANT)
+        .setting(PersistenceSetting.of(Persistence.MEMORY))
+        .build();
 ```
 
-On files, under the data directory, it survives a restart:
+On files, under the data directory, a session survives a restart:
 
 ```java
-SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.FILE));
+() -> new SessionRuntimeBuilder()
+        .modelGateway(model)
+        .dataDirectory(data)
+        .agent(ASSISTANT)
+        .setting(PersistenceSetting.of(Persistence.FILE))
+        .build();
 ```
 
-In Postgres, the store also needs to know how to reach the database — a `DataSourceSetting`
-beside the `PersistenceSetting`:
+In Postgres a session survives a restart too, and a `DataSourceSetting` beside the
+`PersistenceSetting` says how to reach the database:
 
 ```java
-DataSourceSetting database = DemoDatabase.freshSchema();
-SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.POSTGRES), database);
+() -> new SessionRuntimeBuilder()
+        .modelGateway(model)
+        .dataDirectory(data)
+        .agent(ASSISTANT)
+        .setting(PersistenceSetting.of(Persistence.POSTGRES))
+        .setting(database)
+        .build();
 ```
 
-`DemoDatabase.freshSchema()` makes an empty schema for each run and answers with
-`DataSourceSetting.of(url, user, password)`.
+`database` is `DataSourceSetting.of(url, user, password)`; the demo makes an empty schema for each run.
 
 `ManagementRuntimeBuilder` takes the same settings, and one `PersistenceSetting` moves every store
-of the installation (`ManagementPersistenceDemoTest`):
+of the installation — sessions, stored agents and skills, traces, todo lists, memories
+(`ManagementPersistenceDemoTest`):
 
 ```java
-ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
+() -> new ManagementRuntimeBuilder()
         .modelGateway(model)
-        .dataDirectory(data);
-for (Object setting : settings) {
-    builder.setting(setting);
-}
-return builder.build();
+        .dataDirectory(data)
+        .setting(PersistenceSetting.of(Persistence.POSTGRES))
+        .setting(database)
+        .build();
 ```
 
 The data directory is required all the same; in memory and in Postgres the stores write nothing
