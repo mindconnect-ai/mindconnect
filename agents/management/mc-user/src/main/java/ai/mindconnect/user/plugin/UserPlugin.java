@@ -1,6 +1,6 @@
 package ai.mindconnect.user.plugin;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Supplier;
@@ -14,7 +14,7 @@ import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.user.adapter.env.EncryptingUserRepository;
 import ai.mindconnect.user.adapter.env.UserEnvVarResolver;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;

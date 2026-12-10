@@ -8,7 +8,7 @@ import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * A HikariCP pool per name, made when the name is first asked for from its {@link DataSourceSetting},

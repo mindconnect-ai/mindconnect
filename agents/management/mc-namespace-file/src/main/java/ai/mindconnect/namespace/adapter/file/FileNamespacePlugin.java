@@ -1,6 +1,6 @@
 package ai.mindconnect.namespace.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +11,7 @@ import ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The namespaces on files, under {@code <dataDir>/system/namespaces}, written by the runtime's mapper;

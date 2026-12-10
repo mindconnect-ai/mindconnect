@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -9,6 +9,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+
+import ai.mindconnect.plugin.Plugin;
 
 /**
  * One named value of the installation that a plugin reads instead of being

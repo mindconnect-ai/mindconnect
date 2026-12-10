@@ -6,13 +6,13 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SharedSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * Makes the installation from what the program said: the session runtime with the installation's

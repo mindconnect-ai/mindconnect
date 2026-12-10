@@ -18,8 +18,8 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * The {@code main} of a department that ships its own coding harness: {@code DirectorySessionRuntimeBuilder}

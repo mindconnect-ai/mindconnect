@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.hook;
 
 /**
  * A named place where plugins may step in. Any module declares its own as

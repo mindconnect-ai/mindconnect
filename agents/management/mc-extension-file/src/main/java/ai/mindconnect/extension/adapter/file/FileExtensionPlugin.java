@@ -1,20 +1,20 @@
 package ai.mindconnect.extension.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.nio.file.Path;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.extension.plugin.ExtensionPlugin;
+import ai.mindconnect.extension.plugin.ExtensionRepositoryFactory;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
-import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.extension.plugin.ExtensionPlugin;
-import ai.mindconnect.extension.plugin.ExtensionRepositoryFactory;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The extensions' decisions on files, written by the runtime's mapper: a

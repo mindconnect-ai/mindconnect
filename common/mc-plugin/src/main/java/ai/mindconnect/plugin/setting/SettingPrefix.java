@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

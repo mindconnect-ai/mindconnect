@@ -7,6 +7,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import ai.mindconnect.plugin.setting.DefaultValue;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
+
 /**
  * {@link SettingService} on the registry's own settings: each key of a component is a
  * {@link Setting} of its own, so a value set in code and one of the setting source are found as

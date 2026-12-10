@@ -5,11 +5,11 @@ import javax.sql.DataSource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The installation's data sources as HikariCP pools, found through {@code ServiceLoader}: provides the

@@ -1,11 +1,13 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 import java.util.List;
+
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Reads and sets typed settings: records marked with {@link SettingPrefix}, each component read under
  * {@code <prefix>[.<name>].<component-in-kebab-case>} from what the program set and from the
- * registry's {@link ai.mindconnect.plugin.SettingSource}. The registry provides it:
+ * registry's {@link SettingSource}. The registry provides it:
  * {@code registry.get(SettingService.class)}.
  *
  * <p>A named lookup falls back component by component: {@code <prefix>.<name>.<component>}, then
@@ -42,9 +44,4 @@ public interface SettingService {
      * they are asked; reading them declares them, so they show in {@link PluginRegistry#settings()}.
      */
     List<Setting<?>> settings(Class<?> type, String name);
-
-    /** The typed settings of {@code registry}'s values and setting source. */
-    static SettingService of(PluginRegistry registry) {
-        return new RegistrySettingService(registry);
-    }
 }

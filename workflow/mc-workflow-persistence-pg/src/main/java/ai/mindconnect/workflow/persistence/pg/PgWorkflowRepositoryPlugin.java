@@ -1,19 +1,19 @@
 package ai.mindconnect.workflow.persistence.pg;
 
-import ai.mindconnect.plugin.SharedSetting;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
 import ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory;
 import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The workflows and their instances in the Postgres database the registry's {@link Sql} works on, a

@@ -1,6 +1,6 @@
 package ai.mindconnect.mcp.gateway.local.plugin;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;

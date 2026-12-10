@@ -1,6 +1,6 @@
 package ai.mindconnect.llm.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,10 +9,10 @@ import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The LLM configurations and prices on files under the data directory, a folder per namespace of the

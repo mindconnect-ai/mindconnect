@@ -23,19 +23,19 @@ import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
-import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.StoredTurnJournal;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * Memory: keeps what the model is sent within its context. It works on the

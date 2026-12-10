@@ -1,6 +1,6 @@
 package ai.mindconnect.namespace.plugin;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
@@ -23,7 +23,7 @@ import ai.mindconnect.namespace.port.out.UserEmails;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The namespaces of an installation, in the runtime they feed: the runtime

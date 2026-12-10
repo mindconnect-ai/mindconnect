@@ -1,25 +1,25 @@
 package ai.mindconnect.extension.plugin;
 
-import ai.mindconnect.plugin.SharedSetting;
-import ai.mindconnect.extension.service.DefaultExtensionService;
-import ai.mindconnect.extension.service.ExtensionToolRegistry;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.adapter.classpath.ClasspathManifests;
+import ai.mindconnect.extension.adapter.memory.InMemoryBrandActivationRepository;
+import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
+import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
+import ai.mindconnect.extension.service.DefaultExtensionService;
+import ai.mindconnect.extension.service.ExtensionToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.extension.adapter.memory.InMemoryBrandActivationRepository;
-import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
-import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 import ai.mindconnect.extension.port.in.ExtensionService;
 

@@ -1,8 +1,8 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 /**
  * A setting's value that is never shown, such as a password: {@link #toString()} masks it, and the
- * setting it is read under is a {@linkplain ai.mindconnect.plugin.Setting#secret() secret} one.
+ * setting it is read under is a {@linkplain ai.mindconnect.plugin.setting.Setting#secret() secret} one.
  */
 public record Secret(String value) {
 

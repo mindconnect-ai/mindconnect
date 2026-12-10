@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.hook;
 
 /**
  * What a {@link BeforeHook} decided: the run goes on — with the context it

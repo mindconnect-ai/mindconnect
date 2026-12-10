@@ -5,14 +5,14 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.directory.SkillFilePlugin;
+import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Where the skills of an installation come from: the files of the project a session works in and

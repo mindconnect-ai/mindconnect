@@ -8,7 +8,7 @@ import ai.mindconnect.agent.registry.port.out.RegistryClient;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /** Reads the registries from GitHub, an index kept for a while and every request given up after a while. */
 public final class GitHubRegistryClientPlugin implements Plugin {

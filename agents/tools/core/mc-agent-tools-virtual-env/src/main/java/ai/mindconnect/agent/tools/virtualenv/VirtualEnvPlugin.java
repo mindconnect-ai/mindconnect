@@ -15,7 +15,7 @@ import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * With {@link #URL} set, the agent's file tools, {@code bash} and {@code code_execute} work on the

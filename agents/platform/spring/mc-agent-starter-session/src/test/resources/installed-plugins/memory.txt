@@ -100,7 +100,7 @@ ai.mindconnect.llm.management.port.out.LlmScopeSupplier <- namespace-scope
 ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- application
 ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
-ai.mindconnect.plugin.SettingSource <- the host
+ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.taskqueue.TaskQueue <- application
 ai.mindconnect.vectorstore.tools.VectorStores <- files
 ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repository
@@ -130,7 +130,7 @@ ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.LlmScopeSupplier
-ai.mindconnect.plugin.SettingService
+ai.mindconnect.plugin.setting.SettingService
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue
 ai.mindconnect.workflow.persistence.port.WorkflowPartition

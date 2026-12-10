@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 import java.util.Map;
 import java.util.Optional;

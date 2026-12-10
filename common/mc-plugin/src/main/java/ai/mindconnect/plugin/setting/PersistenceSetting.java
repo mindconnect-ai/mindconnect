@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.setting;
 
 /**
  * Where a store keeps what it keeps, read per store with

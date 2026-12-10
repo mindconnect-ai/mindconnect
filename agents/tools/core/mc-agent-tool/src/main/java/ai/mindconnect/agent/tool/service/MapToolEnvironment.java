@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;

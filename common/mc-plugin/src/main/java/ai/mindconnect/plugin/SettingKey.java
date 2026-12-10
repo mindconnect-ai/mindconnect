@@ -4,6 +4,11 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 
+import ai.mindconnect.plugin.setting.Formerly;
+import ai.mindconnect.plugin.setting.Secret;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingPrefix;
+
 /** The keys a component of a {@link SettingPrefix} record is read under, as {@link Setting}s. */
 final class SettingKey {
 

@@ -10,6 +10,16 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.plugin.setting.DefaultValue;
+import ai.mindconnect.plugin.setting.Formerly;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.Secret;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingPrefix;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
+
 class SettingServiceTest {
 
     @SettingPrefix("pool")

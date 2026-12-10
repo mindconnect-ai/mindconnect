@@ -8,6 +8,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import ai.mindconnect.plugin.setting.Secret;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingPrefix;
+
 /** Reads the text set for a component of a {@link SettingPrefix} record as the component's type. */
 final class SettingValueParser {
 

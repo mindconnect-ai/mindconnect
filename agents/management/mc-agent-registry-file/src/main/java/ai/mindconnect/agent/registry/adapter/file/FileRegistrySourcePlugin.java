@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.registry.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
@@ -8,7 +8,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The registry sources on files under the data directory, in the folder of the namespace each call

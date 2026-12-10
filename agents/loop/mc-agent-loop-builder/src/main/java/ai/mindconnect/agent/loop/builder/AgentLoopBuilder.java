@@ -24,11 +24,11 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tools.mcp.McpServer;
+import ai.mindconnect.common.Facade;
 import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.common.Facade;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Puts an agent loop together. The program says once which model, tools, skills, agents and

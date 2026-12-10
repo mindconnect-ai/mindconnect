@@ -1,4 +1,4 @@
-package ai.mindconnect.plugin;
+package ai.mindconnect.plugin.hook;
 
 /**
  * Steps in after what a {@link HookPoint} is for has happened. It sees what
