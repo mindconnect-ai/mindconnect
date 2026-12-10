@@ -43,26 +43,12 @@ class SessionPersistenceDemoTest {
 
     @Test
     void in_memory_a_session_ends_with_the_runtime() {
-        Supplier<SessionRuntime> runtime = () -> new SessionRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .agent(ASSISTANT)
-                .setting(PersistenceSetting.of(Persistence.MEMORY))
-                .build();
-
-        assertThat(afterRestart(runtime)).isEmpty();
+        assertThat(afterRestart(this::inMemory)).isEmpty();
     }
 
     @Test
     void on_files_a_session_survives_a_restart() {
-        Supplier<SessionRuntime> runtime = () -> new SessionRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .agent(ASSISTANT)
-                .setting(PersistenceSetting.of(Persistence.FILE))
-                .build();
-
-        assertThat(afterRestart(runtime)).hasValueSatisfying(said -> assertThat(said)
+        assertThat(afterRestart(this::onFiles)).hasValueSatisfying(said -> assertThat(said)
                 .containsSubsequence("I am Ada.", "Hello, Ada."));
         assertThat(data.resolve("local")).isDirectory();
     }
@@ -70,15 +56,7 @@ class SessionPersistenceDemoTest {
     @Test
     void in_postgres_a_session_survives_a_restart() {
         DataSourceSetting database = DemoDatabase.freshSchema();
-        Supplier<SessionRuntime> runtime = () -> new SessionRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .agent(ASSISTANT)
-                .setting(PersistenceSetting.of(Persistence.POSTGRES))
-                .setting(database)
-                .build();
-
-        assertThat(afterRestart(runtime)).hasValueSatisfying(said -> assertThat(said)
+        assertThat(afterRestart(() -> inPostgres(database))).hasValueSatisfying(said -> assertThat(said)
                 .containsSubsequence("I am Ada.", "Hello, Ada."));
     }
 
@@ -100,5 +78,33 @@ class SessionPersistenceDemoTest {
                 }
             });
         }
+    }
+
+    private SessionRuntime inMemory() {
+        return new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .agent(ASSISTANT)
+                .setting(PersistenceSetting.of(Persistence.MEMORY))
+                .build();
+    }
+
+    private SessionRuntime onFiles() {
+        return new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .agent(ASSISTANT)
+                .setting(PersistenceSetting.of(Persistence.FILE))
+                .build();
+    }
+
+    private SessionRuntime inPostgres(DataSourceSetting database) {
+        return new SessionRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .agent(ASSISTANT)
+                .setting(PersistenceSetting.of(Persistence.POSTGRES))
+                .setting(database)
+                .build();
     }
 }

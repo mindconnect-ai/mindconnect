@@ -43,15 +43,9 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void in_memory_the_installation_forgets_with_the_process() {
-        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .setting(PersistenceSetting.of(Persistence.MEMORY))
-                .build();
+        haveOneTurnIn(this::inMemory);
 
-        haveOneTurnIn(installation);
-
-        try (ManagementRuntime runtime = installation.get()) {
+        try (ManagementRuntime runtime = inMemory()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
             assertThat(ada.agentManagement().findByName("assistant")).isEmpty();
             assertThat(ada.sessionManagement().getSessions(ADA)).isEmpty();
@@ -60,26 +54,13 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void on_files_agents_and_sessions_survive_a_restart() {
-        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .setting(PersistenceSetting.of(Persistence.FILE))
-                .build();
-
-        assertSurvived(installation, haveOneTurnIn(installation));
+        assertSurvived(this::onFiles, haveOneTurnIn(this::onFiles));
     }
 
     @Test
     void in_postgres_agents_and_sessions_survive_a_restart() {
         DataSourceSetting database = DemoDatabase.freshSchema();
-        Supplier<ManagementRuntime> installation = () -> new ManagementRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data)
-                .setting(PersistenceSetting.of(Persistence.POSTGRES))
-                .setting(database)
-                .build();
-
-        assertSurvived(installation, haveOneTurnIn(installation));
+        assertSurvived(() -> inPostgres(database), haveOneTurnIn(() -> inPostgres(database)));
     }
 
     /** Stores the agent and has one turn in a session on it; the session's id. */
@@ -102,5 +83,30 @@ class ManagementPersistenceDemoTest {
             assertThat(ada.sessionManagement().getMessages(session)).extracting(message -> message.message().text())
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }
+    }
+
+    private ManagementRuntime inMemory() {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.MEMORY))
+                .build();
+    }
+
+    private ManagementRuntime onFiles() {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.FILE))
+                .build();
+    }
+
+    private ManagementRuntime inPostgres(DataSourceSetting database) {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.POSTGRES))
+                .setting(database)
+                .build();
     }
 }

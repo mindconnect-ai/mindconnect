@@ -39,36 +39,42 @@ Give the builder a `PersistenceSetting`; it is the only difference between the t
 In memory, a session ends with the runtime:
 
 ```java
-() -> new SessionRuntimeBuilder()
-        .modelGateway(model)
-        .dataDirectory(data)
-        .agent(ASSISTANT)
-        .setting(PersistenceSetting.of(Persistence.MEMORY))
-        .build();
+private SessionRuntime inMemory() {
+    return new SessionRuntimeBuilder()
+            .modelGateway(model)
+            .dataDirectory(data)
+            .agent(ASSISTANT)
+            .setting(PersistenceSetting.of(Persistence.MEMORY))
+            .build();
+}
 ```
 
 On files, under the data directory, a session survives a restart:
 
 ```java
-() -> new SessionRuntimeBuilder()
-        .modelGateway(model)
-        .dataDirectory(data)
-        .agent(ASSISTANT)
-        .setting(PersistenceSetting.of(Persistence.FILE))
-        .build();
+private SessionRuntime onFiles() {
+    return new SessionRuntimeBuilder()
+            .modelGateway(model)
+            .dataDirectory(data)
+            .agent(ASSISTANT)
+            .setting(PersistenceSetting.of(Persistence.FILE))
+            .build();
+}
 ```
 
 In Postgres a session survives a restart too, and a `DataSourceSetting` beside the
 `PersistenceSetting` says how to reach the database:
 
 ```java
-() -> new SessionRuntimeBuilder()
-        .modelGateway(model)
-        .dataDirectory(data)
-        .agent(ASSISTANT)
-        .setting(PersistenceSetting.of(Persistence.POSTGRES))
-        .setting(database)
-        .build();
+private SessionRuntime inPostgres(DataSourceSetting database) {
+    return new SessionRuntimeBuilder()
+            .modelGateway(model)
+            .dataDirectory(data)
+            .agent(ASSISTANT)
+            .setting(PersistenceSetting.of(Persistence.POSTGRES))
+            .setting(database)
+            .build();
+}
 ```
 
 `database` is `DataSourceSetting.of(url, user, password)`; the demo makes an empty schema for each run.
@@ -78,12 +84,14 @@ of the installation — sessions, stored agents and skills, traces, todo lists, 
 (`ManagementPersistenceDemoTest`):
 
 ```java
-() -> new ManagementRuntimeBuilder()
-        .modelGateway(model)
-        .dataDirectory(data)
-        .setting(PersistenceSetting.of(Persistence.POSTGRES))
-        .setting(database)
-        .build();
+private ManagementRuntime inPostgres(DataSourceSetting database) {
+    return new ManagementRuntimeBuilder()
+            .modelGateway(model)
+            .dataDirectory(data)
+            .setting(PersistenceSetting.of(Persistence.POSTGRES))
+            .setting(database)
+            .build();
+}
 ```
 
 The data directory is required all the same; in memory and in Postgres the stores write nothing
