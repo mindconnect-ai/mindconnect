@@ -8,8 +8,7 @@ description: Switch every store between memory, files and Postgres with one sett
 Demos: `SessionPersistenceDemoTest`, `ManagementPersistenceDemoTest`, `MixedPersistenceDemoTest` and
 `AgentAndSkillSourcesDemoTest` in `agents/demo/mc-agent-settings-demo`.
 
-Needs: [`mc-agent-management-bundle`](../dependencies.md#the-bundles) (or `mc-agent-bundle`) and, for
-Postgres, [the `-pg` modules and the Postgres driver](../dependencies.md#add-ons-without-a-bundle).
+Needs: see [What the class path must contain](#what-the-class-path-must-contain).
 
 Sessions, messages, stored agents and skills, LLM traces, todo lists, user memories and the
 migration log are each kept by a **store**. Where a store keeps its data is one setting,
@@ -223,29 +222,39 @@ index without pgvector, code-execution mounts — stays under the data directory
 
 ## What the class path must contain
 
-The class path brings the candidates; the setting picks one. Each store has a plugin per kind,
-found on the class path through `ServiceLoader`, and each plugin provides its store only for its
-own kind. A store no plugin provides stays in memory.
+The class path brings the candidates, the setting picks one: each store has one plugin per kind,
+found through `ServiceLoader`. A store no plugin provides stays in memory.
 
-- **Memory and files**: nothing extra. The bundles carry the file stores.
-- **Postgres without Spring**: one `-pg` module per area, as the demo's POM has them —
-  `mc-agent-session-pg`, `mc-agent-management-pg`, `mc-agent-management-skill-pg`,
-  `mc-agent-plugin-llmtrace-pg`, `mc-agent-tools-todo-pg`, `mc-agent-tools-usermemory-pg`,
-  `mc-agent-migration-pg` (and `mc-llm-management-pg`, `mc-workflow-persistence-pg` where you keep
-  LLM configurations or workflows). Each brings `mc-jdbc-plugin`, which makes one HikariCP pool per
-  data source on first use. Add the driver yourself:
+| Kind | Without Spring | Spring Boot |
+|---|---|---|
+| Memory | `mc-agent-management-bundle` (or `mc-agent-bundle`) | `mc-agent-starter-bundle` |
+| Files | the same, nothing extra: the bundles carry the file stores | the same |
+| Postgres | the bundle, the `-pg` modules below and the Postgres driver | `mc-agent-starter-bundle` and `mc-agent-starter-postgres`: it brings the `-pg` modules and the driver |
 
-  ```xml
-  <dependency>
-      <groupId>org.postgresql</groupId>
-      <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
-  </dependency>
-  ```
+The `-pg` modules, one per area — take those whose data you keep:
 
-  Give it a version unless your build already manages one.
-- **Postgres in Spring Boot**: `mc-agent-starter-postgres` beside `mc-agent-starter-bundle`. It
-  brings every `-pg` module, `mc-jdbc-plugin` and the driver.
+| Area | Module |
+|---|---|
+| Sessions and messages | `mc-agent-session-pg` |
+| Stored agents | `mc-agent-management-pg` |
+| Skills | `mc-agent-management-skill-pg` |
+| LLM traces | `mc-agent-plugin-llmtrace-pg` |
+| Todo lists | `mc-agent-tools-todo-pg` |
+| User memories | `mc-agent-tools-usermemory-pg` |
+| Migration log | `mc-agent-migration-pg` |
+| LLM configurations | `mc-llm-management-pg` |
+| Workflows | `mc-workflow-persistence-pg` |
+
+Each brings `mc-jdbc-plugin`, which makes one HikariCP pool per data source on first use. The driver
+you add yourself, with a version unless your build manages one:
+
+```xml
+<dependency>
+    <groupId>org.postgresql</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>runtime</scope>
+</dependency>
+```
 
 The full list of modules is on [Dependencies & bundles](../dependencies.md#add-ons-without-a-bundle).
 
