@@ -43,7 +43,6 @@ class SessionDescendantsTest {
         @Override public List<ManagedSession> getSessions(UserId user) { throw new UnsupportedOperationException(); }
         @Override public List<ManagedSession> getSessions() { throw new UnsupportedOperationException(); }
         @Override public ManagedSession createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }
-        @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
         @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public ManagedSession forkAsChild(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public Optional<ManagedSession> findSession(SessionId sessionId) {

@@ -90,8 +90,8 @@ scope without a user, as an admin or a job acts, every session of the namespace.
 runtime closes every handle it handed out.
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
-session runtime takes, made by the management from the agent's id:
-`sessionManagement().createSession(sessionManagement().specOn(user, agent.id()).inDirectory(project))`; one on a
+session runtime takes, made from the stored agent (`ManagedAgent`):
+`sessionManagement().createSession(agent.sessionSpec(user).inDirectory(project))`; one on a
 definition of its own is `sessionManagement().createSession(SessionSpec.of(user, definition))`. There is no
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,

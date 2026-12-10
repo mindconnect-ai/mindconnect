@@ -74,7 +74,9 @@ public class AgentClient {
 
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
-        SessionSpec spec = sessions().specOn(userId, agentId);
+        SessionSpec spec = agents().findAgent(agentId)
+                .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()))
+                .sessionSpec(userId);
         return sessions().createSession(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));
     }
 

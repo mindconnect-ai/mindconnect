@@ -71,7 +71,7 @@ class StoredAgentKeptTest {
                     AgentDefinition.of("helper", "any")
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
-            ManagedSession session = runtime.in(Scope.local()).sessionManagement().createSession(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id()));
+            ManagedSession session = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA));
             TurnService turns = registry.get(TurnService.class);
 
             awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "One."), TurnListener.NOBODY));
@@ -96,7 +96,7 @@ class StoredAgentKeptTest {
                     AgentDefinition.of("helper", "model-one")
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
-            ManagedSession opened = runtime.in(Scope.local()).sessionManagement().createSession(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id()));
+            ManagedSession opened = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA));
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "One."));
@@ -123,7 +123,7 @@ class StoredAgentKeptTest {
                             .withDescription("Helps.")
                             .withInstructions("You help.")
                             .withToolBindings(ToolBinding.of("lookup"))));
-            SessionId session = runtime.in(Scope.local()).sessionManagement().createSession(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id())).id();
+            SessionId session = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA)).id();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "One."));
             registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null));

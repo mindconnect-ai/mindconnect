@@ -83,13 +83,6 @@ public final class RepositorySessionManagement implements SessionManagement {
         return opened(spec, spec.agent(), metadata);
     }
 
-    @Override
-    public SessionSpec specOn(UserId user, AgentId agent) {
-        AgentDefinition definition = agentRepository.find(agent).map(ManagedAgent::definition).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + agent.value()));
-        return SessionSpec.of(user, definition).withMetadata(ManagedSession.AGENT_ID, agent.value());
-    }
-
     /** The session the spec describes, on this definition, its directories admitted by the policy. */
     private ManagedSession opened(SessionSpec spec, AgentDefinition definition, Map<String, Object> metadata) {
         UserId user = spec.userId();

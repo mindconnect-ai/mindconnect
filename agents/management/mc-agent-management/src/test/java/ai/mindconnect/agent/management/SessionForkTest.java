@@ -180,7 +180,7 @@ class SessionForkTest {
     void a_fork_of_a_session_on_a_stored_agent_keeps_the_sessions_definition() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.createSession(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(stored.sessionSpec(ADA));
         agents.update(stored.id(), agent -> agent.withDefinition(HELPER.withInstructions("Help in German.")));
 
         ManagedSession fork = management.fork(source.id());
@@ -193,7 +193,7 @@ class SessionForkTest {
     void a_fork_taken_up_on_the_agent_as_it_is_now_has_the_history_and_the_new_definition() {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.createSession(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(stored.sessionSpec(ADA));
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         management.changeAgent(source.id(), HELPER.withModel("gpt-other"));
         AgentDefinition edited = HELPER.withInstructions("Help in German.");

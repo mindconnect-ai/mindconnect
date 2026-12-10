@@ -33,7 +33,6 @@ public final class NoSessionManagement implements SessionManagement {
     }
 
     @Override public ManagedSession createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }
-    @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession forkAsChild(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public List<ManagedSession> getChildSessions(SessionId sessionId) { throw new UnsupportedOperationException(); }

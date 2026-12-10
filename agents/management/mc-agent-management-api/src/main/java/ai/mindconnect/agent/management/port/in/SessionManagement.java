@@ -9,6 +9,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
@@ -46,7 +47,7 @@ public interface SessionManagement {
     /**
      * Opens a session that runs on the spec's agent from now on, whatever later becomes of the stored
      * agent it was taken from. A spec that names a stored agent ({@link ManagedSession#AGENT_ID}, as one
-     * made by {@link #specOn}) marks the session with that agent as it stands now, so the session can
+     * made by {@link ManagedAgent#sessionSpec}) marks the session with that agent as it stands now, so the session can
      * tell later whether the agent changed ({@link SessionAgent#outdated()}).
      *
      * <p>Its directories each have to pass the installation's {@link SessionDirectoryPolicy}, except
@@ -56,16 +57,6 @@ public interface SessionManagement {
      * @throws IllegalArgumentException for a directory the policy refuses
      */
     ManagedSession createSession(SessionSpec spec);
-
-    /**
-     * The spec of the user's session on a stored agent, to be made further with the spec's own
-     * methods and opened with {@link #createSession(SessionSpec)}: its agent is the stored one as it stands
-     * now, and its metadata names it ({@link ManagedSession#AGENT_ID}) as where the session's
-     * definition came from.
-     *
-     * @throws IllegalArgumentException for an agent that does not exist
-     */
-    SessionSpec specOn(UserId user, AgentId agent);
 
     /**
      * A new session that starts where this one stands: with everything said so far, and from then on

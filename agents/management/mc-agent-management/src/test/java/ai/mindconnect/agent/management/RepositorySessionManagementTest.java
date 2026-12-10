@@ -172,7 +172,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(owl.sessionSpec(ADA)).id();
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.empty()));
 
@@ -200,7 +200,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(owl.sessionSpec(ADA)).id();
         AgentDefinition changed = owl.definition().withModel("gpt-other");
 
         ManagedSession after = management.changeAgent(id, changed);
@@ -223,7 +223,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.createSession(management.specOn(ADA, owl.id())).id();
+        SessionId id = management.createSession(owl.sessionSpec(ADA)).id();
 
         agents.delete(owl.id());
 
@@ -277,13 +277,11 @@ class RepositorySessionManagementTest {
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
 
-        ManagedSession opened = management.createSession(management.specOn(ADA, owl.id()));
+        ManagedSession opened = management.createSession(owl.sessionSpec(ADA));
 
         assertThat(opened.userId()).isEqualTo(ADA);
         assertThat(opened.agentId()).contains(owl.id());
         assertThat(opened.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
-        assertThatThrownBy(() -> management.createSession(management.specOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent"))))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -314,7 +312,7 @@ class RepositorySessionManagementTest {
         SessionManagement placing = management(homes,
                 lifecycle(List.of(cleanedUp::add)));
 
-        ManagedSession referring = placing.createSession(placing.specOn(ADA, owl.id()));
+        ManagedSession referring = placing.createSession(owl.sessionSpec(ADA));
         assertThat(referring.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
         assertThat(referring.directories().workingDirectory()).contains(Path.of("/home/ada/" + referring.id().value()));
@@ -337,7 +335,6 @@ class RepositorySessionManagementTest {
         assertThat(under.parentId()).contains(referring.id());
         assertThat(placing.getChildSessions(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
-        assertThatThrownBy(() -> placing.specOn(ADA, AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> placing.createSession(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
         // A session runs on one agent: there is no spec without one.
         assertThatThrownBy(() -> SessionSpec.of(ADA, null)).isInstanceOf(NullPointerException.class);

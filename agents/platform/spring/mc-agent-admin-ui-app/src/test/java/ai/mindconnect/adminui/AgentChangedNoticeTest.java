@@ -69,7 +69,7 @@ class AgentChangedNoticeTest {
                     AgentDefinition.of("notice-test", "any")
                             .withDescription("Tests.")
                             .withInstructions("First instructions.")));
-            ManagedSession chat = sessions.createSession(sessions.specOn(DEV_USER, agent.id()));
+            ManagedSession chat = sessions.createSession(agent.sessionSpec(DEV_USER));
             registry.get(SessionStore.class).append(chat.id(), List.of(TurnMessage.user("Hello.").inTurn(TurnId.of("t1")),
                     TurnMessage.assistant("Hi.").inTurn(TurnId.of("t1"))));
             assertThat(page(chat)).doesNotContain("chat-agent-notice");

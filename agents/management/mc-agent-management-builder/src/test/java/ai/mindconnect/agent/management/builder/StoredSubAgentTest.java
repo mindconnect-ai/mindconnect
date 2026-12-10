@@ -64,7 +64,7 @@ class StoredSubAgentTest {
                             .withDescription("Leads.")
                             .withInstructions("Lead instructions.")
                             .withSubAgents(List.of("researcher"))));
-            ManagedSession opened = runtime.get(SessionManagement.class).createSession(runtime.get(SessionManagement.class).specOn(UserId.of("ada"), lead.id()));
+            ManagedSession opened = runtime.get(SessionManagement.class).createSession(lead.sessionSpec(UserId.of("ada")));
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Research it.");
@@ -131,7 +131,7 @@ class StoredSubAgentTest {
                         .withDescription("Leads.")
                         .withInstructions("Lead instructions.")
                         .withSubAgents(List.of("researcher"))));
-        ManagedSession opened = sessions.createSession(sessions.specOn(UserId.of("ada"), lead.id()));
+        ManagedSession opened = sessions.createSession(lead.sessionSpec(UserId.of("ada")));
         runtime.turnService().ask(opened.id(), "Research it.");
         return opened;
     }

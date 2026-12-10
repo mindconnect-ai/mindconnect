@@ -1046,7 +1046,7 @@ public class ChatUiController {
         long start = System.currentTimeMillis();
         ManagedSession test = null;
         try {
-            SessionSpec spec = sessionManagement.specOn(chat.userId(), def.id()).childOf(chat.id())
+            SessionSpec spec = def.sessionSpec(chat.userId()).childOf(chat.id())
                     .withDirectories(chat.directories());
             test = sessionManagement.createSession(spec);
             // Spares the title generator a call for a session that is gone in a minute.
