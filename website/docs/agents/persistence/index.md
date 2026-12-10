@@ -62,53 +62,35 @@ private SessionRuntime onFiles() {
 }
 ```
 
-In Postgres a session survives a restart too, and a `DataSourceSetting` beside the
-`PersistenceSetting` says how to reach the database:
+In Postgres a session survives a restart too; a `DataSourceSetting` with the JDBC URL, user and
+password says how to reach the database:
 
 ```java
-private SessionRuntime inPostgres(DataSourceSetting database) {
+private SessionRuntime inPostgres(String jdbcUrl) {
     return new SessionRuntimeBuilder()
             .modelGateway(model)
             .dataDirectory(data)
             .agent(ASSISTANT)
             .setting(PersistenceSetting.of(Persistence.POSTGRES))
-            .setting(database)
+            .setting(DataSourceSetting.of(jdbcUrl, USER, PASSWORD))
             .build();
 }
 ```
 
-`database` says where the database is: the JDBC URL, the user, the password and, if 10 connections
-are not right, the pool size. For example:
-
-```java
-DataSourceSetting database = DataSourceSetting.of(
-                "jdbc:postgresql://localhost:5432/mindconnect", "mindconnect", password)
-        .withPoolSize(20);
-```
-
-A server sets the same as properties:
-
-```properties
-persistence.kind=postgres
-datasource.url=jdbc:postgresql://localhost:5432/mindconnect
-datasource.username=mindconnect
-datasource.password=${MC_DB_PASSWORD}
-datasource.pool-size=20
-```
-
-The demo points `database` at a new, empty schema for each run (`DemoDatabase.freshSchema()`).
+A server says the same with `persistence.kind=postgres` and `datasource.url`, `.username`,
+`.password` ([all keys](#the-same-as-properties)).
 
 `ManagementRuntimeBuilder` takes the same settings, and one `PersistenceSetting` moves every store
 of the installation — sessions, stored agents and skills, traces, todo lists, memories
 (`ManagementPersistenceDemoTest`):
 
 ```java
-private ManagementRuntime inPostgres(DataSourceSetting database) {
+private ManagementRuntime inPostgres(String jdbcUrl) {
     return new ManagementRuntimeBuilder()
             .modelGateway(model)
             .dataDirectory(data)
             .setting(PersistenceSetting.of(Persistence.POSTGRES))
-            .setting(database)
+            .setting(DataSourceSetting.of(jdbcUrl, USER, PASSWORD))
             .build();
 }
 ```

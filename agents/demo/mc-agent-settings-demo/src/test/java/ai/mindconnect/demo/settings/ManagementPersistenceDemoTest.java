@@ -1,5 +1,7 @@
 package ai.mindconnect.demo.settings;
 
+import static ai.mindconnect.demo.settings.DemoDatabase.PASSWORD;
+import static ai.mindconnect.demo.settings.DemoDatabase.USER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -59,8 +61,8 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void in_postgres_agents_and_sessions_survive_a_restart() {
-        DataSourceSetting database = DemoDatabase.freshSchema();
-        assertSurvived(() -> inPostgres(database), haveOneTurnIn(() -> inPostgres(database)));
+        String jdbcUrl = DemoDatabase.freshSchemaUrl();
+        assertSurvived(() -> inPostgres(jdbcUrl), haveOneTurnIn(() -> inPostgres(jdbcUrl)));
     }
 
     /** Stores the agent and has one turn in a session on it; the session's id. */
@@ -101,12 +103,12 @@ class ManagementPersistenceDemoTest {
                 .build();
     }
 
-    private ManagementRuntime inPostgres(DataSourceSetting database) {
+    private ManagementRuntime inPostgres(String jdbcUrl) {
         return new ManagementRuntimeBuilder()
                 .modelGateway(model)
                 .dataDirectory(data)
                 .setting(PersistenceSetting.of(Persistence.POSTGRES))
-                .setting(database)
+                .setting(DataSourceSetting.of(jdbcUrl, USER, PASSWORD))
                 .build();
     }
 }
