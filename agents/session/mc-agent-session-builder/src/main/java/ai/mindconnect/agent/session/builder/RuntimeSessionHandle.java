@@ -212,7 +212,7 @@ public final class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
-    public SessionId getSessionId() {
+    public SessionId sessionId() {
         return session.id();
     }
 

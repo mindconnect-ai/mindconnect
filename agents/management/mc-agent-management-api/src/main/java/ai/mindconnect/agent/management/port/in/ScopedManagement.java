@@ -24,7 +24,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 public interface ScopedManagement {
 
     /** The namespace and the user everything done here is done in; for {@code current()} the calling thread's. */
-    Scope getScope();
+    Scope scope();
 
     /** The agents of the scope's namespace. */
     AgentManagement agentManagement();

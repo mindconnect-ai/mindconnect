@@ -54,7 +54,7 @@ public final class StoredAgentDemo {
                             .withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. same session: " + session.ask(question));
-            System.out.println("   its agent: " + inLocal.sessionManagement().getSession(session.getSessionId())
+            System.out.println("   its agent: " + inLocal.sessionManagement().getSession(session.sessionId())
                     .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
             ManagedSessionHandle fork = session.fork();
             fork.useAgent("explainer");

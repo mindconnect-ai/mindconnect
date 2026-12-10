@@ -83,7 +83,7 @@ class ManagementPersistenceDemoTest {
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             try (ManagedSessionHandle session = ada.openSession("assistant")) {
                 session.ask("I am Ada.");
-                return session.getSessionId();
+                return session.sessionId();
             }
         }
     }

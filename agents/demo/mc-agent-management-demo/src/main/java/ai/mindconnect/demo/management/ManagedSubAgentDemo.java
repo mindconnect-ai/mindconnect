@@ -117,7 +117,7 @@ public final class ManagedSubAgentDemo {
 
                     // A sub-agent's session, in the foreground or the background, names its agent and its session.
                     private String who(SessionId sessionId) {
-                        return labels.computeIfAbsent(sessionId, id -> labelOf(id.equals(session.getSessionId())
+                        return labels.computeIfAbsent(sessionId, id -> labelOf(id.equals(session.sessionId())
                                 ? session.getSession()
                                 : session.getSubAgentSessions().stream().filter(sub -> sub.id().equals(id)).findFirst().orElseThrow()));
                     }

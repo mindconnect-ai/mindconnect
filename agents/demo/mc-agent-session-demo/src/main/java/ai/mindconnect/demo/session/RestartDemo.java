@@ -50,7 +50,7 @@ public final class RestartDemo {
         TurnId waitingTurn;
         try (SessionRuntime runtime = runtimeOver(dataDirectory);
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
-            sessionId = session.getSessionId();
+            sessionId = session.sessionId();
             String introduction = "My name is Ada and my favourite colour is teal.";
             System.out.println("> " + introduction + "\n" + session.ask(introduction));
         }

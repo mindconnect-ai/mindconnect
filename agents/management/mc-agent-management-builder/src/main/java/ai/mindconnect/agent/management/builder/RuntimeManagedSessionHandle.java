@@ -60,20 +60,20 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public Scope getScope() {
+    public Scope scope() {
         return scope;
     }
 
     @Override
     public ManagedSessionHandle fork() {
         session.requireOpen();
-        return runtime.handOut(scope, sessionManagement.fork(getSessionId()).id());
+        return runtime.handOut(scope, sessionManagement.fork(sessionId()).id());
     }
 
     @Override
     public ManagedSession rename(String title) {
         session.requireOpen();
-        return sessionManagement.rename(getSessionId(), title);
+        return sessionManagement.rename(sessionId(), title);
     }
 
     @Override
@@ -81,25 +81,25 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
         session.requireOpen();
         AgentId agent = agentManagement.findByName(agentName).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agentName)).id();
-        return sessionManagement.useAgent(getSessionId(), agent);
+        return sessionManagement.useAgent(sessionId(), agent);
     }
 
     @Override
     public ManagedSession attachFile(SessionAttachment file) {
         session.requireOpen();
-        return sessionManagement.attachFile(getSessionId(), file);
+        return sessionManagement.attachFile(sessionId(), file);
     }
 
     @Override
     public ManagedSession detachFile(String fileName) {
         session.requireOpen();
-        return sessionManagement.detachFile(getSessionId(), fileName);
+        return sessionManagement.detachFile(sessionId(), fileName);
     }
 
     @Override
     public void delete() {
         session.requireOpen();
-        sessionManagement.delete(getSessionId());
+        sessionManagement.delete(sessionId());
         close();
     }
 
@@ -189,8 +189,8 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public SessionId getSessionId() {
-        return session.getSessionId();
+    public SessionId sessionId() {
+        return session.sessionId();
     }
 
     @Override

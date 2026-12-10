@@ -77,14 +77,14 @@ public final class BackgroundApprovalDemo {
                 @Override
                 public void event(TurnEvent event) {
                     if (event.event() instanceof TurnStreamEvent.ToolCallResult result
-                        && !event.sessionId().equals(session.getSessionId())) {
+                        && !event.sessionId().equals(session.sessionId())) {
                         System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
                     }
                 }
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
                 }

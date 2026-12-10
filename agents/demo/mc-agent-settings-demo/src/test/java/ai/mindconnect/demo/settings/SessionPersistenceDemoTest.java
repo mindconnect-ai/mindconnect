@@ -84,7 +84,7 @@ class SessionPersistenceDemoTest {
         try (SessionRuntime runtime = runtime(settings);
              SessionHandle session = runtime.openSession(SessionSpec.of(ASSISTANT))) {
             session.ask("I am Ada.");
-            return session.getSessionId();
+            return session.sessionId();
         }
     }
 }

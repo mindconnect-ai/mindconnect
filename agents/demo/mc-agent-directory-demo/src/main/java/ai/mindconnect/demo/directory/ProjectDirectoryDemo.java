@@ -110,7 +110,7 @@ public final class ProjectDirectoryDemo {
                 .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(coder).inDirectory(project))) {
 
-            Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.getSessionId(), coder.name()));
+            Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.sessionId(), coder.name()));
             session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {

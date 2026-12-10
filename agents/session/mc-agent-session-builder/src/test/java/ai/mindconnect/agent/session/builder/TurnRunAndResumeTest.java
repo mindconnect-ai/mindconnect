@@ -309,7 +309,7 @@ class TurnRunAndResumeTest {
             Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.text()).isEqualTo("Ran it.");
-            assertThat(runtime.turnService().findTurn(turnId).orElseThrow().sessionId()).isEqualTo(handle.getSessionId());
+            assertThat(runtime.turnService().findTurn(turnId).orElseThrow().sessionId()).isEqualTo(handle.sessionId());
         }
     }
 

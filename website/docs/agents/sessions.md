@@ -28,7 +28,7 @@ try (SessionHandle fork = original.fork()) {
 
     System.out.println("Sessions, newest first:");
     for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
-        SessionHandle handle = session.id().equals(fork.getSessionId()) ? fork : original;
+        SessionHandle handle = session.id().equals(fork.sessionId()) ? fork : original;
         String name = handle == fork ? "fork" : "original";
         System.out.println("  " + session.id().value() + " (" + name + ", "
             + handle.getMessages().size() + " messages)");
@@ -43,7 +43,7 @@ from where a session stands, needs no management:
 List<Session> mine = sessionService.getSessions(user);                // newest first
 SessionHandle fork = session.fork();                                  // a copy that goes its own way
 Session child = sessionService.createSession(SessionSpec.forkOf(session.getSession())
-        .childOf(session.getSessionId()));                            // the same, under the session
+        .childOf(session.sessionId()));                            // the same, under the session
 ```
 
 - `getSessions(user)` returns the user's sessions that stand under no other, newest
@@ -60,7 +60,7 @@ Session child = sessionService.createSession(SessionSpec.forkOf(session.getSessi
   without a result. It is a closed turn in the fork; it runs on, and asks what
   it asks, only in the source. Steering messages and follow-ups waiting for the
   source stay with it (`ForkDemo`).
-- `childOf(session.getSessionId())` makes the same copy with the source as its parent: it is not in
+- `childOf(session.sessionId())` makes the same copy with the source as its parent: it is not in
   `getSessions`, and a listener of the source hears it.
 
 With management installed, `SessionManagement.fork` and `forkAsChild` make the
@@ -200,8 +200,8 @@ asked for (`TurnMessage.usage()`, `llmConfigName()`, `modelName()`). A session's
 usage is counted from them:
 
 ```java
-SessionUsage own = sessionService.getUsage(session.getSessionId(), false);  // the model calls of its own turns
-SessionUsage all = sessionService.getUsage(session.getSessionId(), true);   // and those of its sub-agents' sessions
+SessionUsage own = sessionService.getUsage(session.sessionId(), false);  // the model calls of its own turns
+SessionUsage all = sessionService.getUsage(session.sessionId(), true);   // and those of its sub-agents' sessions
 own.total();      // Usage(inputTokens, outputTokens, cachedInputTokens, reasoningTokens)
 own.byModel();    // per config, model and UTC day
 ```

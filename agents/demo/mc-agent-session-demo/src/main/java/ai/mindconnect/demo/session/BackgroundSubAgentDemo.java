@@ -87,7 +87,7 @@ public final class BackgroundSubAgentDemo {
             session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromLead = event.sessionId().equals(session.getSessionId());
+                    boolean fromLead = event.sessionId().equals(session.sessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
                             leadTurns.put(turnId, leadTurns.size() + 1);
@@ -112,7 +112,7 @@ public final class BackgroundSubAgentDemo {
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
                 }
@@ -120,7 +120,7 @@ public final class BackgroundSubAgentDemo {
                 // Told for every turn of the tree: the researcher's in the background as well as the lead's.
                 @Override
                 public void ended(Turn turn) {
-                    if (turn.sessionId().equals(session.getSessionId())) {
+                    if (turn.sessionId().equals(session.sessionId())) {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
                         System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),

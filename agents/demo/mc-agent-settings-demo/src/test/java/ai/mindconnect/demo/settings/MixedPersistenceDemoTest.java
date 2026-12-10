@@ -69,7 +69,7 @@ class MixedPersistenceDemoTest {
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {
                 handle.ask("I am Ada.");
-                session = handle.getSessionId();
+                session = handle.sessionId();
             }
 
             assertThat(registry.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
@@ -98,7 +98,7 @@ class MixedPersistenceDemoTest {
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {
                 handle.ask("I am Ada.");
-                session = handle.getSessionId();
+                session = handle.sessionId();
             }
 
             assertThat(registry.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
