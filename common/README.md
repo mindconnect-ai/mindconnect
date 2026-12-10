@@ -16,7 +16,6 @@ used on its own — pull in just the one you need.
 | Module | Purpose |
 |--------|---------|
 | `mc-common` | Domain primitives and shared types |
-| `mc-webscraper` | Web scraping and content extraction |
 | `mc-pathaccessor` | Navigate and read/write nested object & JSON paths |
 | `mc-script-mini` | Minimal embeddable script runner |
 | `mc-schema` | A small typed model of the JSON-Schema subset inputs are declared with, built with a fluent API |

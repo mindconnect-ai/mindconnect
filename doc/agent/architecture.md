@@ -41,7 +41,6 @@ their dependencies.
 - **`common/`** — shared, dependency-light libraries
   - `mc-common`: domain primitives and shared types
   - `mc-schema`: typed model of the JSON-Schema subset used for tool signatures and workflow params
-  - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends)
   - `mc-pathaccessor`: navigate / read / write nested object & JSON paths
   - `mc-script-mini`: minimal embeddable script runner (MiniScript)
   - `mc-initial-data`: seed an app from bundled entries on first run (plain Java, SLF4J only)
@@ -59,6 +58,7 @@ their dependencies.
   - `mc-task-queue-file`: file-backed stores, a JSON file per task and per shared-state id, one process
     per directory (lock file); the in-memory store's transitions, written through
   - `mc-taskqueue-demo-app`, `mc-taskqueue-cluster-demo`: runnable demos
+  - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends), what the demos scrape with
 
 - **`workflow/`** — small, fast workflow engine, embeddable as a library into any Java app
   (steps, control flow, scoped variables, MiniScript/SpEL)

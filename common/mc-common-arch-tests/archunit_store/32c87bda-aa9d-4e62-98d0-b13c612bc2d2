@@ -1,2 +1,0 @@
-ai.mindconnect.webscraper.BaseWebScraperOptions.<init>(java.lang.String, java.util.List, boolean, boolean, boolean, java.util.List, java.util.List, boolean, boolean, boolean, boolean, boolean, java.lang.String) takes 13 parameters
-ai.mindconnect.webscraper.WebScraperOptions.<init>(java.lang.String, java.util.List, boolean, boolean, boolean, java.util.List, java.util.List, boolean, boolean, boolean, boolean, boolean, java.lang.String, boolean, java.lang.Integer) takes 15 parameters

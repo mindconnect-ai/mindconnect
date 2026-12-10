@@ -57,7 +57,6 @@
         <module>filestore/mc-file-store-file</module>
         <module>common/mc-pathaccessor</module>
         <module>common/mc-script-mini</module>
-        <module>common/mc-webscraper</module>
         <module>common/mc-initial-data</module>
         <module>common/mc-initial-data-spring</module>
         <module>common/mc-arch-rules</module>
@@ -78,6 +77,7 @@
         <module>taskqueue/mc-task-queue-schedule</module>
         <module>taskqueue/mc-task-queue-jdbc</module>
         <module>taskqueue/mc-task-queue-file</module>
+        <module>taskqueue/mc-webscraper</module>
         <module>taskqueue/mc-taskqueue-demo-app</module>
         <module>taskqueue/mc-taskqueue-cluster-demo</module>
 

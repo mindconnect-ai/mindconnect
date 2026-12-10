@@ -140,11 +140,6 @@
                 <artifactId>mc-shared-lock-pg</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-webscraper</artifactId>
-                <version>${project.version}</version>
-            </dependency>
             <!-- taskqueue/ -->
             <dependency>
                 <groupId>ai.mindconnect</groupId>
@@ -164,6 +159,11 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-task-queue-schedule</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-webscraper</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- filestore/ -->
