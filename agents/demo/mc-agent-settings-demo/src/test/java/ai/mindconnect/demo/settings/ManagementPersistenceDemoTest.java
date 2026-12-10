@@ -49,7 +49,7 @@ class ManagementPersistenceDemoTest {
 
         try (ManagementRuntime runtime = inMemory()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
-            assertThat(ada.agentManagement().findByName("assistant")).isEmpty();
+            assertThat(ada.agentManagement().findAgentByName("assistant")).isEmpty();
             assertThat(ada.sessionManagement().getSessions(ADA)).isEmpty();
         }
     }
@@ -81,7 +81,7 @@ class ManagementPersistenceDemoTest {
     private static void assertSurvived(Supplier<ManagementRuntime> installation, SessionId session) {
         try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
-            assertThat(ada.agentManagement().findByName("assistant")).isPresent();
+            assertThat(ada.agentManagement().findAgentByName("assistant")).isPresent();
             assertThat(ada.sessionManagement().getMessages(session)).extracting(message -> message.message().text())
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }

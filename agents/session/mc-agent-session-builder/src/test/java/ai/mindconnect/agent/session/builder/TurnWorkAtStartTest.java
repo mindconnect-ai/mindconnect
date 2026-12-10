@@ -135,7 +135,7 @@ class TurnWorkAtStartTest {
             model.callTool("c1", "deploy", Map.of());
             answered = before.turnService().run(TurnRequest.text(answeredIn, "Deploy it.")).id();
             SessionStore store = registry.get(SessionStore.class);
-            TurnMessage question = store.messages(answeredIn).stream()
+            TurnMessage question = store.findMessages(answeredIn).stream()
                     .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).findFirst().orElseThrow();
             InterruptionAnswer.approve("c1").writeOnto(question, false,
                     (messageId, change) -> store.updateMessageMetadata(answeredIn, messageId, change));

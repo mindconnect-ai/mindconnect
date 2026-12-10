@@ -41,15 +41,15 @@ class FileUserMemoryRepositoryTest {
                 .contains("type: feedback\n", "source: s1\n")
                 .endsWith("---\n\nAlways answer in German.\n\nWhy: she asked to.\n");
         assertThat(repo.find(ALICE, null, "preferred-language")).contains(entry);
-        assertThat(repo.findByUser(ALICE)).containsExactly(entry);
+        assertThat(repo.findByUserId(ALICE)).containsExactly(entry);
     }
 
     @Test
     void usersAndNamespacesAreKeptApart() {
         new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).save(entry(ALICE, "role"));
 
-        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).findByUser(UserId.of("bob"))).isEmpty();
-        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(new Namespace("other"))).findByUser(ALICE)).isEmpty();
+        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).findByUserId(UserId.of("bob"))).isEmpty();
+        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(new Namespace("other"))).findByUserId(ALICE)).isEmpty();
     }
 
     @Test
@@ -60,8 +60,8 @@ class FileUserMemoryRepositoryTest {
 
         scope.runIn(Scope.of(NS), () -> repo.save(entry(ALICE, "role")));
 
-        assertThat(scope.runIn(Scope.of(other), () -> repo.findByUser(ALICE))).isEmpty();
-        assertThat(scope.runIn(Scope.of(NS), () -> repo.findByUser(ALICE)))
+        assertThat(scope.runIn(Scope.of(other), () -> repo.findByUserId(ALICE))).isEmpty();
+        assertThat(scope.runIn(Scope.of(NS), () -> repo.findByUserId(ALICE)))
                 .extracting(MemoryEntry::name).containsExactly("role");
         assertThat(dir.resolve("acme/memory")).isDirectory();
         assertThat(dir.resolve("other/memory/alice%40example.com/role.md")).doesNotExist();
@@ -74,7 +74,7 @@ class FileUserMemoryRepositoryTest {
 
         assertThat(repo.delete(ALICE, null, "role")).isTrue();
         assertThat(repo.delete(ALICE, null, "role")).isFalse();
-        assertThat(repo.findByUser(ALICE)).isEmpty();
+        assertThat(repo.findByUserId(ALICE)).isEmpty();
     }
 
     @Test
@@ -116,7 +116,7 @@ class FileUserMemoryRepositoryTest {
         assertThat(dir.resolve("acme/memory/alice%40example.com/agents/" + secretary.value() + "/role.md")).exists();
         assertThat(repo.find(ALICE, secretary, "role")).get().extracting(MemoryEntry::agentId).isEqualTo(secretary);
         assertThat(repo.find(ALICE, null, "role")).get().extracting(MemoryEntry::agentId).isNull();
-        assertThat(repo.findByUser(ALICE)).hasSize(2);
+        assertThat(repo.findByUserId(ALICE)).hasSize(2);
 
         assertThat(repo.delete(ALICE, secretary, "role")).isTrue();
         assertThat(repo.find(ALICE, null, "role")).isPresent();

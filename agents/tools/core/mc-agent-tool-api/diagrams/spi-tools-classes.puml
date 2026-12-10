@@ -21,7 +21,7 @@ package tool {
     +get(): ToolRegistry
   }
   interface Connections {
-    +of(userId: UserId, provider: String): List<ToolConnection>
+    +getConnections(userId: UserId, provider: String): List<ToolConnection>
     +resolve(userId: UserId, provider: String, key: String): Optional<ToolConnection>
     {static} +none(): Connections
   }
@@ -266,11 +266,11 @@ package tool {
     +execute(call: ToolCall): ToolOutput
   }
   interface ToolRepository {
-    +settings(toolName: String): ToolSettings
-    +all(): Map<String, ToolSettings>
+    +getSettings(toolName: String): ToolSettings
+    +getAllSettings(): Map<String, ToolSettings>
     +save(toolName: String, settings: ToolSettings): void
     +delete(toolName: String): void
-    +version(): long
+    +getVersion(): long
   }
   class BoundConnections {
     -byParam: Map<String, ToolConnection>

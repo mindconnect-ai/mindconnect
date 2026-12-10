@@ -74,7 +74,7 @@ public class SessionUsageUiController {
     public ResponseEntity<?> agentUsage(@PathVariable("id") String agentIdValue,
                                         @CurrentUser UserId user) {
         AgentId agentId = AgentId.of(agentIdValue);
-        return agentManagement.findAgent(agentId)
+        return agentManagement.findAgentById(agentId)
                 .<ResponseEntity<?>>map(agent -> {
                     List<ManagedSession> listed = sessionManagement.getSessions(user, agentId);
                     SessionCost cost = sessionCostService.costOf(listed);

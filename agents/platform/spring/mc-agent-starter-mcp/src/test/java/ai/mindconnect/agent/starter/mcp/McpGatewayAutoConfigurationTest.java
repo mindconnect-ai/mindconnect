@@ -165,11 +165,11 @@ class McpGatewayAutoConfigurationTest {
                 @Override
                 public McpDiscoveryStore discoveryStore(ai.mindconnect.agent.scope.ScopeSupplier scope) {
                     return new McpDiscoveryStore() {
-                        @Override public java.util.Optional<ai.mindconnect.mcp.gateway.domain.McpDiscovery> find(
+                        @Override public java.util.Optional<ai.mindconnect.mcp.gateway.domain.McpDiscovery> findById(
                                 McpServerId server) { return java.util.Optional.empty(); }
                         @Override public void save(McpServerId server,
                                                    ai.mindconnect.mcp.gateway.domain.McpDiscovery discovery) { }
-                        @Override public boolean delete(McpServerId server) { return false; }
+                        @Override public boolean deleteById(McpServerId server) { return false; }
                     };
                 }
             };

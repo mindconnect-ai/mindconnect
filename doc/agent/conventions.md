@@ -72,7 +72,7 @@ once is `submit…`: `run` and `submit`, `resume` and `submitResume`.
 A no-argument accessor that only hands out what is held, without I/O or fresh
 computation, is named after the thing, record style (`sessionId()`, `scope()`,
 `sessionService()`); `get…` and `find…` stay for real queries that load,
-assemble or look up (`getSession()`, `getMessages()`, `findAgent(id)`), and for
+assemble or look up (`getSession()`, `getMessages()`, `findAgentById(id)`), and for
 beans a framework binds by JavaBeans names.
 
 | Good | Bad |

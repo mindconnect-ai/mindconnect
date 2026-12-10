@@ -114,9 +114,9 @@ final class SessionStatusPublisher implements SessionListener, TaskListener {
 
     /** The session at the top of the tree; empty for a session that is gone. */
     private Optional<SessionId> topOf(SessionId sessionId) {
-        Optional<Session> session = sessionStore.get().find(sessionId);
+        Optional<Session> session = sessionStore.get().findById(sessionId);
         while (session.isPresent() && session.get().parentId().isPresent()) {
-            session = session.get().parentId().flatMap(sessionStore.get()::find);
+            session = session.get().parentId().flatMap(sessionStore.get()::findById);
         }
         return session.map(Session::id);
     }

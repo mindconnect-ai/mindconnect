@@ -50,7 +50,7 @@ public class PreferenceService {
     /** Everything the scope remembers; empty when it remembers nothing. */
     public Preferences get(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
-        return preferenceRepository.find(userId, checkScope(scope)).orElseGet(() -> Preferences.empty(userId, scope));
+        return preferenceRepository.findByUserIdAndScope(userId, checkScope(scope)).orElseGet(() -> Preferences.empty(userId, scope));
     }
 
     /** One value, if the scope has it. */
@@ -85,7 +85,7 @@ public class PreferenceService {
             }
         });
         synchronized (locks.computeIfAbsent(userId, id -> new Object())) {
-            Preferences current = preferenceRepository.find(userId, scope).orElseGet(() -> Preferences.empty(userId, scope));
+            Preferences current = preferenceRepository.findByUserIdAndScope(userId, scope).orElseGet(() -> Preferences.empty(userId, scope));
             Map<String, String> next = new LinkedHashMap<>(current.values());
             change.forEach((key, value) -> {
                 if (value == null) next.remove(key);
@@ -98,7 +98,7 @@ public class PreferenceService {
                 throw new IllegalArgumentException("A preference scope holds at most " + MAX_KEYS + " keys.");
             }
             if (next.isEmpty()) {
-                preferenceRepository.delete(userId, scope);
+                preferenceRepository.deleteByUserIdAndScope(userId, scope);
                 return Preferences.empty(userId, scope);
             }
             Preferences saved = new Preferences(userId, scope, next, clock.instant());
@@ -111,7 +111,7 @@ public class PreferenceService {
     public void clear(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
         synchronized (locks.computeIfAbsent(userId, id -> new Object())) {
-            preferenceRepository.delete(userId, checkScope(scope));
+            preferenceRepository.deleteByUserIdAndScope(userId, checkScope(scope));
         }
     }
 

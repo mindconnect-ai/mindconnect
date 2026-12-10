@@ -151,7 +151,7 @@ public class MigrationService {
     private List<PendingMigration> pendingAgents() {
         List<PendingMigration> result = new ArrayList<>();
         for (BundledSeeds.Seed<ManagedAgent> seed : seeds.agents()) {
-            Optional<ManagedAgent> existing = agentManagement.findByName(seed.name());
+            Optional<ManagedAgent> existing = agentManagement.findAgentByName(seed.name());
             pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFieldMapper::toFields).orElse(null),
                     agentFieldMapper.toFields(seed.record()), objectMapper)
                     .ifPresent(result::add);
@@ -237,7 +237,7 @@ public class MigrationService {
     private boolean applyAgent(String name) {
         Optional<ManagedAgent> incoming = bundledAgent(name);
         if (incoming.isEmpty()) return false;
-        Optional<ManagedAgent> stored = agentManagement.findByName(name);
+        Optional<ManagedAgent> stored = agentManagement.findAgentByName(name);
         if (stored.isEmpty()) {
             agentManagement.create(incoming.get());
         } else {
@@ -293,7 +293,7 @@ public class MigrationService {
                     .map(merged -> { llmConfigRepository.save(merged); return true; })
                     .orElse(false);
             case AGENT -> bundledAgent(name)
-                    .flatMap(incoming -> agentManagement.findByName(name)
+                    .flatMap(incoming -> agentManagement.findAgentByName(name)
                             .flatMap(stored -> mergeField(agentFieldMapper.toFields(stored), agentFieldMapper.toFields(incoming),
                                     field, ObjectNode.class, objectMapper)
                                     .map(merged -> agentManagement.update(stored.id(), stored.version(),

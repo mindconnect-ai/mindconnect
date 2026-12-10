@@ -58,7 +58,7 @@ import java.util.function.UnaryOperator;
  * <p><b>Groups.</b> A log may sort its records into groups — the messages of
  * one turn among a session's — given by the record ({@link Builder#group}). The
  * group is the last part of the file name, {@code 0000000012_<id>@<group>.json},
- * so the index knows it from the names alone and {@link #all(Object, String)}
+ * so the index knows it from the names alone and {@link #findAll(Object, String)}
  * opens only that group's files. A record without a group keeps the plain name.
  * A file written before its log had groups is read once, when the index is
  * loaded, and renamed to name its group.
@@ -101,32 +101,32 @@ public class RecordLog<P, R> {
             throw new IllegalArgumentException("offset and limit must not be negative");
         }
         Path d = dirOf(parent);
-        List<LogState.Entry> entries = state(d).entries();
+        List<LogState.Entry> entries = getState(d).entries();
         int from = (int) Math.min(offset, entries.size());
         int to = (int) Math.min((long) from + limit, entries.size());
         return read(d, entries.subList(from, to));
     }
 
     /** Every record, in key order. */
-    public List<R> all(P parent) {
+    public List<R> findAll(P parent) {
         Path d = dirOf(parent);
-        return read(d, state(d).entries());
+        return read(d, getState(d).entries());
     }
 
     /** Every record of the group, in key order; only their files are opened. */
-    public List<R> all(P parent, String group) {
+    public List<R> findAll(P parent, String group) {
         Path d = dirOf(parent);
-        return read(d, state(d).entriesOf(group));
+        return read(d, getState(d).entriesOf(group));
     }
 
     public Optional<R> find(P parent, String recordId) {
         Path d = dirOf(parent);
-        LogState.Entry entry = state(d).byId(recordId);
+        LogState.Entry entry = getState(d).byId(recordId);
         return entry == null ? Optional.empty() : files.read(d.resolve(entry.fileName()));
     }
 
     public int count(P parent) {
-        return state(dirOf(parent)).entries().size();
+        return getState(dirOf(parent)).entries().size();
     }
 
     /**
@@ -155,7 +155,7 @@ public class RecordLog<P, R> {
      * id — for importing, and for records whose key is their own (a summary's
      * first message, say). To change a stored record, use {@link #update}.
      */
-    public R put(P parent, R record) {
+    public R save(P parent, R record) {
         Objects.requireNonNull(record, "record");
         Path d = dirOf(parent);
         return files.locked(d, () -> {
@@ -253,7 +253,7 @@ public class RecordLog<P, R> {
      * unless this thread is inside a write already, where taking a second lock is
      * refused; then the directory is listed for this one read.
      */
-    private LogState state(Path d) {
+    private LogState getState(Path d) {
         LogState state = repo.get().logState(d);
         if (state != null) {
             return state;
@@ -416,7 +416,7 @@ public class RecordLog<P, R> {
         /**
          * The group a record belongs to, if any — the turn of a message, say: the last part of its
          * file name, so the records of one group are read without opening the others
-         * ({@link RecordLog#all(Object, String)}). The record's id must not hold {@code '@'} then.
+         * ({@link RecordLog#findAll(Object, String)}). The record's id must not hold {@code '@'} then.
          */
         public Builder<P, R> group(Function<R, Optional<String>> group) {
             this.group = Objects.requireNonNull(group, "group");

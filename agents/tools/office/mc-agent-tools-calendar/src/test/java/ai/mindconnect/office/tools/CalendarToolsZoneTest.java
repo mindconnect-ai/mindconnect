@@ -94,7 +94,7 @@ class CalendarToolsZoneTest {
             @Override public boolean usable() { return true; }
         };
         Connections connections = new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) {
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return "caldav".equals(provider) ? List.of(connection) : List.of();
             }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {

@@ -69,7 +69,7 @@ class AgentUiControllerTest {
                 SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessionRepository));
         scout = agents.create(ManagedAgent.of(SCOUT));
-        store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
+        store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
@@ -100,28 +100,28 @@ class AgentUiControllerTest {
         ResponseEntity<?> response = controller.update(poet.id().value(), Map.of("name", "Scout"), user("alice"));
 
         assertThat(json.writeValueAsString(response.getBody())).contains("There is already an agent named 'Scout'");
-        assertThat(agents.findAgent(poet.id())).get().extracting(a -> a.definition().name()).isEqualTo("Poet");
+        assertThat(agents.findAgentById(poet.id())).get().extracting(a -> a.definition().name()).isEqualTo("Poet");
     }
 
     @Test
     void theFormSwitchesOffThatOtherAgentsMayCallTheAgent_andOnAgain() {
         controller.update(scout.id().value(), Map.of("name", "Scout", "callable", false), user("alice"));
-        assertThat(agents.findAgent(scout.id()).orElseThrow().definition().metadata())
+        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
                 .containsEntry("callable", false);
 
         controller.update(scout.id().value(), Map.of("name", "Scout", "callable", true), user("alice"));
-        assertThat(agents.findAgent(scout.id()).orElseThrow().definition().metadata())
+        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
                 .doesNotContainKey("callable");
     }
 
     @Test
     void theFormSetsHowMuchOfAToolResultTheModelIsShown_andBlankIsTheDefaultAgain() {
         controller.update(scout.id().value(), Map.of("name", "Scout", "maxToolResultChars", 5000), user("alice"));
-        assertThat(agents.findAgent(scout.id()).orElseThrow().definition().metadata())
+        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
                 .containsEntry("maxResultChars", 5000);
 
         controller.update(scout.id().value(), Map.of("name", "Scout", "maxToolResultChars", ""), user("alice"));
-        assertThat(agents.findAgent(scout.id()).orElseThrow().definition().metadata())
+        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
                 .doesNotContainKey("maxResultChars");
     }
 

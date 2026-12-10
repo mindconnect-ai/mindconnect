@@ -35,7 +35,7 @@ public final class SessionUsageReader {
     /** What the session's own turns used; not its sub-agents', nor the history a fork started with. */
     SessionUsage usage(SessionId sessionId) {
         Map<TurnId, Boolean> ofThisSession = new HashMap<>();
-        return SessionUsage.of(sessionStore.history(sessionId).stream()
+        return SessionUsage.of(sessionStore.getHistory(sessionId).stream()
                 .filter(stored -> stored.message().turnId() == null || ofThisSession.computeIfAbsent(
                         stored.message().turnId(), turnId -> isTurnOf(sessionId, turnId)))
                 .toList());

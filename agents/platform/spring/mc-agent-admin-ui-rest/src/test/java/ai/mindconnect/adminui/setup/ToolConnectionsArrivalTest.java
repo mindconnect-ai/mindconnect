@@ -110,7 +110,7 @@ class ToolConnectionsArrivalTest {
         assertThat(now.state()).isEqualTo(ConnectionState.CONNECTED);
         assertThat(now.stateDetail()).isNull();
         assertThat(now.value(Connection.ACCESS_TOKEN)).isEqualTo("new-token");
-        assertThat(service.of(david, "microsoft")).hasSize(1);
+        assertThat(service.getConnections(david, "microsoft")).hasSize(1);
     }
 
     @Test

@@ -30,10 +30,10 @@ abstract class ViewStoreContract {
 
         store.save(saved);
 
-        assertThat(store.load(me, id)).contains(saved);
+        assertThat(store.findView(me, id)).contains(saved);
         // Somebody else's list is nobody's.
-        assertThat(store.load(UserId.of("you"), id)).isEmpty();
-        assertThat(store.list(UserId.of("you"), null)).isEmpty();
+        assertThat(store.findView(UserId.of("you"), id)).isEmpty();
+        assertThat(store.findByUserIdAndKind(UserId.of("you"), null)).isEmpty();
     }
 
     @Test
@@ -49,14 +49,14 @@ abstract class ViewStoreContract {
         store.save(new StoredView(ViewId.saved(), "agent", me, "Rechnungen", ViewState.EMPTY, Map.of(),
                 Instant.parse("2026-09-23T11:00:00Z")));
 
-        assertThat(store.load(me, inbox).orElseThrow().state().query()).isEqualTo("Swisscom");
+        assertThat(store.findView(me, inbox).orElseThrow().state().query()).isEqualTo("Swisscom");
         // Newest first, and only the kind asked for — what a sidebar wants.
-        assertThat(store.list(me, "agent")).extracting(StoredView::title).containsExactly("Rechnungen", "Werbung");
-        assertThat(store.list(me, null)).hasSize(3);
+        assertThat(store.findByUserIdAndKind(me, "agent")).extracting(StoredView::title).containsExactly("Rechnungen", "Werbung");
+        assertThat(store.findByUserIdAndKind(me, null)).hasSize(3);
 
         store.delete(me, inbox);
-        assertThat(store.load(me, inbox)).isEmpty();
-        assertThat(store.list(me, null)).hasSize(2);
+        assertThat(store.findView(me, inbox)).isEmpty();
+        assertThat(store.findByUserIdAndKind(me, null)).hasSize(2);
     }
 
     @Test
@@ -69,7 +69,7 @@ abstract class ViewStoreContract {
         store.save(first);
         store.save(first.titled("Reklame"));
 
-        assertThat(store.list(me, null)).extracting(StoredView::title).containsExactly("Reklame");
+        assertThat(store.findByUserIdAndKind(me, null)).extracting(StoredView::title).containsExactly("Reklame");
     }
 
     @Test
@@ -80,17 +80,17 @@ abstract class ViewStoreContract {
         store.save(new StoredView(ViewId.of("x"), "agent", slashed, "one", ViewState.EMPTY, Map.of(), null));
         store.save(new StoredView(ViewId.of("f/x"), "agent", plain, "other", ViewState.EMPTY, Map.of(), null));
 
-        assertThat(store.load(slashed, ViewId.of("x")).orElseThrow().title()).isEqualTo("one");
-        assertThat(store.load(plain, ViewId.of("f/x")).orElseThrow().title()).isEqualTo("other");
-        assertThat(store.list(slashed, null)).extracting(StoredView::title).containsExactly("one");
+        assertThat(store.findView(slashed, ViewId.of("x")).orElseThrow().title()).isEqualTo("one");
+        assertThat(store.findView(plain, ViewId.of("f/x")).orElseThrow().title()).isEqualTo("other");
+        assertThat(store.findByUserIdAndKind(slashed, null)).extracting(StoredView::title).containsExactly("one");
     }
 
     @Test
     void nothing_saved_is_nothing_found() {
         ViewStore store = store();
 
-        assertThat(store.load(UserId.of("me"), ViewId.allInboxes())).isEmpty();
-        assertThat(store.list(UserId.of("me"), null)).isEqualTo(List.of());
+        assertThat(store.findView(UserId.of("me"), ViewId.allInboxes())).isEmpty();
+        assertThat(store.findByUserIdAndKind(UserId.of("me"), null)).isEqualTo(List.of());
         store.delete(UserId.of("me"), ViewId.allInboxes());   // nothing to delete is no error
     }
 }

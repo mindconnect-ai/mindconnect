@@ -1,6 +1,5 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -104,7 +103,7 @@ public class DungeonController {
         try {
             SessionManagement management = registry.get(SessionManagement.class);
             String session = management.createSession(
-                    registry.get(AgentManagement.class).findByName(AGENT).orElseThrow().sessionSpec(me())).id().value();
+                    registry.get(AgentManagement.class).findAgentByName(AGENT).orElseThrow().sessionSpec(me())).id().value();
             Adventure adventure = Adventure.start(scenario.get(), session, me().value());
             adventures().orElseThrow().store().save(adventure);
             return turn(adventure, "We play the scenario \"" + scenario.get().title() + "\". Premise: "
@@ -230,7 +229,7 @@ public class DungeonController {
 
     /** The agent is seeded from the jar's {@code initial-data} — into the start-up namespace; elsewhere it may be missing. */
     private String agentMissingNote() {
-        if (registry.get(AgentManagement.class).findByName(AGENT).isPresent()) return null;
+        if (registry.get(AgentManagement.class).findAgentByName(AGENT).isPresent()) return null;
         return "The agent '" + AGENT + "' is not installed in this namespace yet — Install → Migrations imports it.";
     }
 

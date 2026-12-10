@@ -52,7 +52,7 @@ final class SessionInbox {
 
     /** The steering messages, then the follow-ups, each oldest first. */
     List<WaitingMessage> waitingMessages(SessionId sessionId) {
-        return Stream.concat(sessionStore.findSteering(sessionId).waiting().stream(),
+        return Stream.concat(sessionStore.getSteering(sessionId).waiting().stream(),
                 followUps(sessionId).stream()).toList();
     }
 

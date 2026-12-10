@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.tools.usermemory.adapter.file;
 
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -68,7 +66,7 @@ public class FileUserMemoryRepository implements UserMemoryRepository {
     }
 
     @Override
-    public List<MemoryEntry> findByUser(UserId userId) {
+    public List<MemoryEntry> findByUserId(UserId userId) {
         List<MemoryEntry> entries = new ArrayList<>();
         Path dir = userDir(userId);
         readAll(userId, null, dir, entries);
@@ -83,7 +81,7 @@ public class FileUserMemoryRepository implements UserMemoryRepository {
     public List<MemoryEntry> findAll() {
         List<MemoryEntry> entries = new ArrayList<>();
         for (Path dir : directories(memoryDir())) {
-            entries.addAll(findByUser(UserId.of(decode(dir.getFileName().toString()))));
+            entries.addAll(findByUserId(UserId.of(decode(dir.getFileName().toString()))));
         }
         return entries;
     }

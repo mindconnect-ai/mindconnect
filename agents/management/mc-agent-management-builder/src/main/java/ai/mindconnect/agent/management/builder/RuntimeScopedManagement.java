@@ -102,7 +102,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
         Scope scope = scope();
         UserId user = user(scope);
         return runtime.callIn(scope, () -> {
-            ManagedAgent agent = runtime.agentManagement().findByName(agentName).orElseThrow(() ->
+            ManagedAgent agent = runtime.agentManagement().findAgentByName(agentName).orElseThrow(() ->
                     new IllegalArgumentException("There is no agent " + agentName));
             SessionManagement management = runtime.sessionManagement();
             SessionId opened = management.createSession(agent.sessionSpec(user)).id();

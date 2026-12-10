@@ -35,12 +35,12 @@ public final class RepositoryAgentManagement implements AgentManagement {
     }
 
     @Override
-    public Optional<ManagedAgent> findAgent(AgentId id) {
-        return agentRepository.find(id);
+    public Optional<ManagedAgent> findAgentById(AgentId id) {
+        return agentRepository.findById(id);
     }
 
     @Override
-    public Optional<ManagedAgent> findByName(String name) {
+    public Optional<ManagedAgent> findAgentByName(String name) {
         return agentRepository.findAll().stream().filter(agent -> agent.definition().name().equals(name)).findFirst();
     }
 
@@ -50,7 +50,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
         AgentId id = agent.id() != null ? agent.id() : AgentId.of(UUID.randomUUID().toString());
         requireFreeName(agent.definition().name(), id);
         Optional<Instant> now = Optional.of(Instant.now());
-        return agentRepository.create(new ManagedAgent(id, identified(agent.definition(), id), agent.group(),
+        return agentRepository.insert(new ManagedAgent(id, identified(agent.definition(), id), agent.group(),
                 agent.icon(), agent.welcomeMessage(), agent.status(), now, now, 1));
     }
 
@@ -72,7 +72,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public ManagedAgent copy(AgentId id) {
-        ManagedAgent original = agentRepository.find(id).orElseThrow(() ->
+        ManagedAgent original = agentRepository.findById(id).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + id.value()));
         AgentDefinition definition = original.definition();
         return create(new ManagedAgent(null, definition.withName(freeNameLike(definition.name())),
@@ -82,7 +82,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public void delete(AgentId id) {
-        agentRepository.delete(id);
+        agentRepository.deleteById(id);
     }
 
     /** The earlier form of the whole agent, dropped on write. */
@@ -98,7 +98,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
     }
 
     private void requireFreeName(String name, AgentId owner) {
-        findByName(name).filter(taken -> !taken.id().equals(owner)).ifPresent(taken -> {
+        findAgentByName(name).filter(taken -> !taken.id().equals(owner)).ifPresent(taken -> {
             throw new IllegalArgumentException("There is an agent named " + name + " already");
         });
     }
@@ -106,7 +106,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
     /** {@code name-copy}, or with the first number that makes it free. */
     private String freeNameLike(String name) {
         String candidate = name + "-copy";
-        for (int number = 2; findByName(candidate).isPresent(); number++) {
+        for (int number = 2; findAgentByName(candidate).isPresent(); number++) {
             candidate = name + "-copy-" + number;
         }
         return candidate;

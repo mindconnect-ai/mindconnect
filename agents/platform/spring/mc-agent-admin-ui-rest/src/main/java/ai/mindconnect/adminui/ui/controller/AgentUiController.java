@@ -111,14 +111,14 @@ public class AgentUiController {
         }
         // Through the management: what else is kept of the session goes with it.
         sessionManagement.delete(sessionId);
-        return agentManagement.findAgent(AgentId.of(idValue))
+        return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(detail.of(a, user).refreshSessions()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
-        return agentManagement.findAgent(AgentId.of(idValue))
+        return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(formPage(a).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -131,7 +131,7 @@ public class AgentUiController {
         if (name == null || name.isBlank()) {
             throw DomainException.invalid("An agent needs a name");
         }
-        if (agentManagement.findByName(name).isPresent()) {
+        if (agentManagement.findAgentByName(name).isPresent()) {
             return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
         }
         // The model chosen, else the installation's default config; with neither the form stays with a toast.
@@ -160,7 +160,7 @@ public class AgentUiController {
                                     @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         var body = new FormBody(raw);
-        ManagedAgent existing = agentManagement.findAgent(id).orElse(null);
+        ManagedAgent existing = agentManagement.findAgentById(id).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
@@ -175,7 +175,7 @@ public class AgentUiController {
             return ResponseEntity.badRequest().build();
         }
         String name = changed.definition().name();
-        if (agentManagement.findByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
+        if (agentManagement.findAgentByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
             return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
         }
         // A form without a version is one that checks nothing: it saves over what is stored now.
@@ -194,7 +194,7 @@ public class AgentUiController {
                                @RequestBody Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agentManagement.findAgent(AgentId.of(idValue)).orElse(null);
+                : agentManagement.findAgentById(AgentId.of(idValue)).orElse(null);
         var picker = formComponent(agent);
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
                 picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
@@ -219,7 +219,7 @@ public class AgentUiController {
     @PostMapping("/{id}/copy")
     public ResponseEntity<UiPage> copy(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        if (agentManagement.findAgent(id).isEmpty()) {
+        if (agentManagement.findAgentById(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         ManagedAgent copy = agentManagement.copy(id);
@@ -231,7 +231,7 @@ public class AgentUiController {
     @DeleteMapping("/{id}")
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        return agentManagement.findAgent(id)
+        return agentManagement.findAgentById(id)
                 .map(existing -> {
                     agentManagement.delete(id);
                     return ResponseEntity.ok(new AgentListPage(agentManagement.getAgents()).render());

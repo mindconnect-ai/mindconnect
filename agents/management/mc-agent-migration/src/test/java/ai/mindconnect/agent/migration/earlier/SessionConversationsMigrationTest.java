@@ -64,10 +64,10 @@ class SessionConversationsMigrationTest {
         FileSessionRepository sessions = new FileSessionRepository(data, json, SCOPE);
         FileSessionMessageRepository target = new FileSessionMessageRepository(data, json, SCOPE, NOW);
         Map<String, Object> continuing = Map.of(SessionConversationsMigration.CONVERSATION_ID, "c9");
-        sessions.create(new Session(SessionId.of("root"), UserId.of("ada"), Optional.empty(), null, continuing, Instant.EPOCH));
-        sessions.create(new Session(SessionId.of("called"), UserId.of("ada"), Optional.of(SessionId.of("root")), null, continuing,
+        sessions.insert(new Session(SessionId.of("root"), UserId.of("ada"), Optional.empty(), null, continuing, Instant.EPOCH));
+        sessions.insert(new Session(SessionId.of("called"), UserId.of("ada"), Optional.of(SessionId.of("root")), null, continuing,
                 Instant.EPOCH));
-        sessions.create(new Session(SessionId.of("plain"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH));
+        sessions.insert(new Session(SessionId.of("plain"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH));
         message("c9", 1, "to the root");
         message("c9", 2, "and again");
         message("called", 1, "to the called");
@@ -79,11 +79,11 @@ class SessionConversationsMigrationTest {
         assertThat(migration.migrate()).isEqualTo("sessions: 3 moved, 0 moved before");
 
         DefaultSessionStore store = new DefaultSessionStore(sessions, target);
-        assertThat(store.messages(SessionId.of("root"))).extracting(TurnMessage::text)
+        assertThat(store.findMessages(SessionId.of("root"))).extracting(TurnMessage::text)
                 .containsExactly("to the root", "and again");
-        assertThat(store.messages(SessionId.of("called"))).extracting(TurnMessage::text)
+        assertThat(store.findMessages(SessionId.of("called"))).extracting(TurnMessage::text)
                 .containsExactly("to the called");
-        assertThat(store.history(SessionId.of("plain"))).singleElement()
+        assertThat(store.getHistory(SessionId.of("plain"))).singleElement()
                 .satisfies(stored -> assertThat(stored.sequence()).isEqualTo(3));
         assertThat(migration.migrate()).isEqualTo("sessions: 0 moved, 3 moved before");
     }

@@ -92,10 +92,10 @@ class StoredKeysMigrationTest {
                 Session.ADDITIONAL_DIRECTORIES, List.of("/work/mice"),
                 "attachments", List.of(Map.of("id", "f1", "name", "owl.png")),
                 "title", "Owls"), Instant.parse("2026-11-02T00:00:00Z"));
-        new FileSessionRepository(data, json, SCOPE).create(session);
+        new FileSessionRepository(data, json, SCOPE).insert(session);
         ManagedAgent managed = new ManagedAgent(AgentId.of("a1"), agent(), Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1);
-        new FileAgentRepository(data, json, SCOPE).create(managed);
+        new FileAgentRepository(data, json, SCOPE).insert(managed);
         Path sessionFile = data.resolve("local/sessions/s1/runtime-session.json");
         Path agentFile = data.resolve("local/managed-agents/a1.json");
         String currentSession = Files.readString(sessionFile);
@@ -111,7 +111,7 @@ class StoredKeysMigrationTest {
 
         assertThat(json.readTree(sessionFile.toFile())).isEqualTo(json.readTree(currentSession));
         assertThat(json.readTree(agentFile.toFile())).isEqualTo(json.readTree(currentAgent));
-        Session read = new FileSessionRepository(data, json, SCOPE).find(sessionId).orElseThrow();
+        Session read = new FileSessionRepository(data, json, SCOPE).findById(sessionId).orElseThrow();
         assertThat(read.directories().workingDirectory()).contains(Path.of("/work/owls"));
         assertThat(read.agent().tools().getFirst().fixedParameters()).isEqualTo(Map.of("site", "example.org"));
         assertThat(migration(SCOPE).migrate()).as("a second run").contains("in 0 session(s) and 0 managed");

@@ -53,7 +53,7 @@ class ConnectionServiceTest {
 
         assertThat(service.setDefault(ALICE, arbeit.id())).isTrue();
 
-        assertThat(service.of(ALICE, EMAIL)).filteredOn(Connection::isDefault)
+        assertThat(service.getConnections(ALICE, EMAIL)).filteredOn(Connection::isDefault)
                 .extracting(Connection::key).containsExactly("arbeit");
     }
 
@@ -64,7 +64,7 @@ class ConnectionServiceTest {
 
         assertThat(service.remove(ALICE, privat.id())).isTrue();
 
-        assertThat(service.of(ALICE, EMAIL)).singleElement()
+        assertThat(service.getConnections(ALICE, EMAIL)).singleElement()
                 .satisfies(left -> {
                     assertThat(left.key()).isEqualTo("arbeit");
                     assertThat(left.isDefault()).isTrue();
@@ -129,7 +129,7 @@ class ConnectionServiceTest {
         assertThat(service.find(BOB, alices.id())).isEmpty();
         assertThat(service.remove(BOB, alices.id())).isFalse();
         assertThat(service.setDefault(BOB, alices.id())).isFalse();
-        assertThat(service.of(BOB, EMAIL)).isEmpty();
+        assertThat(service.getConnections(BOB, EMAIL)).isEmpty();
     }
 
     @Test
@@ -173,7 +173,7 @@ class ConnectionServiceTest {
         assertThat(renewed.state()).isEqualTo(ConnectionState.CONNECTED);
         assertThat(renewed.stateDetail()).isNull();
         assertThat(((OAuth2UserCreds) renewed.credentials()).accessToken()).isEqualTo("new");
-        assertThat(service.of(ALICE, "google")).containsExactly(renewed);
+        assertThat(service.getConnections(ALICE, "google")).containsExactly(renewed);
     }
 
     private static OAuth2UserCreds token(String accessToken) {
@@ -185,8 +185,8 @@ class ConnectionServiceTest {
         service.add(ALICE, EMAIL, "Arbeit", values("host", "a"), SECRET);
         service.add(ALICE, "calendar", "Arbeit", values("url", "b"), Set.of());
 
-        assertThat(service.of(ALICE, EMAIL)).hasSize(1);
-        assertThat(service.of(ALICE, "calendar")).hasSize(1);
+        assertThat(service.getConnections(ALICE, EMAIL)).hasSize(1);
+        assertThat(service.getConnections(ALICE, "calendar")).hasSize(1);
         assertThat(service.all(ALICE)).hasSize(2);
         // Both are the default of their own provider — the key is per provider too.
         assertThat(service.all(ALICE)).allSatisfy(c -> assertThat(c.isDefault()).isTrue());

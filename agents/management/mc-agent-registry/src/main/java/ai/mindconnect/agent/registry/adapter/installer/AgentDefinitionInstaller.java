@@ -56,7 +56,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
 
     @Override
     public boolean exists(String name) {
-        return name != null && agentManagement.findByName(name).isPresent();
+        return name != null && agentManagement.findAgentByName(name).isPresent();
     }
 
     /**
@@ -85,7 +85,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
 
     @Override
     public ImportedItem remove(RegistryEntry entry) {
-        Optional<ManagedAgent> existing = agentManagement.findByName(entry.name());
+        Optional<ManagedAgent> existing = agentManagement.findAgentByName(entry.name());
         if (existing.isEmpty()) {
             return ImportedItem.skipped(entry, entry.name(), "no agent of this name is here");
         }
@@ -98,7 +98,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
     public ImportedItem install(RegistryEntry entry, String content, ImportMode mode) throws Exception {
         ManagedAgent incoming = agentJson.read(withName(content, entry.name()));
         String name = incoming.definition().name();
-        Optional<ManagedAgent> existing = agentManagement.findByName(name);
+        Optional<ManagedAgent> existing = agentManagement.findAgentByName(name);
 
         if (existing.isPresent() && mode == ImportMode.SKIP_EXISTING) {
             return ImportedItem.skipped(entry, name, "an agent of this name is already here");

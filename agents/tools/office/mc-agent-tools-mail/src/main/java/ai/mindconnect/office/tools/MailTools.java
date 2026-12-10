@@ -104,7 +104,7 @@ final class MailTools {
 
     /** The mailboxes {@code user} connected, as an {@code account} argument names them; none for no user. */
     static Accounts<ConnectedMailbox> accounts(MailAccounts mail, UserId user) {
-        return new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
+        return new Accounts<>(user == null ? List.of() : mail.getAccounts(user), ConnectedMailbox::id,
                 ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
     }
 

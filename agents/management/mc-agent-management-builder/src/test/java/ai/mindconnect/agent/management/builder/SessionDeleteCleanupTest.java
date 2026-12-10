@@ -195,7 +195,7 @@ class SessionDeleteCleanupTest {
             assertThat(refused.get()).isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("cannot be deleted by a turn that runs in it");
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(registry.get(SessionRepository.class).find(session)).isPresent();
+            assertThat(registry.get(SessionRepository.class).findById(session)).isPresent();
         }
     }
 
@@ -235,7 +235,7 @@ class SessionDeleteCleanupTest {
 
             assertThat(listener.told.tryAcquire(5, TimeUnit.SECONDS)).as("the end is told").isTrue();
             assertThat(listener.ends).containsExactly(TurnStatus.COMPLETED);
-            assertThat(registry.get(SessionRepository.class).find(deleted)).isEmpty();
+            assertThat(registry.get(SessionRepository.class).findById(deleted)).isEmpty();
         }
     }
 
@@ -244,7 +244,7 @@ class SessionDeleteCleanupTest {
         assertThat(listener.told.tryAcquire(10, TimeUnit.SECONDS)).as("the end is told").isTrue();
         Thread.sleep(300);      // what still worked would tell or write by then
         assertThat(listener.ends).containsExactly(TurnStatus.CANCELLED);
-        assertThat(registry.get(SessionRepository.class).find(session)).isEmpty();
+        assertThat(registry.get(SessionRepository.class).findById(session)).isEmpty();
         assertThat(registry.get(SessionMessageRepository.class).findBySession(session)).isEmpty();
         assertThat(registry.get(TurnService.class).findUnfinishedTurn(session)).isEmpty();
     }

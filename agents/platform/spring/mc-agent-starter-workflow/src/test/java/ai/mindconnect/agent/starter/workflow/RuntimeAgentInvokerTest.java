@@ -173,7 +173,7 @@ class RuntimeAgentInvokerTest {
                 "tools", List.of(Map.of("name", "mail_send", "tool", "smtp"))));
         invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Second."));
 
-        AgentDefinition stored = pluginRegistry.get(AgentManagement.class).findByName("inline").orElseThrow()
+        AgentDefinition stored = pluginRegistry.get(AgentManagement.class).findAgentByName("inline").orElseThrow()
                 .definition();
         assertThat(stored.instructions()).isEqualTo("Second.");
         assertThat(stored.modelSettings().model()).as("what the spec leaves out stays").isEqualTo("small");
@@ -184,7 +184,7 @@ class RuntimeAgentInvokerTest {
     void an_inline_agent_gets_the_default_round_limit() {
         invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work.", "llmConfigName", "small"));
 
-        assertThat(pluginRegistry.get(AgentManagement.class).findByName("rounds").orElseThrow()
+        assertThat(pluginRegistry.get(AgentManagement.class).findAgentByName("rounds").orElseThrow()
                 .definition().maxRounds()).isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS).isEqualTo(20);
     }
 

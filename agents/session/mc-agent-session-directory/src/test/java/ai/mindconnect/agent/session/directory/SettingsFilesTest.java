@@ -185,7 +185,7 @@ class SettingsFilesTest {
         Session session = new Session(SessionId.of("s-" + System.nanoTime()), UserId.of("ada"), Optional.empty(), CODER,
                 workingDirectory == null ? Map.of() : Map.of(Session.WORKING_DIRECTORY, workingDirectory.toString()),
                 Instant.EPOCH);
-        sessions.create(session);
+        sessions.insert(session);
         return session;
     }
 

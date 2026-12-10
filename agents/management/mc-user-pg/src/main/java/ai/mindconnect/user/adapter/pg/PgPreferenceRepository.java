@@ -41,7 +41,7 @@ public class PgPreferenceRepository implements PreferenceRepository {
     }
 
     @Override
-    public Optional<Preferences> find(UserId userId, String scope) {
+    public Optional<Preferences> findByUserIdAndScope(UserId userId, String scope) {
         return preferences.findById(id(userId, scope));
     }
 
@@ -56,7 +56,7 @@ public class PgPreferenceRepository implements PreferenceRepository {
     }
 
     @Override
-    public void delete(UserId userId, String scope) {
+    public void deleteByUserIdAndScope(UserId userId, String scope) {
         preferences.deleteById(id(userId, scope));
     }
 

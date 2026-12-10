@@ -173,7 +173,7 @@ public final class AgentRuntimeBackend {
 
         @Override
         public Session open(String agentName) {
-            ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
+            ManagedAgent agent = registry.get(AgentManagement.class).findAgentByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
             SessionManagement management = sessionManagement();
             return ProtocolParts.session(management.createSession(agent.sessionSpec(caller.get())));
@@ -187,7 +187,7 @@ public final class AgentRuntimeBackend {
         }
 
         @Override
-        public Optional<Session> get(String sessionId) {
+        public Optional<Session> findSession(String sessionId) {
             return ownedSession(sessionId).map(ProtocolParts::session);
         }
     };

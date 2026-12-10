@@ -70,7 +70,7 @@ final class AgentPin {
         if (origin.isEmpty() || marked && !following) {
             return Optional.empty();
         }
-        Optional<ManagedAgent> agent = agentRepository.find(origin.get());
+        Optional<ManagedAgent> agent = agentRepository.findById(origin.get());
         if (agent.isEmpty()) {
             return following ? Optional.of(session.withoutMetadata(ManagedSession.AGENT)) : Optional.empty();
         }

@@ -61,7 +61,7 @@ final class StoredToolCallListener implements ToolCallListener {
      */
     private void write(TurnId turnId, SessionId sessionId, TurnMessage message,
                        BiConsumer<SessionEventTranslator, TurnMessage> then) {
-        Session session = sessionStore.find(sessionId).orElseThrow();
+        Session session = sessionStore.findById(sessionId).orElseThrow();
         TurnMessage stored = sessionStore.append(session.id(), List.of(message.inTurn(turnId))).getFirst();
         try {
             SessionEventTranslator translator = turnStream.of(session, turnId);

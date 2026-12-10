@@ -29,7 +29,7 @@ public final class SessionToolActivation implements ToolActivation {
 
     @Override
     public Set<String> activated(SessionId sessionId) {
-        return sessions.get().find(sessionId)
+        return sessions.get().findById(sessionId)
                 .<Set<String>>map(session -> new LinkedHashSet<>(ACTIVATED.names(session)))
                 .orElse(Set.of());
     }

@@ -205,7 +205,7 @@ class UserLifecycleListenerTest {
     }
 
     private Session stored(SessionId sessionId) {
-        return registry.get(SessionRepository.class).find(sessionId).orElseThrow();
+        return registry.get(SessionRepository.class).findById(sessionId).orElseThrow();
     }
 
     private TurnService turnService() {

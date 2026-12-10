@@ -170,7 +170,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public List<TurnMessage> getMessages(SessionId sessionId, TurnId turnId) {
-        return sessionStore.messages(sessionId, turnId);
+        return sessionStore.findMessages(sessionId, turnId);
     }
 
     @Override

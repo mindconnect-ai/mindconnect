@@ -97,13 +97,13 @@ public final class MemoryPlugin implements Plugin {
 
     private int compact(PluginRegistry registry, SessionStore sessionStore, SessionId sessionId,
                         ConversationSummarizer summarizer) {
-        Session session = sessionStore.find(sessionId).orElseThrow(() ->
+        Session session = sessionStore.findById(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         if (session.agent() == null
                 || MemoryConfig.of(session.agent()).strategy() != MemoryConfig.Strategy.COMPACT) {
             return 0;
         }
-        Optional<ConversationSummary> summary = summaries.get().find(sessionId);
+        Optional<ConversationSummary> summary = summaries.get().findBySessionId(sessionId);
         List<TurnMessage> open = after(summary, historyOf(sessionStore, sessionId));
         // The last turn stays as said: what follows a summary needs something to follow.
         List<TurnMessage> left = open.subList(0, firstTurnWhere(open, from -> true));
@@ -178,7 +178,7 @@ public final class MemoryPlugin implements Plugin {
         }
         int budget = budget(config, model, conversation.settings());
         boolean compact = config.strategy() == MemoryConfig.Strategy.COMPACT;
-        Optional<ConversationSummary> summary = compact ? summaries.get().find(conversation.sessionId()) : Optional.empty();
+        Optional<ConversationSummary> summary = compact ? summaries.get().findBySessionId(conversation.sessionId()) : Optional.empty();
 
         ToolResultTrimmer trimmer = new ToolResultTrimmer(counter, remember);
         List<TurnMessage> open = after(summary, said);
@@ -219,7 +219,7 @@ public final class MemoryPlugin implements Plugin {
     }
 
     private WorkingMemory inspect(PluginRegistry registry, SessionId sessionId, ConversationSummarizer summarizer) {
-        Session session = registry.get(SessionStore.class).find(sessionId).orElseThrow(() ->
+        Session session = registry.get(SessionStore.class).findById(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         AgentDefinition agent = session.agent();
         if (agent == null) {

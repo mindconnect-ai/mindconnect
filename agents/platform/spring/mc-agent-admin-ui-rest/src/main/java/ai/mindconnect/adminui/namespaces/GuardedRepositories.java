@@ -76,13 +76,13 @@ public final class GuardedRepositories {
         }
 
         @Override
-        public Optional<ManagedAgent> findAgent(AgentId id) {
-            return delegate.findAgent(id);
+        public Optional<ManagedAgent> findAgentById(AgentId id) {
+            return delegate.findAgentById(id);
         }
 
         @Override
-        public Optional<ManagedAgent> findByName(String name) {
-            return delegate.findByName(name);
+        public Optional<ManagedAgent> findAgentByName(String name) {
+            return delegate.findAgentByName(name);
         }
     }
 

@@ -55,7 +55,7 @@ public final class PgSessionRepository implements SessionRepository {
     }
 
     @Override
-    public Session create(Session session) {
+    public Session insert(Session session) {
         if (!sessions.insert(session)) {
             throw new IllegalStateException("Session " + session.id().value() + " exists already");
         }
@@ -63,7 +63,7 @@ public final class PgSessionRepository implements SessionRepository {
     }
 
     @Override
-    public Optional<Session> find(SessionId id) {
+    public Optional<Session> findById(SessionId id) {
         return sessions.findById(scope.namespace().value(), id.value());
     }
 
@@ -91,14 +91,14 @@ public final class PgSessionRepository implements SessionRepository {
     }
 
     @Override
-    public boolean delete(SessionId id) {
+    public boolean deleteById(SessionId id) {
         // What waited for the session goes with it.
         steering.deleteById(scope.namespace().value(), id.value());
         return sessions.deleteById(scope.namespace().value(), id.value());
     }
 
     @Override
-    public SessionSteering findSteering(SessionId id) {
+    public SessionSteering getSteering(SessionId id) {
         return steering.findById(scope.namespace().value(), id.value()).map(StoredSteering::steering)
                 .orElseGet(() -> SessionSteering.none(id));
     }

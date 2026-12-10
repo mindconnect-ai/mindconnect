@@ -59,12 +59,12 @@ class AttachmentPluginTest {
         registry = new DefaultPluginRegistry();
         registry.provide(SessionStore.class, () -> new SessionStore() {
             @Override
-            public Session create(Session session) {
+            public Session insert(Session session) {
                 return session;
             }
 
             @Override
-            public Optional<Session> find(SessionId sessionId) {
+            public Optional<Session> findById(SessionId sessionId) {
                 return Optional.empty();
             }
 
@@ -74,12 +74,12 @@ class AttachmentPluginTest {
             }
 
             @Override
-            public List<StoredMessage> history(SessionId sessionId) {
+            public List<StoredMessage> getHistory(SessionId sessionId) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public List<StoredMessage> history(SessionId sessionId, TurnId turnId) {
+            public List<StoredMessage> getHistory(SessionId sessionId, TurnId turnId) {
                 throw new UnsupportedOperationException();
             }
 
@@ -94,7 +94,7 @@ class AttachmentPluginTest {
             }
 
             @Override
-            public SessionSteering findSteering(SessionId sessionId) {
+            public SessionSteering getSteering(SessionId sessionId) {
                 throw new UnsupportedOperationException();
             }
 
@@ -104,13 +104,13 @@ class AttachmentPluginTest {
             }
 
             @Override
-            public List<TurnMessage> messages(SessionId sessionId) {
+            public List<TurnMessage> findMessages(SessionId sessionId) {
                 return history;
             }
 
             @Override
-            public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
-                return messages(sessionId).stream().filter(message -> turnId.equals(message.turnId())).toList();
+            public List<TurnMessage> findMessages(SessionId sessionId, TurnId turnId) {
+                return findMessages(sessionId).stream().filter(message -> turnId.equals(message.turnId())).toList();
             }
 
             @Override

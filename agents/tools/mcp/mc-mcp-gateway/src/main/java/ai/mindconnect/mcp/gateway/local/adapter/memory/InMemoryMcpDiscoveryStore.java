@@ -15,7 +15,7 @@ public final class InMemoryMcpDiscoveryStore implements McpDiscoveryStore {
     private final Map<McpServerId, McpDiscovery> byServer = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<McpDiscovery> find(McpServerId server) {
+    public Optional<McpDiscovery> findById(McpServerId server) {
         return Optional.ofNullable(byServer.get(server));
     }
 
@@ -25,7 +25,7 @@ public final class InMemoryMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public boolean delete(McpServerId server) {
+    public boolean deleteById(McpServerId server) {
         return byServer.remove(server) != null;
     }
 }

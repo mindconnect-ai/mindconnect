@@ -43,11 +43,11 @@ final class ManagedSessionFork {
         Session copy = fork.keep(managed(new Session(SessionId.of(UUID.randomUUID().toString()), spec.userId(),
                 spec.parentId(), spec.agent(), spec.metadata(), Instant.now())), source);
         SessionSummaryStore sessionSummaryStore = new SessionSummaryStore(() -> store);
-        sessionSummaryStore.find(source)
-                .filter(summary -> store.messages(copy.id()).stream()
+        sessionSummaryStore.findBySessionId(source)
+                .filter(summary -> store.findMessages(copy.id()).stream()
                         .anyMatch(message -> summary.throughMessageId().equals(message.id())))
                 .ifPresent(summary -> sessionSummaryStore.save(copy.id(), summary));
-        Session forked = sessionRepository.find(copy.id()).orElseThrow();
+        Session forked = sessionRepository.findById(copy.id()).orElseThrow();
         lifecycle.opened(forked);
         return forked;
     }

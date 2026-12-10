@@ -66,13 +66,13 @@ class PgViewStoreTest extends ViewStoreContract {
         store.save(here);
 
         namespace.set(new Namespace("elsewhere"));
-        assertThat(store.load(ME, here.id())).isEmpty();
-        assertThat(store.list(ME, null)).isEmpty();
+        assertThat(store.findView(ME, here.id())).isEmpty();
+        assertThat(store.findByUserIdAndKind(ME, null)).isEmpty();
         store.save(new StoredView(here.id(), "agent", ME, "Anderswo", ViewState.EMPTY, Map.of(), null));
         store.delete(ME, here.id());
 
         namespace.set(new Namespace("local"));
-        assertThat(store.load(ME, here.id())).contains(here);
+        assertThat(store.findView(ME, here.id())).contains(here);
     }
 
     @Test
@@ -93,7 +93,7 @@ class PgViewStoreTest extends ViewStoreContract {
                     start.await();
                     // What mail_list_add does: read the view, add to it, save it — every round.
                     for (int round = 0; round < rounds; round++) {
-                        StoredView current = store.load(ME, id).orElse(new StoredView(id, "agent", ME, title,
+                        StoredView current = store.findView(ME, id).orElse(new StoredView(id, "agent", ME, title,
                                 ViewState.EMPTY, Map.of(), null));
                         store.save(new StoredView(id, "agent", ME, title,
                                 current.state().tick(List.of("email.privat:" + round)), current.data(), null));
@@ -107,7 +107,7 @@ class PgViewStoreTest extends ViewStoreContract {
             pool.shutdownNow();
         }
 
-        List<StoredView> all = store.list(ME, "agent");
+        List<StoredView> all = store.findByUserIdAndKind(ME, "agent");
         assertThat(all).hasSize(writers);
         assertThat(all).allSatisfy(v -> assertThat(v.state().selected()).hasSize(rounds));
     }
@@ -121,15 +121,15 @@ class PgViewStoreTest extends ViewStoreContract {
         files.save(newer);
         PgViewStore importing = new PgViewStore(sql, namespace::get, files);
 
-        assertThat(importing.list(ME, null)).containsExactly(newer, older);
+        assertThat(importing.findByUserIdAndKind(ME, null)).containsExactly(newer, older);
         assertThat(Files.exists(dir.resolve("local/mail-views/me.json"))).isTrue();
 
         // Deleted here, not brought back from the file — not by this store, not by the next one.
         importing.delete(ME, older.id());
         importing.delete(ME, newer.id());
-        assertThat(importing.list(ME, null)).isEmpty();
-        assertThat(new PgViewStore(sql, namespace::get, files).list(ME, null)).isEmpty();
-        assertThat(files.list(ME, null)).hasSize(2);
+        assertThat(importing.findByUserIdAndKind(ME, null)).isEmpty();
+        assertThat(new PgViewStore(sql, namespace::get, files).findByUserIdAndKind(ME, null)).isEmpty();
+        assertThat(files.findByUserIdAndKind(ME, null)).hasSize(2);
     }
 
     @Test
@@ -140,7 +140,7 @@ class PgViewStoreTest extends ViewStoreContract {
                 {"s/old":{"kind":"agent","title":"Werbung","selected":[],"page":1,
                 "extra":{},"data":{},"updatedAt":"2026-09-23T10:00:00Z"}}""");
 
-        assertThat(new PgViewStore(sql, namespace::get, files()).list(UserId.of("alice@example.com"), null))
+        assertThat(new PgViewStore(sql, namespace::get, files()).findByUserIdAndKind(UserId.of("alice@example.com"), null))
                 .extracting(StoredView::title).containsExactly("Werbung");
     }
 
@@ -153,7 +153,7 @@ class PgViewStoreTest extends ViewStoreContract {
 
         importing.save(view(ME, "Neu", "2026-09-23T12:00:00Z"));
 
-        assertThat(importing.list(ME, null)).extracting(StoredView::title).containsExactly("Neu", "Werbung");
+        assertThat(importing.findByUserIdAndKind(ME, null)).extracting(StoredView::title).containsExactly("Neu", "Werbung");
     }
 
     @Test
@@ -163,7 +163,7 @@ class PgViewStoreTest extends ViewStoreContract {
         FileViewStore files = files();
         files.save(view(ME, "Aus der Datei", "2026-09-23T11:00:00Z"));
 
-        assertThat(new PgViewStore(sql, namespace::get, files).list(ME, null)).containsExactly(inTable);
+        assertThat(new PgViewStore(sql, namespace::get, files).findByUserIdAndKind(ME, null)).containsExactly(inTable);
     }
 
     @Test
@@ -176,9 +176,9 @@ class PgViewStoreTest extends ViewStoreContract {
         files.save(acme);
         PgViewStore importing = new PgViewStore(sql, namespace::get, files);
 
-        assertThat(importing.list(ME, null)).containsExactly(acme);
+        assertThat(importing.findByUserIdAndKind(ME, null)).containsExactly(acme);
         namespace.set(new Namespace("local"));
-        assertThat(importing.list(ME, null)).containsExactly(local);
+        assertThat(importing.findByUserIdAndKind(ME, null)).containsExactly(local);
     }
 
     @Test
@@ -197,7 +197,7 @@ class PgViewStoreTest extends ViewStoreContract {
                 PgViewStore importing = new PgViewStore(sql, namespace::get, files);
                 seen.add(pool.submit(() -> {
                     start.await();
-                    return importing.list(ME, null);
+                    return importing.findByUserIdAndKind(ME, null);
                 }));
             }
             start.countDown();

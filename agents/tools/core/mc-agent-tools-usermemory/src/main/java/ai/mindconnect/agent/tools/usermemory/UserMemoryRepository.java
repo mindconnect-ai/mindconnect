@@ -14,7 +14,7 @@ import java.util.Optional;
 public interface UserMemoryRepository {
 
     /** All entries of the user — their own and every agent's — in no particular order. */
-    List<MemoryEntry> findByUser(UserId userId);
+    List<MemoryEntry> findByUserId(UserId userId);
 
     /** Every entry of every user in the namespace, in no particular order. */
     List<MemoryEntry> findAll();

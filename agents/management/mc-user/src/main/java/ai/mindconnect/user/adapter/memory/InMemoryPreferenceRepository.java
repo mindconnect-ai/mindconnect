@@ -21,7 +21,7 @@ public class InMemoryPreferenceRepository implements PreferenceRepository {
     private final Map<Key, Preferences> byKey = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<Preferences> find(UserId userId, String scope) {
+    public Optional<Preferences> findByUserIdAndScope(UserId userId, String scope) {
         return Optional.ofNullable(byKey.get(new Key(userId, scope)));
     }
 
@@ -36,7 +36,7 @@ public class InMemoryPreferenceRepository implements PreferenceRepository {
     }
 
     @Override
-    public void delete(UserId userId, String scope) {
+    public void deleteByUserIdAndScope(UserId userId, String scope) {
         byKey.remove(new Key(userId, scope));
     }
 }

@@ -88,7 +88,7 @@ class AgentRuntimeBackendOwnershipTest {
                 "private".getBytes(StandardCharsets.UTF_8));
 
         caller.set(BOB);
-        assertThat(backend.sessions().get(alices.id())).isEmpty();
+        assertThat(backend.sessions().findSession(alices.id())).isEmpty();
         assertThat(backend.conversations().get(alices.conversationId())).isEmpty();
         assertThat(backend.conversations().items(alices.conversationId(), 0, 10)).isEmpty();
         assertThat(backend.responses().get(response.id())).isEmpty();
@@ -101,7 +101,7 @@ class AgentRuntimeBackendOwnershipTest {
         assertThat(backend.files().get(alicesFile.id())).isEmpty();
 
         caller.set(ALICE);
-        assertThat(backend.sessions().get(alices.id())).isPresent();
+        assertThat(backend.sessions().findSession(alices.id())).isPresent();
         assertThat(backend.conversations().get(alices.conversationId())).isPresent();
         assertThat(backend.responses().get(response.id())).isPresent();
         assertThat(backend.files().get(alicesFile.id())).isPresent();
@@ -123,7 +123,7 @@ class AgentRuntimeBackendOwnershipTest {
     @Test
     void aSessionThatIsNotThereAndAnIdThatIsNoneAreNotFoundAsAnotherUsersIs() {
         for (String id : java.util.Arrays.asList("no-such-session", "No Session Id", null)) {
-            assertThat(backend.sessions().get(id)).isEmpty();
+            assertThat(backend.sessions().findSession(id)).isEmpty();
             assertThat(backend.conversations().get(id)).isEmpty();
         }
     }

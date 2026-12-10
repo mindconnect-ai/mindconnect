@@ -53,23 +53,23 @@ class FormWindowMemoryMigrationTest {
     }
 
     private void stored(String name, Object memory) {
-        new FileAgentRepository(data, json, SCOPE).create(new ManagedAgent(AgentId.of(name), agent(name, memory),
+        new FileAgentRepository(data, json, SCOPE).insert(new ManagedAgent(AgentId.of(name), agent(name, memory),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(),
                 Optional.empty(), 1));
     }
 
     private void session(String id, Optional<SessionId> parent, Object memory) {
-        new FileSessionRepository(data, json, SCOPE).create(new Session(SessionId.of(id), UserId.of("ada"), parent,
+        new FileSessionRepository(data, json, SCOPE).insert(new Session(SessionId.of(id), UserId.of("ada"), parent,
                 agent("owl", memory), Map.of("title", "Owls"), THEN));
     }
 
     private Object memoryOf(String agent) {
-        return new FileAgentRepository(data, json, SCOPE).find(AgentId.of(agent)).orElseThrow()
+        return new FileAgentRepository(data, json, SCOPE).findById(AgentId.of(agent)).orElseThrow()
                 .definition().metadata().get("memory");
     }
 
     private Object sessionMemoryOf(String session) {
-        return new FileSessionRepository(data, json, SCOPE).find(SessionId.of(session)).orElseThrow()
+        return new FileSessionRepository(data, json, SCOPE).findById(SessionId.of(session)).orElseThrow()
                 .agent().metadata().get("memory");
     }
 
@@ -107,7 +107,7 @@ class FormWindowMemoryMigrationTest {
         assertThat(sessionMemoryOf("chat-of-its-own")).isNull();
         assertThat(sessionMemoryOf("sub-agent")).isNull();
         assertThat(sessionMemoryOf("chosen")).isEqualTo(Map.of("strategy", "window", "maxMessages", 8));
-        assertThat(new FileSessionRepository(data, json, SCOPE).find(SessionId.of("sub-agent")).orElseThrow()
+        assertThat(new FileSessionRepository(data, json, SCOPE).findById(SessionId.of("sub-agent")).orElseThrow()
                 .parentId()).contains(SessionId.of("chat-of-its-own"));
         assertThat(Files.readString(data.resolve("local/managed-agents/window-of-twenty.json")))
                 .as("a document it leaves is not written").isEqualTo(untouched);

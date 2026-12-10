@@ -27,7 +27,7 @@ class ChatOpeningTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        org.mockito.Mockito.when(agents.findAgent(AgentId.of("unknown"))).thenReturn(Optional.empty());
+        org.mockito.Mockito.when(agents.findAgentById(AgentId.of("unknown"))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> new ChatOpening(registry).open(AgentId.of("unknown"), UserId.of("ada"), null, null, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);

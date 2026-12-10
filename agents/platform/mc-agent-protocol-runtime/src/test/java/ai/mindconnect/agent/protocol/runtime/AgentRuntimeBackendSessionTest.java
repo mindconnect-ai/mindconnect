@@ -28,10 +28,10 @@ class AgentRuntimeBackendSessionTest {
             AgentManagement agents = fixture.registry().get(AgentManagement.class);
             agents.update(agent.id(), agent.version(), stored -> stored.withDefinition(
                     stored.definition().withInstructions("You help more.")));
-            assertThat(backend.sessions().get(session.id()).orElseThrow().agentOutdated()).isEqualTo("AGENT_CHANGED");
+            assertThat(backend.sessions().findSession(session.id()).orElseThrow().agentOutdated()).isEqualTo("AGENT_CHANGED");
 
             agents.delete(agent.id());
-            assertThat(backend.sessions().get(session.id()).orElseThrow())
+            assertThat(backend.sessions().findSession(session.id()).orElseThrow())
                     .satisfies(read -> assertThat(read.agentOutdated()).isEqualTo("AGENT_DELETED"))
                     .satisfies(read -> assertThat(read.agentName()).isEqualTo("helper"));
         }

@@ -26,10 +26,10 @@ class PreferenceServiceTest {
         final Map<String, Preferences> docs = new HashMap<>();
         int writes;
 
-        @Override public Optional<Preferences> find(UserId u, String s) { return Optional.ofNullable(docs.get(s + "/" + u.value())); }
+        @Override public Optional<Preferences> findByUserIdAndScope(UserId u, String s) { return Optional.ofNullable(docs.get(s + "/" + u.value())); }
         @Override public List<Preferences> findByUser(UserId u) { return docs.values().stream().filter(p -> p.userId().equals(u)).toList(); }
         @Override public void save(Preferences p) { writes++; docs.put(p.scope() + "/" + p.userId().value(), p); }
-        @Override public void delete(UserId u, String s) { writes++; docs.remove(s + "/" + u.value()); }
+        @Override public void deleteByUserIdAndScope(UserId u, String s) { writes++; docs.remove(s + "/" + u.value()); }
     }
 
     private final Repo repo = new Repo();

@@ -52,7 +52,7 @@ public final class FileSessionRepository implements SessionRepository {
     }
 
     @Override
-    public Session create(Session session) {
+    public Session insert(Session session) {
         if (!sessionDirectory.insert(session.id(), session)) {
             throw new IllegalStateException("Session " + session.id().value() + " exists already");
         }
@@ -60,7 +60,7 @@ public final class FileSessionRepository implements SessionRepository {
     }
 
     @Override
-    public Optional<Session> find(SessionId id) {
+    public Optional<Session> findById(SessionId id) {
         return sessionDirectory.findById(id);
     }
 
@@ -81,7 +81,7 @@ public final class FileSessionRepository implements SessionRepository {
      * folder goes too once nothing is left in it.
      */
     @Override
-    public boolean delete(SessionId id) {
+    public boolean deleteById(SessionId id) {
         // What waited for the session goes with it.
         steering.deleteById(id);
         boolean deleted = sessionDirectory.deleteById(id);
@@ -100,7 +100,7 @@ public final class FileSessionRepository implements SessionRepository {
     }
 
     @Override
-    public SessionSteering findSteering(SessionId id) {
+    public SessionSteering getSteering(SessionId id) {
         return steering.findById(id).map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id));
     }
 

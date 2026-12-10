@@ -58,12 +58,12 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
 
     @Override
     public List<StoredMessage> findBySession(SessionId session) {
-        return log.all(session).stream().map(this::stored).toList();
+        return log.findAll(session).stream().map(this::stored).toList();
     }
 
     @Override
     public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
-        return log.all(session, turn.value()).stream().map(this::stored).toList();
+        return log.findAll(session, turn.value()).stream().map(this::stored).toList();
     }
 
     /** Each message is its own write: a crash in between keeps those before it. */
@@ -81,7 +81,7 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
     @Override
     public void restore(SessionId session, List<StoredMessage> messages) {
         for (StoredMessage message : messages) {
-            log.put(session, new Entry(message.sequence(), message.storedAt(), converter.toJson(message.message())));
+            log.save(session, new Entry(message.sequence(), message.storedAt(), converter.toJson(message.message())));
         }
     }
 

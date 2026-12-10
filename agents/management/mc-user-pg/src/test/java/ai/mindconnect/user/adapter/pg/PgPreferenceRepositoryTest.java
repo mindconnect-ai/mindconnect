@@ -34,12 +34,12 @@ class PgPreferenceRepositoryTest {
         repo.save(new Preferences(alice, "office.todos", Map.of("list", "inbox"), AT));
         repo.save(new Preferences(UserId.of("bob"), "office.email", Map.of("folder", "Sent"), AT));
 
-        assertThat(repo.find(alice, "office.email")).contains(archive);
+        assertThat(repo.findByUserIdAndScope(alice, "office.email")).contains(archive);
         assertThat(repo.findByUser(alice)).extracting(Preferences::scope)
                 .containsExactly("office.email", "office.todos");
 
-        repo.delete(alice, "office.email");
-        assertThat(repo.find(alice, "office.email")).isEmpty();
-        assertThat(repo.find(UserId.of("bob"), "office.email")).isPresent();
+        repo.deleteByUserIdAndScope(alice, "office.email");
+        assertThat(repo.findByUserIdAndScope(alice, "office.email")).isEmpty();
+        assertThat(repo.findByUserIdAndScope(UserId.of("bob"), "office.email")).isPresent();
     }
 }

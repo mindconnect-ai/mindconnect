@@ -105,7 +105,7 @@ class PluginsWithoutTaskQueueTest {
         registry.contribute(PermissionRuleSource.class, session -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
-        registry.get(SessionStore.class).create(SESSION);
+        registry.get(SessionStore.class).insert(SESSION);
     }
 
     @Test
@@ -321,7 +321,7 @@ class PluginsWithoutTaskQueueTest {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
         Session other = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
-        registry.get(SessionStore.class).create(other);
+        registry.get(SessionStore.class).insert(other);
         Session own = children.open(List.of(new AgentTask("researcher", "Look.", null, false, false)), LEAD, SESSION, "c1")
                 .get(0);
         children.open(List.of(new AgentTask("researcher", "Look.", "foreign", false, false)), LEAD, other, "c2");
@@ -343,7 +343,7 @@ class PluginsWithoutTaskQueueTest {
     void sub_agent_sessions_are_named_per_caller_and_a_name_is_never_given_twice() {
         ChildSessionFactory children = registry.get(ChildSessionFactory.class);
         Session other = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
-        registry.get(SessionStore.class).create(other);
+        registry.get(SessionStore.class).insert(other);
         AgentTask unnamed = new AgentTask("researcher", "Look.", null, false, false);
 
         List<Session> first = children.open(List.of(unnamed, unnamed), LEAD, SESSION, "c1");

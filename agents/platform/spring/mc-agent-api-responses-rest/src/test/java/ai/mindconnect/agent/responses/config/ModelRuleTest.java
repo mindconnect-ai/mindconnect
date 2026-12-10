@@ -51,7 +51,7 @@ class ModelRuleTest {
 
     private static ModelResolver resolver(boolean namespaces) {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "findByName",
+        registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "findAgentByName",
                 name -> "web-researcher".equals(name) ? Optional.of(ManagedAgent.of(AgentDefinition.of("web-researcher", "any")
                         .withDescription("Researches.")
                         .withInstructions("You research.")

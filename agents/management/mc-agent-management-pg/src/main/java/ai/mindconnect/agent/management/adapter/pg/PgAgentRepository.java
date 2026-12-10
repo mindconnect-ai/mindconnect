@@ -50,7 +50,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public ManagedAgent create(ManagedAgent agent) {
+    public ManagedAgent insert(ManagedAgent agent) {
         if (!agents.insert(agent)) {
             throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
@@ -58,7 +58,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public Optional<ManagedAgent> find(AgentId id) {
+    public Optional<ManagedAgent> findById(AgentId id) {
         return agents.findById(scope.namespace().value(), id.value());
     }
 
@@ -85,7 +85,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public boolean delete(AgentId id) {
+    public boolean deleteById(AgentId id) {
         return agents.deleteById(scope.namespace().value(), id.value());
     }
 }

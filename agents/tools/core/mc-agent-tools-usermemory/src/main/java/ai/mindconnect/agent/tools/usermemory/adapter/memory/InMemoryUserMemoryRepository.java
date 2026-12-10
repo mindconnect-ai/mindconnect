@@ -26,7 +26,7 @@ public class InMemoryUserMemoryRepository implements UserMemoryRepository {
     }
 
     @Override
-    public List<MemoryEntry> findByUser(UserId userId) {
+    public List<MemoryEntry> findByUserId(UserId userId) {
         return List.copyOf(store.of(scope.namespace()).getOrDefault(userId, Map.of()).values());
     }
 

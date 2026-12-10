@@ -34,7 +34,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -138,7 +137,7 @@ class AgentApiControllerSessionStreamTest {
             return (Subscription) () -> lifecycle.remove(listener);
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
-                .history(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
+                .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         AgentApiController controller = new AgentApiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 new SessionTurns(registry), new TurnFrameStream(registry), registry, mock(MemoryCompaction.class),

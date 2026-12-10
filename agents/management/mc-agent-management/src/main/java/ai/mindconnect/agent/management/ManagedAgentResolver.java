@@ -31,7 +31,7 @@ public final class ManagedAgentResolver implements AgentResolver {
 
     @Override
     public Optional<AgentDefinition> resolve(String agentName) {
-        return agentManagement.findByName(agentName)
+        return agentManagement.findAgentByName(agentName)
                 .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
                 .map(ManagedAgent::definition);
     }

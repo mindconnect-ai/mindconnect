@@ -46,7 +46,7 @@ public final class FileViewStore implements ViewStore {
     }
 
     @Override
-    public Optional<StoredView> load(UserId user, ViewId id) {
+    public Optional<StoredView> findView(UserId user, ViewId id) {
         Record found = read(user).get(id.value());
         return Optional.ofNullable(found).map(r -> r.toView(user, id));
     }
@@ -82,7 +82,7 @@ public final class FileViewStore implements ViewStore {
     }
 
     @Override
-    public List<StoredView> list(UserId user, String kind) {
+    public List<StoredView> findByUserIdAndKind(UserId user, String kind) {
         List<StoredView> out = new ArrayList<>();
         for (Map.Entry<String, Record> entry : read(user).entrySet()) {
             if (kind == null || kind.equals(entry.getValue().kind)) {

@@ -28,5 +28,5 @@ public interface SessionsApi {
      */
     Session openOn(String conversationId, String agentName);
 
-    Optional<Session> get(String sessionId);
+    Optional<Session> findSession(String sessionId);
 }

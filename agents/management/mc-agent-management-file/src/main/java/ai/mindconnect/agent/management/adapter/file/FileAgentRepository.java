@@ -47,7 +47,7 @@ public final class FileAgentRepository implements AgentRepository {
     }
 
     @Override
-    public ManagedAgent create(ManagedAgent agent) {
+    public ManagedAgent insert(ManagedAgent agent) {
         if (!agentDirectory.insert(agent.id(), agent)) {
             throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
@@ -55,7 +55,7 @@ public final class FileAgentRepository implements AgentRepository {
     }
 
     @Override
-    public Optional<ManagedAgent> find(AgentId id) {
+    public Optional<ManagedAgent> findById(AgentId id) {
         return agentDirectory.findById(id);
     }
 
@@ -93,7 +93,7 @@ public final class FileAgentRepository implements AgentRepository {
     }
 
     @Override
-    public boolean delete(AgentId id) {
+    public boolean deleteById(AgentId id) {
         return agentDirectory.deleteById(id);
     }
 }

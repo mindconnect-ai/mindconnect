@@ -10,7 +10,6 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -90,7 +89,7 @@ final class TurnWorker implements TaskWorker {
         }
         Turn turn = turnTaskMapper.turn(taskContext.task());
         TurnId turnId = turn.id();
-        Session session = sessionStore.find(turn.sessionId()).orElseThrow();
+        Session session = sessionStore.findById(turn.sessionId()).orElseThrow();
         SessionEventTranslator sessionEventTranslator = turnStream.of(session, turn);
 
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
@@ -113,7 +112,7 @@ final class TurnWorker implements TaskWorker {
         // still not said a word.
         TurnOutcome outcome;
         try {
-            if (sessionStore.messages(turn.sessionId(), turnId).isEmpty()) {
+            if (sessionStore.findMessages(turn.sessionId(), turnId).isEmpty()) {
                 taskContext.updateState(Map.of(TurnTaskMapper.BEGUN, true));
                 turnTaskMapper.began(turn);
                 sessionEventTranslator.began();

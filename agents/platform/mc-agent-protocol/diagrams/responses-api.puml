@@ -227,7 +227,7 @@ package protocol {
     interface SessionsApi {
       +open(agentName: String): Session
       +openOn(conversationId: String, agentName: String): Session
-      +get(sessionId: String): Optional<Session>
+      +findSession(sessionId: String): Optional<Session>
     }
   }
   package item {

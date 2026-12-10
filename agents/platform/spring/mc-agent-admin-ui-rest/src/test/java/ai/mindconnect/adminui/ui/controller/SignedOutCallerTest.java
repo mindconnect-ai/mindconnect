@@ -96,12 +96,12 @@ class SignedOutCallerTest {
     private static final class OneAgent implements AgentManagement {
 
         @Override
-        public Optional<ManagedAgent> findAgent(AgentId id) {
+        public Optional<ManagedAgent> findAgentById(AgentId id) {
             return Optional.of(agent());
         }
 
         @Override public List<ManagedAgent> getAgents() { throw new UnsupportedOperationException(); }
-        @Override public Optional<ManagedAgent> findByName(String name) { throw new UnsupportedOperationException(); }
+        @Override public Optional<ManagedAgent> findAgentByName(String name) { throw new UnsupportedOperationException(); }
         @Override public ManagedAgent create(ManagedAgent agent) { throw new UnsupportedOperationException(); }
         @Override public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
             throw new UnsupportedOperationException();

@@ -64,11 +64,11 @@ class ManagementRuntimeBuilderTest {
         ManagedAgent created;
         try (ManagementRuntime before = runtime()) {
             created = before.in(Scope.local()).agentManagement().create(ManagedAgent.of(ASSISTANT));
-            assertThat(before.in(Scope.local()).agentManagement().findByName("assistant")).map(ManagedAgent::id).contains(created.id());
+            assertThat(before.in(Scope.local()).agentManagement().findAgentByName("assistant")).map(ManagedAgent::id).contains(created.id());
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(after.in(Scope.local()).agentManagement().findAgent(created.id())).map(agent -> agent.definition().name()).contains("assistant");
+            assertThat(after.in(Scope.local()).agentManagement().findAgentById(created.id())).map(agent -> agent.definition().name()).contains("assistant");
         }
     }
 

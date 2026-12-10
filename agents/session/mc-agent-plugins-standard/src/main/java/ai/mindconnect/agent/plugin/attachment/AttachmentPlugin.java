@@ -69,7 +69,7 @@ public final class AttachmentPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> ToolResolver.of(List.of(new ViewAttachmentTool(session))));
         registry.before(SessionHook.TURN_INPUT, input -> BeforeOutcome.proceed(new TurnInput(input.session(),
-                announcing(input, sessions.get().messages(input.session().id())))));
+                announcing(input, sessions.get().findMessages(input.session().id())))));
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) ->
                 instructions + listing(Attachment.of(context.session())));
         // Offered without the agent naming it: whoever is shown a file once must be able to ask for it again.

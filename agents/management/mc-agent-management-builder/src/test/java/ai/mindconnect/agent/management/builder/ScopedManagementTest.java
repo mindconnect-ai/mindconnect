@@ -72,8 +72,8 @@ class ScopedManagementTest {
             CompletableFuture.runAsync(() -> acme.agentManagement().create(ManagedAgent.of(ASSISTANT))).get();
 
             assertThat(acme.scope()).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(acme.agentManagement().findByName("assistant")).isPresent();
-            assertThat(runtime.in(Scope.local()).agentManagement().findByName("assistant")).as("not in local").isEmpty();
+            assertThat(acme.agentManagement().findAgentByName("assistant")).isPresent();
+            assertThat(runtime.in(Scope.local()).agentManagement().findAgentByName("assistant")).as("not in local").isEmpty();
             SessionId id = acme.openSession("assistant").sessionId();
             assertThat(acme.sessionManagement().findSession(id)).isPresent();
             assertThat(runtime.in(Scope.local()).sessionManagement().findSession(id)).as("not in local").isEmpty();
@@ -180,10 +180,10 @@ class ScopedManagementTest {
             runtime.in(Scope.of(ACME, ANNA)).agentManagement().create(ManagedAgent.of(ASSISTANT));
 
             assertThat(current.scope()).as("outside runIn").isEqualTo(Scope.local());
-            assertThat(current.agentManagement().findByName("assistant")).as("not in local").isEmpty();
+            assertThat(current.agentManagement().findAgentByName("assistant")).as("not in local").isEmpty();
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 assertThat(current.scope()).isEqualTo(Scope.of(ACME, ANNA));
-                assertThat(current.agentManagement().findByName("assistant")).isPresent();
+                assertThat(current.agentManagement().findAgentByName("assistant")).isPresent();
                 SessionId id = current.openSession("assistant").sessionId();
                 assertThat(current.sessionManagement().findSession(id)).isPresent();
                 assertThat(current.openExistingSession(id)).get()
@@ -242,7 +242,7 @@ class ScopedManagementTest {
 
             assertThat(runtime.current().scope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(runtime.current().openSession("assistant").scope()).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().findByName("assistant")).isPresent();
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().findAgentByName("assistant")).isPresent();
         }
     }
 
