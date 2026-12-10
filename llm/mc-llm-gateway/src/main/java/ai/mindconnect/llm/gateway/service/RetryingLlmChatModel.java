@@ -6,7 +6,7 @@ import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import ai.mindconnect.llm.model.port.out.LlmCallListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 
 /**
  * Retries a call that failed with an {@link LlmTransientException} with exponential
- * backoff from {@link RetryConfig#baseBackoffMillis()}, capped by
- * {@link RetryConfig#maxAttempts()}; a positive {@code Retry-After} from the server
+ * backoff from {@link RetryPolicy#baseBackoffMillis()}, capped by
+ * {@link RetryPolicy#maxAttempts()}; a positive {@code Retry-After} from the server
  * wins over the computed delay. A retry is only safe while no chunk has reached the
  * caller's handler, otherwise a partial response would be duplicated, so a one-way
  * latch commits the call at the first chunk and a later transient error is rethrown.
@@ -38,7 +38,7 @@ final class RetryingLlmChatModel implements LlmChatModelCall {
                               Consumer<LlmChatStreamChunk> handler,
                               Cancellation cancellation,
                               LlmCallListener listener) {
-        RetryConfig policy = config.retry();
+        RetryPolicy policy = config.retry();
         int maxAttempts = (policy != null && policy.enabled()) ? policy.maxAttempts() : 1;
 
         int attempt = 0;

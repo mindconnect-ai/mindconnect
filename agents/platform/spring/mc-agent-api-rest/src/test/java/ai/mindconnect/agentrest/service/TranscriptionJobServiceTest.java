@@ -55,8 +55,8 @@ class TranscriptionJobServiceTest {
         queue = new LocalTaskQueue(new InMemoryTaskStore());
         files = new StubFileStore();
         channels = new TranscriptionChannels();
-        gateway = (configName, request) -> {
-            usedConfig.set(configName);
+        gateway = request -> {
+            usedConfig.set(request.configName());
             return new LlmTranscriptionResult("what was said", "english", 1.5, 3, 4);
         };
         service = new TranscriptionJobService(queue, files, provider(() -> gateway),
@@ -123,7 +123,7 @@ class TranscriptionJobServiceTest {
 
     @Test
     void aJobThatFailsForGoodAlsoCleansUp() throws Exception {
-        gateway = (configName, request) -> {
+        gateway = request -> {
             throw new IllegalStateException("provider is down");
         };
 
@@ -165,7 +165,7 @@ class TranscriptionJobServiceTest {
     @Test
     void aWaitShorterThanTheJobAnswersWithTheJobAsItStands() throws Exception {
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        gateway = (configName, request) -> {
+        gateway = request -> {
             try {
                 release.await(5, java.util.concurrent.TimeUnit.SECONDS);
             } catch (InterruptedException e) {

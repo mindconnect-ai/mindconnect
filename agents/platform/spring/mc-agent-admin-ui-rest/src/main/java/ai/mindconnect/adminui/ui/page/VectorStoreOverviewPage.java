@@ -1,10 +1,10 @@
 package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
 import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
 import ai.mindconnect.agentrest.service.VectorStoreContents.StoreSummary;
-import ai.mindconnect.agentrest.service.VectorStoreService.IndexInfo;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
@@ -17,10 +17,10 @@ import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.ui.model.UiUpload;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +37,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
     private static final String BASE = "/admin/vector-stores";
 
     private final List<VectorStoreTemplate> templates;
-    private final List<IndexInfo> indexes;
+    private final List<IndexView> indexes;
     private final String indexesUnavailable;
     private final List<StoreSummary> stores;
     private final List<StoredFile> files;
@@ -51,7 +51,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
      * @param files              the stored files the caller may read
      * @param tab                the tab that opens — after an action, the one it happened in
      */
-    public VectorStoreOverviewPage(List<VectorStoreTemplate> templates, List<IndexInfo> indexes,
+    public VectorStoreOverviewPage(List<VectorStoreTemplate> templates, List<IndexView> indexes,
                                    String indexesUnavailable, List<StoreSummary> stores, List<StoredFile> files,
                                    FileUsage fileUsage, String tab) {
         this.templates = templates;
@@ -123,10 +123,10 @@ public final class VectorStoreOverviewPage extends AdminPage {
         for (VectorStoreTemplate t : templates) {
             table.row(Map.of(
                     "id", t.name(),
-                    "name", VectorStores.DEFAULT_TEMPLATE.equals(t.name()) ? t.name() + " (built-in)" : t.name(),
+                    "name", VectorStoreTemplate.DEFAULT.equals(t.name()) ? t.name() + " (built-in)" : t.name(),
                     "embedding", t.embeddingConfig(),
                     "index", t.effectiveIndex(),
-                    "workflow", t.ingestionWorkflow() == null ? "" : t.ingestionWorkflow(),
+                    "workflow", t.ingestionWorkflow().orElse(""),
                     "description", t.metadata().getOrDefault("description", "")));
         }
         return table;
@@ -147,12 +147,12 @@ public final class VectorStoreOverviewPage extends AdminPage {
                                 + "in the other stores and chats that list them.")
                         .dispatch("DELETE", "/admin/vector-stores/stores/{id}"));
         for (StoreSummary summary : stores) {
-            VectorStoreInstance i = summary.instance();
+            VectorStoreDefinition definition = summary.definition();
             table.row(Map.of(
-                    "id", i.name(),
-                    "name", i.name(),
-                    "template", i.templateName(),
-                    "scope", i.scope() + (i.scopeRef() == null ? "" : " (" + shortRef(i.scopeRef()) + ")"),
+                    "id", definition.name(),
+                    "name", definition.name(),
+                    "template", definition.templateName().orElse(""),
+                    "scope", StoreScopeLabel.of(definition.scope()),
                     "index", summary.index(),
                     "entries", summary.entries().isPresent() ? String.valueOf(summary.entries().getAsLong()) : "?",
                     "chunks", summary.chunks().isPresent() ? String.valueOf(summary.chunks().getAsLong()) : "?"));
@@ -216,7 +216,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
                         .confirm("Delete this index definition? Stores naming it can no longer be searched; a "
                                 + "built-in index goes back to the server's settings. The chunks stay where they are.")
                         .dispatch("DELETE", BASE + "/indexes/{id}"));
-        for (IndexInfo info : indexes) {
+        for (IndexView info : indexes) {
             IndexDefinition index = info.definition();
             String usedBy = templates.stream().filter(t -> index.name().equals(t.effectiveIndex()))
                     .map(VectorStoreTemplate::name).collect(Collectors.joining(", "));
@@ -225,7 +225,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
                     "name", index.name() + (info.builtIn() ? " (built-in)" : ""),
                     "where", info.location(),
                     "templates", usedBy.isEmpty() ? "—" : usedBy,
-                    "description", index.description() == null ? "" : index.description()));
+                    "description", index.description()));
         }
         return table;
     }
@@ -239,9 +239,5 @@ public final class VectorStoreOverviewPage extends AdminPage {
         if (c > 0) parts.add(c + (c == 1 ? " chat" : " chats"));
         if (s > 0) parts.add(s + (s == 1 ? " store" : " stores"));
         return String.join(" · ", parts);
-    }
-
-    private static String shortRef(String ref) {
-        return ref.length() > 12 ? ref.substring(0, 12) + "…" : ref;
     }
 }

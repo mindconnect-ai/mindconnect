@@ -5,10 +5,10 @@ import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -34,7 +34,7 @@ class InitialDataLoaderTest {
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(LlmScopeSupplier.fixed("test"));
+    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(TenantScope.fixed("test"));
     private final RepositoryAgentManagement agents =
             new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.local()));
     private final InMemorySkillRepository skills = new InMemorySkillRepository(ScopeSupplier.local());

@@ -10,4 +10,10 @@ public record ApiKeyCreds(String value) implements UserCredentials {
         Objects.requireNonNull(value, "value");
         if (value.isBlank()) throw new IllegalArgumentException("API key value must not be blank");
     }
+
+    /** The key never travels into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "ApiKeyCreds[***]";
+    }
 }

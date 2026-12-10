@@ -19,7 +19,7 @@ import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
@@ -46,7 +46,7 @@ class PostgresEffectiveConfigurationTest {
             assertThatThrownBy(() -> registry.get(FileStore.class)).hasStackTraceContaining("PgFileStore.initSchema");
             assertThat(registry.get(LlmRepositoryFactory.class).getClass().getSimpleName())
                     .isEqualTo("PgLlmRepositoryFactory");
-            assertThat(registry.get(LlmScopeSupplier.class).namespace()).isEqualTo("acme");
+            assertThat(registry.get(TenantScope.class).tenant().namespace()).isEqualTo("acme");
         });
         postgres().withPropertyValues("mindconnect.file-store.backend=filesystem").run(context -> {
             PluginRegistry registry = context.getBean(PluginRegistry.class);

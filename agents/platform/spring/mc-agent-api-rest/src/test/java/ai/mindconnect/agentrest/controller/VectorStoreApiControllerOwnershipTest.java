@@ -4,9 +4,14 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
-import ai.mindconnect.agentrest.service.VectorStoreService;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agentrest.VectorStoreFixture;
+import ai.mindconnect.agentrest.service.VectorStoreRestService;
+import ai.mindconnect.vectorstore.domain.StoreScope;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -14,7 +19,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -40,32 +44,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class VectorStoreApiControllerOwnershipTest {
 
-    private static final VectorStoreTemplate TEMPLATE =
-            new VectorStoreTemplate("default", "embeddings", null, Map.of());
+    private static final VectorStoreTemplate TEMPLATE = VectorStoreTemplate.of("default", "embeddings");
 
     private final TestCallers callers = new TestCallers();
     private final ai.mindconnect.agentrest.SessionFixture sessions = new ai.mindconnect.agentrest.SessionFixture();
-    private final VectorStoreService service = mock(VectorStoreService.class);
+    private final VectorStoreRestService service = mock(VectorStoreRestService.class);
+    /** Where the chat store is registered, which the access rule reads. */
+    private final VectorStoreService stores = VectorStoreFixture.inMemory();
 
     private String alicesStore;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        String alicesSession = sessions.open("alice", null).id().value();
-        alicesStore = VectorStoreAccess.CHAT_STORE_PREFIX + alicesSession;
+        SessionId alicesSession = sessions.open("alice", null).id();
+        alicesStore = stores.chatStoreName(alicesSession);
 
-        VectorStoreInstance chatStore = VectorStoreInstance.fromTemplate(
-                alicesStore, TEMPLATE, VectorStoreInstance.Scope.SESSION, alicesSession);
-        VectorStoreInstance knowledgeBase = VectorStoreInstance.fromTemplate(
-                "handbook", TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
-        when(service.instances()).thenReturn(List.of(chatStore, knowledgeBase));
-        when(service.instance(alicesStore)).thenReturn(Optional.of(chatStore));
-        when(service.instance("handbook")).thenReturn(Optional.of(knowledgeBase));
+        VectorStoreDefinition chatStore = VectorStoreDefinition.fromTemplate(
+                alicesStore, TEMPLATE, StoreScope.session(alicesSession), Optional.empty());
+        VectorStoreDefinition knowledgeBase = VectorStoreDefinition.fromTemplate(
+                "handbook", TEMPLATE, StoreScope.GLOBAL, Optional.empty());
+        stores.saveDefinition(chatStore);
+        stores.saveDefinition(knowledgeBase);
+        when(service.definitions()).thenReturn(List.of(chatStore, knowledgeBase));
+        when(service.definition(alicesStore)).thenReturn(Optional.of(chatStore));
+        when(service.definition("handbook")).thenReturn(Optional.of(knowledgeBase));
 
-        VectorStoreApiController controller =
-                new VectorStoreApiController(service, new VectorStoreAccess(new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)),
-                new Oversight(sessions.runtime(), false)));
+        StaticListableBeanFactory beans = new StaticListableBeanFactory();
+        beans.addBean("vectorStoreService", stores);
+        VectorStoreApiController controller = new VectorStoreApiController(service, new VectorStoreAccess(
+                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)),
+                beans.getBeanProvider(VectorStoreService.class), new Oversight(sessions.runtime(), false)));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 
@@ -121,8 +130,7 @@ class VectorStoreApiControllerOwnershipTest {
     @Test
     void aChatStoreNameIsTheChatsUsersEvenBeforeTheStoreIsRegistered() throws Exception {
         when(service.search(any(), any(), anyInt(), anyDouble(), any(), any())).thenReturn(List.of());
-        String unregistered = VectorStoreAccess.CHAT_STORE_PREFIX
-                + sessions.open("alice", null).id().value();
+        String unregistered = stores.chatStoreName(sessions.open("alice", null).id());
 
         callers.actAs("bob");
         mvc.perform(json(put("/api/vector-stores/stores/{name}/documents/{id}", unregistered, "notes"),

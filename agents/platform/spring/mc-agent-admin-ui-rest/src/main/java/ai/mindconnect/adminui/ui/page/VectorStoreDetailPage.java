@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -14,7 +15,7 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.ui.model.UiUpload;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 
 /**
  * The store: its settings, an upload when it has an ingestion workflow, and
@@ -27,7 +28,7 @@ public final class VectorStoreDetailPage extends AdminPage {
     private static final String BASE = "/admin/vector-stores";
 
     private final String name;
-    private final VectorStoreInstance instance;
+    private final VectorStoreDefinition definition;
     private final String index;
     private final String location;
     private final UiNode entryTable;
@@ -43,10 +44,10 @@ public final class VectorStoreDetailPage extends AdminPage {
      * @param entryTable the entries tab's table, or what stands in its place
      * @param chunkTable the chunks tab's table, or what stands in its place
      */
-    public VectorStoreDetailPage(String name, VectorStoreInstance instance, String index, String location,
+    public VectorStoreDetailPage(String name, VectorStoreDefinition definition, String index, String location,
                                  UiNode entryTable, UiNode chunkTable) {
         this.name = name;
-        this.instance = instance;
+        this.definition = definition;
         this.index = index;
         this.location = location;
         this.entryTable = entryTable;
@@ -79,20 +80,20 @@ public final class VectorStoreDetailPage extends AdminPage {
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
                 .onClick(UiTrigger.go(BASE)));
         page.child(header);
-        page.child(UiText.of("vs-detail-meta", "template " + instance.templateName()
-                + " · embedding " + instance.embeddingConfig()
-                + " · scope " + instance.scope()).withCssClass("wf-run-meta"));
+        page.child(UiText.of("vs-detail-meta", "template " + definition.templateName().orElse("")
+                + " · embedding " + definition.embeddingConfig()
+                + " · scope " + StoreScopeLabel.of(definition.scope())).withCssClass("wf-run-meta"));
         page.child(UiText.of("vs-detail-index", "index " + index + " · " + location).withCssClass("wf-run-meta"));
         if (message != null) {
             page.child(UiText.of("vs-ingest-result", message).withCssClass("task-card-body"));
         }
 
-        if (instance.ingestionWorkflow() != null && !instance.ingestionWorkflow().isBlank()) {
+        if (definition.ingestionWorkflow().isPresent()) {
             page.child(UiUpload
                     .of("vs-upload", "Upload & Ingest")
                     .accept(".docx,.pdf,.md,.txt")
                     .multiple()
-                    .hint("Runs workflow '" + instance.ingestionWorkflow() + "' for every uploaded file")
+                    .hint("Runs workflow '" + definition.ingestionWorkflow().get() + "' for every uploaded file")
                     .uploadTo(BASE + "/stores/" + name + "/upload"));
         }
 
@@ -108,9 +109,9 @@ public final class VectorStoreDetailPage extends AdminPage {
         if (searchResult != null) {
             searchTab.child(searchResult);
         }
-        if (instance.ingestionWorkflow() != null && !instance.ingestionWorkflow().isBlank()) {
-            searchTab.child(UiLink.of("ingest", "/workflow-admin/" + instance.ingestionWorkflow() + "/run",
-                    "→ Ingest file… (workflow " + instance.ingestionWorkflow() + ")"));
+        if (definition.ingestionWorkflow().isPresent()) {
+            searchTab.child(UiLink.of("ingest", "/workflow-admin/" + definition.ingestionWorkflow().get() + "/run",
+                    "→ Ingest file… (workflow " + definition.ingestionWorkflow().get() + ")"));
         }
 
         UiSection tabSection = UiSection.of("vs-store-tabs", null);

@@ -6,8 +6,8 @@ import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -35,8 +35,8 @@ public class LlmJsonModule extends SimpleModule {
         setMixInAnnotation(LlmModelProvider.class, ProviderMixin.class);
         setMixInAnnotation(LlmConfig.class, ConfigMixin.class);
         setMixInAnnotation(LlmPrice.class, PriceMixin.class);
-        setMixInAnnotation(RetryConfig.class, RetryMixin.class);
-        setMixInAnnotation(RateLimitConfig.class, RateLimitMixin.class);
+        setMixInAnnotation(RetryPolicy.class, RetryMixin.class);
+        setMixInAnnotation(RateLimit.class, RateLimitMixin.class);
     }
 
     abstract static class IdMixin {
@@ -89,7 +89,7 @@ public class LlmJsonModule extends SimpleModule {
 
     abstract static class RetryMixin {
         @JsonCreator
-        static RetryConfig fromJson(@JsonProperty("enabled") Boolean enabled,
+        static RetryPolicy fromJson(@JsonProperty("enabled") Boolean enabled,
                                     @JsonProperty("maxAttempts") Integer maxAttempts,
                                     @JsonProperty("baseBackoffMillis") Long baseBackoffMillis,
                                     @JsonProperty("maxBackoffMillis") Long maxBackoffMillis) {
@@ -99,7 +99,7 @@ public class LlmJsonModule extends SimpleModule {
 
     abstract static class RateLimitMixin {
         @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
-        static RateLimitConfig of(@JsonProperty("maxConcurrentRequests") int maxConcurrentRequests) {
+        static RateLimit of(@JsonProperty("maxConcurrentRequests") int maxConcurrentRequests) {
             throw new UnsupportedOperationException("mix-in");
         }
     }

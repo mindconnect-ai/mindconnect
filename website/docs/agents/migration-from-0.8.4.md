@@ -94,6 +94,7 @@ bundle brings.
 | `mc-user-core`, `mc-namespace-core`, `mc-extension-core`, `mc-agent-registry-core` | `mc-user-api`, `mc-namespace-api`, `mc-extension-api`, `mc-agent-registry-api` |
 | `mc-file-store-core` | `mc-file-store-api` |
 | `mc-mail-core`, `mc-calendar-core` | `mc-mail-api`, `mc-calendar-api` |
+| `mc-vector-store-tools` | `mc-agent-tools-vector` (the tools), with `mc-vector-store-file` or `mc-vector-store-pgvector` (each brings `mc-vector-store` and `mc-vector-store-api`) |
 | `mc-agent-simple-demo` | the demos under `agents/demo/` (`mc-agent-loop-demo`, `mc-agent-session-demo`, `mc-agent-directory-demo`, `mc-agent-management-demo`, …), in the repository; demos are not published |
 
 Modules that kept their artifact id but moved folder (for `mvn -f` paths):
@@ -132,6 +133,7 @@ The types most programs name:
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
+| `VectorStores`, `VectorStore` | `ai.mindconnect.vectorstore.tools` | `VectorStoreService` (`get`, `getOrCreate(name, VectorStoreSpec)`) and the handle `VectorStore` in `ai.mindconnect.vectorstore.port.in` (`mc-vector-store-api`), from `runtime.get(VectorStoreService.class)` |
 | `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `create(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)`; from `ManagementRuntime.userToolService()`, the scope user's own from `in(scope).ownToolService()` |
 | `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
@@ -217,16 +219,18 @@ session everywhere, also in the directory runtime, which no longer writes it int
 ## Renamed setting keys
 
 The old key is still read in @mc.version@ where the new one is not set, an old value
-is read as its new one, and the log says once which key and value to use.
+is read as its new one, and the log says once which key and value to use — except
+`mindconnect.vector-store.backend`, which is no longer read: set its new key.
 
 | 0.8.4 | @mc.version@ |
 |---|---|
 | `mindconnect.task-queue.store` = `memory` \| `jdbc` | `mindconnect.task-queue.persistence` = `memory` \| `file` \| `postgres` (default `memory`) |
 | `mindconnect.file-store.backend` = `filesystem` \| … | `mindconnect.file-store.persistence` = `file` \| `postgres` \| a registered backend (unset: `postgres` under Postgres persistence, else `file`) |
-| `mindconnect.vector-store.backend` = `memory` \| `pgvector` | `mindconnect.vector-store.persistence` = `file` \| `postgres` (blank follows `mindconnect.persistence`) |
+| `mindconnect.vector-store.backend` = `memory` \| `pgvector` | `mindconnect.persistence.vector-store.kind` = `memory` \| `file` \| `postgres` (unset follows `mindconnect.persistence.kind`) |
 
-Every store choice is now `mindconnect.<area>.persistence` with the values
-`memory`, `file` and `postgres`. The file store and the vector store follow
+Every store choice now has the values `memory`, `file` and `postgres`: the task
+queue and the file store as `mindconnect.<area>.persistence`, the vector store as
+`mindconnect.persistence.vector-store.kind` like every other store. The file store and the vector store follow
 `mindconnect.persistence` as before; the turns' task queue does **not**, and
 stays in memory unless `mindconnect.task-queue.persistence` says otherwise. A
 value no store exists for is refused at start, naming the values there are.

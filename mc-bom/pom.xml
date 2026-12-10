@@ -247,6 +247,11 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-llm-management</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-llm-management-file</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -924,7 +929,17 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-vector-store-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-vector-store</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-vector-store-file</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -934,7 +949,7 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-vector-store-tools</artifactId>
+                <artifactId>mc-agent-tools-vector</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

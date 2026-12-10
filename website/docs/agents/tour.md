@@ -110,14 +110,13 @@ Guide: [MCP servers](./mcp.md).
 the knowledge tool `vector_search`:
 
 ```java
-VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
-VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
+VectorStore handbook = runtime.get(VectorStoreService.class).getOrCreate(STORE, VectorStoreSpec.of());
 // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
 TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
-List<VectorStore.TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
-        .map(text -> VectorStore.TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
+List<TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
+        .map(text -> TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
         .toList();
-return handbook.put(handbook.documentRef("handbook.md"), null, "1", chunks);
+return handbook.index(handbook.documentRef("handbook.md"), "1", chunks);
 ```
 
 ```java

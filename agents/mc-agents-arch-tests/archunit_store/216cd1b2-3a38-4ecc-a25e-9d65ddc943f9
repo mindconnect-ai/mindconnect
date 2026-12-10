@@ -5,4 +5,3 @@ ai.mindconnect.chatui.ui.controller.ChatUiController has more than 30 methods
 ai.mindconnect.cli.CliRunner has more than 30 methods
 ai.mindconnect.mail.imap.Mailbox has more than 30 methods
 ai.mindconnect.namespace.service.DefaultNamespaceService has more than 30 methods
-ai.mindconnect.vectorstore.tools.DefaultVectorStores has more than 30 methods

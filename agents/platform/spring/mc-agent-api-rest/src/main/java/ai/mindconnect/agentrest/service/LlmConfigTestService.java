@@ -4,6 +4,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
@@ -95,7 +96,7 @@ public class LlmConfigTestService {
             return Result.error("No embeddings gateway configured in this application", 0);
         }
         try {
-            float[] vector = llmEmbeddingGateway.embed(config.name(), List.of(message)).get(0);
+            float[] vector = llmEmbeddingGateway.embed(LlmEmbeddingGatewayRequest.of(config.name(), List.of(message))).get(0);
             long durMs = System.currentTimeMillis() - t0;
             StringBuilder preview = new StringBuilder();
             for (int i = 0; i < Math.min(8, vector.length); i++) {
@@ -134,8 +135,8 @@ public class LlmConfigTestService {
         try {
             // By name, like the chat test — so the test follows an alias exactly
             // as production traffic does.
-            LlmTranscriptionResult result = transcription.transcribe(config.name(),
-                    LlmTranscriptionGatewayRequest.of(audio, filename, contentType));
+            LlmTranscriptionResult result = transcription.transcribe(
+                    LlmTranscriptionGatewayRequest.of(config.name(), audio, filename, contentType));
             long durMs = System.currentTimeMillis() - t0;
             log.info("Transcription test '{}' OK in {} ms ({} characters)",
                     config.name(), durMs, result.text().length());

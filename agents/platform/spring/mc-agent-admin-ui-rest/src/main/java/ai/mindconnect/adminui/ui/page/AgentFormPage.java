@@ -3,7 +3,7 @@ package ai.mindconnect.adminui.ui.page;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
@@ -12,7 +12,7 @@ import ai.mindconnect.ui.model.UiPage;
 public final class AgentFormPage extends AdminPage {
 
     private final ManagedAgent agent;
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     private final String defaultModel;
     private final java.util.List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
@@ -23,13 +23,13 @@ public final class AgentFormPage extends AdminPage {
      * @param defaultModel the config a new agent starts on; {@code null} where the installation has none
      */
     public AgentFormPage(ManagedAgent agent,
-                          LlmConfigRepository llmConfigRepository,
+                          LlmConfigService llmConfigService,
                           String defaultModel,
                           java.util.List<ManagedAgent> all,
                           com.fasterxml.jackson.databind.ObjectMapper objectMapper,
                           ai.mindconnect.agent.skill.port.out.SkillRepository skillRepository) {
         this.agent = agent;
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.defaultModel = defaultModel;
         this.all = all;
         this.objectMapper = objectMapper;
@@ -42,7 +42,7 @@ public final class AgentFormPage extends AdminPage {
                 ? "/admin/agents/new"
                 : "/admin/agents/" + agent.id().value() + "/edit";
         return UiPage.of(url,
-                new AgentFormComponent(agent, llmConfigRepository, defaultModel, all, objectMapper,
+                new AgentFormComponent(agent, llmConfigService, defaultModel, all, objectMapper,
                         skillRepository).render());
     }
 }

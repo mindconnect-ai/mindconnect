@@ -5,6 +5,7 @@ import ai.mindconnect.mail.port.out.MailStore;
 import ai.mindconnect.mail.domain.Outcome;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
+import com.icegreen.greenmail.util.ServerSetup;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
@@ -37,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ServerWithoutMoveTest {
 
     @RegisterExtension
-    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
+    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetup.dynamicPort(ServerSetupTest.SMTP_IMAP));
 
     private static final String ADDRESS = "alice@example.com";
     private static final String PASSWORD = "s3cret";
@@ -144,7 +145,7 @@ class ServerWithoutMoveTest {
     // ── fixture ─────────────────────────────────────────────────────────────
 
     private MailStore storeWithout(String... capabilities) throws Exception {
-        filter = new CapabilityFilter(ServerSetupTest.IMAP.getPort(), Set.of(capabilities));
+        filter = new CapabilityFilter(MAIL.getImap().getPort(), Set.of(capabilities));
         Map<String, String> values = new LinkedHashMap<>();
         values.put(MailAccount.HOST, "127.0.0.1");
         values.put(MailAccount.PORT, String.valueOf(filter.port()));
@@ -169,7 +170,7 @@ class ServerWithoutMoveTest {
     }
 
     private static void deliver(String subject) {
-        GreenMailUtil.sendTextEmail(ADDRESS, "bob@example.com", subject, "body", ServerSetupTest.SMTP);
+        GreenMailUtil.sendTextEmail(ADDRESS, "bob@example.com", subject, "body", MAIL.getSmtp().getServerSetup());
         assertThat(MAIL.waitForIncomingEmail(5_000, 1)).isTrue();
     }
 
@@ -198,7 +199,7 @@ class ServerWithoutMoveTest {
 
     private static Store direct() throws Exception {
         Store store = Session.getInstance(new Properties()).getStore("imap");
-        store.connect("127.0.0.1", ServerSetupTest.IMAP.getPort(), ADDRESS, PASSWORD);
+        store.connect("127.0.0.1", MAIL.getImap().getPort(), ADDRESS, PASSWORD);
         return store;
     }
 }

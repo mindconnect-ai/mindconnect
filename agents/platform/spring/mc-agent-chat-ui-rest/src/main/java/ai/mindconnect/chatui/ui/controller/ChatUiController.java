@@ -92,7 +92,7 @@ public class ChatUiController {
     private final ai.mindconnect.agentrest.service.SessionFileService sessionFileService;
     /** {@link ai.mindconnect.chatui.ui.ChatHostLinks#NONE} in a standalone chat app. */
     private final ai.mindconnect.chatui.ui.ChatHostLinks hostLinks;
-    private final ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository;
+    private final ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService;
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
@@ -113,7 +113,7 @@ public class ChatUiController {
                              ai.mindconnect.chatui.service.SessionStreams sessionStreams,
                              ai.mindconnect.agentrest.service.SessionFileService sessionFileService,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.chatui.ui.ChatHostLinks> hostLinks,
-                             ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository,
+                             ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService,
                              ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser) {
         this.dirBrowser = dirBrowser.getIfAvailable(() ->
@@ -133,7 +133,7 @@ public class ChatUiController {
         this.activeStreams = activeStreams;
         this.sessionStreams = sessionStreams;
         this.hostLinks = hostLinks.getIfAvailable(() -> ai.mindconnect.chatui.ui.ChatHostLinks.NONE);
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.toolRegistry = toolRegistry;
         this.connectionChips = new ai.mindconnect.chatui.ui.component.ConnectionChips(toolRegistry,
                 ai.mindconnect.chatui.ui.ChatConnections.NONE);
@@ -269,7 +269,7 @@ public class ChatUiController {
         AgentId agentId = boundAgentId(session);
 
         var form = new ai.mindconnect.chatui.ui.component.ChatSettingsComponent(
-                sessionId, llmConfigRepository.findAll(), selectableAgents(agentId),
+                sessionId, llmConfigService.getConfigs(), selectableAgents(agentId),
                 ChatAgent.model(effective), agentId, effective.definition().instructions()).render();
 
         return ResponseEntity.ok(openDialog(
@@ -301,7 +301,7 @@ public class ChatUiController {
                         orKeep(body.str("llmConfigName"), ChatAgent.model(effective)),
                         orKeep(body.str("systemPrompt"), effective.definition().instructions())));
         var form = new ai.mindconnect.chatui.ui.component.ChatSettingsComponent(
-                sessionId, llmConfigRepository.findAll(), selectableAgents(bound),
+                sessionId, llmConfigService.getConfigs(), selectableAgents(bound),
                 values.llmConfigName(), ChatAgent.id(picked), values.systemPrompt());
         return ResponseEntity.ok(UiPatch.of().patch(UiPatch.Operation.replace(form.id(), form.render())));
     }
@@ -505,7 +505,7 @@ public class ChatUiController {
         var form = new ai.mindconnect.chatui.ui.component.ChatFormComponent(
                         SessionOwnership.idOf(session), ChatAgent.id(agent), streaming)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigRepository, environment, ChatAgent.model(agent)))
+                        llmConfigService, environment, ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
                 .withAgentCounts(agent, offeredToolNames())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
@@ -792,7 +792,7 @@ public class ChatUiController {
 
     /** {@code agent-default}, a swappable pointer at the default, else the first configured model. */
     private String defaultLlmConfigName() {
-        var names = llmConfigRepository.findAll().stream()
+        var names = llmConfigService.getConfigs().stream()
                 .map(ai.mindconnect.llm.management.domain.LlmConfig::name)
                 .toList();
         return names.stream().filter("agent-default"::equals).findFirst()
@@ -1173,7 +1173,7 @@ public class ChatUiController {
                         handleOpt.map(ai.mindconnect.chatui.service.ActiveStreams.Handle::turn).orElse(null)),
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigRepository, environment, ChatAgent.model(agent)))
+                        llmConfigService, environment, ChatAgent.model(agent)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));

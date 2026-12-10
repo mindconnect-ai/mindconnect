@@ -1,15 +1,15 @@
 package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
 
 /**
- * The areas that know no agent scope work in the agent's namespace: the LLM configurations and the
- * workflows keep their own scope types, so neither depends on the agents, and this one place derives
- * both from the runtime's {@link ScopeSupplier}, asked per call.
+ * The areas that know no agent scope work in the agent's namespace: the LLM configurations ask the
+ * shared {@link TenantScope}, which the runtime's {@link ScopeSupplier} is; the workflows keep a scope
+ * type of their own, which this one place derives from the runtime's {@link ScopeSupplier}, asked per call.
  */
 final class NamespaceScopePlugin implements Plugin {
 
@@ -20,7 +20,7 @@ final class NamespaceScopePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(LlmScopeSupplier.class, () -> () -> namespace(registry));
+        registry.provide(TenantScope.class, () -> registry.get(ScopeSupplier.class));
         registry.provide(WorkflowPartition.class, () -> () -> namespace(registry));
     }
 

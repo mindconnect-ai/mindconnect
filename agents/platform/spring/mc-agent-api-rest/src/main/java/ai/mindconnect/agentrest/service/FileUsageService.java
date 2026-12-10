@@ -4,10 +4,10 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
-import ai.mindconnect.vectorstore.embedding.EntityType;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreRegistry;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.vectorstore.domain.EntityType;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
@@ -31,22 +31,22 @@ public class FileUsageService {
      * @param chats  the caller's chats that have the file attached or indexed for them
      * @param stores the stores the caller can reach that list the file
      */
-    public record FileUsage(Map<String, List<ManagedSession>> chats, Map<String, List<VectorStoreInstance>> stores) {
+    public record FileUsage(Map<String, List<ManagedSession>> chats, Map<String, List<VectorStoreDefinition>> stores) {
 
         public List<ManagedSession> chatsOf(String fileId) {
             return chats.getOrDefault(fileId, List.of());
         }
 
-        public List<VectorStoreInstance> storesOf(String fileId) {
+        public List<VectorStoreDefinition> storesOf(String fileId) {
             return stores.getOrDefault(fileId, List.of());
         }
     }
 
-    private final ObjectProvider<VectorStores> stores;
+    private final ObjectProvider<VectorStoreService> stores;
     private final VectorStoreAccess storeAccess;
     private final PluginRegistry pluginRegistry;
 
-    public FileUsageService(ObjectProvider<VectorStores> stores, VectorStoreAccess storeAccess, PluginRegistry pluginRegistry) {
+    public FileUsageService(ObjectProvider<VectorStoreService> stores, VectorStoreAccess storeAccess, PluginRegistry pluginRegistry) {
         this.stores = stores;
         this.storeAccess = storeAccess;
         this.pluginRegistry = pluginRegistry;
@@ -65,23 +65,23 @@ public class FileUsageService {
             session.attachments().forEach(attached -> attached.id().ifPresent(fileId -> chats
                     .computeIfAbsent(fileId, id -> new LinkedHashMap<>()).put(session.id().value(), session)));
         }
-        Map<String, List<VectorStoreInstance>> inStores = new HashMap<>();
+        Map<String, List<VectorStoreDefinition>> inStores = new HashMap<>();
         try {
-            VectorStoreRegistry registry = stores.getObject().registry();
-            for (VectorStoreInstance instance : registry.instances()) {
-                if (!storeAccess.reachable(instance, caller)) {
+            VectorStoreService vectorStoreService = stores.getObject();
+            for (VectorStoreDefinition definition : vectorStoreService.findDefinitions()) {
+                if (!storeAccess.isReachable(definition.name(), caller)) {
                     continue;
                 }
-                ManagedSession chat = instance.scope() == VectorStoreInstance.Scope.SESSION
-                        && instance.scopeRef() != null ? ownChats.get(instance.scopeRef()) : null;
-                registry.members(instance.name()).stream()
+                ManagedSession chat = definition.scope().session().map(SessionId::value).map(ownChats::get)
+                        .orElse(null);
+                vectorStoreService.get(definition.name()).members().stream()
                         .filter(ref -> ref.type().equals(EntityType.FILE))
                         .forEach(ref -> {
                             if (chat != null) {
                                 chats.computeIfAbsent(ref.id(), id -> new LinkedHashMap<>())
                                         .put(chat.id().value(), chat);
                             } else {
-                                inStores.computeIfAbsent(ref.id(), id -> new ArrayList<>()).add(instance);
+                                inStores.computeIfAbsent(ref.id(), id -> new ArrayList<>()).add(definition);
                             }
                         });
             }

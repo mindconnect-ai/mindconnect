@@ -51,9 +51,11 @@
 
         <!-- common -->
         <module>common/mc-schema</module>
+        <module>agents/vectorstore/mc-vector-store-api</module>
         <module>agents/vectorstore/mc-vector-store</module>
+        <module>agents/vectorstore/mc-vector-store-file</module>
         <module>agents/vectorstore/mc-vector-store-pgvector</module>
-        <module>agents/tools/vector/mc-vector-store-tools</module>
+        <module>agents/tools/vector/mc-agent-tools-vector</module>
         <module>filestore/mc-file-store-api</module>
         <module>filestore/mc-file-store</module>
         <module>filestore/mc-file-store-file</module>
@@ -136,6 +138,7 @@
         <module>llm/mc-llm-management-api</module>
         <module>llm/mc-llm-model-standard</module>
         <module>llm/mc-llm-model-catalog</module>
+        <module>llm/mc-llm-management</module>
         <module>llm/mc-llm-gateway</module>
         <module>llm/mc-llm-management-file</module>
         <module>llm/mc-llm-management-pg</module>

@@ -238,7 +238,7 @@ class OpenAiResponsesChatModelTest {
 
             TestModelSettings config = server.config("gpt-4.1");
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    Cancellation.none(), LlmCallListener.NOOP))
+                    Cancellation.none(), LlmCallListener.NONE))
                     .isInstanceOf(LlmTransientException.class)
                     .hasMessageContaining("ended before the response completed");
             assertThat(chunks).noneMatch(c -> c instanceof LlmChatStreamChunk.Done);
@@ -264,9 +264,9 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6");
 
             chatModel.chatStreaming(config.endpoint(), textRequest(config), chunks::add,
-                    Cancellation.none(), LlmCallListener.NOOP);
+                    Cancellation.none(), LlmCallListener.NONE);
             chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    Cancellation.none(), LlmCallListener.NOOP);
+                    Cancellation.none(), LlmCallListener.NONE);
 
             assertThat(chunks).contains(new LlmChatStreamChunk.TextDelta("ok"));
             assertThat(server.bodies()).hasSize(3);
@@ -284,7 +284,7 @@ class OpenAiResponsesChatModelTest {
             TestModelSettings config = server.config("gpt-5.6", Map.of("reasoning_summary", "detailed"));
 
             assertThatThrownBy(() -> chatModel.chatStreaming(config.endpoint(), textRequest(config), c -> {},
-                    Cancellation.none(), LlmCallListener.NOOP))
+                    Cancellation.none(), LlmCallListener.NONE))
                     .hasMessageContaining("400");
             assertThat(server.bodies()).hasSize(1);
         }

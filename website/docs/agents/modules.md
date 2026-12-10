@@ -124,14 +124,16 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
 | `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `MultiToolProvider`. | — |
-| `mc-vector-store-tools` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, …; `TextChunker` and `DefaultChunker`, which splits text by the runtime's `TokenCounter`. | Jackson |
+| `mc-agent-tools-vector` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`, over the runtime's `VectorStoreService`. | — |
 
 ### `vectorstore/`
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-vector-store` | The embedding index (`EmbeddingIndex`: chunks by entity, similarity search) and its implementation on the heap, with or without files. | Jackson |
-| `mc-vector-store-pgvector` | The index in one pgvector table (`PgEmbeddingIndex`). | PostgreSQL driver |
+| `mc-vector-store-api` | The vector stores' domain and ports: `VectorStoreService`, the `VectorStore` handle, templates, indexes, `EmbeddingIndex`. | — |
+| `mc-vector-store` | The service, the store and index definitions in memory, `DefaultChunker` (splits text by the runtime's `TokenCounter`), the index on the heap and `VectorStorePlugin`. | — |
+| `mc-vector-store-file` | Definitions and indexes on files (`FileVectorStorePlugin`). | Jackson |
+| `mc-vector-store-pgvector` | Definitions on Postgres and the index in a pgvector table (`PgVectorStorePlugin`). | PostgreSQL driver, Jackson |
 
 See [Knowledge (vector stores)](./knowledge.md).
 
@@ -246,7 +248,7 @@ a program needs.
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |
 | `mc-llm-builder` | `LlmGatewayBuilder`, the gateway without wiring it by hand. | Jackson |
-| `mc-llm-management-api`, `mc-llm-management-file`, `mc-llm-management-pg` | LLM configs and prices: the API, on files, on Postgres. | Jackson (`-file`) |
+| `mc-llm-management-api`, `mc-llm-management`, `mc-llm-management-file`, `mc-llm-management-pg` | LLM configs and prices: the API, the services and stores in memory with the `llm-configs` plugin, on files, on Postgres. | Jackson (`-file`) |
 | `mc-file-store-api`, `mc-file-store`, `mc-file-store-file`, `mc-file-store-pg` | The file store of uploads: the ports and `FileStoreBackend` SPI, the backend picked by type, on the filesystem, on Postgres. | Jackson (`-file`), PostgreSQL driver (`-pg`) |
 | `mc-task-queue`, `mc-task-queue-file` | The task queue turns run on, and its stores on files. | Jackson (`-file`) |
 | `mc-file-repo`, `mc-jdbc` | The document store on files and the JDBC helper the `-file` and `-pg` adapters build on. | Jackson |

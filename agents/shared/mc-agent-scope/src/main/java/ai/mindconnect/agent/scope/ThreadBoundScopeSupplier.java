@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.scope;
 
+import ai.mindconnect.scope.ThreadBinding;
+
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,7 +38,7 @@ import java.util.function.Supplier;
  */
 public class ThreadBoundScopeSupplier implements ScopeSupplier {
 
-    private final ThreadLocal<Scope> bound = new InheritableThreadLocal<>();
+    private final ThreadBinding<Scope> bound = new ThreadBinding<>();
     private final Scope fallback;
     private final List<Consumer<Scope>> bindListeners = new CopyOnWriteArrayList<>();
 
@@ -57,7 +59,7 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
 
     @Override
     public Scope get() {
-        Scope scope = bound.get();
+        Scope scope = bound.current().orElse(null);
         if (scope != null) return scope;
         if (fallback != null) return fallback;
         throw new IllegalStateException("No scope is bound to thread '" + Thread.currentThread().getName()
@@ -66,20 +68,17 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
 
     /** Whether the current thread has an explicit binding (the fallback does not count). */
     public boolean isBound() {
-        return bound.get() != null;
+        return bound.current().isPresent();
     }
 
     /** Runs {@code body} with {@code scope} bound to the current thread; restores the previous binding after. */
     public <T> T runIn(Scope scope, Supplier<T> body) {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
-        Scope before = bound.get();
-        bound.set(scope);
-        try {
+        Scope before = bound.current().orElse(null);
+        return bound.runIn(scope, () -> {
             entered(before, scope);
             return body.get();
-        } finally {
-            if (before == null) bound.remove(); else bound.set(before);
-        }
+        });
     }
 
     /** {@link #runIn(Scope, Supplier)} for a body without a result. */
@@ -95,14 +94,11 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
     @Override
     public <T> T callIn(Scope scope, Callable<T> body) throws Exception {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
-        Scope before = bound.get();
-        bound.set(scope);
-        try {
+        Scope before = bound.current().orElse(null);
+        return bound.callIn(scope, () -> {
             entered(before, scope);
             return body.call();
-        } finally {
-            if (before == null) bound.remove(); else bound.set(before);
-        }
+        });
     }
 
     /**

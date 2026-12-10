@@ -17,7 +17,7 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,7 +41,7 @@ public class AgentUiController {
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
-    private final LlmConfigRepository llmConfigRepository;
+    private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
     /** Fills the form's skills picker; optional, like the skills screen's own store. */
     private final ObjectProvider<SkillRepository> skillCatalog;
@@ -49,7 +49,7 @@ public class AgentUiController {
     private final AgentDetailView detail;
 
     public AgentUiController(PluginRegistry registry,
-                             LlmConfigRepository llmConfigRepository,
+                             LlmConfigService llmConfigService,
                              ObjectMapper objectMapper,
                              ObjectProvider<SkillRepository> skillCatalog,
                              AgentDetailView detail) {
@@ -57,7 +57,7 @@ public class AgentUiController {
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
         this.ownership = new SessionOwnership(registry);
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
         this.skillCatalog = skillCatalog;
         this.form = new AgentForm(objectMapper);
@@ -90,7 +90,7 @@ public class AgentUiController {
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigRepository, defaultModel(), agentManagement.getAgents(), objectMapper,
+        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentManagement.getAgents(), objectMapper,
                 skills());
     }
 
@@ -205,7 +205,7 @@ public class AgentUiController {
 
     /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
     private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigRepository, defaultModel(), agentManagement.getAgents(),
+        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentManagement.getAgents(),
                 objectMapper, skills());
     }
 

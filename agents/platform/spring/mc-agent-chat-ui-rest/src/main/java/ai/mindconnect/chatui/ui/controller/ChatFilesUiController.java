@@ -44,7 +44,7 @@ public class ChatFilesUiController {
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final org.springframework.beans.factory.ObjectProvider<
-            ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
+            ai.mindconnect.llm.management.port.in.LlmConfigService> llmConfigs;
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
@@ -55,7 +55,7 @@ public class ChatFilesUiController {
                                  ai.mindconnect.chatui.service.ActiveStreams activeStreams,
                                  ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                                  org.springframework.beans.factory.ObjectProvider<
-                                         ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs) {
+                                         ai.mindconnect.llm.management.port.in.LlmConfigService> llmConfigs) {
         this.llmConfigs = llmConfigs;
         this.fileStore = fileStore;
         this.sessionFileService = sessionFileService;

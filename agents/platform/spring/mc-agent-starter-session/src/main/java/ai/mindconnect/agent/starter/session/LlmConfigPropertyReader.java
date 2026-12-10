@@ -21,8 +21,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -50,7 +50,7 @@ final class LlmConfigPropertyReader {
     record Entry(String provider, String model, String baseUrl, String apiKey, Double defaultTemperature,
                  Integer maxOutputTokens, Integer contextWindowTokens, LlmConfigType type,
                  Set<LlmCapability> capabilities, Map<String, String> additionalParams, List<String> fallbackModels,
-                 Retry retry, RateLimit rateLimit, String delegatesTo) {
+                 Retry retry, RateLimitEntry rateLimit, String delegatesTo) {
 
         /** The API key never travels into a log or an exception message. */
         @Override
@@ -65,7 +65,7 @@ final class LlmConfigPropertyReader {
     }
 
     /** {@code rate-limit.*}. */
-    record RateLimit(Integer maxConcurrentRequests) {
+    record RateLimitEntry(Integer maxConcurrentRequests) {
     }
 
     /**
@@ -128,13 +128,13 @@ final class LlmConfigPropertyReader {
         if (entry.additionalParams() != null) config = config.withAdditionalParams(Map.copyOf(entry.additionalParams()));
         if (entry.retry() != null) {
             Retry retry = entry.retry();
-            config = config.withRetry(RetryConfig.fromJson(retry.enabled(), retry.maxAttempts(),
+            config = config.withRetry(RetryPolicy.fromJson(retry.enabled(), retry.maxAttempts(),
                     retry.baseBackoffMillis(), retry.maxBackoffMillis()));
         }
         if (entry.rateLimit() != null) {
             Integer limit = entry.rateLimit().maxConcurrentRequests();
-            config = config.withRateLimit(RateLimitConfig.of(
-                    limit != null ? limit : RateLimitConfig.DEFAULT_MAX_CONCURRENT_REQUESTS));
+            config = config.withRateLimit(RateLimit.of(
+                    limit != null ? limit : RateLimit.DEFAULT_MAX_CONCURRENT_REQUESTS));
         }
         return config;
     }

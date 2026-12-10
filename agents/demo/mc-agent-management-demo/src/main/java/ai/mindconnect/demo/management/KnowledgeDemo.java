@@ -18,15 +18,15 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.vectorstore.tools.DefaultChunker;
-import ai.mindconnect.vectorstore.tools.TextChunker;
-import ai.mindconnect.vectorstore.tools.VectorStore;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.TextChunk;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.vectorstore.port.out.TextChunker;
+import ai.mindconnect.vectorstore.service.DefaultChunker;
 
 /**
  * An agent that answers from a document. The program writes the staff handbook, {@code handbook.md} of the
@@ -35,10 +35,10 @@ import ai.mindconnect.vectorstore.tools.VectorStores;
  * {@code embeddings} — and the agent, given the knowledge tool {@code vector_search}, looks up what it is
  * asked there before it answers.
  *
- * <p>With {@code mc-vector-store-tools} on the classpath the installation offers the knowledge tools
- * ({@code vector_search}, {@code vector_upsert}, {@code vector_delete_file}, {@code vector_ingest_file});
- * {@code VectorStores.fromEnvironment(…)} opens the same stores for the program. On file persistence the
- * index is kept under the data directory.
+ * <p>With {@code mc-agent-tools-vector} and {@code mc-vector-store} on the classpath the installation offers
+ * the knowledge tools ({@code vector_search}, {@code vector_upsert}, {@code vector_delete_file},
+ * {@code vector_ingest_file}); the runtime's {@code VectorStoreService} opens the same stores for the program.
+ * With {@code mc-vector-store-file} on file persistence the index is kept under the data directory.
  *
  * <p>Prints the question and the answer.
  *
@@ -75,14 +75,13 @@ public final class KnowledgeDemo {
 
     /** Writes the handbook into the store in chunks of up to 60 tokens; returns how many chunks it has. */
     static long index(ManagementRuntime runtime) {
-        VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
-        VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
+        VectorStore handbook = runtime.get(VectorStoreService.class).getOrCreate(STORE, VectorStoreSpec.of());
         // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
         TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
-        List<VectorStore.TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
-                .map(text -> VectorStore.TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
+        List<TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
+                .map(text -> TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
                 .toList();
-        return handbook.put(handbook.documentRef("handbook.md"), null, "1", chunks);
+        return handbook.index(handbook.documentRef("handbook.md"), "1", chunks);
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */

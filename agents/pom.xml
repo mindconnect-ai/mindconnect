@@ -40,9 +40,11 @@
         <module>shared/mc-agent-access-api</module>
         <module>shared/mc-agent-access-pg</module>
         <module>shared/mc-agent-jackson</module>
+        <module>vectorstore/mc-vector-store-api</module>
         <module>vectorstore/mc-vector-store</module>
+        <module>vectorstore/mc-vector-store-file</module>
         <module>vectorstore/mc-vector-store-pgvector</module>
-        <module>tools/vector/mc-vector-store-tools</module>
+        <module>tools/vector/mc-agent-tools-vector</module>
         <module>../filestore/mc-file-store-api</module>
         <module>../filestore/mc-file-store</module>
         <module>../filestore/mc-file-store-file</module>

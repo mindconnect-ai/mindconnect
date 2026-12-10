@@ -130,8 +130,8 @@ class LlmConfigDefaultsTest {
 
     @Test
     void every_with_method_wins_over_the_default() {
-        RetryConfig retry = new RetryConfig(true, 3, 1000, 20000);
-        RateLimitConfig rateLimit = new RateLimitConfig(2);
+        RetryPolicy retry = new RetryPolicy(true, 3, 1000, 20000);
+        RateLimit rateLimit = new RateLimit(2);
 
         LlmConfig config = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
                 .withType(LlmConfigType.EMBEDDING)

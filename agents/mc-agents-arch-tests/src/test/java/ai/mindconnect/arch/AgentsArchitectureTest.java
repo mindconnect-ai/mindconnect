@@ -17,8 +17,9 @@ import java.util.TreeSet;
 @AnalyzeClasses(locations = AreaLocations.class, importOptions = DoNotIncludeDemos.class)
 class AgentsArchitectureTest {
 
-    static final String VECTOR_STORE = "agents/vectorstore/mc-vector-store";
-    static final String VECTOR_STORE_PGVECTOR = "agents/vectorstore/mc-vector-store-pgvector";
+    static final String VECTOR_STORE = "agents/vectorstore";
+    /** What the vector store may take from agents/: the shared primitives. */
+    static final String SHARED = "agents/shared";
     static final String PLATFORM_SPRING = LevelDependencyTest.PLATFORM_SPRING + "/";
 
     @ArchTest
@@ -173,17 +174,17 @@ class AgentsArchitectureTest {
 
     /**
      * The vector store is a side area that lies under agents/ for now: a
-     * program takes it for its embeddings without the agents, so it names its
-     * namespace and owners with what common/ offers, never with a type of agents/.
+     * program takes it for its embeddings without the agent runtime, so it
+     * takes from agents/ only the shared primitives and ports, never a service
+     * or an adapter.
      */
     @ArchTest
-    static final ArchRule vectorStoreKnowsNoAgents = noClasses().that(inVectorStore())
-            .should().dependOnClassesThat(inModuleDirectory("agents/").and(DescribedPredicate.not(inVectorStore())))
-            .as("Side areas: the vector store knows no agents");
-
-    private static DescribedPredicate<JavaClass> inVectorStore() {
-        return inModuleDirectory(VECTOR_STORE + "/").or(inModuleDirectory(VECTOR_STORE_PGVECTOR + "/"));
-    }
+    static final ArchRule vectorStoreKnowsNoAgents = noClasses().that(inModuleDirectory(VECTOR_STORE + "/"))
+            .should().dependOnClassesThat(inModuleDirectory("agents/")
+                    .and(DescribedPredicate.not(inModuleDirectory(VECTOR_STORE + "/")))
+                    .and(DescribedPredicate.not(inModuleDirectory(SHARED + "/")))
+                    .and(McModule.inModuleWhere("are not in an -api module", artifactId -> !artifactId.endsWith("-api"))))
+            .as("Side areas: the vector store takes from agents/ only the shared modules and the -api modules");
 
     private static DescribedPredicate<JavaClass> inModuleDirectory(String directory) {
         return DescribedPredicate.describe("are compiled in a module under " + directory,

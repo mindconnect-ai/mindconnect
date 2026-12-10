@@ -30,10 +30,10 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
@@ -48,7 +48,7 @@ class AgentFormUntouchedTest {
             .registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private final SeedReader seeds = new SeedReader(json,
             pattern -> InitialDataPatternResolver.resolve("classpath*:initial-data/" + pattern));
-    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+    private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(TenantScope.local());
 
     private static ManagedAgent agent(AgentDefinition definition) {
         return new ManagedAgent(AgentId.random(), definition, Optional.empty(), Optional.empty(), Optional.empty(),
@@ -65,7 +65,7 @@ class AgentFormUntouchedTest {
     }
 
     private UiNode form(ManagedAgent agent, List<ManagedAgent> all) {
-        return new AgentFormComponent(agent, llmConfigs, null, all, json, null).render();
+        return new AgentFormComponent(agent, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), null, all, json, null).render();
     }
 
     /** What a browser sends for the form as rendered, untouched. */
@@ -99,7 +99,7 @@ class AgentFormUntouchedTest {
         llmConfigs.save(LlmConfig.of("cheap", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
         llmConfigs.save(LlmConfig.of("default", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
         ManagedAgent blank = ManagedAgent.of(AgentDefinition.of("scout", "default"));
-        UiNode newForm = new AgentFormComponent(null, llmConfigs, "default", List.of(), json, null).render();
+        UiNode newForm = new AgentFormComponent(null, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), "default", List.of(), json, null).render();
         Map<String, Object> body = untouched(newForm);
         body.put("name", "scout");
 

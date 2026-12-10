@@ -9,14 +9,15 @@ import ai.mindconnect.adminui.ui.page.VectorStoreOverviewPage;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.VectorStoreContents;
-import ai.mindconnect.agentrest.service.VectorStoreService;
+import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
+import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +33,7 @@ import java.util.Map;
 
 /**
  * Admin UI for vector stores: the overview and the store instances created
- * from templates. Everything goes through the {@link VectorStoreService} the
+ * from templates. Everything goes through the {@link VectorStoreRestService} the
  * REST API uses, so what the screen shows is what the API and the tools do.
  *
  * <p>Templates and knowledge bases are shared configuration. A chat's upload
@@ -45,13 +46,13 @@ public class VectorStoreUiController {
 
     private static final int PAGE_SIZE = 20;
 
-    private final VectorStoreService vectorStoreService;
+    private final VectorStoreRestService vectorStoreService;
     private final VectorStoreContents contents;
     private final CurrentUsers currentUsers;
     private final VectorStoreAccess storeAccess;
     private final VectorStoreOverview overview;
 
-    VectorStoreUiController(VectorStoreService vectorStoreService, VectorStoreContents contents,
+    VectorStoreUiController(VectorStoreRestService vectorStoreService, VectorStoreContents contents,
                             CurrentUsers currentUsers, VectorStoreAccess storeAccess,
                             VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
@@ -82,7 +83,7 @@ public class VectorStoreUiController {
     public UiPage createStore(@RequestBody Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name");
-        if (VectorStoreAccess.isChatStoreName(name)) {
+        if (name != null && storeAccess.isReserved(name)) {
             return overview.page("stores").toast(UiToast.error(VectorStoreAccess.RESERVED_NAME));
         }
         if (name != null && !name.isBlank()) {
@@ -101,15 +102,11 @@ public class VectorStoreUiController {
 
     /** The store's page with both tables on their first page; {@code entry} limits the chunks to one entry. */
     private VectorStoreDetailPage detail(String name, String entry) {
-        VectorStoreInstance instance = vectorStoreService.settings(name);
-        String indexName = vectorStoreService.indexOf(instance);
-        String location;
-        try {
-            location = vectorStoreService.indexLocation(indexName);
-        } catch (RuntimeException e) {
-            location = "unknown (" + e.getMessage() + ")";
-        }
-        return new VectorStoreDetailPage(name, instance, indexName, location,
+        VectorStore store = vectorStoreService.store(name);
+        String indexName = store.indexName();
+        String location = vectorStoreService.index(indexName).map(IndexView::location)
+                .orElse("unknown (there is no index '" + indexName + "')");
+        return new VectorStoreDetailPage(name, store.definition(), indexName, location,
                 entriesTable(name, null, 0), chunksTable(name, null, entry, 0));
     }
 
@@ -230,7 +227,7 @@ public class VectorStoreUiController {
      * another user's chat upload store; null when the caller may reach it.
      */
     private UiPage refuseForeignStore(String name) {
-        if (storeAccess.reachable(name, vectorStoreService.instance(name).orElse(null), currentUsers.require())) {
+        if (storeAccess.isReachable(name, currentUsers.require())) {
             return null;
         }
         return overview.page("stores").toast(UiToast.error("There is no store '" + name + "'."));

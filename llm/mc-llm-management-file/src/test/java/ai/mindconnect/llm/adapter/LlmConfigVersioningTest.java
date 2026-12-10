@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.adapter;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.TestJson;
-import ai.mindconnect.llm.adapter.file.FileLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.file.FileLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -21,12 +21,12 @@ class LlmConfigVersioningTest {
 
     @Test
     void theFileStoreChecksVersions(@TempDir Path dir) {
-        versionsAreChecked(new FileLlmConfigRepository(dir, TestJson.MAPPER, LlmScopeSupplier.fixed("test")));
+        versionsAreChecked(new FileLlmConfigRepository(dir, TestJson.MAPPER, TenantScope.fixed("test")));
     }
 
     @Test
     void theInMemoryStoreChecksVersions() {
-        versionsAreChecked(new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
+        versionsAreChecked(new InMemoryLlmConfigRepository(TenantScope.local()));
     }
 
     private static void versionsAreChecked(LlmConfigRepository repo) {

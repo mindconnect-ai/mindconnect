@@ -65,9 +65,9 @@ import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
@@ -75,8 +75,11 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmCostService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
@@ -94,7 +97,7 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
 import ai.mindconnect.user.plugin.UserPlugin;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
@@ -174,10 +177,10 @@ public class SessionAutoConfiguration {
                     hostBean(context, EnvVarResolver.class)
                             .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
                     // Ours, and the chat models of a provider of the application's own beside them.
-                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(LlmStandardModelBundle.create(),
+                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(StandardLlmModelBundle.create(),
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmRepositoryPlugin(),
+                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmConfigPlugin(),
                 new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin())
                 .forEach(registry::install);
 
@@ -264,7 +267,7 @@ public class SessionAutoConfiguration {
     @Bean
     ApplicationListener<ContextRefreshedEvent> storedSecretRewrite(
             ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
-            ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStores> vectorStores,
+            ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStoreService> vectorStores,
             ScopeSupplier scope, Environment environment) {
         Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
         // The stores are asked only where there is a key: without one there is nothing to rewrite.
@@ -387,6 +390,9 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
+                    RegistryExport.of("llmConfigService", LlmConfigService.class),
+                    RegistryExport.of("llmPriceService", LlmPriceService.class),
+                    RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
                     RegistryExport.of("llmEmbeddingModel", LlmEmbeddingModel.class),
                     RegistryExport.of("llmTranscription", LlmTranscriptionGateway.class),
@@ -394,7 +400,7 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("taskQueue", LocalTaskQueue.class,
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
-                    RegistryExport.of("vectorStores", VectorStores.class),
+                    RegistryExport.of("vectorStoreService", VectorStoreService.class),
                     RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }

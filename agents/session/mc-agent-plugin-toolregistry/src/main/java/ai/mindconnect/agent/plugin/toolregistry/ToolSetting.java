@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,20 +32,6 @@ final class ToolSetting {
         text("codeExecCpus", "code-exec.cpus", "the CPUs executed code may use", "1");
         text("codeExecTimeoutSeconds", "code-exec.timeout-seconds", "how long one execution may run", "60");
         text("codeExecIdleSeconds", "code-exec.idle-seconds", "how long an idle sandbox is kept", "600");
-        // Blank follows the persistence: pgvector in the runtime's database under Postgres persistence, or in
-        // the database vector-store.url names; files otherwise. No vector store keeps its index in memory.
-        BY_TOOL_KEY.put("vectorStorePersistence", Setting.of("vector-store.persistence",
-                        "where the vector stores keep their indexes: file or postgres (pgvector); blank follows "
-                                + "persistence, or vector-store.url",
-                        text -> text.isBlank() ? "" : InstallationSetting.oneOf(text,
-                                Set.of(InstallationSetting.FILE, InstallationSetting.POSTGRES), "vector store"))
-                .formerly("vector-store.backend").formerValue("pgvector", InstallationSetting.POSTGRES)
-                .formerValue(InstallationSetting.MEMORY, InstallationSetting.FILE).defaultsTo(""));
-        text("vectorStoreUrl", "vector-store.url", "where the vector store is", "");
-        text("vectorStoreUser", "vector-store.user", "who the vector store is opened as", "");
-        secret("vectorStorePassword", "vector-store.password", "the vector store's password");
-        text("vectorStoreEmbeddingConfig", "vector-store.embedding-config",
-                "the LLM configuration that embeds for the vector stores", "embeddings");
     }
 
     private ToolSetting() {

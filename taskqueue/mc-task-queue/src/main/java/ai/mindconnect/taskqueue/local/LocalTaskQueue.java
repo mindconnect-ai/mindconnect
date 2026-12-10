@@ -62,6 +62,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
     private final List<TaskAdvisor> advisors = new CopyOnWriteArrayList<>();
     private final Map<String, Thread> runningThreads = new ConcurrentHashMap<>();
+    /**
+     * Every task thread from its start to its last listener, which {@link #close} waits for;
+     * {@link #runningThreads} lets a thread go before its round's end is stored and told.
+     */
+    private final Set<Thread> taskThreads = ConcurrentHashMap.newKeySet();
     private final Map<String, List<Runnable>> cancelHooks = new ConcurrentHashMap<>();
     private final Object wakeup = new Object();
     private volatile RetryPolicy retryPolicy =
@@ -296,24 +301,28 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      * this one after a restart) picks them up and continues from their state
      * cursor. The short join gives those hand-backs time to reach the store
      * before the JVM goes; whatever misses the window is caught by the
-     * lease/startup sweep instead.
+     * lease/startup sweep instead. The queue's own threads are waited for
+     * first, so no task starts after the wait, and each task thread until its
+     * end is told: nothing the queue runs writes after close returns.
      */
     @Override
     public void close() {
         open = false;
         dispatcher.interrupt();
         maintenance.interrupt();
-        List<Thread> running = List.copyOf(runningThreads.values());
-        running.forEach(Thread::interrupt);
+        runningThreads.values().forEach(Thread::interrupt);
         long deadline = System.currentTimeMillis() + 5000;
-        for (Thread thread : running) {
-            try {
+        try {
+            for (Thread thread : List.of(dispatcher, maintenance)) {
                 long left = deadline - System.currentTimeMillis();
-                if (left > 0) thread.join(left);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+                if (left > 0 && thread != Thread.currentThread()) thread.join(left);
             }
+            for (Thread thread : List.copyOf(taskThreads)) {
+                long left = deadline - System.currentTimeMillis();
+                if (left > 0 && thread != Thread.currentThread()) thread.join(left);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -390,7 +399,15 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 }
                 TaskRecord record = claimed.get();
                 permitHeld = false;   // the run thread owns it from here
-                Thread.ofVirtual().name("task-" + record.id()).start(() -> run(record));
+                Thread thread = Thread.ofVirtual().name("task-" + record.id()).unstarted(() -> {
+                    try {
+                        run(record);
+                    } finally {
+                        taskThreads.remove(Thread.currentThread());
+                    }
+                });
+                taskThreads.add(thread);
+                thread.start();
             } catch (InterruptedException e) {
                 // close() interrupts the dispatcher — loop exits via !open
                 if (permitHeld && semaphore != null) semaphore.release();

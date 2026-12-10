@@ -13,19 +13,20 @@ import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
-import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin;
+import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -65,13 +66,18 @@ final class ConfiguredModel implements ModelSource {
         // The home's configs are read beside the stored ones, never stored themselves; a stored
         // config of the same name wins.
         builder.defaultModel(chosen.name())
-                .plugin(new LlmRepositoryPlugin(),
-                        Plugin.of("llm-configs", into -> {
+                .plugin(new LlmConfigPlugin(),
+                        Plugin.of("llm-configs-home", into -> {
                             into.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configs));
-                            into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
+                            into.provide(LlmModelBundle.class, StandardLlmModelBundle::create);
                         }),
-                        new FileLlmRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
+                        new FileLlmConfigPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
         return chosen.name();
+    }
+
+    /** The stored form of the home's configs and prices, the one the Admin UI's file store writes. */
+    static ObjectMapper homeJson() {
+        return new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create();
     }
 
     /** The configs of the home, by file name; the built-in one where the home has none. */
@@ -80,7 +86,7 @@ final class ConfiguredModel implements ModelSource {
         if (!Files.isDirectory(directory)) {
             return List.of(builtIn());
         }
-        ObjectMapper mapper = new JsonMapperFactory(List.of(new LlmJsonModule())).create();
+        ObjectMapper mapper = homeJson();
         List<LlmConfig> configs = new ArrayList<>();
         try (Stream<Path> files = Files.list(directory)) {
             for (Path file : files.filter(each -> each.getFileName().toString().endsWith(".json")).sorted().toList()) {

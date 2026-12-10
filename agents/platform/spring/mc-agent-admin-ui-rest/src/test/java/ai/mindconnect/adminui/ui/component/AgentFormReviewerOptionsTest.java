@@ -1,10 +1,10 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiStack;
@@ -42,7 +42,7 @@ class AgentFormReviewerOptionsTest {
 
     /** The values the picker offers, read off the rendered form. */
     private static List<String> reviewerOptions(ManagedAgent edited, ManagedAgent... all) {
-        var rendered = (UiStack) new AgentFormComponent(edited, new InMemoryLlmConfigRepository(LlmScopeSupplier.local()), null,
+        var rendered = (UiStack) new AgentFormComponent(edited, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), null,
                 List.of(all), new ObjectMapper(), null).render();
         UiForm form = rendered.getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();

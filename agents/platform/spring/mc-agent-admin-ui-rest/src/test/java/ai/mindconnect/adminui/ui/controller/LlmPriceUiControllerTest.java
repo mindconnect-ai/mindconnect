@@ -3,13 +3,13 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
-import ai.mindconnect.llm.gateway.service.LlmPriceService;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,14 +31,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LlmPriceUiControllerTest {
 
-    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
-    private final LlmPriceService service = new LlmPriceService(prices, configs);
+    private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
+    private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
+    private final LlmPriceService service = new ai.mindconnect.llm.management.service.DefaultLlmPriceService(prices, configs);
+    private final ai.mindconnect.llm.management.port.in.LlmConfigService configService = new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices);
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC);
-    private final LlmPriceUiController controller = new LlmPriceUiController(configs, service, clock,
+    private final LlmPriceUiController controller = new LlmPriceUiController(configService, service, clock,
             EnvVarResolver.none());
-    private final LlmConfigUiController configController = new LlmConfigUiController(configs,
-            new ai.mindconnect.llm.gateway.service.LlmConfigService(configs, service), SecretCipher.noEncryption(),
+    private final LlmConfigUiController configController = new LlmConfigUiController(configService, service, SecretCipher.noEncryption(),
             new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(EnvVarResolver.class),
             new OkHttpClient(), new ObjectMapper(),
             new org.springframework.beans.factory.support.StaticListableBeanFactory()
@@ -183,7 +183,7 @@ class LlmPriceUiControllerTest {
         LlmConfig openai = LlmConfig.of("openai-default", StandardLlmModelProvider.LM_STUDIO, "${OPENAI_MODEL:gpt-5.4-mini}")
                 .withBaseUrl("http://localhost:1234");
         configs.save(openai);
-        LlmPriceUiController withVariable = new LlmPriceUiController(configs, service, clock,
+        LlmPriceUiController withVariable = new LlmPriceUiController(configService, service, clock,
                 EnvVarResolver.of(Map.of("OPENAI_MODEL", "bonsai-27b")));
 
         assertThat(fieldValue(json(withVariable.newPrice(openai.id().value()).getBody()), "model"))

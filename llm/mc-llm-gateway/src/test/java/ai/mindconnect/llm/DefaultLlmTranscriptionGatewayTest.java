@@ -3,9 +3,9 @@ package ai.mindconnect.llm;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import java.util.Map;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
@@ -13,7 +13,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class DefaultLlmTranscriptionGatewayTest {
 
-    private static final LlmTranscriptionGatewayRequest RECORDING = LlmTranscriptionGatewayRequest.of(
+    private static final LlmTranscriptionGatewayRequest RECORDING = LlmTranscriptionGatewayRequest.of("whisper",
             "audio".getBytes(StandardCharsets.UTF_8), "speech.webm", "audio/webm");
 
     private LlmConfigRepository repository;
@@ -41,7 +41,7 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @BeforeEach
     void setUp() {
-        repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
+        repository = new InMemoryLlmConfigRepository(TenantScope.local());
         repository.save(LlmConfig.of("whisper", StandardLlmModelProvider.OPENAI, "whisper-1")
                 .withType(LlmConfigType.SPEECH_TO_TEXT)
                 .withBaseUrl("https://api.openai.com")
@@ -56,7 +56,7 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @Test
     void theNamedConfigReachesTheModel() {
-        LlmTranscriptionResult result = service.transcribe("whisper", RECORDING);
+        LlmTranscriptionResult result = service.transcribe(RECORDING.withConfigName("whisper"));
 
         assertThat(result.text()).isEqualTo("what the model heard");
         assertThat(used.get().model()).isEqualTo("whisper-1");
@@ -66,7 +66,7 @@ class DefaultLlmTranscriptionGatewayTest {
     void anAliasIsFollowedToTheConfigBehindIt() {
         repository.save(LlmConfig.alias("speech-to-text", "whisper"));
 
-        service.transcribe("speech-to-text", RECORDING);
+        service.transcribe(RECORDING.withConfigName("speech-to-text"));
 
         // The alias carries no provider or model — what arrives at the
         // model has to be the config it points at.
@@ -75,7 +75,7 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @Test
     void anUnknownNameIsNotFound() {
-        assertThatThrownBy(() -> service.transcribe("nobody", RECORDING))
+        assertThatThrownBy(() -> service.transcribe(RECORDING.withConfigName("nobody")))
                 .isInstanceOf(UnknownLlmConfigException.class)
                 .hasMessageContaining("nobody");
     }
@@ -85,7 +85,7 @@ class DefaultLlmTranscriptionGatewayTest {
         repository.save(LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "gpt-oss")
                 .withBaseUrl("http://localhost:1234"));
 
-        assertThatThrownBy(() -> service.transcribe("local", RECORDING))
+        assertThatThrownBy(() -> service.transcribe(RECORDING.withConfigName("local")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("not a speech-to-text one");
         assertThat(used.get()).as("nothing reached the model").isNull();

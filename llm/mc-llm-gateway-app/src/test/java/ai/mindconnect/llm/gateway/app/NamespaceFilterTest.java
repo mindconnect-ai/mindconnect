@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class NamespaceFilterTest {
 
-    private final ThreadBoundLlmScopeSupplier scope = new ThreadBoundLlmScopeSupplier();
+    private final BoundTenantScope scope = new BoundTenantScope();
     private final NamespaceFilter filter = new NamespaceFilter(scope);
 
     @Test
@@ -21,10 +21,10 @@ class NamespaceFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/gateway/api/ns/alpha/configs/chat");
         request.setContextPath("/gateway");
 
-        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.add(scope.namespace()));
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.add(scope.tenant().namespace()));
 
         assertThat(seen).containsExactly("alpha");
-        assertThatThrownBy(scope::namespace).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(scope::tenant).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -40,8 +40,8 @@ class NamespaceFilterTest {
     @Test
     void a_nested_binding_restores_the_namespace_it_interrupted() throws Exception {
         String after = scope.callIn("outer", () -> {
-            scope.runIn("inner", () -> assertThat(scope.namespace()).isEqualTo("inner"));
-            return scope.namespace();
+            scope.runIn("inner", () -> assertThat(scope.tenant().namespace()).isEqualTo("inner"));
+            return scope.tenant().namespace();
         });
 
         assertThat(after).isEqualTo("outer");
@@ -49,7 +49,7 @@ class NamespaceFilterTest {
 
     private boolean isBound() {
         try {
-            scope.namespace();
+            scope.tenant().namespace();
             return true;
         } catch (IllegalStateException unbound) {
             return false;

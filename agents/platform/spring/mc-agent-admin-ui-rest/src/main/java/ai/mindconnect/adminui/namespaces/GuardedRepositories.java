@@ -18,6 +18,8 @@ import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -157,6 +159,73 @@ public final class GuardedRepositories {
         @Override
         public List<LlmPrice> findAll() {
             return delegate.findAll();
+        }
+    }
+
+    /** LLM configurations as the screens reach them, through their service: the same question at the same writes. */
+    public record ConfigService(LlmConfigService delegate, NamespaceWriteGuard guard) implements LlmConfigService {
+
+        @Override
+        public List<LlmConfig> getConfigs() {
+            return delegate.getConfigs();
+        }
+
+        @Override
+        public Optional<LlmConfig> findConfig(LlmConfigId id) {
+            return delegate.findConfig(id);
+        }
+
+        @Override
+        public Optional<LlmConfig> findConfig(String name) {
+            return delegate.findConfig(name);
+        }
+
+        @Override
+        public Optional<LlmConfig> findResolvedConfig(String name) {
+            return delegate.findResolvedConfig(name);
+        }
+
+        @Override
+        public LlmConfig save(LlmConfig config) {
+            guard.requireAdmin("an LLM config");
+            return delegate.save(config);
+        }
+
+        @Override
+        public boolean delete(LlmConfigId id) {
+            guard.requireAdmin("an LLM config");
+            return delegate.delete(id);
+        }
+    }
+
+    /** LLM prices as the screens reach them, through their service. */
+    public record PriceService(LlmPriceService delegate, NamespaceWriteGuard guard) implements LlmPriceService {
+
+        @Override
+        public List<LlmPrice> getPrices() {
+            return delegate.getPrices();
+        }
+
+        @Override
+        public List<LlmPrice> getPrices(String configName) {
+            return delegate.getPrices(configName);
+        }
+
+        @Override
+        public Optional<LlmPrice> findPrice(LlmPriceId id) {
+            return delegate.findPrice(id);
+        }
+
+        @Override
+        public LlmPrice save(LlmPrice price) {
+            guard.requireAdmin("an LLM price");
+            return delegate.save(price);
+        }
+
+        @Override
+        public void delete(LlmPriceId id) {
+            guard.requireAdmin("an LLM price");
+            delegate.delete(id);
         }
     }
 

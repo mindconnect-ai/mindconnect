@@ -78,7 +78,7 @@ class AgentLoopWithoutLoopLlmTest {
     private static void assertNotOnClassPath() {
         List.of("ai.mindconnect.agent.loop.adapter.llm.LlmChatModelGateway", "ai.mindconnect.llm.builder.LlmGatewayBuilder",
                 "ai.mindconnect.agent.loop.adapter.tool.BuiltInTools", "ai.mindconnect.agent.tools.mcp.McpToolResolver",
-                "ai.mindconnect.llm.gateway.LlmGatewayPlugin").forEach(name ->
+                "ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin").forEach(name ->
                 assertThatThrownBy(() -> Class.forName(name))
                         .as(name + " is not on the test class path").isInstanceOf(ClassNotFoundException.class));
     }

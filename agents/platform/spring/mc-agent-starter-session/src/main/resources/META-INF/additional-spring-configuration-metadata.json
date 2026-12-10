@@ -134,6 +134,18 @@
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
+      "name": "mindconnect.persistence.vector-store.kind",
+      "type": "ai.mindconnect.plugin.setting.Persistence",
+      "description": "Where the vector stores are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.vector-store.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the vector stores work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
       "name": "mindconnect.data.base-dir",
       "type": "java.nio.file.Path",
       "description": "Where the installation keeps its files, a folder per namespace below it.",
@@ -379,23 +391,6 @@
       "description": "Whether a user may point a session at another directory.",
       "defaultValue": true,
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
-    },
-    {
-      "name": "mindconnect.vector-store.persistence",
-      "type": "java.lang.String",
-      "description": "Where the vector stores keep their indexes: file or postgres (pgvector); blank follows persistence, or vector-store.url.",
-      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
-      "defaultValue": ""
-    },
-    {
-      "name": "mindconnect.vector-store.backend",
-      "type": "java.lang.String",
-      "description": "Replaced by mindconnect.vector-store.persistence (pgvector is now postgres, memory file); still read in 0.9.0 where the new key is not set.",
-      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
-      "deprecation": {
-        "level": "warning",
-        "replacement": "mindconnect.vector-store.persistence"
-      }
     },
     {
       "name": "mindconnect.vector-store.url",

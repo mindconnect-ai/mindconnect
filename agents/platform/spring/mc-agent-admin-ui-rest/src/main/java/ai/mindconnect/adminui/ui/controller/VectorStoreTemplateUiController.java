@@ -1,15 +1,14 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.page.VectorStoreTemplateFormPage;
-import ai.mindconnect.agentrest.service.VectorStoreService;
+import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,14 +28,14 @@ import java.util.Map;
 @RequestMapping("/admin/vector-stores/templates")
 public class VectorStoreTemplateUiController {
 
-    private final VectorStoreService vectorStoreService;
-    private final LlmConfigRepository llmConfigRepository;
+    private final VectorStoreRestService vectorStoreService;
+    private final LlmConfigService llmConfigService;
     private final VectorStoreOverview overview;
 
-    VectorStoreTemplateUiController(VectorStoreService vectorStoreService, LlmConfigRepository llmConfigRepository,
+    VectorStoreTemplateUiController(VectorStoreRestService vectorStoreService, LlmConfigService llmConfigService,
                                     VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
-        this.llmConfigRepository = llmConfigRepository;
+        this.llmConfigService = llmConfigService;
         this.overview = overview;
     }
 
@@ -52,12 +51,12 @@ public class VectorStoreTemplateUiController {
      */
     @GetMapping("/{name}/edit")
     public UiPage editTemplate(@PathVariable String name) {
-        return form(vectorStoreService.template(name).orElse(null), VectorStores.DEFAULT_TEMPLATE.equals(name));
+        return form(vectorStoreService.template(name).orElse(null), VectorStoreTemplate.DEFAULT.equals(name));
     }
 
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
-                llmConfigRepository.findAll().stream().map(config -> config.name()).toList(),
+                llmConfigService.getConfigs().stream().map(config -> config.name()).toList(),
                 vectorStoreService.indexes().stream().map(i -> i.definition().name()).toList()).render();
     }
 
@@ -80,11 +79,15 @@ public class VectorStoreTemplateUiController {
             metadata.put("description", description);
         }
         String templateName = name.trim();
-        VectorStoreTemplate template = new VectorStoreTemplate(templateName,
-                body.str("embeddingConfig") == null ? "embeddings" : body.str("embeddingConfig"),
-                body.str("ingestionWorkflow"), metadata)
-                .withIndex(body.str("index"))
-                .withVersion(VersionedForms.version(body));
+        VectorStoreTemplate template = VectorStoreTemplate.of(templateName,
+                        body.str("embeddingConfig") == null ? "embeddings" : body.str("embeddingConfig"))
+                .withIngestionWorkflow(body.str("ingestionWorkflow"))
+                .withMetadata(metadata)
+                .withIndex(body.str("index"));
+        Long version = VersionedForms.version(body);
+        if (version != null) {
+            template = template.withVersion(version);
+        }
         try {
             vectorStoreService.saveTemplate(template);
         } catch (StaleVersionException e) {
@@ -107,7 +110,7 @@ public class VectorStoreTemplateUiController {
         if (name == null || name.isBlank()) {
             return "The template needs a name — nothing was saved.";
         }
-        if (VectorStores.DEFAULT_TEMPLATE.equals(name.trim())) {
+        if (VectorStoreTemplate.DEFAULT.equals(name.trim())) {
             return VectorStoreTemplateFormPage.BUILT_IN_NOTE + " Save the copy under another name — nothing was saved.";
         }
         return null;
@@ -115,7 +118,7 @@ public class VectorStoreTemplateUiController {
 
     @DeleteMapping("/{name}")
     public UiPage deleteTemplate(@PathVariable String name) {
-        if (VectorStores.DEFAULT_TEMPLATE.equals(name)) {
+        if (VectorStoreTemplate.DEFAULT.equals(name)) {
             return overview.page("templates").toast(UiToast.error(VectorStoreTemplateFormPage.BUILT_IN_NOTE));
         }
         vectorStoreService.deleteTemplate(name);

@@ -6,13 +6,13 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStoreRegistry;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.Test;
 
 import javax.crypto.Cipher;
@@ -47,22 +47,22 @@ class StoredSecretRewriteTest {
         }
     }
 
-    private static VectorStores storesWith(IndexDefinition... indexes) {
-        VectorStoreRegistry registry = mock(VectorStoreRegistry.class);
-        when(registry.indexes()).thenReturn(List.of(indexes));
-        VectorStores stores = mock(VectorStores.class);
-        when(stores.registry()).thenReturn(registry);
+    private static VectorStoreService storesWith(IndexView... indexes) {
+        VectorStoreService stores = mock(VectorStoreService.class);
+        when(stores.findIndexes()).thenReturn(List.of(indexes));
         return stores;
     }
 
-    private static IndexDefinition index(String name, String password) {
-        return new IndexDefinition(name, "pgvector", "kb", "jdbc:postgresql://db/kb", "kb", password, null, null);
+    /** A definition of the namespace's own, as it is stored. */
+    private static IndexView index(String name, String password) {
+        return new IndexView(IndexDefinition.pgvector(name).withTable("kb")
+                .withDatabase("jdbc:postgresql://db/kb", "kb", password), false, "Postgres (pgvector)");
     }
 
     @Test
     void an_api_key_of_the_earlier_scheme_is_rewritten_in_every_namespace() {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
-        LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
+        LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
         String current = ENCRYPTION.encryptTagged("sk-current");
         scope.runIn(Scope.of(ACME), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
@@ -94,32 +94,33 @@ class StoredSecretRewriteTest {
 
     @Test
     void an_index_password_of_the_earlier_scheme_is_saved_in_the_current_one_and_no_other_index_is_saved() {
-        IndexDefinition earlier = index("earlier", writtenByTheEarlierScheme("pw"));
-        VectorStores stores = storesWith(earlier, index("current", ENCRYPTION.encryptTagged("pw")),
-                index("placeholder", "${KB_PASSWORD}"), index("none", null));
+        IndexView builtIn = new IndexView(IndexDefinition.pgvector(IndexDefinition.DEFAULT)
+                .withDatabase("jdbc:postgresql://db/kb", "kb", writtenByTheEarlierScheme("host")), true, "Postgres (pgvector)");
+        VectorStoreService stores = storesWith(builtIn, index("earlier", writtenByTheEarlierScheme("pw")),
+                index("current", ENCRYPTION.encryptTagged("pw")), index("placeholder", "${KB_PASSWORD}"),
+                index("none", null));
         ScopeSupplier scope = ScopeSupplier.fixed(ACME);
 
-        new StoredSecretRewrite(ENCRYPTION, new InMemoryLlmConfigRepository(() -> scope.namespace().value()), stores, scope).rewriteIn(List.of(GLOBEX));
+        new StoredSecretRewrite(ENCRYPTION, new InMemoryLlmConfigRepository(scope), stores, scope).rewriteIn(List.of(GLOBEX));
 
         var saved = ArgumentCaptor.forClass(IndexDefinition.class);
         verify(stores).saveIndex(saved.capture());
         assertThat(saved.getValue().name()).isEqualTo("earlier");
-        assertThat(saved.getValue().password()).startsWith("enc:v2:");
-        assertThat(ENCRYPTION.resolve(saved.getValue().password())).isEqualTo("pw");
+        assertThat(saved.getValue().password().orElseThrow()).startsWith("enc:v2:");
+        assertThat(ENCRYPTION.resolve(saved.getValue().password().orElseThrow())).isEqualTo("pw");
     }
 
     @Test
     void a_namespace_whose_store_cannot_be_read_does_not_stop_the_others() {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
-        LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
+        LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
         scope.runIn(Scope.of(GLOBEX), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
                     .withApiKey(writtenByTheEarlierScheme("sk-globex")));
             return null;
         });
-        VectorStores stores = mock(VectorStores.class);
-        VectorStoreRegistry empty = mock(VectorStoreRegistry.class);
-        when(stores.registry()).thenThrow(new IllegalStateException("no database")).thenReturn(empty);
+        VectorStoreService stores = mock(VectorStoreService.class);
+        when(stores.findIndexes()).thenThrow(new IllegalStateException("no database")).thenReturn(List.of());
 
         new StoredSecretRewrite(ENCRYPTION, configs, stores, scope).rewriteIn(List.of(ACME, GLOBEX));
 

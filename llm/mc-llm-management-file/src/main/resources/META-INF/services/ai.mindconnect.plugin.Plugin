@@ -1,1 +1,1 @@
-ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin
+ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin

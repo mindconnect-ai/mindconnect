@@ -155,7 +155,7 @@ class OpenAiChatModelReasoningTest {
         try {
             List<LlmChatStreamChunk> chunks = new ArrayList<>();
             openAiChatModel.chatStreaming(endpoint(server), withTools(), chunks::add,
-                    Cancellation.none(), LlmCallListener.NOOP);
+                    Cancellation.none(), LlmCallListener.NONE);
 
             assertThat(bodies).hasSize(2);
             assertThat(bodies.get(0)).contains("\"reasoning_effort\":\"medium\"");
@@ -174,7 +174,7 @@ class OpenAiChatModelReasoningTest {
         try {
             assertThatThrownBy(() -> openAiChatModel.chatStreaming(
                     endpoint(server), withTools(), chunk -> { },
-                    Cancellation.none(), LlmCallListener.NOOP))
+                    Cancellation.none(), LlmCallListener.NONE))
                     .hasMessageContaining("400");
             assertThat(bodies).hasSize(1);
         } finally {

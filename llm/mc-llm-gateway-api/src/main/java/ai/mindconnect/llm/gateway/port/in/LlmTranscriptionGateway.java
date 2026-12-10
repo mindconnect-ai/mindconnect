@@ -18,15 +18,14 @@ import java.util.function.Consumer;
 public interface LlmTranscriptionGateway {
 
     /**
-     * Transcribes one recording with the named config.
+     * Transcribes one recording with the config the request names.
      *
-     * @param configName the config's name, or the name of an alias pointing at it
      * @throws ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException if no config has that name
      * @throws IllegalStateException                           if the config is not a
      *                                                         speech-to-text config, or
      *                                                         the provider call fails
      */
-    LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request);
+    LlmTranscriptionResult transcribe(LlmTranscriptionGatewayRequest request);
 
     /**
      * The same call, with the transcript handed over as it forms — for a
@@ -35,9 +34,8 @@ public interface LlmTranscriptionGateway {
      * stays the authority. A model that answers in one piece calls the consumer
      * once at the end.
      */
-    default LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request,
-                                           Consumer<String> onDelta) {
-        LlmTranscriptionResult result = transcribe(configName, request);
+    default LlmTranscriptionResult transcribe(LlmTranscriptionGatewayRequest request, Consumer<String> onDelta) {
+        LlmTranscriptionResult result = transcribe(request);
         return result.deliveredTo(onDelta);
     }
 }
