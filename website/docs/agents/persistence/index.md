@@ -196,23 +196,17 @@ Every variable: [Environment variables](../environment-variables.md).
 
 ## Areas with a switch of their own
 
-Three areas do not follow `persistence.kind` alone:
+Three areas have a key of their own and do not follow `persistence.kind` alone:
 
-- **The turns' task queue.** `ManagementRuntimeBuilder` keeps it on files where `persistence.kind`
-  is `file`, and in memory otherwise. A `SessionRuntimeBuilder` keeps it in memory unless a plugin
-  such as `FileTaskQueuePlugin` brings another ([Turns on files](./files.md#turns-on-files)). A Spring
-  application reads `mindconnect.task-queue.persistence` (`memory`, the default, `file` or
-  `postgres`) whatever the persistence says; the Spring CLI sets `file`. `postgres` needs
-  `mindconnect.persistence.kind=postgres` and is what several nodes on one queue need. The queue
-  alone, without agents: [JDBC persistence & clustering](../../taskqueue/persistence-and-clustering.md).
-- **Uploaded files** go where `file-store.persistence` says: `file` under the data directory,
-  `postgres` (table `mc_file`) or a backend registered for the file store SPI. Unset, into the
-  database under Postgres persistence and onto the filesystem otherwise — records in Postgres and
-  files on a volume is a valid pairing.
-- **The vector indexes** go where `vector-store.persistence` says: `postgres` (pgvector) or `file`.
-  Unset, they are in the database `vector-store.url` names when one is set, else in the
-  application's database under Postgres persistence, and on files otherwise. See
-  [Knowledge](../knowledge.md#the-embedding-index).
+| Area | Key | Values | Unset | Note |
+|---|---|---|---|---|
+| The turns' task queue, Spring | `mindconnect.task-queue.persistence` | `memory`, `file`, `postgres` | `memory`, whatever the persistence says; the Spring CLI sets `file` | `postgres` needs `mindconnect.persistence.kind=postgres` and is what several nodes on one queue need |
+| The turns' task queue, `ManagementRuntimeBuilder` | — | — | on files where `persistence.kind` is `file`, in memory otherwise | |
+| The turns' task queue, `SessionRuntimeBuilder` | — | — | in memory | a plugin such as `FileTaskQueuePlugin` brings another ([Turns on files](./files.md#turns-on-files)) |
+| Uploaded files | `file-store.persistence` | `file` (under the data directory), `postgres` (table `mc_file`), or a backend registered for the file store SPI | `postgres` under Postgres persistence, `file` otherwise | records in Postgres and files on a volume is a valid pairing |
+| The vector indexes | `vector-store.persistence` | `postgres` (pgvector), `file` | the database `vector-store.url` names when one is set, else the application's database under Postgres persistence, files otherwise | see [Knowledge](../knowledge.md#the-embedding-index) |
+
+The queue alone, without agents: [JDBC persistence & clustering](../../taskqueue/persistence-and-clustering.md).
 
 The users, their API tokens and credentials of a Spring installation are kept by the persistence
 starters — `mc-agent-starter-file` or `mc-agent-starter-postgres`, following
@@ -223,40 +217,15 @@ index without pgvector, code-execution mounts — stays under the data directory
 ## What the class path must contain
 
 The class path brings the candidates, the setting picks one: each store has one plugin per kind,
-found through `ServiceLoader`. A store no plugin provides stays in memory.
+found through `ServiceLoader`, and a store no plugin provides stays in memory.
 
 | Kind | Without Spring | Spring Boot |
 |---|---|---|
-| Memory | `mc-agent-management-bundle` (or `mc-agent-bundle`) | `mc-agent-starter-bundle` |
-| Files | the same, nothing extra: the bundles carry the file stores | the same |
-| Postgres | the bundle, the `-pg` modules below and the Postgres driver | `mc-agent-starter-bundle` and `mc-agent-starter-postgres`: it brings the `-pg` modules and the driver |
+| Memory, files | `mc-agent-management-bundle` (or `mc-agent-bundle`) | `mc-agent-starter-bundle` |
+| Postgres | also `mc-agent-postgres-bundle` | also `mc-agent-starter-postgres` |
 
-The `-pg` modules, one per area — take those whose data you keep:
-
-| Area | Module |
-|---|---|
-| Sessions and messages | `mc-agent-session-pg` |
-| Stored agents | `mc-agent-management-pg` |
-| Skills | `mc-agent-management-skill-pg` |
-| LLM traces | `mc-agent-plugin-llmtrace-pg` |
-| Todo lists | `mc-agent-tools-todo-pg` |
-| User memories | `mc-agent-tools-usermemory-pg` |
-| Migration log | `mc-agent-migration-pg` |
-| LLM configurations | `mc-llm-management-pg` |
-| Workflows | `mc-workflow-persistence-pg` |
-
-Each brings `mc-jdbc-plugin`, which makes one HikariCP pool per data source on first use. The driver
-you add yourself, with a version unless your build manages one:
-
-```xml
-<dependency>
-    <groupId>org.postgresql</groupId>
-    <artifactId>postgresql</artifactId>
-    <scope>runtime</scope>
-</dependency>
-```
-
-The full list of modules is on [Dependencies & bundles](../dependencies.md#add-ons-without-a-bundle).
+`mc-agent-postgres-bundle` brings every `-pg` module and the driver. Only some stores in Postgres?
+Take the single modules instead: [Postgres for single stores](../dependencies.md#postgres-for-single-stores).
 
 ## Stored agents and skills beside files
 

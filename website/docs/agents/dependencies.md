@@ -83,7 +83,36 @@ a version and without `<type>pom</type>`:
 | Mail and calendar | `mc-agent-tools-mail` with `mc-mail-imap`; `mc-agent-tools-calendar` with `mc-calendar-caldav` | any bundle; the accounts are a user's |
 | Tests without a model ([guide](./testing.md)) | `mc-agent-loop-scripted-model`, `<scope>test</scope>` | any bundle |
 | Postgres in Spring Boot ([guide](./persistence/index.md#what-the-class-path-must-contain)) | `mc-agent-starter-postgres` (brings `mc-agent-postgres-bundle`) | `mc-agent-starter-bundle` |
-| Postgres without Spring ([guide](./persistence/index.md#what-the-class-path-must-contain)) | one `-pg` module per area, each bringing `mc-jdbc-plugin`: `mc-agent-session-pg`, `mc-agent-management-pg`, `mc-agent-management-skill-pg`, `mc-agent-plugin-llmtrace-pg`, `mc-agent-tools-todo-pg`, `mc-agent-tools-usermemory-pg`, `mc-agent-migration-pg`, and `mc-llm-management-pg`, `mc-workflow-persistence-pg` for LLM configurations and workflows; plus the driver `org.postgresql:postgresql` (`<scope>runtime</scope>`) | `mc-agent-bundle` or `mc-agent-management-bundle` |
+| Only some stores in Postgres, without Spring | one `-pg` module per store, see [below](#postgres-for-single-stores) | `mc-agent-bundle` or `mc-agent-management-bundle` |
 | More for a Spring Boot server | `mc-agent-starter-namespace`, `mc-agent-starter-registry`, `mc-agent-starter-extension`, `mc-agent-starter-virtual-env` | `mc-agent-starter-bundle` |
+
+## Postgres for single stores
+
+`mc-agent-postgres-bundle` puts every store in Postgres. A program that keeps only some there, the
+LLM traces say, takes the `-pg` modules of those stores instead
+([One store somewhere else](./persistence/index.md#one-store-somewhere-else)):
+
+| Area | Module |
+|---|---|
+| Sessions and messages | `mc-agent-session-pg` |
+| Stored agents | `mc-agent-management-pg` |
+| Skills | `mc-agent-management-skill-pg` |
+| LLM traces | `mc-agent-plugin-llmtrace-pg` |
+| Todo lists | `mc-agent-tools-todo-pg` |
+| User memories | `mc-agent-tools-usermemory-pg` |
+| Migration log | `mc-agent-migration-pg` |
+| LLM configurations | `mc-llm-management-pg` |
+| Workflows | `mc-workflow-persistence-pg` |
+
+Each brings `mc-jdbc-plugin`, which makes one HikariCP pool per data source on first use. The driver
+you add yourself, with a version unless your build manages one:
+
+```xml
+<dependency>
+    <groupId>org.postgresql</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>runtime</scope>
+</dependency>
+```
 
 Which jar holds what, level by level, is on [Modules](./modules.md).
