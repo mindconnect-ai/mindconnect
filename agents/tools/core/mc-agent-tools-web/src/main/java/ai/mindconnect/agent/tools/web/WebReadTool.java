@@ -5,13 +5,19 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.Route;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Proxy;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Reads one URL as text: the body goes to the {@link DocumentTextReader} it was given — HTML and
@@ -26,10 +32,39 @@ public class WebReadTool implements Tool {
 
     private final OkHttpClient httpClient;
     private final DocumentTextReader reader;
+    /** Whether loopback, private and link-local addresses may be read; see {@link WebAddressPolicy}. */
+    private final boolean internalAddresses;
 
-    public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader) {
-        this.httpClient = httpClient;
+    public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader, boolean internalAddresses) {
+        this.httpClient = internalAddresses ? httpClient
+                : httpClient.newBuilder().addNetworkInterceptor(WebReadTool::refuseInternal).build();
         this.reader = reader;
+        this.internalAddresses = internalAddresses;
+    }
+
+    /**
+     * Checks every hop, the redirects included, at the address actually connected to, so a host
+     * whose name resolves differently the second time gains nothing. Behind a proxy that address is
+     * the proxy's; the hop's host is resolved instead.
+     */
+    private static Response refuseInternal(Interceptor.Chain chain) throws IOException {
+        String url = chain.request().url().toString();
+        Route route = chain.connection().route();
+        if (route.proxy().type() == Proxy.Type.DIRECT) {
+            InetAddress address = route.socketAddress().getAddress();
+            if (WebAddressPolicy.isInternal(address)) throw new RefusedAddressException(WebAddressPolicy.refusal(url, address));
+        } else {
+            Optional<String> refusal = WebAddressPolicy.refusal(url);
+            if (refusal.isPresent()) throw new RefusedAddressException(refusal.get());
+        }
+        return chain.proceed(chain.request());
+    }
+
+    /** A hop to an internal address; its message is the whole answer. */
+    private static final class RefusedAddressException extends IOException {
+        RefusedAddressException(String message) {
+            super(message);
+        }
     }
 
     @Override
@@ -86,6 +121,13 @@ public class WebReadTool implements Tool {
         String query = arguments.get("query") instanceof String q && !q.isBlank() ? q : null;
 
         log.info("web_read url={} query={} createLinkList={}", url, query, createLinkList);
+        if (!internalAddresses) {
+            Optional<String> refusal = WebAddressPolicy.refusal(url);
+            if (refusal.isPresent()) {
+                log.warn("web_read refused {}: internal address or scheme", url);
+                return refusal.get();
+            }
+        }
         try {
             // Do NOT set Accept-Encoding manually — OkHttp adds it automatically and
             // decompresses the response transparently. Setting it manually bypasses that
@@ -113,6 +155,9 @@ public class WebReadTool implements Tool {
                         .orElse("Error: " + url + " (" + contentType + ") could not be read as text. "
                                 + "Use a different source.");
             }
+        } catch (RefusedAddressException e) {
+            log.warn("web_read refused a hop of {}: {}", url, e.getMessage());
+            return e.getMessage();
         } catch (Exception e) {
             log.warn("WebReadTool failed for {}: {}", url, e.getMessage());
             return "Error reading page: " + e.getMessage()

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.common.env.InheritedEnvironment;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -277,7 +278,8 @@ class BashToolOutputTest {
     void aBackgroundCommandReturnsAtOnce_logsToTheSessionDirectory_andIsKilledByPid() throws Exception {
         SessionId session = SessionId.random();
         Path own = Files.createDirectories(tmp.resolve("home/u/sessions/" + session));
-        BashTool bash = new BashTool(ai.mindconnect.agent.tool.domain.FileRoots.basedOn(own), session);
+        BashTool bash = new BashTool(ai.mindconnect.agent.tool.domain.FileRoots.basedOn(own), session,
+                InheritedEnvironment.standard());
         ProcessKillTool kill = new ProcessKillTool(session);
         ProcessListTool list = new ProcessListTool(session);
 
@@ -316,7 +318,8 @@ class BashToolOutputTest {
 
     @Test
     void aBackgroundCommandThatDiesAtOnceSaysSo_withItsErrors() {
-        BashTool bash = new BashTool(ai.mindconnect.agent.tool.domain.FileRoots.basedOn(tmp), SessionId.random());
+        BashTool bash = new BashTool(ai.mindconnect.agent.tool.domain.FileRoots.basedOn(tmp), SessionId.random(),
+                InheritedEnvironment.standard());
 
         String out = bash.execute(Map.of("command", "echo building; echo 'src/app.ts(23,4): error TS1109' >&2; exit 2",
                 "background", true));

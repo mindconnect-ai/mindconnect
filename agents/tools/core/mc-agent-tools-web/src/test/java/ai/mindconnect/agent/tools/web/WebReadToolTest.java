@@ -54,11 +54,11 @@ class WebReadToolTest {
         return "http://127.0.0.1:" + server.getAddress().getPort() + path;
     }
 
-    /** web_read with {@code before} ahead of the HTML reader, as the factory builds it. */
+    /** web_read with {@code before} ahead of the HTML reader, as the factory builds it, internal addresses allowed: the pages are served on loopback. */
     private static WebReadTool tool(DocumentTextReader... before) {
         List<DocumentTextReader> chain = new java.util.ArrayList<>(List.of(before));
         chain.add(new HtmlTextReader());
-        return new WebReadTool(new OkHttpClient(), DocumentTextReader.combined(chain));
+        return new WebReadTool(new OkHttpClient(), DocumentTextReader.combined(chain), true);
     }
 
     /** A reader that claims one type and answers with {@code text}. */

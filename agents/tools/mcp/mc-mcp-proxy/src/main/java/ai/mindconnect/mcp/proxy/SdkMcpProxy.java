@@ -1,5 +1,6 @@
 package ai.mindconnect.mcp.proxy;
 
+import ai.mindconnect.common.env.InheritedEnvironment;
 import ai.mindconnect.mcp.gateway.domain.McpResult;
 import ai.mindconnect.mcp.gateway.domain.McpTool;
 
@@ -150,7 +151,7 @@ public final class SdkMcpProxy implements McpProxy {
         @Override
         protected ProcessBuilder getProcessBuilder() {
             ProcessBuilder builder = new ProcessBuilder();
-            InheritedEnvironment.trim(builder.environment());
+            InheritedEnvironment.standard().trim(builder.environment());
             return builder;
         }
     }

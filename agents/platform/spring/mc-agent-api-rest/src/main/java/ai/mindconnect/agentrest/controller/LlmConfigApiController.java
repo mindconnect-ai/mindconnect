@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -29,7 +31,8 @@ import java.util.function.Supplier;
  * {@link LlmConfigService} as a UI save, so an {@code apiKey} is stored the same
  * way. A key never comes back: a config is answered with
  * {@link LlmConfig#MASKED_API_KEY} where it has one, and saved with it keeps the
- * key it had. A config the application's configuration states is listed and read
+ * key it had — at the base URL it was saved with; with a new one the masked key
+ * answers 400. A config the application's configuration states is listed and read
  * like a stored one; saving or deleting it answers 409 Conflict.
  */
 @Tag(name = "LLM Configs", description = "Provider configurations (model, base URL, API "
@@ -117,6 +120,12 @@ public class LlmConfigApiController {
         return llmConfigService.findConfig(LlmConfigId.of(id))
                 .map(config -> ResponseEntity.ok(testService.test(config, request.message())))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** A config the service refuses, such as the masked key with a new base URL: the client fixes the request. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
     }
 
     /** A config of the application's configuration is changed where it is written, not here. */
