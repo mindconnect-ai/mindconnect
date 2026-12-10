@@ -65,8 +65,8 @@ class SubAgentBrowserTest extends ChatInBrowser {
             assertThat(page().locator(".chat-container").getByText("changed:bg").first()).isVisible();
         } finally {
             // An unanswered question would keep the sub-agent waiting, and the header's count busy, for later tests.
-            api.approvals(session).forEach(open -> api.answerApproval(session, open.path("callId").asText(), false,
-                    "once"));
+            api.interruptions(session).forEach(open -> api.answer(session, open.path("id").asText(),
+                    Map.of("approved", false)));
         }
     }
 
