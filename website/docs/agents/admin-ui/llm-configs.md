@@ -290,6 +290,15 @@ How it works:
   their own key. The other fields skip your own variables: `model` and `baseUrl`
   resolve from the namespace and the process alone. See
   [Environment variables](../environment-variables.md#your-own-and-your-namespaces-variables).
+- Of the process environment only the variables the operator allows resolve —
+  by default the names the seed configs use, such as `ANTHROPIC_API_KEY`; see
+  [which server variables a `${VAR}` may read](../environment-variables.md#which-server-variables-a-var-may-read).
+- The model list in the form never resolves a `${VAR}` or an `enc:` value you
+  type, and sends a saved key only to the saved base URL: change the base URL
+  and enter the key again to list the models there. Saving follows the same
+  rule: a config whose base URL changed is saved only with its key entered again.
+  The REST API and the LLM gateway app hold to it too: a config sent back with
+  the masked key `***` keeps the stored key only for the stored base URL.
 
 So to use Anthropic, you set the config's `apiKey` to `${ANTHROPIC_API_KEY}`
 (the bundled `claude-default` already does this) and export the variable before

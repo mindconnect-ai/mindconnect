@@ -2,6 +2,7 @@ package ai.mindconnect.vectorstore.adapter.pg;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
@@ -59,7 +60,9 @@ public final class PgVectorStorePlugin implements Plugin {
                         registry.setting(VectorStorePlugin.USER), registry.setting(VectorStorePlugin.PASSWORD)));
         IndexDatabases databases = new IndexDatabases(
                 () -> postgres ? Optional.of(database.get()) : Optional.empty(), vectorStoreDatabase,
-                () -> registry.find(SecretCipher.class));
+                () -> registry.find(SecretCipher.class),
+                // The runtime's chain; a library without one reads the process environment it runs in.
+                () -> registry.find(EnvVarResolver.class).orElseGet(EnvVarResolver::system));
         registry.contribute(EmbeddingIndexProvider.class, new PgEmbeddingIndexProvider(databases,
                 registry.supplier(JsonMapperFactory.class),
                 setting.kind().name().toLowerCase(Locale.ROOT) + " persistence"));

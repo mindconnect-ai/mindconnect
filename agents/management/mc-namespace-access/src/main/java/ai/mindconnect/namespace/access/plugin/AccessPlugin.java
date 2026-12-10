@@ -1,7 +1,10 @@
 package ai.mindconnect.namespace.access.plugin;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
@@ -11,7 +14,7 @@ import ai.mindconnect.namespace.access.service.AccessAuditLog;
 import ai.mindconnect.namespace.access.service.DefaultAccessRules;
 import ai.mindconnect.namespace.access.service.GrantAccessRule;
 import ai.mindconnect.namespace.access.service.GroupPrincipalResolver;
-import ai.mindconnect.namespace.access.service.InstallationAdminGroupProvider;
+import ai.mindconnect.namespace.access.service.ListedGroupProvider;
 import ai.mindconnect.namespace.access.service.NamespaceGroupProvider;
 import ai.mindconnect.namespace.access.service.RuleAccessPolicy;
 import ai.mindconnect.namespace.access.service.ScopedAccessGuard;
@@ -27,9 +30,10 @@ import ai.mindconnect.plugin.setting.Setting;
  * provides its own replaces. The installation's rules stand {@link Ordered#LAST}, so that a rule a plugin
  * contributes at the default order is asked before them and may refuse what they would grant; the grants a
  * namespace's managers set on its definitions ({@link GrantAccessRule}) stand between the two. Its group
- * providers name a namespace's managers and overseers and the installation's admins; its listener logs what
- * an audit wants; its access guard asks for the scope at hand, and its tool filter takes the tools a session's
- * user may not use from what the model is offered ({@link ScopedAccessGuard#hookInto}).
+ * providers name a namespace's managers and overseers, the installation's admins and who may create
+ * namespaces; its listener logs what an audit wants; its access guard asks for the scope at hand, and its
+ * tool filter takes the tools a session's user may not use from what the model is offered
+ * ({@link ScopedAccessGuard#hookInto}).
  */
 public final class AccessPlugin implements Plugin {
 
@@ -53,6 +57,18 @@ public final class AccessPlugin implements Plugin {
     public static final Setting<String> INSTALLATION_ADMINS = Setting.text("access.installation-admins",
             "the installation's admins, by user id or e-mail address, comma-separated").defaultsTo("");
 
+    /**
+     * Who may create namespaces of their own, and so become their admin, by user id or e-mail address,
+     * comma-separated; {@value #EVERYBODY} lets every signed-in user, blank nobody but the installation's
+     * admins: the installation's namespaces come from its configuration.
+     */
+    public static final Setting<String> NAMESPACE_CREATORS = Setting.text("access.namespace-creators",
+            "who may create namespaces, by user id or e-mail address, comma-separated; * for every signed-in user")
+            .defaultsTo("");
+
+    /** In {@link #NAMESPACE_CREATORS}: every signed-in user. */
+    public static final String EVERYBODY = "*";
+
     @Override
     public String name() {
         return "access";
@@ -60,7 +76,8 @@ public final class AccessPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(ADMIN_WRITES_FOREIGN_SESSIONS, OPEN_DEFAULT_NAMESPACE_OVERSEERS, INSTALLATION_ADMINS);
+        return List.of(ADMIN_WRITES_FOREIGN_SESSIONS, OPEN_DEFAULT_NAMESPACE_OVERSEERS, INSTALLATION_ADMINS,
+                NAMESPACE_CREATORS);
     }
 
     @Override
@@ -72,8 +89,9 @@ public final class AccessPlugin implements Plugin {
                 .forEach(rule -> registry.contribute(AccessRule.class, rule, Ordered.LAST));
         registry.contribute(GroupProvider.class, new NamespaceGroupProvider(
                 () -> registry.find(NamespaceService.class), registry.setting(OPEN_DEFAULT_NAMESPACE_OVERSEERS)));
-        registry.contribute(GroupProvider.class, new InstallationAdminGroupProvider(
+        registry.contribute(GroupProvider.class, new ListedGroupProvider(AccessPrincipal.INSTALLATION_ADMIN,
                 registry.setting(INSTALLATION_ADMINS), () -> registry.find(NamespaceService.class)));
+        registry.contribute(GroupProvider.class, creators(registry));
         registry.contribute(AccessAuditListener.class, new AccessAuditLog());
         // Made on first use, once every plugin has contributed its rules, groups and listeners.
         registry.provideDefault(AccessPolicy.class, () -> new RuleAccessPolicy(registry.all(AccessRule.class),
@@ -81,5 +99,15 @@ public final class AccessPlugin implements Plugin {
         registry.provideDefault(PrincipalResolver.class,
                 () -> new GroupPrincipalResolver(registry.all(GroupProvider.class)));
         ScopedAccessGuard.hookInto(registry);
+    }
+
+    /** The namespace creators as {@link #NAMESPACE_CREATORS} lists them, or every user for {@value #EVERYBODY}. */
+    private static GroupProvider creators(PluginRegistry registry) {
+        String listed = registry.setting(NAMESPACE_CREATORS);
+        if (Arrays.stream(listed.split(",")).map(String::strip).anyMatch(EVERYBODY::equals)) {
+            return (user, namespace) -> Set.of(AccessPrincipal.NAMESPACE_CREATOR);
+        }
+        return new ListedGroupProvider(AccessPrincipal.NAMESPACE_CREATOR, listed,
+                () -> registry.find(NamespaceService.class));
     }
 }

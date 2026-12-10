@@ -14,17 +14,23 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
- * The installation's admins as the group {@value AccessPrincipal#INSTALLATION_ADMIN}, in every namespace: the
- * users the configuration lists, by user id or by e-mail address — an address as the namespaces list
- * people, a bare name with the installation's domain.
+ * A group the installation's configuration lists, in every namespace — its admins
+ * ({@value AccessPrincipal#INSTALLATION_ADMIN}), who may create namespaces
+ * ({@value AccessPrincipal#NAMESPACE_CREATOR}): the users listed by user id or by e-mail address — an
+ * address as the namespaces list people, a bare name with the installation's domain.
  */
-public final class InstallationAdminGroupProvider implements GroupProvider {
+public final class ListedGroupProvider implements GroupProvider {
 
+    private final String group;
     private final Set<String> entries;
     private final Supplier<Optional<NamespaceService>> namespaceService;
 
-    /** @param entries user ids and e-mail addresses, comma-separated; blank for nobody */
-    public InstallationAdminGroupProvider(String entries, Supplier<Optional<NamespaceService>> namespaceService) {
+    /**
+     * @param group   the group the listed users are in
+     * @param entries user ids and e-mail addresses, comma-separated; blank for nobody
+     */
+    public ListedGroupProvider(String group, String entries, Supplier<Optional<NamespaceService>> namespaceService) {
+        this.group = group;
         this.entries = Arrays.stream(entries.split(",")).map(String::strip).filter(entry -> !entry.isEmpty())
                 .collect(Collectors.toUnmodifiableSet());
         this.namespaceService = namespaceService;
@@ -32,7 +38,7 @@ public final class InstallationAdminGroupProvider implements GroupProvider {
 
     @Override
     public Set<String> groupsOf(UserId user, Namespace namespace) {
-        return isListed(user) ? Set.of(AccessPrincipal.INSTALLATION_ADMIN) : Set.of();
+        return isListed(user) ? Set.of(group) : Set.of();
     }
 
     private boolean isListed(UserId user) {

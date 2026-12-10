@@ -185,6 +185,13 @@
       "sourceType": "ai.mindconnect.namespace.access.plugin.AccessPlugin"
     },
     {
+      "name": "mindconnect.access.namespace-creators",
+      "type": "java.lang.String",
+      "description": "Who may create namespaces, and so become their admin, by user id or e-mail address, comma-separated; * for every signed-in user. Unset: nobody but the installation's admins.",
+      "sourceType": "ai.mindconnect.namespace.access.plugin.AccessPlugin",
+      "defaultValue": ""
+    },
+    {
       "name": "mindconnect.agent.tools.unruled",
       "type": "java.lang.String",
       "description": "Replaced by mindconnect.agent.tools.permission-mode (ASK_EVERY_TIME is now ASK); still read in 0.9.0 where the new key is not set.",
@@ -278,6 +285,12 @@
       "description": "The key credentials are kept encrypted with, 16, 24 or 32 characters; blank keeps them plain.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.environment.allowed-variables",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The process environment variables a ${VAR} in a stored config may read, comma-separated; * allows every one. Unset: the names the seed configs use. A user's and a namespace's own variables always resolve.",
+      "sourceType": "ai.mindconnect.llm.management.plugin.LlmConfigPlugin"
     },
     {
       "name": "mindconnect.file-store.persistence",

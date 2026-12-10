@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.service;
 
+import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -38,6 +39,6 @@ public final class FakeEmbeddings {
     public static EmbeddingModelResolver resolver() {
         LlmEmbeddingGateway gateway = gateway();
         LlmConfigRepository configs = configs(() -> { });
-        return new EmbeddingModelResolver(() -> gateway, () -> configs);
+        return new EmbeddingModelResolver(() -> gateway, () -> configs, EnvVarResolver::system);
     }
 }

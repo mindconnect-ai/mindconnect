@@ -37,7 +37,8 @@ boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 - **`AccessResource`** — what the call acts on, typed, with its owner where it has one:
   `Session(id, owner)` (also `Session.ofOwner(user)`, the sessions of one user, and `Session.any()`,
   every user's), `Agent(name, owner)`, `Tool(name, group)`, `McpServer(name, transport)` with
-  `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `Namespace(id)`.
+  `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `Namespace(id)`
+  (and `Namespace.toBeCreated()`, a namespace somebody wants to create).
 
 What a refusal looks like depends on the action. A session or an agent the principal may not
 **read** does not exist for it: it is missing from every list, a find is empty, and a call that needs
@@ -58,6 +59,12 @@ The namespace role admin gives both. In the open default namespace every user is
 overseer only with `access.open-default-namespace-overseers`. The installation's admins are in
 `installation-admin`, which counts as both groups in every namespace, and they alone register an MCP
 server that runs on the host.
+
+Creating a namespace makes its creator its admin, so no namespace grants it: `MANAGE` on
+`Namespace.toBeCreated()` is allowed to the installation's admins and to the `namespace-creator`s of
+`access.namespace-creators` — `*` makes every signed-in user one. The Admin UI asks it for the **New
+namespace** button and for the offer of a namespace of one's own
+([Who may create a namespace](./admin-ui/deploying.md#who-may-create-a-namespace)).
 
 | Who | Sessions | Agents, tools, skills, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
 |---|---|---|---|---|
@@ -80,6 +87,7 @@ Settings ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares))
 | `access.admin-writes-foreign-sessions` | `false` | whether an overseer may also change another user's session — ask in it, steer, rename |
 | `access.open-default-namespace-overseers` | `false` | whether the users of the open default namespace, each a manager of its configuration, also oversee each other's sessions; the Spring starter turns it on while sign-in is off |
 | `access.installation-admins` | _(empty)_ | the installation's admins, by user id or e-mail address, comma-separated; the Spring starter names the dev user while sign-in is off |
+| `access.namespace-creators` | _(empty)_ | who may create namespaces besides the installation's admins, by user id or e-mail address, comma-separated; `*` for every signed-in user. `MC_NAMESPACE_CREATORS` in the Admin UI app |
 
 `AccessDemo` shows the rules at work — anna's session, ben who is a user like her, carol the admin,
 and sam of the support team, whose rule follows below:
@@ -125,11 +133,12 @@ System.out.println("anna finds her session after carol deleted it: " + anna.open
 ## Groups
 
 A `GroupProvider` answers `groupsOf(user, namespace)`; every one contributed is asked, and the
-principal is in each group any of them names. The plugin contributes two: the namespace roles
+principal is in each group any of them names. The plugin contributes three: the namespace roles
 (`namespace-manager` and `namespace-overseer` for a namespace's admins — in the open default
 namespace every user is a manager, and an overseer only with `access.open-default-namespace-overseers`,
 see [The open default namespace](./authentication.md#the-open-default-namespace)) and the
-installation's admins of `access.installation-admins`. Without a namespace service there are no
+installation's admins of `access.installation-admins`, and the `namespace-creator`s of
+`access.namespace-creators`. Without a namespace service there are no
 roles to have: every user is a manager, nobody an overseer.
 
 In the Spring apps the groups of the caller's token can join them: set

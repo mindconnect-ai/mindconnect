@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -54,7 +55,7 @@ public class AgentToolUiController {
         this.toolTestService = toolTestService;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.agentToolUpdate = new AgentToolUpdate(agentManagement, detail);
+        this.agentToolUpdate = AgentToolUpdate.of(registry, detail);
         this.json = json.create();
     }
 
@@ -186,6 +187,8 @@ public class AgentToolUiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
+        Optional<UiPatch> refused = agentToolUpdate.refusal(tool);
+        if (refused.isPresent()) return ResponseEntity.ok(refused.get());
         agentToolUpdate.update(id, tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             next.add(tool);
@@ -212,6 +215,8 @@ public class AgentToolUiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
+        Optional<UiPatch> refused = agentToolUpdate.refusal(updated);
+        if (refused.isPresent()) return ResponseEntity.ok(refused.get());
         agentToolUpdate.update(id, tools -> tools.stream()
                 .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
                 .toList());

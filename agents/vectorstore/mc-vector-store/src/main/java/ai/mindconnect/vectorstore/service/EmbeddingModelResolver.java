@@ -16,11 +16,15 @@ public final class EmbeddingModelResolver {
     /** Asked on first need: a store's members and settings are there without an embedding model. */
     private final Supplier<LlmEmbeddingGateway> llmEmbeddingGateway;
     private final Supplier<LlmConfigRepository> llmConfigRepository;
+    /** Where a model's {@code ${VAR}} is looked up, as the gateway looks it up. */
+    private final Supplier<EnvVarResolver> environment;
 
     public EmbeddingModelResolver(Supplier<LlmEmbeddingGateway> llmEmbeddingGateway,
-                                  Supplier<LlmConfigRepository> llmConfigRepository) {
+                                  Supplier<LlmConfigRepository> llmConfigRepository,
+                                  Supplier<EnvVarResolver> environment) {
         this.llmEmbeddingGateway = llmEmbeddingGateway;
         this.llmConfigRepository = llmConfigRepository;
+        this.environment = environment;
     }
 
     /**
@@ -50,9 +54,9 @@ public final class EmbeddingModelResolver {
      * {@code ${EMBEDDING_MODEL:…}}, and the key must follow the variable — else
      * a store would keep comparing against vectors of the model it named before.
      */
-    private static String resolved(String model) {
+    private String resolved(String model) {
         try {
-            return EnvVarResolver.system().resolve(model);
+            return environment.get().shared().resolve(model);
         } catch (IllegalStateException e) {
             return model;
         }

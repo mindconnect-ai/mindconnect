@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -15,14 +16,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Body of the "Settings" modal for one tool: switch it off, and say what it
- * and its parameters should tell the model.
+ * Body of the "Settings" modal for one tool: switch it off, let users add it
+ * to their own chats, and say what it and its parameters should tell the model.
  *
  * <p>The source's own text sits beside every field, read-only: that makes
  * replacing safe, since an operator sees what they replace and notices when
  * the source has moved on.
  */
 public final class ToolSettingsComponent implements UiComponent {
+
+    /** The field that says whether users may add the tool to their own chats. */
+    public static final String USERS_MAY_ADD = "usersMayAdd";
 
     private final String toolName;
     private final ToolSettings settings;
@@ -59,6 +63,11 @@ public final class ToolSettingsComponent implements UiComponent {
                 .asEditable()
                 .hint("Off removes it from this catalog and from every agent that binds it. "
                         + "The agent keeps working, minus this one capability."));
+        form.field(UiField.bool(USERS_MAY_ADD, "Users may add it to their own chats", usersMayAdd(toolName, settings))
+                .asEditable()
+                .hint("On, anybody in this namespace can add the tool to their chats on their profile, "
+                        + "whatever the agents list. Off by default for every tool that writes, sends, "
+                        + "deletes or runs something."));
 
         if (sourceDescription != null && !sourceDescription.isBlank()) {
             form.field(UiField.textarea("sourceDescription", "What the tool says about itself",
@@ -113,6 +122,11 @@ public final class ToolSettingsComponent implements UiComponent {
         return sourceText == null || sourceText.isBlank()
                 ? "The tool says nothing about this parameter. Empty means it stays that way."
                 : "Empty means: \"" + sourceText + "\"";
+    }
+
+    /** Whether users may add {@code toolName}: what was stored, else the installation's read-only default. */
+    public static boolean usersMayAdd(String toolName, ToolSettings settings) {
+        return settings.usersMayAdd() != null ? settings.usersMayAdd() : UserToolPolicy.DEFAULT.contains(toolName);
     }
 
     /** Parameter fields travel under a prefix so the controller can tell them apart. */

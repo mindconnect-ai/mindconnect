@@ -7,6 +7,9 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
 
 /**
  * The LM Studio form has no API-key field, so the controller decides what an
@@ -53,5 +56,30 @@ class LlmConfigUiControllerKeysTest {
         assertThat(LlmConfigFormComponent.suggestedName("qwen3.8-27b-mlx")).isEqualTo("qwen3.8-27b-mlx");
         assertThat(LlmConfigFormComponent.suggestedName(" ")).isNull();
         assertThat(LlmConfigFormComponent.suggestedName(null)).isNull();
+    }
+
+    @Test
+    void theMaskedKeyIsKeptOnlyForTheBaseUrlItWasSavedWith() {
+        LlmConfig saved = LlmConfig.of("main", StandardLlmModelProvider.OPENAI, "gpt")
+                .withBaseUrl("https://api.openai.com/v1").withApiKey("enc:v2:stored");
+        Map<String, Object> sameHost = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
+                "baseUrl", "https://api.openai.com/v1/", "apiKey", LlmConfigForm.MASKED_KEY);
+        Map<String, Object> newHost = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
+                "baseUrl", "https://attacker.example/v1", "apiKey", LlmConfigForm.MASKED_KEY);
+        Map<String, Object> newHostNewKey = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
+                "baseUrl", "https://attacker.example/v1", "apiKey", "sk-typed");
+
+        assertThat(LlmConfigForm.toConfig(saved, sameHost).apiKey()).isEqualTo("enc:v2:stored");
+        assertThatThrownBy(() -> LlmConfigForm.toConfig(saved, newHost))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(LlmConfigService.KEY_FOR_NEW_BASE_URL);
+        assertThat(LlmConfigForm.toConfig(saved, newHostNewKey).apiKey()).isEqualTo("sk-typed");
+
+        LlmConfig atDefault = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude").withApiKey("enc:v2:k");
+        assertThat(LlmConfigForm.toConfig(atDefault, Map.of("name", "claude", "provider", "ANTHROPIC",
+                "model", "claude", "apiKey", LlmConfigForm.MASKED_KEY)).apiKey())
+                .as("a blank base URL is the provider's default, where the key went before").isEqualTo("enc:v2:k");
+        assertThatThrownBy(() -> LlmConfigForm.toConfig(atDefault, Map.of("name", "claude", "provider", "OPENAI",
+                "model", "gpt", "apiKey", LlmConfigForm.MASKED_KEY)))
+                .as("another provider is another host").hasMessage(LlmConfigService.KEY_FOR_NEW_BASE_URL);
     }
 }

@@ -21,6 +21,9 @@ public interface LlmConfigService {
      */
     String LM_STUDIO_KEY = "lm-studio";
 
+    /** Why a masked key is not kept: the stored key goes only to the stored base URL. */
+    String KEY_FOR_NEW_BASE_URL = "Enter the key again for a new base URL.";
+
     /** Every config, ordered by name, then id. */
     List<LlmConfig> getConfigs();
 
@@ -40,9 +43,11 @@ public interface LlmConfigService {
     /**
      * Saves a new or changed config under its id. A renamed config takes its prices along; an LM
      * Studio config without a key gets the one it had as an LM Studio config, or {@link #LM_STUDIO_KEY};
-     * a config whose key is {@link LlmConfig#MASKED_API_KEY} keeps the key it is stored with.
+     * a config whose key is {@link LlmConfig#MASKED_API_KEY} keeps the key it is stored with, but only for
+     * the base URL it is stored with ({@link LlmConfig#sendsTo}).
      *
      * @throws ai.mindconnect.common.StaleVersionException when the config was saved since the version given
+     * @throws IllegalArgumentException with {@link #KEY_FOR_NEW_BASE_URL} for the masked key and a new base URL
      */
     LlmConfig save(LlmConfig config);
 

@@ -1,5 +1,7 @@
 package ai.mindconnect.demo.management;
 
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,7 +23,8 @@ import ai.mindconnect.user.domain.UserToolId;
 
 /**
  * A tool switched on for one user alone. The agent names no tool; {@code order_status} is the program's
- * own tool in the tool registry, and a row in anna's own tool account brings it into her sessions. Bob
+ * own tool in the tool registry, acme lets its users add it, and a row in anna's own tool account brings
+ * it into her sessions. Bob
  * asks the same agent the same question and has no tool to look it up with. The row is kept on files: a
  * runtime built anew on the same data directory still offers anna the tool, until she switches it off.
  *
@@ -51,6 +54,9 @@ public final class UserToolDemo {
 
         UserToolId orderStatus;
         try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+            // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
+            mgmtRt.runIn(anna, () -> mgmtRt.get(ToolRepository.class)
+                    .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
             orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
             System.out.println("1. order_status switched on for anna, not for bob");
             System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));

@@ -179,8 +179,8 @@ ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
 java.time.Clock
 == contributions
 ai.mindconnect.agent.access.port.out.AccessAuditListener [ai.mindconnect.namespace.access.service.AccessAuditLog]
-ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.namespace.access.service.GrantAccessRule @999, ai.mindconnect.namespace.access.service.SystemAccessRule @1000, ai.mindconnect.namespace.access.service.SessionAccessRule @1000, ai.mindconnect.namespace.access.service.DefinitionAccessRule @1000]
-ai.mindconnect.agent.access.port.out.GroupProvider [ai.mindconnect.namespace.access.service.NamespaceGroupProvider, ai.mindconnect.namespace.access.service.InstallationAdminGroupProvider]
+ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.namespace.access.service.GrantAccessRule @999, ai.mindconnect.namespace.access.service.SystemAccessRule @1000, ai.mindconnect.namespace.access.service.SessionAccessRule @1000, ai.mindconnect.namespace.access.service.DefinitionAccessRule @1000, ai.mindconnect.namespace.access.service.NamespaceCreationAccessRule @1000]
+ai.mindconnect.agent.access.port.out.GroupProvider [ai.mindconnect.namespace.access.service.NamespaceGroupProvider, ai.mindconnect.namespace.access.service.ListedGroupProvider, ai.mindconnect.namespace.access.service.ListedGroupProvider]
 ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.attachment.AttachmentPlugin]
 ai.mindconnect.agent.session.domain.PluginTool [ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool]
 ai.mindconnect.agent.session.port.in.SessionLifecycleListener [ai.mindconnect.agent.management.ManagementPlugin]
@@ -214,6 +214,7 @@ tools.warm-up-at-start=false
 == settings
 access.admin-writes-foreign-sessions
 access.installation-admins
+access.namespace-creators
 access.open-default-namespace-overseers
 agent.approval.time-limit
 agent.instructions.user-dir
@@ -234,6 +235,7 @@ datasource.pool-size
 datasource.url
 datasource.username
 encryption.secret-key
+environment.allowed-variables
 file-store.persistence
 migrations.enabled
 namespace

@@ -55,7 +55,7 @@ class NamespaceOnboardingTest {
     private final NamespaceOnboarding onboarding = new NamespaceOnboarding(namespaces, users, branding(), hosts);
 
     /** What the page offers and creates on a click. */
-    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
+    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
 
     private static BrandingProperties branding() {
         BrandingProperties properties = new BrandingProperties();

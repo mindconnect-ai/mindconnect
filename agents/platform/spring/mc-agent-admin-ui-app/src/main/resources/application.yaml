@@ -49,6 +49,21 @@ mindconnect:
   # default namespace stays open to every signed-in user, which is what a
   # single-user installation and the dev mode work with.
   namespace-admins: ${MC_NAMESPACE_ADMINS:}
+  access:
+    # Who may create namespaces (and so become their admin) — a comma-separated
+    # list of user ids or e-mail addresses (a bare name gets email-domain), or *
+    # for every signed-in user. Unset: nobody but the installation's admins
+    # (access.installation-admins; with sign-in off the dev user); namespaces
+    # then come from brands and from whoever runs the installation. Listing and
+    # switching are not affected.
+    namespace-creators: ${MC_NAMESPACE_CREATORS:}
+  # The server's own environment variables a ${VAR} in a config written in the
+  # admin UI may read — LLM configs, vector stores, workflows. Unset, the
+  # names the seed configs use (OPENAI_API_KEY, ANTHROPIC_API_KEY, … — see
+  # environment-variables.md); * allows every variable. A namespace's and a
+  # user's own variables always resolve. Set it with
+  # MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES.
+  # environment.allowed-variables: OPENAI_API_KEY
   # The time zone of a user who has none of their own yet — an IANA id such as
   # Europe/Zurich. A user's own zone comes from their browser the first time it
   # is seen, or from their profile page; this is only what applies before that
@@ -73,6 +88,10 @@ mindconnect:
     # anywhere under your home. On a server set MC_WORKING_DIR_ROOT to the
     # users' tree — /srv/mindconnect/home/{user} — so nobody leaves their own.
     working-dir-root: ${MC_WORKING_DIR_ROOT:${user.home}}
+    # On your own machine an agent's baseDir may name any directory of yours.
+    # The server profile turns this on: tools then stay in
+    # <data.base-dir>/<namespace>, and a baseDir elsewhere is refused.
+    namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:false}
   # The permission mode, for a tool no rule decides (MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE).
   # DEFAULT: a tool that changes something — bash, file_write, mail_send, an MCP
   # tool — waits for the user's approval, every other runs. ALLOW runs every

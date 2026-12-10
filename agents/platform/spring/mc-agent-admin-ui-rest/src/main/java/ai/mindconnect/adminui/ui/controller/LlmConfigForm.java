@@ -44,7 +44,7 @@ final class LlmConfigForm {
                 provider,
                 isAlias ? null : body.str("model"),
                 isAlias ? null : body.str("baseUrl"),
-                isAlias ? null : apiKey(existing, provider, body.str("apiKey")),
+                isAlias ? null : apiKey(existing, provider, keptOnlyForItsBaseUrl(existing, provider, body)),
                 body.dbl("defaultTemperature", isNew ? 0.7 : existing.defaultTemperature()),
                 body.num("maxOutputTokens", isNew ? 4096 : existing.maxOutputTokens()),
                 additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider),
@@ -73,6 +73,21 @@ final class LlmConfigForm {
             return LlmConfigService.storedKey(existing, provider, null);
         }
         return MASKED_KEY.equals(formKey) ? existing.apiKey() : formKey;
+    }
+
+    /**
+     * The form's key, refused when it is the mask and the base URL changed: the stored key would
+     * go with the next call to a host it was never meant for — the same rule as the model list.
+     *
+     * @throws IllegalArgumentException with {@link LlmConfigService#KEY_FOR_NEW_BASE_URL}
+     */
+    static String keptOnlyForItsBaseUrl(LlmConfig existing, LlmModelProvider provider, FormBody body) {
+        String formKey = body.str("apiKey");
+        if (existing != null && MASKED_KEY.equals(formKey) && existing.apiKey() != null
+                && !existing.sendsTo(provider, body.str("baseUrl"))) {
+            throw new IllegalArgumentException(LlmConfigService.KEY_FOR_NEW_BASE_URL);
+        }
+        return formKey;
     }
 
     /** The form's provider, which a non-alias config must have. */

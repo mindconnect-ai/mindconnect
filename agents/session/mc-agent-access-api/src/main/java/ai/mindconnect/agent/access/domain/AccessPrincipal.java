@@ -29,6 +29,9 @@ public record AccessPrincipal(UserId user, Namespace namespace, Set<String> grou
     /** The group of the installation's admins: manager and overseer everywhere, and what runs on the host. */
     public static final String INSTALLATION_ADMIN = "installation-admin";
 
+    /** Who may create namespaces of their own, and so become their admin; the installation's admins may too. */
+    public static final String NAMESPACE_CREATOR = "namespace-creator";
+
     public AccessPrincipal {
         if (namespace == null) throw new IllegalArgumentException("namespace must not be null");
         groups = groups == null ? Set.of() : Set.copyOf(groups);

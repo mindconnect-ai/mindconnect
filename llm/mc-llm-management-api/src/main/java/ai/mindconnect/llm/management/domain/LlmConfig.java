@@ -170,13 +170,29 @@ public record LlmConfig(
 
     /**
      * What a config shows of its key where it leaves the server: that one is set, never the key. A
-     * config saved with this key keeps the one it is stored with.
+     * config saved with this key keeps the one it is stored with, as long as it goes where the stored
+     * one went ({@link #sendsTo}).
      */
     public static final String MASKED_API_KEY = "***";
 
     /** The order every store lists its configs in: by name, then by id. */
     public static final Comparator<LlmConfig> BY_NAME =
             Comparator.comparing(LlmConfig::name).thenComparing(config -> config.id().value());
+
+    /**
+     * Whether a call with {@code provider} at {@code baseUrl} goes where this config's calls go — where its
+     * key may be sent: a blank base URL is the provider's default, a trailing slash no difference.
+     */
+    public boolean sendsTo(LlmModelProvider provider, String baseUrl) {
+        return endpoint(provider, baseUrl).equals(endpoint(this.provider, this.baseUrl));
+    }
+
+    private static String endpoint(LlmModelProvider provider, String baseUrl) {
+        String url = provider == null ? baseUrl : provider.baseUrlOr(baseUrl);
+        if (url == null) return "";
+        String stripped = url.strip();
+        return stripped.endsWith("/") ? stripped.substring(0, stripped.length() - 1) : stripped;
+    }
 
     /** This config as it is shown outside: its key, where it has one, as {@link #MASKED_API_KEY}. */
     public LlmConfig withMaskedApiKey() {

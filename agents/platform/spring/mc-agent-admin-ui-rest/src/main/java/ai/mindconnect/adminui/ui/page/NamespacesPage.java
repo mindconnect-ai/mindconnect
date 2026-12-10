@@ -44,6 +44,8 @@ public final class NamespacesPage extends AdminPage {
     private final boolean defaultOpen;
     /** The id of the namespace of their own the user may create under this address; null when there is none to offer. */
     private final String personalOffer;
+    /** Whether the user may create namespaces, as the access policy answers ({@code access.namespace-creators}). */
+    private boolean mayCreate = true;
 
     public NamespacesPage(Actor me, Namespace active, Namespace defaultNamespace, boolean defaultOpen,
                           List<NamespaceDefinition> namespaces, List<User> users, String personalOffer) {
@@ -56,6 +58,12 @@ public final class NamespacesPage extends AdminPage {
         this.users = users;
     }
 
+    /** Leaves out "New namespace" for somebody the installation does not let create namespaces. */
+    public NamespacesPage mayCreate(boolean allowed) {
+        this.mayCreate = allowed;
+        return this;
+    }
+
     @Override
     public UiPage render() {
         UiStack root = UiStack.of("namespaces-page").gap(16);
@@ -64,9 +72,11 @@ public final class NamespacesPage extends AdminPage {
                         + "workflows, MCP servers. You work in one at a time — pick it in the header. "
                         + "A new namespace starts with the agents, LLM configs and skills the installation "
                         + "brings; add more from the Registry."));
-        UiStack head = UiStack.of("namespaces-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
-        head.child(UiAction.primary("namespace-create", "New namespace").icon("add").dispatch("GET", API + "/new"));
-        root.child(head);
+        if (mayCreate) {
+            UiStack head = UiStack.of("namespaces-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
+            head.child(UiAction.primary("namespace-create", "New namespace").icon("add").dispatch("GET", API + "/new"));
+            root.child(head);
+        }
         if (personalOffer != null) {
             root.child(personalOffer());
         }

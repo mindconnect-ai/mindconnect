@@ -30,6 +30,10 @@ mindconnect:
     # Where the file tools look when they run outside any session — not the
     # home directory of the account the server runs as.
     base-dir: ${MC_TOOLS_BASE_DIR:${mindconnect.data.base-dir:data}/tools}
+    # A tool's baseDir and the directory code_execute mounts stay inside the
+    # namespace's own <data.base-dir>/<namespace>; a call outside any chat works in
+    # <data.base-dir>/<namespace>/tools, so namespaces never share base-dir above.
+    namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:true}
   working-dirs:
     # POST /api/sessions takes no workingDir, PUT /api/sessions/{id}/working-dir
     # and GET /api/directories refuse. Each session works in its own directory.

@@ -45,8 +45,13 @@ public class DefaultLlmConfigService implements LlmConfigService {
     @Override
     public LlmConfig save(LlmConfig config) {
         LlmConfig existing = llmConfigRepository.findById(config.id()).orElse(null);
-        String given = LlmConfig.MASKED_API_KEY.equals(config.apiKey())
-                ? existing == null ? null : existing.apiKey() : config.apiKey();
+        boolean masked = LlmConfig.MASKED_API_KEY.equals(config.apiKey());
+        if (masked && existing != null && existing.apiKey() != null && !config.isAlias()
+                && !existing.sendsTo(config.provider(), config.baseUrl())) {
+            // The stored key would go with the next call to a host it was never meant for.
+            throw new IllegalArgumentException(LlmConfigService.KEY_FOR_NEW_BASE_URL);
+        }
+        String given = masked ? existing == null ? null : existing.apiKey() : config.apiKey();
         LlmConfig saved = config.isAlias() ? config
                 : config.withApiKey(LlmConfigService.storedKey(existing, config.provider(), given));
         llmConfigRepository.save(saved);

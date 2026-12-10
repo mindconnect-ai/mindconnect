@@ -94,6 +94,12 @@ public class NamespaceAutoConfiguration {
         };
     }
 
+    /** A tool's files stay in the namespace it works for: see {@link NamespaceToolPaths}. */
+    @Bean
+    Plugin namespaceToolPaths() {
+        return new NamespaceToolPaths();
+    }
+
     /** The namespaces on files, under {@code <mindconnect.data.base-dir>/system/namespaces}. */
     @Bean
     @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")

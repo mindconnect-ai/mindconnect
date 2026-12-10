@@ -45,6 +45,13 @@ public class NamespaceWriteGuardConfig {
      * the context is still coming up, and asking for beans too early would drag
      * half the application into existence in the wrong order.
      */
+    /** Who may create a namespace, as the runtime's access guard answers once the registry is there. */
+    @Bean
+    NamespaceCreators namespaceCreators(ObjectProvider<PluginRegistry> registry) {
+        return NamespaceCreators.asking(() -> Optional.ofNullable(registry.getIfAvailable())
+                .flatMap(found -> found.find(AccessGuard.class)));
+    }
+
     @Bean
     static BeanPostProcessor namespaceWriteGuards(ObjectProvider<NamespaceService> namespaces,
                                                   ObjectProvider<ScopeSupplier> scope,
