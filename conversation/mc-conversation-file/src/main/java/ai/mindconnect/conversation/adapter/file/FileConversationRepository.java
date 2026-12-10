@@ -12,7 +12,7 @@ import ai.mindconnect.common.PageRequest;
 import ai.mindconnect.conversation.domain.Conversation;
 import ai.mindconnect.conversation.domain.ConversationId;
 import ai.mindconnect.conversation.port.out.ConversationRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 
 /**
@@ -25,22 +25,22 @@ public final class FileConversationRepository implements ConversationRepository 
     static final String THREADS = "conversation-threads";
     private static final String FILE_NAME = "conversation.json";
 
-    private final Documents<ConversationId, Conversation> conversations;
+    private final DocumentDirectory<ConversationId, Conversation> conversations;
 
     public FileConversationRepository(Path base, ObjectMapper json, TenantScope scope) {
-        this.conversations = Documents.of(Conversation.class)
+        this.conversations = DocumentDirectory.of(Conversation.class)
                 .path((ConversationId id) -> THREADS + "/" + id.value() + "/" + FILE_NAME)
                 .build(() -> FileRepo.open(base, scope.tenant().namespace()), json);
     }
 
     @Override
     public Conversation save(Conversation conversation) {
-        return conversations.put(conversation.id(), conversation);
+        return conversations.save(conversation.id(), conversation);
     }
 
     @Override
     public Optional<Conversation> findById(ConversationId id) {
-        return conversations.find(id);
+        return conversations.findById(id);
     }
 
     @Override
@@ -54,6 +54,6 @@ public final class FileConversationRepository implements ConversationRepository 
 
     @Override
     public void deleteById(ConversationId id) {
-        conversations.delete(id);
+        conversations.deleteById(id);
     }
 }

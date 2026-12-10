@@ -182,7 +182,7 @@ class NamespaceSeedingTest {
     }
 
     private List<String> ledger(Namespace namespace) {
-        return ledgers.getOrDefault(namespace, new InMemoryInstalledSeedRepository()).all().stream()
+        return ledgers.getOrDefault(namespace, new InMemoryInstalledSeedRepository()).findAll().stream()
                 .map(InstalledSeed::key).sorted().toList();
     }
 
@@ -199,9 +199,9 @@ class NamespaceSeedingTest {
             assertThat(workflowStores.get(namespace).exists("crm-flow")).isTrue();
             assertThat(ledger(namespace)).containsExactlyInAnyOrderElementsOf(EVERYTHING);
         }
-        assertThat(ledgers.get(ERNI).all()).filteredOn(seed -> seed.name().startsWith("crm-"))
+        assertThat(ledgers.get(ERNI).findAll()).filteredOn(seed -> seed.name().startsWith("crm-"))
                 .extracting(InstalledSeed::source).containsOnly("seed-crm");
-        assertThat(ledgers.get(ERNI).all()).filteredOn(seed -> seed.name().equals("host-helper"))
+        assertThat(ledgers.get(ERNI).findAll()).filteredOn(seed -> seed.name().equals("host-helper"))
                 .extracting(InstalledSeed::source).containsExactly(InstalledSeed.HOST);
     }
 

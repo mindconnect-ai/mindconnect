@@ -5,7 +5,7 @@ import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.common.Versions;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -29,10 +29,10 @@ public class FileSkillRepository implements SkillRepository {
     private static final Logger log = LoggerFactory.getLogger(FileSkillRepository.class);
     private static final String DIR = "system/skills";
 
-    private final Documents<SkillId, Skill> skills;
+    private final DocumentDirectory<SkillId, Skill> skills;
 
     public FileSkillRepository(Path agentStorageDir, ObjectMapper objectMapper, ScopeSupplier scope) {
-        this.skills = Documents.of(Skill.class)
+        this.skills = DocumentDirectory.of(Skill.class)
                 .path((SkillId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(agentStorageDir, scope.namespace().value()), objectMapper);
         log.info("SkillRepository storage: {}", agentStorageDir.resolve("<namespace>").resolve(DIR));
@@ -48,7 +48,7 @@ public class FileSkillRepository implements SkillRepository {
     @Override
     public Optional<Skill> findById(SkillId id) {
         // A file whose content carries another id is not this skill.
-        return skills.find(id).filter(skill -> skill.id().equals(id));
+        return skills.findById(id).filter(skill -> skill.id().equals(id));
     }
 
     @Override
@@ -61,6 +61,6 @@ public class FileSkillRepository implements SkillRepository {
 
     @Override
     public void deleteById(SkillId id) {
-        skills.delete(id);
+        skills.deleteById(id);
     }
 }

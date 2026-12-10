@@ -6,7 +6,7 @@ import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.domain.RegistrySourceId;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.common.Versions;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,7 +28,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
 
     private static final String DIR = "system/registries";
 
-    private final Documents<RegistrySourceId, RegistrySource> sources;
+    private final DocumentDirectory<RegistrySourceId, RegistrySource> sources;
     private final Path storageDir;
     private final ScopeSupplier scope;
 
@@ -36,7 +36,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
         ObjectMapper objectMapper = json.create();
         this.storageDir = storageDir;
         this.scope = scope;
-        this.sources = Documents.of(RegistrySource.class)
+        this.sources = DocumentDirectory.of(RegistrySource.class)
                 .path((RegistrySourceId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace().value()), objectMapper);
     }
@@ -64,7 +64,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
 
     @Override
     public Optional<RegistrySource> findById(RegistrySourceId id) {
-        return sources.find(id).filter(source -> source.id().equals(id));
+        return sources.findById(id).filter(source -> source.id().equals(id));
     }
 
     @Override
@@ -76,6 +76,6 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
 
     @Override
     public void deleteById(RegistrySourceId id) {
-        sources.delete(id);
+        sources.deleteById(id);
     }
 }

@@ -2,7 +2,7 @@ package ai.mindconnect.llm.adapter.file;
 
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.common.Versions;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -23,10 +23,10 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     private static final String DIR = "system/llm-configs";
 
-    private final Documents<LlmConfigId, LlmConfig> configs;
+    private final DocumentDirectory<LlmConfigId, LlmConfig> configs;
 
     public FileLlmConfigRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
-        this.configs = Documents.of(LlmConfig.class)
+        this.configs = DocumentDirectory.of(LlmConfig.class)
                 .path((LlmConfigId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
     }
@@ -41,7 +41,7 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
     @Override
     public Optional<LlmConfig> findById(LlmConfigId id) {
         // The directory is flat: a file of another tenant with the same value is not this config.
-        return configs.find(id).filter(config -> config.id().equals(id));
+        return configs.findById(id).filter(config -> config.id().equals(id));
     }
 
     @Override
@@ -56,6 +56,6 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public void deleteById(LlmConfigId id) {
-        configs.delete(id);
+        configs.deleteById(id);
     }
 }

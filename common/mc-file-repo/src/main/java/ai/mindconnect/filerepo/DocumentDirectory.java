@@ -22,7 +22,7 @@ import java.util.stream.Stream;
  * {@code DocumentTable} in {@code mc-jdbc}.
  *
  * <pre>{@code
- * Documents<SessionId, AgentSession> sessions = Documents.of(AgentSession.class)
+ * DocumentDirectory<SessionId, AgentSession> sessions = DocumentDirectory.of(AgentSession.class)
  *         .path((SessionId id) -> "sessions/" + id.value() + "/session.json")
  *         .build(FileRepo.open(dataDir, namespace), objectMapper);
  *
@@ -47,13 +47,13 @@ import java.util.stream.Stream;
  * value, nothing else — no model call, no tool, no network. Writing another
  * document from inside one throws {@link NestedWriteException}.
  */
-public class Documents<K, V> {
+public class DocumentDirectory<K, V> {
 
     private final Supplier<FileRepo> repo;
     private final Function<K, String> path;
     private final JsonFiles<V> files;
 
-    private Documents(Builder<K, V> b, Supplier<FileRepo> repo, ObjectMapper mapper) {
+    private DocumentDirectory(Builder<K, V> b, Supplier<FileRepo> repo, ObjectMapper mapper) {
         this.repo = repo;
         this.path = b.path;
         this.files = new JsonFiles<>(mapper, b.type, b.prettyPrint, b.lockTimeout, "document");
@@ -68,7 +68,7 @@ public class Documents<K, V> {
         return repo.get().resolve(path.apply(key));
     }
 
-    public Optional<V> find(K key) {
+    public Optional<V> findById(K key) {
         return files.read(pathOf(key));
     }
 
@@ -107,19 +107,19 @@ public class Documents<K, V> {
     }
 
     /**
-     * Stores a new document.
+     * Stores a new document; when there is one under {@code key} already, nothing is written.
      *
-     * @throws DocumentExistsException when there is one under {@code key} already
+     * @return whether the document was stored
      */
-    public V create(K key, V value) {
+    public boolean insert(K key, V value) {
         Objects.requireNonNull(value, "value");
         Path file = pathOf(key);
         return files.locked(file, () -> {
             if (Files.exists(file)) {
-                throw new DocumentExistsException(file);
+                return false;
             }
             files.write(file, value);
-            return value;
+            return true;
         });
     }
 
@@ -192,7 +192,7 @@ public class Documents<K, V> {
      * a tool replaces. For anything else, {@link #update} does not lose a
      * concurrent change and this does.
      */
-    public V put(K key, V value) {
+    public V save(K key, V value) {
         Objects.requireNonNull(value, "value");
         Path file = pathOf(key);
         return files.locked(file, () -> {
@@ -202,7 +202,7 @@ public class Documents<K, V> {
     }
 
     /** Deletes the document's file; its directory stays. Returns whether there was one. */
-    public boolean delete(K key) {
+    public boolean deleteById(K key) {
         Path file = pathOf(key);
         return files.locked(file, () -> Files.deleteIfExists(file));
     }
@@ -252,7 +252,7 @@ public class Documents<K, V> {
             return new Builder<>(type, path, lockTimeout, true);
         }
 
-        public Documents<K, V> build(FileRepo repo, ObjectMapper mapper) {
+        public DocumentDirectory<K, V> build(FileRepo repo, ObjectMapper mapper) {
             Objects.requireNonNull(repo, "repo");
             return build(() -> repo, mapper);
         }
@@ -262,9 +262,9 @@ public class Documents<K, V> {
          * partition of the current call. It is asked on every operation and must
          * answer the same throughout one — a partition bound to the calling thread does.
          */
-        public Documents<K, V> build(Supplier<FileRepo> repo, ObjectMapper mapper) {
+        public DocumentDirectory<K, V> build(Supplier<FileRepo> repo, ObjectMapper mapper) {
             if (path == null) throw new IllegalStateException("path() is required");
-            return new Documents<>(this, Objects.requireNonNull(repo, "repo"), Objects.requireNonNull(mapper, "mapper"));
+            return new DocumentDirectory<>(this, Objects.requireNonNull(repo, "repo"), Objects.requireNonNull(mapper, "mapper"));
         }
     }
 }

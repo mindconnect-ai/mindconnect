@@ -23,21 +23,21 @@ import java.util.Optional;
  */
 public class FileApiTokenRepository implements ApiTokenRepository {
 
-    private final SystemDocuments<ApiToken> tokens;
+    private final SystemDocumentDirectory<ApiToken> tokens;
 
     public FileApiTokenRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.tokens = new SystemDocuments<>(storageDir, "api-tokens", ApiToken.class, json);
+        this.tokens = new SystemDocumentDirectory<>(storageDir, "api-tokens", ApiToken.class, json);
     }
 
     @Override
     public void save(ApiToken token) {
-        tokens.put(token.id().value(), token);
+        tokens.save(token.id().value(), token);
     }
 
     @Override
     public Optional<ApiToken> findById(ApiTokenId id) {
-        return tokens.find(id.value()).filter(token -> token.id().equals(id));
+        return tokens.findById(id.value()).filter(token -> token.id().equals(id));
     }
 
     @Override
@@ -52,7 +52,7 @@ public class FileApiTokenRepository implements ApiTokenRepository {
 
     @Override
     public void deleteById(ApiTokenId id) {
-        tokens.delete(id.value());
+        tokens.deleteById(id.value());
     }
 
     @Override

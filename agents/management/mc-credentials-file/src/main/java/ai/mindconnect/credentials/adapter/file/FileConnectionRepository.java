@@ -4,7 +4,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.port.out.ConnectionRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -25,11 +25,11 @@ public class FileConnectionRepository implements ConnectionRepository {
 
     private static final String DIR = "connections";
 
-    private final Documents<ConnectionId, Connection> documents;
+    private final DocumentDirectory<ConnectionId, Connection> directory;
 
     public FileConnectionRepository(Path storageDir, ObjectMapper objectMapper) {
         FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
-        this.documents = Documents.of(Connection.class)
+        this.directory = DocumentDirectory.of(Connection.class)
                 .path((ConnectionId id) -> DIR + "/" + id.value() + ".json")
                 .prettyPrint()
                 .build(repo, objectMapper);
@@ -37,22 +37,22 @@ public class FileConnectionRepository implements ConnectionRepository {
 
     @Override
     public void save(Connection connection) {
-        documents.put(connection.id(), connection);
+        directory.save(connection.id(), connection);
     }
 
     @Override
     public Optional<Connection> findById(ConnectionId id) {
         // The path is built from the id; a file named like another id is not this connection.
-        return documents.find(id).filter(c -> c.id().equals(id));
+        return directory.findById(id).filter(c -> c.id().equals(id));
     }
 
     @Override
     public List<Connection> findByUser(UserId userId) {
-        return documents.findAll(DIR).stream().filter(c -> c.userId().equals(userId)).toList();
+        return directory.findAll(DIR).stream().filter(c -> c.userId().equals(userId)).toList();
     }
 
     @Override
     public void deleteById(ConnectionId id) {
-        documents.delete(id);
+        directory.deleteById(id);
     }
 }

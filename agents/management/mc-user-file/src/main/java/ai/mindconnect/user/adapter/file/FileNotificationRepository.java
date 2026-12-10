@@ -19,21 +19,21 @@ import java.util.Optional;
  */
 public class FileNotificationRepository implements NotificationRepository {
 
-    private final SystemDocuments<Notification> notifications;
+    private final SystemDocumentDirectory<Notification> notifications;
 
     public FileNotificationRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.notifications = new SystemDocuments<>(storageDir, "notifications", Notification.class, json);
+        this.notifications = new SystemDocumentDirectory<>(storageDir, "notifications", Notification.class, json);
     }
 
     @Override
     public void save(Notification notification) {
-        notifications.put(notification.id().value(), notification);
+        notifications.save(notification.id().value(), notification);
     }
 
     @Override
     public Optional<Notification> findById(NotificationId id) {
-        return notifications.find(id.value()).filter(n -> n.id().equals(id));
+        return notifications.findById(id.value()).filter(n -> n.id().equals(id));
     }
 
     @Override
@@ -43,6 +43,6 @@ public class FileNotificationRepository implements NotificationRepository {
 
     @Override
     public void deleteById(NotificationId id) {
-        notifications.delete(id.value());
+        notifications.deleteById(id.value());
     }
 }

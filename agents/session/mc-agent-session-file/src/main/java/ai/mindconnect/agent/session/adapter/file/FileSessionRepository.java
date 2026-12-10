@@ -18,8 +18,7 @@ import ai.mindconnect.agent.session.domain.StoredSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.filerepo.DocumentExistsException;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 
 /**
@@ -34,36 +33,35 @@ public final class FileSessionRepository implements SessionRepository {
     private static final String FILE_NAME = "runtime-session.json";
     private static final String STEERING_FILE_NAME = "steering.json";
 
-    private final Documents<SessionId, Session> sessions;
+    private final DocumentDirectory<SessionId, Session> sessions;
     /** Beside the session's file, so a turn that takes its steering messages locks this file and not the session's. */
-    private final Documents<SessionId, StoredSteering> steering;
+    private final DocumentDirectory<SessionId, StoredSteering> steering;
     private final Path base;
     private final ScopeSupplier scope;
 
     public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.base = base;
         this.scope = scope;
-        this.sessions = Documents.of(Session.class)
+        this.sessions = DocumentDirectory.of(Session.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
-        this.steering = Documents.of(StoredSteering.class)
+        this.steering = DocumentDirectory.of(StoredSteering.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + STEERING_FILE_NAME)
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
     }
 
     @Override
     public Session create(Session session) {
-        try {
-            return sessions.create(session.id(), session);
-        } catch (DocumentExistsException e) {
-            throw new IllegalStateException("Session " + session.id().value() + " exists already", e);
+        if (!sessions.insert(session.id(), session)) {
+            throw new IllegalStateException("Session " + session.id().value() + " exists already");
         }
+        return session;
     }
 
     @Override
     public Optional<Session> find(SessionId id) {
-        return sessions.find(id);
+        return sessions.findById(id);
     }
 
     @Override
@@ -85,8 +83,8 @@ public final class FileSessionRepository implements SessionRepository {
     @Override
     public boolean delete(SessionId id) {
         // What waited for the session goes with it.
-        steering.delete(id);
-        boolean deleted = sessions.delete(id);
+        steering.deleteById(id);
+        boolean deleted = sessions.deleteById(id);
         deleteFolderIfEmpty(FileRepo.open(base, scope.namespace().value()).resolve(SESSIONS + "/" + id.value()));
         return deleted;
     }
@@ -103,7 +101,7 @@ public final class FileSessionRepository implements SessionRepository {
 
     @Override
     public SessionSteering findSteering(SessionId id) {
-        return steering.find(id).map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id));
+        return steering.findById(id).map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id));
     }
 
     @Override

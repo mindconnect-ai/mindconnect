@@ -18,8 +18,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.filerepo.DocumentExistsException;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.filerepo.FileRepoException;
 
@@ -36,12 +35,12 @@ public final class FileAgentRepository implements AgentRepository {
 
     private final Path base;
     private final ScopeSupplier scope;
-    private final Documents<AgentId, ManagedAgent> agents;
+    private final DocumentDirectory<AgentId, ManagedAgent> agents;
 
     public FileAgentRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.base = base;
         this.scope = scope;
-        this.agents = Documents.of(ManagedAgent.class)
+        this.agents = DocumentDirectory.of(ManagedAgent.class)
                 .path((AgentId id) -> AGENTS + "/" + id.value() + ".json")
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
@@ -49,16 +48,15 @@ public final class FileAgentRepository implements AgentRepository {
 
     @Override
     public ManagedAgent create(ManagedAgent agent) {
-        try {
-            return agents.create(agent.id(), agent);
-        } catch (DocumentExistsException e) {
-            throw new IllegalStateException("Agent " + agent.id().value() + " exists already", e);
+        if (!agents.insert(agent.id(), agent)) {
+            throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
+        return agent;
     }
 
     @Override
     public Optional<ManagedAgent> find(AgentId id) {
-        return agents.find(id);
+        return agents.findById(id);
     }
 
     /** Every agent of the namespace; a file that is no agent any more is logged and left out, the rest still listed. */
@@ -67,7 +65,7 @@ public final class FileAgentRepository implements AgentRepository {
         List<ManagedAgent> found = new ArrayList<>();
         for (AgentId id : storedIds()) {
             try {
-                agents.find(id).ifPresent(found::add);
+                agents.findById(id).ifPresent(found::add);
             } catch (FileRepoException e) {
                 log.warn("Agent {} cannot be read and is left out: {}", id.value(), e.getMessage());
             }
@@ -96,6 +94,6 @@ public final class FileAgentRepository implements AgentRepository {
 
     @Override
     public boolean delete(AgentId id) {
-        return agents.delete(id);
+        return agents.deleteById(id);
     }
 }

@@ -19,16 +19,16 @@ import java.util.Optional;
  */
 public class FilePreferenceRepository implements PreferenceRepository {
 
-    private final SystemDocuments<Preferences> preferences;
+    private final SystemDocumentDirectory<Preferences> preferences;
 
     public FilePreferenceRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.preferences = new SystemDocuments<>(storageDir, "preferences", Preferences.class, json);
+        this.preferences = new SystemDocumentDirectory<>(storageDir, "preferences", Preferences.class, json);
     }
 
     @Override
     public Optional<Preferences> find(UserId userId, String scope) {
-        return preferences.find(key(userId, checked(scope)))
+        return preferences.findById(key(userId, checked(scope)))
                 .filter(p -> p.userId().equals(userId) && p.scope().equals(scope));
     }
 
@@ -40,12 +40,12 @@ public class FilePreferenceRepository implements PreferenceRepository {
 
     @Override
     public void save(Preferences preferences) {
-        this.preferences.put(key(preferences.userId(), checked(preferences.scope())), preferences);
+        this.preferences.save(key(preferences.userId(), checked(preferences.scope())), preferences);
     }
 
     @Override
     public void delete(UserId userId, String scope) {
-        preferences.delete(key(userId, checked(scope)));
+        preferences.deleteById(key(userId, checked(scope)));
     }
 
     private static String key(UserId userId, String scope) {

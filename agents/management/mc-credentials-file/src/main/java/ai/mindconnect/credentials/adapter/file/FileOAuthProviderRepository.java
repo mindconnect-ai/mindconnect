@@ -2,7 +2,7 @@ package ai.mindconnect.credentials.adapter.file;
 
 import ai.mindconnect.credentials.domain.OAuthProvider;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -21,11 +21,11 @@ public class FileOAuthProviderRepository implements OAuthProviderRepository {
 
     private static final String DIR = "oauth-providers";
 
-    private final Documents<UUID, OAuthProvider> documents;
+    private final DocumentDirectory<UUID, OAuthProvider> directory;
 
     public FileOAuthProviderRepository(Path storageDir, ObjectMapper objectMapper) {
         FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
-        this.documents = Documents.of(OAuthProvider.class)
+        this.directory = DocumentDirectory.of(OAuthProvider.class)
                 .path((UUID id) -> DIR + "/" + id + ".json")
                 .prettyPrint()
                 .build(repo, objectMapper);
@@ -33,12 +33,12 @@ public class FileOAuthProviderRepository implements OAuthProviderRepository {
 
     @Override
     public void save(OAuthProvider provider) {
-        documents.put(provider.id(), provider);
+        directory.save(provider.id(), provider);
     }
 
     @Override
     public Optional<OAuthProvider> findById(UUID id) {
-        return documents.find(id).filter(provider -> provider.id().equals(id));
+        return directory.findById(id).filter(provider -> provider.id().equals(id));
     }
 
     @Override
@@ -49,13 +49,13 @@ public class FileOAuthProviderRepository implements OAuthProviderRepository {
 
     @Override
     public List<OAuthProvider> findAll() {
-        return documents.findAll(DIR).stream()
+        return directory.findAll(DIR).stream()
                 .sorted(Comparator.comparing(OAuthProvider::name))
                 .toList();
     }
 
     @Override
     public void deleteById(UUID id) {
-        documents.delete(id);
+        directory.deleteById(id);
     }
 }

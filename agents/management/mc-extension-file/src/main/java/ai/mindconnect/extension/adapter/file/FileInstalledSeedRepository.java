@@ -3,7 +3,7 @@ package ai.mindconnect.extension.adapter.file;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.domain.InstalledSeed;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -36,24 +36,24 @@ public class FileInstalledSeedRepository implements InstalledSeedRepository {
         }
     }
 
-    private final Documents<String, Ledger> documents;
+    private final DocumentDirectory<String, Ledger> directory;
 
     public FileInstalledSeedRepository(Path storageDir, ObjectMapper objectMapper, ScopeSupplier scope) {
-        this.documents = Documents.of(Ledger.class)
+        this.directory = DocumentDirectory.of(Ledger.class)
                 .path((String key) -> PATH)
                 .prettyPrint()
                 .build(() -> FileRepo.open(storageDir, scope.namespace().value()), objectMapper);
     }
 
     @Override
-    public List<InstalledSeed> all() {
-        return documents.find(PATH).map(Ledger::seeds).orElse(List.of());
+    public List<InstalledSeed> findAll() {
+        return directory.findById(PATH).map(Ledger::seeds).orElse(List.of());
     }
 
     @Override
     public void record(Collection<InstalledSeed> seeds) {
         if (seeds.isEmpty()) return;
-        documents.compute(PATH, current -> merge(current, seeds));
+        directory.compute(PATH, current -> merge(current, seeds));
     }
 
     private static Ledger merge(Optional<Ledger> current, Collection<InstalledSeed> seeds) {

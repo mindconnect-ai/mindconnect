@@ -42,8 +42,8 @@ class FileInstalledSeedRepositoryTest {
         repo.record(List.of(InstalledSeed.of("agent", "email-assistant", "other"),
                 InstalledSeed.of("skill", "pptx-builder", null)));
 
-        assertThat(repo.all()).hasSize(2);
-        assertThat(repo.all()).filteredOn(seed -> seed.name().equals("email-assistant"))
+        assertThat(repo.findAll()).hasSize(2);
+        assertThat(repo.findAll()).filteredOn(seed -> seed.name().equals("email-assistant"))
                 .extracting(InstalledSeed::source).containsExactly("office");
     }
 
@@ -54,7 +54,7 @@ class FileInstalledSeedRepositoryTest {
 
         acme.record(List.of(InstalledSeed.of("agent", "email-assistant", "office")));
 
-        assertThat(other.all()).isEmpty();
+        assertThat(other.findAll()).isEmpty();
         assertThat(new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme"))).keys())
                 .as("read back by a fresh adapter — after a restart")
                 .containsExactly("agent:email-assistant");

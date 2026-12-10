@@ -36,12 +36,12 @@ public final class PgBrandActivationRepository implements BrandActivationReposit
     }
 
     @Override
-    public Optional<BrandActivation> find(String brand, ExtensionId id) {
+    public Optional<BrandActivation> findById(String brand, ExtensionId id) {
         return activations.findById(brand, id.value());
     }
 
     @Override
-    public List<BrandActivation> all(String brand) {
+    public List<BrandActivation> findByBrand(String brand) {
         return activations.find("WHERE brand = ? ORDER BY extension_id", brand);
     }
 
@@ -51,7 +51,7 @@ public final class PgBrandActivationRepository implements BrandActivationReposit
     }
 
     @Override
-    public void delete(String brand, ExtensionId id) {
+    public void deleteById(String brand, ExtensionId id) {
         activations.deleteById(brand, id.value());
     }
 }
