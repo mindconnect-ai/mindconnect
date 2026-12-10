@@ -36,7 +36,7 @@ class InstallationToolsTest {
                 .withInstructions("You plan.")
                 .withTools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
-            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(UserId.of("ada"), planner));
 
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Plan my day.");
 

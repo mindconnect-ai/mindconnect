@@ -23,40 +23,40 @@ import java.util.Optional;
  */
 public class FileApiTokenRepository implements ApiTokenRepository {
 
-    private final SystemDocuments<ApiToken> tokens;
+    private final SystemDocumentDirectory<ApiToken> tokenDirectory;
 
     public FileApiTokenRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.tokens = new SystemDocuments<>(storageDir, "api-tokens", ApiToken.class, json);
+        this.tokenDirectory = new SystemDocumentDirectory<>(storageDir, "api-tokens", ApiToken.class, json);
     }
 
     @Override
     public void save(ApiToken token) {
-        tokens.put(token.id().value(), token);
+        tokenDirectory.save(token.id().value(), token);
     }
 
     @Override
     public Optional<ApiToken> findById(ApiTokenId id) {
-        return tokens.find(id.value()).filter(token -> token.id().equals(id));
+        return tokenDirectory.findById(id.value()).filter(token -> token.id().equals(id));
     }
 
     @Override
     public Optional<ApiToken> findByHash(String tokenHash) {
-        return tokens.findAll().stream().filter(token -> token.tokenHash().equals(tokenHash)).findFirst();
+        return tokenDirectory.findAll().stream().filter(token -> token.tokenHash().equals(tokenHash)).findFirst();
     }
 
     @Override
     public List<ApiToken> findByUser(UserId userId) {
-        return tokens.findAll().stream().filter(token -> token.userId().equals(userId)).toList();
+        return tokenDirectory.findAll().stream().filter(token -> token.userId().equals(userId)).toList();
     }
 
     @Override
     public void deleteById(ApiTokenId id) {
-        tokens.delete(id.value());
+        tokenDirectory.deleteById(id.value());
     }
 
     @Override
     public void recordUse(ApiTokenId id, Instant at) {
-        tokens.update(id.value(), token -> token.id().equals(id) ? token.usedAt(at) : token);
+        tokenDirectory.update(id.value(), token -> token.id().equals(id) ? token.usedAt(at) : token);
     }
 }

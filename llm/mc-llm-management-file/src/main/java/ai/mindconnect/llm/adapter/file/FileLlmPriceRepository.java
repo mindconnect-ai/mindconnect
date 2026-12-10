@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.adapter.file;
 
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
@@ -21,22 +21,22 @@ public class FileLlmPriceRepository implements LlmPriceRepository {
 
     private static final String DIR = "system/llm-prices";
 
-    private final Documents<LlmPriceId, LlmPrice> prices;
+    private final DocumentDirectory<LlmPriceId, LlmPrice> priceDirectory;
 
     public FileLlmPriceRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
-        this.prices = Documents.of(LlmPrice.class)
+        this.priceDirectory = DocumentDirectory.of(LlmPrice.class)
                 .path((LlmPriceId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
     }
 
     @Override
     public void save(LlmPrice price) {
-        prices.put(price.id(), price);
+        priceDirectory.save(price.id(), price);
     }
 
     @Override
     public Optional<LlmPrice> findById(LlmPriceId id) {
-        return prices.find(id).filter(price -> price.id().equals(id));
+        return priceDirectory.findById(id).filter(price -> price.id().equals(id));
     }
 
     @Override
@@ -46,11 +46,11 @@ public class FileLlmPriceRepository implements LlmPriceRepository {
 
     @Override
     public List<LlmPrice> findAll() {
-        return prices.findAll(DIR).stream().sorted(LlmPriceList.CHRONOLOGICAL).toList();
+        return priceDirectory.findAll(DIR).stream().sorted(LlmPriceList.CHRONOLOGICAL).toList();
     }
 
     @Override
     public void deleteById(LlmPriceId id) {
-        prices.delete(id);
+        priceDirectory.deleteById(id);
     }
 }

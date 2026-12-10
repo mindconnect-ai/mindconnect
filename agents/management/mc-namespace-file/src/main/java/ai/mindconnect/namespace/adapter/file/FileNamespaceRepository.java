@@ -1,7 +1,7 @@
 package ai.mindconnect.namespace.adapter.file;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
@@ -22,11 +22,11 @@ public class FileNamespaceRepository implements NamespaceRepository {
 
     private static final String DIR = "namespaces";
 
-    private final Documents<Namespace, NamespaceDefinition> documents;
+    private final DocumentDirectory<Namespace, NamespaceDefinition> directory;
 
     public FileNamespaceRepository(Path storageDir, ObjectMapper objectMapper) {
         FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
-        this.documents = Documents.of(NamespaceDefinition.class)
+        this.directory = DocumentDirectory.of(NamespaceDefinition.class)
                 .path((Namespace id) -> DIR + "/" + id.value() + ".json")
                 .prettyPrint()
                 .build(repo, objectMapper);
@@ -35,33 +35,28 @@ public class FileNamespaceRepository implements NamespaceRepository {
     @Override
     public Optional<NamespaceDefinition> findById(Namespace id) {
         // The path is built from the id; a file named like another id is not this namespace.
-        return documents.find(id).filter(ns -> ns.id().equals(id));
+        return directory.findById(id).filter(ns -> ns.id().equals(id));
     }
 
     @Override
     public List<NamespaceDefinition> findAll() {
-        return documents.findAll(DIR).stream()
+        return directory.findAll(DIR).stream()
                 .sorted(Comparator.comparing(ns -> ns.id().value()))
                 .toList();
     }
 
     @Override
     public void save(NamespaceDefinition namespace) {
-        documents.put(namespace.id(), namespace);
+        directory.save(namespace.id(), namespace);
     }
 
     @Override
     public boolean insert(NamespaceDefinition namespace) {
-        try {
-            documents.create(namespace.id(), namespace);
-            return true;
-        } catch (ai.mindconnect.filerepo.DocumentExistsException alreadyThere) {
-            return false;
-        }
+        return directory.insert(namespace.id(), namespace);
     }
 
     @Override
     public boolean deleteById(Namespace id) {
-        return documents.delete(id);
+        return directory.deleteById(id);
     }
 }

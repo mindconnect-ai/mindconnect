@@ -34,6 +34,8 @@ import java.util.Map;
  * ({@link VectorTools#refusedStore}).
  */
 public final class VectorIngestFileTool implements Tool {
+    public static final String NAME = "vector_ingest_file";
+
 
     private final VectorStores stores;
     private final FileRoots roots;
@@ -52,10 +54,6 @@ public final class VectorIngestFileTool implements Tool {
         this.callScope = callScope;
         this.reader = reader;
         this.ingestion = ingestion;
-    }
-
-    private String name() {
-        return "vector_ingest_file";
     }
 
     private Map<String, Object> parametersSchema() {
@@ -80,7 +78,7 @@ public final class VectorIngestFileTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition(name(), "Reads a file (Word, PDF, markdown, text) and ingests its content into a vector "
+        return new ToolDefinition(NAME, "Reads a file (Word, PDF, markdown, text) and ingests its content into a vector "
                 + "store: extract, chunk, embed, store — replacing previous chunks of the same "
                 + "path. Use vector_search to query it afterwards.", parametersSchema());
     }
@@ -136,7 +134,7 @@ public final class VectorIngestFileTool implements Tool {
         /** By the estimate until {@link #bind}. */
         private volatile DirectIngestion ingestion = DirectIngestion.countingWith(Optional.empty());
 
-        @Override public String name() { return "vector_ingest_file"; }
+        @Override public String name() { return NAME; }
 
         /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {

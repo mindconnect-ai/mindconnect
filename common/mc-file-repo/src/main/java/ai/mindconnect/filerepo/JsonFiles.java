@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 
-/** Reads and writes the JSON files of one type, under a path lock, for {@link Documents} and {@link RecordLog}. */
+/** Reads and writes the JSON files of one type, under a path lock, for {@link DocumentDirectory} and {@link RecordLog}. */
 final class JsonFiles<V> {
 
     private final ObjectReader reader;

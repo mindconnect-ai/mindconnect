@@ -41,7 +41,7 @@ public final class PgInstalledSeedRepository implements InstalledSeedRepository 
     }
 
     @Override
-    public List<InstalledSeed> all() {
+    public List<InstalledSeed> findAll() {
         return seeds.find("WHERE namespace = ? ORDER BY seed", scope.namespace().value());
     }
 

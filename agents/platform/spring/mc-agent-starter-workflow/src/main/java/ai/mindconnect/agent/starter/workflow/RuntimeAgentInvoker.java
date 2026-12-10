@@ -43,7 +43,9 @@ final class RuntimeAgentInvoker implements AgentInvoker {
                 name -> agents().findByName(name).map(agent -> agent.id()),
                 (agent, user) -> {
                     SessionManagement sessionManagement = registry.get(SessionManagement.class);
-                    return SessionId.of(sessionManagement.open(sessionManagement.specOn(user, agent)
+                    ManagedAgent stored = agents().findAgent(agent)
+                            .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agent.value()));
+                    return SessionId.of(sessionManagement.createSession(stored.sessionSpec(user)
                             .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
                 },
                 (session, message) -> new RuntimeChatTurn(registry,

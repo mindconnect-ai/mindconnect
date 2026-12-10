@@ -14,26 +14,26 @@ import java.util.Optional;
  */
 public interface BrandActivationRepository {
 
-    Optional<BrandActivation> find(String brand, ExtensionId id);
+    Optional<BrandActivation> findById(String brand, ExtensionId id);
 
     /** Every decision taken for the brand, in no particular order. */
-    List<BrandActivation> all(String brand);
+    List<BrandActivation> findByBrand(String brand);
 
     /** Records a decision, replacing an earlier one for the same brand and extension. */
     void save(BrandActivation activation);
 
     /** Forgets the decision — the brand's namespaces are back to their own decisions and the manifests' defaults. */
-    void delete(String brand, ExtensionId id);
+    void deleteById(String brand, ExtensionId id);
 
     /** A repository that holds nothing and keeps nothing — for hosts without brands. */
     static BrandActivationRepository none() {
         return new BrandActivationRepository() {
-            @Override public Optional<BrandActivation> find(String brand, ExtensionId id) { return Optional.empty(); }
-            @Override public List<BrandActivation> all(String brand) { return List.of(); }
+            @Override public Optional<BrandActivation> findById(String brand, ExtensionId id) { return Optional.empty(); }
+            @Override public List<BrandActivation> findByBrand(String brand) { return List.of(); }
             @Override public void save(BrandActivation activation) {
                 throw new UnsupportedOperationException("This host keeps no brand decisions");
             }
-            @Override public void delete(String brand, ExtensionId id) { }
+            @Override public void deleteById(String brand, ExtensionId id) { }
         };
     }
 }

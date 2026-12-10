@@ -3,7 +3,7 @@ package ai.mindconnect.extension.adapter.file;
 import ai.mindconnect.extension.domain.BrandActivation;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -29,11 +29,11 @@ public class FileBrandActivationRepository implements BrandActivationRepository 
     record Key(String brand, ExtensionId id) {
     }
 
-    private final Documents<Key, BrandActivation> documents;
+    private final DocumentDirectory<Key, BrandActivation> directory;
 
     public FileBrandActivationRepository(Path storageDir, ObjectMapper objectMapper) {
         FileRepo repo = FileRepo.open(storageDir, FileRepo.SYSTEM_PARTITION);
-        this.documents = Documents.of(BrandActivation.class)
+        this.directory = DocumentDirectory.of(BrandActivation.class)
                 .path((Key key) -> DIR + "/" + checked(key.brand()) + "/" + key.id().value() + ".json")
                 .prettyPrint()
                 .build(repo, objectMapper);
@@ -47,14 +47,14 @@ public class FileBrandActivationRepository implements BrandActivationRepository 
     }
 
     @Override
-    public Optional<BrandActivation> find(String brand, ExtensionId id) {
-        return documents.find(new Key(brand, id))
+    public Optional<BrandActivation> findById(String brand, ExtensionId id) {
+        return directory.findById(new Key(brand, id))
                 .filter(a -> a.brand().equals(brand) && a.extensionId().equals(id));
     }
 
     @Override
-    public List<BrandActivation> all(String brand) {
-        return documents.findAll(DIR + "/" + checked(brand)).stream()
+    public List<BrandActivation> findByBrand(String brand) {
+        return directory.findAll(DIR + "/" + checked(brand)).stream()
                 .filter(a -> a.brand().equals(brand))
                 .sorted(Comparator.comparing(a -> a.extensionId().value()))
                 .toList();
@@ -62,11 +62,11 @@ public class FileBrandActivationRepository implements BrandActivationRepository 
 
     @Override
     public void save(BrandActivation activation) {
-        documents.put(new Key(activation.brand(), activation.extensionId()), activation);
+        directory.save(new Key(activation.brand(), activation.extensionId()), activation);
     }
 
     @Override
-    public void delete(String brand, ExtensionId id) {
-        documents.delete(new Key(brand, id));
+    public void deleteById(String brand, ExtensionId id) {
+        directory.deleteById(new Key(brand, id));
     }
 }

@@ -53,7 +53,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
     }
 
     @Override
-    public Scope getScope() {
+    public Scope scope() {
         return fixed != null ? fixed : scopeSupplier.get();
     }
 
@@ -69,7 +69,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public OwnToolService ownToolService() {
-        return new RuntimeOwnToolService(runtime, this::getScope);
+        return new RuntimeOwnToolService(runtime, this::scope);
     }
 
     @Override
@@ -77,9 +77,9 @@ final class RuntimeScopedManagement implements ScopedManagement {
         if (sessionSpec.source().isPresent()) {
             throw new IllegalArgumentException("A fork is opened with fork() on the handle of its source, not with openSession");
         }
-        Scope scope = getScope();
+        Scope scope = scope();
         SessionSpec spec = forUserOf(scope, sessionSpec);
-        return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().open(spec).id()));
+        return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().createSession(spec).id()));
     }
 
     /**
@@ -99,20 +99,20 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public ManagedSessionHandle openSession(String agentName) {
-        Scope scope = getScope();
+        Scope scope = scope();
         UserId user = user(scope);
         return runtime.callIn(scope, () -> {
             ManagedAgent agent = runtime.agentManagement().findByName(agentName).orElseThrow(() ->
                     new IllegalArgumentException("There is no agent " + agentName));
             SessionManagement management = runtime.sessionManagement();
-            SessionId opened = management.open(management.specOn(user, agent.id())).id();
+            SessionId opened = management.createSession(agent.sessionSpec(user)).id();
             return runtime.handOut(scope, opened);
         });
     }
 
     @Override
-    public Optional<ManagedSessionHandle> findSession(SessionId sessionId) {
-        Scope scope = getScope();
+    public Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId) {
+        Scope scope = scope();
         return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
                 .filter(session -> PluginManagementRuntime.sees(scope, session))
                 .map(session -> runtime.handOut(scope, session)));
@@ -120,7 +120,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public Subscription listen(SessionListener listener) {
-        Scope scope = getScope();
+        Scope scope = scope();
         user(scope);
         return runtime.listen(scope, listener);
     }

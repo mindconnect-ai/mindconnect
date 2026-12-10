@@ -80,7 +80,7 @@ class SessionAutoConfigurationTest {
                 .run(context -> {
                     SessionService sessions = context.getBean(SessionService.class);
                     TurnService turns = context.getBean(TurnService.class);
-                    Session session = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session session = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
                     Turn ended = awaitEnd(turns, turnId);
@@ -132,7 +132,7 @@ class SessionAutoConfigurationTest {
                 })
                 .run(context -> {
                     Session session = context.getBean(SessionService.class)
-                            .open(SessionSpec.of(UserId.of("ada"), HELPER));
+                            .createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     directory[0] = context.getBean(PluginRegistry.class).get(UserHome.class)
                             .sessionDirOf("ada", session.id().value()).orElseThrow();
                     Files.createDirectories(directory[0]);
@@ -173,7 +173,7 @@ class SessionAutoConfigurationTest {
                     started[0] = context.getSourceApplicationContext();
                     ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
                     assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
-                    assertThat(context.getBean(ScopedManagement.class).getScope()).isEqualTo(SCOPE.get());
+                    assertThat(context.getBean(ScopedManagement.class).scope()).isEqualTo(SCOPE.get());
                     assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
                     assertThat(closed).hasValue(0);
                 });

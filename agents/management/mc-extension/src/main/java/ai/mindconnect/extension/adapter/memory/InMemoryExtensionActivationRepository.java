@@ -16,12 +16,12 @@ public class InMemoryExtensionActivationRepository implements ExtensionActivatio
     private final Map<ExtensionId, ExtensionActivation> byId = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<ExtensionActivation> find(ExtensionId id) {
+    public Optional<ExtensionActivation> findById(ExtensionId id) {
         return Optional.ofNullable(byId.get(id));
     }
 
     @Override
-    public List<ExtensionActivation> all() {
+    public List<ExtensionActivation> findAll() {
         return byId.values().stream()
                 .sorted(Comparator.comparing(activation -> activation.extensionId().value()))
                 .toList();
@@ -33,7 +33,7 @@ public class InMemoryExtensionActivationRepository implements ExtensionActivatio
     }
 
     @Override
-    public void delete(ExtensionId id) {
+    public void deleteById(ExtensionId id) {
         byId.remove(id);
     }
 }

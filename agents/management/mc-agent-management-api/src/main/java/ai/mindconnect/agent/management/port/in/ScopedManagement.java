@@ -24,7 +24,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 public interface ScopedManagement {
 
     /** The namespace and the user everything done here is done in; for {@code current()} the calling thread's. */
-    Scope getScope();
+    Scope scope();
 
     /** The agents of the scope's namespace. */
     AgentManagement agentManagement();
@@ -33,13 +33,13 @@ public interface ScopedManagement {
     SessionManagement sessionManagement();
 
     /**
-     * The tools the scope's user keeps in their own account; for any user's, the runtime's
-     * {@link ManagementRuntime#userToolService()}.
+     * The caller's own tools: those the scope's user keeps in their own account. The admin view over
+     * every user's is the runtime's {@link ManagementRuntime#userToolService()}.
      */
     OwnToolService ownToolService();
 
     /**
-     * Opens a session in the scope's namespace, as {@link SessionManagement#open} does — the
+     * Opens a session in the scope's namespace, as {@link SessionManagement#createSession} does — the
      * installation's directory policy, the default working directory and type, and the mark of a stored
      * agent the spec names apply; the handle keeps the scope for everything done through it. The
      * runtime closes the handle when it is closed.
@@ -64,14 +64,15 @@ public interface ScopedManagement {
     ManagedSessionHandle openSession(String agentName);
 
     /**
-     * A handle on a session of the scope's namespace. A scope with a user sees that user's sessions
+     * A handle on a session of the scope's namespace that exists, to be closed like one
+     * {@link #openSession(SessionSpec)} hands out. A scope with a user sees that user's sessions
      * alone; one without a user — as an admin or a job acts for the whole namespace — every session
      * of the namespace.
      *
      * @return empty for an id no session there has, and for another user's session where the scope
      *         has a user — as for one that does not exist
      */
-    Optional<ManagedSessionHandle> findSession(SessionId sessionId);
+    Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId);
 
     /**
      * Hears every session of the scope's user in the scope's namespace, the ones opened after this

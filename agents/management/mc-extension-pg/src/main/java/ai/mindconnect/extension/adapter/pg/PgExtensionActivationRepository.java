@@ -40,12 +40,12 @@ public final class PgExtensionActivationRepository implements ExtensionActivatio
     }
 
     @Override
-    public Optional<ExtensionActivation> find(ExtensionId id) {
+    public Optional<ExtensionActivation> findById(ExtensionId id) {
         return activations.findById(scope.namespace().value(), id.value());
     }
 
     @Override
-    public List<ExtensionActivation> all() {
+    public List<ExtensionActivation> findAll() {
         return activations.find("WHERE namespace = ? ORDER BY extension_id", scope.namespace().value());
     }
 
@@ -55,7 +55,7 @@ public final class PgExtensionActivationRepository implements ExtensionActivatio
     }
 
     @Override
-    public void delete(ExtensionId id) {
+    public void deleteById(ExtensionId id) {
         activations.deleteById(scope.namespace().value(), id.value());
     }
 }

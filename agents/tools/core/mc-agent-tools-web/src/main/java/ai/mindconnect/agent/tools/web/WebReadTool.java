@@ -18,6 +18,8 @@ import java.util.Map;
  * text always, documents where a module reads them — and what comes back is cut to the query.
  */
 public class WebReadTool implements Tool {
+    public static final String NAME = "web_read";
+
 
     private static final Logger log = LoggerFactory.getLogger(WebReadTool.class);
     private static final int TIMEOUT_MS = 15_000;
@@ -32,7 +34,7 @@ public class WebReadTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("web_read", "Fetches and reads the content of a specific URL as text. " +
+        return new ToolDefinition(NAME, "Fetches and reads the content of a specific URL as text. " +
                "Supports HTML pages, PDFs, Word documents, and other file types. " +
                "Use this AFTER web_search to read the full content of a result. " +
                "Do NOT use this to search — use web_search first to find relevant URLs.\n" +

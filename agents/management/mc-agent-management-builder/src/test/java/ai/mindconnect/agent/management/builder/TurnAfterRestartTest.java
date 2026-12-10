@@ -307,7 +307,7 @@ class TurnAfterRestartTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
     }
 
     private SessionId turnWaitingFor(TurnMessage call) throws InterruptedException {

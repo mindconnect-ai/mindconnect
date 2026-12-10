@@ -78,27 +78,29 @@ public final class VectorTools {
     }
 
     public static final class UpsertFactory extends BaseFactory {
-        @Override public String name() { return "vector_upsert"; }
+        @Override public String name() { return UpsertTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new UpsertTool(stores, caller.orElse(null));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
-        @Override public String name() { return "vector_search"; }
+        @Override public String name() { return SearchTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new SearchTool(stores, caller.orElse(null));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
-        @Override public String name() { return "vector_delete_file"; }
+        @Override public String name() { return DeleteFileTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             return new DeleteFileTool(stores, caller.orElse(null));
         }
     }
 
     record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+        public static final String NAME = "vector_upsert";
+
 
         /** Changes what a vector store holds, which everyone who searches it reads. */
         @Override
@@ -132,7 +134,7 @@ public final class VectorTools {
 
         @Override
         public ToolDefinition definition() {
-            return new ToolDefinition("vector_upsert", "Embeds text chunks and stores them in a vector store, replacing all previous "
+            return new ToolDefinition(NAME, "Embeds text chunks and stores them in a vector store, replacing all previous "
                     + "chunks of the same file_id. Chunks are objects with 'text' and an optional "
                     + "'title' (e.g. the section heading). Use vector_search to retrieve them later. "
                     + "A stored file (type 'file') that is indexed already is only listed in the store: "
@@ -219,10 +221,12 @@ public final class VectorTools {
     }
 
     record SearchTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+        public static final String NAME = "vector_search";
+
 
         @Override
         public ToolDefinition definition() {
-            return new ToolDefinition("vector_search", "Semantic search over a vector store: embeds the query and returns the most "
+            return new ToolDefinition(NAME, "Semantic search over a vector store: embeds the query and returns the most "
                     + "similar stored chunks with their source file and score. "
                     + "USE THIS to find a passage in a long document, across several files at once, "
                     + "or in a knowledge store by name; omit 'store' for the files the user attached "
@@ -313,6 +317,8 @@ public final class VectorTools {
     }
 
     record DeleteFileTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+        public static final String NAME = "vector_delete_file";
+
 
         /** Takes an entry off a vector store, which everyone who searches it reads. */
         @Override
@@ -322,7 +328,7 @@ public final class VectorTools {
 
         @Override
         public ToolDefinition definition() {
-            return new ToolDefinition("vector_delete_file", "Takes one file or document off a vector store. A stored file stays searchable "
+            return new ToolDefinition(NAME, "Takes one file or document off a vector store. A stored file stays searchable "
                     + "in the other stores and chats that list it.", schema(Map.of(
                     "store", Map.of("type", "string"),
                     "file_id", Map.of("type", "string")),

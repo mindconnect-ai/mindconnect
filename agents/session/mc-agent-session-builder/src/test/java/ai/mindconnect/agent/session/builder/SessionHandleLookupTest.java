@@ -65,12 +65,12 @@ class SessionHandleLookupTest {
         model.answer("Hello.").answer("Still here.");
         SessionId id;
         try (SessionHandle opened = runtime.openSession(SessionSpec.of(ASSISTANT))) {
-            id = opened.getSessionId();
+            id = opened.sessionId();
             opened.ask("Hi");
         }
 
-        try (SessionHandle found = runtime.findSession(id).orElseThrow()) {
-            assertThat(found.getSessionId()).isEqualTo(id);
+        try (SessionHandle found = runtime.openExistingSession(id).orElseThrow()) {
+            assertThat(found.sessionId()).isEqualTo(id);
             assertThat(found.ask("Are you there?")).isEqualTo("Still here.");
             assertThat(found.getMessages()).extracting(TurnMessage::text)
                     .containsExactly("Hi", "Hello.", "Are you there?", "Still here.");
@@ -79,13 +79,13 @@ class SessionHandleLookupTest {
 
     @Test
     void no_session_is_found_under_an_unknown_id() {
-        assertThat(runtime.findSession(SessionId.of("nowhere"))).isEmpty();
+        assertThat(runtime.openExistingSession(SessionId.of("nowhere"))).isEmpty();
     }
 
     @Test
     void closing_the_runtime_closes_the_handles_it_found() {
-        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
-        SessionHandle found = runtime.findSession(id).orElseThrow();
+        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).sessionId();
+        SessionHandle found = runtime.openExistingSession(id).orElseThrow();
         assertThat(runtime.holds(found)).isTrue();
 
         runtime.close();
@@ -104,18 +104,18 @@ class SessionHandleLookupTest {
         assertThatThrownBy(handle::getMessages).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(handle::cancel).isInstanceOf(IllegalStateException.class);
         handle.close();     // a second close does nothing
-        assertThat(handle.getSession().id()).isEqualTo(handle.getSessionId());
+        assertThat(handle.getSession().id()).isEqualTo(handle.sessionId());
         assertThat(handle.getSession().userId()).isEqualTo(ADA);
     }
 
     @Test
     void a_closed_runtime_hands_out_no_handle() {
-        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
         runtime.close();
 
         assertThatThrownBy(() -> runtime.openSession(SessionSpec.of(ASSISTANT))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> runtime.findSession(id)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> runtime.openExistingSession(id)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -126,7 +126,7 @@ class SessionHandleLookupTest {
             opened.ask("Hi");
             fork = opened.fork();
 
-            assertThat(fork.getSessionId()).isNotEqualTo(opened.getSessionId());
+            assertThat(fork.sessionId()).isNotEqualTo(opened.sessionId());
             assertThat(fork.ask("And now?")).isEqualTo("In the fork.");
             assertThat(fork.getMessages()).extracting(TurnMessage::text)
                     .containsExactly("Hi", "Hello.", "And now?", "In the fork.");
@@ -161,7 +161,7 @@ class SessionHandleLookupTest {
             lead.run(SessionTurnRequest.text("Have it run."));
 
             assertThat(lead.getSubAgentSessions()).singleElement().satisfies(sub -> {
-                assertThat(sub.parentId()).contains(lead.getSessionId());
+                assertThat(sub.parentId()).contains(lead.sessionId());
                 assertThat(sub.subAgentSessionName()).contains("operator-1");
             });
             assertThat(other.getSubAgentSessions()).isEmpty();

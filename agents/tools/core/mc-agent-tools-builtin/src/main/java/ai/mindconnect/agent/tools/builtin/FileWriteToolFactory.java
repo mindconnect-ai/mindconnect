@@ -9,7 +9,7 @@ import java.util.Optional;
 
 
 public final class FileWriteToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "file_write"; }
+    @Override public String name() { return FileWriteTool.NAME; }
 
     @Override public String group() { return "files"; }
 

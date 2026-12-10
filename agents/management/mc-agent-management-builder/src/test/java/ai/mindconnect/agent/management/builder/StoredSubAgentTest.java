@@ -64,7 +64,7 @@ class StoredSubAgentTest {
                             .withDescription("Leads.")
                             .withInstructions("Lead instructions.")
                             .withSubAgents(List.of("researcher"))));
-            ManagedSession opened = runtime.get(SessionManagement.class).open(runtime.get(SessionManagement.class).specOn(UserId.of("ada"), lead.id()));
+            ManagedSession opened = runtime.get(SessionManagement.class).createSession(lead.sessionSpec(UserId.of("ada")));
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Research it.");
@@ -96,7 +96,7 @@ class StoredSubAgentTest {
             ManagedSession lead = leadAsksResearcher(registry, runtime);
 
             SessionManagement sessions = registry.get(SessionManagement.class);
-            assertThat(sessions.getChildren(lead.id())).singleElement().satisfies(child ->
+            assertThat(sessions.getChildSessions(lead.id())).singleElement().satisfies(child ->
                     assertThat(child.metadata()).as("everything inherited, the stored agent's id too")
                             .containsEntry(ManagedSession.AGENT_ID, lead.agentId().orElseThrow().value()));
         }
@@ -131,7 +131,7 @@ class StoredSubAgentTest {
                         .withDescription("Leads.")
                         .withInstructions("Lead instructions.")
                         .withSubAgents(List.of("researcher"))));
-        ManagedSession opened = sessions.open(sessions.specOn(UserId.of("ada"), lead.id()));
+        ManagedSession opened = sessions.createSession(lead.sessionSpec(UserId.of("ada")));
         runtime.turnService().ask(opened.id(), "Research it.");
         return opened;
     }

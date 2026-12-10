@@ -180,6 +180,7 @@
         <module>session/mc-agent-bundle</module>
         <module>management/mc-agent-management-bundle</module>
         <module>management/mc-agent-mcp-bundle</module>
+        <module>management/mc-agent-postgres-bundle</module>
         <module>platform/spring/mc-agent-starter-bundle</module>
         <module>mc-agents-arch-tests</module>
     </modules>

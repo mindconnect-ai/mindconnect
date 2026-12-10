@@ -14,7 +14,7 @@ public class InMemoryInstalledSeedRepository implements InstalledSeedRepository 
     private final Map<String, InstalledSeed> byKey = new ConcurrentHashMap<>();
 
     @Override
-    public List<InstalledSeed> all() {
+    public List<InstalledSeed> findAll() {
         return List.copyOf(byKey.values());
     }
 

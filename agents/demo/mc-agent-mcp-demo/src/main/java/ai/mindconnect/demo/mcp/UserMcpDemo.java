@@ -80,7 +80,7 @@ public final class UserMcpDemo {
             System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
+            UserTool ordersForAda = userToolService.create(ada, NewUserTool.of("group:mcp/orders"));
             try (SessionHandle adaSession = runtime.openSession(SessionSpec.of(ada, assistant))) {
                 System.out.println("2. Switched on for ada; her session is offered "
                         + offered(registry, adaSession.getSession(), assistant));
@@ -89,10 +89,10 @@ public final class UserMcpDemo {
             }
 
             userToolService.setEnabled(ada, ordersForAda.id(), false);
-            Session adaLater = runtime.sessionService().open(SessionSpec.of(ada, assistant));
+            Session adaLater = runtime.sessionService().createSession(SessionSpec.of(ada, assistant));
             System.out.println("3. Switched off for ada; her new session is offered " + offered(registry, adaLater, assistant));
 
-            Session bobSession = runtime.sessionService().open(SessionSpec.of(bob, assistant));
+            Session bobSession = runtime.sessionService().createSession(SessionSpec.of(bob, assistant));
             System.out.println("4. Bob has no row; his session is offered " + offered(registry, bobSession, assistant));
         }
 

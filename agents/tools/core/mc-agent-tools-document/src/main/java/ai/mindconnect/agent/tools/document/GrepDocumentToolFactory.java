@@ -9,7 +9,7 @@ import java.util.Optional;
 
 
 public final class GrepDocumentToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "grep_document"; }
+    @Override public String name() { return GrepDocumentTool.NAME; }
 
     @Override public String group() { return "documents"; }
 

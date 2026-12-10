@@ -99,7 +99,7 @@ public final class SubAgentDemo {
             session.submit(SessionTurnRequest.text(question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromAssistant = event.sessionId().equals(session.getSessionId());
+                    boolean fromAssistant = event.sessionId().equals(session.sessionId());
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                             System.out.println("  calls " + call.toolName() + " " + call.arguments());

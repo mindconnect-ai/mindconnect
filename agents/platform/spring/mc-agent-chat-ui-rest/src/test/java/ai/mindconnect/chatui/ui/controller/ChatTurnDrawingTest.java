@@ -186,7 +186,7 @@ class ChatTurnDrawingTest {
         controller.watchSessions();
         turnActions = new RunningTurnUiController(runtime.in(Scope.local()).sessionManagement(), sessionTurns, sessionStreams, json,
                 controller);
-        chat = runtime.in(Scope.local()).sessionManagement().open(SessionSpec.of(ALICE, OPERATOR)).id();
+        chat = runtime.in(Scope.local()).sessionManagement().createSession(SessionSpec.of(ALICE, OPERATOR)).id();
     }
 
     @AfterEach
@@ -683,7 +683,7 @@ class ChatTurnDrawingTest {
     @Test
     void a_sub_agent_in_the_background_is_drawn_running_until_its_own_turn_ends_and_asks_while_the_chat_is_idle()
             throws Exception {
-        chat = runtime.in(Scope.local()).sessionManagement().open(SessionSpec.of(ALICE, LEAD)).id();
+        chat = runtime.in(Scope.local()).sessionManagement().createSession(SessionSpec.of(ALICE, LEAD)).id();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("r1", "run_agent",
                 Map.of("name", "helper", "message", "Run it.", "background", true)))));
         script.add(TurnMessage.assistant("Started it."));
@@ -825,7 +825,7 @@ class ChatTurnDrawingTest {
 
         var page = turnActions.branchOff(chat.value(), ALICE).getBody();
 
-        var children = runtime.in(Scope.local()).sessionManagement().getChildren(chat);
+        var children = runtime.in(Scope.local()).sessionManagement().getChildSessions(chat);
         assertThat(children).hasSize(1);
         SessionId child = children.getFirst().id();
         String json = new ObjectMapper().writeValueAsString(page);

@@ -9,7 +9,7 @@ import java.util.Optional;
 
 
 public final class DocumentOutlineToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "document_outline"; }
+    @Override public String name() { return DocumentOutlineTool.NAME; }
 
     @Override public String group() { return "documents"; }
 

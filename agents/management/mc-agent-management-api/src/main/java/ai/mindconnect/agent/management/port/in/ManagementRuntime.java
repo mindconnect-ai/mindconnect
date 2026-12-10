@@ -53,8 +53,8 @@ public interface ManagementRuntime extends AutoCloseable {
     UserService userService();
 
     /**
-     * The tools each user keeps in their own account, for whichever user a call names. The scope's
-     * user reaches their own through {@link ScopedManagement#ownToolService()}.
+     * The admin view over the tools every user keeps in their own account: each call names the user.
+     * The caller's own tools are {@link ScopedManagement#ownToolService()}.
      */
     UserToolService userToolService();
 

@@ -76,8 +76,8 @@ class SessionRuntimeWithBuiltInToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
                 .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session inProject = runtime.sessionService().open(SessionSpec.of(READER).inDirectory(project));
-            Session elsewhere = runtime.sessionService().open(SessionSpec.of(READER));
+            Session inProject = runtime.sessionService().createSession(SessionSpec.of(READER).inDirectory(project));
+            Session elsewhere = runtime.sessionService().createSession(SessionSpec.of(READER));
 
             assertThat(inProject.metadata()).containsEntry("workingDirectory", project.toString());
             assertThat(read(registry, inProject)).contains("from the project");
@@ -93,7 +93,7 @@ class SessionRuntimeWithBuiltInToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
                 .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(READER).withDirectories(
+            Session session = runtime.sessionService().createSession(SessionSpec.of(READER).withDirectories(
                     new SessionDirectories(Optional.of(project), List.of(library))));
 
             assertThat(read(registry, session, library.resolve("lib.txt").toString())).contains("from the library");
@@ -112,7 +112,7 @@ class SessionRuntimeWithBuiltInToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
                 .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(worker));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(worker));
             ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(worker, session);
 
@@ -132,7 +132,7 @@ class SessionRuntimeWithBuiltInToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
                 .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(noteReader));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(noteReader));
             ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(noteReader, session);
             Tool readNotes = tools.resolve("read_notes").orElseThrow();

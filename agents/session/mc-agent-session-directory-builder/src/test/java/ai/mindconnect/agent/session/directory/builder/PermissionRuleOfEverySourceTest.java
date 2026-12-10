@@ -114,7 +114,7 @@ class PermissionRuleOfEverySourceTest {
             ScriptedModel model = new ScriptedModel();
             model.answers.add(TurnMessage.assistant("Done."));
             try (SessionRuntime runtime = runtime(model, source(order, PermissionRule.deny("bash")))) {
-                Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+                Session session = runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project));
 
                 runtime.turnService().ask(session.id(), "Hello?");
 
@@ -133,7 +133,7 @@ class PermissionRuleOfEverySourceTest {
         AgentDefinition careful = CODER.withToolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
                 ToolBinding.of("bash"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(careful).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(careful).inDirectory(project));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).as("the home's allow does not lift the binding's approval").isTrue();
@@ -152,7 +152,7 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project));
 
             Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -173,7 +173,7 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT,
                 PermissionRule.ask("bash"), PermissionRule.deny("bash")))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project));
 
             runtime.turnService().ask(session.id(), "Hello?");
 

@@ -228,7 +228,7 @@ public class AgentApiController {
 
     @Operation(tags = "Agents", summary = "List agents")
     @GetMapping("/agents")
-    public List<ManagedAgent> listAgents() {
+    public List<ManagedAgent> getAgents() {
         log.info("GET /api/agents");
         return agents().getAgents();
     }
@@ -291,7 +291,7 @@ public class AgentApiController {
     @PutMapping("/sessions/{sessionId}/working-dir")
     public SessionResponse changeWorkingDir(@PathVariable String sessionId,
                                          @RequestBody Map<String, Object> body,
-                                         @CurrentUser UserId caller) {
+                                      @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller);
         Object dir = body == null ? null : body.get("workingDir");
         String workingDir = dir == null ? null : dir.toString();
@@ -330,7 +330,7 @@ public class AgentApiController {
             description = "With all=true an admin of the namespace gets every user's sessions of the "
                     + "agent; anyone else gets their own, all or not.")
     @GetMapping("/sessions")
-    public List<SessionResponse> listSessions(@RequestParam String agentId,
+    public List<SessionResponse> getSessions(@RequestParam String agentId,
                                               @RequestParam(defaultValue = "false") boolean all,
                                               @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} all={} user={}", agentId, all, caller);
@@ -349,7 +349,7 @@ public class AgentApiController {
                     + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
                     + "session's stream carries the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
+    public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller);
         log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
@@ -366,9 +366,9 @@ public class AgentApiController {
                     + "Events like the plain-text variant.")
     @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamingWithParts(@PathVariable String sessionId,
-                                         @RequestBody ai.mindconnect.agentrest.dto.ChatRequest request,
-                                         @CurrentUser UserId caller) {
+    public SseEmitter submitWithParts(@PathVariable String sessionId,
+                                      @RequestBody ai.mindconnect.agentrest.dto.ChatRequest request,
+                                      @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller);
         String message = request.message() == null ? "" : request.message();
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
@@ -588,7 +588,7 @@ public class AgentApiController {
 
     @Operation(tags = "Sessions", summary = "Load the session's message history")
     @GetMapping("/sessions/{sessionId}/history")
-    public List<SessionMessageResponse> loadHistory(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public List<SessionMessageResponse> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller);
         log.info("GET /api/sessions/{}/history", sessionId);
         List<SessionMessageResponse> history = management.getMessages(id).stream()
@@ -620,7 +620,7 @@ public class AgentApiController {
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         int deleted;
         try {
-            deleted = management.deleteRange(id, fromSeq, toSeq);
+            deleted = management.deleteMessagesInRange(id, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
             throw new ConflictException(ConflictJson.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
         }

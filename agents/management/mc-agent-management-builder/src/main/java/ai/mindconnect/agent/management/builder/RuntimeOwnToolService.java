@@ -37,8 +37,8 @@ final class RuntimeOwnToolService implements OwnToolService {
     }
 
     @Override
-    public List<UserTool> forAgent(AgentId agentId) {
-        return call((tools, user) -> tools.forAgent(user, agentId));
+    public List<UserTool> getUserTools(AgentId agentId) {
+        return call((tools, user) -> tools.getUserTools(user, agentId));
     }
 
     @Override
@@ -47,8 +47,8 @@ final class RuntimeOwnToolService implements OwnToolService {
     }
 
     @Override
-    public UserTool add(NewUserTool tool) {
-        return call((tools, user) -> tools.add(user, tool));
+    public UserTool create(NewUserTool tool) {
+        return call((tools, user) -> tools.create(user, tool));
     }
 
     @Override
@@ -62,8 +62,8 @@ final class RuntimeOwnToolService implements OwnToolService {
     }
 
     @Override
-    public boolean remove(UserToolId id) {
-        return call((tools, user) -> tools.remove(user, id));
+    public boolean delete(UserToolId id) {
+        return call((tools, user) -> tools.delete(user, id));
     }
 
     @Override

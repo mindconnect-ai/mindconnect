@@ -178,10 +178,10 @@ class RecordLogTest {
 
     @Test
     void readingALogInsideAnotherWriteWorks() {
-        Documents<String, Counter> counters = Documents.of(Counter.class)
+        DocumentDirectory<String, Counter> counters = DocumentDirectory.of(Counter.class)
                 .path((String id) -> "counters/" + id + ".json")
                 .build(repo, MAPPER);
-        counters.create("n", new Counter("n", 0));
+        counters.insert("n", new Counter("n", 0));
         append("c", "one");
         append("c", "two");
         repo.forgetLogStates();

@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.UserId;
 
 /**
  * An agent as it is kept and edited: the definition the runtime runs, and
@@ -70,5 +72,15 @@ public record ManagedAgent(
     /** How the agent is shown: its group, its symbol and what an empty chat with it says; empty for none. */
     public ManagedAgent shownAs(Optional<String> group, Optional<String> icon, Optional<String> welcomeMessage) {
         return new ManagedAgent(id, definition, group, icon, welcomeMessage, status, createdAt, updatedAt, version);
+    }
+
+    /**
+     * The spec of {@code user}'s session on this agent, to be made further with the spec's own methods
+     * and opened with {@code SessionManagement.createSession}: it runs on this definition, and its
+     * metadata names the agent ({@link ManagedSession#AGENT_ID}) as where the session's definition came
+     * from, so the session can tell later whether the agent changed.
+     */
+    public SessionSpec sessionSpec(UserId user) {
+        return SessionSpec.of(user, definition).withMetadata(ManagedSession.AGENT_ID, id.value());
     }
 }

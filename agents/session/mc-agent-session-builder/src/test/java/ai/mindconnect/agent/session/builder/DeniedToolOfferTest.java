@@ -79,7 +79,7 @@ class DeniedToolOfferTest {
                 .permissionRule(PermissionRule.deny("clock")).plugin(lateAdder)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             TurnService turns = registry.get(TurnService.class);
-            TurnId id = turns.submit(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(agent)).id(), "Go."), TurnListener.NOBODY);
+            TurnId id = turns.submit(TurnRequest.text(runtime.sessionService().createSession(SessionSpec.of(agent)).id(), "Go."), TurnListener.NOBODY);
             long deadline = System.currentTimeMillis() + 10_000;
             while (!turns.findTurn(id).orElseThrow().standsStill()) {
                 assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);

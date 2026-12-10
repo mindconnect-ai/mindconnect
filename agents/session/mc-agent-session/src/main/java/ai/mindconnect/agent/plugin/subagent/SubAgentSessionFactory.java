@@ -73,7 +73,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
         List<Session> opened = new ArrayList<>();
         try {
             for (int i = 0; i < agentTasks.size(); i++) {
-                opened.add(sessions.get().open(new SessionSpec(callerSession.userId(), Optional.of(callerSession.id()),
+                opened.add(sessions.get().createSession(new SessionSpec(callerSession.userId(), Optional.of(callerSession.id()),
                         called.get(i), metadata(callerSession, callId, names.get(i)), Optional.empty())));
             }
         } finally {

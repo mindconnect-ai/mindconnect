@@ -36,7 +36,7 @@ public interface SessionService {
      *
      * @throws IllegalArgumentException if the spec names a source and there is no such session
      */
-    Session open(SessionSpec spec);
+    Session createSession(SessionSpec spec);
 
     /**
      * The session with this id as it is stored, to continue it — after a restart, where the store
@@ -87,7 +87,7 @@ public interface SessionService {
      * in it at the moment of listening, {@link TurnService#findUnfinishedTurn} says. Whoever wants to
      * hear one turn it submits, from its first event, gives its listener with
      * {@link TurnService#submit}. Nothing happens in a session before its first turn: whoever
-     * listens right after {@link #open} hears all of it.
+     * listens right after {@link #createSession} hears all of it.
      *
      * <p>The listener is told on a thread of its own, so {@link TurnService#run} may return before
      * it has heard the turn's last events.
@@ -95,17 +95,12 @@ public interface SessionService {
     Subscription listen(SessionId sessionId, SessionListener listener);
 
     /**
-     * What the model calls of the session's own turns used, in all and per model and day: each
-     * round of each turn, as the message it produced records it. Not the calls of its sub-agents,
-     * which are in their own sessions ({@link #getUsageIncludingChildSessions}); not the history a
-     * fork started with, which its source's turns wrote; not what the runtime asks on its own,
-     * such as a session's title, which writes no message.
+     * What the model calls of the session's turns used, in all and per model and day: each round of
+     * each turn, as the message it produced records it. With {@code withChildSessions} together with
+     * that of every session under this one, however deep — the sessions of its sub-agents and its
+     * forks taken as children —, without it the session's own turns alone. Not the history a fork
+     * started with, which its source's turns wrote; not what the runtime asks on its own, such as a
+     * session's title, which writes no message.
      */
-    SessionUsage getUsage(SessionId sessionId);
-
-    /**
-     * As {@link #getUsage}, together with that of every session under this one, however deep: the
-     * sessions of its sub-agents and its forks taken as children.
-     */
-    SessionUsage getUsageIncludingChildSessions(SessionId sessionId);
+    SessionUsage getUsage(SessionId sessionId, boolean withChildSessions);
 }

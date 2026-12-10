@@ -27,21 +27,21 @@ class PgBrandActivationRepositoryTest {
         repo.save(BrandActivation.of("erni", ACME, false, true, UserId.of("david")));
         repo.save(BrandActivation.of("erni", ACME, true, false, UserId.of("david")));
 
-        assertThat(repo.find("erni", ACME)).isPresent().get().satisfies(a -> {
+        assertThat(repo.findById("erni", ACME)).isPresent().get().satisfies(a -> {
             assertThat(a.enabled()).isTrue();
             assertThat(a.locked()).isFalse();
             assertThat(a.changedBy()).isEqualTo(UserId.of("david"));
         });
-        assertThat(repo.find("other", ACME)).isEmpty();
-        assertThat(repo.all("erni")).hasSize(1);
+        assertThat(repo.findById("other", ACME)).isEmpty();
+        assertThat(repo.findByBrand("erni")).hasSize(1);
     }
 
     @Test
     void deleting_forgets_the_decision() {
         repo.save(BrandActivation.of("erni", ACME, false, false, null));
-        repo.delete("erni", ACME);
+        repo.deleteById("erni", ACME);
 
-        assertThat(repo.find("erni", ACME)).isEmpty();
-        assertThat(repo.all("erni")).isEmpty();
+        assertThat(repo.findById("erni", ACME)).isEmpty();
+        assertThat(repo.findByBrand("erni")).isEmpty();
     }
 }

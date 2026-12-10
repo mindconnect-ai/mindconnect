@@ -100,7 +100,7 @@ class PropertyLlmConfigTest {
     void an_agent_naming_a_config_of_the_properties_answers_on_it_and_nothing_is_stored() {
         application().run(context -> {
             SessionService sessions = context.getBean(SessionService.class);
-            Session session = sessions.open(SessionSpec.of(ASSISTANT));
+            Session session = sessions.createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(context.getBean(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be

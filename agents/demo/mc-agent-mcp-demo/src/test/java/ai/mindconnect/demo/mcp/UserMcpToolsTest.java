@@ -78,14 +78,14 @@ class UserMcpToolsTest {
             register(registry.get(McpRegistryAdmin.class));
             UserToolService userTools = registry.get(UserToolService.class);
 
-            UserTool row = userTools.add(ADA, NewUserTool.of("group:mcp/orders"));
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            UserTool row = userTools.create(ADA, NewUserTool.of("group:mcp/orders"));
+            assertThat(offered(registry, runtime.sessionService().createSession(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(BOB, ASSISTANT))))
+            assertThat(offered(registry, runtime.sessionService().createSession(SessionSpec.of(BOB, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
 
             userTools.setEnabled(ADA, row.id(), false);
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(registry, runtime.sessionService().createSession(SessionSpec.of(ADA, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
         }
     }
@@ -95,7 +95,7 @@ class UserMcpToolsTest {
         PluginRegistry first = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(first)) {
             register(first.get(McpRegistryAdmin.class));
-            first.get(UserToolService.class).add(ADA, NewUserTool.of("group:mcp/orders"));
+            first.get(UserToolService.class).create(ADA, NewUserTool.of("group:mcp/orders"));
         }
 
         PluginRegistry second = new DefaultPluginRegistry();
@@ -104,7 +104,7 @@ class UserMcpToolsTest {
                     .containsExactly("orders");
             assertThat(second.get(UserToolService.class).getUserTools(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
-            assertThat(offered(second, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(second, runtime.sessionService().createSession(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
         }
     }

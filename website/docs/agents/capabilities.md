@@ -159,14 +159,14 @@ with an `IllegalArgumentException` that names the part.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; by id `sessionService().open(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that keeps its namespace and user | same, on the `ScopedManagement` bean |
+| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; as data `sessionService().createSession(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that keeps its namespace and user | same, on the `ScopedManagement` bean |
 | List | — | `sessionService().getSessions(userId)` | same | `in(scope).sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
-| Fork | — | `session.fork()`, a handle on the copy; `sessionService().open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
-| Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageIncludingChildSessions(id)` counts them | same | also `sessionManagement().getChildren(id)`, `getDescendants(id)` | same |
+| Fork | — | `session.fork()`, a handle on the copy; `sessionService().createSession(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
+| Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsage(id, true)` counts them | same | also `sessionManagement().getChildSessions(id)`, `getDescendantSessions(id)` | same |
 | Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
 | Images and documents | `TurnMessage.user(List<ContentPart>)` | `turnService().run(TurnRequest.of(sessionId, List<ContentPart>))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
-| Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `sessionService().getUsage(id)`, `getUsageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
+| Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `sessionService().getUsage(id, false)`, `getUsage(id, true)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
 | Title | — | found after the first turn (`SessionTitleGeneratorPlugin`) | same | same, and `rename(id, title)` | same |
 | Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING`, `INTERRUPTED` | `turnService().getSessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `turnService().awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
 

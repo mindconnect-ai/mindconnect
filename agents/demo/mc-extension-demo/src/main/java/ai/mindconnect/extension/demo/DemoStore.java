@@ -1,7 +1,7 @@
 package ai.mindconnect.extension.demo;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
@@ -37,15 +37,15 @@ public interface DemoStore<T> {
     static <T> DemoStore<T> onFiles(Path dataDir, ScopeSupplier scope, ObjectMapper mapper, Class<T> type,
                                     String kind, Function<T, String> id) {
         String dir = "ext/demo-dungeon/" + kind;
-        Documents<String, T> documents = Documents.of(type)
+        DocumentDirectory<String, T> directory = DocumentDirectory.of(type)
                 .path((String key) -> dir + "/" + key + ".json")
                 .prettyPrint()
                 .build(() -> FileRepo.open(dataDir, scope.namespace().value()), mapper);
         return new DemoStore<>() {
-            @Override public Optional<T> find(String key) { return documents.find(key); }
-            @Override public List<T> all() { return documents.findAll(dir); }
-            @Override public void save(T value) { documents.put(id.apply(value), value); }
-            @Override public void delete(String key) { documents.delete(key); }
+            @Override public Optional<T> find(String key) { return directory.findById(key); }
+            @Override public List<T> all() { return directory.findAll(dir); }
+            @Override public void save(T value) { directory.save(id.apply(value), value); }
+            @Override public void delete(String key) { directory.deleteById(key); }
         };
     }
 

@@ -139,6 +139,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 |--------|---------------|--------|
 | `mc-agent-management-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [Dependencies & bundles](./dependencies.md). | — |
+| `mc-agent-postgres-bundle` | Add-on bundle for every store in Postgres without Spring, no code: see [Dependencies & bundles](./dependencies.md). | PostgreSQL driver |
 | `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |

@@ -35,8 +35,8 @@ class FileExtensionActivationRepositoryTest {
         Path file = dir.resolve("acme/system/extensions/acme-crm.json");
         assertThat(file).exists();
         assertThat(Files.readString(file)).contains("\"extensionId\" : \"acme-crm\"").contains("\"enabled\" : false");
-        assertThat(repo.find(ACME)).isPresent().get().extracting(ExtensionActivation::changedBy).isEqualTo(UserId.of("david"));
-        assertThat(repo.all()).hasSize(1);
+        assertThat(repo.findById(ACME)).isPresent().get().extracting(ExtensionActivation::changedBy).isEqualTo(UserId.of("david"));
+        assertThat(repo.findAll()).hasSize(1);
     }
 
     @Test
@@ -46,19 +46,19 @@ class FileExtensionActivationRepositoryTest {
 
         acme.save(ExtensionActivation.of(ACME, false, null));
 
-        assertThat(other.find(ACME)).isEmpty();
-        assertThat(other.all()).isEmpty();
+        assertThat(other.findById(ACME)).isEmpty();
+        assertThat(other.findAll()).isEmpty();
     }
 
     @Test
     void deleting_forgets_and_an_empty_directory_is_no_decision() {
         var repo = new FileExtensionActivationRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme")));
-        assertThat(repo.find(ACME)).isEmpty();
+        assertThat(repo.findById(ACME)).isEmpty();
 
         repo.save(ExtensionActivation.of(ACME, true, null));
-        repo.delete(ACME);
+        repo.deleteById(ACME);
 
-        assertThat(repo.find(ACME)).isEmpty();
-        assertThat(repo.all()).isEmpty();
+        assertThat(repo.findById(ACME)).isEmpty();
+        assertThat(repo.findAll()).isEmpty();
     }
 }

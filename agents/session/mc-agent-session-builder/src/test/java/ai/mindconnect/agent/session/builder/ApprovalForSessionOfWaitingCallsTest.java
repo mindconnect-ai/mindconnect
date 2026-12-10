@@ -78,7 +78,7 @@ class ApprovalForSessionOfWaitingCallsTest {
     void an_approval_for_the_session_lets_the_other_waiting_call_of_the_tool_run_too() throws Exception {
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Deploy to a and b."));
             assertThat(asking.interruptions()).extracting(Interruption::id).containsExactly("c1", "c2");
 
@@ -94,7 +94,7 @@ class ApprovalForSessionOfWaitingCallsTest {
     void an_approval_once_leaves_the_other_waiting_call_asking() throws Exception {
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
             turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
@@ -108,7 +108,7 @@ class ApprovalForSessionOfWaitingCallsTest {
     void where_an_approval_for_the_session_does_not_count_the_other_waiting_call_still_asks() throws Exception {
         try (SessionRuntime runtime = builder().permissionRule(PermissionRule.ask("deploy")).build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
             Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
             turnService.submitResume(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));

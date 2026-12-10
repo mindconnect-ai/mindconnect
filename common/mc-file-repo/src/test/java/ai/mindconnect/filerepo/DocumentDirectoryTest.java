@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-class DocumentsTest {
+class DocumentDirectoryTest {
 
     record Counter(String id, int value) {
         Counter increment() {
@@ -39,7 +39,7 @@ class DocumentsTest {
     Path dir;
 
     private FileRepo repo;
-    private Documents<String, Counter> counters;
+    private DocumentDirectory<String, Counter> counters;
 
     @BeforeEach
     void setUp() {
@@ -47,8 +47,8 @@ class DocumentsTest {
         counters = counters(repo);
     }
 
-    private static Documents<String, Counter> counters(FileRepo repo) {
-        return Documents.of(Counter.class)
+    private static DocumentDirectory<String, Counter> counters(FileRepo repo) {
+        return DocumentDirectory.of(Counter.class)
                 .path((String id) -> "counters/" + id + ".json")
                 .lockTimeout(Duration.ofMinutes(1))
                 .build(repo, MAPPER);
@@ -57,40 +57,39 @@ class DocumentsTest {
     @Test
     void oneInstanceServesThePartitionItsSupplierNamesPerCall() {
         AtomicReference<String> partition = new AtomicReference<>("acme");
-        Documents<String, Counter> shared = Documents.of(Counter.class)
+        DocumentDirectory<String, Counter> shared = DocumentDirectory.of(Counter.class)
                 .path((String id) -> "counters/" + id + ".json")
                 .build(() -> FileRepo.open(dir.resolve("data"), partition.get()), MAPPER);
 
-        shared.create("a", new Counter("a", 1));
+        shared.insert("a", new Counter("a", 1));
         partition.set("globex");
-        shared.create("a", new Counter("a", 2));
+        shared.insert("a", new Counter("a", 2));
 
-        assertThat(shared.find("a")).contains(new Counter("a", 2));
+        assertThat(shared.findById("a")).contains(new Counter("a", 2));
         partition.set("acme");
-        assertThat(shared.find("a")).contains(new Counter("a", 1));
+        assertThat(shared.findById("a")).contains(new Counter("a", 1));
         assertThat(dir.resolve("data/globex/counters/a.json")).exists();
     }
 
     @Test
     void createsFindsUpdatesAndDeletes() {
-        counters.create("a", new Counter("a", 0));
-        assertThat(counters.find("a")).contains(new Counter("a", 0));
+        counters.insert("a", new Counter("a", 0));
+        assertThat(counters.findById("a")).contains(new Counter("a", 0));
 
         assertThat(counters.update("a", Counter::increment)).contains(new Counter("a", 1));
-        assertThat(counters.find("a")).contains(new Counter("a", 1));
+        assertThat(counters.findById("a")).contains(new Counter("a", 1));
 
-        assertThat(counters.delete("a")).isTrue();
-        assertThat(counters.find("a")).isEmpty();
-        assertThat(counters.delete("a")).isFalse();
+        assertThat(counters.deleteById("a")).isTrue();
+        assertThat(counters.findById("a")).isEmpty();
+        assertThat(counters.deleteById("a")).isFalse();
     }
 
     @Test
-    void createRefusesAnExistingDocument() {
-        counters.create("a", new Counter("a", 0));
+    void insertRefusesAnExistingDocument() {
+        assertThat(counters.insert("a", new Counter("a", 0))).isTrue();
 
-        assertThatThrownBy(() -> counters.create("a", new Counter("a", 7)))
-                .isInstanceOf(DocumentExistsException.class);
-        assertThat(counters.find("a")).contains(new Counter("a", 0));
+        assertThat(counters.insert("a", new Counter("a", 7))).isFalse();
+        assertThat(counters.findById("a")).contains(new Counter("a", 0));
     }
 
     @Test
@@ -109,7 +108,7 @@ class DocumentsTest {
 
     @Test
     void anUpdateThatReturnsTheSameInstanceWritesNothing() throws Exception {
-        counters.put("a", new Counter("a", 0));
+        counters.save("a", new Counter("a", 0));
         Path file = counters.pathOf("a");
         Object before = fileKey(file);
         assumeTrue(before != null, "the file system reports no file keys");
@@ -127,20 +126,20 @@ class DocumentsTest {
         Files.createDirectories(file.getParent());
 
         Files.writeString(file, "");
-        assertThatThrownBy(() -> counters.find("broken"))
+        assertThatThrownBy(() -> counters.findById("broken"))
                 .isInstanceOf(FileRepoException.class)
                 .hasMessageContaining("broken.json");
 
         Files.writeString(file, "{\"id\":");
-        assertThatThrownBy(() -> counters.find("broken")).isInstanceOf(FileRepoException.class);
+        assertThatThrownBy(() -> counters.findById("broken")).isInstanceOf(FileRepoException.class);
         assertThatThrownBy(() -> counters.update("broken", Counter::increment)).isInstanceOf(FileRepoException.class);
         assertThat(Files.readString(file)).isEqualTo("{\"id\":");
     }
 
     @Test
     void findAllReadsDocumentsByNameAndSkipsEverythingElse() throws Exception {
-        counters.put("b", new Counter("b", 2));
-        counters.put("a", new Counter("a", 1));
+        counters.save("b", new Counter("b", 2));
+        counters.save("a", new Counter("a", 1));
         Path counterDir = repo.resolve("counters");
         Files.writeString(counterDir.resolve(".a.json.4711.tmp"), "{");
         Files.writeString(counterDir.resolve("readme.txt"), "not a document");
@@ -151,11 +150,11 @@ class DocumentsTest {
 
     @Test
     void findAllReadsOneDocumentPerSubdirectory() throws Exception {
-        Documents<String, Counter> perSession = Documents.of(Counter.class)
+        DocumentDirectory<String, Counter> perSession = DocumentDirectory.of(Counter.class)
                 .path((String id) -> "sessions/" + id + "/counter.json")
                 .build(repo, MAPPER);
-        perSession.put("s2", new Counter("s2", 2));
-        perSession.put("s1", new Counter("s1", 1));
+        perSession.save("s2", new Counter("s2", 2));
+        perSession.save("s1", new Counter("s1", 1));
         Files.createDirectories(repo.resolve("sessions/without-document"));
 
         assertThat(perSession.findAll("sessions", "counter.json"))
@@ -164,29 +163,29 @@ class DocumentsTest {
 
     @Test
     void concurrentUpdatesAllLandEvenThroughSeparateInstances() throws Exception {
-        counters.create("shared", new Counter("shared", 0));
-        Documents<String, Counter> second = counters(FileRepo.open(dir.resolve("./data"), "ns"));
+        counters.insert("shared", new Counter("shared", 0));
+        DocumentDirectory<String, Counter> second = counters(FileRepo.open(dir.resolve("./data"), "ns"));
 
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<?>> futures = new ArrayList<>();
             for (int i = 0; i < 1000; i++) {
-                Documents<String, Counter> docs = i % 2 == 0 ? counters : second;
+                DocumentDirectory<String, Counter> docs = i % 2 == 0 ? counters : second;
                 futures.add(pool.submit(() -> docs.update("shared", Counter::increment)));
             }
             for (Future<?> future : futures) future.get();
         }
 
-        assertThat(counters.find("shared")).contains(new Counter("shared", 1000));
+        assertThat(counters.findById("shared")).contains(new Counter("shared", 1000));
     }
 
     @Test
     void readersNeverSeeAHalfWrittenDocument() throws Exception {
-        Documents<String, Note> notes = Documents.of(Note.class)
+        DocumentDirectory<String, Note> notes = DocumentDirectory.of(Note.class)
                 .path((String id) -> "notes/" + id + ".json")
                 .build(repo, MAPPER);
         String a = "a".repeat(64_000);
         String b = "b".repeat(64_000);
-        notes.put("n", new Note("n", a));
+        notes.save("n", new Note("n", a));
         AtomicBoolean done = new AtomicBoolean();
         AtomicInteger reads = new AtomicInteger();
         List<Throwable> failures = new CopyOnWriteArrayList<>();
@@ -196,7 +195,7 @@ class DocumentsTest {
                 pool.submit(() -> {
                     while (!done.get()) {
                         try {
-                            String text = notes.find("n").orElseThrow().text();
+                            String text = notes.findById("n").orElseThrow().text();
                             if (!text.equals(a) && !text.equals(b)) {
                                 failures.add(new AssertionError("read " + text.length() + " chars"));
                             }
@@ -210,7 +209,7 @@ class DocumentsTest {
             }
             try {
                 for (int i = 0; i < 300; i++) {
-                    notes.put("n", new Note("n", i % 2 == 0 ? b : a));
+                    notes.save("n", new Note("n", i % 2 == 0 ? b : a));
                 }
             } finally {
                 done.set(true);
@@ -223,38 +222,38 @@ class DocumentsTest {
 
     @Test
     void writingInsideAnUpdateIsRefusedAndChangesNothing() {
-        counters.create("a", new Counter("a", 0));
+        counters.insert("a", new Counter("a", 0));
 
         assertThatThrownBy(() -> counters.update("a", c -> {
-            counters.put("b", new Counter("b", 0));
+            counters.save("b", new Counter("b", 0));
             return c.increment();
         })).isInstanceOf(NestedWriteException.class);
 
-        assertThat(counters.find("a")).contains(new Counter("a", 0));
+        assertThat(counters.findById("a")).contains(new Counter("a", 0));
         assertThat(counters.exists("b")).isFalse();
-        assertThat(counters.update("a", c -> new Counter("a", c.value() + 1 + counters.find("a").orElseThrow().value())))
+        assertThat(counters.update("a", c -> new Counter("a", c.value() + 1 + counters.findById("a").orElseThrow().value())))
                 .as("reading inside an update is fine, and the lock was released")
                 .contains(new Counter("a", 1));
     }
 
     @Test
     void aKeyThatLeadsOutOfTheDirectoryIsRefused() {
-        assertThatThrownBy(() -> counters.put("../../escape", new Counter("x", 0)))
+        assertThatThrownBy(() -> counters.save("../../escape", new Counter("x", 0)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(dir.resolve("data/escape.json")).doesNotExist();
     }
 
     @Test
     void prettyPrintIndents() throws Exception {
-        Documents<String, Counter> pretty = Documents.of(Counter.class)
+        DocumentDirectory<String, Counter> pretty = DocumentDirectory.of(Counter.class)
                 .path((String id) -> "pretty/" + id + ".json")
                 .prettyPrint()
                 .build(repo, MAPPER);
 
-        pretty.put("a", new Counter("a", 1));
+        pretty.save("a", new Counter("a", 1));
 
         assertThat(Files.readString(pretty.pathOf("a"))).contains("\n");
-        assertThat(pretty.find("a")).contains(new Counter("a", 1));
+        assertThat(pretty.findById("a")).contains(new Counter("a", 1));
     }
 
     private static Object fileKey(Path file) throws Exception {

@@ -23,10 +23,10 @@ class ExtensionServiceTest {
     /** The port in a map — the core module has no adapter of its own. */
     static final class MapRepository implements ExtensionActivationRepository {
         final Map<ExtensionId, ExtensionActivation> decisions = new HashMap<>();
-        @Override public Optional<ExtensionActivation> find(ExtensionId id) { return Optional.ofNullable(decisions.get(id)); }
-        @Override public List<ExtensionActivation> all() { return List.copyOf(decisions.values()); }
+        @Override public Optional<ExtensionActivation> findById(ExtensionId id) { return Optional.ofNullable(decisions.get(id)); }
+        @Override public List<ExtensionActivation> findAll() { return List.copyOf(decisions.values()); }
         @Override public void save(ExtensionActivation activation) { decisions.put(activation.extensionId(), activation); }
-        @Override public void delete(ExtensionId id) { decisions.remove(id); }
+        @Override public void deleteById(ExtensionId id) { decisions.remove(id); }
     }
 
     private static final ExtensionId ACME = ExtensionId.of("acme-crm");

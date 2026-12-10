@@ -2,7 +2,7 @@ package ai.mindconnect.llm.adapter.file;
 
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.common.Versions;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -23,17 +23,17 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     private static final String DIR = "system/llm-configs";
 
-    private final Documents<LlmConfigId, LlmConfig> configs;
+    private final DocumentDirectory<LlmConfigId, LlmConfig> configDirectory;
 
     public FileLlmConfigRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
-        this.configs = Documents.of(LlmConfig.class)
+        this.configDirectory = DocumentDirectory.of(LlmConfig.class)
                 .path((LlmConfigId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
     }
 
     @Override
     public void save(LlmConfig config) {
-        configs.compute(config.id(), current -> config.withVersion(Versions.next(
+        configDirectory.compute(config.id(), current -> config.withVersion(Versions.next(
                 current.map(LlmConfig::version).orElse(null), config.version(),
                 "LlmConfig", config.id().value())));
     }
@@ -41,7 +41,7 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
     @Override
     public Optional<LlmConfig> findById(LlmConfigId id) {
         // The directory is flat: a file of another tenant with the same value is not this config.
-        return configs.find(id).filter(config -> config.id().equals(id));
+        return configDirectory.findById(id).filter(config -> config.id().equals(id));
     }
 
     @Override
@@ -51,11 +51,11 @@ public class FileLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public List<LlmConfig> findAll() {
-        return configs.findAll(DIR);
+        return configDirectory.findAll(DIR);
     }
 
     @Override
     public void deleteById(LlmConfigId id) {
-        configs.delete(id);
+        configDirectory.deleteById(id);
     }
 }

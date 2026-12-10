@@ -22,6 +22,8 @@ import java.util.Map;
  * section you need.
  */
 public final class ReadDocumentSectionTool implements Tool {
+    public static final String NAME = "read_document_section";
+
 
     private static final Logger log = LoggerFactory.getLogger(ReadDocumentSectionTool.class);
 
@@ -51,7 +53,7 @@ public final class ReadDocumentSectionTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("read_document_section", "Reads one section of a document (PDF, Word .docx, text/markdown), addressed by its " +
+        return new ToolDefinition(NAME, "Reads one section of a document (PDF, Word .docx, text/markdown), addressed by its " +
                "1-based index or by (part of) its heading title. Use document_sections with " +
                "include_content=false or document_outline first to see what sections exist.", Map.of(
                 "type", "object",

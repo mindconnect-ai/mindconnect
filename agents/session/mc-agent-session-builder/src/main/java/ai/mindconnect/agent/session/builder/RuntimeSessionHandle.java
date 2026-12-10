@@ -167,13 +167,18 @@ public final class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
-    public void listen(SessionListener sessionListener) {
+    public Subscription listen(SessionListener sessionListener) {
         requireOpen();
         Subscription subscription = sessionService.listen(session.id(), sessionListener);
         subscriptions.add(subscription);
         if (!open.get() && subscriptions.remove(subscription)) {
             subscription.close();     // closed meanwhile: close() may have missed it
         }
+        return () -> {
+            if (subscriptions.remove(subscription)) {
+                subscription.close();
+            }
+        };
     }
 
     @Override
@@ -207,7 +212,7 @@ public final class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
-    public SessionId getSessionId() {
+    public SessionId sessionId() {
         return session.id();
     }
 

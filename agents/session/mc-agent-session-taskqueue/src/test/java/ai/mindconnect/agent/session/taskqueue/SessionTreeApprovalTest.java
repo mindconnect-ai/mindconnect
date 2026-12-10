@@ -167,7 +167,7 @@ class SessionTreeApprovalTest {
         registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));
         recording = SessionRecording.ofEvents(event -> heard.add(event.event()));
         sessions.listen(lead.id(), recording);
     }

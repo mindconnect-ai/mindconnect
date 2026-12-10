@@ -80,8 +80,8 @@ public class DefaultExtensionService implements ExtensionService {
 
     private Status status(Extension extension, Optional<String> brand) {
         ExtensionId id = extension.id();
-        Optional<ExtensionActivation> decision = extensionActivationRepository.find(id);
-        Optional<BrandActivation> brandDecision = brand.flatMap(b -> brandActivationRepository.find(b, id));
+        Optional<ExtensionActivation> decision = extensionActivationRepository.findById(id);
+        Optional<BrandActivation> brandDecision = brand.flatMap(b -> brandActivationRepository.findById(b, id));
         boolean enabled;
         Origin origin;
         if (disabledByOperator.contains(id.value())) {
@@ -122,7 +122,7 @@ public class DefaultExtensionService implements ExtensionService {
     @Override
     public void reset(ExtensionId id) {
         require(id);
-        extensionActivationRepository.delete(id);
+        extensionActivationRepository.deleteById(id);
     }
 
     private void decide(ExtensionId id, boolean enabled, UserId by) {
@@ -145,7 +145,7 @@ public class DefaultExtensionService implements ExtensionService {
     public void lockForBrand(ExtensionId id, boolean locked, UserId by) {
         Extension extension = require(id);
         String brand = requireBrand();
-        BrandActivation current = brandActivationRepository.find(brand, id)
+        BrandActivation current = brandActivationRepository.findById(brand, id)
                 .orElseGet(() -> BrandActivation.of(brand, id, extension.manifest().isEnabledByDefault(), false, by));
         brandActivationRepository.save(current.withLocked(locked, by));
     }
@@ -153,7 +153,7 @@ public class DefaultExtensionService implements ExtensionService {
     @Override
     public void resetBrand(ExtensionId id) {
         require(id);
-        brandActivationRepository.delete(requireBrand(), id);
+        brandActivationRepository.deleteById(requireBrand(), id);
     }
 
     private String requireBrand() {

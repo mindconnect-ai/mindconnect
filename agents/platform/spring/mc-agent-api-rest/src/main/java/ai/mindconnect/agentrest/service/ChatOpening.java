@@ -12,6 +12,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -34,12 +36,14 @@ public class ChatOpening {
     public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
         SessionManagement sessionManagement = registry.get(SessionManagement.class);
-        SessionSpec spec = sessionManagement.specOn(user, agent).withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(
+        ManagedAgent stored = registry.get(AgentManagement.class).findAgent(agent)
+                .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agent.value()));
+        SessionSpec spec = stored.sessionSpec(user).withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(
                 Optional.ofNullable(workingDirectory).map(Path::of),
                 additionalDirectories == null ? List.of() : additionalDirectories.stream().map(Path::of).toList()));
         if (type != null) {
             spec = spec.withMetadata(ManagedSession.TYPE, type);
         }
-        return sessionManagement.open(spec);
+        return sessionManagement.createSession(spec);
     }
 }

@@ -19,12 +19,12 @@ public class InMemoryBrandActivationRepository implements BrandActivationReposit
     private final Map<Key, BrandActivation> byKey = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<BrandActivation> find(String brand, ExtensionId id) {
+    public Optional<BrandActivation> findById(String brand, ExtensionId id) {
         return Optional.ofNullable(byKey.get(new Key(brand, id)));
     }
 
     @Override
-    public List<BrandActivation> all(String brand) {
+    public List<BrandActivation> findByBrand(String brand) {
         return byKey.values().stream()
                 .filter(a -> a.brand().equals(brand))
                 .sorted(Comparator.comparing(a -> a.extensionId().value()))
@@ -37,7 +37,7 @@ public class InMemoryBrandActivationRepository implements BrandActivationReposit
     }
 
     @Override
-    public void delete(String brand, ExtensionId id) {
+    public void deleteById(String brand, ExtensionId id) {
         byKey.remove(new Key(brand, id));
     }
 }

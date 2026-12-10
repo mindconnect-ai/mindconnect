@@ -19,11 +19,11 @@ import java.util.stream.Collectors;
 public interface InstalledSeedRepository {
 
     /** Everything recorded, in no particular order. */
-    List<InstalledSeed> all();
+    List<InstalledSeed> findAll();
 
     /** The {@link InstalledSeed#key() keys} of everything recorded. */
     default Set<String> keys() {
-        return all().stream().map(InstalledSeed::key).collect(Collectors.toSet());
+        return findAll().stream().map(InstalledSeed::key).collect(Collectors.toSet());
     }
 
     /** Adds {@code seeds}; a key recorded before keeps its first entry. */

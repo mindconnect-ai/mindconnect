@@ -61,7 +61,7 @@ public class VectorStoreContents {
     public record NamedEntry(VectorStoreService.Entry entry, String name) {}
 
     /**
-     * One page of what the store lists: the entries whose name, id or type
+     * One page of what the store lists, counted from 0: the entries whose name, id or type
      * contains {@code query}, all of them without one. A page past the last is the last.
      */
     public Page<NamedEntry> entries(String storeName, String query, int page, int size) {
@@ -72,8 +72,8 @@ public class VectorStoreContents {
                         || (named.name() + " " + named.entry().entityId() + " " + named.entry().entityType())
                                 .toLowerCase(Locale.ROOT).contains(needle))
                 .toList();
-        int pages = Math.max(1, (matching.size() + size - 1) / size);
-        return Page.of(matching, Math.min(Math.max(page, 1), pages), size);
+        int last = Math.max(0, (matching.size() - 1) / size);
+        return Page.of(matching, Math.min(page, last), size);
     }
 
     /** The names of the entries a store lists, by id, in the order it lists them. */
@@ -88,7 +88,7 @@ public class VectorStoreContents {
                         String text, Map<String, String> metadata) {}
 
     /**
-     * One page of the chunks of the store's entries — of one entry when
+     * One page of the chunks of the store's entries, counted from 0 — of one entry when
      * {@code entityId} names it — whose text contains {@code query}. A page
      * past the last is the last.
      */
@@ -97,12 +97,12 @@ public class VectorStoreContents {
         Map<String, String> names = entryNames(storeName);
         Set<EntityRef> within = entityId == null || entityId.isBlank() ? null
                 : store.select(List.of(EntitySelector.id(entityId)));
-        int current = Math.max(page, 1);
-        var found = store.chunks(within, query, (current - 1) * size, size);
-        long pages = Math.max(1, (found.total() + size - 1) / size);
-        if (current > pages) {
-            current = (int) pages;
-            found = store.chunks(within, query, (current - 1) * size, size);
+        int current = page;
+        var found = store.chunks(within, query, current * size, size);
+        int last = (int) Math.max(0, (found.total() - 1) / size);
+        if (current > last) {
+            current = last;
+            found = store.chunks(within, query, current * size, size);
         }
         return new Page<>(found.chunks().stream()
                 .map(chunk -> new Chunk(chunk.ref().type().value(), chunk.ref().id(),

@@ -169,7 +169,7 @@ public final class OwnStorageDemo {
             System.out.println(session.ask(question));
 
             System.out.println("In my store: " + store.sessions.size() + " session, its messages:");
-            store.messages.get(session.getSessionId()).forEach(stored ->
+            store.messages.get(session.sessionId()).forEach(stored ->
                 System.out.println("  " + stored.sequence() + " " + stored.message().type() + ": " + stored.message().text()));
         }
     }

@@ -20,6 +20,8 @@ import java.util.Map;
  * loading the whole file into its context.
  */
 public class DocumentOutlineTool implements Tool {
+    public static final String NAME = "document_outline";
+
 
     private static final Logger log = LoggerFactory.getLogger(DocumentOutlineTool.class);
 
@@ -47,7 +49,7 @@ public class DocumentOutlineTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("document_outline", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+        return new ToolDefinition(NAME, "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Returns the structural outline of a long document (PDF or Word .docx) — total " +
                "page count, approximate token count, and a tree of headings/bookmarks with their " +
                "page ranges. Use this FIRST when asked about a long document so you can decide " +

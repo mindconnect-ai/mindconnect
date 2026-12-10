@@ -75,7 +75,7 @@ class AgentBundleTest {
                 .setting(InstallationSetting.DATA_DIRECTORY, data)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(READER));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(READER));
 
             ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(READER, session);

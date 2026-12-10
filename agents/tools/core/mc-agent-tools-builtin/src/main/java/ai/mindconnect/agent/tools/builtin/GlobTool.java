@@ -30,6 +30,8 @@ import java.util.Set;
  * directories are skipped so they do not drown the model.
  */
 public class GlobTool implements Tool {
+    public static final String NAME = "glob";
+
 
     private static final Logger log = LoggerFactory.getLogger(GlobTool.class);
     private static final int DEFAULT_LIMIT = 200;
@@ -100,7 +102,7 @@ public class GlobTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("glob", description(), Map.of(
+        return new ToolDefinition(NAME, description(), Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "pattern", Map.of(

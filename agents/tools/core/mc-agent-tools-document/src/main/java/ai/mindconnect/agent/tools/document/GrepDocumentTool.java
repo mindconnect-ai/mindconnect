@@ -22,6 +22,8 @@ import java.util.regex.PatternSyntaxException;
  * so the model finds a clause without reading the whole document.
  */
 public class GrepDocumentTool implements Tool {
+    public static final String NAME = "grep_document";
+
 
     private static final Logger log = LoggerFactory.getLogger(GrepDocumentTool.class);
     private static final int DEFAULT_CONTEXT_LINES = 2;
@@ -53,7 +55,7 @@ public class GrepDocumentTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("grep_document", "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
+        return new ToolDefinition(NAME, "Opens a file on the filesystem. A file the user attached to this chat is one too when the prompt names a path for it — pass that path; without a path it is not on the filesystem and vector_search is the way to it. " +
                "Searches inside a single long document (PDF or Word .docx) for a regex pattern. " +
                "Returns each match with `[page N]` and the surrounding lines, so you can locate " +
                "specific clauses or terms without reading the whole file.\n" +

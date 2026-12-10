@@ -25,18 +25,18 @@ class ExtensionLevelsTest {
 
     static final class Namespaces implements ExtensionActivationRepository {
         final Map<ExtensionId, ExtensionActivation> decisions = new HashMap<>();
-        @Override public Optional<ExtensionActivation> find(ExtensionId id) { return Optional.ofNullable(decisions.get(id)); }
-        @Override public List<ExtensionActivation> all() { return List.copyOf(decisions.values()); }
+        @Override public Optional<ExtensionActivation> findById(ExtensionId id) { return Optional.ofNullable(decisions.get(id)); }
+        @Override public List<ExtensionActivation> findAll() { return List.copyOf(decisions.values()); }
         @Override public void save(ExtensionActivation activation) { decisions.put(activation.extensionId(), activation); }
-        @Override public void delete(ExtensionId id) { decisions.remove(id); }
+        @Override public void deleteById(ExtensionId id) { decisions.remove(id); }
     }
 
     static final class Brands implements BrandActivationRepository {
         final Map<String, BrandActivation> decisions = new HashMap<>();
-        @Override public Optional<BrandActivation> find(String brand, ExtensionId id) { return Optional.ofNullable(decisions.get(brand + "/" + id)); }
-        @Override public List<BrandActivation> all(String brand) { return decisions.values().stream().filter(a -> a.brand().equals(brand)).toList(); }
+        @Override public Optional<BrandActivation> findById(String brand, ExtensionId id) { return Optional.ofNullable(decisions.get(brand + "/" + id)); }
+        @Override public List<BrandActivation> findByBrand(String brand) { return decisions.values().stream().filter(a -> a.brand().equals(brand)).toList(); }
         @Override public void save(BrandActivation activation) { decisions.put(activation.brand() + "/" + activation.extensionId(), activation); }
-        @Override public void delete(String brand, ExtensionId id) { decisions.remove(brand + "/" + id); }
+        @Override public void deleteById(String brand, ExtensionId id) { decisions.remove(brand + "/" + id); }
     }
 
     private static final ExtensionId ACME = ExtensionId.of("acme-crm");
