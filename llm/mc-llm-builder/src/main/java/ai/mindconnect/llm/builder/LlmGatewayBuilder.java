@@ -53,7 +53,7 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 public final class LlmGatewayBuilder {
 
     static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
-            "ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle");
+            "ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle");
     private static final OptionalModule FILE_REPOSITORY = OptionalModule.ours("mc-llm-management-file",
             "ai.mindconnect.llm.adapter.file.FileLlmRepositoryFactory");
     private static final OptionalModule PG_REPOSITORY = OptionalModule.ours("mc-llm-management-pg",
@@ -87,7 +87,7 @@ public final class LlmGatewayBuilder {
     }
 
     /**
-     * Where the chat models come from, such as {@code LlmStandardModelBundle.create()}; the
+     * Where the chat models come from, such as {@code StandardLlmModelBundle.create()}; the
      * gateway bundle closes each when it is closed. A later one wins for a provider an earlier one
      * also serves.
      */

@@ -22,9 +22,9 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LlmStandardModelBundleTest {
+class StandardLlmModelBundleTest {
 
-    private final LlmStandardModelBundle standard = new LlmStandardModelBundle(new OkHttpClient(), TestJson.MAPPER);
+    private final StandardLlmModelBundle standard = new StandardLlmModelBundle(new OkHttpClient(), TestJson.MAPPER);
 
     @Test
     void everyProviderHasAChatModel() {
@@ -41,7 +41,7 @@ class LlmStandardModelBundleTest {
     @Test
     void closeShutsTheClientDown() {
         OkHttpClient http = new OkHttpClient();
-        LlmStandardModelBundle own = new LlmStandardModelBundle(http, TestJson.MAPPER);
+        StandardLlmModelBundle own = new StandardLlmModelBundle(http, TestJson.MAPPER);
 
         own.close();
 
@@ -78,7 +78,7 @@ class LlmStandardModelBundleTest {
                         }
                     });
 
-            new LlmStandardModelBundle(http, TestJson.MAPPER).close();
+            new StandardLlmModelBundle(http, TestJson.MAPPER).close();
 
             assertThat(answered.getCount()).isZero();
             assertThat(http.dispatcher().executorService().isTerminated()).isTrue();
@@ -90,7 +90,7 @@ class LlmStandardModelBundleTest {
 
     @Test
     void createNeedsNothingFromTheCaller() {
-        try (LlmStandardModelBundle created = LlmStandardModelBundle.create()) {
+        try (StandardLlmModelBundle created = StandardLlmModelBundle.create()) {
             assertThat(created.chatModel()).containsOnlyKeys(everyStandardProvider());
         }
     }

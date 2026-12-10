@@ -57,6 +57,6 @@ public interface LlmChatModel {
      * {@link Cancellation} through the four-argument form.
      */
     default LlmChatResponse chat(LlmModelEndpoint endpoint, LlmChatModelRequest request) {
-        return chat(endpoint, request, Cancellation.none(), LlmCallListener.NOOP);
+        return chat(endpoint, request, Cancellation.none(), LlmCallListener.NONE);
     }
 }

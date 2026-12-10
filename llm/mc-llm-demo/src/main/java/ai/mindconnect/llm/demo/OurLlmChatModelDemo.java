@@ -5,7 +5,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
@@ -34,11 +34,11 @@ public final class OurLlmChatModelDemo {
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
         // Our models with an HTTP client of their own, closed at the end of the block.
-        try (LlmStandardModelBundle bundle = LlmStandardModelBundle.create()) {
+        try (StandardLlmModelBundle bundle = StandardLlmModelBundle.create()) {
             LlmChatModel chatModel = bundle.chatModel().get(StandardLlmModelProviderId.OPENAI.id());
             chatModel.chatStreaming(LlmModelRequestMapper.endpoint(config),
                     LlmModelRequestMapper.chatRequest(config, request), DemoConsole::print, Cancellation.none(),
-                    LlmCallListener.NOOP);
+                    LlmCallListener.NONE);
         }
     }
 }

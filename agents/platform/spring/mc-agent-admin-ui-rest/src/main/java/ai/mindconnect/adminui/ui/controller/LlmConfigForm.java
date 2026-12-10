@@ -8,8 +8,8 @@ import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 
 import java.util.Map;
@@ -102,13 +102,13 @@ final class LlmConfigForm {
         }
     }
     /** {@code null} when the "Retry on rate limit" toggle is off, which means no retry. */
-    static RetryConfig retryFrom(FormBody body) {
+    static RetryPolicy retryFrom(FormBody body) {
         if (!body.bool("retryEnabled", false)) return null;
-        return new RetryConfig(
+        return new RetryPolicy(
                 true,
-                body.num("retryMaxAttempts", RetryConfig.DEFAULT_MAX_ATTEMPTS),
-                body.longNum("retryBaseBackoffMillis", RetryConfig.DEFAULT_BASE_BACKOFF_MILLIS),
-                body.longNum("retryMaxBackoffMillis", RetryConfig.DEFAULT_MAX_BACKOFF_MILLIS));
+                body.num("retryMaxAttempts", RetryPolicy.DEFAULT_MAX_ATTEMPTS),
+                body.longNum("retryBaseBackoffMillis", RetryPolicy.DEFAULT_BASE_BACKOFF_MILLIS),
+                body.longNum("retryMaxBackoffMillis", RetryPolicy.DEFAULT_MAX_BACKOFF_MILLIS));
     }
     /**
      * A blank value removes the key ("(default)" means "omit it"). Specs of other
@@ -152,9 +152,9 @@ final class LlmConfigForm {
         return capabilities;
     }
     /** A blank or non-positive value means no throttling: {@code null}. */
-    static RateLimitConfig rateLimitFrom(FormBody body) {
+    static RateLimit rateLimitFrom(FormBody body) {
         Integer max = body.numOrNull("maxConcurrentRequests");
         if (max == null || max < 1) return null;
-        return RateLimitConfig.of(max);
+        return RateLimit.of(max);
     }
 }

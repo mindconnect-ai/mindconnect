@@ -14,7 +14,7 @@ package ai.mindconnect.llm.management.domain;
  * @param baseBackoffMillis backoff for the first retry; doubles each subsequent attempt
  * @param maxBackoffMillis  ceiling for a single computed backoff (does not cap a server Retry-After)
  */
-public record RetryConfig(
+public record RetryPolicy(
         boolean enabled,
         int maxAttempts,
         long baseBackoffMillis,
@@ -26,16 +26,16 @@ public record RetryConfig(
     public static final long DEFAULT_MAX_BACKOFF_MILLIS = 30_000L;
 
     /** Normalises out-of-range values so a malformed config can't disable backoff or loop forever. */
-    public RetryConfig {
+    public RetryPolicy {
         if (maxAttempts < 1) maxAttempts = 1;
         if (baseBackoffMillis < 0) baseBackoffMillis = 0;
         if (maxBackoffMillis < baseBackoffMillis) maxBackoffMillis = baseBackoffMillis;
     }
 
     /** The stored form's entry point: every field is optional and takes its default when missing. */
-    public static RetryConfig fromJson(Boolean enabled, Integer maxAttempts, Long baseBackoffMillis,
+    public static RetryPolicy fromJson(Boolean enabled, Integer maxAttempts, Long baseBackoffMillis,
                                        Long maxBackoffMillis) {
-        return new RetryConfig(
+        return new RetryPolicy(
                 enabled != null ? enabled : DEFAULT_ENABLED,
                 maxAttempts != null ? maxAttempts : DEFAULT_MAX_ATTEMPTS,
                 baseBackoffMillis != null ? baseBackoffMillis : DEFAULT_BASE_BACKOFF_MILLIS,

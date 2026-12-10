@@ -1,13 +1,13 @@
 package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class RetryConfigTest {
+class RetryPolicyTest {
 
     private final ObjectMapper mapper = TestJson.MAPPER;
 
@@ -51,16 +51,16 @@ class RetryConfigTest {
 
     @Test
     void partialRetryBlockDefaultsMissingFields() {
-        RetryConfig r = RetryConfig.fromJson(null, 3, null, null);
+        RetryPolicy r = RetryPolicy.fromJson(null, 3, null, null);
         assertThat(r.enabled()).isTrue();
         assertThat(r.maxAttempts()).isEqualTo(3);
-        assertThat(r.baseBackoffMillis()).isEqualTo(RetryConfig.DEFAULT_BASE_BACKOFF_MILLIS);
-        assertThat(r.maxBackoffMillis()).isEqualTo(RetryConfig.DEFAULT_MAX_BACKOFF_MILLIS);
+        assertThat(r.baseBackoffMillis()).isEqualTo(RetryPolicy.DEFAULT_BASE_BACKOFF_MILLIS);
+        assertThat(r.maxBackoffMillis()).isEqualTo(RetryPolicy.DEFAULT_MAX_BACKOFF_MILLIS);
     }
 
     @Test
     void backoffIsExponentialAndCapped() {
-        RetryConfig r = new RetryConfig(true, 6, 1000, 5000);
+        RetryPolicy r = new RetryPolicy(true, 6, 1000, 5000);
         assertThat(r.backoffForAttempt(1, 0)).isEqualTo(1000);  // 1000 * 2^0
         assertThat(r.backoffForAttempt(2, 0)).isEqualTo(2000);  // 1000 * 2^1
         assertThat(r.backoffForAttempt(3, 0)).isEqualTo(4000);  // 1000 * 2^2
@@ -70,7 +70,7 @@ class RetryConfigTest {
 
     @Test
     void serverRetryAfterIsHonouredInFull_notCappedAtMaxBackoff() {
-        RetryConfig r = new RetryConfig(true, 4, 1000, 5000);
+        RetryPolicy r = new RetryPolicy(true, 4, 1000, 5000);
         // Server hint wins over the computed exponential value...
         assertThat(r.backoffForAttempt(1, 3_000)).isEqualTo(3_000);
         // ...and is honoured IN FULL even when it exceeds maxBackoffMillis,
@@ -80,12 +80,12 @@ class RetryConfigTest {
         assertThat(r.backoffForAttempt(1, 60_000)).isEqualTo(60_000);
         // Only the generous safety ceiling bounds an absurd header value.
         assertThat(r.backoffForAttempt(1, 999_999_999L))
-                .isEqualTo(RetryConfig.RETRY_AFTER_CEILING_MILLIS);
+                .isEqualTo(RetryPolicy.RETRY_AFTER_CEILING_MILLIS);
     }
 
     @Test
     void invalidValuesAreNormalised() {
-        RetryConfig r = new RetryConfig(true, 0, -5, -1);
+        RetryPolicy r = new RetryPolicy(true, 0, -5, -1);
         assertThat(r.maxAttempts()).isEqualTo(1);       // floored to 1
         assertThat(r.baseBackoffMillis()).isEqualTo(0); // floored to 0
         assertThat(r.maxBackoffMillis()).isEqualTo(0);  // raised to baseBackoff

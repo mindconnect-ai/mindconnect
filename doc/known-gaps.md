@@ -120,7 +120,7 @@ and the rule it violates.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: one type per concept.
 - [ ] **llm/mc-llm-model-standard, mc-llm-management-api** The ids of our providers are listed twice: `StandardLlmModelProviderId` (what our models are bound to) and `StandardLlmModelProvider` (what the admin form shows). `StandardProviderModelTest` in `mc-llm-gateway` holds them together; a provider added to one list fails it until added to the other.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: Look left and right (one list).
-- [ ] **llm/mc-llm-gateway-api** `LlmChatGateway.chat(request, cancellation, listener)` calls `listener.onCall` without a null check, while the chat models tolerate a `null` listener; callers pass `LlmCallListener.NOOP` today, but the contract is not written down.
+- [ ] **llm/mc-llm-gateway-api** `LlmChatGateway.chat(request, cancellation, listener)` calls `listener.onCall` without a null check, while the chat models tolerate a `null` listener; callers pass `LlmCallListener.NONE` today, but the contract is not written down.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: Javadoc says the invariant.
 
 - [ ] **agents/tools/vector/mc-agent-tools-vector** `vector_ingest_file` reads documents through Tika's `DocumentTextReader` now, as `web_read` does; the document module's `DocumentReader` kept section headings as separate lines, Tika gives the text as it flows. Whether the chunks should keep headings as context is open.

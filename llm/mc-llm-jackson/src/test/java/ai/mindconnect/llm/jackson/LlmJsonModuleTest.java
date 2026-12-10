@@ -10,8 +10,8 @@ import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -42,7 +42,7 @@ class LlmJsonModuleTest {
         params.put("top_p", 0.9);
         LlmConfig config = new LlmConfig(LlmConfigId.of("cfg-1"), "agent-default", StandardLlmModelProvider.OPENAI,
                 "gpt-5.4-mini", "https://api.openai.com/v1", "enc:abc", 0.3, 4096, params, 128000, false, null,
-                new RetryConfig(true, 3, 1000, 20000), new RateLimitConfig(2), LlmConfigType.CHAT,
+                new RetryPolicy(true, 3, 1000, 20000), new RateLimit(2), LlmConfigType.CHAT,
                 new LinkedHashSet<>(List.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION)),
                 List.of("fallback-a"), 7L);
 
@@ -66,7 +66,7 @@ class LlmJsonModuleTest {
         String stored = "{\"id\":\"cfg-2\",\"name\":\"x\",\"provider\":\"OPENAI\",\"model\":\"m\",\"unknownField\":1,"
                 + "\"retry\":{\"maxAttempts\":2},\"rateLimit\":{\"maxConcurrentRequests\":0}}";
 
-        assertThat(mapper.readValue(stored, LlmConfig.class).toString()).isEqualTo("LlmConfig[id=cfg-2, name=x, provider=OPENAI, model=m, baseUrl=null, apiKey=null, defaultTemperature=0.0, maxOutputTokens=0, additionalParams={}, contextWindowTokens=null, isAlias=false, delegatesTo=null, retry=RetryConfig[enabled=true, maxAttempts=2, baseBackoffMillis=2000, maxBackoffMillis=30000], rateLimit=RateLimitConfig[maxConcurrentRequests=1], type=CHAT, capabilities=null, fallbackModels=[], version=null]");
+        assertThat(mapper.readValue(stored, LlmConfig.class).toString()).isEqualTo("LlmConfig[id=cfg-2, name=x, provider=OPENAI, model=m, baseUrl=null, apiKey=null, defaultTemperature=0.0, maxOutputTokens=0, additionalParams={}, contextWindowTokens=null, isAlias=false, delegatesTo=null, retry=RetryPolicy[enabled=true, maxAttempts=2, baseBackoffMillis=2000, maxBackoffMillis=30000], rateLimit=RateLimit[maxConcurrentRequests=1], type=CHAT, capabilities=null, fallbackModels=[], version=null]");
     }
 
     @Test

@@ -13,7 +13,7 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -66,12 +66,12 @@ class LlmGatewayConfiguration {
 
     /** Closed with the context, so okhttp's threads do not outlive it. */
     @Bean(destroyMethod = "close")
-    LlmStandardModelBundle llmModelBundle(ObjectMapper json) {
-        return LlmStandardModelBundle.create(json);
+    StandardLlmModelBundle llmModelBundle(ObjectMapper json) {
+        return StandardLlmModelBundle.create(json);
     }
 
     @Bean
-    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle) {
+    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, StandardLlmModelBundle llmModelBundle) {
         LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), SecretCipher.noEncryption());
         return new DefaultLlmChatGateway(llmConfigRepository, llmModelBundle.chatModel(), resolver);
     }

@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.builder;
 
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 
 /**
  * Our models, in a class of their own so that the builder touches {@code mc-llm-model-standard}
@@ -13,6 +13,6 @@ final class StandardModelBundleFactory {
     }
 
     static LlmModelBundle create() {
-        return LlmStandardModelBundle.create();
+        return StandardLlmModelBundle.create();
     }
 }

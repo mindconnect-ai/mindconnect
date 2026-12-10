@@ -15,8 +15,8 @@ import ai.mindconnect.llm.management.domain.LlmCapability;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.NamedLlmModelProvider;
-import ai.mindconnect.llm.management.domain.RateLimitConfig;
-import ai.mindconnect.llm.management.domain.RetryConfig;
+import ai.mindconnect.llm.management.domain.RateLimit;
+import ai.mindconnect.llm.management.domain.RetryPolicy;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /** The LLM configs of the properties: every field, a key reference, and the mistakes named by their property. */
@@ -60,8 +60,8 @@ class LlmConfigPropertyReaderTest {
         assertThat(read.capabilities()).containsExactly(LlmCapability.TOOL_CALLING, LlmCapability.VISION);
         assertThat(read.additionalParams()).containsExactly(Map.entry("reasoning_effort", "high"));
         assertThat(read.fallbackModels()).containsExactly("claude");
-        assertThat(read.retry()).isEqualTo(new RetryConfig(true, 5, 1000, RetryConfig.DEFAULT_MAX_BACKOFF_MILLIS));
-        assertThat(read.rateLimit()).isEqualTo(RateLimitConfig.of(3));
+        assertThat(read.retry()).isEqualTo(new RetryPolicy(true, 5, 1000, RetryPolicy.DEFAULT_MAX_BACKOFF_MILLIS));
+        assertThat(read.rateLimit()).isEqualTo(RateLimit.of(3));
         assertThat(read.isAlias()).isFalse();
         assertThat(read.version()).isNull();
 

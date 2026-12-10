@@ -34,6 +34,6 @@ public final class OwnLlmChatModelDemo {
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));
         chatModel.chatStreaming(LlmModelRequestMapper.endpoint(config), LlmModelRequestMapper.chatRequest(config, request),
-                DemoConsole::print, Cancellation.none(), LlmCallListener.NOOP);
+                DemoConsole::print, Cancellation.none(), LlmCallListener.NONE);
     }
 }

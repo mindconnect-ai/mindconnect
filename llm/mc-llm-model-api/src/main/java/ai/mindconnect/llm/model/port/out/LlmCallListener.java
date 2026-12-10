@@ -16,5 +16,5 @@ public interface LlmCallListener {
     void onCall(LlmCallEvent event);
 
     /** For callers that do not trace. */
-    LlmCallListener NOOP = event -> {};
+    LlmCallListener NONE = event -> {};
 }

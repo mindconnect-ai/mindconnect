@@ -91,7 +91,7 @@ class DefaultLlmChatGatewayFallbackTest {
                 chunk -> {
                     if (chunk instanceof LlmChatStreamChunk.TextDelta td) text.append(td.text());
                 },
-                Cancellation.none(), LlmCallListener.NOOP);
+                Cancellation.none(), LlmCallListener.NONE);
         return text.toString();
     }
 

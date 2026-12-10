@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit;
  * neither keep a finished program alive nor outlive its class loader. Close only bundles that own their client, as those
  * from {@link #create()} do; a client shared with others is closed by its owner.
  */
-public final class LlmStandardModelBundle implements LlmModelBundle {
+public final class StandardLlmModelBundle implements LlmModelBundle {
 
     /** How long {@link #close()} waits for okhttp's threads, at most: long enough to wind down, short enough to exit. */
     private static final Duration CLOSE_WAIT = Duration.ofSeconds(2);
@@ -51,7 +51,7 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
     private final OkHttpClient http;
     private final ObjectMapper json;
 
-    public LlmStandardModelBundle(OkHttpClient http, ObjectMapper json) {
+    public StandardLlmModelBundle(OkHttpClient http, ObjectMapper json) {
         this.http = http;
         this.json = json;
     }
@@ -61,18 +61,18 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
      * The read timeout is long: a model that thinks before it streams its first token is silent
      * for a while, and okhttp's default of ten seconds would cut it off.
      */
-    public static LlmStandardModelBundle create() {
+    public static StandardLlmModelBundle create() {
         return create(new JsonMapperFactory(List.of()).create());
     }
 
     /** {@link #create()} with the program's own mapper, so a runtime keeps one. */
-    public static LlmStandardModelBundle create(ObjectMapper json) {
+    public static StandardLlmModelBundle create(ObjectMapper json) {
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(120, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
-        return new LlmStandardModelBundle(http, json);
+        return new StandardLlmModelBundle(http, json);
     }
 
     /**
@@ -136,7 +136,7 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
      */
     private static void awaitConnectionThreads(Instant deadline) throws InterruptedException {
         while (Instant.now().isBefore(deadline) && Thread.getAllStackTraces().keySet().stream()
-                .map(Thread::getName).anyMatch(LlmStandardModelBundle::isConnectionThread)) {
+                .map(Thread::getName).anyMatch(StandardLlmModelBundle::isConnectionThread)) {
             Thread.sleep(10);
         }
     }

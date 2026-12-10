@@ -35,7 +35,7 @@ final class SessionAdapterFactory {
 
     /** Our models, which {@code model(LlmConfig...)} speaks to the providers with. */
     private static final OptionalModule STANDARD_MODEL = OptionalModule.ours("mc-llm-model-standard",
-            "ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle");
+            "ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle");
 
     /**
      * Fails at once, naming the artifact, when the module {@code model(LlmConfig...)} needs is missing —

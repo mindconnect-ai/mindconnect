@@ -25,7 +25,7 @@ import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
+import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -68,7 +68,7 @@ final class ConfiguredModel implements ModelSource {
                 .plugin(new LlmRepositoryPlugin(),
                         Plugin.of("llm-configs", into -> {
                             into.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configs));
-                            into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
+                            into.provide(LlmModelBundle.class, StandardLlmModelBundle::create);
                         }),
                         new FileLlmRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
         return chosen.name();

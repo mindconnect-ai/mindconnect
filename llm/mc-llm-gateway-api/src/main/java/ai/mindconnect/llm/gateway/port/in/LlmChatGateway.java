@@ -19,7 +19,7 @@ public interface LlmChatGateway {
      *
      * <p>The {@code listener} is invoked exactly once after the call ends —
      * successfully or with an error — with the verbatim provider wire bodies.
-     * Use {@link LlmCallListener#NOOP} to skip tracing.
+     * Use {@link LlmCallListener#NONE} to skip tracing.
      */
     void chatStreaming(LlmChatGatewayRequest request,
                        Consumer<LlmChatStreamChunk> handler,
@@ -29,11 +29,11 @@ public interface LlmChatGateway {
     default void chatStreaming(LlmChatGatewayRequest request,
                                 Consumer<LlmChatStreamChunk> handler,
                                 Cancellation cancellation) {
-        chatStreaming(request, handler, cancellation, LlmCallListener.NOOP);
+        chatStreaming(request, handler, cancellation, LlmCallListener.NONE);
     }
 
     default void chatStreaming(LlmChatGatewayRequest request, Consumer<LlmChatStreamChunk> handler) {
-        chatStreaming(request, handler, Cancellation.none(), LlmCallListener.NOOP);
+        chatStreaming(request, handler, Cancellation.none(), LlmCallListener.NONE);
     }
 
     /**
@@ -53,6 +53,6 @@ public interface LlmChatGateway {
     }
 
     default LlmChatResponse chat(LlmChatGatewayRequest request) {
-        return chat(request, Cancellation.none(), LlmCallListener.NOOP);
+        return chat(request, Cancellation.none(), LlmCallListener.NONE);
     }
 }

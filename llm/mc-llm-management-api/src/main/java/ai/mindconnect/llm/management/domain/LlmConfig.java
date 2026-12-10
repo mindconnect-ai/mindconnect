@@ -36,9 +36,9 @@ public record LlmConfig(
         /** Only meaningful when {@link #isAlias} is true. */
         String delegatesTo,
         /** Retry of transient provider errors (429/529); {@code null} means no retry, the call fails fast. */
-        RetryConfig retry,
+        RetryPolicy retry,
         /** Concurrency limit for in-flight requests of this config; {@code null} means no limit. */
-        RateLimitConfig rateLimit,
+        RateLimit rateLimit,
         /**
          * {@link LlmConfigType#CHAT} by default. Only chat models have sampling settings,
          * and each type is reached through its own port.
@@ -307,14 +307,14 @@ public record LlmConfig(
     }
 
     /** Returns a copy with the given retry policy ({@code null}: no retry — the call fails fast). */
-    public LlmConfig withRetry(RetryConfig retry) {
+    public LlmConfig withRetry(RetryPolicy retry) {
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
                 additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
                 fallbackModels, version);
     }
 
     /** Returns a copy with the given concurrency limit ({@code null}: no limit). */
-    public LlmConfig withRateLimit(RateLimitConfig rateLimit) {
+    public LlmConfig withRateLimit(RateLimit rateLimit) {
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
                 additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
                 fallbackModels, version);

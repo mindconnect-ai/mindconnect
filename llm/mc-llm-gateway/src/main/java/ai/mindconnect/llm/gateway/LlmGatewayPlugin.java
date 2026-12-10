@@ -30,7 +30,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * plugins contribute; with a key, its credentials are kept encrypted.
  *
  * <p>The models come from the given model bundle, such as
- * {@code LlmStandardModelBundle.create()}: which HTTP client they speak through
+ * {@code StandardLlmModelBundle.create()}: which HTTP client they speak through
  * is the bundle's business, not the runtime's. The plugin closes the
  * bundle when it is closed.
  */
@@ -58,7 +58,7 @@ public final class LlmGatewayPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         // Taken now: whether there are embeddings and transcription decides what is provided.
         modelBundle = registry.find(LlmModelBundle.class).orElseThrow(() -> new IllegalStateException(
-                "LlmGatewayPlugin needs an LlmModelBundle provided before it is installed, such as LlmStandardModelBundle.create()"));
+                "LlmGatewayPlugin needs an LlmModelBundle provided before it is installed, such as StandardLlmModelBundle.create()"));
         String encryptionKey = blankToNull(registry.setting(ENCRYPTION_KEY));
         SecretCipher encryption = new SecretCipher(encryptionKey);
         if (encryptionKey != null) {

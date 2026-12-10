@@ -32,7 +32,7 @@
             <artifactId>mc-llm-model-api</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- LlmStandardModelBundle.create() builds its mapper where every mapper comes from. -->
+        <!-- StandardLlmModelBundle.create() builds its mapper where every mapper comes from. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>

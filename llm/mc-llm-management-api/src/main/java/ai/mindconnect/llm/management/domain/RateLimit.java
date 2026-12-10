@@ -8,17 +8,17 @@ package ai.mindconnect.llm.management.domain;
  *
  * @param maxConcurrentRequests max in-flight requests for this config; min 1
  */
-public record RateLimitConfig(
+public record RateLimit(
         int maxConcurrentRequests
 ) {
     public static final int DEFAULT_MAX_CONCURRENT_REQUESTS = 4;
 
     /** Normalises out-of-range values so a malformed config can't disable the limit. */
-    public RateLimitConfig {
+    public RateLimit {
         if (maxConcurrentRequests < 1) maxConcurrentRequests = 1;
     }
 
-    public static RateLimitConfig of(int maxConcurrentRequests) {
-        return new RateLimitConfig(maxConcurrentRequests);
+    public static RateLimit of(int maxConcurrentRequests) {
+        return new RateLimit(maxConcurrentRequests);
     }
 }
