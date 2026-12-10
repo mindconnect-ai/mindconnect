@@ -1,6 +1,6 @@
 package ai.mindconnect.credentials.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -12,7 +12,7 @@ import ai.mindconnect.credentials.port.out.ConnectionRepository;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /** The credentials on files under the data directory; the {@link CredentialsPlugin} serves them. */
 public final class FileCredentialsPlugin implements Plugin {

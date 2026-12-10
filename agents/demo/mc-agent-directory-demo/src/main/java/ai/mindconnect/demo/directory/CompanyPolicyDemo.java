@@ -7,29 +7,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.ModelCall;
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * Company rules a developer cannot loosen, in a harness built on {@code DirectorySessionRuntimeBuilder}.

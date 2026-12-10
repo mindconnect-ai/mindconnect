@@ -10,8 +10,8 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.adapter.composite.CompositeLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
@@ -42,7 +42,7 @@ class LlmConfigFromConfigurationTest {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("pluginRegistry", registry);
         controller = new LlmConfigUiController(configs, new LlmConfigService(configs, null),
-                EncryptionHelper.noEncryption(), beans.getBeanProvider(EnvVarResolver.class), new OkHttpClient(), json,
+                SecretCipher.noEncryption(), beans.getBeanProvider(EnvVarResolver.class), new OkHttpClient(), json,
                 beans.getBeanProvider(PluginRegistry.class));
     }
 

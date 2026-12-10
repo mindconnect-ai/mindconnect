@@ -18,6 +18,15 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.plugin.hook.AfterHook;
+import ai.mindconnect.plugin.hook.AroundHook;
+import ai.mindconnect.plugin.hook.BeforeHook;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
+import ai.mindconnect.plugin.hook.HookPoint;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
+
 /**
  * {@link PluginRegistry} in memory, for one process. Installing is one
  * thread's business while the host comes up; running hooks and looking up
@@ -63,7 +72,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     /** Offers the typed settings on its own values and setting source, unless a host provides others. */
     public DefaultPluginRegistry() {
-        serviceMaker.provideDefault(SettingService.class, () -> SettingService.of(this));
+        serviceMaker.provideDefault(SettingService.class, () -> new RegistrySettingService(this));
     }
 
     @Override

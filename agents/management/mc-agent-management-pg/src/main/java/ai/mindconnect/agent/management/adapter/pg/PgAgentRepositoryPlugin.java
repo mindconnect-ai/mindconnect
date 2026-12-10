@@ -8,9 +8,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /** Agents in the Postgres database the {@link Sql} works on, created on first use. */
 public final class PgAgentRepositoryPlugin implements Plugin {

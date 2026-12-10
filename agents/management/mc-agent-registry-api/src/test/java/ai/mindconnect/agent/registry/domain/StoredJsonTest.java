@@ -3,7 +3,7 @@ package ai.mindconnect.agent.registry.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
-import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;

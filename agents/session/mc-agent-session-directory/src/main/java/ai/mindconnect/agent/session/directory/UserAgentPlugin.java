@@ -6,7 +6,7 @@ import java.util.List;
 import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Lets an agent hand tasks to the agents the user keeps in their own

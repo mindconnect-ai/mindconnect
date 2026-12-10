@@ -1,10 +1,10 @@
 package ai.mindconnect.namespace.adapter.file;
 
-import ai.mindconnect.common.util.FileTrees;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.common.file.FileTrees;
 import ai.mindconnect.filerepo.FileRepo;
-import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.namespace.port.out.NamespacePurge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

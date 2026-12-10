@@ -7,7 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
@@ -84,7 +84,7 @@ class CompositeLlmConfigRepositoryTest {
     @Test
     void the_plugin_combines_a_read_only_repository_of_the_registry_with_the_encrypted_store() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.provide(EncryptionHelper.class, () -> new EncryptionHelper("0123456789abcdef"));
+            registry.provide(SecretCipher.class, () -> new SecretCipher("0123456789abcdef"));
             registry.provide(ReadOnlyLlmConfigRepository.class,
                     () -> new ReadOnlyLlmConfigRepository(List.of(configured)));
             registry.install(new LlmRepositoryPlugin());
@@ -94,7 +94,7 @@ class CompositeLlmConfigRepositoryTest {
             assertThat(configs.findByName("openai")).contains(configured);
             configs.save(config("mine", "gpt-6-luna").withApiKey("not-a-real-key"));
             assertThat(configs.findByName("mine")).get().extracting(LlmConfig::apiKey).asString()
-                    .startsWith(EncryptionHelper.ENC);
+                    .startsWith(SecretCipher.ENC);
         }
     }
 

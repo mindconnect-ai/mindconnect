@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.filerepo.FileRepo;
-import ai.mindconnect.common.util.AtomicFiles;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;

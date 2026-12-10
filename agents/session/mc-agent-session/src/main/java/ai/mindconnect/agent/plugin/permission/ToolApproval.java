@@ -5,12 +5,12 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
-import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /** The question a call that has to ask puts to the user, and what its approval lets through. */
 final class ToolApproval {

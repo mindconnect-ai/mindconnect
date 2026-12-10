@@ -1,7 +1,7 @@
 package ai.mindconnect.cli;
 
 import ai.mindconnect.cli.agentclient.AgentClient;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.context.annotation.Bean;

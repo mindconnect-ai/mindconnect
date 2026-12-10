@@ -1,6 +1,6 @@
 package ai.mindconnect.workflow.persistence.file;
 
-import ai.mindconnect.common.util.Sha256;
+import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.execution.DefaultWorkflowContextFactory;

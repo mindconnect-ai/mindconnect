@@ -6,17 +6,17 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
-import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
-import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
+import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The in-process MCP gateway in a plugin host: registered servers, their tools and the connections to

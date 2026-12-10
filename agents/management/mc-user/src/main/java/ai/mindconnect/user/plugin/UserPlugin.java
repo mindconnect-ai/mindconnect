@@ -1,6 +1,6 @@
 package ai.mindconnect.user.plugin;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Supplier;
@@ -10,11 +10,11 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarSource;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.user.adapter.env.EncryptingUserRepository;
 import ai.mindconnect.user.adapter.env.UserEnvVarResolver;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
@@ -41,7 +41,7 @@ import ai.mindconnect.user.service.UserTimeZones;
  *
  * <p>Installation-wide, not per namespace: a user is the same person in every
  * namespace. A user's own variables are secrets, kept encrypted when the
- * registry has an {@link EncryptionHelper}.
+ * registry has an {@link SecretCipher}.
  */
 public final class UserPlugin implements Plugin {
 
@@ -102,9 +102,9 @@ public final class UserPlugin implements Plugin {
     }
 
     private static UserRepository encrypting(UserRepository userRepository, PluginRegistry registry) {
-        EncryptionHelper encryption = registry.find(EncryptionHelper.class).orElse(null);
+        SecretCipher encryption = registry.find(SecretCipher.class).orElse(null);
         if (encryption == null) {
-            log.warn("No EncryptionHelper — users' own variables are stored unencrypted");
+            log.warn("No SecretCipher — users' own variables are stored unencrypted");
             return userRepository;
         }
         EncryptingUserRepository encrypting = new EncryptingUserRepository(userRepository, encryption);

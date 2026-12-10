@@ -1,7 +1,7 @@
 package ai.mindconnect.cli;
 
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

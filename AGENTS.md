@@ -8,7 +8,7 @@ shared, and `agents/` builds on the others:
 
 | Area | What it is |
 |------|------------|
-| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, web scraping, MiniScript, seeding, plugins) |
+| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, MiniScript, seeding, plugins) |
 | `taskqueue/` | dependency-free task queue: virtual-thread workers, suspend/resume, retries, cron, optional Postgres store |
 | `workflow/` | small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, admin UI |
 | `llm/` | the LLM gateway: talking to a model by the name of its config, and managing those configs |

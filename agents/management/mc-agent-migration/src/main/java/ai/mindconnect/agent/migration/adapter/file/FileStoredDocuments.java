@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

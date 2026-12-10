@@ -8,7 +8,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.common.util.McEnv;
+import ai.mindconnect.common.env.McEnv;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;

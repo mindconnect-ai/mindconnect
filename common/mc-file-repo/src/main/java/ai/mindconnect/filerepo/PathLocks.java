@@ -1,6 +1,6 @@
 package ai.mindconnect.filerepo;
 
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -94,7 +94,7 @@ public class PathLocks {
     }
 
     /** Whether the current thread is inside {@link #withLock}. */
-    public static boolean isHeldByCurrentThread() {
+    static boolean isHeldByCurrentThread() {
         return HELD.get() != null;
     }
 

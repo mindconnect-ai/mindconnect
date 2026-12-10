@@ -1,6 +1,6 @@
 package ai.mindconnect.workflow.persist;
 
-import ai.mindconnect.common.util.Sha256;
+import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.workflow.domain.IfData;
 import ai.mindconnect.workflow.domain.StepContainerData;
 import ai.mindconnect.workflow.domain.StepData;

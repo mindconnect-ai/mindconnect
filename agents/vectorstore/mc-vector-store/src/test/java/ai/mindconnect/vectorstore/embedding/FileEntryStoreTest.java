@@ -87,7 +87,7 @@ class FileEntryStoreTest {
 
     @Test
     void files_written_before_are_read_and_replaced_under_their_names() throws Exception {
-        String hash = ai.mindconnect.common.util.Sha256.hex(INBOX.type() + "\u001f" + INBOX.source() + "\u001f"
+        String hash = ai.mindconnect.common.crypto.Sha256.hex(INBOX.type() + "\u001f" + INBOX.source() + "\u001f"
                 + INBOX.container() + "\u001f" + INBOX.id() + "\u001f" + MODEL);
         Path entry = dir.resolve("entries").resolve(hash.substring(0, 2)).resolve(hash + ".json");
         Files.createDirectories(entry.getParent());

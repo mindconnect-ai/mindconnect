@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import java.util.ArrayList;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -9,15 +9,15 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
-import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
+import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
+import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
+import ai.mindconnect.agent.tool.service.SpiToolRegistry;
+import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

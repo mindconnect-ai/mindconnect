@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management.initialdata;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -68,7 +68,7 @@ public record FieldChange(String field, String before, String after) {
         if (value == null) return null;
         String text = value.asText();
         if (EnvVarResolver.containsPlaceholder(text)) return text;
-        if (text.startsWith(EncryptionHelper.ENC)) return "(encrypted)";
+        if (text.startsWith(SecretCipher.ENC)) return "(encrypted)";
         return "••••••••";
     }
 

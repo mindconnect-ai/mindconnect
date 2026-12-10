@@ -1,29 +1,29 @@
 package ai.mindconnect.agent.plugin.subagent;
 
 import java.util.ArrayList;
-import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
+import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
-import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.session.domain.ToolOffer;
-import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;

@@ -6,7 +6,7 @@ import ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvPlugin;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

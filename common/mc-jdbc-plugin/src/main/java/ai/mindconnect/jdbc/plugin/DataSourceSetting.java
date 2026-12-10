@@ -1,9 +1,9 @@
 package ai.mindconnect.jdbc.plugin;
 
-import ai.mindconnect.plugin.DefaultValue;
-import ai.mindconnect.plugin.Formerly;
-import ai.mindconnect.plugin.Secret;
-import ai.mindconnect.plugin.SettingPrefix;
+import ai.mindconnect.plugin.setting.DefaultValue;
+import ai.mindconnect.plugin.setting.Formerly;
+import ai.mindconnect.plugin.setting.Secret;
+import ai.mindconnect.plugin.setting.SettingPrefix;
 
 /**
  * How to reach one data source: {@code datasource.url} for the default, {@code datasource.traces.url}

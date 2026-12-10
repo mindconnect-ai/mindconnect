@@ -1,9 +1,9 @@
 package ai.mindconnect.llm;
 
-import ai.mindconnect.llm.management.domain.LlmConfigId;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.adapter.env.EncryptingLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ class EncryptingLlmConfigRepositoryTest {
         @Override public void deleteById(LlmConfigId id) {}
     }
 
-    private final EncryptionHelper encryption = new EncryptionHelper("0123456789abcdef");
+    private final SecretCipher encryption = new SecretCipher("0123456789abcdef");
 
     private EncryptingLlmConfigRepository repo(CapturingRepo delegate) {
         return new EncryptingLlmConfigRepository(delegate, encryption);
@@ -44,7 +44,7 @@ class EncryptingLlmConfigRepositoryTest {
     void plainKeyIsEncrypted() {
         var delegate = new CapturingRepo();
         repo(delegate).save(withKey("sk-plain-secret"));
-        assertThat(delegate.saved.apiKey()).startsWith(EncryptionHelper.ENC);
+        assertThat(delegate.saved.apiKey()).startsWith(SecretCipher.ENC);
     }
 
     @Test
@@ -64,7 +64,7 @@ class EncryptingLlmConfigRepositoryTest {
     @Test
     void alreadyEncryptedKeyIsNotDoubleEncrypted() {
         var delegate = new CapturingRepo();
-        String already = EncryptionHelper.ENC + "somebase64==";
+        String already = SecretCipher.ENC + "somebase64==";
         repo(delegate).save(withKey(already));
         assertThat(delegate.saved.apiKey()).isEqualTo(already);
     }
@@ -73,7 +73,7 @@ class EncryptingLlmConfigRepositoryTest {
     void a_key_of_the_earlier_scheme_is_stored_in_the_current_one() throws Exception {
         Cipher ecb = Cipher.getInstance("AES/ECB/PKCS5Padding");
         ecb.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("0123456789abcdef".getBytes(StandardCharsets.UTF_8), "AES"));
-        String earlier = EncryptionHelper.ENC
+        String earlier = SecretCipher.ENC
                 + Base64.getEncoder().encodeToString(ecb.doFinal("sk-plain-secret".getBytes(StandardCharsets.UTF_8)));
         var delegate = new CapturingRepo();
 
@@ -89,7 +89,7 @@ class EncryptingLlmConfigRepositoryTest {
     @Test
     void plainPrefixedKeyIsStoredVerbatim() {
         var delegate = new CapturingRepo();
-        repo(delegate).save(withKey(EncryptionHelper.PLAIN + "my-key"));
-        assertThat(delegate.saved.apiKey()).isEqualTo(EncryptionHelper.PLAIN + "my-key");
+        repo(delegate).save(withKey(SecretCipher.PLAIN + "my-key"));
+        assertThat(delegate.saved.apiKey()).isEqualTo(SecretCipher.PLAIN + "my-key");
     }
 }

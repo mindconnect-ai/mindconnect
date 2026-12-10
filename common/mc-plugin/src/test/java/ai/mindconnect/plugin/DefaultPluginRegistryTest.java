@@ -18,6 +18,12 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 
+import ai.mindconnect.plugin.hook.BeforeHook;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
+import ai.mindconnect.plugin.hook.HookPoint;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
+
 /** Plugins, what they share, and the order hooks run in. */
 class DefaultPluginRegistryTest {
 

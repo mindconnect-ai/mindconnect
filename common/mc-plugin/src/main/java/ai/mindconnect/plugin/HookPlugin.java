@@ -3,6 +3,8 @@ package ai.mindconnect.plugin;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
+import ai.mindconnect.plugin.hook.HookPoint;
+
 /**
  * A plugin that registers one hook and nothing else, made by {@link Plugin#around},
  * {@link Plugin#before} and {@link Plugin#after}. Each has a name of its own, since a

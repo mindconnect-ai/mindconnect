@@ -1,7 +1,7 @@
 package ai.mindconnect.user.adapter.env;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
 
@@ -22,9 +22,9 @@ import java.util.Optional;
 public class EncryptingUserRepository implements UserRepository {
 
     private final UserRepository delegate;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
-    public EncryptingUserRepository(UserRepository delegate, EncryptionHelper encryption) {
+    public EncryptingUserRepository(UserRepository delegate, SecretCipher encryption) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.encryption = Objects.requireNonNull(encryption, "encryption");
     }

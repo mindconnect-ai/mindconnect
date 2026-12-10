@@ -5,12 +5,12 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
 
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SettingService;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * The settings every plugin of an installation reads alike, so one value moves all of them: the

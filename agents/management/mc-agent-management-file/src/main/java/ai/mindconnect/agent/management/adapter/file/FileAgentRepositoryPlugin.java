@@ -4,14 +4,14 @@ import java.util.List;
 
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.plugin.setting.Setting;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /** Agents on files under the data directory, a folder per namespace. */
 public final class FileAgentRepositoryPlugin implements Plugin {

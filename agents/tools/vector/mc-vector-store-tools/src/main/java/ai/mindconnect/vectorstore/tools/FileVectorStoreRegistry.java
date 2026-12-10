@@ -1,6 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.filerepo.PathLocks;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.vectorstore.embedding.EntityRef;

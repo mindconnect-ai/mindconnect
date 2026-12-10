@@ -11,7 +11,7 @@ import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.service.UnavailableToolWarning;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Our tools — bash, files, web, whatever the {@code mc-agent-tools-*} modules on the classpath

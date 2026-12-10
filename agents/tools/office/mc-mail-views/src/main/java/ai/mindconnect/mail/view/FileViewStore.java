@@ -1,8 +1,8 @@
 package ai.mindconnect.mail.view;
 
-import ai.mindconnect.common.util.AtomicFiles;
-import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 

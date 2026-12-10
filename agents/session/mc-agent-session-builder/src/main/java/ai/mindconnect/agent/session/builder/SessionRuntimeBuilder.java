@@ -3,7 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import java.util.ArrayList;
 import java.nio.file.Path;
 import java.util.function.Supplier;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -18,16 +18,16 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.InputGuard;
 import ai.mindconnect.agent.session.port.out.OutputGuard;
-import ai.mindconnect.agent.session.port.out.ApprovalMemory;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tools.mcp.McpServer;
-import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.common.Facade;
 
 /**
  * Puts a session runtime together in this process. Without a word it is complete but for the

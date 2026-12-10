@@ -2,10 +2,10 @@ package ai.mindconnect.llm;
 
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +29,7 @@ class LlmConfigResolvedTest {
                 EnvVarResolver.of(Map.of("OPENAI_API_KEY", "sk-server", "LLM_MODEL", "gpt-4o")));
         var cfg = config("${LLM_MODEL}", "https://api.openai.com", "${OPENAI_API_KEY}");
 
-        var r = LlmConfigResolver.resolved(cfg, chain, EncryptionHelper.noEncryption());
+        var r = LlmConfigResolver.resolved(cfg, chain, SecretCipher.noEncryption());
 
         assertThat(r.apiKey()).isEqualTo("sk-alice");
         assertThat(r.model()).isEqualTo("gpt-4o");
@@ -48,7 +48,7 @@ class LlmConfigResolvedTest {
                 EnvVarResolver.of(Map.of("OPENAI_BASE_URL", "https://api.openai.com", "LLM_MODEL", "gpt-4o")));
         var cfg = config("${LLM_MODEL}", "${OPENAI_BASE_URL}", "${OPENAI_API_KEY}");
 
-        var r = LlmConfigResolver.resolved(cfg, chain, EncryptionHelper.noEncryption());
+        var r = LlmConfigResolver.resolved(cfg, chain, SecretCipher.noEncryption());
 
         assertThat(r.apiKey()).isEqualTo("sk-alice");
         assertThat(r.baseUrl()).isEqualTo("https://api.openai.com");
@@ -105,12 +105,12 @@ class LlmConfigResolvedTest {
                 .hasMessageContaining("DEFINITELY_NOT_SET_XYZ");
     }
 
-    // --- resolved(EncryptionHelper) — env expansion + decryption ---
+    // --- resolved(SecretCipher) — env expansion + decryption ---
 
     @Test
     void resolvedWithEncryptionDecryptsEncPrefix() throws Exception {
-        var encryption = new EncryptionHelper("0123456789abcdef"); // 16-byte AES key
-        String encrypted = EncryptionHelper.ENC + encryption.encrypt("real-api-key");
+        var encryption = new SecretCipher("0123456789abcdef"); // 16-byte AES key
+        String encrypted = SecretCipher.ENC + encryption.encrypt("real-api-key");
 
         var cfg = config("gpt-4o", "https://api.openai.com", encrypted);
         assertThat(LlmConfigResolver.resolved(cfg, encryption).apiKey()).isEqualTo("real-api-key");
@@ -118,14 +118,14 @@ class LlmConfigResolvedTest {
 
     @Test
     void resolvedWithEncryptionHandlesPlainPrefix() {
-        var encryption = new EncryptionHelper("0123456789abcdef");
+        var encryption = new SecretCipher("0123456789abcdef");
         var cfg = config("gpt-4o", "https://api.openai.com", "plain:my-key");
         assertThat(LlmConfigResolver.resolved(cfg, encryption).apiKey()).isEqualTo("my-key");
     }
 
     @Test
     void resolvedWithEncryptionHandlesBareKey() {
-        var encryption = new EncryptionHelper("0123456789abcdef");
+        var encryption = new SecretCipher("0123456789abcdef");
         var cfg = config("gpt-4o", "https://api.openai.com", "sk-bare");
         assertThat(LlmConfigResolver.resolved(cfg, encryption).apiKey()).isEqualTo("sk-bare");
     }
@@ -134,8 +134,8 @@ class LlmConfigResolvedTest {
     void resolvedWithEncryptionExpandsEnvVarThenDecrypts() throws Exception {
         // Simulates: apiKey stored as "${MY_KEY}" in JSON, env var holds enc:… value.
         // We can't inject env here, so we use the default fallback to carry the enc: value.
-        var encryption = new EncryptionHelper("0123456789abcdef");
-        String encrypted = EncryptionHelper.ENC + encryption.encrypt("secret");
+        var encryption = new SecretCipher("0123456789abcdef");
+        String encrypted = SecretCipher.ENC + encryption.encrypt("secret");
 
         // Store the encrypted value as a default fallback so resolved() picks it up
         var cfg = config("gpt-4o", "https://api.openai.com", "${ABSENT_VAR:" + encrypted + "}");
@@ -144,7 +144,7 @@ class LlmConfigResolvedTest {
 
     @Test
     void resolvedWithEncryptionAlsoExpandsBaseUrl() throws Exception {
-        var encryption = new EncryptionHelper("0123456789abcdef");
+        var encryption = new SecretCipher("0123456789abcdef");
         var cfg = config("gpt-4o", "${MY_BASE_URL:https://custom.api.com}", "key");
         assertThat(LlmConfigResolver.resolved(cfg, encryption).baseUrl()).isEqualTo("https://custom.api.com");
     }

@@ -3,13 +3,13 @@ package ai.mindconnect.agent.tools.usermemory.adapter.file;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryRepository;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

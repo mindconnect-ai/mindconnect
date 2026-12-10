@@ -10,7 +10,9 @@ sub-agents, permissions, memory, guards. This page explains what a plugin is and
 installed in. The practical steps are on [Guards and hooks](./guards-and-hooks.md#writing-a-plugin);
 every place a plugin can step in is on [Hook points](./hook-points.md).
 
-The types live in `mc-plugin` (package `ai.mindconnect.plugin`); a bare `AgentLoop` has no registry.
+The types live in `mc-plugin`: `Plugin` and `PluginRegistry` in package `ai.mindconnect.plugin`, the
+hook types in `ai.mindconnect.plugin.hook`, the settings in `ai.mindconnect.plugin.setting`; a bare
+`AgentLoop` has no registry.
 
 ## What a plugin is
 

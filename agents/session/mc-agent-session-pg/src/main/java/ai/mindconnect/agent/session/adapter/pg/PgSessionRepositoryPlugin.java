@@ -2,18 +2,18 @@ package ai.mindconnect.agent.session.adapter.pg;
 
 import java.time.Clock;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /** Sessions and their messages in the Postgres database the {@link Sql} works on, created on first use. */
 public final class PgSessionRepositoryPlugin implements Plugin {

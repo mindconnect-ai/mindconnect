@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SettingSource;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 class HikariDataSourcePluginTest {
 

@@ -1,13 +1,13 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.AgentFieldMapper;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -99,7 +99,7 @@ public class MigrationService {
     private final SkillRepository skillRepository;
     private final WorkflowDataRepository workflowDataRepository;
     private final ObjectMapper objectMapper;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
     private final BundledSeeds seeds;
     private final AgentFieldMapper agentFieldMapper;
     /** Workflows name their step types — diffed and merged with the workflow stores' mapper. */
@@ -114,14 +114,14 @@ public class MigrationService {
                             SkillRepository skillRepository,
                             WorkflowDataRepository workflowDataRepository,
                             ObjectMapper objectMapper,
-                            Optional<EncryptionHelper> encryption,
+                            Optional<SecretCipher> encryption,
                             JsonMapperFactory json) {
         this.llmConfigRepository = llmConfigRepository;
         this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
-        this.encryption = encryption.orElseGet(EncryptionHelper::noEncryption);
+        this.encryption = encryption.orElseGet(SecretCipher::noEncryption);
         this.seeds = new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, json);
         this.agentFieldMapper = new AgentFieldMapper(objectMapper);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);

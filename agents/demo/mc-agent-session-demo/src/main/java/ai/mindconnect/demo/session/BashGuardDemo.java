@@ -22,8 +22,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * A guard on bash commands, as a plugin made in place with {@code Plugin.before}: it steps in before every tool

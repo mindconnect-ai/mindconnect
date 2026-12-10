@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.session.directory;
 
-import ai.mindconnect.common.util.Sha256;
+import ai.mindconnect.common.crypto.Sha256;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
