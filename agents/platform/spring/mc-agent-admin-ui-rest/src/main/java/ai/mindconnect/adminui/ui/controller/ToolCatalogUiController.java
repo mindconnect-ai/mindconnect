@@ -11,7 +11,6 @@ import ai.mindconnect.adminui.ui.component.ToolSettingsComponent;
 import ai.mindconnect.adminui.ui.page.ToolListPage;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -201,7 +200,7 @@ public class ToolCatalogUiController {
         ToolRepository repository = toolRepository.getIfAvailable();
         ToolSettings settings = repository == null
                 ? ToolSettings.none()
-                : repository.settings(name);
+                : repository.getSettings(name);
 
         // The source's own text, not the effective one: the dialog shows it
         // to compare against the override.
@@ -286,6 +285,6 @@ public class ToolCatalogUiController {
     /** Read in one go: the settings are one document, not one per tool. */
     private Map<String, ToolSettings> storedSettings() {
         ToolRepository repository = toolRepository.getIfAvailable();
-        return repository == null ? Map.of() : repository.all();
+        return repository == null ? Map.of() : repository.getAllSettings();
     }
 }

@@ -199,7 +199,7 @@ public class AgentApiController {
     public ResponseEntity<Void> deleteAgent(@PathVariable String agentId) {
         log.info("DELETE /api/agents/{}", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         agents().delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -210,7 +210,7 @@ public class AgentApiController {
     public ResponseEntity<ManagedAgent> copyAgent(@PathVariable String agentId) {
         log.info("POST /api/agents/{}/copy", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(agents().copy(id));
     }
 
@@ -237,7 +237,7 @@ public class AgentApiController {
     @GetMapping("/agents/{agentId}")
     public ResponseEntity<ManagedAgent> findAgent(@PathVariable String agentId) {
         log.info("GET /api/agents/{}", agentId);
-        return agents().findAgent(AgentId.of(agentId))
+        return agents().findAgentById(AgentId.of(agentId))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -250,7 +250,7 @@ public class AgentApiController {
     private ManagedAgent changeAgent(String agentId, Long version,
                                      java.util.function.UnaryOperator<ManagedAgent> change) {
         AgentId id = AgentId.of(agentId);
-        long expected = version != null ? version : agents().findAgent(id)
+        long expected = version != null ? version : agents().findAgentById(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "No such agent")).version();
         return agents().update(id, expected, change);

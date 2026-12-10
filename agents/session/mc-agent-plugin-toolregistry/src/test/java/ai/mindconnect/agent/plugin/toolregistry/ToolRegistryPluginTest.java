@@ -131,12 +131,12 @@ class ToolRegistryPluginTest {
         private final Map<String, ToolSettings> settings = new HashMap<>();
 
         @Override
-        public ToolSettings settings(String toolName) {
+        public ToolSettings getSettings(String toolName) {
             return settings.getOrDefault(toolName, ToolSettings.none());
         }
 
         @Override
-        public Map<String, ToolSettings> all() {
+        public Map<String, ToolSettings> getAllSettings() {
             return Map.copyOf(settings);
         }
 
@@ -151,7 +151,7 @@ class ToolRegistryPluginTest {
         }
 
         @Override
-        public long version() {
+        public long getVersion() {
             return 0;
         }
     }

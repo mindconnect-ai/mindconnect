@@ -35,9 +35,9 @@ class MailAccountsTest {
                 List.of(opening("email"), opening("microsoft")));
 
         assertThat(accounts.providers()).containsExactly("email", "microsoft");
-        assertThat(accounts.of(ME)).extracting(ConnectedMailbox::id)
+        assertThat(accounts.getAccounts(ME)).extracting(ConnectedMailbox::id)
                 .containsExactly("email.work", "microsoft.office", "microsoft.old");
-        assertThat(accounts.of(ME)).extracting(ConnectedMailbox::usable).containsExactly(true, true, false);
+        assertThat(accounts.getAccounts(ME)).extracting(ConnectedMailbox::usable).containsExactly(true, true, false);
         assertThat(accounts.find(ME, "microsoft.office")).map(ConnectedMailbox::label).contains("Office");
         assertThat(accounts.find(ME, "google.private")).isEmpty();
     }
@@ -51,7 +51,7 @@ class MailAccountsTest {
                         "microsoft", List.of(connection("microsoft", "office", "Office", true)))),
                 List.of(opening("email")));
 
-        assertThat(imapOnly.of(ME)).extracting(ConnectedMailbox::id).containsExactly("email.work");
+        assertThat(imapOnly.getAccounts(ME)).extracting(ConnectedMailbox::id).containsExactly("email.work");
         // The IMAP provider is asked and answers (this one with nothing at all).
         assertThatCode(() -> imapOnly.open(ME, "email.work")).doesNotThrowAnyException();
         assertThatThrownBy(() -> imapOnly.open(ME, "microsoft.office"))
@@ -85,12 +85,12 @@ class MailAccountsTest {
 
     private static Connections connections(Map<String, List<ToolConnection>> byProvider) {
         return new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) {
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return byProvider.getOrDefault(provider, List.of());
             }
 
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
-                return of(userId, provider).stream().filter(c -> c.key().equals(key)).findFirst();
+                return getConnections(userId, provider).stream().filter(c -> c.key().equals(key)).findFirst();
             }
         };
     }

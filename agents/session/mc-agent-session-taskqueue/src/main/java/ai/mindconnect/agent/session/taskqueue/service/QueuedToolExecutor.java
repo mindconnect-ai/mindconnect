@@ -94,7 +94,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     private List<TurnMessage> written() {
         if (written == null) {
-            written = sessionStore.messages(turn.sessionId(), turn.id());
+            written = sessionStore.findMessages(turn.sessionId(), turn.id());
         }
         return written;
     }

@@ -83,7 +83,7 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
 
     /** The overlay, re-read when the repository moved. */
     private Map<String, ToolSettings> overlay() {
-        long current = repository.version();
+        long current = repository.getVersion();
         Snapshot seen = snapshot;
         if (seen != null && seen.version() == current) {
             return seen.settings();
@@ -93,7 +93,7 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
             if (seen != null && seen.version() == current) {
                 return seen.settings();
             }
-            Snapshot loaded = new Snapshot(current, new LinkedHashMap<>(repository.all()));
+            Snapshot loaded = new Snapshot(current, new LinkedHashMap<>(repository.getAllSettings()));
             snapshot = loaded;
             return loaded.settings();
         }

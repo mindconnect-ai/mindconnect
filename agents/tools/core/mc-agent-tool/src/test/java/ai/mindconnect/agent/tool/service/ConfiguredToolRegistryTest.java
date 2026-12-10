@@ -153,11 +153,11 @@ class ConfiguredToolRegistryTest {
             return this;
         }
 
-        @Override public ToolSettings settings(String toolName) {
+        @Override public ToolSettings getSettings(String toolName) {
             return settings.getOrDefault(toolName, ToolSettings.none());
         }
 
-        @Override public Map<String, ToolSettings> all() { return Map.copyOf(settings); }
+        @Override public Map<String, ToolSettings> getAllSettings() { return Map.copyOf(settings); }
 
         @Override public void save(String toolName, ToolSettings value) { set(toolName, value); }
 
@@ -166,6 +166,6 @@ class ConfiguredToolRegistryTest {
             version++;
         }
 
-        @Override public long version() { return version; }
+        @Override public long getVersion() { return version; }
     }
 }

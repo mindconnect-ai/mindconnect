@@ -53,7 +53,7 @@ public final class DefaultSessionService implements SessionService {
         if (spec.source().isPresent()) {
             opened = fork.keep(session, existing(spec.source().get()).id());
         } else {
-            sessionStore.create(session);
+            sessionStore.insert(session);
         }
         sessionEventHub.publish(new SessionLifecycleEvent.Opened(opened));
         return opened;
@@ -61,12 +61,12 @@ public final class DefaultSessionService implements SessionService {
 
     @Override
     public Optional<Session> findSession(SessionId sessionId) {
-        return sessionStore.find(sessionId);
+        return sessionStore.findById(sessionId);
     }
 
     @Override
     public List<TurnMessage> getMessages(SessionId sessionId) {
-        return sessionStore.messages(sessionId);
+        return sessionStore.findMessages(sessionId);
     }
 
     @Override
@@ -98,7 +98,7 @@ public final class DefaultSessionService implements SessionService {
     }
 
     private Session existing(SessionId sessionId) {
-        return sessionStore.find(sessionId).orElseThrow(() ->
+        return sessionStore.findById(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId));
     }
 

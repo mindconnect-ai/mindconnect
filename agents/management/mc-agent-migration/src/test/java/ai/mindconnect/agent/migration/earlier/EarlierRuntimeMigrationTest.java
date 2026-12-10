@@ -124,10 +124,10 @@ class EarlierRuntimeMigrationTest {
 
         assertThat(report).isEqualTo("agents: 1 taken over, 0 there before; "
                 + "sessions: 3 taken over, 0 there before, 1 with a summary");
-        var agent = new FileAgentRepository(data, json, SCOPE).find(AgentId.of("a1")).orElseThrow();
+        var agent = new FileAgentRepository(data, json, SCOPE).findById(AgentId.of("a1")).orElseThrow();
         assertThat(agent.definition().instructions()).isEqualTo("You know owls.");
 
-        Session owls = sessions.find(SessionId.of("s1")).orElseThrow();
+        Session owls = sessions.findById(SessionId.of("s1")).orElseThrow();
         assertThat(owls.userId()).isEqualTo(UserId.of("ada"));
         assertThat(owls.createdAt()).isEqualTo(Instant.parse("2026-09-03T10:00:00Z"));
         assertThat(owls.agent().name()).isEqualTo("Owl");
@@ -145,29 +145,29 @@ class EarlierRuntimeMigrationTest {
                 .isEqualTo(Map.of("id", "f1", "name", "owl.png", "path", "/up/owl.png", "mediaType", "image/png",
                         "sizeBytes", 12));
         SessionStore moved = new DefaultSessionStore(sessions, target);
-        assertThat(moved.history(SessionId.of("s1"))).extracting(stored -> stored.message().type()).containsExactly(
+        assertThat(moved.getHistory(SessionId.of("s1"))).extracting(stored -> stored.message().type()).containsExactly(
                 TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL, TurnMessage.Type.TOOL_RESULT,
                 TurnMessage.Type.ASSISTANT);
-        assertThat(moved.history(SessionId.of("s1"))).extracting(StoredMessage::sequence)
+        assertThat(moved.getHistory(SessionId.of("s1"))).extracting(StoredMessage::sequence)
                 .containsExactly(1L, 2L, 3L, 4L);
-        assertThat(moved.history(SessionId.of("s1")).get(0).storedAt()).isEqualTo(Instant.parse("2026-09-03T10:00:01Z"));
-        TurnMessage call = moved.messages(SessionId.of("s1")).get(1);
+        assertThat(moved.getHistory(SessionId.of("s1")).get(0).storedAt()).isEqualTo(Instant.parse("2026-09-03T10:00:01Z"));
+        TurnMessage call = moved.findMessages(SessionId.of("s1")).get(1);
         assertThat(call.id()).isEqualTo("m2");
         assertThat(call.toolCalls()).singleElement()
                 .isEqualTo(ToolCall.of("call_1", "search", Map.of("q", "owls")));
-        TurnMessage result = moved.messages(SessionId.of("s1")).get(2);
+        TurnMessage result = moved.findMessages(SessionId.of("s1")).get(2);
         assertThat(result.text()).isEqualTo("They hunt at night.");
         assertThat(result.metadata()).containsEntry("callId", "call_1").containsEntry("toolName", "search");
         String second = call.id();
-        assertThat(new SessionSummaryStore(() -> moved).find(SessionId.of("s1")).orElseThrow()
+        assertThat(new SessionSummaryStore(() -> moved).findBySessionId(SessionId.of("s1")).orElseThrow()
                 .throughMessageId()).isEqualTo(second);
 
         assertThat(agent.createdAt()).contains(Instant.ofEpochSecond(1735689600));
-        assertThat(sessions.find(SessionId.of("s2")).orElseThrow().parentId()).contains(SessionId.of("s1"));
-        assertThat(sessions.find(SessionId.of("s2")).orElseThrow().createdAt())
+        assertThat(sessions.findById(SessionId.of("s2")).orElseThrow().parentId()).contains(SessionId.of("s1"));
+        assertThat(sessions.findById(SessionId.of("s2")).orElseThrow().createdAt())
                 .isEqualTo(Instant.ofEpochSecond(1788433200, 250_000_000));
-        assertThat(moved.messages(SessionId.of("s2"))).extracting(TurnMessage::text).containsExactly("Mice hide.");
-        Session orphan = sessions.find(SessionId.of("s3")).orElseThrow();
+        assertThat(moved.findMessages(SessionId.of("s2"))).extracting(TurnMessage::text).containsExactly("Mice hide.");
+        Session orphan = sessions.findById(SessionId.of("s3")).orElseThrow();
         assertThat(orphan.agent()).isNull();
         assertThat(orphan.metadata()).containsEntry(ManagedSession.TYPE, "office")
                 .doesNotContainKey(ManagedSession.AGENT_ID);
@@ -194,7 +194,7 @@ class EarlierRuntimeMigrationTest {
 
         assertThatThrownBy(migration::migrate).hasMessageContaining("session s4: no user");
 
-        assertThat(sessions.find(SessionId.of("s1"))).isPresent();
-        assertThat(sessions.find(SessionId.of("s4"))).isEmpty();
+        assertThat(sessions.findById(SessionId.of("s1"))).isPresent();
+        assertThat(sessions.findById(SessionId.of("s4"))).isEmpty();
     }
 }

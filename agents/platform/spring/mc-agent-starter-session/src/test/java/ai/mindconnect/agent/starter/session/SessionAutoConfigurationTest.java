@@ -86,7 +86,7 @@ class SessionAutoConfigurationTest {
                     Turn ended = awaitEnd(turns, turnId);
 
                     assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-                    assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).messages(session.id()))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).findMessages(session.id()))
                             .extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
                     // The same messages, as the management API reads them.
                     assertThat(context.getBean(SessionManagement.class).getMessages(session.id()))

@@ -29,7 +29,7 @@ public final class InMemoryAgentRepository implements AgentRepository {
     }
 
     @Override
-    public ManagedAgent create(ManagedAgent agent) {
+    public ManagedAgent insert(ManagedAgent agent) {
         if (agents.putIfAbsent(key(agent.id()), agent) != null) {
             throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
@@ -37,7 +37,7 @@ public final class InMemoryAgentRepository implements AgentRepository {
     }
 
     @Override
-    public Optional<ManagedAgent> find(AgentId id) {
+    public Optional<ManagedAgent> findById(AgentId id) {
         return Optional.ofNullable(agents.get(key(id)));
     }
 
@@ -56,7 +56,7 @@ public final class InMemoryAgentRepository implements AgentRepository {
     }
 
     @Override
-    public boolean delete(AgentId id) {
+    public boolean deleteById(AgentId id) {
         return agents.remove(key(id)) != null;
     }
 }

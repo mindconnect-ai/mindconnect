@@ -27,7 +27,7 @@ public class FilePreferenceRepository implements PreferenceRepository {
     }
 
     @Override
-    public Optional<Preferences> find(UserId userId, String scope) {
+    public Optional<Preferences> findByUserIdAndScope(UserId userId, String scope) {
         return preferenceDirectory.findById(key(userId, checked(scope)))
                 .filter(p -> p.userId().equals(userId) && p.scope().equals(scope));
     }
@@ -44,7 +44,7 @@ public class FilePreferenceRepository implements PreferenceRepository {
     }
 
     @Override
-    public void delete(UserId userId, String scope) {
+    public void deleteByUserIdAndScope(UserId userId, String scope) {
         preferenceDirectory.deleteById(key(userId, checked(scope)));
     }
 

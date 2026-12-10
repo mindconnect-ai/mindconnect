@@ -23,10 +23,10 @@ import ai.mindconnect.agent.tool.domain.ToolSettings;
 public interface ToolRepository {
 
     /** What was decided for this tool, or {@link ToolSettings#none()}. */
-    ToolSettings settings(String toolName);
+    ToolSettings getSettings(String toolName);
 
     /** Everything that was decided, by tool name. Only tools that deviate appear. */
-    Map<String, ToolSettings> all();
+    Map<String, ToolSettings> getAllSettings();
 
     /** Records a decision; an empty {@link ToolSettings} removes it instead. */
     void save(String toolName, ToolSettings settings);
@@ -38,5 +38,5 @@ public interface ToolRepository {
      * Changes with every modification. Callers on the hot path hold their own
      * view and compare this rather than re-reading.
      */
-    long version();
+    long getVersion();
 }

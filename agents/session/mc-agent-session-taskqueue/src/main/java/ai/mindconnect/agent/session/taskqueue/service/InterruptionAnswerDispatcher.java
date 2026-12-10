@@ -82,8 +82,8 @@ final class InterruptionAnswerDispatcher {
     /** Wakes the call of the task where what it asked last has its answer. */
     private void wakeIfAnswered(TaskRecord call) {
         SessionId sessionId = SessionId.of((String) call.payload().get(ToolCallWorker.SESSION_ID));
-        if (sessionStore.find(sessionId).isPresent() && TurnHistory.lastInterruption(
-                        sessionStore.messages(sessionId, TurnId.of((String) call.payload().get(ToolCallWorker.TURN_ID))),
+        if (sessionStore.findById(sessionId).isPresent() && TurnHistory.lastInterruption(
+                        sessionStore.findMessages(sessionId, TurnId.of((String) call.payload().get(ToolCallWorker.TURN_ID))),
                         (String) call.payload().get(ToolCallWorker.CALL_ID))
                 .filter(question -> question.interruptionAnswer().isPresent()).isPresent()) {
             queue.notify(call.id(), TaskNotification.from("answered"));
@@ -144,13 +144,13 @@ final class InterruptionAnswerDispatcher {
     private Optional<Reason> deliver(TaskRecord call, Turn under, InterruptionAnswer answer, Optional<String> limitOf) {
         SessionId sessionId = SessionId.of((String) call.payload().get(ToolCallWorker.SESSION_ID));
         TurnId turnId = TurnId.of((String) call.payload().get(ToolCallWorker.TURN_ID));
-        Optional<Session> session = sessionStore.find(sessionId);
+        Optional<Session> session = sessionStore.findById(sessionId);
         Optional<Turn> turn = (turnId.equals(under.id()) ? Optional.of(under) : turnTaskMapper.turn(turnId))
                 .filter(asking -> !asking.status().isFinal());
         if (session.isEmpty() || turn.isEmpty()) {
             return Optional.of(Reason.NOT_WAITING);
         }
-        List<TurnMessage> asked = sessionStore.messages(sessionId, turnId);
+        List<TurnMessage> asked = sessionStore.findMessages(sessionId, turnId);
         Optional<TurnMessage> question = TurnHistory.questionFor(asked, answer);
         if (question.isEmpty()) {
             // Open but of another kind than the answer, or nothing open asks for it.
@@ -174,7 +174,7 @@ final class InterruptionAnswerDispatcher {
                         : answer.approved() ? Resolution.APPROVED : Resolution.REJECTED);
             }
             // What was answered runs now, and no worker of the turn is awake to say that it goes on.
-            sessionStore.find(under.sessionId()).ifPresent(waits -> turnStream.of(waits, under).resumed());
+            sessionStore.findById(under.sessionId()).ifPresent(waits -> turnStream.of(waits, under).resumed());
         });
         told(answer, () -> answerHook.answered(session.get(), turn.get(), call, answered, answer, limitOf.isPresent()));
         // The message is the answer; the wake carries nothing.

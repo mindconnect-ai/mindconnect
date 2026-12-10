@@ -70,7 +70,7 @@ public final class AllInboxesView implements MailListView {
         long total = 0;
         boolean counted = true;
         Instant asOf = Instant.now();
-        for (ConnectedMailbox mailbox : accounts.of(owner)) {
+        for (ConnectedMailbox mailbox : accounts.getAccounts(owner)) {
             if (!mailbox.usable()) continue;
             try (MailStore store = accounts.open(owner, mailbox.id())) {
                 String inbox = MailFolder.inboxId(store.folders());

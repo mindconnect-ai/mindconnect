@@ -74,7 +74,7 @@ class SessionEventTranslatorTest {
 
     @Test
     void a_called_agent_is_told_with_its_origin_and_one_of_the_runtimes_without() {
-        store.create(CHILD);
+        store.insert(CHILD);
         AgentDefinition verifier = AgentDefinition.of("verifier", "any")
                 .withDescription("Verifies.")
                 .withInstructions("You verify.")
@@ -87,7 +87,7 @@ class SessionEventTranslatorTest {
 
     @Test
     void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
-        store.create(CHILD);
+        store.insert(CHILD);
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, TurnId.of("t2"), Optional.empty(),
                 null, List.of(TurnId.of("t2")), Optional.empty());
 
@@ -105,7 +105,7 @@ class SessionEventTranslatorTest {
 
     @Test
     void text_and_thinking_are_told_as_pieces_and_never_as_events_and_the_whole_message_as_an_event() {
-        store.create(CHILD);
+        store.insert(CHILD);
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, TurnId.of("t2"),
                 Optional.of(TurnId.of("t1")), null, List.of(TurnId.of("t2"), TurnId.of("t1")), Optional.of(TurnId.of("t1")));
 

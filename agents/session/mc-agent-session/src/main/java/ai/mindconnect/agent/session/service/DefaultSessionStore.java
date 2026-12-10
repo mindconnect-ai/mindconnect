@@ -35,13 +35,13 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public Session create(Session session) {
-        return sessionRepository.create(session);
+    public Session insert(Session session) {
+        return sessionRepository.insert(session);
     }
 
     @Override
-    public Optional<Session> find(SessionId sessionId) {
-        return sessionRepository.find(sessionId);
+    public Optional<Session> findById(SessionId sessionId) {
+        return sessionRepository.findById(sessionId);
     }
 
     @Override
@@ -50,23 +50,23 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public List<TurnMessage> messages(SessionId sessionId) {
-        return history(sessionId).stream().map(StoredMessage::message).toList();
+    public List<TurnMessage> findMessages(SessionId sessionId) {
+        return getHistory(sessionId).stream().map(StoredMessage::message).toList();
     }
 
     @Override
-    public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
-        return history(sessionId, turnId).stream().map(StoredMessage::message).toList();
+    public List<TurnMessage> findMessages(SessionId sessionId, TurnId turnId) {
+        return getHistory(sessionId, turnId).stream().map(StoredMessage::message).toList();
     }
 
     @Override
-    public List<StoredMessage> history(SessionId sessionId, TurnId turnId) {
+    public List<StoredMessage> getHistory(SessionId sessionId, TurnId turnId) {
         return sessionMessageRepository.findByTurn(sessionId, turnId).stream()
                 .sorted(Comparator.comparingLong(StoredMessage::sequence)).toList();
     }
 
     @Override
-    public List<StoredMessage> history(SessionId sessionId) {
+    public List<StoredMessage> getHistory(SessionId sessionId) {
         return sessionMessageRepository.findBySession(sessionId).stream()
                 .sorted(Comparator.comparingLong(StoredMessage::sequence)).toList();
     }
@@ -103,8 +103,8 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public SessionSteering findSteering(SessionId sessionId) {
-        return sessionRepository.findSteering(sessionId);
+    public SessionSteering getSteering(SessionId sessionId) {
+        return sessionRepository.getSteering(sessionId);
     }
 
     @Override
@@ -114,7 +114,7 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     private void existing(SessionId sessionId) {
-        sessionRepository.find(sessionId).orElseThrow(() -> missing(sessionId));
+        sessionRepository.findById(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
     private static IllegalArgumentException missing(SessionId sessionId) {

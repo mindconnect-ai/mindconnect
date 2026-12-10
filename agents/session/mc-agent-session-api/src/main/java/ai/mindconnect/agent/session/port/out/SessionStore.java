@@ -24,7 +24,7 @@ import ai.mindconnect.agent.SessionId;
  * and a {@link SessionMessageRepository}; plugins read and write sessions
  * through it. A program does not implement it: a store of one's own
  * implements the two repositories. Its verbs are theirs — {@code find…}
- * and {@code update} answer empty where they do, {@link #findSteering},
+ * and {@code update} answer empty where they do, {@link #getSteering},
  * {@link #deleteRange} — and what it adds is done once for every
  * repository: a message gets its id before it is appended, a history comes
  * in the order of its sequence, and a change to the messages or steering of
@@ -49,9 +49,9 @@ public interface SessionStore {
      *
      * @throws IllegalStateException if a session of that id exists already
      */
-    Session create(Session session);
+    Session insert(Session session);
 
-    Optional<Session> find(SessionId sessionId);
+    Optional<Session> findById(SessionId sessionId);
 
     /**
      * Changes a session where it is kept and returns it as it then stands.
@@ -62,20 +62,20 @@ public interface SessionStore {
     Optional<Session> update(SessionId sessionId, UnaryOperator<Session> change);
 
     /** The session's messages, oldest first. */
-    List<TurnMessage> messages(SessionId sessionId);
+    List<TurnMessage> findMessages(SessionId sessionId);
 
     /**
      * What one turn wrote into the session, oldest first: the user's
      * message that opened it, its tool calls and results, its answer —
      * read without the rest of the session.
      */
-    List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
+    List<TurnMessage> findMessages(SessionId sessionId, TurnId turnId);
 
     /** The session's messages with their sequence, oldest first. */
-    List<StoredMessage> history(SessionId sessionId);
+    List<StoredMessage> getHistory(SessionId sessionId);
 
-    /** What one turn wrote into the session with the sequence and time, oldest first; read as {@link #messages(SessionId, TurnId)} is. */
-    List<StoredMessage> history(SessionId sessionId, TurnId turnId);
+    /** What one turn wrote into the session with the sequence and time, oldest first; read as {@link #findMessages(SessionId, TurnId)} is. */
+    List<StoredMessage> getHistory(SessionId sessionId, TurnId turnId);
 
     /**
      * Removes the messages whose sequence lies between {@code from} and
@@ -97,7 +97,7 @@ public interface SessionStore {
      * their ids and the turn they were written in: they are the same messages, in another session.
      */
     default List<TurnMessage> copyMessages(SessionId from, SessionId to) {
-        List<TurnMessage> said = messages(from);
+        List<TurnMessage> said = findMessages(from);
         List<TurnMessage> lastTurn = TurnHistory.currentTurn(said);
         Set<String> open = TurnHistory.openToolCalls(lastTurn).stream().map(ToolCall::callId)
                 .collect(Collectors.toSet());
@@ -129,7 +129,7 @@ public interface SessionStore {
                                       UnaryOperator<Map<String, Object>> change);
 
     /** The steering messages waiting in the session; none when nothing was ever kept for it. */
-    SessionSteering findSteering(SessionId sessionId);
+    SessionSteering getSteering(SessionId sessionId);
 
     /**
      * Changes the session's steering messages and returns them as they then stand, read, changed

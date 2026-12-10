@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tools.usermemory;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 
 import java.time.Instant;
@@ -43,7 +42,7 @@ public class UserMemoryService {
 
     /** All of the user's entries — their own and every agent's — most recently changed first. */
     public List<MemoryEntry> list(UserId userId) {
-        return repository.findByUser(userId).stream().sorted(RECENT_FIRST).toList();
+        return repository.findByUserId(userId).stream().sorted(RECENT_FIRST).toList();
     }
 
     /**
@@ -52,7 +51,7 @@ public class UserMemoryService {
      * first. Without an agent there is no agent memory to see.
      */
     public List<MemoryEntry> list(UserId userId, AgentId agentId, MemoryReach reach) {
-        return repository.findByUser(userId).stream()
+        return repository.findByUserId(userId).stream()
                 .filter(e -> e.shared() ? reach.includesShared()
                         : reach.includesAgent() && e.agentId().equals(agentId))
                 .sorted(RECENT_FIRST)
@@ -107,7 +106,7 @@ public class UserMemoryService {
         }
         synchronized (lockFor(userId)) {
             Optional<MemoryEntry> existing = repository.find(userId, agentId, key);
-            if (existing.isEmpty() && repository.findByUser(userId).size() >= MAX_ENTRIES) {
+            if (existing.isEmpty() && repository.findByUserId(userId).size() >= MAX_ENTRIES) {
                 throw new IllegalArgumentException("this user already has " + MAX_ENTRIES + " memories — update or "
                         + "delete an outdated one instead of adding another");
             }

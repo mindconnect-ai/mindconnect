@@ -10,7 +10,7 @@ import ai.mindconnect.agent.SessionId;
  */
 public interface SummaryStore {
 
-    Optional<ConversationSummary> find(SessionId sessionId);
+    Optional<ConversationSummary> findBySessionId(SessionId sessionId);
 
     void save(SessionId sessionId, ConversationSummary summary);
 }

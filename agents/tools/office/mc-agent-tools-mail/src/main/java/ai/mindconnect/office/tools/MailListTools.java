@@ -77,7 +77,7 @@ final class MailListTools {
 
     /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
     Optional<Tool> create(String name, UserId user, String sessionId) {
-        Accounts<ConnectedMailbox> accounts = new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
+        Accounts<ConnectedMailbox> accounts = new Accounts<>(user == null ? List.of() : mail.getAccounts(user), ConnectedMailbox::id,
                 ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
         return Optional.ofNullable(switch (name) {
             case ADD -> add(user, sessionId, accounts);

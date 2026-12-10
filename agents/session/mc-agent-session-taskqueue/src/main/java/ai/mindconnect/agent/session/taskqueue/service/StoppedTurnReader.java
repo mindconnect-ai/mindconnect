@@ -26,7 +26,7 @@ final class StoppedTurnReader {
         if (!turn.waitsForAnswer()) {
             return turn;
         }
-        TurnProgress soFar = TurnProgress.of(sessionStore.messages(turn.sessionId(), turn.id()));
+        TurnProgress soFar = TurnProgress.of(sessionStore.findMessages(turn.sessionId(), turn.id()));
         TurnOutcome waiting = TurnOutcome.waiting(
                 turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
                 turn.interruptions(), soFar.usage(), soFar.modelRounds());

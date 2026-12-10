@@ -776,7 +776,7 @@ class InterruptionMessageTest {
             assertThat(closing.failed()).isTrue();
             assertThat(closing.text()).isEqualTo("The turn failed before the tool finished: the store is gone");
         });
-        List<TurnMessage> said = registry.get(SessionStore.class).messages(lead.id());
+        List<TurnMessage> said = registry.get(SessionStore.class).findMessages(lead.id());
         assertThat(said.indexOf(messages(failed, TurnMessage.Type.TOOL_RESULT).getFirst()))
                 .isLessThan(said.indexOf(messages(next, TurnMessage.Type.USER).getFirst()));
         // Told as a call's own result is: its event first, then the message.
@@ -960,7 +960,7 @@ class InterruptionMessageTest {
             assertThat(closing.failed()).isTrue();
             assertThat(closing.text()).contains("Cancelled by user");
         });
-        List<TurnMessage> session = registry.get(SessionStore.class).messages(lead.id());
+        List<TurnMessage> session = registry.get(SessionStore.class).findMessages(lead.id());
         int nextBegins = session.indexOf(turns.getMessages(lead.id(), next).getFirst());
         assertThat(session.subList(nextBegins, session.size())).allSatisfy(message ->
                 assertThat(message.turnId()).isEqualTo(next));
@@ -976,7 +976,7 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         await(() -> messages(turnId, TurnMessage.Type.TOOL_RESULT).size() == 1);
         SessionStore store = registry.get(SessionStore.class);
-        long place = store.history(lead.id()).stream()
+        long place = store.getHistory(lead.id()).stream()
                 .filter(stored -> stored.message().type() == TurnMessage.Type.TOOL_RESULT).findFirst().orElseThrow().sequence();
         store.deleteRange(lead.id(), place, place);
 

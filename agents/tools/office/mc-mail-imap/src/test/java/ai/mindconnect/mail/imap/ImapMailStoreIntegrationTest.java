@@ -57,7 +57,7 @@ class ImapMailStoreIntegrationTest {
 
     @Test
     void the_user_sees_the_mailbox_they_connected() {
-        List<ConnectedMailbox> mailboxes = accounts.of(ALICE);
+        List<ConnectedMailbox> mailboxes = accounts.getAccounts(ALICE);
 
         assertThat(mailboxes).singleElement().satisfies(mailbox -> {
             assertThat(mailbox.id()).isEqualTo("email.privat");
@@ -428,7 +428,7 @@ class ImapMailStoreIntegrationTest {
     private static Connections connections(ToolConnection connection) {
         return new Connections() {
             @Override
-            public List<ToolConnection> of(UserId userId, String provider) {
+            public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return connection.provider().equals(provider) ? List.of(connection) : List.of();
             }
 

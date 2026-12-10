@@ -42,7 +42,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public Optional<McpDiscovery> find(McpServerId server) {
+    public Optional<McpDiscovery> findById(McpServerId server) {
         Path file = fileFor(server);
         if (!Files.isRegularFile(file)) {
             return Optional.empty();
@@ -68,7 +68,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public boolean delete(McpServerId server) {
+    public boolean deleteById(McpServerId server) {
         try {
             return Files.deleteIfExists(fileFor(server));
         } catch (IOException e) {

@@ -107,8 +107,8 @@ class SessionDialogAccessTest {
                 new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions));
         var store = new DefaultSessionStore(sessions, messages);
-        store.create(new Session(ALICES, ALICE, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
-        store.create(new Session(BOBS, BOB, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
+        store.insert(new Session(ALICES, ALICE, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
+        store.insert(new Session(BOBS, BOB, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
 
         alicesCall = trace(ALICES);
         bobsCall = trace(BOBS);

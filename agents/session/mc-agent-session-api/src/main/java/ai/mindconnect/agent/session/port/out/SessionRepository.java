@@ -28,9 +28,9 @@ import ai.mindconnect.agent.UserId;
 public interface SessionRepository {
 
     /** @throws IllegalStateException if a session of that id exists already */
-    Session create(Session session);
+    Session insert(Session session);
 
-    Optional<Session> find(SessionId id);
+    Optional<Session> findById(SessionId id);
 
     /**
      * Reads, changes and writes as one step: two callers that each change
@@ -59,10 +59,10 @@ public interface SessionRepository {
     List<Session> findAll();
 
     /** Removes the session and its steering messages, nothing else; whether there was one. */
-    boolean delete(SessionId id);
+    boolean deleteById(SessionId id);
 
     /** The session's waiting steering messages; none when nothing was ever kept for it. */
-    SessionSteering findSteering(SessionId id);
+    SessionSteering getSteering(SessionId id);
 
     /**
      * Reads, changes and writes the session's steering messages as one step, starting from none

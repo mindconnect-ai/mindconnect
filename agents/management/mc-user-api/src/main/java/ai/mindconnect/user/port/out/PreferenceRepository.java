@@ -12,7 +12,7 @@ import java.util.Optional;
  */
 public interface PreferenceRepository {
 
-    Optional<Preferences> find(UserId userId, String scope);
+    Optional<Preferences> findByUserIdAndScope(UserId userId, String scope);
 
     /** Every scope the user has something in, in no particular order. */
     List<Preferences> findByUser(UserId userId);
@@ -21,5 +21,5 @@ public interface PreferenceRepository {
     void save(Preferences preferences);
 
     /** Removes the user's document for the scope; a missing one is not an error. */
-    void delete(UserId userId, String scope);
+    void deleteByUserIdAndScope(UserId userId, String scope);
 }

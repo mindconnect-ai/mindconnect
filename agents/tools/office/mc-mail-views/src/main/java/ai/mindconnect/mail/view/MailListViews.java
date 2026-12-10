@@ -48,7 +48,7 @@ public final class MailListViews {
     }
 
     public MailListView open(UserId user, ViewId id) {
-        StoredView stored = store.load(user, id).orElse(null);
+        StoredView stored = store.findView(user, id).orElse(null);
         if (stored != null) {
             MailListViewFactory factory = factories.get(stored.kind());
             if (factory == null) throw new NoSuchViewException(id);
@@ -70,7 +70,7 @@ public final class MailListViews {
 
     /** The user's kept views of one kind, newest first — for a sidebar. */
     public List<StoredView> saved(UserId user, String kind) {
-        return store.list(user, kind);
+        return store.findByUserIdAndKind(user, kind);
     }
 
     /**

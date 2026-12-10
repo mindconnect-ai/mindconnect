@@ -79,7 +79,7 @@ final class RuntimeManagedSessionHandle implements ManagedSessionHandle {
     @Override
     public ManagedSession useAgent(String agentName) {
         session.requireOpen();
-        AgentId agent = agentManagement.findByName(agentName).orElseThrow(() ->
+        AgentId agent = agentManagement.findAgentByName(agentName).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agentName)).id();
         return sessionManagement.useAgent(sessionId(), agent);
     }

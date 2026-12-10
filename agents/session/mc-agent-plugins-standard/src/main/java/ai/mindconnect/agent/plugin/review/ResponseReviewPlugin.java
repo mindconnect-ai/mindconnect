@@ -148,7 +148,7 @@ public final class ResponseReviewPlugin implements Plugin {
         if (reviewers.isEmpty()) {
             return answer;
         }
-        List<TurnMessage> said = registry.get(SessionStore.class).messages(context.session().id()).stream()
+        List<TurnMessage> said = registry.get(SessionStore.class).findMessages(context.session().id()).stream()
                 .filter(message -> message.type() == TurnMessage.Type.USER
                         || message.type() == TurnMessage.Type.ASSISTANT)
                 .filter(message -> !message.text().isBlank())

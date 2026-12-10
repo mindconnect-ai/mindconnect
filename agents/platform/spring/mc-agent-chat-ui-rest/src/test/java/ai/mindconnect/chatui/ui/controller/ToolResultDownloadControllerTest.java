@@ -53,7 +53,7 @@ class ToolResultDownloadControllerTest {
         SessionManagement management = new RepositorySessionManagement(stored, store,
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 ChatFixture.lifecycleWithoutTurns(stored));
-        store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(),
+        store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(),
                 AgentDefinition.of("helper", "any")
                         .withDescription("Helps.")
                         .withInstructions("You help.")

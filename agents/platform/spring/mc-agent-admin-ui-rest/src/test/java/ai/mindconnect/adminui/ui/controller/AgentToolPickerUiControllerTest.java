@@ -84,11 +84,11 @@ class AgentToolPickerUiControllerTest {
     }
 
     private List<ToolBinding> bound() {
-        return agents.findAgent(scout.id()).orElseThrow().definition().tools();
+        return agents.findAgentById(scout.id()).orElseThrow().definition().tools();
     }
 
     private void bind(ToolBinding... tools) {
-        agents.update(scout.id(), agents.findAgent(scout.id()).orElseThrow().version(),
+        agents.update(scout.id(), agents.findAgentById(scout.id()).orElseThrow().version(),
                 a -> a.withDefinition(a.definition().withToolBindings(List.of(tools))));
     }
 

@@ -77,7 +77,7 @@ public final class RepositorySessionManagement implements SessionManagement {
         metadata.remove(ManagedSession.AGENT);
         // The mark of what the session begins with: its stored agent as it is now, else its own definition.
         Optional<ManagedAgent> origin = metadata.get(ManagedSession.AGENT_ID) instanceof String id
-                ? agentRepository.find(AgentId.of(id)) : Optional.empty();
+                ? agentRepository.findById(AgentId.of(id)) : Optional.empty();
         metadata.put(ManagedSession.AGENT_DIGEST,
                 pin.digest(origin.map(ManagedAgent::definition).orElse(spec.agent())));
         return opened(spec, spec.agent(), metadata);
@@ -91,7 +91,7 @@ public final class RepositorySessionManagement implements SessionManagement {
         // Where the session above it works was admitted when that one was given it.
         Set<String> held = new HashSet<>();
         if (parent != null) {
-            ManagedSession above = managed(existing(parent), agentRepository::find);
+            ManagedSession above = managed(existing(parent), agentRepository::findById);
             above.directories().additionalDirectories().forEach(directory -> held.add(directory.toString()));
             above.directories().workingDirectory().ifPresent(directory -> held.add(directory.toString()));
             directoryPolicy.ownDirectory(above).ifPresent(held::add);
@@ -111,20 +111,20 @@ public final class RepositorySessionManagement implements SessionManagement {
                 .map(directory -> held.contains(directory) ? directory : directoryPolicy.admit(user, directory))
                 .distinct().toList());
         Session session = new Session(id, user, Optional.ofNullable(parent), definition, metadata, Instant.now());
-        sessionRepository.create(session);
+        sessionRepository.insert(session);
         lifecycle.opened(session);
-        return managed(session, agentRepository::find);
+        return managed(session, agentRepository::findById);
     }
 
     @Override
     public ManagedSession fork(SessionId sessionId) {
-        return managed(fork.open(SessionSpec.forkOf(pin.kept(existing(sessionId)))), agentRepository::find);
+        return managed(fork.open(SessionSpec.forkOf(pin.kept(existing(sessionId)))), agentRepository::findById);
     }
 
     @Override
     public ManagedSession forkAsChild(SessionId sessionId) {
         return managed(fork.open(SessionSpec.forkOf(pin.kept(existing(sessionId))).childOf(sessionId)),
-                agentRepository::find);
+                agentRepository::findById);
     }
 
     @Override
@@ -148,8 +148,8 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public Optional<ManagedSession> findSession(SessionId sessionId) {
         // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
-        return sessionRepository.find(sessionId).map(pin::kept)
-                .map(session -> managed(session, lifecycle.refresh(session), agentRepository::find));
+        return sessionRepository.findById(sessionId).map(pin::kept)
+                .map(session -> managed(session, lifecycle.refresh(session), agentRepository::findById));
     }
 
     @Override
@@ -161,7 +161,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession changeDirectories(SessionId sessionId, SessionDirectories directories) {
-        ManagedSession current = managed(existing(sessionId), agentRepository::find);
+        ManagedSession current = managed(existing(sessionId), agentRepository::findById);
         Optional<String> own = directoryPolicy.ownDirectory(current);
         // What the session has passed once, or never had to: removing one directory resends the rest.
         Set<String> held = new HashSet<>();
@@ -240,7 +240,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
-        ManagedAgent stored = agentRepository.find(agent).orElseThrow(() ->
+        ManagedAgent stored = agentRepository.findById(agent).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agent.value()));
         return changed(sessionId, session -> pin.pinned(session, stored));
     }
@@ -252,7 +252,7 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public void delete(SessionId sessionId) {
-        sessionRepository.find(sessionId).ifPresent(session -> {
+        sessionRepository.findById(sessionId).ifPresent(session -> {
             lifecycle.stop(session);
             remove(session);
         });
@@ -263,30 +263,30 @@ public final class RepositorySessionManagement implements SessionManagement {
         sessionRepository.findByParent(session.id()).forEach(this::remove);
         lifecycle.deleting(session.id());
         store.deleteMessages(session.id());
-        sessionRepository.delete(session.id());
+        sessionRepository.deleteById(session.id());
         lifecycle.deleted(session);
     }
 
     @Override
     public List<ManagedMessage> getMessages(SessionId sessionId) {
         existing(sessionId);
-        return store.history(sessionId).stream().map(ManagedMessage::of).toList();
+        return store.getHistory(sessionId).stream().map(ManagedMessage::of).toList();
     }
 
     @Override
     public int deleteMessagesInRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
-        lifecycle.refuseDeleting(sessionId, store.history(sessionId), from, to);
+        lifecycle.refuseDeleting(sessionId, store.getHistory(sessionId), from, to);
         return store.deleteRange(sessionId, from, to);
     }
 
     private ManagedSession changed(SessionId sessionId, UnaryOperator<Session> change) {
-        return sessionRepository.update(sessionId, change).map(session -> managed(session, agentRepository::find))
+        return sessionRepository.update(sessionId, change).map(session -> managed(session, agentRepository::findById))
                 .orElseThrow(() -> missing(sessionId));
     }
 
     private Session existing(SessionId sessionId) {
-        return sessionRepository.find(sessionId).orElseThrow(() -> missing(sessionId));
+        return sessionRepository.findById(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
     private static IllegalArgumentException missing(SessionId sessionId) {
@@ -297,7 +297,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     private List<ManagedSession> managed(List<Session> sessions) {
         Map<AgentId, Optional<ManagedAgent>> read = new HashMap<>();
         return sessions.stream()
-                .map(session -> managed(session, id -> read.computeIfAbsent(id, agentRepository::find)))
+                .map(session -> managed(session, id -> read.computeIfAbsent(id, agentRepository::findById)))
                 .toList();
     }
 

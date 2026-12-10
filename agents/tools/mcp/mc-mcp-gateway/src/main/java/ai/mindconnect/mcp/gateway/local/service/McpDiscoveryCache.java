@@ -35,7 +35,7 @@ final class McpDiscoveryCache {
 
     /** Cached tools of {@code serverId}, or the server's answer, then cached. */
     List<McpTool> loadOrFetch(McpServerId serverId, McpProxy proxy, McpEndpoint endpoint) {
-        Optional<McpDiscovery> loaded = store.find(serverId);
+        Optional<McpDiscovery> loaded = store.findById(serverId);
         if (loaded.isPresent()) {
             if (!loaded.get().tools().isEmpty()) {
                 log.debug("MCP discovery cache: {} tool(s) for '{}'", loaded.get().tools().size(), serverId);
@@ -55,12 +55,12 @@ final class McpDiscoveryCache {
      * not an error, it just means the next lookup will do the work.
      */
     McpDiscovery remembered(McpServerId serverId) {
-        return store.find(serverId).orElseGet(McpDiscovery::never);
+        return store.findById(serverId).orElseGet(McpDiscovery::never);
     }
 
     /** Drops the cached answer so the next lookup asks the server again. */
     void invalidate(McpServerId serverId) {
-        if (store.delete(serverId)) {
+        if (store.deleteById(serverId)) {
             log.info("MCP discovery cache for '{}' dropped", serverId);
         }
     }

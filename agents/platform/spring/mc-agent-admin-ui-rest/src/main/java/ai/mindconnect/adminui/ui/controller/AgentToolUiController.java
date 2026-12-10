@@ -60,7 +60,7 @@ public class AgentToolUiController {
 
     @GetMapping("/{id}/tools/new")
     public ResponseEntity<UiPage> newToolForm(@PathVariable("id") String idValue) {
-        return agentManagement.findAgent(AgentId.of(idValue))
+        return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(new ToolFormPage(a, null, toolRegistry, detail.derivedTools(), json).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -68,7 +68,7 @@ public class AgentToolUiController {
     /** The form that adds tools by the set — a group, a subgroup, everything on a connection. */
     @GetMapping("/{id}/tools/new-group")
     public ResponseEntity<UiPage> newToolBundleForm(@PathVariable("id") String idValue) {
-        return agentManagement.findAgent(AgentId.of(idValue))
+        return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(new ToolBundleFormPage(a, bundles()).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -83,7 +83,7 @@ public class AgentToolUiController {
         List<String> names = bundles().expand(body.strList("bundles"));
         boolean needsApproval = Boolean.TRUE.equals(body.bool("needsApproval"));
         boolean deferred = Boolean.TRUE.equals(body.bool("deferred"));
-        return agentManagement.findAgent(id)
+        return agentManagement.findAgentById(id)
                 .map(a -> {
                     agentToolUpdate.update(id, tools -> {
                         Set<String> present = new java.util.HashSet<>();
@@ -111,7 +111,7 @@ public class AgentToolUiController {
                                            @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        var agentOpt = agentManagement.findAgent(id);
+        var agentOpt = agentManagement.findAgentById(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
         var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
@@ -124,7 +124,7 @@ public class AgentToolUiController {
                                                @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        var agentOpt = agentManagement.findAgent(id);
+        var agentOpt = agentManagement.findAgentById(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
         var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
@@ -138,7 +138,7 @@ public class AgentToolUiController {
                                                   @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        var agentOpt = agentManagement.findAgent(id);
+        var agentOpt = agentManagement.findAgentById(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
         var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
@@ -152,7 +152,7 @@ public class AgentToolUiController {
                                                @RequestBody Map<String, Object> raw) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        var agentOpt = agentManagement.findAgent(id);
+        var agentOpt = agentManagement.findAgentById(id);
         if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
         var a    = agentOpt.get();
         var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
@@ -179,7 +179,7 @@ public class AgentToolUiController {
                                      @RequestBody Map<String, Object> raw,
                                      @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
-        if (agentManagement.findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agentManagement.findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         ToolBinding tool;
         try {
             tool = form.newTool(ToolBindingId.random(), new FormBody(raw));
@@ -201,7 +201,7 @@ public class AgentToolUiController {
                                         @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        var agent = agentManagement.findAgent(id).orElse(null);
+        var agent = agentManagement.findAgentById(id).orElse(null);
         var stored = agent == null ? null : AgentSetting.tools(agent).stream()
                 .filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (stored == null) return ResponseEntity.notFound().build();
@@ -225,7 +225,7 @@ public class AgentToolUiController {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
         String userId = user.value();
-        return agentManagement.findAgent(id)
+        return agentManagement.findAgentById(id)
                 .map(a -> {
                     ManagedAgent updated = agentToolUpdate.update(id, tools -> tools.stream()
                             .filter(t -> !ToolBindingId.ofOrRandom(t).equals(toolId)).toList());

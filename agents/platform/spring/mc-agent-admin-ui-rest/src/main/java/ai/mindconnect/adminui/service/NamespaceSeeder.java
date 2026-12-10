@@ -110,7 +110,7 @@ public class NamespaceSeeder {
      */
     public Report installMissing(Namespace namespace) {
         Map<String, List<ExtensionService.Status>> claims = claims();
-        Set<String> before = installedSeedRepository.keys();
+        Set<String> before = installedSeedRepository.findKeys();
         Set<String> seen = new HashSet<>();
         List<InstalledSeed> got = new ArrayList<>();
         List<String> installed = new ArrayList<>();
@@ -177,7 +177,7 @@ public class NamespaceSeeder {
     private boolean exists(Seed<?> seed) {
         return switch (seed.kind()) {
             case LLM_CONFIG -> llmConfigRepository.findByName(seed.name()).isPresent();
-            case AGENT -> agentManagement.findByName(seed.name()).isPresent();
+            case AGENT -> agentManagement.findAgentByName(seed.name()).isPresent();
             case SKILL -> skillRepository.findByName(seed.name()).isPresent();
             case WORKFLOW -> workflowDataRepository.exists(seed.name());
         };

@@ -63,14 +63,14 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
     @Override
     public void run(Map<String, Object> payload) {
         SessionId sessionId = SessionId.of(String.valueOf(payload.get(SESSION_ID)));
-        Session session = sessions.get().find(sessionId).orElse(null);
+        Session session = sessions.get().findById(sessionId).orElse(null);
         // Run twice, it finds the title already there.
         if (session == null || session.metadata().containsKey(TITLE)) {
             return;
         }
         // Shown as one text and not as the messages themselves: handed the exchange as a conversation,
         // a model goes on with it instead of naming it.
-        String exchange = sessions.get().messages(sessionId).stream()
+        String exchange = sessions.get().findMessages(sessionId).stream()
                 .filter(message -> message.type() == TurnMessage.Type.USER
                         || message.type() == TurnMessage.Type.ASSISTANT)
                 .limit(2)

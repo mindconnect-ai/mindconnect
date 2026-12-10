@@ -58,7 +58,7 @@ class SessionInboxTest {
 
     @Test
     void a_follow_up_withdrawn_while_its_worker_runs_no_longer_waits() {
-        sessions.create(new Session(SESSION, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now()));
+        sessions.insert(new Session(SESSION, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now()));
         submit("t1", "Compare the vendors.");
         submit("t2", "Then summarise it.");
         // Both are claimed: the first runs its turn, the second's worker looks whether its way is free.

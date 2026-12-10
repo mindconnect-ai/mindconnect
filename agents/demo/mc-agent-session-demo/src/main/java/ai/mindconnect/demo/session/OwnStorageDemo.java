@@ -59,7 +59,7 @@ public final class OwnStorageDemo {
         private long lastPlace;
 
         @Override
-        public synchronized Session create(Session session) {
+        public synchronized Session insert(Session session) {
             if (sessions.putIfAbsent(session.id(), session) != null) {
                 throw new IllegalStateException("There is a session " + session.id().value() + " already");
             }
@@ -68,7 +68,7 @@ public final class OwnStorageDemo {
         }
 
         @Override
-        public synchronized Optional<Session> find(SessionId id) {
+        public synchronized Optional<Session> findById(SessionId id) {
             return Optional.ofNullable(sessions.get(id));
         }
 
@@ -83,13 +83,13 @@ public final class OwnStorageDemo {
         }
 
         @Override
-        public synchronized boolean delete(SessionId id) {
+        public synchronized boolean deleteById(SessionId id) {
             steering.remove(id);
             return sessions.remove(id) != null;
         }
 
         @Override
-        public synchronized SessionSteering findSteering(SessionId id) {
+        public synchronized SessionSteering getSteering(SessionId id) {
             return steering.getOrDefault(id, SessionSteering.none(id));
         }
 

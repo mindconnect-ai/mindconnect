@@ -77,7 +77,7 @@ public final class ModelResolver {
         }
         String name = model.trim();
 
-        if (agentManagement.findByName(name).isPresent()) {
+        if (agentManagement.findAgentByName(name).isPresent()) {
             return Resolution.agent(name);
         }
         if (llmConfigRepository.findByName(name).isPresent() && namesConfigs.test(caller)) {

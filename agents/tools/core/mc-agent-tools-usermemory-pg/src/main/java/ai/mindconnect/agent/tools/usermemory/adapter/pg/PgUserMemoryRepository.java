@@ -45,7 +45,7 @@ public final class PgUserMemoryRepository implements UserMemoryRepository {
     }
 
     @Override
-    public List<MemoryEntry> findByUser(UserId userId) {
+    public List<MemoryEntry> findByUserId(UserId userId) {
         return entries.find("WHERE namespace = ? AND user_id = ?", scope.namespace().value(), userId.value());
     }
 

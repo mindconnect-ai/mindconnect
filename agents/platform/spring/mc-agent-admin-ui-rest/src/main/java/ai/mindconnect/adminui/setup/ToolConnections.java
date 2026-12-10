@@ -174,7 +174,7 @@ public class ToolConnections {
     /** What {@code user} has attached for {@code provider}, their default first. */
     public List<Connection> of(UserId user, String provider) {
         ConnectionService service = connections.getIfAvailable();
-        return service == null ? List.of() : service.of(user, provider);
+        return service == null ? List.of() : service.getConnections(user, provider);
     }
 
     /** Empty on a host without a store. */

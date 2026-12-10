@@ -149,11 +149,11 @@ public final class SessionLifecycle implements SessionLifecycleListener {
     public void session(SessionLifecycleEvent event) {
         switch (event) {
             case SessionLifecycleEvent.Opened opened -> tell(opened.session(), event);
-            case SessionLifecycleEvent.StatusChanged changed -> sessionRepository.find(changed.sessionId())
+            case SessionLifecycleEvent.StatusChanged changed -> sessionRepository.findById(changed.sessionId())
                     .ifPresent(session -> keep(session, changed.status()));
-            case SessionLifecycleEvent.Renamed renamed -> sessionRepository.find(renamed.sessionId())
+            case SessionLifecycleEvent.Renamed renamed -> sessionRepository.findById(renamed.sessionId())
                     .ifPresent(session -> tell(session, event));
-            case SessionLifecycleEvent.Deleted deleted -> sessionRepository.find(deleted.sessionId())
+            case SessionLifecycleEvent.Deleted deleted -> sessionRepository.findById(deleted.sessionId())
                     .ifPresent(session -> tell(session, event));
         }
     }

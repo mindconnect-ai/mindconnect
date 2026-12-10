@@ -22,7 +22,7 @@ public interface InstalledSeedRepository {
     List<InstalledSeed> findAll();
 
     /** The {@link InstalledSeed#key() keys} of everything recorded. */
-    default Set<String> keys() {
+    default Set<String> findKeys() {
         return findAll().stream().map(InstalledSeed::key).collect(Collectors.toSet());
     }
 

@@ -37,7 +37,7 @@ public final class StoredTurnJournal implements TurnJournal {
 
     @Override
     public List<TurnMessage> load() {
-        return sessionStore.messages(sessionId).stream()
+        return sessionStore.findMessages(sessionId).stream()
                 .filter(message -> message.type() != TurnMessage.Type.INTERRUPTION)
                 .toList();
     }

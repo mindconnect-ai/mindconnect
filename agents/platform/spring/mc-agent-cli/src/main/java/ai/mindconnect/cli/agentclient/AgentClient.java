@@ -61,7 +61,7 @@ public class AgentClient {
     }
 
     public Optional<ManagedAgent> findAgent(AgentId agentId) {
-        return agents().findAgent(agentId);
+        return agents().findAgentById(agentId);
     }
 
     public List<ManagedAgent> listAgents() {
@@ -74,7 +74,7 @@ public class AgentClient {
 
     /** @param workingDir the directory the session's tools work in; {@code null} for the runtime's default */
     public ManagedSession startSession(AgentId agentId, UserId userId, String workingDir) {
-        SessionSpec spec = agents().findAgent(agentId)
+        SessionSpec spec = agents().findAgentById(agentId)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()))
                 .sessionSpec(userId);
         return sessions().createSession(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));

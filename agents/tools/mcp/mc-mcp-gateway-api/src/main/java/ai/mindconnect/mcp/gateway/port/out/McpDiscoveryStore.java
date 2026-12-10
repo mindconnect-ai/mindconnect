@@ -13,12 +13,12 @@ import java.util.Optional;
  *
  * <p>A cache, not a record: losing an entry costs a server start, nothing
  * more. So a store that cannot read or write an entry says so in the log and
- * carries on — {@link #find} answers empty, {@link #save} drops the answer.
+ * carries on — {@link #findById} answers empty, {@link #save} drops the answer.
  */
 public interface McpDiscoveryStore {
 
     /** What was stored for {@code server}; empty when nothing was, or it cannot be read. */
-    Optional<McpDiscovery> find(McpServerId server);
+    Optional<McpDiscovery> findById(McpServerId server);
 
     /** Stores {@code discovery} for {@code server}, replacing what was there. */
     void save(McpServerId server, McpDiscovery discovery);
@@ -28,5 +28,5 @@ public interface McpDiscoveryStore {
      *
      * @return whether there was an entry
      */
-    boolean delete(McpServerId server);
+    boolean deleteById(McpServerId server);
 }

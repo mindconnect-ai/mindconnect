@@ -39,9 +39,9 @@ public class ServiceConnections implements Connections {
     }
 
     @Override
-    public List<ToolConnection> of(UserId userId, String provider) {
+    public List<ToolConnection> getConnections(UserId userId, String provider) {
         // Listing is for building a schema — nothing is used yet, so nothing is renewed.
-        return connectionService.of(userId, provider).stream().map(this::reporting).toList();
+        return connectionService.getConnections(userId, provider).stream().map(this::reporting).toList();
     }
 
     @Override

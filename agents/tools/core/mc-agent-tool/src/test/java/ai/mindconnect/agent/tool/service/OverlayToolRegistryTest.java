@@ -250,11 +250,11 @@ class OverlayToolRegistryTest {
             return this;
         }
 
-        @Override public ToolSettings settings(String toolName) {
+        @Override public ToolSettings getSettings(String toolName) {
             return settings.getOrDefault(toolName, ToolSettings.none());
         }
 
-        @Override public Map<String, ToolSettings> all() {
+        @Override public Map<String, ToolSettings> getAllSettings() {
             reads++;
             return Map.copyOf(settings);
         }
@@ -268,6 +268,6 @@ class OverlayToolRegistryTest {
             version++;
         }
 
-        @Override public long version() { return version; }
+        @Override public long getVersion() { return version; }
     }
 }

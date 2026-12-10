@@ -30,7 +30,7 @@ class PgInstalledSeedRepositoryTest {
         acme.record(List.of(InstalledSeed.of("agent", "email-assistant", "office"),
                 InstalledSeed.of("llm-config", "claude-default", null)));
 
-        assertThat(acme.keys()).containsExactlyInAnyOrder("agent:email-assistant", "llm-config:claude-default");
+        assertThat(acme.findKeys()).containsExactlyInAnyOrder("agent:email-assistant", "llm-config:claude-default");
         assertThat(acme.findAll()).filteredOn(seed -> seed.kind().equals("llm-config"))
                 .extracting(InstalledSeed::source).containsExactly(InstalledSeed.HOST);
         assertThat(other.findAll()).isEmpty();
@@ -52,7 +52,7 @@ class PgInstalledSeedRepositoryTest {
         sql.update("DELETE FROM mc_installed_seed WHERE namespace = ?", "acme");
 
         assertThat(acme.findAll()).isEmpty();
-        assertThat(new PgInstalledSeedRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).keys())
+        assertThat(new PgInstalledSeedRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).findKeys())
                 .containsExactly("agent:email-assistant");
     }
 }

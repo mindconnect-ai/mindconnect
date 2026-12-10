@@ -128,7 +128,7 @@ public final class OpenAiResponsesBackend {
         }
 
         @Override
-        public Optional<Session> get(String sessionId) {
+        public Optional<Session> findSession(String sessionId) {
             return Optional.ofNullable(sessions.get(sessionId)).map(SessionState::session);
         }
     };

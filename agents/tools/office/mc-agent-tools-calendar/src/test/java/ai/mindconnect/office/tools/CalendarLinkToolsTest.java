@@ -81,7 +81,7 @@ class CalendarLinkToolsTest {
             @Override public boolean usable() { return true; }
         };
         return new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) {
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return provider.equals("memory") ? List.of(work) : List.of();
             }
 

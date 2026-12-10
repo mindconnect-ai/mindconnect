@@ -14,12 +14,12 @@ import java.util.Optional;
  */
 public interface ViewStore {
 
-    Optional<StoredView> load(UserId user, ViewId id);
+    Optional<StoredView> findView(UserId user, ViewId id);
 
     void save(StoredView view);
 
     void delete(UserId user, ViewId id);
 
     /** The user's stored views of one kind, newest first; every kind when {@code kind} is null. */
-    List<StoredView> list(UserId user, String kind);
+    List<StoredView> findByUserIdAndKind(UserId user, String kind);
 }

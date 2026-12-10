@@ -86,10 +86,10 @@ final class TurnCloseWorker implements TaskWorker {
             return TaskOutcome.suspendUntil(writing);
         }
         // A session deleted meanwhile took its messages along.
-        Optional<Session> session = sessionStore.find(sessionId);
+        Optional<Session> session = sessionStore.findById(sessionId);
         Optional<Turn> turn = queue.get(turnId).map(turnTaskMapper::turn);
         if (session.isPresent() && turn.isPresent()) {
-            List<TurnMessage> written = sessionStore.messages(sessionId, turn.get().id());
+            List<TurnMessage> written = sessionStore.findMessages(sessionId, turn.get().id());
             ToolOutput.Completed closed = new ToolOutput.Completed(reasonOf(turn.get()), true);
             for (ToolCall call : TurnHistory.openToolCalls(written)) {
                 toolCallListener.ended(turn.get().id(), sessionId, call, closed, calls.stream()

@@ -288,7 +288,7 @@ public class ChatUiController {
         var body = new FormBody(raw == null ? Map.of() : raw);
         String agentId = body.str("agentId");
         ManagedAgent picked = agentId == null || agentId.isBlank() ? null
-                : agentManagement.findAgent(AgentId.of(agentId)).orElse(null);
+                : agentManagement.findAgentById(AgentId.of(agentId)).orElse(null);
         var effective = effective(session);
         AgentId bound = boundAgentId(session);
         var values = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.valuesFor(picked, bound,
@@ -321,7 +321,7 @@ public class ChatUiController {
         String agentId = body.str("agentId");
 
         var def = agentId == null || agentId.isBlank() ? null
-                : agentManagement.findAgent(AgentId.of(agentId))
+                : agentManagement.findAgentById(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
         var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
                 effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
@@ -674,7 +674,7 @@ public class ChatUiController {
      * fallback agent where none is installed.
      */
     private ManagedSession openDefaultChat(String userId) {
-        return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
+        return agentManagement.findAgentByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
                 .orElseGet(() -> sessionManagement.createSession(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
@@ -820,7 +820,7 @@ public class ChatUiController {
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
         String userId = user.value();
-        return agentManagement.findAgent(agentId)
+        return agentManagement.findAgentById(agentId)
                 .map(agent -> {
                     var session = chatOpener.open(agentId, UserId.of(userId), type, null, List.of());
                     return ResponseEntity.ok(shell(session, historyOf(UserId.of(userId), session), history));
@@ -1003,7 +1003,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var def = agentManagement.findByName(agent);
+        var def = agentManagement.findAgentByName(agent);
         if (def.isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(openDialog("Test " + def.get().definition().name(),
                 ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.node(
@@ -1024,7 +1024,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var defOpt = agentManagement.findByName(agent);
+        var defOpt = agentManagement.findAgentByName(agent);
         if (defOpt.isEmpty()) return ResponseEntity.notFound().build();
         var def = defOpt.get();
         String message = raw == null ? null : new FormBody(raw).str("message");

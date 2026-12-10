@@ -100,7 +100,7 @@ class StoredAgentKeptTest {
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "One."));
-            ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgent(stored.id()).orElseThrow();
+            ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgentById(stored.id()).orElseThrow();
             runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                     agent.definition().withInstructions("Second instructions.").withModel("model-two")));
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "Two."));
@@ -177,7 +177,7 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             SessionId agentless = SessionId.of("agentless");
-            registry.get(SessionRepository.class).create(new Session(agentless, ADA, Optional.empty(), null,
+            registry.get(SessionRepository.class).insert(new Session(agentless, ADA, Optional.empty(), null,
                     Map.of(), Instant.now()));
 
             assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(agentless, "One."),
@@ -193,7 +193,7 @@ class StoredAgentKeptTest {
     }
 
     private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {
-        ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgent(stored.id()).orElseThrow();
+        ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgentById(stored.id()).orElseThrow();
         runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                 agent.definition().withInstructions(instructions)));
     }

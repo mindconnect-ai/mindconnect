@@ -70,7 +70,7 @@ public class AgentToolPickerUiController {
     @GetMapping("/{id}/tools/picker")
     public ResponseEntity<UiPatch> toolPickerDialog(@PathVariable("id") String idValue,
                                                     @CurrentUser UserId user) {
-        return agentManagement.findAgent(AgentId.of(idValue))
+        return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(agent -> {
                     UiDialog dialog = UiDialog.of("Tools", null, picker(agent, user));
                     dialog.setId(DIALOG_ID);
@@ -100,7 +100,7 @@ public class AgentToolPickerUiController {
 
     private ResponseEntity<UiPatch> set(String idValue, Collection<String> names, ToolState state, UserId user) {
         AgentId id = AgentId.of(idValue);
-        if (agentManagement.findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agentManagement.findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         ManagedAgent updated = agentToolUpdate.update(id, tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             names.forEach(name -> set(next, name, state));

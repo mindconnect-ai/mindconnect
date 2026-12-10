@@ -90,7 +90,7 @@ class ApplicationPartReaderTest {
                     assertThat(registry.all(SessionAgentResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("counter").stream()))
                             .isNotEmpty();
-                    assertThat(context.getBean(AgentManagement.class).findByName("counter"))
+                    assertThat(context.getBean(AgentManagement.class).findAgentByName("counter"))
                             .as("a sub-agent, not a stored agent").isEmpty();
                 });
     }

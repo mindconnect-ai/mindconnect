@@ -44,7 +44,7 @@ class ManagementBundleTest {
             inAcme.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
                     .withDescription("Answers for Acme.")
                     .withInstructions("You work for Acme.")));
-            AgentDefinition assistant = inAcme.agentManagement().findByName("assistant").orElseThrow().definition();
+            AgentDefinition assistant = inAcme.agentManagement().findAgentByName("assistant").orElseThrow().definition();
             inAcme.openSession(SessionSpec.of(anna, assistant));
 
             assertThat(inAcme.sessionManagement().getSessions(anna)).hasSize(1);

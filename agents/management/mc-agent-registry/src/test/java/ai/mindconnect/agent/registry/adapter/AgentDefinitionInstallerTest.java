@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +56,7 @@ class AgentDefinitionInstallerTest {
         ImportedItem item = installer.install(ENTRY, JSON, ImportMode.SKIP_EXISTING);
 
         assertThat(item.status()).isEqualTo(ImportStatus.IMPORTED);
-        ManagedAgent saved = repository.findByName("web-researcher").orElseThrow();
+        ManagedAgent saved = repository.findAgentByName("web-researcher").orElseThrow();
         assertThat(saved.definition().instructions()).isEqualTo("You research.");
         assertThat(saved.group()).contains("sub-agents");
         assertThat(saved.definition().maxRounds()).isEqualTo(20);
@@ -72,7 +71,7 @@ class AgentDefinitionInstallerTest {
 
         installer.install(ENTRY, json, ImportMode.SKIP_EXISTING);
 
-        assertThat(repository.findByName("web-researcher").orElseThrow().definition().skills())
+        assertThat(repository.findAgentByName("web-researcher").orElseThrow().definition().skills())
                 .contains(List.of("weekly-report"));
     }
 
@@ -83,7 +82,7 @@ class AgentDefinitionInstallerTest {
         ImportedItem item = installer.install(ENTRY, JSON, ImportMode.OVERWRITE);
 
         assertThat(item.status()).isEqualTo(ImportStatus.UPDATED);
-        ManagedAgent saved = repository.findByName("web-researcher").orElseThrow();
+        ManagedAgent saved = repository.findAgentByName("web-researcher").orElseThrow();
         assertThat(saved.id()).isEqualTo(existing.id());
         assertThat(saved.createdAt()).isEqualTo(existing.createdAt());
         assertThat(saved.definition().instructions()).isEqualTo("You research.");
@@ -96,7 +95,7 @@ class AgentDefinitionInstallerTest {
         ImportedItem item = installer.install(ENTRY, JSON, ImportMode.SKIP_EXISTING);
 
         assertThat(item.status()).isEqualTo(ImportStatus.SKIPPED);
-        assertThat(repository.findByName("web-researcher").orElseThrow().definition().instructions())
+        assertThat(repository.findAgentByName("web-researcher").orElseThrow().definition().instructions())
                 .isEqualTo("my prompt");
     }
 
@@ -124,7 +123,7 @@ class AgentDefinitionInstallerTest {
         agent("web-researcher", "mine", "my prompt", "default", agent -> agent);
 
         assertThat(installer.remove(ENTRY).status()).isEqualTo(ImportStatus.REMOVED);
-        assertThat(repository.findByName("web-researcher")).isEmpty();
+        assertThat(repository.findAgentByName("web-researcher")).isEmpty();
         assertThat(installer.remove(ENTRY).status()).isEqualTo(ImportStatus.SKIPPED);
     }
 

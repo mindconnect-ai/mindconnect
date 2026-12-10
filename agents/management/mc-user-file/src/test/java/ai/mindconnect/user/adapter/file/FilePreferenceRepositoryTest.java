@@ -33,7 +33,7 @@ class FilePreferenceRepositoryTest {
         repo.save(new Preferences(UserId.of("bob"), "office.email", Map.of("folder", "Sent"), AT));
 
         var again = new FilePreferenceRepository(dir, new JsonMapperFactory(List.of(new IdJsonModule())));
-        assertThat(again.find(alice, "office.email")).contains(email);
+        assertThat(again.findByUserIdAndScope(alice, "office.email")).contains(email);
         assertThat(again.findByUser(alice)).hasSize(2);
         assertThat(Files.exists(dir.resolve("system/preferences/"
                 + FileUserRepository.fileKey(alice) + "/office.email.json"))).isTrue();
@@ -42,16 +42,16 @@ class FilePreferenceRepositoryTest {
         assertThat(Files.readString(dir.resolve("system/preferences/"
                 + FileUserRepository.fileKey(alice) + "/office.email.json"))).doesNotContain("\"empty\"");
 
-        again.delete(alice, "office.email");
-        assertThat(again.find(alice, "office.email")).isEmpty();
-        assertThat(again.find(UserId.of("bob"), "office.email")).isPresent();
+        again.deleteByUserIdAndScope(alice, "office.email");
+        assertThat(again.findByUserIdAndScope(alice, "office.email")).isEmpty();
+        assertThat(again.findByUserIdAndScope(UserId.of("bob"), "office.email")).isPresent();
     }
 
     @Test
     void a_scope_never_becomes_a_path_it_could_escape_through() {
         var repo = new FilePreferenceRepository(dir, new JsonMapperFactory(List.of(new IdJsonModule())));
 
-        assertThatThrownBy(() -> repo.find(UserId.of("alice"), "../../x"))
+        assertThatThrownBy(() -> repo.findByUserIdAndScope(UserId.of("alice"), "../../x"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

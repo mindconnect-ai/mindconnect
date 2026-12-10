@@ -8,7 +8,6 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -36,7 +35,7 @@ public class ChatOpening {
     public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
         SessionManagement sessionManagement = registry.get(SessionManagement.class);
-        ManagedAgent stored = registry.get(AgentManagement.class).findAgent(agent)
+        ManagedAgent stored = registry.get(AgentManagement.class).findAgentById(agent)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agent.value()));
         SessionSpec spec = stored.sessionSpec(user).withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(
                 Optional.ofNullable(workingDirectory).map(Path::of),
