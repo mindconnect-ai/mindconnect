@@ -48,14 +48,17 @@ public final class RuleAccessPolicy implements AccessPolicy {
     }
 
     /**
-     * What any rule lets through: of each rule what it {@linkplain AccessRule#narrow narrows} to, and every
-     * one, imprecise, of a rule that cannot say. A refusal is not subtracted — the check of each one does
+     * What any rule lets through: of each rule that concerns the kind what it {@linkplain AccessRule#narrow
+     * narrows} to, and every one, imprecise, of a rule that cannot say. A refusal is not subtracted — the check of each one does
      * that — so a rule can cost speed here, never widen what is reached.
      */
     @Override
     public AccessFilter filterFor(Principal who, AccessAction action, Class<? extends AccessResource> type) {
         List<AccessFilter> narrowed = new ArrayList<>();
         for (AccessRule rule : rules) {
+            if (!rule.concerns(type)) {
+                continue;
+            }
             AccessFilter filter = rule.narrow(who, action, type).orElseGet(AccessFilter::allImprecise);
             if (filter instanceof AccessFilter.All all && all.precise()) {
                 return filter;
@@ -67,6 +70,10 @@ public final class RuleAccessPolicy implements AccessPolicy {
 
     private boolean decide(Principal who, AccessAction action, AccessResource what) {
         for (AccessRule rule : rules) {
+            // One that does not concern the kind abstains on it, and is not asked.
+            if (!rule.concerns(what.getClass())) {
+                continue;
+            }
             AccessVote vote = rule.vote(who, action, what);
             if (vote != AccessVote.ABSTAIN) {
                 return vote == AccessVote.ALLOW;

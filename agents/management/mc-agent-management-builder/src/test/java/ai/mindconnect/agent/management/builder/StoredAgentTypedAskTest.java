@@ -64,7 +64,7 @@ class StoredAgentTypedAskTest {
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")
                     .withTools("search_invoices")));
-            session = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, clerk.id()));
+            session = runtime.in(Scope.local()).sessionManagement().createSession(clerk.sessionSpec(ADA));
 
             Invoice invoice = SessionRuntimeUnderneath.of(runtime)
                     .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").withAnswerType(Invoice.class))
@@ -88,7 +88,7 @@ class StoredAgentTypedAskTest {
             ManagedAgent clerk = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")));
-            ManagedSession session = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, clerk.id()));
+            ManagedSession session = runtime.in(Scope.local()).sessionManagement().createSession(clerk.sessionSpec(ADA));
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
                     () -> SessionRuntimeUnderneath.of(runtime)

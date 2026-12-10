@@ -1,7 +1,7 @@
 package ai.mindconnect.credentials.adapter.env;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.credentials.domain.ApiKeyCreds;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
@@ -34,9 +34,9 @@ import java.util.Optional;
 public class EncryptingConnectionRepository implements ConnectionRepository {
 
     private final ConnectionRepository delegate;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
-    public EncryptingConnectionRepository(ConnectionRepository delegate, EncryptionHelper encryption) {
+    public EncryptingConnectionRepository(ConnectionRepository delegate, SecretCipher encryption) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.encryption = Objects.requireNonNull(encryption, "encryption");
     }

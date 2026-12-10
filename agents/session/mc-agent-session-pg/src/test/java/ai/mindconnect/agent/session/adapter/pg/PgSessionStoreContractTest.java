@@ -75,7 +75,7 @@ class PgSessionStoreContractTest extends SessionStoreContract {
     void appends_to_one_session_at_the_same_time_get_different_places() throws Exception {
         SessionStore store = store();
         SessionId id = SessionId.of("s1");
-        store.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
+        store.insert(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
         ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
             List<Future<?>> appends = new ArrayList<>();
@@ -90,7 +90,7 @@ class PgSessionStoreContractTest extends SessionStoreContract {
             pool.shutdown();
         }
 
-        assertThat(store.history(id)).hasSize(40).extracting(StoredMessage::sequence).doesNotHaveDuplicates();
+        assertThat(store.getHistory(id)).hasSize(40).extracting(StoredMessage::sequence).doesNotHaveDuplicates();
     }
 
     @Test
@@ -98,7 +98,7 @@ class PgSessionStoreContractTest extends SessionStoreContract {
         PgSessionRepository sessions = new PgSessionRepository(sql, SCOPE, AccessFilterSupplier.ALL).initSchema();
         PgSessionMessageRepository messages = new PgSessionMessageRepository(sql, SCOPE, Clock.systemUTC()).initSchema();
         SessionId id = SessionId.of("s1");
-        sessions.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
+        sessions.insert(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
         List<StoredMessage> before = List.of(
                 new StoredMessage(TurnMessage.assistant("three").stored("m3"), 3, Instant.parse("2026-11-01T10:00:00Z")),
                 new StoredMessage(TurnMessage.assistant("five").stored("m5"), 5, Instant.parse("2026-11-01T10:05:00Z")));
@@ -115,10 +115,10 @@ class PgSessionStoreContractTest extends SessionStoreContract {
     void a_nul_character_postgres_cannot_keep_is_stored_as_the_replacement_character() {
         SessionStore store = store();
         SessionId id = SessionId.of("s1");
-        store.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
+        store.insert(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-25T10:00:00Z")));
 
         store.append(id, List.of(TurnMessage.toolResult("c1", "read_file", "PK\u0000\u0003", false)));
 
-        assertThat(store.messages(id)).singleElement().extracting(TurnMessage::text).isEqualTo("PK\uFFFD\u0003");
+        assertThat(store.findMessages(id)).singleElement().extracting(TurnMessage::text).isEqualTo("PK\uFFFD\u0003");
     }
 }

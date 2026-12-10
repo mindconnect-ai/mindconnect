@@ -14,7 +14,7 @@ public final class ProcessKillToolFactory implements ToolFactory {
 
     private Optional<WorkspaceProvider> workspaces = Optional.empty();
 
-    @Override public String name() { return "process_kill"; }
+    @Override public String name() { return ProcessKillTool.NAME; }
     @Override public String group() { return "files"; }
 
     @Override public void bind(ToolEnvironment env) {

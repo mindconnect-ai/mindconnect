@@ -6,7 +6,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Skills from {@code SKILL.md} files: each user's own and those of the project a session works in,

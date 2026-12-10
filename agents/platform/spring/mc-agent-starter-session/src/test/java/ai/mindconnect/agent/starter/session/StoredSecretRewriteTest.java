@@ -4,12 +4,12 @@ import ai.mindconnect.agent.scope.Namespace;
 import org.mockito.ArgumentCaptor;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.vectorstore.tools.IndexDefinition;
 import ai.mindconnect.vectorstore.tools.VectorStoreRegistry;
 import ai.mindconnect.vectorstore.tools.VectorStores;
@@ -34,14 +34,14 @@ class StoredSecretRewriteTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final Namespace GLOBEX = new Namespace("globex");
-    private static final EncryptionHelper ENCRYPTION = new EncryptionHelper("0123456789abcdef");
+    private static final SecretCipher ENCRYPTION = new SecretCipher("0123456789abcdef");
 
     /** A stored value as the scheme before AES-GCM wrote it: {@code enc:} and the Base64 of AES/ECB. */
     private static String writtenByTheEarlierScheme(String plain) {
         try {
             Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("0123456789abcdef".getBytes(StandardCharsets.UTF_8), "AES"));
-            return EncryptionHelper.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
+            return SecretCipher.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }

@@ -43,14 +43,14 @@ public final class SessionBinder {
     private java.util.Optional<Session> existing(CreateResponseRequest request) {
         String conversationId = request.conversationId();
         if (conversationId != null) {
-            return backend.sessions().get(conversationId);
+            return backend.sessions().findSession(conversationId);
         }
         if (request.previousResponseId() != null) {
             // The response knows the session it ran in, which is what makes
             // previous_response_id enough on its own — the client never has
             // to have seen a conversation id.
             return backend.responses().get(request.previousResponseId())
-                    .map(r -> backend.sessions().get(r.sessionId()).orElse(null))
+                    .map(r -> backend.sessions().findSession(r.sessionId()).orElse(null))
                     .map(java.util.Optional::ofNullable)
                     .orElse(java.util.Optional.empty());
         }
@@ -67,7 +67,7 @@ public final class SessionBinder {
      * agents it may call, and only the model moves.
      */
     private void applyModelOverride(Session session, ModelResolver.Resolution resolution) {
-        AgentDefinition definition = agentManagement.findByName(resolution.agentName()).orElseThrow(
+        AgentDefinition definition = agentManagement.findAgentByName(resolution.agentName()).orElseThrow(
                 () -> new IllegalStateException("The default agent '" + resolution.agentName()
                         + "' does not exist; a request naming an llm-config has nothing to run on."))
                 .definition();

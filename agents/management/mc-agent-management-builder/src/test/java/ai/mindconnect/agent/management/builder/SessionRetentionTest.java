@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
-import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.SessionService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -36,22 +36,22 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionSweep;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.agent.scope.Scope;
 
 /**
  * Session trees nobody has used for longer than the retention are deleted with everything kept of
@@ -108,7 +108,7 @@ class SessionRetentionTest {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(idle.id(), "Hi.");
-            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
+            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.forkOf(idle).childOf(idle.id()));
             Session waiting = open(runtime);
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             assertThat(SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
@@ -149,7 +149,7 @@ class SessionRetentionTest {
             model.add(TurnMessage.assistant("Hello."));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(idle.id(), "Hi.");
             Session root = open(runtime);
-            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
+            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.forkOf(root).childOf(root.id()));
             Thread.sleep(50);
             model.add(TurnMessage.assistant("Still here."));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(child.id(), "Are you there?");
@@ -232,6 +232,6 @@ class SessionRetentionTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
     }
 }

@@ -117,18 +117,16 @@ public final class DirectoryAgentResolver implements AgentResolver {
                     + " names no model, and there is no default model to run it on");
         }
         String reasoningEffort = file.get("reasoningeffort", "").strip();
-        List<String> tools = file.list("tools");
-        List<String> subAgents = file.list("agents");
         AgentDefinition agent = AgentDefinition.of(name, model.isEmpty() ? defaultModel : model)
                 .withDescription(file.get("description", ""))
                 .withInstructions(instructions)
-                .withToolBindings(tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList())
+                .withToolBindings(file.list("tools").orElse(List.of()).stream().map(ToolBinding::of).toList())
                 .withMaxRounds(Integer.parseInt(
                         file.get("maxrounds", String.valueOf(AgentDefinition.DEFAULT_MAX_ROUNDS)).strip()))
                 .withMetadata(file.fields());
         if (!reasoningEffort.isEmpty()) {
             agent = agent.withModelSettings(agent.modelSettings().withReasoningEffort(reasoningEffort));
         }
-        return Optional.of(subAgents == null ? agent : agent.withSubAgents(subAgents));
+        return Optional.of(file.list("agents").map(agent::withSubAgents).orElse(agent));
     }
 }

@@ -85,17 +85,17 @@ public final class ToolAccessDemo {
     /**
      * The trading desk: ada is in the group {@code trading} — an identity provider's token would say so, here
      * the group provider does — and the {@code bank_*} tools are trading's alone. Contributed at the default
-     * order, the rule is asked before the installation's own, which let every user use every tool.
+     * order, the rule is asked before the installation's own, which let every user use every tool. It concerns
+     * tools alone, so the lists of sessions and agents are still filtered in the store.
      */
     static Plugin tradingDesk() {
         return Plugin.of("trading-desk", registry -> {
             registry.contribute(GroupProvider.class,
                     (user, namespace) -> user.equals(ADA) ? Set.of("trading") : Set.of());
-            registry.contribute(AccessRule.class, (who, action, what) ->
-                    what instanceof AccessResource.Tool tool && action == AccessAction.USE
-                            && tool.name().startsWith("bank_")
+            registry.contribute(AccessRule.class, AccessRule.on(AccessResource.Tool.class, (who, action, tool) ->
+                    action == AccessAction.USE && tool.name().startsWith("bank_")
                             ? (who.inGroup("trading") ? AccessVote.ALLOW : AccessVote.DENY)
-                            : AccessVote.ABSTAIN);
+                            : AccessVote.ABSTAIN));
         });
     }
 

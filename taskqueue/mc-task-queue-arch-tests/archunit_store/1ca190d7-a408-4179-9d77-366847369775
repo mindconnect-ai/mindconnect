@@ -5,3 +5,8 @@ ai.mindconnect.taskqueue.clusterdemo.ui.ClusterDashboardStreamController$Connect
 ai.mindconnect.taskqueue.local.LocalTaskQueue has 2 constructors
 ai.mindconnect.taskqueue.memory.InMemoryTaskStore has 3 constructors
 ai.mindconnect.taskqueue.schedule.TaskScheduler has 2 constructors
+ai.mindconnect.webscraper.BaseWebScraperOptions has 2 constructors
+ai.mindconnect.webscraper.CssSelector has 3 constructors
+ai.mindconnect.webscraper.ScrapedPage$ContentPartBySelector has 2 constructors
+ai.mindconnect.webscraper.UrlPattern has 2 constructors
+ai.mindconnect.webscraper.WebScraperOptions has 3 constructors

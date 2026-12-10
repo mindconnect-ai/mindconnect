@@ -53,7 +53,7 @@ class StoredUserToolSourceTest {
     @Test
     void a_set_row_is_every_tool_of_the_group_with_one_account_and_the_members_as_set() {
         StoredUserToolSource withSets = new StoredUserToolSource(service, () -> EMAIL_REGISTRY);
-        service.add(ALICE, NewUserTool.of("group:email")
+        service.create(ALICE, NewUserTool.of("group:email")
                 .withParams(Map.of("account", "arbeit"))
                 .withMembers(Map.of(
                         "email_read_message", new UserTool.Member(false, null),        // taken out
@@ -74,7 +74,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_set_row_without_a_registry_to_expand_it_is_left_out_rather_than_guessed() {
-        service.add(ALICE, NewUserTool.of("group:email"));
+        service.create(ALICE, NewUserTool.of("group:email"));
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search"))))
                 .extracting(ToolBinding::name).containsExactly("web_search");
@@ -90,7 +90,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_tool_the_agent_does_not_list_is_added() {
-        service.add(ALICE, NewUserTool.of("email_list_messages"));
+        service.create(ALICE, NewUserTool.of("email_list_messages"));
 
         List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search")));
 
@@ -102,11 +102,11 @@ class StoredUserToolSourceTest {
     void the_same_tool_twice_with_two_accounts() {
         // The point of the layer: one tool name in the registry, two entries in
         // this user's chats, each pinned to one of their mailboxes.
-        service.add(ALICE, NewUserTool.of("email_list_messages")
+        service.create(ALICE, NewUserTool.of("email_list_messages")
                 .withAlias("email_privat")
                 .withDescription("Reads my private mailbox")
                 .withParams(pin("privat")));
-        service.add(ALICE, NewUserTool.of("email_list_messages")
+        service.create(ALICE, NewUserTool.of("email_list_messages")
                 .withAlias("email_arbeit")
                 .withDescription("Reads my work mailbox")
                 .withParams(pin("arbeit")));
@@ -129,7 +129,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_binding_without_a_name_of_its_own_changes_the_agents_entry_in_place() {
-        service.add(ALICE, NewUserTool.of("email_list_messages")
+        service.create(ALICE, NewUserTool.of("email_list_messages")
                 .withDescription("Only my work mailbox")
                 .withParams(pin("arbeit")));
 
@@ -146,7 +146,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void the_agents_pin_wins_over_the_users_and_theirs_fills_what_it_left_open() {
-        service.add(ALICE, NewUserTool.of("email_list_messages")
+        service.create(ALICE, NewUserTool.of("email_list_messages")
                 .withParams(Map.of("folder", "Archive", "account", "arbeit")));
         ToolBinding fromAgent = ToolBinding.of("email_list_messages").withOverrides(Map.of("params", Map.of("folder", "INBOX"))).withDescription("Reads a mailbox");
 
@@ -162,7 +162,7 @@ class StoredUserToolSourceTest {
     void a_user_binding_cannot_put_another_tool_under_a_name_the_agent_uses() {
         // An alias that happens to be the agent's tool name would otherwise
         // swap the tool behind it and carry the agent's pins and approval to it.
-        service.add(ALICE, NewUserTool.of("bash")
+        service.create(ALICE, NewUserTool.of("bash")
                 .withAlias("web_search")
                 .withParams(Map.of("cmd", "anything"))
                 .withNeedsApproval(false));
@@ -182,7 +182,7 @@ class StoredUserToolSourceTest {
     void a_tool_the_user_adds_under_its_own_name_is_still_theirs_to_add() {
         // By design a person may bring a catalogue tool the agent does not list —
         // under a name the agent does not use, it touches nothing of the agent's.
-        service.add(ALICE, NewUserTool.of("bash").withAlias("my_shell"));
+        service.create(ALICE, NewUserTool.of("bash").withAlias("my_shell"));
         ToolBinding fromAgent = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("site", "example.org"))).withDescription("Searches the web");
 
         List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
@@ -193,7 +193,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_tool_the_user_switched_off_leaves_their_chats() {
-        var added = service.add(ALICE, NewUserTool.of("web_search"));
+        var added = service.create(ALICE, NewUserTool.of("web_search"));
         service.setEnabled(ALICE, added.id(), false);
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_search")))).isEmpty();
@@ -201,14 +201,14 @@ class StoredUserToolSourceTest {
 
     @Test
     void an_approval_is_tightened_by_either_side_and_relaxed_by_neither() {
-        service.add(ALICE, NewUserTool.of("bash").withNeedsApproval(true));
+        service.create(ALICE, NewUserTool.of("bash").withNeedsApproval(true));
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("bash"))))
                 .singleElement().satisfies(ref -> assertThat(ref.needsApproval()).isTrue());
 
         // And a user cannot take away one the agent already asks for.
         UserToolService other = new DefaultUserToolService(new MapUserTools());
-        other.add(ALICE, NewUserTool.of("bash").withNeedsApproval(false));
+        other.create(ALICE, NewUserTool.of("bash").withNeedsApproval(false));
         ToolBinding asking = ToolBinding.of("bash").withNeedsApproval(true);
 
         assertThat(new StoredUserToolSource(other).apply(ALICE, ASSISTANT, List.of(asking)))
@@ -217,7 +217,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_binding_for_one_agent_does_not_reach_another() {
-        service.add(ALICE, NewUserTool.of("web_read").withAgentId(RESEARCHER));
+        service.create(ALICE, NewUserTool.of("web_read").withAgentId(RESEARCHER));
 
         assertThat(source.apply(ALICE, ASSISTANT, List.of())).isEmpty();
         assertThat(source.apply(ALICE, RESEARCHER, List.of())).extracting(ToolBinding::name)
@@ -228,11 +228,11 @@ class StoredUserToolSourceTest {
     void two_bindings_cannot_claim_one_name() {
         // Two tools of one name reach the model as one, and which runs would be
         // an accident of ordering.
-        service.add(ALICE, NewUserTool.of("email_list_messages")
+        service.create(ALICE, NewUserTool.of("email_list_messages")
                 .withAlias("email_privat")
                 .withParams(pin("privat")));
 
-        assertThatThrownBy(() -> service.add(ALICE, NewUserTool.of("email_read_message")
+        assertThatThrownBy(() -> service.create(ALICE, NewUserTool.of("email_read_message")
                 .withAlias("email_privat")
                 .withParams(pin("privat"))))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -243,7 +243,7 @@ class StoredUserToolSourceTest {
     void the_binding_id_is_stable_across_calls() {
         // It becomes the ToolBinding's id, and a new one on every turn would make
         // anything keyed by it meaningless.
-        service.add(ALICE, NewUserTool.of("web_search"));
+        service.create(ALICE, NewUserTool.of("web_search"));
 
         assertThat(ToolBindingId.ofOrRandom(source.apply(ALICE, ASSISTANT, List.of()).get(0)))
                 .isEqualTo(ToolBindingId.ofOrRandom(source.apply(ALICE, ASSISTANT, List.of()).get(0)));

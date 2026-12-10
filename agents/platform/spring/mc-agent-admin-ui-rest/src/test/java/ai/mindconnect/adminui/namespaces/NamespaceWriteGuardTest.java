@@ -70,11 +70,11 @@ class NamespaceWriteGuardTest {
             deleted.add(id);
         }
 
-        @Override public Optional<ManagedAgent> findAgent(AgentId id) {
+        @Override public Optional<ManagedAgent> findAgentById(AgentId id) {
             return Optional.empty();
         }
 
-        @Override public Optional<ManagedAgent> findByName(String name) {
+        @Override public Optional<ManagedAgent> findAgentByName(String name) {
             return Optional.empty();
         }
 
@@ -131,9 +131,9 @@ class NamespaceWriteGuardTest {
                 reached.add("getAgents");
                 return List.of();
             }
-            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findAgent(
+            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findAgentById(
                     AgentId id) { return Optional.empty(); }
-            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findByName(String name) {
+            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findAgentByName(String name) {
                 return Optional.empty();
             }
             @Override public ai.mindconnect.agent.management.domain.ManagedAgent create(
@@ -174,8 +174,8 @@ class NamespaceWriteGuardTest {
         AgentManagement guarded = guardedFor(Scope.of(ACME, ALICE));
 
         assertThat(guarded.getAgents()).isEmpty();
-        assertThat(guarded.findByName("helper")).isEmpty();
-        assertThat(guarded.findAgent(AgentId.of("a1"))).isEmpty();
+        assertThat(guarded.findAgentByName("helper")).isEmpty();
+        assertThat(guarded.findAgentById(AgentId.of("a1"))).isEmpty();
     }
 
     @Test

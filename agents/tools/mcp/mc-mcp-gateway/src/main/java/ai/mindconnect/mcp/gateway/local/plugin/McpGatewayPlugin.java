@@ -17,7 +17,7 @@ import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The in-process MCP gateway in a plugin host: registered servers, their tools and the connections to

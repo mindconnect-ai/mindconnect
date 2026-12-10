@@ -20,7 +20,7 @@ record AgentToolUpdate(AgentManagement agentManagement, AgentDetailView detail) 
     /** @param change may run more than once: again on the agent somebody saved in between */
     ManagedAgent update(AgentId id, UnaryOperator<List<ToolBinding>> change) {
         for (int attempt = 1; ; attempt++) {
-            ManagedAgent read = agentManagement.findAgent(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
+            ManagedAgent read = agentManagement.findAgentById(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
             try {
                 return agentManagement.update(id, read.version(), stored ->
                         AgentSetting.withTools(stored, change.apply(AgentSetting.tools(stored)), detail.derivedTools()));

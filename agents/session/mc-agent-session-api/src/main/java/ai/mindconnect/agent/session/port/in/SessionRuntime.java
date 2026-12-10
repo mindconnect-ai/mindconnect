@@ -41,7 +41,7 @@ public interface SessionRuntime extends AutoCloseable {
     <T> T get(Class<T> type);
 
     /**
-     * Opens a session as {@link SessionService#open} does, and hands it out to be asked and listened to.
+     * Opens a session as {@link SessionService#createSession} does, and hands it out to be asked and listened to.
      * The handle is the runtime's: closing the runtime closes every handle still open.
      *
      * @throws IllegalStateException once the runtime is closed
@@ -55,5 +55,5 @@ public interface SessionRuntime extends AutoCloseable {
      *
      * @throws IllegalStateException once the runtime is closed
      */
-    Optional<SessionHandle> findSession(SessionId sessionId);
+    Optional<SessionHandle> openExistingSession(SessionId sessionId);
 }

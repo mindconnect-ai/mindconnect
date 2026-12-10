@@ -51,7 +51,7 @@ class SessionRuntimeOnFilesTest {
     void a_session_written_by_one_runtime_is_resumed_by_the_next_over_the_same_directory() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             assertThat(before.turnService().ask(session.id(), "Hi?")).isEqualTo("Hello.");
         }
 

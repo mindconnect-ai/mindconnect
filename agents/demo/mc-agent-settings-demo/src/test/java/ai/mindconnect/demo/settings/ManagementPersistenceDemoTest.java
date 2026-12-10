@@ -1,8 +1,11 @@
 package ai.mindconnect.demo.settings;
 
+import static ai.mindconnect.demo.settings.DemoDatabase.PASSWORD;
+import static ai.mindconnect.demo.settings.DemoDatabase.USER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -18,8 +21,8 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.jdbc.plugin.DataSourceSetting;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 
 /**
  * The same for a whole installation on {@link ManagementRuntimeBuilder}: one {@link PersistenceSetting} moves
@@ -42,58 +45,70 @@ class ManagementPersistenceDemoTest {
 
     @Test
     void in_memory_the_installation_forgets_with_the_process() {
-        haveOneTurn(PersistenceSetting.of(Persistence.MEMORY));
+        haveOneTurnIn(this::inMemory);
 
-        try (ManagementRuntime runtime = installation(PersistenceSetting.of(Persistence.MEMORY))) {
+        try (ManagementRuntime runtime = inMemory()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
-            assertThat(ada.agentManagement().findByName("assistant")).isEmpty();
+            assertThat(ada.agentManagement().findAgentByName("assistant")).isEmpty();
             assertThat(ada.sessionManagement().getSessions(ADA)).isEmpty();
         }
     }
 
     @Test
     void on_files_agents_and_sessions_survive_a_restart() {
-        SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.FILE));
-
-        assertSurvived(session, PersistenceSetting.of(Persistence.FILE));
+        assertSurvived(this::onFiles, haveOneTurnIn(this::onFiles));
     }
 
     @Test
     void in_postgres_agents_and_sessions_survive_a_restart() {
-        DataSourceSetting database = DemoDatabase.freshSchema();
-        SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.POSTGRES), database);
-
-        assertSurvived(session, PersistenceSetting.of(Persistence.POSTGRES), database);
+        String jdbcUrl = DemoDatabase.freshSchemaUrl();
+        assertSurvived(() -> inPostgres(jdbcUrl), haveOneTurnIn(() -> inPostgres(jdbcUrl)));
     }
 
-    /** The same program whatever the persistence: the settings are the only difference. */
-    private ManagementRuntime installation(Object... settings) {
-        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
-                .modelGateway(model)
-                .dataDirectory(data);
-        for (Object setting : settings) {
-            builder.setting(setting);
-        }
-        return builder.build();
-    }
-
-    private SessionId haveOneTurn(Object... settings) {
-        try (ManagementRuntime runtime = installation(settings)) {
+    /** Stores the agent and has one turn in a session on it; the session's id. */
+    private static SessionId haveOneTurnIn(Supplier<ManagementRuntime> installation) {
+        try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             try (ManagedSessionHandle session = ada.openSession("assistant")) {
                 session.ask("I am Ada.");
-                return session.getSessionId();
+                return session.sessionId();
             }
         }
     }
 
-    private void assertSurvived(SessionId session, Object... settings) {
-        try (ManagementRuntime runtime = installation(settings)) {
+    /** Builds the installation again and finds the agent and what was said in the session. */
+    private static void assertSurvived(Supplier<ManagementRuntime> installation, SessionId session) {
+        try (ManagementRuntime runtime = installation.get()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
-            assertThat(ada.agentManagement().findByName("assistant")).isPresent();
+            assertThat(ada.agentManagement().findAgentByName("assistant")).isPresent();
             assertThat(ada.sessionManagement().getMessages(session)).extracting(message -> message.message().text())
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }
+    }
+
+    private ManagementRuntime inMemory() {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.MEMORY))
+                .build();
+    }
+
+    private ManagementRuntime onFiles() {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.FILE))
+                .build();
+    }
+
+    private ManagementRuntime inPostgres(String jdbcUrl) {
+        return new ManagementRuntimeBuilder()
+                .modelGateway(model)
+                .dataDirectory(data)
+                .setting(PersistenceSetting.of(Persistence.POSTGRES))
+                .setting(DataSourceSetting.of(jdbcUrl, USER, PASSWORD))
+                .build();
     }
 }

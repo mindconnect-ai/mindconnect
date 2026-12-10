@@ -69,7 +69,7 @@ public final class SessionRetentionSweep {
 
     private Instant lastActivity(Session session, Map<SessionId, List<Session>> children) {
         Instant latest = session.createdAt();
-        for (StoredMessage message : sessionStore.history(session.id())) {
+        for (StoredMessage message : sessionStore.getHistory(session.id())) {
             if (message.storedAt() != null && message.storedAt().isAfter(latest)) {
                 latest = message.storedAt();
             }

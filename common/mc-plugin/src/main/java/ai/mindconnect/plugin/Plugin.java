@@ -4,6 +4,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import ai.mindconnect.plugin.hook.AfterHook;
+import ai.mindconnect.plugin.hook.AroundHook;
+import ai.mindconnect.plugin.hook.BeforeHook;
+import ai.mindconnect.plugin.hook.HookPoint;
+import ai.mindconnect.plugin.setting.Setting;
+
 /**
  * One installable capability: trusted code the operator installs. A plugin
  * owns its code and configuration and steps into its host through the

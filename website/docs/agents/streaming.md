@@ -106,7 +106,7 @@ Who listens decides what is heard:
 | Who listens | With | Hears |
 |---|---|---|
 | one turn: `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
-| one session: `session.listen(listener)` on a `SessionHandle`, until the handle is closed; by id `sessionService.listen(sessionId, listener)` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
+| one session: `session.listen(listener)` on a `SessionHandle`, until the returned `Subscription` or the handle is closed; by id `sessionService.listen(sessionId, listener)` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
 | all sessions of a user: `sessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 | all sessions of the scope's user in its namespace: `ScopedManagement.listen(listener)`, until the returned `Subscription` or the runtime is closed | `SessionListener` | what changes about those sessions and every turn of each one's tree — events, pieces, waits and end — the sessions opened after the call included |
 
@@ -140,7 +140,7 @@ What a listener relies on:
   (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
   started it, which runs on: only the session's listener is told, for the sub-agent's turn.
 - **From now on.** `listen` hears until its `Subscription` is closed, or the runtime is. Nothing is
-  replayed, and nothing happens in a session before its first turn: whoever listens right after `open`
+  replayed, and nothing happens in a session before its first turn: whoever listens right after `createSession`
   hears all of it. A client that opens while a turn runs asks `turnService.findUnfinishedTurn(sessionId)`
   (over REST a session's `turnId` and `turnStatus`) and listens to the session.
 - **With what sets the turn going.** A turn's listener is given with `submit`, or put on a

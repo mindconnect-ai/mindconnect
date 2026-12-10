@@ -101,7 +101,7 @@ public class UserToolUiController {
         int added = 0;
         for (String name : names) {
             if (!present.add(name)) continue;
-            service.add(me, NewUserTool.of(name)
+            service.create(me, NewUserTool.of(name)
                     .withParams(params(body))
                     .withNeedsApproval(body.bool("needsApproval"))
                     .withMembers(members(body, name)));
@@ -163,7 +163,7 @@ public class UserToolUiController {
         }
         FormBody body = new FormBody(raw);
         try {
-            UserTool created = service.add(me, NewUserTool.of(toolName)
+            UserTool created = service.create(me, NewUserTool.of(toolName)
                     .withAlias(body.str("alias"))
                     .withDescription(body.str("description"))
                     .withParams(params(body))
@@ -231,7 +231,7 @@ public class UserToolUiController {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        userTools.service().ifPresent(service -> service.remove(me, stored.id()));
+        userTools.service().ifPresent(service -> service.delete(me, stored.id()));
         return refreshed(me).toast(UiToast.success("\"" + stored.effectiveName() + "\" is gone from your chats.")
                 .title("Removed"));
     }

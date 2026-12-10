@@ -73,7 +73,7 @@ class ChatFormDuringTurnTest {
                 .isEqualTo("/chat/api/streams/msg-list-" + SESSION.value());
 
         assertThat(action(actions, "branch-off").path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/branch-off");
+                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/fork-as-child");
     }
 
     /**

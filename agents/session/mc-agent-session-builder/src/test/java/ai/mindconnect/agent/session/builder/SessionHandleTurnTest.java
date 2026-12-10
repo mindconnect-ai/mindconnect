@@ -84,7 +84,7 @@ class SessionHandleTurnTest {
     @Test
     void steering_a_session_without_a_turn_underway_does_nothing() {
         assertThat(session.steer("Anyone there?")).isEmpty();
-        assertThat(runtime.turnService().getWaitingMessages(session.getSessionId())).isEmpty();
+        assertThat(runtime.turnService().getWaitingMessages(session.sessionId())).isEmpty();
     }
 
     @Test

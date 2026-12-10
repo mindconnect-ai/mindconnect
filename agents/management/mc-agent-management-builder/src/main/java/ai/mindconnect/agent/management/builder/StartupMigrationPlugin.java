@@ -16,7 +16,7 @@ import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Brings every namespace's data up to this version, with the migrations it has not had: the

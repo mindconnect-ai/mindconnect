@@ -18,7 +18,7 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Who may do what in an installation: the {@link AccessPolicy} of the contributed {@link AccessRule}s and

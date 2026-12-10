@@ -1,7 +1,7 @@
 package ai.mindconnect.llm.demo;
 
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.McEnv;
+import ai.mindconnect.common.env.McEnv;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 import java.util.Map;

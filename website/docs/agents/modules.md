@@ -49,6 +49,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | `mc-agent-domain` | The ids the area shares: `SessionId`, `UserId`, `AgentId`, `EntityId`. | — |
 | `mc-agent-scope` | Who works where: `Namespace`, `Scope`, `ScopeSupplier`, `NamespaceMap`, the thread-bound scope of a server. | — |
 | `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, `AccessGuard` for the modules below the management, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). | — |
+| `mc-agent-access-pg` | The access filter as SQL for the stores on Postgres: `AccessFilterSql` turns an `AccessFilter` into a condition on a table's owner and key columns — see [Lists are filtered in the store](./permissions.md#lists-are-filtered-in-the-store). | — |
 | `mc-agent-jackson` | How the ids stand in JSON (`IdJsonModule`). | Jackson |
 
 ### `loop/`
@@ -140,6 +141,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 |--------|---------------|--------|
 | `mc-agent-management-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [Dependencies & bundles](./dependencies.md). | — |
+| `mc-agent-postgres-bundle` | Add-on bundle for every store in Postgres without Spring, no code: see [Dependencies & bundles](./dependencies.md). | PostgreSQL driver |
 | `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
@@ -213,6 +215,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090. | Spring Boot, Spring Security, OAuth2 client |
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |
 | `mc-agent-smoke-tests` | Tests only: the Admin UI app started on the scripted model and driven over HTTP and Server-Sent Events, as a client sees it. Not in the BOM, not published. | — |
+| `mc-agent-browser-tests` | Tests only: the same running application, its chat opened in headless Chromium, for what only shows when the page draws. Opt-in with `-Pbrowser-tests`; skips itself without an installed Chromium. Not in the BOM, not published. | Playwright |
 
 ### `demo/`
 

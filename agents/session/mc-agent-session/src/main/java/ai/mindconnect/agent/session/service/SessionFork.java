@@ -23,7 +23,7 @@ public final class SessionFork {
 
     /** Keeps {@code copy} and gives it what {@code source} said; the copy as kept. */
     public Session keep(Session copy, SessionId source) {
-        sessionStore.create(copy);
+        sessionStore.insert(copy);
         sessionStore.copyMessages(source, copy.id());
         return copy;
     }

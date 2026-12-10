@@ -99,7 +99,7 @@ class TaskMonitorTest {
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());
-        new DefaultSessionStore(sessions, messages).create(new Session(
+        new DefaultSessionStore(sessions, messages).insert(new Session(
                 alices,
                 UserId.of("alice"), Optional.empty(),
                 AgentDefinition.of("Scout", "any")

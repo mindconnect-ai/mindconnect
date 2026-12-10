@@ -11,9 +11,9 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 public interface AgentRepository {
 
     /** @throws IllegalStateException if an agent of that id exists already */
-    ManagedAgent create(ManagedAgent agent);
+    ManagedAgent insert(ManagedAgent agent);
 
-    Optional<ManagedAgent> find(AgentId id);
+    Optional<ManagedAgent> findById(AgentId id);
 
     List<ManagedAgent> findAll();
 
@@ -24,5 +24,5 @@ public interface AgentRepository {
     Optional<ManagedAgent> update(AgentId id, UnaryOperator<ManagedAgent> change);
 
     /** Whether there was one. */
-    boolean delete(AgentId id);
+    boolean deleteById(AgentId id);
 }

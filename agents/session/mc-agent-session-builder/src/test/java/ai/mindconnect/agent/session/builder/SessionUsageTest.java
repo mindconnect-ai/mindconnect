@@ -49,13 +49,13 @@ class SessionUsageTest {
     @Test
     void two_turns_on_different_models_are_summed_and_kept_apart_per_model() {
         model.usage(100, 10).answer("First.").usage(200, 20).answer("Second.");
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         runtime.turnService().ask(session.id(), "One?");
         sessionService.changeAgent(session.id(), ASSISTANT.withModelSettings(ModelSettings.of("strong")));
 
         runtime.turnService().ask(session.id(), "Two?");
 
-        SessionUsage usage = sessionService.getUsage(session.id());
+        SessionUsage usage = sessionService.getUsage(session.id(), false);
         assertThat(usage.total()).isEqualTo(Usage.of(300, 30));
         assertThat(usage.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName, SessionUsage.ModelUsage::usage)
                 .containsExactly(tuple("fast", Usage.of(100, 10)), tuple("strong", Usage.of(200, 20)));
@@ -67,12 +67,12 @@ class SessionUsageTest {
         model.usage(100, 10)
                 .callTool("run_agent", Map.of("name", "researcher", "message", "Find SUP-42."))
                 .answer("It is found.");
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT.withSubAgents(List.of("researcher"))));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT.withSubAgents(List.of("researcher"))));
 
         runtime.turnService().ask(session.id(), "Where is SUP-42?");
 
-        assertThat(sessionService.getUsage(session.id()).total()).isEqualTo(Usage.of(200, 20));
-        SessionUsage withChildren = sessionService.getUsageIncludingChildSessions(session.id());
+        assertThat(sessionService.getUsage(session.id(), false).total()).isEqualTo(Usage.of(200, 20));
+        SessionUsage withChildren = sessionService.getUsage(session.id(), true);
         assertThat(withChildren.total()).isEqualTo(Usage.of(250, 25));
         assertThat(withChildren.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName)
                 .containsExactly("fast", "small");
@@ -81,13 +81,13 @@ class SessionUsageTest {
     @Test
     void a_fork_counts_its_own_turns_and_not_the_history_it_started_with() {
         model.usage(100, 10).answer("Before the fork.").answer("In the fork.");
-        Session source = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session source = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         runtime.turnService().ask(source.id(), "Before?");
-        Session fork = runtime.sessionService().open(SessionSpec.forkOf(source));
+        Session fork = runtime.sessionService().createSession(SessionSpec.forkOf(source));
 
         runtime.turnService().ask(fork.id(), "After?");
 
-        assertThat(sessionService.getUsage(fork.id()).total()).isEqualTo(Usage.of(100, 10));
-        assertThat(sessionService.getUsage(source.id()).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(sessionService.getUsage(fork.id(), false).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(sessionService.getUsage(source.id(), false).total()).isEqualTo(Usage.of(100, 10));
     }
 }

@@ -76,7 +76,7 @@ System.out.println(answer.text());
 
 A program that lets its user talk while a turn runs, or comes back to a session
 after a restart — here by id, as a host does; a `SessionHandle` has the same for its session as
-`runtime.findSession(sessionId)`, `steer(text)`, `findTurn(turnId)`, `getMessages()` and `cancel()`:
+`runtime.openExistingSession(sessionId)`, `steer(text)`, `findTurn(turnId)`, `getMessages()` and `cancel()`:
 
 ```java
 Optional<Session> stored = sessionService.findSession(sessionId);   // continue after a restart

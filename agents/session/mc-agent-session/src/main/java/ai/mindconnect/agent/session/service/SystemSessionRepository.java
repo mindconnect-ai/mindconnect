@@ -42,13 +42,13 @@ public final class SystemSessionRepository implements SessionRepository {
     }
 
     @Override
-    public Session create(Session session) {
-        return sessionRepository.create(session);
+    public Session insert(Session session) {
+        return sessionRepository.insert(session);
     }
 
     @Override
-    public Optional<Session> find(SessionId id) {
-        return sessionRepository.find(id);
+    public Optional<Session> findById(SessionId id) {
+        return sessionRepository.findById(id);
     }
 
     @Override
@@ -72,13 +72,13 @@ public final class SystemSessionRepository implements SessionRepository {
     }
 
     @Override
-    public boolean delete(SessionId id) {
-        return sessionRepository.delete(id);
+    public boolean deleteById(SessionId id) {
+        return sessionRepository.deleteById(id);
     }
 
     @Override
-    public SessionSteering findSteering(SessionId id) {
-        return sessionRepository.findSteering(id);
+    public SessionSteering getSteering(SessionId id) {
+        return sessionRepository.getSteering(id);
     }
 
     @Override

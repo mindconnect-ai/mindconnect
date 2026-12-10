@@ -91,12 +91,12 @@ ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
 SessionId annasSession;
 try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT))) {
     System.out.println("anna asks: " + session.ask("What is a thermos bottle for?"));
-    annasSession = session.getSessionId();
+    annasSession = session.sessionId();
 }
 
 // To ben, anna's session does not exist: not found, not listed.
 ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
-System.out.println("ben finds anna's session: " + ben.findSession(annasSession).isPresent());
+System.out.println("ben finds anna's session: " + ben.openExistingSession(annasSession).isPresent());
 System.out.println("ben lists " + ben.sessionManagement().getSessions().size() + " sessions");
 
 // sam reads it through the support rule, and may not change it.
@@ -110,7 +110,7 @@ try {
 
 // carol, the admin, reads it and deletes it, but may not ask in it.
 ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
-try (ManagedSessionHandle session = carol.findSession(annasSession).orElseThrow()) {
+try (ManagedSessionHandle session = carol.openExistingSession(annasSession).orElseThrow()) {
     System.out.println("carol reads " + session.getMessages().size() + " messages");
     try {
         session.ask("Anything else?");
@@ -119,7 +119,7 @@ try (ManagedSessionHandle session = carol.findSession(annasSession).orElseThrow(
     }
     session.delete();
 }
-System.out.println("anna finds her session after carol deleted it: " + anna.findSession(annasSession).isPresent());
+System.out.println("anna finds her session after carol deleted it: " + anna.openExistingSession(annasSession).isPresent());
 ```
 
 ## Groups
@@ -140,7 +140,7 @@ mapper — and each group becomes `group:<name>` (`/support` becomes `group:supp
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
-| The `SessionManagement`, `findSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
 | Opening a session on an agent, switching a session to one | `USE` on the agent | `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
@@ -161,11 +161,10 @@ static Plugin tradingDesk() {
     return Plugin.of("trading-desk", registry -> {
         registry.contribute(GroupProvider.class,
                 (user, namespace) -> user.equals(ADA) ? Set.of("trading") : Set.of());
-        registry.contribute(AccessRule.class, (who, action, what) ->
-                what instanceof AccessResource.Tool tool && action == AccessAction.USE
-                        && tool.name().startsWith("bank_")
+        registry.contribute(AccessRule.class, AccessRule.on(AccessResource.Tool.class, (who, action, tool) ->
+                action == AccessAction.USE && tool.name().startsWith("bank_")
                         ? (who.inGroup("trading") ? AccessVote.ALLOW : AccessVote.DENY)
-                        : AccessVote.ABSTAIN);
+                        : AccessVote.ABSTAIN));
     });
 }
 ```
@@ -231,8 +230,11 @@ one as it is read. The session stores filter `findAll`, `findByUser` and `findBy
 The filter is the policy's answer to `filterFor(principal, action, type)`, an `AccessFilter`: `all()`,
 `none()`, `ownedBy(users)`, `keys(ids or names)` or `anyOf(filters)`. The default policy gathers what each
 rule `narrow`s to — by the default rules a user lists their own sessions, an overseer and the system every
-one, everybody every agent. A rule that does not narrow, as a lambda does not, makes the list every one,
-marked imprecise: it costs speed, never access, since the check of each one behind the list stays. A
+one, everybody every agent. A rule counts only for the kinds it `concerns()` — by default every kind;
+`AccessRule.on(AccessResource.Tool.class, …)` makes one about tools alone, as `ToolAccessDemo`'s is, and
+the lists of sessions and agents stay filtered. A rule that concerns the kind and does not narrow, as a
+lambda does not, makes the list every one, marked imprecise: it costs speed, never access, since the check
+of each one behind the list stays. A
 refusal is not taken off the filter either, for the same reason. A rule that only ever abstains or
 refuses for some principal says `AccessFilter.none()` for them.
 

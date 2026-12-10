@@ -1,10 +1,10 @@
 package ai.mindconnect.vectorstore.pgvector;
 
 import ai.mindconnect.common.TestOnly;
-import ai.mindconnect.common.util.Sha256;
+import ai.mindconnect.common.crypto.Sha256;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Row;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChecks;
 import ai.mindconnect.vectorstore.embedding.EmbeddingChunk;

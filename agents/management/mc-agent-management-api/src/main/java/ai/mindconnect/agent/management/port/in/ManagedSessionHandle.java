@@ -24,7 +24,7 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
 public interface ManagedSessionHandle extends SessionHandle {
 
     /** The namespace and the user the session was opened in, where everything done here is done. */
-    Scope getScope();
+    Scope scope();
 
     /**
      * As {@link SessionManagement#fork}: a handle on a new session that starts where this one stands,

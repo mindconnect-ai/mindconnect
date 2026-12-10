@@ -66,20 +66,20 @@ class PgSessionRepositoryTest {
     void a_session_comes_back_as_it_was_written_agent_and_metadata_included() {
         PgSessionRepository sessions = in("a");
 
-        sessions.create(SESSION);
+        sessions.insert(SESSION);
 
-        assertThat(sessions.find(SESSION.id())).contains(SESSION);
-        assertThatThrownBy(() -> sessions.create(SESSION)).isInstanceOf(IllegalStateException.class);
+        assertThat(sessions.findById(SESSION.id())).contains(SESSION);
+        assertThatThrownBy(() -> sessions.insert(SESSION)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void a_session_is_changed_in_place() {
         PgSessionRepository sessions = in("a");
-        sessions.create(SESSION);
+        sessions.insert(SESSION);
 
         sessions.update(SESSION.id(), session -> session.withMetadata("title", "Pictures"));
 
-        assertThat(sessions.find(SESSION.id()).orElseThrow().metadata())
+        assertThat(sessions.findById(SESSION.id()).orElseThrow().metadata())
                 .containsEntry("title", "Pictures").containsEntry("cwd", "/tmp/project");
         assertThat(sessions.update(SessionId.of("unknown"), session -> session)).isEmpty();
     }
@@ -94,23 +94,23 @@ class PgSessionRepositoryTest {
         Session eves = new Session(SessionId.of("eves"), UserId.of("eve"), Optional.empty(), null, Map.of(),
                 Instant.parse("2026-11-25T00:00:00Z"));
         for (Session session : List.of(older, SESSION, child, eves)) {
-            sessions.create(session);
+            sessions.insert(session);
         }
 
         assertThat(sessions.findByUser(UserId.of("ada"))).containsExactly(SESSION, older);
         assertThat(sessions.findByParent(SESSION.id())).containsExactly(child);
-        assertThat(sessions.delete(child.id())).isTrue();
-        assertThat(sessions.delete(child.id())).isFalse();
+        assertThat(sessions.deleteById(child.id())).isTrue();
+        assertThat(sessions.deleteById(child.id())).isFalse();
         assertThat(sessions.findByParent(SESSION.id())).isEmpty();
     }
 
     @Test
     void the_same_id_is_another_session_in_another_namespace() {
-        in("a").create(SESSION);
+        in("a").insert(SESSION);
 
-        assertThat(in("b").find(SESSION.id())).isEmpty();
-        in("b").create(SESSION.withMetadata("title", "In b"));
-        assertThat(in("a").find(SESSION.id())).contains(SESSION);
+        assertThat(in("b").findById(SESSION.id())).isEmpty();
+        in("b").insert(SESSION.withMetadata("title", "In b"));
+        assertThat(in("a").findById(SESSION.id())).contains(SESSION);
     }
 
     @Test
@@ -122,12 +122,12 @@ class PgSessionRepositoryTest {
         Session bobs = owned("s2", "bob", null);
         Session bobsUnderAdas = owned("s3", "bob", "s1");
         Session systems = owned("s4", null, null);
-        List.of(adas, bobs, bobsUnderAdas, systems).forEach(sessions::create);
+        List.of(adas, bobs, bobsUnderAdas, systems).forEach(sessions::insert);
 
         assertThat(ids(sessions.findAll())).containsExactly("s1");
         assertThat(sessions.findByUser(UserId.of("bob"))).isEmpty();
         assertThat(sessions.findByParent(adas.id())).as("a child of another user").isEmpty();
-        assertThat(sessions.find(bobs.id())).as("one by its id is the caller's to check").isPresent();
+        assertThat(sessions.findById(bobs.id())).as("one by its id is the caller's to check").isPresent();
 
         readable.set(AccessFilter.anyOf(List.of(AccessFilter.ownedBy(UserId.of("ada")), AccessFilter.keys(Set.of("s3")))));
         assertThat(ids(sessions.findAll())).containsExactly("s1", "s3");

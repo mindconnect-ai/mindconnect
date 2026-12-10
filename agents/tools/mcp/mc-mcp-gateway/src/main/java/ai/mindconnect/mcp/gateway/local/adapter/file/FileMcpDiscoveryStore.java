@@ -1,10 +1,10 @@
 package ai.mindconnect.mcp.gateway.local.adapter.file;
 
-import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.local.service.McpDiscoveryJson;
+import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -42,7 +42,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public Optional<McpDiscovery> find(McpServerId server) {
+    public Optional<McpDiscovery> findById(McpServerId server) {
         Path file = fileFor(server);
         if (!Files.isRegularFile(file)) {
             return Optional.empty();
@@ -68,7 +68,7 @@ public final class FileMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public boolean delete(McpServerId server) {
+    public boolean deleteById(McpServerId server) {
         try {
             return Files.deleteIfExists(fileFor(server));
         } catch (IOException e) {

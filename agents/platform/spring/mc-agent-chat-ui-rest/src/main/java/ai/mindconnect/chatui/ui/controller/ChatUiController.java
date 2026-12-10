@@ -291,7 +291,7 @@ public class ChatUiController {
         var body = new FormBody(raw == null ? Map.of() : raw);
         String agentId = body.str("agentId");
         ManagedAgent picked = agentId == null || agentId.isBlank() ? null
-                : agentManagement.findAgent(AgentId.of(agentId)).orElse(null);
+                : agentManagement.findAgentById(AgentId.of(agentId)).orElse(null);
         var effective = effective(session);
         AgentId bound = boundAgentId(session);
         var values = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.valuesFor(picked, bound,
@@ -324,7 +324,7 @@ public class ChatUiController {
         String agentId = body.str("agentId");
 
         var def = agentId == null || agentId.isBlank() ? null
-                : agentManagement.findAgent(AgentId.of(agentId))
+                : agentManagement.findAgentById(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
         var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
                 effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
@@ -679,9 +679,9 @@ public class ChatUiController {
      * fallback agent where none is installed.
      */
     private ManagedSession openDefaultChat(String userId) {
-        return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
+        return agentManagement.findAgentByName(ManagedAgent.DEFAULT_CHAT_AGENT)
                 .map(agent -> chatOpener.open(ChatAgent.id(agent), UserId.of(userId), null, null, List.of()))
-                .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
+                .orElseGet(() -> sessionManagement.createSession(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
 
     /** What a chat can do before anyone switches anything on. */
@@ -825,7 +825,7 @@ public class ChatUiController {
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
         String userId = user.value();
-        return agentManagement.findAgent(agentId)
+        return agentManagement.findAgentById(agentId)
                 .map(agent -> {
                     var session = chatOpener.open(agentId, UserId.of(userId), type, null, List.of());
                     return ResponseEntity.ok(shell(session, historyOf(UserId.of(userId), session), history));
@@ -1008,7 +1008,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var def = agentManagement.findByName(agent);
+        var def = agentManagement.findAgentByName(agent);
         if (def.isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(openDialog("Test " + def.get().definition().name(),
                 ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.node(
@@ -1029,7 +1029,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var defOpt = agentManagement.findByName(agent);
+        var defOpt = agentManagement.findAgentByName(agent);
         if (defOpt.isEmpty()) return ResponseEntity.notFound().build();
         var def = defOpt.get();
         String message = raw == null ? null : new FormBody(raw).str("message");
@@ -1051,9 +1051,9 @@ public class ChatUiController {
         long start = System.currentTimeMillis();
         ManagedSession test = null;
         try {
-            SessionSpec spec = sessionManagement.specOn(chat.userId(), def.id()).childOf(chat.id())
+            SessionSpec spec = def.sessionSpec(chat.userId()).childOf(chat.id())
                     .withDirectories(chat.directories());
-            test = sessionManagement.open(spec);
+            test = sessionManagement.createSession(spec);
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
@@ -1091,7 +1091,7 @@ public class ChatUiController {
 
     /** Deepest first; best effort. */
     private void deleteWithSubSessions(SessionId sessionId) {
-        for (ManagedSession child : sessionManagement.getChildren(sessionId)) {
+        for (ManagedSession child : sessionManagement.getChildSessions(sessionId)) {
             deleteWithSubSessions(SessionOwnership.idOf(child));
         }
         try {
@@ -1280,7 +1280,7 @@ public class ChatUiController {
         if (toolCallId == null || toolCallId.isBlank()) return List.of();
         List<ManagedSession> children;
         try {
-            children = sessionManagement.getChildren(parentSessionId).stream()
+            children = sessionManagement.getChildSessions(parentSessionId).stream()
                     .filter(s -> toolCallId.equals(s.metadata().get(Session.PARENT_TOOL_CALL_ID)))
                     .sorted(java.util.Comparator.comparing(
                             ManagedSession::createdAt))
@@ -1391,7 +1391,7 @@ public class ChatUiController {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
         try {
-            sessionManagement.deleteFrom(sessionId, fromSeq);
+            sessionManagement.deleteMessagesFrom(sessionId, fromSeq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }
@@ -1488,7 +1488,7 @@ public class ChatUiController {
 
         // Inclusive: the turn below adds the user message again.
         try {
-            sessionManagement.deleteFrom(sessionId, seq);
+            sessionManagement.deleteMessagesFrom(sessionId, seq);
         } catch (IllegalStateException turnUnderWay) {
             return rejected(turnUnderWay);
         }

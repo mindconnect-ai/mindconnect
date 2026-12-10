@@ -9,7 +9,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * What the tools on the classpath read by key, each an installation setting: the tools' keys

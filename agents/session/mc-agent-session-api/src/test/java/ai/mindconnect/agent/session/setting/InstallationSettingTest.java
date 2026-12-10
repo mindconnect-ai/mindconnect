@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SettingSource;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
  * Where the uploads and the turns' tasks go when nobody says, and the keys and values of an earlier

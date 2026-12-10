@@ -200,7 +200,7 @@ public class AgentApiController {
     public ResponseEntity<Void> deleteAgent(@PathVariable String agentId) {
         log.info("DELETE /api/agents/{}", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         agents().delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -211,7 +211,7 @@ public class AgentApiController {
     public ResponseEntity<ManagedAgent> copyAgent(@PathVariable String agentId) {
         log.info("POST /api/agents/{}/copy", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgentById(id).isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(agents().copy(id));
     }
 
@@ -229,7 +229,7 @@ public class AgentApiController {
 
     @Operation(tags = "Agents", summary = "List agents")
     @GetMapping("/agents")
-    public List<ManagedAgent> listAgents() {
+    public List<ManagedAgent> getAgents() {
         log.info("GET /api/agents");
         return agents().getAgents();
     }
@@ -238,7 +238,7 @@ public class AgentApiController {
     @GetMapping("/agents/{agentId}")
     public ResponseEntity<ManagedAgent> findAgent(@PathVariable String agentId) {
         log.info("GET /api/agents/{}", agentId);
-        return agents().findAgent(AgentId.of(agentId))
+        return agents().findAgentById(AgentId.of(agentId))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -251,7 +251,7 @@ public class AgentApiController {
     private ManagedAgent changeAgent(String agentId, Long version,
                                      java.util.function.UnaryOperator<ManagedAgent> change) {
         AgentId id = AgentId.of(agentId);
-        long expected = version != null ? version : agents().findAgent(id)
+        long expected = version != null ? version : agents().findAgentById(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "No such agent")).version();
         return agents().update(id, expected, change);
@@ -292,7 +292,7 @@ public class AgentApiController {
     @PutMapping("/sessions/{sessionId}/working-dir")
     public SessionResponse changeWorkingDir(@PathVariable String sessionId,
                                          @RequestBody Map<String, Object> body,
-                                         @CurrentUser UserId caller) {
+                                      @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         Object dir = body == null ? null : body.get("workingDir");
         String workingDir = dir == null ? null : dir.toString();
@@ -331,7 +331,7 @@ public class AgentApiController {
             description = "With all=true an admin of the namespace gets every user's sessions of the "
                     + "agent; anyone else gets their own, all or not.")
     @GetMapping("/sessions")
-    public List<SessionResponse> listSessions(@RequestParam String agentId,
+    public List<SessionResponse> getSessions(@RequestParam String agentId,
                                               @RequestParam(defaultValue = "false") boolean all,
                                               @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} all={} user={}", agentId, all, caller);
@@ -350,7 +350,7 @@ public class AgentApiController {
                     + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
                     + "session's stream carries the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
+    public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
@@ -367,9 +367,9 @@ public class AgentApiController {
                     + "Events like the plain-text variant.")
     @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamingWithParts(@PathVariable String sessionId,
-                                         @RequestBody ai.mindconnect.agentrest.dto.ChatRequest request,
-                                         @CurrentUser UserId caller) {
+    public SseEmitter submitWithParts(@PathVariable String sessionId,
+                                      @RequestBody ai.mindconnect.agentrest.dto.ChatRequest request,
+                                      @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         String message = request.message() == null ? "" : request.message();
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
@@ -589,7 +589,7 @@ public class AgentApiController {
 
     @Operation(tags = "Sessions", summary = "Load the session's message history")
     @GetMapping("/sessions/{sessionId}/history")
-    public List<SessionMessageResponse> loadHistory(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public List<SessionMessageResponse> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/history", sessionId);
         List<SessionMessageResponse> history = management.getMessages(id).stream()
@@ -621,7 +621,7 @@ public class AgentApiController {
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         int deleted;
         try {
-            deleted = management.deleteRange(id, fromSeq, toSeq);
+            deleted = management.deleteMessagesInRange(id, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
             throw new ConflictException(ConflictJson.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
         }

@@ -2,18 +2,18 @@ package ai.mindconnect.agent.migration.adapter.pg;
 
 import ai.mindconnect.agent.migration.MigrationLog;
 import ai.mindconnect.agent.migration.earlier.EarlierRuntimeData;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.SettingService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /** The migration log, the earlier runtime's data, the stored namespaces, sessions, agents and workflows of an installation in Postgres, on the runtime's {@link Sql}. */
 public final class PgMigrationPlugin implements Plugin {

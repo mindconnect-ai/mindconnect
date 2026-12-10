@@ -184,7 +184,7 @@ The agent runtime builds on areas that are usable on their own:
 | [workflow/](workflow/) | a small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, admin UI | [workflow/README.md](workflow/README.md) |
 | [conversation/](conversation/) | conversations between people and bots, on the own chat page or in a channel | [conversation/README.md](conversation/README.md) |
 | [filestore/](filestore/) | uploaded files addressed by id | [filestore/README.md](filestore/README.md) |
-| [common/](common/) | dependency-light shared libraries: domain primitives, JSON-Schema subset, files, web scraping, MiniScript, plugins | [common/README.md](common/README.md) |
+| [common/](common/) | dependency-light shared libraries: domain primitives, JSON-Schema subset, files, MiniScript, plugins | [common/README.md](common/README.md) |
 
 The server-driven UI framework of the admin UIs lives in its own repository,
 [mc-semantic-ui](https://github.com/mindconnect-ai/mc-semantic-ui).

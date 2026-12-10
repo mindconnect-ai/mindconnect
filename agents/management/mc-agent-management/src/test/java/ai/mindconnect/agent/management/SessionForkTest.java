@@ -70,7 +70,7 @@ class SessionForkTest {
 
     private ManagedSession chat() {
         lifecycle.listen(ADA, told::add);
-        ManagedSession source = management.open(SessionSpec.of(ADA, HELPER)
+        ManagedSession source = management.createSession(SessionSpec.of(ADA, HELPER)
                 .withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(java.util.Optional.of(Path.of("/work/project")), List.of(Path.of("/work/docs")))));
         management.rename(source.id(), "Vendor review");
         // Told on another thread: once the rename is heard, nothing of opening and naming comes late.
@@ -99,7 +99,7 @@ class SessionForkTest {
     }
 
     private List<String> texts(SessionId session) {
-        return store.messages(session).stream().map(TurnMessage::text).toList();
+        return store.findMessages(session).stream().map(TurnMessage::text).toList();
     }
 
     @Test
@@ -139,7 +139,7 @@ class SessionForkTest {
 
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.", "Check B's terms.", "",
                 "B: 30 days net.", "Also C.");
-        assertThat(store.messages(child.id()).getLast().metadata()).containsEntry(SessionStreamEvent.Steered.STEERING, true);
+        assertThat(store.findMessages(child.id()).getLast().metadata()).containsEntry(SessionStreamEvent.Steered.STEERING, true);
         assertThat(texts(management.fork(source.id()).id())).isEqualTo(texts(child.id()));
         assertThat(texts(source.id())).hasSize(8);
     }
@@ -166,7 +166,7 @@ class SessionForkTest {
         ManagedSession child = management.forkAsChild(source.id());
 
         assertThat(child.parentId()).contains(source.id());
-        assertThat(management.getChildren(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
+        assertThat(management.getChildSessions(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
         // Under another session, as for open: no list of the user's grows by it. The user hears in order,
         // so once a later rename of the source is heard, whatever the fork told would have been heard too.
@@ -177,9 +177,9 @@ class SessionForkTest {
 
     @Test
     void a_fork_of_a_session_on_a_stored_agent_keeps_the_sessions_definition() {
-        ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
+        ManagedAgent stored = agents.insert(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.open(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(stored.sessionSpec(ADA));
         agents.update(stored.id(), agent -> agent.withDefinition(HELPER.withInstructions("Help in German.")));
 
         ManagedSession fork = management.fork(source.id());
@@ -190,9 +190,9 @@ class SessionForkTest {
 
     @Test
     void a_fork_taken_up_on_the_agent_as_it_is_now_has_the_history_and_the_new_definition() {
-        ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
+        ManagedAgent stored = agents.insert(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
-        ManagedSession source = management.open(management.specOn(ADA, stored.id()));
+        ManagedSession source = management.createSession(stored.sessionSpec(ADA));
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         management.changeAgent(source.id(), HELPER.withModel("gpt-other"));
         AgentDefinition edited = HELPER.withInstructions("Help in German.");
@@ -212,14 +212,14 @@ class SessionForkTest {
     void the_summary_goes_along_only_where_the_fork_has_what_it_sums_up() {
         ManagedSession source = chat();
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
-        String through = store.messages(source.id()).get(1).id();
+        String through = store.findMessages(source.id()).get(1).id();
         SessionSummaryStore summaries = new SessionSummaryStore(() -> store);
         summaries.save(source.id(), new ConversationSummary("Vendors listed.", through));
 
-        assertThat(summaries.find(management.fork(source.id()).id())).contains(new ConversationSummary("Vendors listed.", through));
+        assertThat(summaries.findBySessionId(management.fork(source.id()).id())).contains(new ConversationSummary("Vendors listed.", through));
 
         summaries.save(source.id(), new ConversationSummary("More.", "a-message-nobody-has"));
-        assertThat(summaries.find(management.fork(source.id()).id())).isEmpty();
+        assertThat(summaries.findBySessionId(management.fork(source.id()).id())).isEmpty();
     }
 
     @Test
@@ -252,7 +252,7 @@ class SessionForkTest {
 
         ManagedSession fork = management.fork(source.id());
 
-        assertThat(store.findSteering(fork.id()).waiting()).isEmpty();
-        assertThat(store.findSteering(source.id()).waiting()).hasSize(1);
+        assertThat(store.getSteering(fork.id()).waiting()).isEmpty();
+        assertThat(store.getSteering(source.id()).waiting()).hasSize(1);
     }
 }

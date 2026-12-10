@@ -108,13 +108,13 @@ public final class LeadAgentDemo {
             .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
             .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
-            Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.getSessionId(), "lead"));
+            Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.sessionId(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
             session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromLead = event.sessionId().equals(session.getSessionId());
+                    boolean fromLead = event.sessionId().equals(session.sessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
                             leadTurns.put(turnId, leadTurns.size() + 1);
@@ -153,14 +153,14 @@ public final class LeadAgentDemo {
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
                 }
 
                 @Override
                 public void ended(Turn turn) {
-                    if (turn.sessionId().equals(session.getSessionId())) {
+                    if (turn.sessionId().equals(session.sessionId())) {
                         System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(turn.id()), turn.status());
                     }
                 }

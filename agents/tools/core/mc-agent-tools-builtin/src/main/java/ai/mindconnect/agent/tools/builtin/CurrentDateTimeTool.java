@@ -17,6 +17,8 @@ import java.util.function.Supplier;
  * {@code 2026-09-24T17:36:05+02:00[Europe/Zurich]} — not the server's.
  */
 public class CurrentDateTimeTool implements Tool {
+    public static final String NAME = "get_current_datetime";
+
 
     private final Clock clock;
     private final Supplier<ZoneId> zone;
@@ -34,7 +36,7 @@ public class CurrentDateTimeTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("get_current_datetime", "Returns the current date and time in the user's time zone, in ISO-8601 with the offset and "
+        return new ToolDefinition(NAME, "Returns the current date and time in the user's time zone, in ISO-8601 with the offset and "
                 + "the zone id.", Map.of(
                 "type", "object",
                 "properties", Map.of(),

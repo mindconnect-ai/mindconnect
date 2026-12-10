@@ -20,33 +20,33 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
-import ai.mindconnect.agent.session.plugin.SessionPlugin;
-import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -116,7 +116,7 @@ class NamespaceIsolationTest {
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {
             in(namespace, () -> {
-                registry.get(SessionStore.class).create(new Session(SAME_ID, UserId.of("ada"), Optional.empty(), LEAD,
+                registry.get(SessionStore.class).insert(new Session(SAME_ID, UserId.of("ada"), Optional.empty(), LEAD,
                         Map.of(), Instant.EPOCH));
                 return null;
             });
@@ -233,7 +233,7 @@ class NamespaceIsolationTest {
     }
 
     private List<String> conversation() {
-        return registry.get(SessionStore.class).messages(SAME_ID).stream()
+        return registry.get(SessionStore.class).findMessages(SAME_ID).stream()
                 .filter(message -> message.type() == TurnMessage.Type.USER
                         || message.type() == TurnMessage.Type.ASSISTANT
                         || message.type() == TurnMessage.Type.TOOL_RESULT)

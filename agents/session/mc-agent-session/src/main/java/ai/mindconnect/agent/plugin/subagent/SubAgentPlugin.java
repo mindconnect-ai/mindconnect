@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.plugin.subagent;
 
 import java.util.ArrayList;
+import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
+import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -22,11 +24,9 @@ import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionSubAgentSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
 
 /**
  * Sub-agents: an agent that names sub-agents, or works in a session that

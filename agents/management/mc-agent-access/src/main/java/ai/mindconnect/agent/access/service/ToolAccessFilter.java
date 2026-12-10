@@ -18,7 +18,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.PluginRegistry;
 

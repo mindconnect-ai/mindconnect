@@ -31,7 +31,7 @@ class FileInstalledSeedRepositoryTest {
         Path file = dir.resolve("acme/system/installed-seeds.json");
         assertThat(file).exists();
         assertThat(Files.readString(file)).contains("\"name\" : \"My agent\"").contains("\"source\" : \"host\"");
-        assertThat(repo.keys()).containsExactlyInAnyOrder("agent:My agent", "llm-config:claude-default");
+        assertThat(repo.findKeys()).containsExactlyInAnyOrder("agent:My agent", "llm-config:claude-default");
     }
 
     @Test
@@ -42,8 +42,8 @@ class FileInstalledSeedRepositoryTest {
         repo.record(List.of(InstalledSeed.of("agent", "email-assistant", "other"),
                 InstalledSeed.of("skill", "pptx-builder", null)));
 
-        assertThat(repo.all()).hasSize(2);
-        assertThat(repo.all()).filteredOn(seed -> seed.name().equals("email-assistant"))
+        assertThat(repo.findAll()).hasSize(2);
+        assertThat(repo.findAll()).filteredOn(seed -> seed.name().equals("email-assistant"))
                 .extracting(InstalledSeed::source).containsExactly("office");
     }
 
@@ -54,8 +54,8 @@ class FileInstalledSeedRepositoryTest {
 
         acme.record(List.of(InstalledSeed.of("agent", "email-assistant", "office")));
 
-        assertThat(other.all()).isEmpty();
-        assertThat(new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme"))).keys())
+        assertThat(other.findAll()).isEmpty();
+        assertThat(new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme"))).findKeys())
                 .as("read back by a fresh adapter — after a restart")
                 .containsExactly("agent:email-assistant");
     }

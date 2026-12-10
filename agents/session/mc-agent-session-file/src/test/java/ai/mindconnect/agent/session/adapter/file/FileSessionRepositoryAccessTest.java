@@ -39,12 +39,12 @@ class FileSessionRepositoryAccessTest {
         FileSessionRepository sessions = new FileSessionRepository(directory, json,
                 ScopeSupplier.fixed(new Namespace("test")), (action, type) -> readable.get());
         List.of(owned("s1", "ada", null), owned("s2", "bob", null), owned("s3", "bob", "s1"), owned("s4", null, null))
-                .forEach(sessions::create);
+                .forEach(sessions::insert);
 
         assertThat(ids(sessions.findAll())).containsExactly("s1");
         assertThat(sessions.findByUser(UserId.of("bob"))).isEmpty();
         assertThat(sessions.findByParent(SessionId.of("s1"))).isEmpty();
-        assertThat(sessions.find(SessionId.of("s2"))).as("one by its id is the caller's to check").isPresent();
+        assertThat(sessions.findById(SessionId.of("s2"))).as("one by its id is the caller's to check").isPresent();
 
         readable.set(AccessFilter.keys(Set.of("s3")));
         assertThat(ids(sessions.findByParent(SessionId.of("s1")))).containsExactly("s3");

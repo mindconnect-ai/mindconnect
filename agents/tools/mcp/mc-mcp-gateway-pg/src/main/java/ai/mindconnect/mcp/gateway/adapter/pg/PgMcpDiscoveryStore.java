@@ -51,7 +51,7 @@ public final class PgMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public Optional<McpDiscovery> find(McpServerId server) {
+    public Optional<McpDiscovery> findById(McpServerId server) {
         try {
             return discoveries.findById(scope.namespace().value(), server.value()).map(json::read);
         } catch (RuntimeException e) {
@@ -75,7 +75,7 @@ public final class PgMcpDiscoveryStore implements McpDiscoveryStore {
     }
 
     @Override
-    public boolean delete(McpServerId server) {
+    public boolean deleteById(McpServerId server) {
         try {
             return discoveries.deleteById(scope.namespace().value(), server.value());
         } catch (RuntimeException e) {

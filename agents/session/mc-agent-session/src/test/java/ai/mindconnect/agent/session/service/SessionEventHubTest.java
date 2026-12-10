@@ -43,7 +43,7 @@ class SessionEventHubTest {
     @Test
     void a_listener_put_on_a_turn_that_is_talking_hears_nothing_before_it_was_told_its_turn_and_its_place()
             throws InterruptedException {
-        store.create(SESSION);
+        store.insert(SESSION);
         BlockingQueue<String> told = new LinkedBlockingQueue<>();
 
         Subscription place = hub.follow(SESSION.id(), TURN, new TurnListener() {

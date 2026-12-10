@@ -99,7 +99,7 @@ public class UserMemoryUiController {
         if (agentManagement == null) return id -> null;
         return id -> {
             try {
-                return agentManagement.findAgent(id)
+                return agentManagement.findAgentById(id)
                         .map(agent -> agent.definition().name()).orElse(null);
             } catch (RuntimeException e) {
                 return null;   // a name is a nicety; the id stands in

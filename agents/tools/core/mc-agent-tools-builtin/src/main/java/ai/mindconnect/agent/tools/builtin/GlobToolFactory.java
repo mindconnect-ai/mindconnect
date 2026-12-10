@@ -9,7 +9,7 @@ import java.util.Optional;
 
 
 public final class GlobToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "glob"; }
+    @Override public String name() { return GlobTool.NAME; }
 
     @Override public String group() { return "files"; }
 

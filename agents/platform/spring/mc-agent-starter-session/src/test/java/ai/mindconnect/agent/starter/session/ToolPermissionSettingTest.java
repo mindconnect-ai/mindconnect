@@ -38,14 +38,14 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * What an application sets under {@code mindconnect.agent.tools.permission-mode} holds for the tools of the
@@ -150,7 +150,7 @@ class ToolPermissionSettingTest {
                 })
                 .run(context -> {
                     Session session = context.getBean(SessionService.class)
-                            .open(SessionSpec.of(UserId.of("ada"), agent));
+                            .createSession(SessionSpec.of(UserId.of("ada"), agent));
                     TurnService turns = context.getBean(TurnService.class);
                     TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
                     long deadline = System.currentTimeMillis() + 10_000;

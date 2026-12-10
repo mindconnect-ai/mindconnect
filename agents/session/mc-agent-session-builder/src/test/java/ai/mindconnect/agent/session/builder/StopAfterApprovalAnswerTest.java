@@ -85,7 +85,7 @@ class StopAfterApprovalAnswerTest {
             }))
             .without(SessionTitleGeneratorPlugin.class).build();
     private final TurnService turnService = registry.get(TurnService.class);
-    private final Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+    private final Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
 
     @AfterEach
     void close() {
@@ -99,7 +99,7 @@ class StopAfterApprovalAnswerTest {
         // Another session's turn holds the one worker: the answered turn waits in the queue.
         CompletableFuture<Void> release = new CompletableFuture<>();
         model.hold(release).answer("Elsewhere.");
-        Session other = runtime.sessionService().open(SessionSpec.of(AGENT));
+        Session other = runtime.sessionService().createSession(SessionSpec.of(AGENT));
         turnService.submit(TurnRequest.text(other.id(), "Something else."), TurnListener.NOBODY);
         model.nextRequest();
 

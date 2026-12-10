@@ -2,30 +2,30 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent;
 import ai.mindconnect.common.StaleVersionException;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import org.springframework.beans.factory.ObjectProvider;
+import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent.ModelChoices;
+import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.adminui.ui.page.LlmConfigDetailPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigFormPage;
 import ai.mindconnect.adminui.ui.page.LlmConfigListPage;
-import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent.ModelChoices;
-import ai.mindconnect.llm.model.catalog.ModelListing;
-import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
-import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
-import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
+import ai.mindconnect.chatui.ui.controller.FormBody;
+import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
+import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.model.catalog.ModelListing;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.llm.gateway.service.LlmConfigService;
-import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.ui.model.UiNode;
-import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,7 +50,7 @@ public class LlmConfigUiController {
 
     private final LlmConfigRepository repository;
     private final LlmConfigService llmConfigService;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
     private final EnvVarResolver environment;
     private final LmStudioModelCatalog lmStudio;
     private final ProviderModelCatalog providerModelCatalog;
@@ -58,7 +58,7 @@ public class LlmConfigUiController {
 
     public LlmConfigUiController(LlmConfigRepository repository,
                                  LlmConfigService llmConfigService,
-                                 EncryptionHelper encryption,
+                                 SecretCipher encryption,
                                  ObjectProvider<EnvVarResolver> environment,
                                  OkHttpClient httpClient,
                                  ObjectMapper objectMapper,
@@ -90,11 +90,11 @@ public class LlmConfigUiController {
         String key = new FormBody(raw).str("apiKey");
         String shown = key;
         if (key != null && !key.isBlank()
-                && !key.startsWith(EncryptionHelper.ENC)
-                && !key.startsWith(EncryptionHelper.PLAIN)
+                && !key.startsWith(SecretCipher.ENC)
+                && !key.startsWith(SecretCipher.PLAIN)
                 && !EnvVarResolver.containsPlaceholder(key)) {
             try {
-                shown = EncryptionHelper.ENC + encryption.encrypt(key);
+                shown = SecretCipher.ENC + encryption.encrypt(key);
             } catch (Exception e) {
                 throw new IllegalStateException("Failed to encrypt API key", e);
             }

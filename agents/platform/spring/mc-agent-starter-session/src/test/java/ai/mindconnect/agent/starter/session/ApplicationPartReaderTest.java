@@ -13,13 +13,13 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
@@ -29,7 +29,7 @@ import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.plugin.Plugin;
@@ -79,7 +79,7 @@ class ApplicationPartReaderTest {
                         .withInstructions("You count."))
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
-                    Session session = context.getBean(SessionService.class).open(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session session = context.getBean(SessionService.class).createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("in_stock", "echo");
                     assertThat(registry.all(PermissionRuleSource.class).stream()
@@ -90,7 +90,7 @@ class ApplicationPartReaderTest {
                     assertThat(registry.all(SessionAgentResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("counter").stream()))
                             .isNotEmpty();
-                    assertThat(context.getBean(AgentManagement.class).findByName("counter"))
+                    assertThat(context.getBean(AgentManagement.class).findAgentByName("counter"))
                             .as("a sub-agent, not a stored agent").isEmpty();
                 });
     }

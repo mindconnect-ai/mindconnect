@@ -22,7 +22,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** {@link SessionManagement#getDescendants} walks the children, breadth first, each session once. */
+/** {@link SessionManagement#getDescendantSessions} walks the children, breadth first, each session once. */
 class SessionDescendantsTest {
 
     private static ManagedSession session(String id) {
@@ -35,15 +35,14 @@ class SessionDescendantsTest {
     private record Tree(Map<String, List<String>> children) implements SessionManagement {
 
         @Override
-        public List<ManagedSession> getChildren(SessionId sessionId) {
+        public List<ManagedSession> getChildSessions(SessionId sessionId) {
             return children.getOrDefault(sessionId.value(), List.of()).stream()
                     .map(SessionDescendantsTest::session).toList();
         }
 
         @Override public List<ManagedSession> getSessions(UserId user) { throw new UnsupportedOperationException(); }
         @Override public List<ManagedSession> getSessions() { throw new UnsupportedOperationException(); }
-        @Override public ManagedSession open(SessionSpec spec) { throw new UnsupportedOperationException(); }
-        @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
+        @Override public ManagedSession createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }
         @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public ManagedSession forkAsChild(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public Optional<ManagedSession> findSession(SessionId sessionId) {
@@ -75,8 +74,8 @@ class SessionDescendantsTest {
         }
         @Override public void delete(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public List<ManagedMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
-        @Override public int deleteFrom(SessionId sessionId, long sequence) { throw new UnsupportedOperationException(); }
-        @Override public int deleteRange(SessionId sessionId, long from, long to) {
+        @Override public int deleteMessagesFrom(SessionId sessionId, long sequence) { throw new UnsupportedOperationException(); }
+        @Override public int deleteMessagesInRange(SessionId sessionId, long from, long to) {
             throw new UnsupportedOperationException();
         }
         @Override public Subscription listen(UserId user, SessionLifecycleListener listener) {
@@ -91,7 +90,7 @@ class SessionDescendantsTest {
                 "a", List.of("a1"),
                 "b", List.of("b1", "b2")));
 
-        assertThat(management.getDescendants(SessionId.of("root"))).extracting(s -> s.id().value())
+        assertThat(management.getDescendantSessions(SessionId.of("root"))).extracting(s -> s.id().value())
                 .containsExactly("a", "b", "a1", "b1", "b2");
     }
 
@@ -99,12 +98,12 @@ class SessionDescendantsTest {
     void a_link_back_up_ends_the_walk_instead_of_looping() {
         SessionManagement management = new Tree(Map.of("root", List.of("a"), "a", List.of("root", "a")));
 
-        assertThat(management.getDescendants(SessionId.of("root"))).extracting(s -> s.id().value())
+        assertThat(management.getDescendantSessions(SessionId.of("root"))).extracting(s -> s.id().value())
                 .containsExactly("a");
     }
 
     @Test
     void a_session_without_children_has_no_descendants() {
-        assertThat(new Tree(Map.of()).getDescendants(SessionId.of("root"))).isEmpty();
+        assertThat(new Tree(Map.of()).getDescendantSessions(SessionId.of("root"))).isEmpty();
     }
 }

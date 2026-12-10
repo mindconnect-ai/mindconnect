@@ -9,7 +9,7 @@ import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import java.util.Optional;
 
 public final class BashToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "bash"; }
+    @Override public String name() { return BashTool.NAME; }
 
     @Override public String group() { return "files"; }
 

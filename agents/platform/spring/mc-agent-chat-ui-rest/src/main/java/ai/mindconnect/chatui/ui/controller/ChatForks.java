@@ -39,7 +39,7 @@ final class ChatForks {
         ArrayDeque<SessionId> frontier = new ArrayDeque<>(List.of(root.id()));
         while (!frontier.isEmpty()) {
             SessionId parent = frontier.poll();
-            List<ManagedSession> found = sessionManagement.getChildren(parent).stream()
+            List<ManagedSession> found = sessionManagement.getChildSessions(parent).stream()
                     .filter(child -> !child.metadata().containsKey(Session.PARENT_TOOL_CALL_ID))
                     .filter(child -> visited.add(child.id()))
                     .toList();

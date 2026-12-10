@@ -36,7 +36,7 @@ final class SessionAncestry {
             Optional<SessionId> parentId = session.parentId();
             while (parentId.isPresent()) {
                 above.add(parentId.get());
-                parentId = parentId.flatMap(sessionStore::find).flatMap(Session::parentId);
+                parentId = parentId.flatMap(sessionStore::findById).flatMap(Session::parentId);
             }
             return List.copyOf(above);
         });
@@ -50,11 +50,11 @@ final class SessionAncestry {
 
     /** As {@link #rootOf(Session)}; the session itself, for one nobody knows. */
     SessionId rootOf(SessionId sessionId) {
-        return sessionStore.find(sessionId).map(this::rootOf).orElse(sessionId);
+        return sessionStore.findById(sessionId).map(this::rootOf).orElse(sessionId);
     }
 
     Optional<Session> find(SessionId sessionId) {
-        return sessionStore.find(sessionId);
+        return sessionStore.findById(sessionId);
     }
 
     /** Lets go of what is kept for a session that is gone, in the namespace current now. */

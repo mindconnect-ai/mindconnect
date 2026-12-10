@@ -21,7 +21,7 @@ import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 class FileNamespacePluginTest {
 

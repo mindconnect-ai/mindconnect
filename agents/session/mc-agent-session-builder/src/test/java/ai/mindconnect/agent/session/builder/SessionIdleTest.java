@@ -143,7 +143,7 @@ class SessionIdleTest {
         stores.apply(directory).forEach(builder::plugin);
         runtime = builder.build();
         turnService = registry.get(TurnService.class);
-        return runtime.sessionService().open(SessionSpec.of(LEAD));
+        return runtime.sessionService().createSession(SessionSpec.of(LEAD));
     }
 
     @AfterEach

@@ -10,25 +10,25 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.plugin.memory.MessageAsSent;
+import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.TurnInput;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.plugin.memory.MessageAsSent;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * Files attached to a session: the model is told what was attached and what
@@ -69,7 +69,7 @@ public final class AttachmentPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> ToolResolver.of(List.of(new ViewAttachmentTool(session))));
         registry.before(SessionHook.TURN_INPUT, input -> BeforeOutcome.proceed(new TurnInput(input.session(),
-                announcing(input, sessions.get().messages(input.session().id())))));
+                announcing(input, sessions.get().findMessages(input.session().id())))));
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) ->
                 instructions + listing(Attachment.of(context.session())));
         // Offered without the agent naming it: whoever is shown a file once must be able to ask for it again.

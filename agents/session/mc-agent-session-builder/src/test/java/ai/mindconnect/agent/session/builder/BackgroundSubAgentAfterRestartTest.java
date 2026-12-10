@@ -86,7 +86,7 @@ class BackgroundSubAgentAfterRestartTest {
         TurnId background;
         try (SessionRuntime before = runtime()) {
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
-            lead = before.sessionService().open(SessionSpec.of(LEAD));
+            lead = before.sessionService().createSession(SessionSpec.of(LEAD));
             before.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");

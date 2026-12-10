@@ -124,4 +124,21 @@ class AccessFilterCompositionTest {
         bound.set(Scope.of(ACME));
         assertThat(filter.filterFor(AccessAction.READ, AccessResource.Session.class)).isEqualTo(AccessFilter.all());
     }
+
+    @Test
+    void a_rule_on_one_kind_does_not_count_for_the_lists_of_another_and_is_not_asked_about_it() {
+        AccessRule onTools = AccessRule.on(AccessResource.Tool.class, (who, action, tool) -> AccessVote.DENY);
+        AccessPolicy policy = policy(List.of(onTools));
+
+        assertThat(onTools.concerns()).containsExactly(AccessResource.Tool.class);
+        assertThat(policy.filterFor(USER, AccessAction.READ, AccessResource.Session.class))
+                .isEqualTo(AccessFilter.ownedBy(ANNA));
+        assertThat(policy.filterFor(USER, AccessAction.USE, AccessResource.Tool.class))
+                .isEqualTo(AccessFilter.allImprecise());
+        assertThat(policy.allows(USER, AccessAction.USE, AccessResource.Tool.of("clock"))).isFalse();
+        assertThat(policy.allows(USER, AccessAction.READ, AccessResource.Session.ofOwner(ANNA))).isTrue();
+        assertThat(((AccessRule) (who, action, what) -> AccessVote.ABSTAIN).concerns())
+                .as("a rule of its own concerns every kind").isEqualTo(AccessRule.EVERY_KIND)
+                .contains(AccessResource.Session.class, AccessResource.Agent.class, AccessResource.Tool.class);
+    }
 }

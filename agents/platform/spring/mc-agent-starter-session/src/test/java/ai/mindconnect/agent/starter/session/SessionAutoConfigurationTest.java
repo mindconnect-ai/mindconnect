@@ -21,12 +21,14 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -34,15 +36,13 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
-import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class SessionAutoConfigurationTest {
@@ -80,13 +80,13 @@ class SessionAutoConfigurationTest {
                 .run(context -> {
                     SessionService sessions = context.getBean(SessionService.class);
                     TurnService turns = context.getBean(TurnService.class);
-                    Session session = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session session = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
                     Turn ended = awaitEnd(turns, turnId);
 
                     assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-                    assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).messages(session.id()))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).findMessages(session.id()))
                             .extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
                     // The same messages, as the management API reads them.
                     assertThat(context.getBean(SessionManagement.class).getMessages(session.id()))
@@ -132,7 +132,7 @@ class SessionAutoConfigurationTest {
                 })
                 .run(context -> {
                     Session session = context.getBean(SessionService.class)
-                            .open(SessionSpec.of(UserId.of("ada"), HELPER));
+                            .createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     directory[0] = context.getBean(PluginRegistry.class).get(UserHome.class)
                             .sessionDirOf("ada", session.id().value()).orElseThrow();
                     Files.createDirectories(directory[0]);
@@ -173,7 +173,7 @@ class SessionAutoConfigurationTest {
                     started[0] = context.getSourceApplicationContext();
                     ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
                     assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
-                    assertThat(context.getBean(ScopedManagement.class).getScope()).isEqualTo(SCOPE.get());
+                    assertThat(context.getBean(ScopedManagement.class).scope()).isEqualTo(SCOPE.get());
                     assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
                     assertThat(closed).hasValue(0);
                 });

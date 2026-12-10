@@ -41,7 +41,6 @@ their dependencies.
 - **`common/`** — shared, dependency-light libraries
   - `mc-common`: domain primitives and shared types
   - `mc-schema`: typed model of the JSON-Schema subset used for tool signatures and workflow params
-  - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends)
   - `mc-pathaccessor`: navigate / read / write nested object & JSON paths
   - `mc-script-mini`: minimal embeddable script runner (MiniScript)
   - `mc-initial-data`: seed an app from bundled entries on first run (plain Java, SLF4J only)
@@ -59,6 +58,7 @@ their dependencies.
   - `mc-task-queue-file`: file-backed stores, a JSON file per task and per shared-state id, one process
     per directory (lock file); the in-memory store's transitions, written through
   - `mc-taskqueue-demo-app`, `mc-taskqueue-cluster-demo`: runnable demos
+  - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends), what the demos scrape with
 
 - **`workflow/`** — small, fast workflow engine, embeddable as a library into any Java app
   (steps, control flow, scoped variables, MiniScript/SpEL)
@@ -291,10 +291,10 @@ the thing to grep for.
   and takes the adapters with foreign jars as optional dependencies, failing at once with the
   missing artifact; the rules are in [conventions](conventions.md#assembling-a-component).
 - **A runtime is a container; the API is what it hands out: handles and services.** `SessionRuntime`
-  hands out a `SessionHandle` on one session (`openSession`, `findSession`) and, for whoever works by
+  hands out a `SessionHandle` on one session (`openSession`, `openExistingSession`) and, for whoever works by
   id, `sessionService()` and `turnService()`, and closes them. `ManagementRuntime` stands alone, it is
   no `SessionRuntime`: `in(scope)` and `current()` hand out a `ScopedManagement` — the management's
-  services in one namespace for one user, and `openSession`/`findSession` with a
+  services in one namespace for one user, and `openSession`/`openExistingSession` with a
   `ManagedSessionHandle` that keeps that scope — and the runtime itself keeps only what is
   installation-wide (`userService()`, `userToolService()`, `namespaceService()`). Whoever holds a
   session is given its handle, whoever works with sessions or turns by id the service, not the

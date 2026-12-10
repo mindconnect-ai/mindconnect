@@ -71,7 +71,7 @@ class StoredAgentKeptTest {
                     AgentDefinition.of("helper", "any")
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
-            ManagedSession session = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id()));
+            ManagedSession session = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA));
             TurnService turns = registry.get(TurnService.class);
 
             awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "One."), TurnListener.NOBODY));
@@ -96,11 +96,11 @@ class StoredAgentKeptTest {
                     AgentDefinition.of("helper", "model-one")
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
-            ManagedSession opened = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id()));
+            ManagedSession opened = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA));
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "One."));
-            ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgent(stored.id()).orElseThrow();
+            ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgentById(stored.id()).orElseThrow();
             runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                     agent.definition().withInstructions("Second instructions.").withModel("model-two")));
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "Two."));
@@ -123,7 +123,7 @@ class StoredAgentKeptTest {
                             .withDescription("Helps.")
                             .withInstructions("You help.")
                             .withToolBindings(ToolBinding.of("lookup"))));
-            SessionId session = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id())).id();
+            SessionId session = runtime.in(Scope.local()).sessionManagement().createSession(stored.sessionSpec(ADA)).id();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "One."));
             registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null));
@@ -177,7 +177,7 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             SessionId agentless = SessionId.of("agentless");
-            registry.get(SessionRepository.class).create(new Session(agentless, ADA, Optional.empty(), null,
+            registry.get(SessionRepository.class).insert(new Session(agentless, ADA, Optional.empty(), null,
                     Map.of(), Instant.now()));
 
             assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(agentless, "One."),
@@ -193,7 +193,7 @@ class StoredAgentKeptTest {
     }
 
     private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {
-        ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgent(stored.id()).orElseThrow();
+        ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgentById(stored.id()).orElseThrow();
         runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                 agent.definition().withInstructions(instructions)));
     }

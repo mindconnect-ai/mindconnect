@@ -16,23 +16,23 @@ many threads at once. Plain JDK and Jackson — no Spring, no database.
 | Class | Role |
 |-------|------|
 | `FileRepo` | One partition (a namespace) of a data directory — one instance per real path in a JVM; refuses a second process on the same partition and cleans up after interrupted writes |
-| `Documents<K, V>` | One JSON document per key: `find`, `findAll`, `create`, `createIfAbsent`, `update`, `put`, `delete` |
+| `DocumentDirectory<K, V>` | One JSON document per key, the file counterpart of `DocumentTable`: `findById`, `findAll`, `insert`, `createIfAbsent`, `update`, `save`, `deleteById` |
 | `PathLocks` | JVM-wide write locks by file path, one per thread, with a timeout |
 
-## Documents
+## DocumentDirectory
 
 ```java
 FileRepo repo = FileRepo.open(Path.of("data"), namespace);    // data/<namespace>/
 
-Documents<SessionId, AgentSession> sessions = Documents.of(AgentSession.class)
+DocumentDirectory<SessionId, AgentSession> sessions = DocumentDirectory.of(AgentSession.class)
         .path((SessionId id) -> "sessions/" + id.value() + "/session.json")
         .build(repo, objectMapper);
 
-sessions.create(id, session);                              // DocumentExistsException if there is one
-sessions.find(id);                                         // Optional<AgentSession>
+sessions.insert(id, session);                              // false if there is one
+sessions.findById(id);                                     // Optional<AgentSession>
 sessions.update(id, s -> s.withTitle("Weekly report"));    // read, change, write — one writer at a time
 sessions.findAll("sessions", "session.json");              // one document per subdirectory
-sessions.delete(id);
+sessions.deleteById(id);
 ```
 
 The path of a document follows from its key alone; a key that would lead out
@@ -46,7 +46,7 @@ of the partition — into another namespace, say — is refused.
 - **No lost updates.** `update` reads, changes and writes under the
   document's write lock. Writers of one document take turns; writers of
   different documents do not wait for each other.
-- **The lock is the path's, not the instance's.** Two `Documents` — or two
+- **The lock is the path's, not the instance's.** Two `DocumentDirectory` instances — or two
   whole stores — on the same directory serialize against each other.
 - **An unreadable document throws.** It never passes for a missing one.
 
@@ -58,7 +58,7 @@ the new value and nothing else: no model call, no tool, no network, no event.
 A write started while the thread already holds a write lock throws
 `NestedWriteException` — that is how deadlocks are ruled out, so it signals a
 bug to fix, not a condition to retry. A lock that stays taken past the
-timeout (10 s by default, `lockTimeout(…)` per `Documents`) throws
+timeout (10 s by default, `lockTimeout(…)` per `DocumentDirectory`) throws
 `LockTimeoutException` naming the thread that holds it.
 
 A partition is served by one process. A second process opening the same

@@ -39,15 +39,15 @@ final class AccessCheckedAgentManagement implements AgentManagement {
     }
 
     @Override
-    public Optional<ManagedAgent> findAgent(AgentId id) {
+    public Optional<ManagedAgent> findAgentById(AgentId id) {
         Principal who = principal();
-        return agentManagement.findAgent(id).filter(agent -> allows(who, AccessAction.READ, agent));
+        return agentManagement.findAgentById(id).filter(agent -> allows(who, AccessAction.READ, agent));
     }
 
     @Override
-    public Optional<ManagedAgent> findByName(String name) {
+    public Optional<ManagedAgent> findAgentByName(String name) {
         Principal who = principal();
-        return agentManagement.findByName(name).filter(agent -> allows(who, AccessAction.READ, agent));
+        return agentManagement.findAgentByName(name).filter(agent -> allows(who, AccessAction.READ, agent));
     }
 
     @Override
@@ -77,7 +77,7 @@ final class AccessCheckedAgentManagement implements AgentManagement {
     /** One that does not exist is the management's to refuse, as it does for everybody. */
     private void manage(AgentId id) {
         Principal who = principal();
-        agentManagement.findAgent(id).ifPresent(agent -> check.require(who, AccessAction.MANAGE, resource(agent)));
+        agentManagement.findAgentById(id).ifPresent(agent -> check.require(who, AccessAction.MANAGE, resource(agent)));
     }
 
     private boolean allows(Principal who, AccessAction action, ManagedAgent agent) {

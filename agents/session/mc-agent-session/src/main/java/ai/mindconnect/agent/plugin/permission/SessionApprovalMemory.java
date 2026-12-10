@@ -28,7 +28,7 @@ public final class SessionApprovalMemory implements ApprovalMemory {
 
     @Override
     public boolean approved(SessionId sessionId, String toolName) {
-        return sessions.get().find(sessionId)
+        return sessions.get().findById(sessionId)
                 .map(session -> APPROVED.names(session).contains(toolName))
                 .orElse(false);
     }

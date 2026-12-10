@@ -30,10 +30,10 @@ class PgExtensionActivationRepositoryTest {
     void a_decision_is_stored_per_namespace() {
         acme.save(ExtensionActivation.of(ACME, false, UserId.of("david")));
 
-        assertThat(acme.find(ACME)).isPresent().get().extracting(ExtensionActivation::enabled).isEqualTo(false);
-        assertThat(acme.find(ACME).orElseThrow().changedBy()).isEqualTo(UserId.of("david"));
-        assertThat(other.find(ACME)).isEmpty();
-        assertThat(acme.all()).hasSize(1);
+        assertThat(acme.findById(ACME)).isPresent().get().extracting(ExtensionActivation::enabled).isEqualTo(false);
+        assertThat(acme.findById(ACME).orElseThrow().changedBy()).isEqualTo(UserId.of("david"));
+        assertThat(other.findById(ACME)).isEmpty();
+        assertThat(acme.findAll()).hasSize(1);
     }
 
     @Test
@@ -41,16 +41,16 @@ class PgExtensionActivationRepositoryTest {
         acme.save(ExtensionActivation.of(ACME, false, null));
         acme.save(ExtensionActivation.of(ACME, true, null));
 
-        assertThat(acme.find(ACME).orElseThrow().enabled()).isTrue();
-        assertThat(acme.all()).hasSize(1);
+        assertThat(acme.findById(ACME).orElseThrow().enabled()).isTrue();
+        assertThat(acme.findAll()).hasSize(1);
     }
 
     @Test
     void deleting_forgets_the_decision() {
         acme.save(ExtensionActivation.of(ACME, false, null));
-        acme.delete(ACME);
+        acme.deleteById(ACME);
 
-        assertThat(acme.find(ACME)).isEmpty();
-        assertThat(acme.all()).isEmpty();
+        assertThat(acme.findById(ACME)).isEmpty();
+        assertThat(acme.findAll()).isEmpty();
     }
 }

@@ -35,7 +35,7 @@ class AccessDemoTest {
                 .plugin(AccessDemo.supportTeam()).build()) {
             var annas = AccessDemo.run(runtime);
 
-            assertThat(runtime.in(Scope.of(AccessDemo.ACME)).findSession(annas)).as("deleted").isEmpty();
+            assertThat(runtime.in(Scope.of(AccessDemo.ACME)).openExistingSession(annas)).as("deleted").isEmpty();
         } finally {
             System.setOut(out);
         }

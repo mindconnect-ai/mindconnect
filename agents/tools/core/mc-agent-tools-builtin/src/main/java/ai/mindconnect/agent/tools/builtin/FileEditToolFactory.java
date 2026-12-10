@@ -8,7 +8,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import java.util.Optional;
 
 public final class FileEditToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "file_edit"; }
+    @Override public String name() { return FileEditTool.NAME; }
     @Override public String group() { return "files"; }
     @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new FileEditTool(files(binding, caller));

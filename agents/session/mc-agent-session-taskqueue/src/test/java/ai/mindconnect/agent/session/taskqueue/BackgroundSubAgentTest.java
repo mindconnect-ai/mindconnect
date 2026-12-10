@@ -37,21 +37,21 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
-import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -145,7 +145,7 @@ class BackgroundSubAgentTest {
         registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));
     }
 
     @AfterEach

@@ -4,26 +4,26 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
+import ai.mindconnect.plugin.setting.Setting;
 import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.service.ToolPermission;
-import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.loop.service.ToolPermission;
+import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * Permissions: the rules of every source, the permission mode, the

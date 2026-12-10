@@ -1,6 +1,6 @@
 package ai.mindconnect.credentials.adapter.env;
 
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.credentials.domain.OAuthProvider;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 
@@ -23,9 +23,9 @@ import java.util.UUID;
 public class EncryptingOAuthProviderRepository implements OAuthProviderRepository {
 
     private final OAuthProviderRepository delegate;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
-    public EncryptingOAuthProviderRepository(OAuthProviderRepository delegate, EncryptionHelper encryption) {
+    public EncryptingOAuthProviderRepository(OAuthProviderRepository delegate, SecretCipher encryption) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.encryption = Objects.requireNonNull(encryption, "encryption");
     }

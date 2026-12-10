@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
-import ai.mindconnect.common.util.FileTrees;
+import ai.mindconnect.common.file.FileTrees;
 import java.io.IOException;
 
 import org.slf4j.Logger;

@@ -7,7 +7,7 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.plugin.HookPoint;
+import ai.mindconnect.plugin.hook.HookPoint;
 
 /**
  * The places in a turn a plugin may attach to. The turn service runs each of

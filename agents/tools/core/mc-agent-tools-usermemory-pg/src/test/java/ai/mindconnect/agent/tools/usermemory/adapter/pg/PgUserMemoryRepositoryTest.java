@@ -38,7 +38,7 @@ class PgUserMemoryRepositoryTest {
         repo.save(second);
 
         assertThat(repo.find(ALICE, null, "role")).contains(second);
-        assertThat(repo.findByUser(ALICE)).containsExactly(second);
+        assertThat(repo.findByUserId(ALICE)).containsExactly(second);
     }
 
     @Test
@@ -46,7 +46,7 @@ class PgUserMemoryRepositoryTest {
         repo.save(entry(ALICE, "role", "Buyer"));
         repo.save(entry(BOB, "role", "Engineer"));
 
-        assertThat(repo.findByUser(BOB)).extracting(MemoryEntry::description).containsExactly("Engineer");
+        assertThat(repo.findByUserId(BOB)).extracting(MemoryEntry::description).containsExactly("Engineer");
         assertThat(repo.delete(BOB, null, "role")).isTrue();
         assertThat(repo.find(ALICE, null, "role")).isPresent();
         assertThat(repo.delete(BOB, null, "role")).isFalse();
@@ -57,7 +57,7 @@ class PgUserMemoryRepositoryTest {
         repo.save(entry(ALICE, "role", "Buyer"));
 
         PgUserMemoryRepository other = new PgUserMemoryRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).initSchema();
-        assertThat(other.findByUser(ALICE)).isEmpty();
+        assertThat(other.findByUserId(ALICE)).isEmpty();
         assertThat(other.find(ALICE, null, "role")).isEmpty();
     }
 
@@ -70,10 +70,10 @@ class PgUserMemoryRepositoryTest {
 
         assertThat(repo.find(ALICE, secretary, "role")).get().extracting(MemoryEntry::description).isEqualTo("Travel desk");
         assertThat(repo.find(ALICE, null, "role")).get().extracting(MemoryEntry::description).isEqualTo("Buyer");
-        assertThat(repo.findByUser(ALICE)).hasSize(2);
+        assertThat(repo.findByUserId(ALICE)).hasSize(2);
         assertThat(repo.findAll()).hasSize(2);
         assertThat(repo.delete(ALICE, secretary, "role")).isTrue();
-        assertThat(repo.findByUser(ALICE)).singleElement().extracting(MemoryEntry::agentId).isNull();
+        assertThat(repo.findByUserId(ALICE)).singleElement().extracting(MemoryEntry::agentId).isNull();
     }
 
     private static MemoryEntry entry(UserId user, String name, String description) {

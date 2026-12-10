@@ -26,8 +26,8 @@ public final class SessionSummaryStore implements SummaryStore {
     }
 
     @Override
-    public Optional<ConversationSummary> find(SessionId sessionId) {
-        return sessions.get().find(sessionId)
+    public Optional<ConversationSummary> findBySessionId(SessionId sessionId) {
+        return sessions.get().findById(sessionId)
                 .map(session -> session.metadata().get(SUMMARY))
                 .filter(Map.class::isInstance)
                 .map(stored -> (Map<?, ?>) stored)

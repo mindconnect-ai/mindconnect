@@ -35,6 +35,8 @@ import java.util.regex.PatternSyntaxException;
  * tool.
  */
 public class GrepTool implements Tool {
+    public static final String NAME = "grep";
+
 
     private static final Logger log = LoggerFactory.getLogger(GrepTool.class);
 
@@ -102,7 +104,7 @@ public class GrepTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("grep", "Searches file contents for a regular expression, like `grep -rn`: every text file under "
+        return new ToolDefinition(NAME, "Searches file contents for a regular expression, like `grep -rn`: every text file under "
                 + "`path` (a directory, default the working directory " + baseDir + ", or a single file), "
                 + "returning `file:line: text` for each match, newest files first. `glob` narrows the files "
                 + "by name (`*.java`, `**/*.{ts,tsx}`), `context` adds lines around each match, "

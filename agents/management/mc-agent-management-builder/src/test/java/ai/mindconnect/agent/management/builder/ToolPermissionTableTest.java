@@ -152,7 +152,7 @@ class ToolPermissionTableTest {
     }
 
     private static Turn once(SessionRuntime runtime, AgentDefinition agent) {
-        return runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(ADA, agent)).id(), "Go."));
+        return runtime.turnService().run(TurnRequest.text(runtime.sessionService().createSession(SessionSpec.of(ADA, agent)).id(), "Go."));
     }
 
     /** Calls deploy in its first round, then answers; keeps what each round was offered. */

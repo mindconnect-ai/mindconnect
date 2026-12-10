@@ -41,13 +41,13 @@ class SystemSessionRepositoryTest {
         }
 
         @Override
-        public Session create(Session session) {
-            return kept.create(session);
+        public Session insert(Session session) {
+            return kept.insert(session);
         }
 
         @Override
-        public Optional<Session> find(SessionId id) {
-            return kept.find(id);
+        public Optional<Session> findById(SessionId id) {
+            return kept.findById(id);
         }
 
         @Override
@@ -56,13 +56,13 @@ class SystemSessionRepositoryTest {
         }
 
         @Override
-        public boolean delete(SessionId id) {
-            return kept.delete(id);
+        public boolean deleteById(SessionId id) {
+            return kept.deleteById(id);
         }
 
         @Override
-        public SessionSteering findSteering(SessionId id) {
-            return kept.findSteering(id);
+        public SessionSteering getSteering(SessionId id) {
+            return kept.getSteering(id);
         }
 
         @Override
@@ -74,9 +74,9 @@ class SystemSessionRepositoryTest {
     @Test
     void lists_every_session_whoever_the_call_runs_for() {
         scope.runIn(Scope.of(ACME), () -> {
-            stored.create(session("parent", ANNA, null));
-            stored.create(session("job", null, "parent"));
-            stored.create(session("bens", UserId.of("ben"), "parent"));
+            stored.insert(session("parent", ANNA, null));
+            stored.insert(session("job", null, "parent"));
+            stored.insert(session("bens", UserId.of("ben"), "parent"));
         });
         SessionRepository everySession = SystemSessionRepository.of(stored, scope);
 

@@ -57,7 +57,7 @@ public class RemoteBashTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("bash", "Runs a bash command in this session's own Linux container, in the working directory "
+        return new ToolDefinition(BashTool.NAME, "Runs a bash command in this session's own Linux container, in the working directory "
                 + runner.workingDirectory() + ", and returns its combined stdout and stderr (at most "
                 + BashTool.MAX_OUTPUT_CHARS + " characters — pipe long output through head, tail or grep). "
                 + "Files in " + runner.workingDirectory() + " are the ones the file tools read and write, and "

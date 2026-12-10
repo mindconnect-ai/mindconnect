@@ -15,22 +15,22 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.out.InputGuard;
-import ai.mindconnect.agent.session.port.out.OutputGuard;
-import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.session.directory.UserAgentPlugin;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.out.InputGuard;
+import ai.mindconnect.agent.session.port.out.OutputGuard;
+import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.common.Facade;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The session runtime whose set-up comes from directories: one home directory and the working

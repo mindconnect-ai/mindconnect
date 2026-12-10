@@ -126,7 +126,7 @@ class CalendarToolsTest {
             }
         };
         Connections connections = new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) {
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return provider.equals(calendar.provider) ? List.of(connection) : List.of();
             }
 

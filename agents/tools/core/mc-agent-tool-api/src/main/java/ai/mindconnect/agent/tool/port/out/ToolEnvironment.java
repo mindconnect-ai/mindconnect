@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tool.port.out;
 
 import java.util.Optional;
 
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * The services and configuration a host exposes to {@link ToolFactory}

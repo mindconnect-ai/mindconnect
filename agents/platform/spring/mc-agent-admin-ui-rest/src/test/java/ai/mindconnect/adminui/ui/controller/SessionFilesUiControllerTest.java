@@ -73,7 +73,7 @@ class SessionFilesUiControllerTest {
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());
         var id = ai.mindconnect.agent.SessionId.of("s1");
-        new DefaultSessionStore(sessions, messages).create(new Session(id,
+        new DefaultSessionStore(sessions, messages).insert(new Session(id,
                 UserId.of("alice"), Optional.empty(), HELPER,
                 Map.of(Session.WORKING_DIRECTORY, root), Instant.parse("2026-11-01T00:00:00Z")));
         session = management.getSession(id);

@@ -3,8 +3,8 @@ package ai.mindconnect.llm;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.service.DefaultLlmEmbeddingGateway;
@@ -40,7 +40,7 @@ class DefaultLlmEmbeddingGatewayTest {
             return texts.stream().map(text -> new float[] {1f}).toList();
         };
         gateway = new DefaultLlmEmbeddingGateway(repository, model,
-                new LlmConfigResolver(EnvVarResolver.of(Map.of()), EncryptionHelper.noEncryption()));
+                new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
     private void save(String name, LlmConfigType type) {

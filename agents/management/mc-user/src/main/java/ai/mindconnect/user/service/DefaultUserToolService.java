@@ -43,7 +43,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public List<UserTool> forAgent(UserId userId, AgentId agentId) {
+    public List<UserTool> getUserTools(UserId userId, AgentId agentId) {
         return getUserTools(userId).stream().filter(tool -> tool.appliesTo(agentId)).toList();
     }
 
@@ -53,7 +53,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public UserTool add(UserId userId, NewUserTool tool) {
+    public UserTool create(UserId userId, NewUserTool tool) {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(tool, "tool");
         synchronized (lockFor(userId)) {
@@ -99,7 +99,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public boolean remove(UserId userId, UserToolId id) {
+    public boolean delete(UserId userId, UserToolId id) {
         synchronized (lockFor(userId)) {
             if (findUserTool(userId, id).isEmpty()) return false;
             userToolRepository.deleteById(id);

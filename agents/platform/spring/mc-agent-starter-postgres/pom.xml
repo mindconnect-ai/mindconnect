@@ -24,17 +24,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc</artifactId>
         </dependency>
+        <!-- Every -pg store, mc-jdbc-plugin and the driver: PostgresPersistence builds the runtime's stores from them. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jdbc-plugin</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-user-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-credentials-pg</artifactId>
+            <artifactId>mc-agent-postgres-bundle</artifactId>
+            <type>pom</type>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -58,60 +52,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-session</artifactId>
         </dependency>
-        <!-- The namespace starter's Postgres stores are conditional on this module's classes. -->
-        <!-- The runtime's stores in the database (PostgresPersistence) and the turns' tasks there. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-plugin-llmtrace-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-todo-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools-usermemory-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-management-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-workflow-persistence-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-file-store-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-migration-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-pg</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management-skill-pg</artifactId>
-        </dependency>
+        <!-- The turns' tasks in the database. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-task-queue-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-pg</artifactId>
-        </dependency>
-        <!-- The MCP gateway's registrations and discovery cache as tables; see PostgresPersistenceConfig.Mcp. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-pg</artifactId>
         </dependency>
         <!-- PostgresMcpStoresTest starts the gateway's auto-configuration on the tables. -->
         <dependency>
@@ -122,10 +66,6 @@
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

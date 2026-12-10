@@ -49,7 +49,7 @@ A program needs none of the modules below by name: it imports the BOM
 in a Java program: loop, sessions, model, built-in tools, stores on files),
 `mc-agent-management-bundle` (several users and namespaces, without Spring),
 `mc-agent-starter-bundle` (Spring Boot) — and `mc-agent-mcp-bundle` for MCP
-servers. The demos under `demo/` are built that way. Every module, one line
+servers, `mc-agent-postgres-bundle` for the stores in Postgres without Spring. The demos under `demo/` are built that way. Every module, one line
 each with the foreign libraries it brings:
 [website/docs/agents/modules.md](../website/docs/agents/modules.md).
 

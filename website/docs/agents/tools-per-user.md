@@ -19,7 +19,7 @@ switched on for one user alone, without any agent naming it. From `UserToolDemo`
 
 ```java
 try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
-    orderStatus = mgmtRt.in(anna).ownToolService().add(NewUserTool.of("order_status")).id();
+    orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
     System.out.println("1. order_status switched on for anna, not for bob");
     System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
     System.out.println("   bob:  " + ask(mgmtRt, bob, assistant, question));

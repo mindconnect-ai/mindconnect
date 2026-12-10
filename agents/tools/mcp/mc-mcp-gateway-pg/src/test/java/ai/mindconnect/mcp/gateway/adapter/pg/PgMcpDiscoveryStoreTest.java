@@ -47,7 +47,7 @@ class PgMcpDiscoveryStoreTest {
 
         acme.save(GMAIL, discovery);
 
-        McpDiscovery read = acme.find(GMAIL).orElseThrow();
+        McpDiscovery read = acme.findById(GMAIL).orElseThrow();
         assertThat(read).isEqualTo(discovery);
         assertThat(read.tools().get(0).inputSchema().keySet()).containsExactly("type", "required", "properties");
     }
@@ -59,25 +59,25 @@ class PgMcpDiscoveryStoreTest {
         acme.save(GMAIL, new McpDiscovery(Instant.parse("2026-09-02T00:00:00Z"),
                 List.of(new McpTool("new", null, Map.of()))));
 
-        assertThat(acme.find(GMAIL).orElseThrow().tools()).extracting(McpTool::name).containsExactly("new");
+        assertThat(acme.findById(GMAIL).orElseThrow().tools()).extracting(McpTool::name).containsExactly("new");
     }
 
     @Test
     void deleting_says_whether_there_was_an_entry() {
         acme.save(GMAIL, new McpDiscovery(Instant.now(), List.of()));
 
-        assertThat(acme.delete(GMAIL)).isTrue();
-        assertThat(acme.delete(GMAIL)).isFalse();
-        assertThat(acme.find(GMAIL)).isEmpty();
+        assertThat(acme.deleteById(GMAIL)).isTrue();
+        assertThat(acme.deleteById(GMAIL)).isFalse();
+        assertThat(acme.findById(GMAIL)).isEmpty();
     }
 
     @Test
     void a_namespace_sees_only_its_own_cache() {
         acme.save(GMAIL, new McpDiscovery(Instant.now(), List.of(new McpTool("search_emails", null, Map.of()))));
 
-        assertThat(other.find(GMAIL)).isEmpty();
-        assertThat(other.delete(GMAIL)).isFalse();
-        assertThat(acme.find(GMAIL)).isPresent();
+        assertThat(other.findById(GMAIL)).isEmpty();
+        assertThat(other.deleteById(GMAIL)).isFalse();
+        assertThat(acme.findById(GMAIL)).isPresent();
     }
 
     @Test
@@ -85,6 +85,6 @@ class PgMcpDiscoveryStoreTest {
         sql.update("INSERT INTO mc_mcp_schema_cache (namespace, server_id, doc) VALUES (?, ?, ?)",
                 "acme", "gmail", Jsonb.of("{\"serverId\": \"gmail\", \"fetchedAt\": \"yesterday\"}"));
 
-        assertThat(acme.find(GMAIL)).isEmpty();
+        assertThat(acme.findById(GMAIL)).isEmpty();
     }
 }

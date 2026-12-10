@@ -53,16 +53,16 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -81,11 +81,11 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
-import ai.mindconnect.jackson.JacksonPlugin;
-import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 import ai.mindconnect.taskqueue.TaskAdvisor;
 import ai.mindconnect.taskqueue.TaskNotification;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -214,7 +214,7 @@ class InterruptionMessageTest {
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         if (lead == null) {
-            lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+            lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));
         }
         sessions.listen(lead.id(), SessionRecording.ofEvents(event -> heard.add(event.event())));
     }
@@ -776,7 +776,7 @@ class InterruptionMessageTest {
             assertThat(closing.failed()).isTrue();
             assertThat(closing.text()).isEqualTo("The turn failed before the tool finished: the store is gone");
         });
-        List<TurnMessage> said = registry.get(SessionStore.class).messages(lead.id());
+        List<TurnMessage> said = registry.get(SessionStore.class).findMessages(lead.id());
         assertThat(said.indexOf(messages(failed, TurnMessage.Type.TOOL_RESULT).getFirst()))
                 .isLessThan(said.indexOf(messages(next, TurnMessage.Type.USER).getFirst()));
         // Told as a call's own result is: its event first, then the message.
@@ -960,7 +960,7 @@ class InterruptionMessageTest {
             assertThat(closing.failed()).isTrue();
             assertThat(closing.text()).contains("Cancelled by user");
         });
-        List<TurnMessage> session = registry.get(SessionStore.class).messages(lead.id());
+        List<TurnMessage> session = registry.get(SessionStore.class).findMessages(lead.id());
         int nextBegins = session.indexOf(turns.getMessages(lead.id(), next).getFirst());
         assertThat(session.subList(nextBegins, session.size())).allSatisfy(message ->
                 assertThat(message.turnId()).isEqualTo(next));
@@ -976,7 +976,7 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         await(() -> messages(turnId, TurnMessage.Type.TOOL_RESULT).size() == 1);
         SessionStore store = registry.get(SessionStore.class);
-        long place = store.history(lead.id()).stream()
+        long place = store.getHistory(lead.id()).stream()
                 .filter(stored -> stored.message().type() == TurnMessage.Type.TOOL_RESULT).findFirst().orElseThrow().sequence();
         store.deleteRange(lead.id(), place, place);
 

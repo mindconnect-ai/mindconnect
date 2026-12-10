@@ -97,7 +97,7 @@ public class InitialDataLoader {
         for (ManagedAgent incoming : seedReader.agents()) {
             String name = incoming.definition().name();
             try {
-                agentManagement.findByName(name).ifPresentOrElse(existing -> {
+                agentManagement.findAgentByName(name).ifPresentOrElse(existing -> {
                     String diff = render(FieldChange.between(
                             agentFieldMapper.toFields(existing), agentFieldMapper.toFields(incoming), objectMapper));
                     if (diff.isEmpty()) {

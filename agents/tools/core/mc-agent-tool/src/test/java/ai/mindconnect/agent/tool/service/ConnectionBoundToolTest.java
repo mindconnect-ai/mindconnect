@@ -173,7 +173,7 @@ class ConnectionBoundToolTest {
     private static Connections connections(ToolConnection... available) {
         List<ToolConnection> all = List.of(available);
         return new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) { return all; }
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return all; }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return key == null || key.isBlank()
                         ? all.stream().findFirst()

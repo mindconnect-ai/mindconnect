@@ -50,7 +50,7 @@ class FileViewStoreTest extends ViewStoreContract {
         }
         for (Thread saver : savers) saver.join();
 
-        assertThat(store.list(me, "agent")).hasSize(40);
+        assertThat(store.findByUserIdAndKind(me, "agent")).hasSize(40);
         try (var files = Files.list(dir.resolve("local/mail-views"))) {
             assertThat(files.map(f -> f.getFileName().toString())).containsExactly("me.json");
         }
@@ -58,8 +58,8 @@ class FileViewStoreTest extends ViewStoreContract {
 
     @Test
     void nothing_saved_writes_no_file() {
-        store().load(UserId.of("me"), ViewId.allInboxes());
-        store().list(UserId.of("me"), null);
+        store().findView(UserId.of("me"), ViewId.allInboxes());
+        store().findByUserIdAndKind(UserId.of("me"), null);
 
         assertThat(Files.exists(dir.resolve("local"))).isFalse();
     }
@@ -74,7 +74,7 @@ class FileViewStoreTest extends ViewStoreContract {
         FileViewStore store = store();
         UserId me = UserId.of("me");
 
-        assertThat(store.load(me, ViewId.of("s/old"))).get()
+        assertThat(store.findView(me, ViewId.of("s/old"))).get()
                 .satisfies(view -> {
                     assertThat(view.title()).isEqualTo("Werbung");
                     assertThat(view.state().query()).isEqualTo("rabatt");
@@ -84,9 +84,38 @@ class FileViewStoreTest extends ViewStoreContract {
         store.save(new StoredView(ViewId.saved(), "agent", me, "Neu", ViewState.EMPTY, Map.of(),
                 Instant.parse("2026-09-24T10:00:00Z")));
 
-        assertThat(store.list(me, "agent")).extracting(StoredView::title).containsExactly("Neu", "Werbung");
+        assertThat(store.findByUserIdAndKind(me, "agent")).extracting(StoredView::title).containsExactly("Neu", "Werbung");
         try (var files = Files.list(file.getParent())) {
             assertThat(files.map(f -> f.getFileName().toString())).containsExactly("me.json");
         }
+    }
+
+    @Test
+    void two_ids_that_once_shared_a_file_have_a_file_each() {
+        FileViewStore store = store();
+        UserId spaced = UserId.of("a b");
+        UserId underscored = UserId.of("a_b");
+
+        store.save(new StoredView(ViewId.saved(), "agent", spaced, "Mine", ViewState.EMPTY, Map.of(), null));
+        store.save(new StoredView(ViewId.saved(), "agent", underscored, "Theirs", ViewState.EMPTY, Map.of(), null));
+
+        assertThat(store.findByUserIdAndKind(spaced, null)).extracting(StoredView::title).containsExactly("Mine");
+        assertThat(store.findByUserIdAndKind(underscored, null)).extracting(StoredView::title).containsExactly("Theirs");
+        assertThat(dir.resolve("local/mail-views/a+b.json")).exists();
+        assertThat(dir.resolve("local/mail-views/a_b.json")).exists();
+    }
+
+    @Test
+    void a_file_under_its_old_name_is_moved_to_the_new_one_and_read() throws Exception {
+        Path old = dir.resolve("local/mail-views/alice@example.com.json");
+        Files.createDirectories(old.getParent());
+        Files.writeString(old, """
+                {"s/old":{"kind":"agent","title":"Werbung","selected":[],"page":1,
+                "extra":{},"data":{},"updatedAt":"2026-09-23T10:00:00Z"}}""");
+        UserId alice = UserId.of("alice@example.com");
+
+        assertThat(store().findByUserIdAndKind(alice, null)).extracting(StoredView::title).containsExactly("Werbung");
+        assertThat(dir.resolve("local/mail-views/alice%40example.com.json")).exists();
+        assertThat(old).doesNotExist();
     }
 }

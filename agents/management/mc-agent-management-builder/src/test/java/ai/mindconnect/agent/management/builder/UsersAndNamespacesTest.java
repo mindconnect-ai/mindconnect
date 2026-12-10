@@ -66,7 +66,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = SessionRuntimeUnderneath.of(runtime)
-                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
+                        .sessionService().createSession(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
@@ -86,7 +86,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.get(UserToolService.class).add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+            runtime.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
             assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
@@ -97,7 +97,7 @@ class UsersAndNamespacesTest {
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.get(UserToolService.class)
-                    .add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+                    .create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             runtime.get(UserToolService.class).setEnabled(ANNA, orderStatus.id(), false);
 
@@ -108,7 +108,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.get(UserToolService.class).add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+            before.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
         }
 
         try (ManagementRuntime after = runtime()) {
@@ -232,7 +232,7 @@ class UsersAndNamespacesTest {
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {

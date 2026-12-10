@@ -90,7 +90,7 @@ class CalendarDeleteToolTest {
             @Override public boolean usable() { return true; }
         };
         Connections connections = new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) { return List.of(work); }
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return List.of(work); }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return Optional.of(work);
             }

@@ -64,7 +64,7 @@ class CancelledTurnOpenCallTest {
             .tool(Tool.needingApproval(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed")))
             .without(SessionTitleGeneratorPlugin.class).build();
     private final TurnService turnService = registry.get(TurnService.class);
-    private final Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
+    private final Session session = runtime.sessionService().createSession(SessionSpec.of(AGENT));
 
     @AfterEach
     void close() {
@@ -120,7 +120,7 @@ class CancelledTurnOpenCallTest {
         model.answer("Next.");
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
         assertThat(turnService.findTurn(next).orElseThrow().text()).isEqualTo("Next.");
-        List<TurnMessage> said = registry.get(SessionStore.class).messages(session.id());
+        List<TurnMessage> said = registry.get(SessionStore.class).findMessages(session.id());
         List<TurnMessage> results = said.stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT).toList();
         assertThat(results).as("the stopped call has one result").hasSize(1);

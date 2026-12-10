@@ -57,18 +57,13 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * where the principal may write that user's sessions.
      */
     @Override
-    public ManagedSession open(SessionSpec spec) {
+    public ManagedSession createSession(SessionSpec spec) {
         Principal who = principal();
         if (!who.isSystem() && !who.is(spec.userId())) {
             check.require(who, AccessAction.WRITE, new AccessResource.Session(null, spec.userId()));
         }
         check.requireUse(who, spec.agent());
-        return sessionManagement.open(spec);
-    }
-
-    @Override
-    public SessionSpec specOn(UserId user, AgentId agent) {
-        return sessionManagement.specOn(user, agent);
+        return sessionManagement.createSession(spec);
     }
 
     @Override
@@ -84,8 +79,8 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     @Override
-    public List<ManagedSession> getChildren(SessionId sessionId) {
-        return findSession(sessionId).isPresent() ? readable(sessionManagement.getChildren(sessionId)) : List.of();
+    public List<ManagedSession> getChildSessions(SessionId sessionId) {
+        return findSession(sessionId).isPresent() ? readable(sessionManagement.getChildSessions(sessionId)) : List.of();
     }
 
     @Override
@@ -163,9 +158,9 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     @Override
-    public int deleteRange(SessionId sessionId, long from, long to) {
+    public int deleteMessagesInRange(SessionId sessionId, long from, long to) {
         require(sessionId, AccessAction.WRITE);
-        return sessionManagement.deleteRange(sessionId, from, to);
+        return sessionManagement.deleteMessagesInRange(sessionId, from, to);
     }
 
     /** Hears {@code user}'s sessions where the principal may read them. */

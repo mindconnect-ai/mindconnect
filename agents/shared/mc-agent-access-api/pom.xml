@@ -16,8 +16,8 @@
     <packaging>jar</packaging>
     <description>
         Who may do what, as interfaces and values: the domain (Principal, AccessAction,
-        AccessResource, AccessVote, AccessDecision, AccessDeniedException), the inbound ports
-        (AccessPolicy, PrincipalResolver) and the outbound ports a plugin contributes
+        AccessResource, AccessVote, AccessDecision, AccessDeniedException, AccessFilter), the inbound ports
+        (AccessPolicy, PrincipalResolver, AccessGuard, AccessFilterSupplier) and the outbound ports a plugin contributes
         (AccessRule, GroupProvider, AccessDecisionListener). No implementation: the policy
         composed from rules, the default rules and the group providers live in mc-agent-access.
     </description>

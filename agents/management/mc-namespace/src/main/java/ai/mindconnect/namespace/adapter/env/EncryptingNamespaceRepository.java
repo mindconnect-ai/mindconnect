@@ -1,7 +1,7 @@
 package ai.mindconnect.namespace.adapter.env;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 
@@ -20,9 +20,9 @@ import java.util.Optional;
 public class EncryptingNamespaceRepository implements NamespaceRepository {
 
     private final NamespaceRepository delegate;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
-    public EncryptingNamespaceRepository(NamespaceRepository delegate, EncryptionHelper encryption) {
+    public EncryptingNamespaceRepository(NamespaceRepository delegate, SecretCipher encryption) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.encryption = Objects.requireNonNull(encryption, "encryption");
     }

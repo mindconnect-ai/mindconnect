@@ -144,7 +144,7 @@ final class TurnStopReporter implements TaskListener {
             List<Turn> stopped = new ArrayList<>(List.of(stoppedTurnReader.asStopped(turn)));
             turns.stream().skip(1).map(turnTaskMapper::turn).flatMap(Optional::stream)
                     .map(stoppedTurnReader::asStopped).forEach(stopped::add);
-            sessionStore.find(event.sessionId()).ifPresent(session ->
+            sessionStore.findById(event.sessionId()).ifPresent(session ->
                     sessionEventHub.publish(session, turns, event.withStoppedTurns(stopped)));
         });
     }

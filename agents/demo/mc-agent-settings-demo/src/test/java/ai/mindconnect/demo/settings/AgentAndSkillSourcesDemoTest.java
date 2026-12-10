@@ -27,9 +27,9 @@ import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.jdbc.plugin.DataSourceSetting;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 
 /**
  * Agents and skills from three places at once: the stored ones — in Postgres, or on files where no database

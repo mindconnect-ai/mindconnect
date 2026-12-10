@@ -1,15 +1,13 @@
 package ai.mindconnect.agent.tools.usermemory.adapter.file;
 
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryRepository;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,7 +66,7 @@ public class FileUserMemoryRepository implements UserMemoryRepository {
     }
 
     @Override
-    public List<MemoryEntry> findByUser(UserId userId) {
+    public List<MemoryEntry> findByUserId(UserId userId) {
         List<MemoryEntry> entries = new ArrayList<>();
         Path dir = userDir(userId);
         readAll(userId, null, dir, entries);
@@ -83,7 +81,7 @@ public class FileUserMemoryRepository implements UserMemoryRepository {
     public List<MemoryEntry> findAll() {
         List<MemoryEntry> entries = new ArrayList<>();
         for (Path dir : directories(memoryDir())) {
-            entries.addAll(findByUser(UserId.of(decode(dir.getFileName().toString()))));
+            entries.addAll(findByUserId(UserId.of(decode(dir.getFileName().toString()))));
         }
         return entries;
     }

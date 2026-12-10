@@ -39,7 +39,7 @@ class StoredSteeringInboxTest {
     private final StoredSteeringInbox inbox = new StoredSteeringInbox(store, TURN);
 
     StoredSteeringInboxTest() {
-        store.create(new Session(SESSION, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now()));
+        store.insert(new Session(SESSION, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now()));
     }
 
     private void said(String id, TurnId turnId, String text) {
@@ -63,7 +63,7 @@ class StoredSteeringInboxTest {
             assertThat(message.metadata()).containsEntry(SessionStreamEvent.Steered.STEERING, true);
         });
         assertThat(inbox.drain()).isEmpty();
-        assertThat(store.findSteering(SESSION).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
+        assertThat(store.getSteering(SESSION).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
     }
 
     @Test
@@ -71,10 +71,10 @@ class StoredSteeringInboxTest {
         said("m1", TURN.id(), "Late, but in time.");
 
         assertThat(inbox.closeUnlessWaiting()).isFalse();
-        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isTrue();
+        assertThat(store.getSteering(SESSION).accepts(TURN.id())).isTrue();
 
         inbox.drain();
         assertThat(inbox.closeUnlessWaiting()).isTrue();
-        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isFalse();
+        assertThat(store.getSteering(SESSION).accepts(TURN.id())).isFalse();
     }
 }

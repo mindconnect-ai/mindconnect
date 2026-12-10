@@ -80,7 +80,7 @@ class AgentAccessTest {
             carols.delete(copy.id());
 
             assertThat(changed.definition().description()).isEqualTo("Helps more.");
-            assertThat(carols.findAgent(copy.id())).isEmpty();
+            assertThat(carols.findAgentById(copy.id())).isEmpty();
         }
     }
 
@@ -98,7 +98,7 @@ class AgentAccessTest {
             assertThatThrownBy(() -> annas.copy(created.id())).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> annas.delete(created.id())).isInstanceOf(AccessDeniedException.class);
 
-            assertThat(annas.findByName("assistant")).isPresent();
+            assertThat(annas.findAgentByName("assistant")).isPresent();
             assertThat(anna.openSession("assistant").ask("Hello?")).isEqualTo("Answered.");
         }
     }
@@ -111,9 +111,9 @@ class AgentAccessTest {
 
             assertThatThrownBy(() -> anna.openSession(SessionSpec.of(TRADER))).isInstanceOf(AccessDeniedException.class)
                     .hasMessage("anna in acme may not use Agent[name=trader, owner=null]");
-            assertThatThrownBy(() -> anna.sessionManagement().open(SessionSpec.of(ANNA, TRADER)))
+            assertThatThrownBy(() -> anna.sessionManagement().createSession(SessionSpec.of(ANNA, TRADER)))
                     .isInstanceOf(AccessDeniedException.class);
-            assertThat(anna.agentManagement().findByName("trader")).as("not found, not refused").isEmpty();
+            assertThat(anna.agentManagement().findAgentByName("trader")).as("not found, not refused").isEmpty();
             assertThat(anna.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
                     .doesNotContain("trader");
             assertThatThrownBy(() -> anna.openSession("trader")).isInstanceOf(IllegalArgumentException.class)
@@ -128,7 +128,7 @@ class AgentAccessTest {
         try (ManagementRuntime runtime = runtime(traderIsCarols())) {
             ManagedAgent trader = runtime.in(Scope.of(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
             ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
-            var session = anna.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+            var session = anna.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
             assertThatThrownBy(() -> anna.sessionManagement().useAgent(session, trader.id()))
                     .isInstanceOf(AccessDeniedException.class);

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.domain.ExtensionActivation;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
-import ai.mindconnect.filerepo.Documents;
+import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -23,35 +23,35 @@ public class FileExtensionActivationRepository implements ExtensionActivationRep
 
     private static final String DIR = "system/extensions";
 
-    private final Documents<ExtensionId, ExtensionActivation> documents;
+    private final DocumentDirectory<ExtensionId, ExtensionActivation> directory;
 
     public FileExtensionActivationRepository(Path storageDir, ObjectMapper objectMapper, ScopeSupplier scope) {
-        this.documents = Documents.of(ExtensionActivation.class)
+        this.directory = DocumentDirectory.of(ExtensionActivation.class)
                 .path((ExtensionId id) -> DIR + "/" + id.value() + ".json")
                 .prettyPrint()
                 .build(() -> FileRepo.open(storageDir, scope.namespace().value()), objectMapper);
     }
 
     @Override
-    public Optional<ExtensionActivation> find(ExtensionId id) {
+    public Optional<ExtensionActivation> findById(ExtensionId id) {
         // The path is built from the id; a file named like another id is not this decision.
-        return documents.find(id).filter(activation -> activation.extensionId().equals(id));
+        return directory.findById(id).filter(activation -> activation.extensionId().equals(id));
     }
 
     @Override
-    public List<ExtensionActivation> all() {
-        return documents.findAll(DIR).stream()
+    public List<ExtensionActivation> findAll() {
+        return directory.findAll(DIR).stream()
                 .sorted(Comparator.comparing(activation -> activation.extensionId().value()))
                 .toList();
     }
 
     @Override
     public void save(ExtensionActivation activation) {
-        documents.put(activation.extensionId(), activation);
+        directory.save(activation.extensionId(), activation);
     }
 
     @Override
-    public void delete(ExtensionId id) {
-        documents.delete(id);
+    public void deleteById(ExtensionId id) {
+        directory.deleteById(id);
     }
 }

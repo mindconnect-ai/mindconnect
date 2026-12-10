@@ -65,7 +65,7 @@ class RecordLogTest {
         assertThat(lines.page("c", 9, 10)).isEmpty();
         assertThat(lines.find("c", "id-3")).map(Line::text).contains("line 3");
         assertThat(lines.find("c", "nope")).isEmpty();
-        assertThat(lines.all("other")).isEmpty();
+        assertThat(lines.findAll("other")).isEmpty();
         assertThat(lines.dirOf("c").resolve("0000000003_id-3.json")).exists();
     }
 
@@ -82,7 +82,7 @@ class RecordLogTest {
             for (Future<?> future : futures) future.get();
         }
 
-        assertThat(lines.all("c")).extracting(Line::seq)
+        assertThat(lines.findAll("c")).extracting(Line::seq)
                 .containsExactlyElementsOf(LongStream.rangeClosed(1, 400).boxed().toList());
     }
 
@@ -121,15 +121,15 @@ class RecordLogTest {
         assertThat(lines.deleteKeyRange("c", 6, 6)).isEqualTo(1);
         repo.forgetLogStates();
         assertThat(append("c", "after restart").seq()).isEqualTo(7);
-        assertThat(lines.all("c")).extracting(Line::seq).containsExactly(1L, 2L, 3L, 7L);
+        assertThat(lines.findAll("c")).extracting(Line::seq).containsExactly(1L, 2L, 3L, 7L);
     }
 
     @Test
     void putStoresUnderTheRecordsOwnKeyAndMovesARecordWhoseKeyChanged() {
-        lines.put("c", new Line("a", 3, "first"));
-        lines.put("c", new Line("a", 5, "moved"));
+        lines.save("c", new Line("a", 3, "first"));
+        lines.save("c", new Line("a", 5, "moved"));
 
-        assertThat(lines.all("c")).containsExactly(new Line("a", 5, "moved"));
+        assertThat(lines.findAll("c")).containsExactly(new Line("a", 5, "moved"));
         assertThat(lines.dirOf("c").resolve("0000000003_a.json")).doesNotExist();
         assertThat(append("c", "next").seq()).isEqualTo(6);
     }
@@ -139,7 +139,7 @@ class RecordLogTest {
         for (int i = 1; i <= 5; i++) append("c", "line " + i);
 
         assertThat(lines.retainLast("c", 2)).isEqualTo(3);
-        assertThat(lines.all("c")).extracting(Line::seq).containsExactly(4L, 5L);
+        assertThat(lines.findAll("c")).extracting(Line::seq).containsExactly(4L, 5L);
         assertThat(lines.deleteAll("c")).isEqualTo(2);
         assertThat(append("c", "again").seq()).isEqualTo(6);
     }
@@ -152,7 +152,7 @@ class RecordLogTest {
         assertThat(lines.deleteDirectory("c")).isEqualTo(2);
 
         assertThat(lines.dirOf("c")).doesNotExist();
-        assertThat(lines.all("c")).isEmpty();
+        assertThat(lines.findAll("c")).isEmpty();
         assertThat(lines.deleteDirectory("never-written")).isZero();
     }
 
@@ -164,7 +164,7 @@ class RecordLogTest {
         Files.writeString(d.resolve(".0000000003_x.json.123.tmp"), "{");
         Files.writeString(d.resolve("readme.txt"), "not a record");
 
-        assertThat(lines.all("c")).containsExactly(new Line("old", 2, "before"));
+        assertThat(lines.findAll("c")).containsExactly(new Line("old", 2, "before"));
         assertThat(append("c", "new").seq()).isEqualTo(3);
     }
 
@@ -173,15 +173,15 @@ class RecordLogTest {
         Line line = append("c", "fine");
         Files.writeString(lines.dirOf("c").resolve("0000000001_" + line.id() + ".json"), "{\"id\":");
 
-        assertThatThrownBy(() -> lines.all("c")).isInstanceOf(FileRepoException.class);
+        assertThatThrownBy(() -> lines.findAll("c")).isInstanceOf(FileRepoException.class);
     }
 
     @Test
     void readingALogInsideAnotherWriteWorks() {
-        Documents<String, Counter> counters = Documents.of(Counter.class)
+        DocumentDirectory<String, Counter> counters = DocumentDirectory.of(Counter.class)
                 .path((String id) -> "counters/" + id + ".json")
                 .build(repo, MAPPER);
-        counters.create("n", new Counter("n", 0));
+        counters.insert("n", new Counter("n", 0));
         append("c", "one");
         append("c", "two");
         repo.forgetLogStates();

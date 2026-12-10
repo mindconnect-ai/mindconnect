@@ -67,7 +67,7 @@ class ListsInTheStoreTest {
     }
 
     private static SessionId open(ManagementRuntime runtime, UserId user) {
-        return runtime.in(Scope.of(ACME, user)).sessionManagement().open(SessionSpec.of(user, ASSISTANT)).id();
+        return runtime.in(Scope.of(ACME, user)).sessionManagement().createSession(SessionSpec.of(user, ASSISTANT)).id();
     }
 
     @Test
@@ -91,7 +91,7 @@ class ListsInTheStoreTest {
             SessionId annas = open(runtime, ANNA);
             // Under anna's session, one of the system's: a job's, which anna does not see.
             SessionId systems = runtime.in(Scope.of(ACME)).sessionManagement()
-                    .open(SessionSpec.of(null, ASSISTANT).childOf(annas)).id();
+                    .createSession(SessionSpec.of(null, ASSISTANT).childOf(annas)).id();
             assertThat(listedIn(Scope.of(ACME, ANNA))).doesNotContain(systems);
 
             runtime.in(Scope.of(ACME, ANNA)).sessionManagement().delete(annas);

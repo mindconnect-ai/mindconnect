@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.tool.adapter.file;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -43,12 +43,12 @@ public final class FileToolRepository implements ToolRepository {
     }
 
     @Override
-    public ToolSettings settings(String toolName) {
-        return all().getOrDefault(toolName, ToolSettings.none());
+    public ToolSettings getSettings(String toolName) {
+        return getAllSettings().getOrDefault(toolName, ToolSettings.none());
     }
 
     @Override
-    public Map<String, ToolSettings> all() {
+    public Map<String, ToolSettings> getAllSettings() {
         Path file = file();
         if (!Files.isRegularFile(file)) {
             return Map.of();
@@ -72,7 +72,7 @@ public final class FileToolRepository implements ToolRepository {
 
     @Override
     public void save(String toolName, ToolSettings settings) {
-        Map<String, ToolSettings> all = new LinkedHashMap<>(all());
+        Map<String, ToolSettings> all = new LinkedHashMap<>(getAllSettings());
         if (settings == null || settings.isEmpty()) {
             all.remove(toolName);            // nothing to say is nothing to store
         } else {
@@ -91,7 +91,7 @@ public final class FileToolRepository implements ToolRepository {
      * report the same version; acceptable while nothing saves in bulk.
      */
     @Override
-    public long version() {
+    public long getVersion() {
         Path file = file();
         try {
             return Files.isRegularFile(file) ? Files.getLastModifiedTime(file).toMillis() : 0L;

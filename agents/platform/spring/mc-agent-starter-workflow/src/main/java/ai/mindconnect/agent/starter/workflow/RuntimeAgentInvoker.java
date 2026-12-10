@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -18,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.setting.DefaultModel;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
@@ -40,10 +38,12 @@ final class RuntimeAgentInvoker implements AgentInvoker {
         this.registry = registry;
         this.workflowCaller = workflowCaller;
         this.calls = new WorkflowAgentCalls(
-                name -> agents().findByName(name).map(agent -> agent.id()),
+                name -> agents().findAgentByName(name).map(agent -> agent.id()),
                 (agent, user) -> {
                     SessionManagement sessionManagement = registry.get(SessionManagement.class);
-                    return SessionId.of(sessionManagement.open(sessionManagement.specOn(user, agent)
+                    ManagedAgent stored = agents().findAgentById(agent)
+                            .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agent.value()));
+                    return SessionId.of(sessionManagement.createSession(stored.sessionSpec(user)
                             .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
                 },
                 (session, message) -> new RuntimeChatTurn(registry,
@@ -77,7 +77,7 @@ final class RuntimeAgentInvoker implements AgentInvoker {
         String model = text(spec.get("llmConfigName"));
         List<ToolBinding> tools = tools(spec.get("tools"));
 
-        Optional<ManagedAgent> stored = agents().findByName(name);
+        Optional<ManagedAgent> stored = agents().findAgentByName(name);
         if (stored.isEmpty()) {
             String llm = model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
                     .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name

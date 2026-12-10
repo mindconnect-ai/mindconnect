@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.session.directory.builder;
 
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,41 +22,41 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.SkillDefinition;
-import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.TurnAdmission;
-import ai.mindconnect.agent.session.domain.TurnRefusedException;
-import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
-import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.plugin.BeforeOutcome;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnAdmission;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.schema.Schema;
 
 /** The runtime set up from directories reads the files of its home and of the project a session works in. */
 @Timeout(20)
@@ -86,7 +86,7 @@ class DirectorySessionRuntimeBuilderTest {
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project));
             runtime.turnService().ask(session.id(), "Hello?");
         }
 
@@ -111,7 +111,7 @@ class DirectorySessionRuntimeBuilderTest {
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(searcher).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(searcher).inDirectory(project));
             runtime.turnService().ask(session.id(), "Hello?");
         }
 
@@ -150,7 +150,7 @@ class DirectorySessionRuntimeBuilderTest {
         };
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project));
             runtime.turnService().ask(session.id(), "Hello?");
         }
 
@@ -191,13 +191,13 @@ class DirectorySessionRuntimeBuilderTest {
 
         // file_write changes things: it asks, and an approval for the session counts.
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(writer).inDirectory(project));
             Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Take a note."));
             assertThat(asking.waitsForAnswer()).isTrue();
             runtime.turnService().resume(asking.id(), List.of(InterruptionAnswer.approveForSession(asking.interruptions().get(0).id())));
             assertThat(runtime.turnService().ask(session.id(), "Another note.")).isEqualTo("Written.");
 
-            Session other = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            Session other = runtime.sessionService().createSession(SessionSpec.of(writer).inDirectory(project));
             assertThat(runtime.turnService().run(TurnRequest.text(other.id(), "A note elsewhere.")).waitsForAnswer()).as("another session asks").isTrue();
         }
 
@@ -235,7 +235,7 @@ class DirectorySessionRuntimeBuilderTest {
         String answer;
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .tool(ticket, bash).build()) {
-            answer = runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id(), "List.");
+            answer = runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(coder).inDirectory(project)).id(), "List.");
         }
 
         assertThat(answer).isEqualTo("Our own bash ran.");
@@ -267,7 +267,7 @@ class DirectorySessionRuntimeBuilderTest {
                 .skill(SkillDefinition.of("commit-message", "The company's way of writing commit messages",
                         "Start with the ticket number."))
                 .build()) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)).id(), "Hello?");
+            runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(CODER).inDirectory(project)).id(), "Hello?");
         }
 
         assertThat(model.requests().get(0).instructions())
@@ -294,7 +294,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(answering()).home(home)
                 .plugin(inMemory).build()) {
-            assertThat(runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER)).id(), "Hello?"))
+            assertThat(runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(CODER)).id(), "Hello?"))
                     .isEqualTo(ANSWER);
         }
 
@@ -335,7 +335,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
+            runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
                     "Read the notes.");
         }
 
@@ -361,7 +361,7 @@ class DirectorySessionRuntimeBuilderTest {
                         : new TurnAdmission.Admitted(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (Internal.)"))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(CODER));
             assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "My password is 123."))
                     .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
             assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER + " (Internal.)");
@@ -378,7 +378,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .permissionMode(PermissionMode.DENY).build()) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
+            runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
                     .inDirectory(project)).id(), "Hello?");
         }
 

@@ -105,12 +105,12 @@ public final class AccessDemo {
         SessionId annasSession;
         try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT))) {
             System.out.println("anna asks: " + session.ask("What is a thermos bottle for?"));
-            annasSession = session.getSessionId();
+            annasSession = session.sessionId();
         }
 
         // To ben, anna's session does not exist: not found, not listed.
         ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
-        System.out.println("ben finds anna's session: " + ben.findSession(annasSession).isPresent());
+        System.out.println("ben finds anna's session: " + ben.openExistingSession(annasSession).isPresent());
         System.out.println("ben lists " + ben.sessionManagement().getSessions().size() + " sessions");
 
         // sam reads it through the support rule, and may not change it.
@@ -124,7 +124,7 @@ public final class AccessDemo {
 
         // carol, the admin, reads it and deletes it, but may not ask in it.
         ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
-        try (ManagedSessionHandle session = carol.findSession(annasSession).orElseThrow()) {
+        try (ManagedSessionHandle session = carol.openExistingSession(annasSession).orElseThrow()) {
             System.out.println("carol reads " + session.getMessages().size() + " messages");
             try {
                 session.ask("Anything else?");
@@ -133,7 +133,7 @@ public final class AccessDemo {
             }
             session.delete();
         }
-        System.out.println("anna finds her session after carol deleted it: " + anna.findSession(annasSession).isPresent());
+        System.out.println("anna finds her session after carol deleted it: " + anna.openExistingSession(annasSession).isPresent());
         return annasSession;
     }
 }

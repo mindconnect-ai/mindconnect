@@ -105,7 +105,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void an_opened_session_is_found_again_by_its_id() {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
         assertThat(runtime.sessionService().findSession(session.id()).orElseThrow()).isEqualTo(session);
         assertThat(session.agent().name()).isEqualTo("assistant");
@@ -120,7 +120,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void the_unfinished_turn_is_the_running_one_then_the_waiting_one_and_none_once_it_ended() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn running = queued(session.id(), "Run it");
         model.nextRequest();
 
@@ -142,7 +142,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_steering_message_is_taken_up_after_the_tool_calls_and_the_model_reads_it_next() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         List<TurnEvent> heard = heard(session);
         Turn turn = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
@@ -171,7 +171,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_steering_message_with_an_image_reaches_the_model_in_the_running_turn() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn turn = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
         ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
@@ -189,7 +189,7 @@ class SessionRuntimeSteeringTest {
     @Test
     void a_listener_of_submit_steers_the_turn_it_hears_and_the_turn_reads_the_message_before_it_ends()
             throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         CountDownLatch steered = new CountDownLatch(1);
         List<Steering> accepted = new CopyOnWriteArrayList<>();
         CompletableFuture<Turn> started = new CompletableFuture<>();
@@ -230,7 +230,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void the_messages_of_a_session_are_those_of_all_its_turns_in_order() {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         model.answer(TurnMessage.assistant("Hello."));
         runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
         model.answer(calls("lookup"));
@@ -249,7 +249,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_steering_message_said_while_a_tool_runs_is_taken_up_once_the_tool_is_done() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn turn = queued(session.id(), "Take your time.");
         model.nextRequest();
         model.answer(calls("slow"));
@@ -268,7 +268,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void two_steering_messages_are_both_taken_up_once_and_in_order() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn turn = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
 
@@ -291,7 +291,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_turn_that_has_ended_takes_no_steering_message() {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         model.answer(TurnMessage.assistant("Hello."));
         Turn ended = runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
 
@@ -301,7 +301,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_steering_message_for_a_turn_that_waits_for_approval_is_taken_up_after_the_resume() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         model.answer(calls("bash"));
         Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Clean up."));
         model.nextRequest();
@@ -329,7 +329,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_follow_up_runs_after_the_running_turn_and_reads_its_answer() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn first = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
 
@@ -355,7 +355,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_follow_up_with_no_turn_running_starts_at_once() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
         Turn followUp = queued(session.id(), "Hi");
 
@@ -366,7 +366,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void what_waits_is_withdrawn_before_it_is_taken_up_and_leaves_no_trace() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn first = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
         runtime.turnService().steer(first.id(), said("Skip vendor C."));
@@ -396,7 +396,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void a_follow_up_that_has_started_is_not_withdrawn() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn followUp = queued(session.id(), "Hi");
         model.nextRequest();
 
@@ -408,7 +408,7 @@ class SessionRuntimeSteeringTest {
 
     @Test
     void withdrawing_everything_takes_back_steering_and_follow_ups_but_not_the_running_turn() throws Exception {
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
         Turn first = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
         runtime.turnService().steer(first.id(), said("Skip vendor C."));

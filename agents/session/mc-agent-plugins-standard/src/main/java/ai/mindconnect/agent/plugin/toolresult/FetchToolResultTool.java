@@ -61,7 +61,7 @@ final class FetchToolResultTool implements Tool {
             return ToolOutput.failed("Error: id is required");
         }
         // Only this session's messages are looked at: an id of another session finds nothing.
-        return sessions.get().messages(session.id()).stream()
+        return sessions.get().findMessages(session.id()).stream()
                 .filter(message -> id.equals(message.id()))
                 .findFirst()
                 .map(message -> message.type() == TurnMessage.Type.TOOL_RESULT

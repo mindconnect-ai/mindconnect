@@ -45,7 +45,7 @@ public final class ForkDemo {
 
                 System.out.println("Sessions, newest first:");
                 for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
-                    SessionHandle handle = session.id().equals(fork.getSessionId()) ? fork : original;
+                    SessionHandle handle = session.id().equals(fork.sessionId()) ? fork : original;
                     String name = handle == fork ? "fork" : "original";
                     System.out.println("  " + session.id().value() + " (" + name + ", "
                         + handle.getMessages().size() + " messages)");

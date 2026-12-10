@@ -49,7 +49,7 @@ final class AccessCheck {
     /** As {@link #requireUse(Principal, AgentDefinition)} for a stored agent; one that does not exist is the management's to refuse. */
     void requireUse(Principal who, AgentId agent) {
         Scope where = new Scope(who.namespace(), who.user(), Map.of());
-        runtime.callIn(where, () -> runtime.agentManagement().findAgent(agent))
+        runtime.callIn(where, () -> runtime.agentManagement().findAgentById(agent))
                 .ifPresent(found -> requireUse(who, found.definition()));
     }
 

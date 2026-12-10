@@ -9,7 +9,7 @@ import java.util.Optional;
 
 
 public final class FileListToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "file_list"; }
+    @Override public String name() { return FileListTool.NAME; }
 
     @Override public String group() { return "files"; }
 

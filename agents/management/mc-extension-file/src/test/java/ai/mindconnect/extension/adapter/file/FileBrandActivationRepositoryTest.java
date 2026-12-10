@@ -32,19 +32,19 @@ class FileBrandActivationRepositoryTest {
         Path file = dir.resolve("system/extension-brands/erni/acme-crm.json");
         assertThat(file).exists();
         assertThat(Files.readString(file)).contains("\"brand\" : \"erni\"").contains("\"locked\" : true");
-        assertThat(repo.find("erni", ACME)).isPresent().get().extracting(BrandActivation::enabled).isEqualTo(false);
-        assertThat(repo.find("other", ACME)).isEmpty();
-        assertThat(repo.all("erni")).hasSize(1);
-        assertThat(repo.all("other")).isEmpty();
+        assertThat(repo.findById("erni", ACME)).isPresent().get().extracting(BrandActivation::enabled).isEqualTo(false);
+        assertThat(repo.findById("other", ACME)).isEmpty();
+        assertThat(repo.findByBrand("erni")).hasSize(1);
+        assertThat(repo.findByBrand("other")).isEmpty();
     }
 
     @Test
     void deleting_forgets() {
         var repo = new FileBrandActivationRepository(dir, mapper);
         repo.save(BrandActivation.of("erni", ACME, true, false, null));
-        repo.delete("erni", ACME);
+        repo.deleteById("erni", ACME);
 
-        assertThat(repo.find("erni", ACME)).isEmpty();
+        assertThat(repo.findById("erni", ACME)).isEmpty();
     }
 
     @Test

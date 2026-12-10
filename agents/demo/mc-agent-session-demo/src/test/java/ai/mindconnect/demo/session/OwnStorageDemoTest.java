@@ -59,8 +59,8 @@ class OwnStorageDemoTest extends SessionStoreContract {
 
             assertThat(session.ask("What is the capital of Australia?")).isEqualTo("Canberra.");
 
-            assertThat(store.sessions).containsKey(session.getSessionId());
-            assertThat(store.messages.get(session.getSessionId())).extracting(StoredMessage::message)
+            assertThat(store.sessions).containsKey(session.sessionId());
+            assertThat(store.messages.get(session.sessionId())).extracting(StoredMessage::message)
                     .extracting(TurnMessage::type, TurnMessage::text)
                     .contains(tuple(TurnMessage.Type.USER, "What is the capital of Australia?"),
                             tuple(TurnMessage.Type.ASSISTANT, "Canberra."));

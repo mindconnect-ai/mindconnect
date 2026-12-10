@@ -6,6 +6,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import ai.mindconnect.plugin.hook.AfterHook;
+import ai.mindconnect.plugin.hook.AroundHook;
+import ai.mindconnect.plugin.hook.BeforeHook;
+import ai.mindconnect.plugin.hook.HookPoint;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
+
 /**
  * The plugins of one host, what they share and the hooks they registered.
  * Knows nothing about what it hosts.

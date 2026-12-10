@@ -20,14 +20,19 @@ final class DemoDatabase {
 
     private static final String URL = System.getenv().getOrDefault("MC_JDBC_TEST_URL",
             "jdbc:postgresql://localhost:5433/postgres");
-    private static final String USER = System.getenv().getOrDefault("MC_JDBC_TEST_USER", "postgres");
-    private static final String PASSWORD = System.getenv().getOrDefault("MC_JDBC_TEST_PASSWORD", "test");
+    static final String USER = System.getenv().getOrDefault("MC_JDBC_TEST_USER", "postgres");
+    static final String PASSWORD = System.getenv().getOrDefault("MC_JDBC_TEST_PASSWORD", "test");
 
     private DemoDatabase() {
     }
 
     /** How to reach a new, empty schema: what an installation sets as {@code datasource.url} and so on. */
     static DataSourceSetting freshSchema() {
+        return DataSourceSetting.of(freshSchemaUrl(), USER, PASSWORD);
+    }
+
+    /** The JDBC URL of a new, empty schema. */
+    static String freshSchemaUrl() {
         String schema = "settings_demo_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         try (Connection connection = DriverManager.getConnection(URL, USER, PASSWORD);
              Statement statement = connection.createStatement()) {
@@ -35,7 +40,7 @@ final class DemoDatabase {
         } catch (SQLException e) {
             assumeTrue(false, "No Postgres answers at " + URL + ": skipped");
         }
-        return DataSourceSetting.of(URL + (URL.contains("?") ? "&" : "?") + "currentSchema=" + schema, USER, PASSWORD);
+        return URL + (URL.contains("?") ? "&" : "?") + "currentSchema=" + schema;
     }
 
     /** How many rows {@code table} holds in the schema of {@code database}. */

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.session.service;
 
 import java.util.function.Function;
 
-import ai.mindconnect.plugin.HookPoint;
+import ai.mindconnect.plugin.hook.HookPoint;
 
 /**
  * Runs work at a hook point. The turn service's classes get this and not the

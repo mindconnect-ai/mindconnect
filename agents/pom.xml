@@ -38,6 +38,7 @@
         <module>shared/mc-agent-domain</module>
         <module>shared/mc-agent-scope</module>
         <module>shared/mc-agent-access-api</module>
+        <module>shared/mc-agent-access-pg</module>
         <module>shared/mc-agent-jackson</module>
         <module>vectorstore/mc-vector-store</module>
         <module>vectorstore/mc-vector-store-pgvector</module>
@@ -177,10 +178,12 @@
         <module>platform/spring/mc-agent-admin-ui-app</module>
         <module>platform/spring/mc-agent-starter-scripted-model</module>
         <module>platform/spring/mc-agent-smoke-tests</module>
+        <module>platform/spring/mc-agent-browser-tests</module>
         <!-- Entry bundles: no code, one dependency per use case or add-on. -->
         <module>session/mc-agent-bundle</module>
         <module>management/mc-agent-management-bundle</module>
         <module>management/mc-agent-mcp-bundle</module>
+        <module>management/mc-agent-postgres-bundle</module>
         <module>platform/spring/mc-agent-starter-bundle</module>
         <module>mc-agents-arch-tests</module>
     </modules>

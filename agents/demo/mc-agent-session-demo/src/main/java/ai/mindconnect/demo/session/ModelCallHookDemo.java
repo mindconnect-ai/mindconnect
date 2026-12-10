@@ -11,8 +11,8 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * A hook of one's own on {@code SessionHook.MODEL_CALL}, installed as a plugin without a class of its

@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.starter.session;
 
+import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import java.util.Arrays;
 import java.util.List;
@@ -27,77 +27,77 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
-import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
-import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
-import ai.mindconnect.agent.session.domain.BackgroundModel;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
-import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
+import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.session.directory.UserSkillDirectory;
+import ai.mindconnect.agent.session.domain.BackgroundModel;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
+import ai.mindconnect.agent.session.port.out.ToolActivation;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
+import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
+import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
+import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.LlmStandardModelBundle;
-import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
-import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.agent.scope.StartupScope;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.SettingService;
-import ai.mindconnect.user.adapter.file.FileUserPlugin;
-import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
+import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.SettingSource;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.agent.access.plugin.AccessPlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import ai.mindconnect.user.adapter.file.FileUserPlugin;
+import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
-import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
-import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.LlmModelProvider;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
-import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 
 /**
  * Builds the one {@link ApplicationRuntime} of the application from its
@@ -263,7 +263,7 @@ public class SessionAutoConfiguration {
      */
     @Bean
     ApplicationListener<ContextRefreshedEvent> storedSecretRewrite(
-            ObjectProvider<EncryptionHelper> encryption, ObjectProvider<NamespaceService> namespaces,
+            ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
             ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStores> vectorStores,
             ScopeSupplier scope, Environment environment) {
         Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));

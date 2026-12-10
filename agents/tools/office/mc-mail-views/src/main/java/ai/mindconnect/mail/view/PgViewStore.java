@@ -76,7 +76,7 @@ public final class PgViewStore implements ViewStore {
     }
 
     @Override
-    public Optional<StoredView> load(UserId user, ViewId id) {
+    public Optional<StoredView> findView(UserId user, ViewId id) {
         String ns = namespace();
         importOnce(ns, user);
         return views.findById(ns, key(user, id)).map(ViewRow::toView);
@@ -96,7 +96,7 @@ public final class PgViewStore implements ViewStore {
     }
 
     @Override
-    public List<StoredView> list(UserId user, String kind) {
+    public List<StoredView> findByUserIdAndKind(UserId user, String kind) {
         String ns = namespace();
         importOnce(ns, user);
         List<ViewRow> rows = kind == null
@@ -125,7 +125,7 @@ public final class PgViewStore implements ViewStore {
             if (!imports(tx).insert(new ImportMark(user.value(), Instant.now()))) return;
             DocumentTable<ViewRow> rows = views(tx);
             if (rows.exists("WHERE namespace = ? AND user_id = ?", ns, user.value())) return;
-            for (StoredView view : importFrom.list(user, null)) {
+            for (StoredView view : importFrom.findByUserIdAndKind(user, null)) {
                 // Insert, never overwrite: what is in the table is newer than the file.
                 rows.insert(ViewRow.of(view));
             }

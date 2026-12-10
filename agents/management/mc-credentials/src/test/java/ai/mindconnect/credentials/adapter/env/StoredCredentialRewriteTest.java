@@ -1,7 +1,7 @@
 package ai.mindconnect.credentials.adapter.env;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryOAuthProviderRepository;
 import ai.mindconnect.credentials.domain.ApiKeyCreds;
@@ -27,13 +27,13 @@ class StoredCredentialRewriteTest {
 
     private static final UserId ALICE = UserId.of("alice");
     private static final Instant NOW = Instant.parse("2026-09-15T12:00:00Z");
-    private static final EncryptionHelper ENCRYPTION = new EncryptionHelper("0123456789abcdef");
+    private static final SecretCipher ENCRYPTION = new SecretCipher("0123456789abcdef");
 
     /** A stored value as the scheme before AES-GCM wrote it: {@code enc:} and the Base64 of AES/ECB. */
     private static String writtenByTheEarlierScheme(String plain) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("0123456789abcdef".getBytes(StandardCharsets.UTF_8), "AES"));
-        return EncryptionHelper.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
+        return SecretCipher.ENC + Base64.getEncoder().encodeToString(cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static Connection connection(String key, ai.mindconnect.credentials.domain.UserCredentials credentials) {

@@ -38,7 +38,7 @@ public class DefaultConnectionService implements ConnectionService {
     }
 
     @Override
-    public List<Connection> of(UserId userId, String provider) {
+    public List<Connection> getConnections(UserId userId, String provider) {
         Objects.requireNonNull(userId, "userId");
         return connectionRepository.findByUser(userId).stream()
                 .filter(c -> c.provider().equals(provider))
@@ -57,7 +57,7 @@ public class DefaultConnectionService implements ConnectionService {
     @Override
     public Optional<Connection> resolve(UserId userId, String provider, String key) {
         if (userId == null) return Optional.empty();
-        List<Connection> candidates = of(userId, provider);
+        List<Connection> candidates = getConnections(userId, provider);
         if (key == null || key.isBlank()) {
             return candidates.stream().filter(Connection::isDefault).findFirst()
                     .or(() -> candidates.stream().findFirst());
@@ -82,7 +82,7 @@ public class DefaultConnectionService implements ConnectionService {
                              UserCredentials credentials, Map<String, String> settings) {
         Objects.requireNonNull(userId, "userId");
         synchronized (lockFor(userId)) {
-            List<Connection> existing = of(userId, provider);
+            List<Connection> existing = getConnections(userId, provider);
             Connection created = Connection.of(userId, provider,
                             uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
                     .withLabel(label).withCredentials(credentials).withSettings(settings)
@@ -154,7 +154,7 @@ public class DefaultConnectionService implements ConnectionService {
             Connection target = find(userId, id).orElse(null);
             if (target == null) return false;
             Instant now = clock.instant();
-            for (Connection other : of(userId, target.provider())) {
+            for (Connection other : getConnections(userId, target.provider())) {
                 if (other.isDefault() && !other.id().equals(id)) {
                     connectionRepository.save(other.withDefault(false).withUpdatedAt(now));
                 }
@@ -171,7 +171,7 @@ public class DefaultConnectionService implements ConnectionService {
             if (target == null) return false;
             connectionRepository.deleteById(id);
             if (target.isDefault()) {
-                of(userId, target.provider()).stream().findFirst()
+                getConnections(userId, target.provider()).stream().findFirst()
                         .ifPresent(next -> connectionRepository.save(
                                 next.withDefault(true).withUpdatedAt(clock.instant())));
             }

@@ -112,7 +112,7 @@ class InitialDataLoaderTest {
     @Test
     void a_changed_agent_is_shown_field_by_field_and_overwritten_when_confirmed() {
         load();
-        ManagedAgent poet = agents.findByName("Poet").orElseThrow();
+        ManagedAgent poet = agents.findAgentByName("Poet").orElseThrow();
         agents.update(poet.id(), poet.version(), stored -> new ManagedAgent(stored.id(), stored.definition(),
                 stored.group(), Optional.of("changed-icon"), stored.welcomeMessage(), stored.status(),
                 stored.createdAt(), stored.updatedAt(), stored.version()));
@@ -124,7 +124,7 @@ class InitialDataLoaderTest {
         });
 
         assertThat(diffs).containsExactly("  icon: changed-icon → feather\n");
-        assertThat(agents.findByName("Poet").orElseThrow().icon()).contains("feather");
-        assertThat(agents.findByName("Poet").orElseThrow().id()).isEqualTo(poet.id());
+        assertThat(agents.findAgentByName("Poet").orElseThrow().icon()).contains("feather");
+        assertThat(agents.findAgentByName("Poet").orElseThrow().id()).isEqualTo(poet.id());
     }
 }

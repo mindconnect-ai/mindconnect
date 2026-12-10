@@ -67,8 +67,8 @@ class RepositoryAgentManagementTest {
         assertThat(created.id()).isNotNull();
         assertThat(created.version()).isEqualTo(1);
         assertThat(created.createdAt()).isPresent();
-        assertThat(agents.findAgent(created.id())).contains(created);
-        assertThat(agents.findByName("researcher")).contains(created);
+        assertThat(agents.findAgentById(created.id())).contains(created);
+        assertThat(agents.findAgentByName("researcher")).contains(created);
         assertThat(created.definition()).as("as given, and saying whose it is")
                 .isEqualTo(identified(definition("researcher"), created.id()));
         assertThatThrownBy(() -> agents.create(ManagedAgent.of(definition("researcher"))))
@@ -88,12 +88,12 @@ class RepositoryAgentManagementTest {
         assertThat(renamed.id()).isEqualTo(created.id());
         assertThat(renamed.version()).isEqualTo(2);
         assertThat(renamed.createdAt()).isEqualTo(created.createdAt());
-        assertThat(agents.findByName("researcher")).isEmpty();
+        assertThat(agents.findAgentByName("researcher")).isEmpty();
         assertThatThrownBy(() -> agents.update(created.id(), 1, agent -> agent))
                 .isInstanceOf(StaleVersionException.class);
         assertThatThrownBy(() -> agents.update(created.id(), 2, agent -> agent.withDefinition(definition("writer"))))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(agents.findAgent(created.id()).orElseThrow().version()).isEqualTo(2);
+        assertThat(agents.findAgentById(created.id()).orElseThrow().version()).isEqualTo(2);
         assertThatThrownBy(() -> agents.update(AgentId.of("unknown"), 1, agent -> agent))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -117,7 +117,7 @@ class RepositoryAgentManagementTest {
         agents.delete(writer.id());
         agents.delete(AgentId.of("never-there"));
 
-        assertThat(agents.findAgent(writer.id())).isEmpty();
+        assertThat(agents.findAgentById(writer.id())).isEmpty();
         assertThat(agents.getAgents()).hasSize(3);
     }
 
@@ -130,7 +130,7 @@ class RepositoryAgentManagementTest {
         ManagedAgentResolver resolver = new ManagedAgentResolver(agents);
 
         assertThat(resolver.resolve("researcher"))
-                .contains(identified(definition("researcher"), agents.findByName("researcher").orElseThrow().id()));
+                .contains(identified(definition("researcher"), agents.findAgentByName("researcher").orElseThrow().id()));
         assertThat(resolver.resolve("draft")).isEmpty();
         assertThat(resolver.resolve("nobody")).isEmpty();
         assertThat(resolver.all()).extracting(AgentDefinition::name).containsExactly("researcher");

@@ -131,16 +131,16 @@ class TurnWorkAtStartTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         LocalTaskQueue queue = new LocalTaskQueue(tasks);
         try (SessionRuntime before = runtime(queue, registry, session -> { })) {
-            answeredIn = before.sessionService().open(SessionSpec.of(AGENT)).id();
+            answeredIn = before.sessionService().createSession(SessionSpec.of(AGENT)).id();
             model.callTool("c1", "deploy", Map.of());
             answered = before.turnService().run(TurnRequest.text(answeredIn, "Deploy it.")).id();
             SessionStore store = registry.get(SessionStore.class);
-            TurnMessage question = store.messages(answeredIn).stream()
+            TurnMessage question = store.findMessages(answeredIn).stream()
                     .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).findFirst().orElseThrow();
             InterruptionAnswer.approve("c1").writeOnto(question, false,
                     (messageId, change) -> store.updateMessageMetadata(answeredIn, messageId, change));
 
-            handedBackIn = before.sessionService().open(SessionSpec.of(AGENT)).id();
+            handedBackIn = before.sessionService().createSession(SessionSpec.of(AGENT)).id();
             model.nextRequest();
             model.hold(new CompletableFuture<>());
             handedBack = before.turnService().submit(TurnRequest.text(handedBackIn, "Hello?"), TurnListener.NOBODY);

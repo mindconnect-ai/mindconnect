@@ -1,23 +1,32 @@
 package ai.mindconnect.demo.management;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.io.TempDir;
-
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessFilter;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.domain.Principal;
+import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What {@link ToolAccessDemo} claims, with a model the test speaks for: in ada's session the model is offered
@@ -62,5 +71,25 @@ class ToolAccessDemoTest {
                 .doesNotContain("[bank] transfer")
                 .contains("ada asks: Account 4711 holds EUR 1,200.")
                 .contains("bob asks: I may not make transfers.");
+    }
+
+    @Test
+    void the_trading_rule_concerns_tools_alone_and_the_lists_of_sessions_stay_filtered_precisely() {
+        AtomicReference<PluginRegistry> registry = new AtomicReference<>();
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel())
+                .dataDirectory(data).plugin(ToolAccessDemo.tradingDesk(), Plugin.of("registry", registry::set)).build()) {
+            AccessPolicy policy = registry.get().get(AccessPolicy.class);
+            Principal bob = Principal.of(Scope.local().withUser(ToolAccessDemo.BOB));
+            Principal ada = Principal.of(Scope.local().withUser(ToolAccessDemo.ADA), Set.of("trading"));
+
+            assertThat(policy.filterFor(bob, AccessAction.READ, AccessResource.Session.class))
+                    .isEqualTo(AccessFilter.ownedBy(ToolAccessDemo.BOB));
+            assertThat(policy.filterFor(ada, AccessAction.READ, AccessResource.Session.class))
+                    .isEqualTo(AccessFilter.ownedBy(ToolAccessDemo.ADA));
+            assertThat(policy.filterFor(bob, AccessAction.USE, AccessResource.Tool.class))
+                    .as("its own kind it cannot narrow").isEqualTo(AccessFilter.allImprecise());
+            assertThat(policy.allows(bob, AccessAction.USE, AccessResource.Tool.of("bank_transfer"))).isFalse();
+            assertThat(policy.allows(ada, AccessAction.USE, AccessResource.Tool.of("bank_transfer"))).isTrue();
+        }
     }
 }

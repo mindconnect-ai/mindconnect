@@ -9,7 +9,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
-import ai.mindconnect.agent.access.sql.AccessFilterSql;
+import ai.mindconnect.agent.access.pg.AccessFilterSql;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -55,7 +55,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public ManagedAgent create(ManagedAgent agent) {
+    public ManagedAgent insert(ManagedAgent agent) {
         if (!agents.insert(agent)) {
             throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
@@ -63,7 +63,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public Optional<ManagedAgent> find(AgentId id) {
+    public Optional<ManagedAgent> findById(AgentId id) {
         return agents.findById(scope.namespace().value(), id.value());
     }
 
@@ -97,7 +97,7 @@ public final class PgAgentRepository implements AgentRepository {
     }
 
     @Override
-    public boolean delete(AgentId id) {
+    public boolean deleteById(AgentId id) {
         return agents.deleteById(scope.namespace().value(), id.value());
     }
 }

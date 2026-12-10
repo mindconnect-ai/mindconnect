@@ -16,7 +16,7 @@ handed over in code. What `build()` returns is the runtime API's port
 `SessionRuntime` (`mc-agent-session-api`), a container. What a program works with is
 what it hands out: `openSession(spec)` opens a session and hands out a `SessionHandle`, which
 asks, runs, streams, answers, steers and cancels the session's turns without naming it each time;
-`findSession(sessionId)` is the handle on a session that exists. For a host that serves many
+`openExistingSession(sessionId)` is the handle on a session that exists. For a host that serves many
 sessions by id it hands out two services: the `SessionService`, which opens, finds and reads
 sessions, and the `TurnService`, which runs, answers, steers and cancels turns. Closing the runtime
 closes its handles and services. Application code is given the handle or the service it needs, not
@@ -33,8 +33,8 @@ a program holds and closes; the work is done on the handles and services it hand
 | Container | Hands out |
 |---|---|
 | `AgentLoop` | nothing: the loop is its own API (`run`, `resume`, `ask`, `cancel`) |
-| `SessionRuntime` | `openSession(spec)` and `findSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
-| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user, and `current()`, the same seen from the calling thread's scope — a `ScopedManagement` with `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(…)` and `findSession(…)` (a `ManagedSessionHandle`), `listen(…)` — and the installation-wide `userService()`, `userToolService()` and `namespaceService()` |
+| `SessionRuntime` | `openSession(spec)` and `openExistingSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
+| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user, and `current()`, the same seen from the calling thread's scope — a `ScopedManagement` with `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(…)` and `openExistingSession(…)` (a `ManagedSessionHandle`), `listen(…)` — and the installation-wide `userService()`, `userToolService()` and `namespaceService()` |
 
 A program that holds a session takes its handle; a host that serves many sessions by id takes the
 service it needs — a class that asks questions takes the `TurnService` — and keeps the runtime where
@@ -43,7 +43,7 @@ names — a list, which may be empty, or the thing itself, else an exception —
 and what `find…` looks for may be absent: it answers an `Optional`.
 
 The short way through a turn that may ask for something, on every level with
-sessions, is the `SessionHandle` of `openSession(spec)`, or of `findSession(sessionId)` for a session
+sessions, is the `SessionHandle` of `openSession(spec)`, or of `openExistingSession(sessionId)` for a session
 that exists — on the management level those of `runtime.in(scope)`, which hand out a
 `ManagedSessionHandle`:
 

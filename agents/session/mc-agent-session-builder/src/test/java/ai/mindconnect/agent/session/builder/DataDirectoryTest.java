@@ -13,13 +13,13 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Persistence;
-import ai.mindconnect.plugin.PersistenceSetting;
-import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 
 /**
  * {@code dataDirectory(Path)} keeps the sessions on files, so a second runtime over the same directory
@@ -42,7 +42,7 @@ class DataDirectoryTest {
     void a_session_kept_under_the_data_directory_is_continued_by_the_next_runtime() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).build()) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.assistant("Hello, Ada."));
             before.turnService().ask(session.id(), "I am Ada.");
         }
@@ -55,7 +55,7 @@ class DataDirectoryTest {
     void persistence_memory_keeps_the_sessions_in_memory_whatever_the_directory() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).setting(PersistenceSetting.of(Persistence.MEMORY)).build()) {
-            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().createSession(SessionSpec.of(ASSISTANT));
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {
             assertThat(registry.get(SessionService.class).findSession(session.id())).isEmpty();

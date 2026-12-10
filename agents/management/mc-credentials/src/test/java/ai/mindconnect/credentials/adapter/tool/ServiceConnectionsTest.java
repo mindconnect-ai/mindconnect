@@ -49,7 +49,7 @@ class ServiceConnectionsTest {
         assertThat(renewed.resolve(ALICE, "microsoft", null).orElseThrow().value(Connection.ACCESS_TOKEN))
                 .isEqualTo("fresh");
         // Listing builds a schema: nothing is used, nothing is renewed.
-        assertThat(renewed.of(ALICE, "microsoft")).singleElement()
+        assertThat(renewed.getConnections(ALICE, "microsoft")).singleElement()
                 .satisfies(listed -> assertThat(listed.value(Connection.ACCESS_TOKEN)).isEqualTo("old"));
         assertThat(stored.value("refreshToken")).isNull();
     }

@@ -18,7 +18,7 @@ class MapUserMemoryRepository implements UserMemoryRepository {
     }
 
     @Override
-    public List<MemoryEntry> findByUser(UserId userId) {
+    public List<MemoryEntry> findByUserId(UserId userId) {
         return new ArrayList<>(entries.values().stream().filter(e -> e.userId().equals(userId)).toList());
     }
 

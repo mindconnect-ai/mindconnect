@@ -182,7 +182,7 @@ class NamespaceSeedingTest {
     }
 
     private List<String> ledger(Namespace namespace) {
-        return ledgers.getOrDefault(namespace, new InMemoryInstalledSeedRepository()).all().stream()
+        return ledgers.getOrDefault(namespace, new InMemoryInstalledSeedRepository()).findAll().stream()
                 .map(InstalledSeed::key).sorted().toList();
     }
 
@@ -199,9 +199,9 @@ class NamespaceSeedingTest {
             assertThat(workflowStores.get(namespace).exists("crm-flow")).isTrue();
             assertThat(ledger(namespace)).containsExactlyInAnyOrderElementsOf(EVERYTHING);
         }
-        assertThat(ledgers.get(ERNI).all()).filteredOn(seed -> seed.name().startsWith("crm-"))
+        assertThat(ledgers.get(ERNI).findAll()).filteredOn(seed -> seed.name().startsWith("crm-"))
                 .extracting(InstalledSeed::source).containsOnly("seed-crm");
-        assertThat(ledgers.get(ERNI).all()).filteredOn(seed -> seed.name().equals("host-helper"))
+        assertThat(ledgers.get(ERNI).findAll()).filteredOn(seed -> seed.name().equals("host-helper"))
                 .extracting(InstalledSeed::source).containsExactly(InstalledSeed.HOST);
     }
 
@@ -215,7 +215,7 @@ class NamespaceSeedingTest {
 
         use(ERNI);
 
-        assertThat(agentStores.get(ERNI).findByName("crm-assistant").orElseThrow().definition().description())
+        assertThat(agentStores.get(ERNI).findAgentByName("crm-assistant").orElseThrow().definition().description())
                 .isEqualTo("Our own, edited");
         assertThat(agentNames(ERNI)).containsExactly("crm-assistant", "crm-checker", "host-helper");
         assertThat(ledger(ERNI)).contains("agent:crm-assistant");
@@ -225,7 +225,7 @@ class NamespaceSeedingTest {
     void a_deleted_record_does_not_come_back() {
         use(ERNI);
         in(ERNI, () -> {
-            ManagedAgent gone = agentStores.get(ERNI).findByName("crm-assistant").orElseThrow();
+            ManagedAgent gone = agentStores.get(ERNI).findAgentByName("crm-assistant").orElseThrow();
             agentStores.get(ERNI).delete(gone.id());
             return null;
         });
@@ -243,7 +243,7 @@ class NamespaceSeedingTest {
         use(ERNI);
         // An older version shipped everything but crm-checker: the namespace never got it.
         ledgers.put(ERNI, new InMemoryInstalledSeedRepository());
-        agentStores.get(ERNI).delete(agentStores.get(ERNI).findByName("crm-checker").orElseThrow().id());
+        agentStores.get(ERNI).delete(agentStores.get(ERNI).findAgentByName("crm-checker").orElseThrow().id());
         ledgers.get(ERNI).record(EVERYTHING.stream().filter(key -> !key.equals("agent:crm-checker"))
                 .map(key -> InstalledSeed.of(key.substring(0, key.indexOf(':')), key.substring(key.indexOf(':') + 1), null))
                 .toList());

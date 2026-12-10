@@ -30,8 +30,8 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
      SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
 ```
 
-That is thirteen methods: seven of `SessionRepository` (`create`, `find`, `update`, `findAll`,
-`delete`, `findSteering`, `updateSteering`) and six of `SessionMessageRepository`
+That is thirteen methods: seven of `SessionRepository` (`insert`, `findById`, `update`, `findAll`,
+`deleteById`, `getSteering`, `updateSteering`) and six of `SessionMessageRepository`
 (`findBySession`, `findByTurn`, `append`, `restore`, `update`, `deleteRange`). `findByTurn` is read
 at every step of a turn, so it answers without reading the rest of the session. `findByUser` and
 `findByParent` are read from `findAll`, and `deleteBySession` is `deleteRange` over every place; a
@@ -41,7 +41,7 @@ so a store neither makes ids nor sorts.
 
 ## What remains the store's
 
-- `create` fails with an `IllegalStateException` for an id that exists already;
+- `insert` fails with an `IllegalStateException` for an id that exists already;
 - `update`, `updateSteering` and the message `update` read, change and write as **one step**, so
   two callers take turns instead of overwriting each other — one transaction, or a lock. The change
   is handed what is stored at that moment, has no effect beyond what it returns, and may be run again
@@ -49,7 +49,7 @@ so a store neither makes ids nor sorts.
   written onto the question only where the stored question has none, so of two answers given at once
   the first counts — with a store that reads and writes in two steps both would be delivered. A bare
   loop's `TurnJournal` promises the same of its `updateMessageMetadata`, for the same reason;
-- `delete` removes the session's waiting steering messages too; `findSteering` answers
+- `deleteById` removes the session's waiting steering messages too; `getSteering` answers
   `SessionSteering.none(id)` for a session that has none;
 - a waiting steering message keeps its content parts — an image, a document — as they were said;
   a store that writes JSON writes `StoredSteering`, whose parts name their kind;

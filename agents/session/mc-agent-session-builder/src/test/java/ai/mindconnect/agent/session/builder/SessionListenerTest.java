@@ -84,7 +84,7 @@ class SessionListenerTest {
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"));
         runtime = (withTitles ? builder : builder.without(SessionTitleGeneratorPlugin.class)).build();
-        Session session = runtime.sessionService().open(SessionSpec.of(LEAD));
+        Session session = runtime.sessionService().createSession(SessionSpec.of(LEAD));
         runtime.sessionService().listen(session.id(), recording);
         return session;
     }

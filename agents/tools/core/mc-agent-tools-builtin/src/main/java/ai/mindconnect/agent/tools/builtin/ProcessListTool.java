@@ -17,6 +17,8 @@ import java.util.stream.Collectors;
  * <p>A tool of its own: a listing inside {@code process_kill} was not found by models.
  */
 public class ProcessListTool implements Tool {
+    public static final String NAME = "process_list";
+
 
     private final SessionId sessionId;
 
@@ -26,7 +28,7 @@ public class ProcessListTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("process_list", "Lists the processes bash started with background=true in this session — a dev server, "
+        return new ToolDefinition(NAME, "Lists the processes bash started with background=true in this session — a dev server, "
                 + "a watcher — with pid, whether each is still running, its command and its log file. "
                 + "Changes nothing. Use this, not ps, to see what this session has running.", Map.of(
                 "type", "object",

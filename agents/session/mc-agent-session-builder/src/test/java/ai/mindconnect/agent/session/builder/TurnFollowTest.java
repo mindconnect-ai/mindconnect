@@ -124,7 +124,7 @@ class TurnFollowTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         turnService = registry.get(TurnService.class);
-        return runtime.sessionService().open(SessionSpec.of(LEAD));
+        return runtime.sessionService().createSession(SessionSpec.of(LEAD));
     }
 
     /** Says the message as a new turn and listens to it to its standstill, where the listener is let go. */

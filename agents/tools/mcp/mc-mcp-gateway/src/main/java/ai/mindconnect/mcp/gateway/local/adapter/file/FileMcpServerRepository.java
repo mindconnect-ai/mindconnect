@@ -1,11 +1,11 @@
 package ai.mindconnect.mcp.gateway.local.adapter.file;
 
-import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.service.McpRegistrationJson;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.util.AtomicFiles;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;

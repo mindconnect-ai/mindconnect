@@ -1,9 +1,9 @@
 package ai.mindconnect.adminui.config;
 
 import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
-import ai.mindconnect.jackson.JsonMapperCustomizer;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -46,7 +46,7 @@ public class InfrastructureConfig {
      * on purpose: a hard-coded fallback would be a publicly known key.
      */
     @Bean
-    EncryptionHelper encryptionHelper(
+    SecretCipher secretCipher(
             @Value("${mindconnect.encryption.secret-key:}") String secretKey) {
         if (secretKey == null || secretKey.isBlank()) {
             throw new IllegalStateException(
@@ -55,7 +55,7 @@ public class InfrastructureConfig {
                 + "MINDCONNECT_ENCRYPTION_SECRET_KEY environment variable (use a strong, "
                 + "private 32-character value).");
         }
-        return new EncryptionHelper(secretKey);
+        return new SecretCipher(secretKey);
     }
 
     /**

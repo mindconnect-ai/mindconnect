@@ -8,8 +8,8 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
-import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 
 /**
  * What a session on a stored agent needs of the runtime: its agent kept as the session took it, also for

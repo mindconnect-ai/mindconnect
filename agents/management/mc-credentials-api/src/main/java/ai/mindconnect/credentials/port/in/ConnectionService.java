@@ -35,7 +35,7 @@ import java.util.Set;
 public interface ConnectionService {
 
     /** What {@code userId} has attached for {@code provider} — the default first, then by label. */
-    List<Connection> of(UserId userId, String provider);
+    List<Connection> getConnections(UserId userId, String provider);
 
     /**
      * The connection a call should use: the one named by {@code key}, or the

@@ -66,9 +66,9 @@ public record SkillDefinition(String name, String description, String instructio
         if (instructions.isEmpty() || name == null) return Optional.empty();
         String normalised = name.strip().toLowerCase(Locale.ROOT);
         if (!NAME.matcher(normalised).matches()) return Optional.empty();
-        List<String> tools = parsed.list("tools") != null ? parsed.list("tools") : parsed.list("allowed-tools");
+        List<String> tools = parsed.list("tools").or(() -> parsed.list("allowed-tools")).orElse(List.of());
         return Optional.of(new SkillDefinition(normalised, parsed.get("description", ""), instructions,
-                tools == null ? List.of() : tools, directory, null));
+                tools, directory, null));
     }
 
     /** The same skill, found at {@code origin}. */

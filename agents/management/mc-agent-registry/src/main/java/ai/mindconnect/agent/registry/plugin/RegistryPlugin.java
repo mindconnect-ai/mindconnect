@@ -29,8 +29,8 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * The agent registries of an installation: where their sources are kept, in

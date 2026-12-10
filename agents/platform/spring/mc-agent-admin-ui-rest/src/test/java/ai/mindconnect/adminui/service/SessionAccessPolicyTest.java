@@ -66,7 +66,7 @@ class SessionAccessPolicyTest {
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());
-        new DefaultSessionStore(sessions, messages).create(new Session(ALICES, ALICE, Optional.empty(),
+        new DefaultSessionStore(sessions, messages).insert(new Session(ALICES, ALICE, Optional.empty(),
                 AgentDefinition.of("helper", "any").withDescription("Helps.").withInstructions("You help."),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);

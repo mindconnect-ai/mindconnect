@@ -1,13 +1,13 @@
 package ai.mindconnect.agent.tool.adapter.file;
 
-import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** The operator's tool settings, one file per namespace under the data directory. */

@@ -17,14 +17,14 @@ import java.util.Optional;
  */
 public interface ExtensionActivationRepository {
 
-    Optional<ExtensionActivation> find(ExtensionId id);
+    Optional<ExtensionActivation> findById(ExtensionId id);
 
     /** Every decision taken, in no particular order. */
-    List<ExtensionActivation> all();
+    List<ExtensionActivation> findAll();
 
     /** Records a decision, replacing an earlier one for the same extension. */
     void save(ExtensionActivation activation);
 
     /** Forgets the decision — the extension is back to what its manifest says. */
-    void delete(ExtensionId id);
+    void deleteById(ExtensionId id);
 }

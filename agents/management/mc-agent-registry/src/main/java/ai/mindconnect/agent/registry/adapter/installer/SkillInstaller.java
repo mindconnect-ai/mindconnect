@@ -81,9 +81,8 @@ public class SkillInstaller implements RegistryInstaller {
                 ? "stored as '" + name + "', the registry's name for it; the file calls itself '"
                         + ownName.strip() + "'"
                 : null;
-        List<String> tools = parsed.list("tools");
         Skill incoming = new Skill(SkillId.of(name), name, parsed.get("description", ""),
-                parsed.get("group", null), instructions, tools == null ? List.of() : tools, true,
+                parsed.get("group", null), instructions, parsed.list("tools").orElse(List.of()), true,
                 SkillSource.MANAGED, null, null, null, null);
         Optional<Skill> existing = repository.findByName(name);
 

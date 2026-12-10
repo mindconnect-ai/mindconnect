@@ -73,7 +73,7 @@ class SessionForkTest {
     }
 
     private Session open(SessionRuntime runtime, Map<String, Object> metadata) {
-        return runtime.sessionService().open(new SessionSpec(ADA, Optional.empty(), ASSISTANT, metadata, Optional.empty()));
+        return runtime.sessionService().createSession(new SessionSpec(ADA, Optional.empty(), ASSISTANT, metadata, Optional.empty()));
     }
 
     /** Asks in the session with the answer given beforehand, and returns the user's messages the model read. */
@@ -95,7 +95,7 @@ class SessionForkTest {
                 Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1")));
         asked(runtime, original, "List the vendors.", "A, B, C.");
 
-        Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
+        Session fork = runtime.sessionService().createSession(SessionSpec.forkOf(original));
 
         assertThat(asked(runtime, original, "Drop A.", "B, C.")).containsExactly("List the vendors.", "Drop A.");
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
@@ -114,7 +114,7 @@ class SessionForkTest {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
 
-        Session child = runtime.sessionService().open(SessionSpec.forkOf(original).childOf(original.id()));
+        Session child = runtime.sessionService().createSession(SessionSpec.forkOf(original).childOf(original.id()));
 
         assertThat(child.parentId()).contains(original.id());
         assertThat(child.userId()).isEqualTo(ADA);
@@ -128,9 +128,9 @@ class SessionForkTest {
         Thread.sleep(5);
         Session second = open(runtime, Map.of());
         Thread.sleep(5);
-        Session fork = runtime.sessionService().open(SessionSpec.forkOf(first));
-        runtime.sessionService().open(SessionSpec.of(UserId.of("bob"), ASSISTANT));
-        runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+        Session fork = runtime.sessionService().createSession(SessionSpec.forkOf(first));
+        runtime.sessionService().createSession(SessionSpec.of(UserId.of("bob"), ASSISTANT));
+        runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
 
         assertThat(sessionService.getSessions(ADA)).extracting(Session::id)
                 .containsExactly(fork.id(), second.id(), first.id());
@@ -144,7 +144,7 @@ class SessionForkTest {
         Turn running = queued(original.id(), "Compare them.");
         model.nextRequest();
 
-        Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
+        Session fork = runtime.sessionService().createSession(SessionSpec.forkOf(original));
 
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.", "Compare them.");
         assertThat(turnService.findUnfinishedTurn(fork.id())).isEmpty();
@@ -162,7 +162,7 @@ class SessionForkTest {
         Turn waiting = runtime.turnService().run(TurnRequest.text(original.id(), "Clean up."));
         model.nextRequest();
 
-        Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
+        Session fork = runtime.sessionService().createSession(SessionSpec.forkOf(original));
 
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.", "Clean up.");
         assertThat(turnService.getOpenInterruptions(fork.id())).isEmpty();
@@ -177,9 +177,9 @@ class SessionForkTest {
         Session gone = new Session(SessionId.of("no-such-session"), ADA, Optional.empty(), ASSISTANT, Map.of(),
                 Instant.now());
 
-        assertThatThrownBy(() -> runtime.sessionService().open(SessionSpec.forkOf(gone)))
+        assertThatThrownBy(() -> runtime.sessionService().createSession(SessionSpec.forkOf(gone)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
-        assertThatThrownBy(() -> runtime.sessionService().open(SessionSpec.forkOf(gone).childOf(gone.id())))
+        assertThatThrownBy(() -> runtime.sessionService().createSession(SessionSpec.forkOf(gone).childOf(gone.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
     }
 
@@ -191,8 +191,8 @@ class SessionForkTest {
         try (SessionRuntime before = onFiles(new DefaultPluginRegistry())) {
             original = open(before, Map.of());
             asked(before, original, "List the vendors.", "A, B, C.");
-            fork = before.sessionService().open(SessionSpec.forkOf(original));
-            before.sessionService().open(SessionSpec.of(ASSISTANT));
+            fork = before.sessionService().createSession(SessionSpec.forkOf(original));
+            before.sessionService().createSession(SessionSpec.of(ASSISTANT));
         }
 
         PluginRegistry restarted = new DefaultPluginRegistry();

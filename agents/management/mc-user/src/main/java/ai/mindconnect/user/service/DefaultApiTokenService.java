@@ -1,10 +1,10 @@
 package ai.mindconnect.user.service;
 
-import ai.mindconnect.common.util.Sha256;
-import ai.mindconnect.user.port.in.ApiTokenService;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.user.domain.ApiToken;
 import ai.mindconnect.user.domain.ApiTokenId;
+import ai.mindconnect.user.port.in.ApiTokenService;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 
 import java.nio.charset.StandardCharsets;

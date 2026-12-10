@@ -14,7 +14,7 @@ import java.util.Optional;
 public interface Connections {
 
     /** What {@code userId} attached for {@code provider} — their default first. */
-    List<ToolConnection> of(UserId userId, String provider);
+    List<ToolConnection> getConnections(UserId userId, String provider);
 
     /**
      * The connection a call should use: the one named by {@code key}, or the
@@ -26,7 +26,7 @@ public interface Connections {
     /** No connections at all — the default for a host that assembled no store. */
     static Connections none() {
         return new Connections() {
-            @Override public List<ToolConnection> of(UserId userId, String provider) { return List.of(); }
+            @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return List.of(); }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return Optional.empty();
             }

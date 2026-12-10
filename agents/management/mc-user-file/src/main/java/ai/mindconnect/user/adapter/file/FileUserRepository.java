@@ -1,7 +1,7 @@
 package ai.mindconnect.user.adapter.file;
 
-import ai.mindconnect.common.util.Sha256;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.common.crypto.Sha256;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.out.UserRepository;
@@ -24,26 +24,26 @@ import java.util.Optional;
  */
 public class FileUserRepository implements UserRepository {
 
-    private final SystemDocuments<User> users;
+    private final SystemDocumentDirectory<User> userDirectory;
 
     public FileUserRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.users = new SystemDocuments<>(storageDir, "users", User.class, json);
+        this.userDirectory = new SystemDocumentDirectory<>(storageDir, "users", User.class, json);
     }
 
     @Override
     public Optional<User> findById(UserId id) {
-        return users.find(fileKey(id)).filter(user -> user.id().equals(id));
+        return userDirectory.findById(fileKey(id)).filter(user -> user.id().equals(id));
     }
 
     @Override
     public List<User> findAll() {
-        return users.findAll();
+        return userDirectory.findAll();
     }
 
     @Override
     public void save(User user) {
-        users.put(fileKey(user.id()), user);
+        userDirectory.save(fileKey(user.id()), user);
     }
 
     /** The file name (without {@code .json}) a user id is stored under. */

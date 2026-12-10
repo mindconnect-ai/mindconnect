@@ -65,12 +65,12 @@ class SessionRuntimeBuilderSessionStoreTest {
                 }))
                 .registry(registry)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().createSession(SessionSpec.of(ASSISTANT));
             runtime.turnService().ask(session.id(), "What is the capital of Australia?");
 
             assertThat(registry.get(SessionRepository.class)).isSameAs(sessions);
             assertThat(registry.get(SessionMessageRepository.class)).isSameAs(messages);
-            assertThat(sessions.find(session.id())).isPresent();
+            assertThat(sessions.findById(session.id())).isPresent();
             assertThat(messages.findBySession(session.id())).extracting(StoredMessage::message)
                     .extracting(TurnMessage::text).contains("What is the capital of Australia?", "Canberra.");
         }

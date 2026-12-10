@@ -8,7 +8,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import java.util.Optional;
 
 public final class GrepToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return "grep"; }
+    @Override public String name() { return GrepTool.NAME; }
     @Override public String group() { return "files"; }
     @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         return new GrepTool(files(binding, caller));

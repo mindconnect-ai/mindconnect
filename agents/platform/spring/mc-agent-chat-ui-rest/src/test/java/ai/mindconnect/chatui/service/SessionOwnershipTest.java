@@ -42,7 +42,7 @@ class SessionOwnershipTest {
 
     private ManagedSession opened(String user) {
         var id = SessionId.of(java.util.UUID.randomUUID().toString());
-        new DefaultSessionStore(stored, messages).create(new Session(id,
+        new DefaultSessionStore(stored, messages).insert(new Session(id,
                 ai.mindconnect.agent.UserId.of(user), Optional.empty(),
                 AgentDefinition.of("helper", "any")
                         .withDescription("Helps.")

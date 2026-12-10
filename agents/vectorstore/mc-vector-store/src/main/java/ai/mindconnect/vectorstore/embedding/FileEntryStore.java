@@ -1,7 +1,7 @@
 package ai.mindconnect.vectorstore.embedding;
 
-import ai.mindconnect.common.util.AtomicFiles;
-import ai.mindconnect.common.util.Sha256;
+import ai.mindconnect.common.crypto.Sha256;
+import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

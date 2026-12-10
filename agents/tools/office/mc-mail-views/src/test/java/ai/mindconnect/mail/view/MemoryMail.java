@@ -73,7 +73,7 @@ final class MemoryMail {
 
     private Connections connections() {
         return new Connections() {
-            @Override public List<ToolConnection> of(UserId user, String provider) {
+            @Override public List<ToolConnection> getConnections(UserId user, String provider) {
                 if (!PROVIDER.equals(provider)) return List.of();
                 return boxes.keySet().stream().map(MemoryMail::connection).toList();
             }

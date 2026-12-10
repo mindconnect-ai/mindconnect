@@ -23,7 +23,7 @@ import ai.mindconnect.agent.session.domain.Turn;
  * of the runtime that opened it ({@link SessionRuntime#openSession}); closing lets go of every
  * listener put on the session here, the session itself stays. Closing the runtime closes the handle.
  * A closed handle does nothing more: each method that works in the session throws
- * {@link IllegalStateException}, all but {@link #close}, {@link #getSessionId} and {@link #getSession}.
+ * {@link IllegalStateException}, all but {@link #close}, {@link #sessionId} and {@link #getSession}.
  *
  * <p>The runtime makes it; a program only holds it.
  */
@@ -112,8 +112,11 @@ public interface SessionHandle extends AutoCloseable {
     /** What was said in this session, as {@link SessionService#getMessages} reads it. */
     List<TurnMessage> getMessages();
 
-    /** Hears this session and every session beneath it, as {@link SessionService#listen} says, until {@link #close}. */
-    void listen(SessionListener sessionListener);
+    /**
+     * Hears this session and every session beneath it, as {@link SessionService#listen} says, until the
+     * subscription or the handle is closed.
+     */
+    Subscription listen(SessionListener sessionListener);
 
     /**
      * A handle on a new session that starts where this one stands, as
@@ -127,7 +130,7 @@ public interface SessionHandle extends AutoCloseable {
     void close();
 
     /** The id of the session, as it was opened; works on a closed handle too. */
-    SessionId getSessionId();
+    SessionId sessionId();
 
     /**
      * The session as it stands now, read from the {@link SessionService} — a rename or another agent

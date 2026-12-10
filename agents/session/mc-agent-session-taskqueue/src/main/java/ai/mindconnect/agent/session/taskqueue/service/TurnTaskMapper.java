@@ -397,7 +397,7 @@ final class TurnTaskMapper {
         List<Interruption> interruptions = new ArrayList<>();
         if (!mayAsk.isEmpty()) {
             SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
-            List<StoredMessage> kept = sessionStore.history(sessionId, TurnId.of(task.id()));
+            List<StoredMessage> kept = sessionStore.getHistory(sessionId, TurnId.of(task.id()));
             Map<String, Instant> keptAt = kept.stream()
                     .collect(Collectors.toMap(stored -> stored.message().id(), StoredMessage::storedAt));
             TurnHistory.openInterruptions(sessionId, kept.stream().map(StoredMessage::message).toList()).stream()

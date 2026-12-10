@@ -5,11 +5,11 @@ import java.util.List;
 
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Where the sessions of an installation work: each user's home, the

@@ -26,6 +26,8 @@ import java.util.Optional;
  * as a unified diff, so the model sees the edit it made, not the file.
  */
 public class FileEditTool implements Tool {
+    public static final String NAME = "file_edit";
+
 
     /** Lines of context around a change in the diff. */
     private static final int CONTEXT = 3;
@@ -62,7 +64,7 @@ public class FileEditTool implements Tool {
 
     @Override
     public ToolDefinition definition() {
-        return new ToolDefinition("file_edit", "Replaces one passage of an existing text file: `old_string` becomes `new_string`. "
+        return new ToolDefinition(NAME, "Replaces one passage of an existing text file: `old_string` becomes `new_string`. "
                 + "`old_string` must match the file exactly — indentation and line breaks included — and "
                 + "must occur exactly once; include enough surrounding lines to make it unique, or pass "
                 + "`replace_all` to change every occurrence. Read the file first (file_read) so the passage "

@@ -224,7 +224,7 @@ class RegistryToolPermissionTest {
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
-            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, asking));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(SessionRuntimeUnderneath.of(runtime), session);
 
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -236,7 +236,7 @@ class RegistryToolPermissionTest {
     void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() {
         model.called = "ship";
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
-            runtime.userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
+            runtime.userToolService().create(ADA, NewUserTool.of("deploy").withAlias("ship"));
             deployOnce(SessionRuntimeUnderneath.of(runtime));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
@@ -250,7 +250,7 @@ class RegistryToolPermissionTest {
         AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
-            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, asking));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(SessionRuntimeUnderneath.of(runtime), session);
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
@@ -277,7 +277,7 @@ class RegistryToolPermissionTest {
 
     /** One turn in which the model calls deploy; the turn as it stands once it ended or waits. */
     private static Turn deployOnce(SessionRuntime runtime) {
-        return deployOnce(runtime, runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR)));
+        return deployOnce(runtime, runtime.sessionService().createSession(SessionSpec.of(ADA, OPERATOR)));
     }
 
     private static Turn deployOnce(SessionRuntime runtime, Session session) {

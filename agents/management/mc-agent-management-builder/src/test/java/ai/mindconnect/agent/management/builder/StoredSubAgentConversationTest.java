@@ -165,7 +165,7 @@ class StoredSubAgentConversationTest {
                         .withDescription("Leads.")
                         .withInstructions("Lead instructions.")
                         .withSubAgents(List.of("researcher"))));
-        return runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(UserId.of("ada"), lead.id()));
+        return runtime.in(Scope.local()).sessionManagement().createSession(lead.sessionSpec(UserId.of("ada")));
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

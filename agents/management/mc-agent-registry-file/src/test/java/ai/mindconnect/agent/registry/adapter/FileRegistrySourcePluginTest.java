@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.registry.adapter;
 
-import ai.mindconnect.plugin.SharedSetting;
 import ai.mindconnect.agent.registry.adapter.file.FileRegistrySourcePlugin;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
@@ -11,6 +10,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

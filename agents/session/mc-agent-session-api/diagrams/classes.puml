@@ -8,14 +8,13 @@ package "port.in" {
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionService.java#SessionService
   interface SessionService {
-    +open(spec: SessionSpec): Session
+    +createSession(spec: SessionSpec): Session
     +findSession(sessionId: SessionId): Optional<Session>
     +getMessages(sessionId: SessionId): List<TurnMessage>
     +getSessions(user: UserId): List<Session>
     +changeAgent(sessionId: SessionId, agent: AgentDefinition): Session
     +listen(sessionId: SessionId, listener: SessionListener): Subscription
-    +getUsage(sessionId: SessionId): SessionUsage
-    +getUsageIncludingChildSessions(sessionId: SessionId): SessionUsage
+    +getUsage(sessionId: SessionId, withChildSessions: boolean): SessionUsage
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnService.java#TurnService
   interface TurnService {

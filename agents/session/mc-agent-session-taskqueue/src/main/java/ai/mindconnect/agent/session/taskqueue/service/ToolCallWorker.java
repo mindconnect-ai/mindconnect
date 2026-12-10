@@ -104,10 +104,10 @@ final class ToolCallWorker implements TaskWorker {
             return TaskOutcome.suspendUntilChildren();
         }
         Map<String, Object> payload = taskContext.task().payload();
-        Session session = sessionStore.find(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
+        Session session = sessionStore.findById(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
         TurnId turnId = TurnId.of((String) payload.get(TURN_ID));
         ToolCall call = call(payload);
-        return switch (TurnHistory.stateOf(sessionStore.messages(session.id(), turnId), call)) {
+        return switch (TurnHistory.stateOf(sessionStore.findMessages(session.id(), turnId), call)) {
             // Run again after it wrote its result: the call is over, and nothing is run or written twice.
             case ToolCallState.Over over -> ended(over.result().failed());
             // Woken for nothing: the question is still open.
@@ -161,7 +161,7 @@ final class ToolCallWorker implements TaskWorker {
         toolCallListener.asked(execution.caller().turnId(), execution.caller().session().id(), execution.call(), question);
         // The question as it is kept, which its time limit is named by and the answer is written onto.
         return TurnHistory.lastInterruption(
-                        sessionStore.messages(execution.caller().session().id(), execution.caller().turnId()),
+                        sessionStore.findMessages(execution.caller().session().id(), execution.caller().turnId()),
                         execution.call().callId())
                 .map(kept -> awaitsAnswer(execution.taskContext(), kept))
                 .orElseGet(TaskOutcome::suspendUntilNotified);

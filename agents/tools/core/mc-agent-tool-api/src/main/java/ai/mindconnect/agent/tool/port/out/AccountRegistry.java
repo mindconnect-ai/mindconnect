@@ -64,10 +64,10 @@ public abstract class AccountRegistry<P, S, A> {
     }
 
     /** What {@code user} has attached, one entry per connection. */
-    public List<A> of(UserId user) {
+    public List<A> getAccounts(UserId user) {
         List<A> accounts = new ArrayList<>();
         for (String provider : providers.keySet()) {
-            for (ToolConnection connection : connections.of(user, provider)) {
+            for (ToolConnection connection : connections.getConnections(user, provider)) {
                 accounts.add(account(provider, connection));
             }
         }
@@ -76,7 +76,7 @@ public abstract class AccountRegistry<P, S, A> {
 
     /** The one with this id, or empty when the user has no such account. */
     public Optional<A> find(UserId user, String accountId) {
-        return of(user).stream().filter(account -> idOf(account).equals(accountId)).findFirst();
+        return getAccounts(user).stream().filter(account -> idOf(account).equals(accountId)).findFirst();
     }
 
     /**

@@ -89,10 +89,10 @@ public final class EarlierRuntimeMigration implements Migration {
         for (String json : earlier.agents()) {
             try {
                 ManagedAgent agent = agentJson.read(json);
-                if (agentRepository.find(agent.id()).isPresent()) {
+                if (agentRepository.findById(agent.id()).isPresent()) {
                     agentCount[1]++;
                 } else {
-                    agentRepository.create(agent);
+                    agentRepository.insert(agent);
                     agentCount[0]++;
                 }
             } catch (RuntimeException e) {
@@ -118,7 +118,7 @@ public final class EarlierRuntimeMigration implements Migration {
     /** @return 0 taken over, 1 there before; 2 taken over with a summary */
     private int take(Map<String, Object> old) {
         SessionId id = SessionId.of(text(old, "id").orElseThrow(() -> new IllegalArgumentException("no id")));
-        if (sessionRepository.find(id).isPresent()) {
+        if (sessionRepository.findById(id).isPresent()) {
             return 1;
         }
         UserId user = UserId.of(text(old, "userId").orElseThrow(() -> new IllegalArgumentException("no user")));
@@ -131,7 +131,7 @@ public final class EarlierRuntimeMigration implements Migration {
                 metadata.put(key, old.get(earlierKey));
             }
         });
-        Optional<ManagedAgent> agent = agentOf(old).flatMap(agentId -> agentRepository.find(AgentId.of(agentId)));
+        Optional<ManagedAgent> agent = agentOf(old).flatMap(agentId -> agentRepository.findById(AgentId.of(agentId)));
         agent.ifPresent(found -> {
             metadata.put(ManagedSession.AGENT, ManagedSession.REF);
             metadata.put(ManagedSession.AGENT_ID, found.id().value());
@@ -142,7 +142,7 @@ public final class EarlierRuntimeMigration implements Migration {
         Instant started = EarlierMessages.instant(old.get("startedAt"));
         // The messages first: a session that is there is one that was taken over whole.
         target.restore(id, history);
-        sessionRepository.create(new Session(id, user, text(old, "parentSessionId").map(SessionId::of),
+        sessionRepository.insert(new Session(id, user, text(old, "parentSessionId").map(SessionId::of),
                 agent.map(ManagedAgent::definition).orElse(null), metadata, started));
         return summary.isPresent() ? 2 : 0;
     }

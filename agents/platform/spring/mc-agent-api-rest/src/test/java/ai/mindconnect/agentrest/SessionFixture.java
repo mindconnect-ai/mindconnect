@@ -72,7 +72,7 @@ public final class SessionFixture {
         // Enough of the runtime's own session service to find a session by its id.
         SessionService found = org.mockito.Mockito.mock(SessionService.class);
         org.mockito.Mockito.when(found.findSession(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(call -> store.find(call.getArgument(0)));
+                .thenAnswer(call -> store.findById(call.getArgument(0)));
         registry.provide(SessionService.class, () -> found);
         registry.start();
         runtime = registry;
@@ -103,7 +103,7 @@ public final class SessionFixture {
 
     private ManagedSession open(String user, Map<String, Object> metadata) {
         SessionId id = SessionId.of(UUID.randomUUID().toString());
-        store.create(new Session(id, UserId.of(user), Optional.empty(), HELPER, metadata,
+        store.insert(new Session(id, UserId.of(user), Optional.empty(), HELPER, metadata,
                 Instant.parse("2026-11-01T00:00:00Z")));
         ManagedSession opened = management.getSession(id);
         org.mockito.Mockito.clearInvocations(management);

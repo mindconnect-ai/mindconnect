@@ -1,13 +1,13 @@
 package ai.mindconnect.adminui.service;
 
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.AgentFieldMapper;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -99,7 +99,7 @@ public class MigrationService {
     private final SkillRepository skillRepository;
     private final WorkflowDataRepository workflowDataRepository;
     private final ObjectMapper objectMapper;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
     private final BundledSeeds seeds;
     private final AgentFieldMapper agentFieldMapper;
     /** Workflows name their step types — diffed and merged with the workflow stores' mapper. */
@@ -114,14 +114,14 @@ public class MigrationService {
                             SkillRepository skillRepository,
                             WorkflowDataRepository workflowDataRepository,
                             ObjectMapper objectMapper,
-                            Optional<EncryptionHelper> encryption,
+                            Optional<SecretCipher> encryption,
                             JsonMapperFactory json) {
         this.llmConfigRepository = llmConfigRepository;
         this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
-        this.encryption = encryption.orElseGet(EncryptionHelper::noEncryption);
+        this.encryption = encryption.orElseGet(SecretCipher::noEncryption);
         this.seeds = new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, json);
         this.agentFieldMapper = new AgentFieldMapper(objectMapper);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
@@ -151,7 +151,7 @@ public class MigrationService {
     private List<PendingMigration> pendingAgents() {
         List<PendingMigration> result = new ArrayList<>();
         for (BundledSeeds.Seed<ManagedAgent> seed : seeds.agents()) {
-            Optional<ManagedAgent> existing = agentManagement.findByName(seed.name());
+            Optional<ManagedAgent> existing = agentManagement.findAgentByName(seed.name());
             pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFieldMapper::toFields).orElse(null),
                     agentFieldMapper.toFields(seed.record()), objectMapper)
                     .ifPresent(result::add);
@@ -237,7 +237,7 @@ public class MigrationService {
     private boolean applyAgent(String name) {
         Optional<ManagedAgent> incoming = bundledAgent(name);
         if (incoming.isEmpty()) return false;
-        Optional<ManagedAgent> stored = agentManagement.findByName(name);
+        Optional<ManagedAgent> stored = agentManagement.findAgentByName(name);
         if (stored.isEmpty()) {
             agentManagement.create(incoming.get());
         } else {
@@ -293,7 +293,7 @@ public class MigrationService {
                     .map(merged -> { llmConfigRepository.save(merged); return true; })
                     .orElse(false);
             case AGENT -> bundledAgent(name)
-                    .flatMap(incoming -> agentManagement.findByName(name)
+                    .flatMap(incoming -> agentManagement.findAgentByName(name)
                             .flatMap(stored -> mergeField(agentFieldMapper.toFields(stored), agentFieldMapper.toFields(incoming),
                                     field, ObjectNode.class, objectMapper)
                                     .map(merged -> agentManagement.update(stored.id(), stored.version(),

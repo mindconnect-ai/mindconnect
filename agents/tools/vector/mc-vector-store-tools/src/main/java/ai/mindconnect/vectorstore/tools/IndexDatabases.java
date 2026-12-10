@@ -9,8 +9,8 @@ import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /** The databases pgvector indexes live in: the application's, the configured vector-store one, or one of their own. */
@@ -21,14 +21,14 @@ final class IndexDatabases {
 
     private final DataSource runtimeDb;
     private final IndexDefinition builtInDefault;
-    private final EncryptionHelper encryption;
+    private final SecretCipher encryption;
 
     /**
      * @param runtimeDb      the application's database; null on files
      * @param builtInDefault the built-in default index, whose URL names the vector-store database
      * @param encryption     decrypts the passwords of definitions; null for none
      */
-    IndexDatabases(DataSource runtimeDb, IndexDefinition builtInDefault, EncryptionHelper encryption) {
+    IndexDatabases(DataSource runtimeDb, IndexDefinition builtInDefault, SecretCipher encryption) {
         this.runtimeDb = runtimeDb;
         this.builtInDefault = builtInDefault;
         this.encryption = encryption;

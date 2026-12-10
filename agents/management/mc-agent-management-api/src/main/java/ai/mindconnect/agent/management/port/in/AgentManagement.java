@@ -19,9 +19,9 @@ public interface AgentManagement {
     /** Every agent, by name. */
     List<ManagedAgent> getAgents();
 
-    Optional<ManagedAgent> findAgent(AgentId id);
+    Optional<ManagedAgent> findAgentById(AgentId id);
 
-    Optional<ManagedAgent> findByName(String name);
+    Optional<ManagedAgent> findAgentByName(String name);
 
     /**
      * Stores a new agent. An id the argument brings is kept — an agent read

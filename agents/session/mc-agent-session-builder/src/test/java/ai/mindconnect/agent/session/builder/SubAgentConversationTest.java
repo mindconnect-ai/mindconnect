@@ -58,7 +58,7 @@ class SubAgentConversationTest {
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_tool_results(String memory)
             throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().createSession(SessionSpec.of(LEAD));
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
             runtime.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
@@ -83,7 +83,7 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_turn_resumed_after_an_approval_still_has_its_brief(String memory) throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().createSession(SessionSpec.of(LEAD));
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
             runtime.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
@@ -105,7 +105,7 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_follow_up_after_the_turn_ended_sees_the_earlier_turn(String memory) {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().createSession(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("Done.");
             operator.callTool("date", Map.of()).answer("Ran it.");
             assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -124,7 +124,7 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_sub_agent_continued_after_its_round_cap_sees_the_turn_the_cap_ended(String memory) {
         try (SessionRuntime runtime = runtime(memory, 1)) {
-            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().createSession(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("It stopped.");
             operator.callTool("date", Map.of()).callTool("date", Map.of());
             assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -143,7 +143,7 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none"})
     void a_sub_agent_at_its_round_cap_answers_and_its_caller_reads_the_answer_with_a_note(String memory) {
         try (SessionRuntime runtime = runtime(memory, 1)) {
-            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().createSession(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("It ran.");
             operator.callTool("date", Map.of()).answer("Ran date; the rest is open.");
             assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);

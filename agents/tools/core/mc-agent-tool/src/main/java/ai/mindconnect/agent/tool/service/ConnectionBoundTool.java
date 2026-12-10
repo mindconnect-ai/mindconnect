@@ -109,7 +109,7 @@ public final class ConnectionBoundTool implements Tool {
     }
 
     private List<ToolConnection> available(ConnectionParam param) {
-        return userId == null ? List.of() : connections.of(userId, param.provider());
+        return userId == null ? List.of() : connections.getConnections(userId, param.provider());
     }
 
     /**

@@ -42,7 +42,7 @@ public final class TurnAcceptor {
 
     /** Refuses at once what can be known at once: a session or an agent that does not exist, input a guard rejects. */
     public Accepted accept(TurnRequest submitted) {
-        Session session = sessionStore.find(submitted.sessionId()).orElseThrow(() ->
+        Session session = sessionStore.findById(submitted.sessionId()).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + submitted.sessionId().value()));
         TurnAdmission admission = hookRunner.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
                 input -> TurnAdmission.admit(input.request()));
@@ -51,7 +51,7 @@ public final class TurnAcceptor {
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
         // Read again: a hook may have brought the session up to date.
-        AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.find(session.id()).orElse(session),
+        AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.findById(session.id()).orElse(session),
                 TurnAcceptor::agentOf);
         Turn turn = new Turn(TurnId.random(), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
