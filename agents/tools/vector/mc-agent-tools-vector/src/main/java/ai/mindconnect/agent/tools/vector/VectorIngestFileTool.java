@@ -1,24 +1,24 @@
-package ai.mindconnect.vectorstore.tools;
+package ai.mindconnect.agent.tools.vector;
 
-import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
-import java.util.Optional;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * {@code vector_ingest_file}: path in, searchable store content out — the
@@ -37,23 +37,17 @@ public final class VectorIngestFileTool implements Tool {
     public static final String NAME = "vector_ingest_file";
 
 
-    private final VectorStores stores;
+    private final VectorStoreService service;
     private final FileRoots roots;
     private final ToolCallScope callScope;
     private final FileTextReader reader;
-    private final DirectIngestion ingestion;
 
-    /**
-     * @param reader    turns a file into text; see {@link FileTextReader#chained}
-     * @param ingestion chunks and embeds the text
-     */
-    VectorIngestFileTool(VectorStores stores, FileRoots roots, ToolCallScope callScope, FileTextReader reader,
-                         DirectIngestion ingestion) {
-        this.stores = stores;
+    /** @param reader turns a file into text; see {@link FileTextReader#chained} */
+    VectorIngestFileTool(VectorStoreService service, FileRoots roots, ToolCallScope callScope, FileTextReader reader) {
+        this.service = service;
         this.roots = roots;
         this.callScope = callScope;
         this.reader = reader;
-        this.ingestion = ingestion;
     }
 
     private Map<String, Object> parametersSchema() {
@@ -94,7 +88,7 @@ public final class VectorIngestFileTool implements Tool {
         if (relative == null || storeName == null) {
             return "Error: 'path' and 'store' are required.";
         }
-        String denied = VectorTools.refusedStore(stores, storeName, callScope);
+        String denied = VectorTools.refusedStore(service, storeName, callScope);
         if (denied != null) {
             return denied;
         }
@@ -108,18 +102,12 @@ public final class VectorIngestFileTool implements Tool {
         try {
             String text = reader.read(file);
             String template = arguments.get("template") instanceof String t && !t.isBlank() ? t : null;
-            // The chat's own upload store is registered as the chat's, owned by its user.
-            SessionId ownChat = VectorTools.ownChatStore(storeName, callScope);
-            var store = ownChat == null
-                    ? stores.open(storeName, template, VectorStoreInstance.Scope.GLOBAL, null)
-                    : stores.open(storeName, template, VectorStoreInstance.Scope.SESSION, ownChat.value(),
-                            callScope.userId().map(UserId::value).orElse(null));
+            VectorStore store = service.getOrCreate(storeName, VectorStoreSpec.of()
+                    .withTemplate(template)
+                    .withCaller(VectorTools.caller(callScope)));
             // A file on disk is no stored file: it is a document of this store, named by its
             // path, and embedded again only when its text or the chunker changed.
-            String owner = store.settings().owner();
-            return ingestion.ingest(store, store.documentRef(relative),
-                    owner == null ? null : ai.mindconnect.agent.UserId.of(owner),
-                    ingestion.version(text), relative, text);
+            return store.ingest(store.documentRef(relative), relative, text);
         } catch (Exception e) {
             return "Error: vector_ingest_file failed for '" + relative + "': " + e.getMessage();
         }
@@ -131,8 +119,6 @@ public final class VectorIngestFileTool implements Tool {
         private volatile String baseDir = System.getProperty("user.home");
         /** Plain text only until {@link #bind}. */
         private volatile FileTextReader reader = FileTextReader.plainText();
-        /** By the estimate until {@link #bind}. */
-        private volatile DirectIngestion ingestion = DirectIngestion.countingWith(Optional.empty());
 
         @Override public String name() { return NAME; }
 
@@ -141,13 +127,12 @@ public final class VectorIngestFileTool implements Tool {
             super.bind(env);
             this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
-            this.ingestion = DirectIngestion.countingWith(env.get(TokenCounter.class));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
             // The session's directories are where the files are; without a session, the configured default.
-            FileRoots roots = caller.orElse(ToolCallScope.NONE).fileRoots(baseDir);
-            return new VectorIngestFileTool(stores, roots, caller.orElse(null), reader, ingestion);
+            ToolCallScope scope = caller.orElse(ToolCallScope.NONE);
+            return new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader);
         }
     }
 }

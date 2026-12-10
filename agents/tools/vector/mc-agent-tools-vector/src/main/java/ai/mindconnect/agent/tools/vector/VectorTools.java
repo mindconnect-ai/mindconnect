@@ -1,34 +1,38 @@
-package ai.mindconnect.vectorstore.tools;
+package ai.mindconnect.agent.tools.vector;
 
-import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.EmbeddingHit;
-import ai.mindconnect.vectorstore.embedding.EntityRef;
-import ai.mindconnect.vectorstore.embedding.EntityType;
-import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.vectorstore.domain.EmbeddingHit;
+import ai.mindconnect.vectorstore.domain.EntityRef;
+import ai.mindconnect.vectorstore.domain.EntitySelector;
+import ai.mindconnect.vectorstore.domain.EntityType;
+import ai.mindconnect.vectorstore.domain.MetadataFilter;
+import ai.mindconnect.vectorstore.domain.StoreScope;
+import ai.mindconnect.vectorstore.domain.TextChunk;
+import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
-import java.util.Optional;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * The three knowledge tools over {@link VectorStores}. All of them take a
+ * The three knowledge tools over the {@link VectorStoreService}. All of them take a
  * {@code store} name — a chat session id, an agent knowledge base, whatever
  * the caller scopes — and speak text only; embedding happens inside.
  *
@@ -50,55 +54,59 @@ import java.util.Map;
  */
 public final class VectorTools {
 
-    /** The name prefix of a chat's upload store: {@code session-<sessionId>}. */
-    public static final String SESSION_STORE_PREFIX = ChatStorePolicy.CHAT_STORE_PREFIX;
-
     private VectorTools() {}
 
-    /** Shared bind/availability logic for the three factories. */
-    abstract static class BaseFactory implements ToolFactory {
+    /**
+     * Shared group and availability of the knowledge tools: offered where the runtime has vector stores
+     * and an embedding model for them — without one every upsert and search would fail.
+     */
+    abstract static class BaseFactory extends ServiceToolFactory<VectorStoreService> {
+
         // Set by bind() — on the thread that warms the tools up — and read on any other: volatile.
-        protected volatile VectorStores stores;
-        /** What the environment lacked at the bind; said by the registry once an agent names the tool. */
-        private volatile String lacking = "not bound yet";
+        private volatile boolean embeds;
+
+        BaseFactory() {
+            super(VectorStoreService.class, "mc-vector-store's VectorStorePlugin");
+        }
 
         @Override public String group() { return "knowledge"; }
 
-        /** One look at the environment: what it lacks, and the stores only where it lacks nothing. */
         @Override public void bind(ToolEnvironment env) {
-            this.lacking = DefaultVectorStores.lacking(env).orElse(null);
-            this.stores = lacking == null ? VectorStores.fromEnvironment(env).orElse(null) : null;
+            super.bind(env);
+            embeds = env.get(LlmEmbeddingGateway.class).isPresent();
         }
 
-        @Override public boolean isAvailable() { return stores != null; }
+        @Override public boolean isAvailable() { return super.isAvailable() && embeds; }
 
+        /** Without an embedding model first: then the vector stores could do nothing even where they are. */
         @Override public String unavailableBecause() {
-            return lacking != null ? lacking : ToolFactory.super.unavailableBecause();
+            return embeds ? super.unavailableBecause() : "the runtime provides no "
+                    + LlmEmbeddingGateway.class.getSimpleName() + " — the vector stores need an embedding model";
         }
     }
 
     public static final class UpsertFactory extends BaseFactory {
         @Override public String name() { return UpsertTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new UpsertTool(stores, caller.orElse(null));
+            return new UpsertTool(service(), caller.orElse(ToolCallScope.NONE));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
         @Override public String name() { return SearchTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new SearchTool(stores, caller.orElse(null));
+            return new SearchTool(service(), caller.orElse(ToolCallScope.NONE));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
         @Override public String name() { return DeleteFileTool.NAME; }
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new DeleteFileTool(stores, caller.orElse(null));
+            return new DeleteFileTool(service(), caller.orElse(ToolCallScope.NONE));
         }
     }
 
-    record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record UpsertTool(VectorStoreService service, ToolCallScope callScope) implements Tool {
         public static final String NAME = "vector_upsert";
 
 
@@ -153,7 +161,7 @@ public final class VectorTools {
                     || !(arguments.get("chunks") instanceof List<?> rawChunks) || rawChunks.isEmpty()) {
                 return "Error: 'store', 'file_id' and a non-empty 'chunks' array are required.";
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(service, storeName, callScope);
             if (denied != null) {
                 return denied;
             }
@@ -170,49 +178,34 @@ public final class VectorTools {
             }
             try {
                 String name = str(arguments, "name") == null ? fileId : str(arguments, "name");
-                List<VectorStore.TextChunk> chunks = new ArrayList<>(texts.size());
+                List<TextChunk> chunks = new ArrayList<>(texts.size());
                 for (int i = 0; i < texts.size(); i++) {
                     Map<String, String> metadata = titles.get(i).isBlank()
                             ? Map.of("file", name)
                             : Map.of("file", name, "title", titles.get(i));
-                    chunks.add(VectorStore.TextChunk.of(texts.get(i)).withMetadata(metadata));
+                    chunks.add(TextChunk.of(texts.get(i)).withMetadata(metadata));
                 }
-                String scopeArg = str(arguments, "scope");
-                VectorStoreInstance.Scope scope = switch (scopeArg == null ? "global" : scopeArg) {
-                    case "session" -> VectorStoreInstance.Scope.SESSION;
-                    case "agent" -> VectorStoreInstance.Scope.AGENT;
-                    default -> VectorStoreInstance.Scope.GLOBAL;
-                };
-                String scopeRef = switch (scope) {
-                    case SESSION -> callScope == null ? null
-                            : callScope.sessionId().map(SessionId::value).orElse(null);
-                    case AGENT -> callScope == null ? null : callScope.agentId().map(AgentId::value).orElse(null);
-                    case GLOBAL -> null;
-                };
-                // The chat's own upload store is registered as the chat's whatever
-                // scope was asked for — otherwise its owner is never recorded.
-                SessionId ownChat = ownChatStore(storeName, callScope);
-                if (ownChat != null) {
-                    scope = VectorStoreInstance.Scope.SESSION;
-                    scopeRef = ownChat.value();
+                Optional<StoreScope> scope = scope(str(arguments, "scope"), callScope);
+                if (scope.isEmpty()) {
+                    return "Error: scope '" + str(arguments, "scope") + "' needs a chat session or an agent "
+                            + "to tie the store to, and this call has none.";
                 }
-                // A session-scoped store is the chat's user's, like an upload store.
-                String owner = scope == VectorStoreInstance.Scope.SESSION && callScope != null
-                        ? callScope.userId().map(UserId::value).orElse(null) : null;
-                VectorStore store = stores.open(storeName, str(arguments, "template"), scope, scopeRef, owner);
+                VectorStore store = service.getOrCreate(storeName, VectorStoreSpec.of()
+                        .withTemplate(str(arguments, "template"))
+                        .withScope(scope.get())
+                        .withCaller(caller(callScope)));
                 EntityRef ref = "file".equals(str(arguments, "type"))
-                        ? EntityRef.of(EntityType.FILE, EntityRef.FILE_STORE, fileId)
+                        ? EntityRef.file(fileId)
                         : store.documentRef(fileId);
                 // A stored file is one entry, shared by every store and chat that
                 // lists it, and its text is the file's: once indexed, a call only
                 // lists it here — it never replaces what the others find.
-                if (ref.type().equals(EntityType.FILE) && store.indexed(ref)) {
-                    store.add(ref);
+                if (ref.type() == EntityType.FILE && store.isIndexed(ref)) {
+                    store.addMember(ref);
                     return "File '" + fileId + "' is already indexed — listed in store '" + storeName
                             + "'; its indexed text stays as it is, the chunks given were not stored.";
                 }
-                String storeOwner = store.settings().owner();
-                long stored = store.put(ref, storeOwner == null ? null : UserId.of(storeOwner), version(chunks), chunks);
+                long stored = store.index(ref, TextChunk.versionOf(chunks), chunks);
                 return "Stored " + stored + " chunk(s) for file '" + fileId + "' in store '" + storeName + "'.";
             } catch (RuntimeException e) {
                 return "Error: vector_upsert failed: " + e.getMessage();
@@ -220,7 +213,7 @@ public final class VectorTools {
         }
     }
 
-    record SearchTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record SearchTool(VectorStoreService service, ToolCallScope callScope) implements Tool {
         public static final String NAME = "vector_search";
 
 
@@ -269,22 +262,22 @@ public final class VectorTools {
             if (storeName == null) {
                 // The chat's store, not the session's own: a sub-agent's session
                 // has no uploads — the files were attached to the chat above it.
-                SessionId chat = chatSession(callScope);
-                if (chat == null) {
+                Optional<SessionId> chat = callScope.rootSessionId().or(callScope::sessionId);
+                if (chat.isEmpty()) {
                     return "Error: no 'store' given and no chat session to default to.";
                 }
-                storeName = sessionStoreName(chat);
+                storeName = service.chatStoreName(chat.get());
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(service, storeName, callScope);
             if (denied != null) {
                 return denied;
             }
             int topK = clamp(arguments.get("top_k"), 5, 20);
             try {
-                VectorStore store = stores.store(storeName);
-                Set<EntityRef> within = null;
+                VectorStore store = service.get(storeName);
+                Optional<Set<EntityRef>> within = Optional.empty();
                 if (arguments.get("entities") instanceof List<?> entities && !entities.isEmpty()) {
-                    within = store.select(entities.stream().map(EntitySelector::of).toList());
+                    within = Optional.of(store.select(entities.stream().map(VectorTools::selector).toList()));
                 }
                 List<MetadataFilter> filters = new ArrayList<>();
                 if (arguments.get("where") instanceof Map<?, ?> where) {
@@ -316,7 +309,7 @@ public final class VectorTools {
         }
     }
 
-    record DeleteFileTool(VectorStores stores, ToolCallScope callScope) implements Tool {
+    record DeleteFileTool(VectorStoreService service, ToolCallScope callScope) implements Tool {
         public static final String NAME = "vector_delete_file";
 
 
@@ -346,16 +339,16 @@ public final class VectorTools {
             if (storeName == null || fileId == null) {
                 return "Error: 'store' and 'file_id' are required.";
             }
-            String denied = refusedStore(stores, storeName, callScope);
+            String denied = refusedStore(service, storeName, callScope);
             if (denied != null) {
                 return denied;
             }
             try {
-                VectorStore store = stores.store(storeName);
+                VectorStore store = service.get(storeName);
                 int removed = 0;
                 for (EntityRef member : store.members()) {
                     if (member.id().equals(fileId)) {
-                        store.remove(member);
+                        store.removeMember(member);
                         removed++;
                     }
                 }
@@ -367,70 +360,53 @@ public final class VectorTools {
         }
     }
 
-    /** The upload store of a chat session — where attached files land. */
-    public static String sessionStoreName(SessionId sessionId) {
-        return SESSION_STORE_PREFIX + sessionId.value();
-    }
-
-    /** The chat a call belongs to: the top of its sub-agent chain, where the user's uploads are. */
-    static SessionId chatSession(ToolCallScope scope) {
-        if (scope == null) {
-            return null;
-        }
-        return scope.rootSessionId().or(scope::sessionId).orElse(null);
+    /**
+     * Who calls, as the vector stores see it: the call's user counts only inside a chat — a call
+     * outside any chat acts as a fixed {@code workflow} user, a name a real account may have — and the
+     * chats are the call's session and the top of its sub-agent chain.
+     */
+    static VectorStoreCaller caller(ToolCallScope scope) {
+        Set<SessionId> chats = new LinkedHashSet<>();
+        scope.sessionId().ifPresent(chats::add);
+        scope.rootSessionId().ifPresent(chats::add);
+        Optional<UserId> user = scope.inSession() ? scope.userId() : Optional.empty();
+        return VectorStoreCaller.of(user, chats);
     }
 
     /**
-     * {@link ChatStorePolicy} for a tool call: the call's user counts only inside a chat, and the
-     * chat is the call's session or the top of its sub-agent chain. A call outside any chat
-     * reaches no chat's store: such runs act as a fixed {@code workflow} user, a name a real
-     * account may have.
-     *
-     * @return the tool's error text, or {@code null} when access is fine
+     * The tool's error text when {@code caller} may not reach the store, else {@code null}.
      */
-    static String refusedStore(VectorStores stores, String storeName, ToolCallScope callScope) {
-        VectorStoreInstance registered = stores.registry().instance(storeName).orElse(null);
-        UserId user = callScope == null || callScope.sessionId().isEmpty() ? null : callScope.userId().orElse(null);
-        return ChatStorePolicy.reachable(storeName, registered, user, session -> inChat(session, callScope))
-                ? null : refusal(storeName);
+    static String refusedStore(VectorStoreService service, String storeName, ToolCallScope callScope) {
+        return service.isReachable(storeName, caller(callScope)) ? null
+                : "Error: store '" + storeName + "' holds another chat's uploads and is not accessible "
+                        + "here. Omit 'store' to search the files attached to this chat.";
     }
 
-    /** The chat whose own upload store {@code storeName} is — the call's session or its root — or null. */
-    static SessionId ownChatStore(String storeName, ToolCallScope scope) {
-        return ChatStorePolicy.nameSession(storeName)
-                .filter(session -> inChat(session, scope))
-                .map(SessionId::of)
-                .orElse(null);
+    /** The scope a new store is tied to; empty when the call has no chat or agent the scope asks for. */
+    private static Optional<StoreScope> scope(String scope, ToolCallScope callScope) {
+        return switch (scope == null ? "global" : scope) {
+            case "session" -> callScope.sessionId().map(StoreScope::session);
+            case "agent" -> callScope.agentId().map(StoreScope::agent);
+            default -> Optional.of(StoreScope.GLOBAL);
+        };
     }
 
-    /** Whether the call runs in the chat with this session id, or in a sub-agent of it. */
-    private static boolean inChat(String session, ToolCallScope scope) {
-        if (scope == null) {
-            return false;
+    /** From a tool argument: an object with {@code id} and optionally the rest, or a bare id. */
+    private static EntitySelector selector(Object raw) {
+        if (!(raw instanceof Map<?, ?> map)) {
+            return EntitySelector.of(String.valueOf(raw));
         }
-        return scope.sessionId().map(SessionId::value).filter(session::equals).isPresent()
-                || scope.rootSessionId().map(SessionId::value).filter(session::equals).isPresent();
-    }
-
-    private static String refusal(String storeName) {
-        return "Error: store '" + storeName + "' holds another chat's uploads and is not accessible "
-                + "here. Omit 'store' to search the files attached to this chat.";
-    }
-
-    /** What changes when the text does — the same chunks upserted again are not embedded again. */
-    public static String version(List<VectorStore.TextChunk> chunks) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (VectorStore.TextChunk chunk : chunks) {
-                digest.update(chunk.text().getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-                digest.update(new java.util.TreeMap<>(chunk.metadata()).toString().getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-            }
-            return HexFormat.of().formatHex(digest.digest()).substring(0, 32);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+        EntitySelector selector = EntitySelector.of(String.valueOf(map.get("id")));
+        if (map.get("type") instanceof String type && !type.isBlank()) {
+            selector = selector.withType(EntityType.fromWire(type));
         }
+        if (map.get("source") instanceof String source && !source.isBlank()) {
+            selector = selector.withSource(source);
+        }
+        if (map.get("container") instanceof String container && !container.isBlank()) {
+            selector = selector.withContainer(container);
+        }
+        return selector;
     }
 
     private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {

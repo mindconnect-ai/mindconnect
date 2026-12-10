@@ -65,6 +65,11 @@ public final class ChatStorePolicy {
         return registered.flatMap(d -> d.scope().session()).map(SessionId::value).or(() -> nameSession(name));
     }
 
+    /** {@link #chatSessionOf} as a session id; empty where the name carries none that is valid. */
+    public static Optional<SessionId> chatOf(String name, Optional<VectorStoreDefinition> registered) {
+        return chatSessionOf(name, registered).flatMap(ChatStorePolicy::sessionId);
+    }
+
     /** The session a chat store's name carries; empty for any other name. */
     public static Optional<String> nameSession(String name) {
         if (!isChatStoreName(name)) {

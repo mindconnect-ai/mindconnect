@@ -1,19 +1,36 @@
-package ai.mindconnect.vectorstore.tools;
+package ai.mindconnect.agent.tools.vector;
 
-import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SharedSetting;
+import ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin;
+import ai.mindconnect.vectorstore.domain.EntityRef;
+import ai.mindconnect.vectorstore.domain.StoreScope;
+import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
+import ai.mindconnect.vectorstore.plugin.VectorStorePlugin;
+import ai.mindconnect.vectorstore.port.in.VectorStore;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,16 +40,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The knowledge tools against the memory backend with a deterministic fake
- * embedder: upsert replaces per file, search ranks semantically-near texts
+ * The knowledge tools against the vector stores on files with a deterministic
+ * fake embedder: upsert replaces per file, search ranks semantically-near texts
  * (here: identical fake vectors) first, delete empties, and the factories
- * report unavailable without the embedding services.
+ * report unavailable without the vector stores or an embedding model.
  */
 class VectorToolsTest {
 
@@ -63,28 +78,34 @@ class VectorToolsTest {
     };
 
     private ToolEnvironment env;
+    private VectorStoreService stores;
 
     @BeforeEach
     void setUp() {
         env = environment(FAKE_EMBEDDINGS, FAKE_CONFIGS);
     }
 
+    /** An environment with the vector stores on files in {@link #dir}, as the plugins install them. */
     private ToolEnvironment environment(LlmEmbeddingGateway embeddings, LlmConfigRepository configs) {
+        DefaultPluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(SharedSetting.DATA_DIRECTORY, dir);
+        registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.FILE));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(NS));
+        registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
+        registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
+        registry.provide(LlmConfigRepository.class, () -> configs);
+        registry.install(new VectorStorePlugin());
+        registry.install(new FileVectorStorePlugin());
+        stores = registry.get(VectorStoreService.class);
+        VectorStoreService service = stores;
         return new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
-                if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbeddingGateway.class) return Optional.of((T) embeddings);
-                if (type == LlmConfigRepository.class) return Optional.of((T) configs);
-                if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(new Namespace("test")));
-                return Optional.empty();
+                if (type == VectorStoreService.class) return Optional.of((T) service);
+                return type == LlmEmbeddingGateway.class ? Optional.of((T) embeddings) : Optional.empty();
             }
             @Override public Optional<String> getString(String key) {
-                return switch (key) {
-                    case "vectorStorePersistence" -> Optional.of("file");
-                    case "dataBaseDir", "defaultBaseDir" -> Optional.of(dir.toString());
-                    default -> Optional.empty();
-                };
+                return ToolEnvironment.DEFAULT_BASE_DIR.equals(key) ? Optional.of(dir.toString()) : Optional.empty();
             }
         };
     }
@@ -103,15 +124,19 @@ class VectorToolsTest {
         return ToolCallScope.ofSession(UserId.of(user), sessionId);
     }
 
-    private VectorStores stores() {
-        return VectorStores.fromEnvironment(env).orElseThrow();
-    }
-
     /** A chat's upload store as the upload pipeline registers it: session-scoped, owned by the chat's user. */
     private String uploadStore(String owner, SessionId chat) {
-        String name = "session-" + chat.value();
-        stores().open(name, null, VectorStoreInstance.Scope.SESSION, chat.value(), owner);
-        return name;
+        return stores.getOrCreateChatStore(chat, Optional.of(UserId.of(owner))).name();
+    }
+
+    /** Registers {@code name} with {@code scope}, for {@code owner}, as an admin or a program would. */
+    private void register(String name, StoreScope scope, Optional<String> owner) {
+        stores.getOrCreate(name, VectorStoreSpec.of().withScope(scope)
+                .withCaller(VectorStoreCaller.of(owner.map(UserId::of), List.of())));
+    }
+
+    private VectorStoreDefinition definition(String name) {
+        return stores.findDefinition(name).orElseThrow();
     }
 
     private static Map<String, Object> chunk(String store, String fileId, String text) {
@@ -146,15 +171,29 @@ class VectorToolsTest {
     }
 
     @Test
-    void factoriesAreUnavailableWithoutEmbeddingServices() {
+    void factoriesAreUnavailableWithoutTheVectorStores() {
+        var factory = new VectorTools.SearchFactory();
+        factory.bind(new ToolEnvironment() {
+            @Override @SuppressWarnings("unchecked")
+            public <T> Optional<T> get(Class<T> type) {
+                return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
+            }
+            @Override public Optional<String> getString(String key) { return Optional.empty(); }
+        });
+        assertThat(factory.isAvailable()).isFalse();
+        assertThat(factory.unavailableBecause()).as("said by the registry to whoever names the tool")
+                .contains("VectorStoreService").contains("VectorStorePlugin");
+    }
+
+    @Test
+    void factoriesAreUnavailableWithoutAnEmbeddingModel() {
         var factory = new VectorTools.SearchFactory();
         factory.bind(new ToolEnvironment() {
             @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
             @Override public Optional<String> getString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
-        assertThat(factory.unavailableBecause()).as("said by the registry to whoever names the tool")
-                .contains("LlmEmbeddingGateway").contains("LlmConfigRepository");
+        assertThat(factory.unavailableBecause()).contains("LlmEmbeddingGateway");
     }
 
     @Test
@@ -216,7 +255,7 @@ class VectorToolsTest {
                 .contains("the finance report");
         // ... and a sub-agent his chat started searches it without naming it.
         ToolCallScope subAgent = new ToolCallScope(Optional.of(UserId.of("bob")), Optional.of(SessionId.random()), Optional.empty(),
-                Optional.of(bobsChat), ai.mindconnect.agent.loop.domain.SessionDirectories.NONE);
+                Optional.of(bobsChat), SessionDirectories.NONE);
         assertThat(answer(tool(new VectorTools.SearchFactory(), subAgent), Map.of("query", "finance")))
                 .contains("the finance report");
 
@@ -236,7 +275,7 @@ class VectorToolsTest {
     void anUploadStoreWithoutOwnerIsReachableFromItsOwnChatUntilItGetsOne() {
         SessionId oldChat = SessionId.random();
         String oldStore = "session-" + oldChat.value();
-        stores().open(oldStore, null, VectorStoreInstance.Scope.SESSION, oldChat.value());
+        register(oldStore, StoreScope.session(oldChat), Optional.empty());
 
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", oldChat)), Map.of("query", "container")))
                 .contains("No results");
@@ -246,13 +285,13 @@ class VectorToolsTest {
         // Its own chat writes to it: the store is claimed for the chat's user.
         assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("carol", oldChat)), chunk(oldStore, "notes", "container notes")))
                 .contains("Stored 1 chunk(s)");
-        assertThat(stores().registry().instance(oldStore).orElseThrow().owner()).isEqualTo("carol");
+        assertThat(definition(oldStore).owner()).contains(UserId.of("carol"));
 
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random())), Map.of("store", oldStore, "query", "container")))
                 .contains("container notes");
     }
 
-    /** The cases where the tools once decided otherwise than REST: see {@link ChatStorePolicy}. */
+    /** The cases where the tools once decided otherwise than REST: see {@code ChatStorePolicy} of mc-vector-store. */
     @Test
     void theToolsFollowTheSharedRuleWhereTheyOnceDiffered() {
         // An owner's store whose chat is gone: the owner, from any chat of theirs.
@@ -263,8 +302,8 @@ class VectorToolsTest {
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", goneChat)), Map.of("store", goneStore, "query", "x")))
                 .startsWith("Error:");
 
-        // Session scope with no scopeRef: its owner only.
-        stores().open("ivys-notes", null, VectorStoreInstance.Scope.SESSION, null, "ivy");
+        // A session-scoped store under a free name, of a chat the caller is not in: its owner only.
+        register("ivys-notes", StoreScope.session(SessionId.random()), Optional.of("ivy"));
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("ivy", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
                 .doesNotStartWith("Error:");
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
@@ -292,29 +331,27 @@ class VectorToolsTest {
         String davesStore = "session-" + davesChat.value();
         assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("dave", davesChat)), chunk(davesStore, "early", "container notes")))
                 .contains("Stored 1 chunk(s)");
-        VectorStoreInstance registered = stores().registry().instance(davesStore).orElseThrow();
-        assertThat(registered.scope()).isEqualTo(VectorStoreInstance.Scope.SESSION);
-        assertThat(registered.scopeRef()).isEqualTo(davesChat.value());
-        assertThat(registered.owner()).isEqualTo("dave");
+        VectorStoreDefinition registered = definition(davesStore);
+        assertThat(registered.scope()).isEqualTo(StoreScope.session(davesChat));
+        assertThat(registered.owner()).contains(UserId.of("dave"));
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("dave", SessionId.random())), Map.of("store", davesStore, "query", "container")))
                 .contains("container notes");
 
         // Registered under the chat's name as GLOBAL: the chat's pipeline claims it.
         SessionId erinsChat = SessionId.random();
         String erinsStore = "session-" + erinsChat.value();
-        stores().open(erinsStore, null, VectorStoreInstance.Scope.GLOBAL, null);
-        stores().open(erinsStore, null, VectorStoreInstance.Scope.SESSION, erinsChat.value(), "erin");
-        VectorStoreInstance claimed = stores().registry().instance(erinsStore).orElseThrow();
-        assertThat(claimed.scope()).isEqualTo(VectorStoreInstance.Scope.SESSION);
-        assertThat(claimed.scopeRef()).isEqualTo(erinsChat.value());
-        assertThat(claimed.owner()).isEqualTo("erin");
+        register(erinsStore, StoreScope.GLOBAL, Optional.empty());
+        register(erinsStore, StoreScope.session(erinsChat), Optional.of("erin"));
+        VectorStoreDefinition claimed = definition(erinsStore);
+        assertThat(claimed.scope()).isEqualTo(StoreScope.session(erinsChat));
+        assertThat(claimed.owner()).contains(UserId.of("erin"));
         // An owned store is not claimed again, and nobody claims another chat's name.
-        stores().open(erinsStore, null, VectorStoreInstance.Scope.SESSION, erinsChat.value(), "mallory");
-        assertThat(stores().registry().instance(erinsStore).orElseThrow().owner()).isEqualTo("erin");
+        register(erinsStore, StoreScope.session(erinsChat), Optional.of("mallory"));
+        assertThat(definition(erinsStore).owner()).contains(UserId.of("erin"));
         String franksStore = "session-" + SessionId.random().value();
-        stores().open(franksStore, null, VectorStoreInstance.Scope.GLOBAL, null);
-        stores().open(franksStore, null, VectorStoreInstance.Scope.SESSION, SessionId.random().value(), "mallory");
-        assertThat(stores().registry().instance(franksStore).orElseThrow().owner()).isNull();
+        register(franksStore, StoreScope.GLOBAL, Optional.empty());
+        register(franksStore, StoreScope.session(SessionId.random()), Optional.of("mallory"));
+        assertThat(definition(franksStore).owner()).isEmpty();
     }
 
     @Test
@@ -333,7 +370,7 @@ class VectorToolsTest {
         String alicesStore = "session-" + alicesChat.value();
         assertThat(answer(tool(new VectorIngestFileTool.Factory(), chat("alice", alicesChat)), Map.of("path", "doc.txt", "store", alicesStore)))
                 .contains("Stored");
-        assertThat(stores().registry().instance(alicesStore).orElseThrow().owner()).isEqualTo("alice");
+        assertThat(definition(alicesStore).owner()).contains(UserId.of("alice"));
     }
 
     @Test
@@ -388,7 +425,7 @@ class VectorToolsTest {
         java.nio.file.Files.writeString(lib.resolve("guide.md"), "the finance guide\n");
         java.nio.file.Files.writeString(secret.resolve("key.md"), "the secret key\n");
         ToolCallScope scope = new ToolCallScope(Optional.of(UserId.of("alice")), Optional.empty(), Optional.empty(),
-                Optional.empty(), new ai.mindconnect.agent.loop.domain.SessionDirectories(Optional.of(project), List.of(lib)));
+                Optional.empty(), new SessionDirectories(Optional.of(project), List.of(lib)));
         Tool ingest = tool(new VectorIngestFileTool.Factory(), scope);
 
         String guide = lib.resolve("guide.md").toString();
@@ -487,63 +524,14 @@ class VectorToolsTest {
         Tool upsert = tool(new VectorTools.UpsertFactory());
         Tool delete = tool(new VectorTools.DeleteFileFactory());
         answer(upsert, Map.of("store", "kb", "file_id", "notes", "chunks", List.of(Map.of("text", "container notes"))));
-        VectorStore store = stores().store("kb");
-        var ref = store.documentRef("notes");
-        assertThat(store.indexed(ref)).isTrue();
+        VectorStore store = stores.get("kb");
+        EntityRef ref = store.documentRef("notes");
+        assertThat(store.isIndexed(ref)).isTrue();
 
         answer(delete, Map.of("store", "kb", "file_id", "notes"));
 
-        assertThat(store.indexed(ref)).isFalse();
+        assertThat(store.isIndexed(ref)).isFalse();
         assertThat(store.members()).isEmpty();
-    }
-
-    /** The version a text is ingested at names the chunker: a new chunk size cuts and embeds the text again. */
-    @Test
-    void anUnchangedTextIsEmbeddedAgainWhenTheChunkerChanges() {
-        java.util.concurrent.atomic.AtomicInteger embedded = new java.util.concurrent.atomic.AtomicInteger();
-        env = environment((config, texts) -> {
-            embedded.addAndGet(texts.size());
-            return FAKE_EMBEDDINGS.embed(config, texts);
-        }, FAKE_CONFIGS);
-        VectorStore store = stores().open("kb", null, VectorStoreInstance.Scope.GLOBAL, null);
-        var ref = store.documentRef("notes.md");
-        String text = "podman is a container engine";
-        DirectIngestion large = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE));
-        DirectIngestion small = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE)
-                .withMaxTokens(200));
-
-        large.ingest(store, ref, null, large.version(text), "notes.md", text);
-        large.ingest(store, ref, null, large.version(text), "notes.md", text);
-        assertThat(embedded.get()).as("the same text by the same chunker").isEqualTo(1);
-
-        assertThat(small.version(text)).isNotEqualTo(large.version(text));
-        small.ingest(store, ref, null, small.version(text), "notes.md", text);
-        assertThat(embedded.get()).as("the same text by another chunker").isEqualTo(2);
-    }
-
-    /** A stored file never changes: its version names the chunker alone, so it is embedded once until the chunker changes. */
-    @Test
-    void aStoredFileIsEmbeddedOnceAndAgainWhenTheChunkerChanges() {
-        java.util.concurrent.atomic.AtomicInteger embedded = new java.util.concurrent.atomic.AtomicInteger();
-        env = environment((config, texts) -> {
-            embedded.addAndGet(texts.size());
-            return FAKE_EMBEDDINGS.embed(config, texts);
-        }, FAKE_CONFIGS);
-        VectorStore store = stores().open("kb", null, VectorStoreInstance.Scope.GLOBAL, null);
-        var ref = ai.mindconnect.vectorstore.embedding.EntityRef.file("file-1");
-        String text = "podman is a container engine";
-        DirectIngestion large = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE));
-        DirectIngestion small = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE)
-                .withMaxTokens(200));
-
-        large.ingest(store, ref, null, large.version(), "podman.md", text);
-        assertThat(store.indexed(ref, large.version())).isTrue();
-        assertThat(store.indexed(ref, small.version())).as("cut by another chunker").isFalse();
-        large.ingest(store, ref, null, large.version(), "podman.md", text);
-        assertThat(embedded.get()).as("by the same chunker").isEqualTo(1);
-
-        small.ingest(store, ref, null, small.version(), "podman.md", text);
-        assertThat(embedded.get()).as("by another chunker").isEqualTo(2);
     }
 
     private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {

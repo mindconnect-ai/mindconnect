@@ -14,63 +14,43 @@
     <artifactId>mc-agent-tools-vector</artifactId>
     <name>mc-agent-tools-vector</name>
     <packaging>jar</packaging>
-    <description>Agent tools around the vector-store SPI — vector_upsert / vector_search /
-        vector_delete_file (group "knowledge"), embedding inside the tool so workflows and
-        agents only ever handle text. The ingestion pipeline itself is a workflow seed.</description>
+    <description>The knowledge tools over the VectorStoreService port — vector_upsert,
+        vector_search, vector_delete_file and vector_ingest_file (group "knowledge"), embedding
+        inside the store so workflows and agents only ever handle text.</description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-scope</artifactId>
-        </dependency>
-        <!-- FileWrites and PathLocks: registry files are written whole, one writer at a time. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-file-repo</artifactId>
-        </dependency>
-        <!-- Versions and StaleVersionException: templates are saved against the version they were read with. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-common</artifactId>
+            <artifactId>mc-vector-store-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
-        <!-- TokenCounter: the chunker counts with the runtime's tokenizer, or the estimate. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-session-api</artifactId>
+            <artifactId>mc-agent-domain</artifactId>
         </dependency>
+        <!-- Without an embedding gateway the knowledge tools are not offered. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-gateway</artifactId>
+            <artifactId>mc-llm-gateway-api</artifactId>
         </dependency>
+        <!-- The service the tests run the tools against: the base, on files or in Postgres. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-vector-store</artifactId>
+            <scope>test</scope>
         </dependency>
-        <!-- Under Postgres persistence: the registry in the runtime's database (mc-jdbc), and the
-             vectors there too, on the pgvector backend bound to the runtime's DataSource. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-file</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-vector-store-pgvector</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-api</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

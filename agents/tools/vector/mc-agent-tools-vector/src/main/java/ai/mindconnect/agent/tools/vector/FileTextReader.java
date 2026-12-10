@@ -1,4 +1,4 @@
-package ai.mindconnect.vectorstore.tools;
+package ai.mindconnect.agent.tools.vector;
 
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 

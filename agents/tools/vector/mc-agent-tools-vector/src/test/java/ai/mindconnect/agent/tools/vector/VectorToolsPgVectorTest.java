@@ -1,16 +1,27 @@
-package ai.mindconnect.vectorstore.tools;
+package ai.mindconnect.agent.tools.vector;
 
-import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SharedSetting;
+import ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin;
+import ai.mindconnect.vectorstore.adapter.pg.PgVectorStorePlugin;
+import ai.mindconnect.vectorstore.plugin.VectorStorePlugin;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,19 +35,17 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The vector tools on the pgvector backend, end to end: the template built
- * from the {@code mindconnect.vector-store.*} properties opens a store in
- * Postgres, an upsert lands as rows in that namespace's table, a search is a
+ * The vector tools on the pgvector backend, end to end: the built-in index
+ * the {@code vector-store.url/user/password} settings name keeps a store's
+ * chunks in Postgres, an upsert lands as rows in that namespace's table, a search is a
  * cosine query against pgvector, a delete empties it. Everything above the
  * backend is what the memory-backed tests cover; this one is about the wiring
- * to a real database. Skipped without one (see {@code PgVectorStoreTest}).
+ * to a real database. Skipped without one (see {@code PgEmbeddingIndexTest}).
  */
 class VectorToolsPgVectorTest {
 
@@ -78,24 +87,28 @@ class VectorToolsPgVectorTest {
     void setUp() throws Exception {
         assumeTrue(reachable(), "no pgvector Postgres reachable — skipping");
         clearRows();
+        DefaultPluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(SharedSetting.DATA_DIRECTORY, dir);
+        registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.FILE));
+        registry.set(VectorStorePlugin.URL, URL);
+        registry.set(VectorStorePlugin.USER, USER);
+        registry.set(VectorStorePlugin.PASSWORD, PASSWORD);
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(NS));
+        registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
+        registry.provide(LlmEmbeddingGateway.class, () -> FAKE_EMBEDDINGS);
+        registry.provide(LlmConfigRepository.class, () -> FAKE_CONFIGS);
+        registry.install(new VectorStorePlugin());
+        registry.install(new FileVectorStorePlugin());
+        registry.install(new PgVectorStorePlugin());
+        VectorStoreService stores = registry.get(VectorStoreService.class);
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
-                if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbeddingGateway.class) return Optional.of((T) FAKE_EMBEDDINGS);
-                if (type == LlmConfigRepository.class) return Optional.of((T) FAKE_CONFIGS);
-                if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(NS));
-                return Optional.empty();
+                if (type == VectorStoreService.class) return Optional.of((T) stores);
+                return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
             }
             @Override public Optional<String> getString(String key) {
-                return switch (key) {
-                    case "vectorStorePersistence" -> Optional.of("postgres");
-                    case "vectorStoreUrl" -> Optional.of(URL);
-                    case "vectorStoreUser" -> Optional.of(USER);
-                    case "vectorStorePassword" -> Optional.of(PASSWORD);
-                    case "dataBaseDir", "defaultBaseDir" -> Optional.of(dir.toString());
-                    default -> Optional.empty();
-                };
+                return Optional.empty();
             }
         };
     }
@@ -128,7 +141,7 @@ class VectorToolsPgVectorTest {
 
     private Tool tool(VectorTools.BaseFactory factory) {
         factory.bind(env);
-        assertThat(factory.isAvailable()).as("the pgvector backend is discovered").isTrue();
+        assertThat(factory.isAvailable()).as("the vector stores are bound").isTrue();
         return factory.create(null, Optional.empty());
     }
 

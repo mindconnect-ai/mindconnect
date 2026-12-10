@@ -1,4 +1,4 @@
-ai.mindconnect.vectorstore.tools.VectorTools$UpsertFactory
-ai.mindconnect.vectorstore.tools.VectorTools$SearchFactory
-ai.mindconnect.vectorstore.tools.VectorTools$DeleteFileFactory
-ai.mindconnect.vectorstore.tools.VectorIngestFileTool$Factory
+ai.mindconnect.agent.tools.vector.VectorTools$UpsertFactory
+ai.mindconnect.agent.tools.vector.VectorTools$SearchFactory
+ai.mindconnect.agent.tools.vector.VectorTools$DeleteFileFactory
+ai.mindconnect.agent.tools.vector.VectorIngestFileTool$Factory

@@ -7,15 +7,10 @@ import ai.mindconnect.vectorstore.domain.TextChunk;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.out.TextChunker;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeMap;
 
 /**
  * Workflow-free ingestion: plain text in, embedded chunks in the index out —
@@ -57,23 +52,7 @@ public final class DirectIngestion {
         if (ref.type() == EntityType.FILE) {
             return "1:" + chunker.version();
         }
-        return version(List.of(TextChunk.of(text).withMetadata(Map.of("chunker", chunker.version()))));
-    }
-
-    /** What changes when the text does — the same chunks indexed again are not embedded again. */
-    public static String version(List<TextChunk> chunks) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (TextChunk chunk : chunks) {
-                digest.update(chunk.text().getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-                digest.update(new TreeMap<>(chunk.metadata()).toString().getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) 0);
-            }
-            return HexFormat.of().formatHex(digest.digest()).substring(0, 32);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return TextChunk.versionOf(List.of(TextChunk.of(text).withMetadata(Map.of("chunker", chunker.version()))));
     }
 
     /**

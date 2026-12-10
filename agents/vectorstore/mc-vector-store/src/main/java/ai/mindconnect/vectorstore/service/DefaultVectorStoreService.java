@@ -95,6 +95,12 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     }
 
     @Override
+    public Optional<SessionId> chatOf(String name) {
+        namespacePreparation.ensure();
+        return ChatStorePolicy.chatOf(name, vectorStoreDefinitionRepository.findById(name));
+    }
+
+    @Override
     public boolean isReachable(String name, VectorStoreCaller caller) {
         namespacePreparation.ensure();
         return ChatStorePolicy.isReachable(name, vectorStoreDefinitionRepository.findById(name), caller);

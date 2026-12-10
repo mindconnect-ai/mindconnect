@@ -41,6 +41,12 @@ public interface VectorStoreService {
     /** The name of {@code chat}'s upload store. */
     String chatStoreName(SessionId chat);
 
+    /**
+     * The chat whose upload store {@code name} is: the session it is registered for, else the one its name
+     * carries; empty for a knowledge base.
+     */
+    Optional<SessionId> chatOf(String name);
+
     /** Whether {@code caller} may reach the store: a knowledge base is open, a chat's upload store is not. */
     boolean isReachable(String name, VectorStoreCaller caller);
 
