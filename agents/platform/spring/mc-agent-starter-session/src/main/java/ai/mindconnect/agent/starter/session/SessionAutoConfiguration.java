@@ -93,7 +93,7 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
 import ai.mindconnect.user.plugin.UserPlugin;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
@@ -252,7 +252,7 @@ public class SessionAutoConfiguration {
     @Bean
     ApplicationListener<ContextRefreshedEvent> storedSecretRewrite(
             ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
-            ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStores> vectorStores,
+            ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStoreService> vectorStores,
             ScopeSupplier scope, Environment environment) {
         Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
         // The stores are asked only where there is a key: without one there is nothing to rewrite.
@@ -382,7 +382,7 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("taskQueue", LocalTaskQueue.class,
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
-                    RegistryExport.of("vectorStores", VectorStores.class),
+                    RegistryExport.of("vectorStoreService", VectorStoreService.class),
                     RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }

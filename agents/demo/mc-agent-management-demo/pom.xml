@@ -32,10 +32,18 @@
             <artifactId>mc-agent-management-bundle</artifactId>
             <type>pom</type>
         </dependency>
-        <!-- The knowledge tools (vector_search and the others) and the vector stores they search, for KnowledgeDemo. -->
+        <!-- The knowledge tools (vector_search and the others) and the vector stores they search, on files, for KnowledgeDemo. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-vector</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-file</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

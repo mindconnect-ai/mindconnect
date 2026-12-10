@@ -8,7 +8,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Ingesting a stored file reads it as the caller: a file the caller may not
  * read is reported like a missing one, before any store is touched.
  */
-class VectorStoreServiceIngestTest {
+class VectorStoreRestServiceIngestTest {
 
     @TempDir
     Path dir;
@@ -43,11 +43,11 @@ class VectorStoreServiceIngestTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         beans.addBean("files", files);
-        VectorStoreService service = new VectorStoreService(beans.getBeanProvider(VectorStores.class),
-                beans.getBeanProvider(FileStore.class), beans.getBeanProvider(WorkflowDataRepository.class),
-                dir.resolve("tools").toString(),
-                beans.getBeanProvider(ai.mindconnect.common.env.EnvVarResolver.class),
-                registry, beans.getBeanProvider(DocumentTextReader.class));
+        VectorStoreRestService service = new VectorStoreRestService(beans.getBeanProvider(VectorStoreService.class),
+                beans.getBeanProvider(FileStore.class), dir.resolve("tools").toString(),
+                beans.getBeanProvider(DocumentTextReader.class),
+                new IngestionWorkflowExecution(beans.getBeanProvider(WorkflowDataRepository.class),
+                        beans.getBeanProvider(ai.mindconnect.common.env.EnvVarResolver.class), registry));
 
         assertThatThrownBy(() -> service.ingestStoredFile("handbook", alices.id().value(), UserId.of("bob")))
                 .isInstanceOf(IllegalArgumentException.class)

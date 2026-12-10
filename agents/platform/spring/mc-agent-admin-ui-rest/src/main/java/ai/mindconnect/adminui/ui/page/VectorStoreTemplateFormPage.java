@@ -6,9 +6,8 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiPage;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.List;
 
@@ -20,7 +19,7 @@ import java.util.List;
  */
 public final class VectorStoreTemplateFormPage extends AdminPage {
 
-    public static final String BUILT_IN_NOTE = "'" + VectorStores.DEFAULT_TEMPLATE
+    public static final String BUILT_IN_NOTE = "'" + VectorStoreTemplate.DEFAULT
             + "' is the built-in template: it follows the mindconnect.vector-store.* properties "
             + "(embedding config: mindconnect.vector-store.embedding-config) and cannot be changed here.";
 
@@ -58,7 +57,7 @@ public final class VectorStoreTemplateFormPage extends AdminPage {
                                 : "Unique template name, e.g. knowledge or chat-uploads"))
                 // The version this form was opened with (0 for new): the save is refused if it changed since.
                 .field(UiField.hidden("version",
-                        isNew || t.version() == null ? "0" : t.version().toString()))
+                        isNew ? "0" : t.version().map(String::valueOf).orElse("0")))
                 .field(UiField.select("embeddingConfig", "Embedding Config",
                         t == null ? "embeddings" : t.embeddingConfig(), embeddingOptions)
                         .asEditable()
@@ -70,7 +69,7 @@ public final class VectorStoreTemplateFormPage extends AdminPage {
                         .asEditable()
                         .hint("Where the chunks of this template's stores are kept — see the Indexes tab"))
                 .field(UiField.text("ingestionWorkflow", "Ingestion Workflow",
-                        t == null ? "file-ingestion" : t.ingestionWorkflow()).asEditable()
+                        t == null ? "file-ingestion" : t.ingestionWorkflow().orElse(null)).asEditable()
                         .hint("Workflow started by 'Ingest file…' on stores of this template"))
                 .field(UiField.text("description", "Description",
                         t == null || builtIn ? null : t.metadata().get("description")).asEditable());

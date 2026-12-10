@@ -7,8 +7,9 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,14 +28,14 @@ class StoredSecretRewrite {
 
     private final SecretCipher encryption;
     private final LlmConfigRepository llmConfigRepository;
-    private final VectorStores vectorStores;
+    private final VectorStoreService vectorStoreService;
     private final ScopeSupplier scope;
 
-    StoredSecretRewrite(SecretCipher encryption, LlmConfigRepository llmConfigRepository, VectorStores vectorStores,
-                        ScopeSupplier scope) {
+    StoredSecretRewrite(SecretCipher encryption, LlmConfigRepository llmConfigRepository,
+                        VectorStoreService vectorStoreService, ScopeSupplier scope) {
         this.encryption = encryption;
         this.llmConfigRepository = llmConfigRepository;
-        this.vectorStores = vectorStores;
+        this.vectorStoreService = vectorStoreService;
         this.scope = scope;
     }
 
@@ -76,10 +77,13 @@ class StoredSecretRewrite {
 
     private int rewriteIndexes() {
         int rewritten = 0;
-        for (IndexDefinition index : vectorStores.registry().indexes()) {
-            String password = encryption.reencryptEarlierScheme(index.password());
-            if (password != null && !password.equals(index.password())) {
-                vectorStores.saveIndex(index.withPassword(password));
+        // A built-in index is the host's, from its settings: only the namespace's own definitions are stored.
+        for (IndexView view : vectorStoreService.findIndexes()) {
+            IndexDefinition index = view.definition();
+            String stored = index.password().orElse(null);
+            String password = view.builtIn() ? null : encryption.reencryptEarlierScheme(stored);
+            if (password != null && !password.equals(stored)) {
+                vectorStoreService.saveIndex(index.withPassword(password));
                 rewritten++;
             }
         }

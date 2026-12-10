@@ -6,7 +6,7 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiPage;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.List;
 
@@ -29,7 +29,7 @@ public final class VectorStoreFormPage extends AdminPage {
         UiForm form = UiForm.of("vs-store-form", "New Store")
                 .field(UiField.text("name", "Name", null).asEditable()
                         .hint("Store name, e.g. project-x-knowledge"))
-                .field(UiField.select("template", "Template", VectorStores.DEFAULT_TEMPLATE, templateOptions)
+                .field(UiField.select("template", "Template", VectorStoreTemplate.DEFAULT, templateOptions)
                         .asEditable()
                         .hint("The template's settings are copied onto the store at creation"));
         form.action(UiAction.primary("create", "Create").icon("add")

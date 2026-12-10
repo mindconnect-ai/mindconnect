@@ -1,20 +1,16 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
-import ai.mindconnect.vectorstore.tools.VectorStores;
+import ai.mindconnect.agentrest.VectorStoreFixture;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,11 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 /**
  * The copy of an attached file lands in the session's own directory, and the
@@ -51,31 +44,16 @@ class SessionFileServiceWorkingDirTest {
     private UserHome home;
     private StubFileStore files;
     private SessionFileService service;
-    private VectorStores stores;
+    private VectorStoreService stores;
 
     @BeforeEach
     void setUp() {
         sessions = new ai.mindconnect.agentrest.SessionFixture();
         home = UserHome.of(temp.resolve("home").resolve("{user}").toString());
         files = new StubFileStore();
-        stores = VectorStores.fromEnvironment(new ToolEnvironment() {
-            @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
-                if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
-                if (type == LlmEmbeddingGateway.class) return Optional.of((T) mock(LlmEmbeddingGateway.class));
-                if (type == LlmConfigRepository.class) return Optional.of((T) mock(LlmConfigRepository.class));
-                if (type == ScopeSupplier.class) return Optional.of((T) ScopeSupplier.fixed(new Namespace("test")));
-                return Optional.empty();
-            }
-
-            @Override
-            public Optional<String> getString(String key) {
-                return "dataBaseDir".equals(key) ? Optional.of(temp.resolve("data").toString()) : Optional.empty();
-            }
-        }).orElseThrow();
+        stores = VectorStoreFixture.inMemory();
         // Direct ingestion — no workflow engine; an empty file needs no embeddings either.
-        stores.registry().saveTemplate(new VectorStoreTemplate(SessionFileService.CHAT_UPLOADS_TEMPLATE,
-                "embeddings", null, Map.of()));
+        stores.saveTemplate(VectorStoreTemplate.of(VectorStoreTemplate.CHAT_UPLOADS, "embeddings"));
         service = new SessionFileService(files, provider(stores), provider(null), sessions.runtime(),
                 provider(null), temp.resolve("tools").toString(), provider(home),
                 provider(null));
@@ -112,12 +90,12 @@ class SessionFileServiceWorkingDirTest {
         Path own = home.sessionDirOf("dave", session.id().value()).orElseThrow();
         assertThat(own.resolve("uploads").resolve("report.md")).exists();
         String store = "session-" + session.id().value();
-        assertThat(stores.registry().instance(store)).isPresent();
+        assertThat(stores.findDefinition(store)).isPresent();
 
         service.deleted(id(session), session.userId());
 
         assertThat(own).doesNotExist();
-        assertThat(stores.registry().instance(store)).isEmpty();
+        assertThat(stores.findDefinition(store)).isEmpty();
     }
 
     @Test

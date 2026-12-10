@@ -1,7 +1,6 @@
 package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
-import ai.mindconnect.agentrest.service.VectorStoreService.IndexInfo;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -11,7 +10,9 @@ import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiTrigger;
-import ai.mindconnect.vectorstore.tools.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexDefinition;
+import ai.mindconnect.vectorstore.domain.IndexKind;
+import ai.mindconnect.vectorstore.domain.IndexView;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,14 +30,14 @@ public final class VectorIndexFormPage extends AdminPage {
 
     private static final String BASE = "/admin/vector-stores";
 
-    private final IndexInfo info;
+    private final IndexView info;
     private final Optional<String> systemDatabase;
 
     /**
      * @param info           the index to edit; {@code null} for a new one
      * @param systemDatabase where the application's own database is; empty when it runs without one
      */
-    public VectorIndexFormPage(IndexInfo info, Optional<String> systemDatabase) {
+    public VectorIndexFormPage(IndexView info, Optional<String> systemDatabase) {
         this.info = info;
         this.systemDatabase = systemDatabase;
     }
@@ -51,17 +52,18 @@ public final class VectorIndexFormPage extends AdminPage {
                 .field(UiField.text("name", "Name", isNew ? null : index.name()).asEditable()
                         .hint(builtIn ? "Saving keeps this name: the namespace's stores of it move to what you set here."
                                 : "Lower case letters, digits, '.', '_' and '-' — what templates name"))
-                .field(UiField.select("kind", "Kind", isNew ? IndexDefinition.PGVECTOR : index.kind(), List.of(
-                        UiField.Option.of(IndexDefinition.PGVECTOR, "Postgres (pgvector)"),
-                        UiField.Option.of(IndexDefinition.FILE, "Files"))).asEditable()
+                .field(UiField.select("kind", "Kind", (isNew ? IndexKind.PGVECTOR : index.kind()).wireName(), List.of(
+                        UiField.Option.of(IndexKind.PGVECTOR.wireName(), "Postgres (pgvector)"),
+                        UiField.Option.of(IndexKind.FILE.wireName(), "Files"))).asEditable()
                         // Switching the kind swaps the fields below: a table and a database for
                         // pgvector, a directory for files.
                         .onChange(UiTrigger.api("POST", BASE + "/indexes/kind-fields", "vs-index-form")))
-                .content(pgvectorGroup(!isNew && !index.pgvector(), isNew ? null : index.table(),
-                        isNew || index.url() == null ? SYSTEM_DATABASE : OWN_DATABASE, systemDatabase))
-                .content(ownDatabaseGroup((!isNew && !index.pgvector()) || isNew || index.url() == null,
-                        isNew ? null : index.url(), isNew ? null : index.user(), !isNew && index.password() != null))
-                .content(fileGroup(isNew || index.pgvector(), isNew ? null : index.directory()))
+                .content(pgvectorGroup(!isNew && !index.isPgvector(), isNew ? null : index.table().orElse(null),
+                        isNew || index.url().isEmpty() ? SYSTEM_DATABASE : OWN_DATABASE, systemDatabase))
+                .content(ownDatabaseGroup((!isNew && !index.isPgvector()) || isNew || index.url().isEmpty(),
+                        isNew ? null : index.url().orElse(null), isNew ? null : index.user().orElse(null),
+                        !isNew && index.password().isPresent()))
+                .content(fileGroup(isNew || index.isPgvector(), isNew ? null : index.directory().orElse(null)))
                 .field(UiField.text("description", "Description", isNew ? null : index.description()).asEditable());
         form.action(UiAction.primary("save", "Save").icon("save").dispatch("POST", BASE + "/indexes", "vs-index-form"))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel").dispatch("GET", BASE))
@@ -75,7 +77,7 @@ public final class VectorIndexFormPage extends AdminPage {
      * @param passwordSet whether a password is stored for the index the form names
      */
     public static UiPatch kindFields(FormBody body, boolean passwordSet, Optional<String> systemDatabase) {
-        boolean pgvector = !IndexDefinition.FILE.equals(body.str("kind"));
+        boolean pgvector = !IndexKind.FILE.wireName().equals(body.str("kind"));
         String database = OWN_DATABASE.equals(body.str("database")) ? OWN_DATABASE : SYSTEM_DATABASE;
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace("vs-index-pgvector", pgvectorGroup(!pgvector,

@@ -10,7 +10,7 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTrigger;
-import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
+import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 
 import java.util.List;
 import java.util.Map;
@@ -65,19 +65,19 @@ public final class FileUsageDialogComponent implements UiComponent {
         }
         body.child(chatsOfFile.isEmpty() ? UiText.of("vs-file-no-chats", "Not attached to any of your chats.") : chats);
 
-        List<VectorStoreInstance> storesOfFile = fileUsage.storesOf(id);
+        List<VectorStoreDefinition> storesOfFile = fileUsage.storesOf(id);
         UiTable storeTable = UiTable.of("vs-file-stores", "Vector stores (" + storesOfFile.size() + ")")
                 .stackOnMobile(true)
                 .column(UiTable.Column.text("name", "Store"))
                 .column(UiTable.Column.text("template", "Template"))
                 .column(UiTable.Column.text("scope", "Scope"))
                 .rowAction(UiAction.secondary("view", "View").icon("show").onClick(UiTrigger.go(BASE + "/stores/{id}")));
-        for (VectorStoreInstance instance : storesOfFile) {
+        for (VectorStoreDefinition definition : storesOfFile) {
             storeTable.row(Map.of(
-                    "id", instance.name(),
-                    "name", instance.name(),
-                    "template", instance.templateName() == null ? "" : instance.templateName(),
-                    "scope", instance.scope().toString()));
+                    "id", definition.name(),
+                    "name", definition.name(),
+                    "template", definition.templateName().orElse(""),
+                    "scope", StoreScopeLabel.of(definition.scope())));
         }
         body.child(storesOfFile.isEmpty() ? UiText.of("vs-file-no-stores", "Not listed in any vector store.")
                 : storeTable);

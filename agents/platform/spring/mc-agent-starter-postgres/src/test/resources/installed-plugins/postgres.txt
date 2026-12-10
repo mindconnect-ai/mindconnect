@@ -28,6 +28,9 @@ trace-repository-file ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRe
 trace-repository-pg ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
 user-memory-repository-pg ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin
+vector-stores ai.mindconnect.vectorstore.plugin.VectorStorePlugin
+vector-stores-file ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin
+vector-stores-pg ai.mindconnect.vectorstore.adapter.pg.PgVectorStorePlugin
 workflow-repository-file ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin
 workflow-repository-pg ai.mindconnect.workflow.persistence.pg.PgWorkflowRepositoryPlugin
 runtime ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin
@@ -128,7 +131,8 @@ ai.mindconnect.llm.model.port.out.LlmModelBundle <- application
 ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
 ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.taskqueue.TaskQueue <- application
-ai.mindconnect.vectorstore.tools.VectorStores <- files
+ai.mindconnect.vectorstore.plugin.VectorStorePersistence <- vector-stores-pg
+ai.mindconnect.vectorstore.port.in.VectorStoreService <- vector-stores
 ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repository
 ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository <- workflow-repository
 ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
@@ -161,6 +165,7 @@ ai.mindconnect.llm.management.port.out.LlmScopeSupplier
 ai.mindconnect.plugin.setting.SettingService
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue
+ai.mindconnect.vectorstore.plugin.VectorStorePersistence
 ai.mindconnect.workflow.persistence.port.WorkflowPartition
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
 java.time.Clock
@@ -177,6 +182,9 @@ ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.sessi
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
 ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundPluginToolResolver @-1000, ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]
+ai.mindconnect.vectorstore.plugin.EmbeddingIndexProvider [ai.mindconnect.vectorstore.adapter.file.FileEmbeddingIndexProvider, ai.mindconnect.vectorstore.adapter.pg.PgEmbeddingIndexProvider]
+ai.mindconnect.vectorstore.plugin.VectorStoreImportSource [ai.mindconnect.vectorstore.plugin.VectorStoreImportSource]
+ai.mindconnect.vectorstore.service.LegacyStoreSource [ai.mindconnect.vectorstore.adapter.file.JsonlLegacyStoreSource, ai.mindconnect.vectorstore.adapter.pg.VsTableLegacyStoreSource]
 com.fasterxml.jackson.databind.Module [ai.mindconnect.agent.jackson.IdJsonModule, ai.mindconnect.llm.jackson.LlmJsonModule]
 == hooks
 answer [before=[], after=[ai.mindconnect.agent.plugin.guard.OutputGuardPlugin], around=[], listeners=[]]
@@ -231,6 +239,8 @@ persistence.todo-lists.datasource
 persistence.todo-lists.kind
 persistence.user-memories.datasource
 persistence.user-memories.kind
+persistence.vector-store.datasource
+persistence.vector-store.kind
 persistence.workflows.datasource
 persistence.workflows.kind
 sessions.retention
@@ -247,7 +257,6 @@ tools.working-dir-root
 users.home
 vector-store.embedding-config
 vector-store.password
-vector-store.persistence
 vector-store.url
 vector-store.user
 working-dirs.choice
