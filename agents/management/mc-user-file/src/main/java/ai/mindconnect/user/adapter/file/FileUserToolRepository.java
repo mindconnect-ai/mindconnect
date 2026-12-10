@@ -18,30 +18,30 @@ import java.util.Optional;
  */
 public class FileUserToolRepository implements UserToolRepository {
 
-    private final SystemDocumentDirectory<UserTool> tools;
+    private final SystemDocumentDirectory<UserTool> toolDirectory;
 
     public FileUserToolRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.tools = new SystemDocumentDirectory<>(storageDir, "user-tools", UserTool.class, json);
+        this.toolDirectory = new SystemDocumentDirectory<>(storageDir, "user-tools", UserTool.class, json);
     }
 
     @Override
     public void save(UserTool tool) {
-        tools.save(tool.id().value(), tool);
+        toolDirectory.save(tool.id().value(), tool);
     }
 
     @Override
     public Optional<UserTool> findById(UserToolId id) {
-        return tools.findById(id.value()).filter(tool -> tool.id().equals(id));
+        return toolDirectory.findById(id.value()).filter(tool -> tool.id().equals(id));
     }
 
     @Override
     public List<UserTool> findByUser(UserId userId) {
-        return tools.findAll().stream().filter(tool -> tool.userId().equals(userId)).toList();
+        return toolDirectory.findAll().stream().filter(tool -> tool.userId().equals(userId)).toList();
     }
 
     @Override
     public void deleteById(UserToolId id) {
-        tools.deleteById(id.value());
+        toolDirectory.deleteById(id.value());
     }
 }

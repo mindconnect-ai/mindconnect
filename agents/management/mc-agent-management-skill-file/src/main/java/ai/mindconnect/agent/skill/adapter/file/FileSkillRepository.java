@@ -29,10 +29,10 @@ public class FileSkillRepository implements SkillRepository {
     private static final Logger log = LoggerFactory.getLogger(FileSkillRepository.class);
     private static final String DIR = "system/skills";
 
-    private final DocumentDirectory<SkillId, Skill> skills;
+    private final DocumentDirectory<SkillId, Skill> skillDirectory;
 
     public FileSkillRepository(Path agentStorageDir, ObjectMapper objectMapper, ScopeSupplier scope) {
-        this.skills = DocumentDirectory.of(Skill.class)
+        this.skillDirectory = DocumentDirectory.of(Skill.class)
                 .path((SkillId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(agentStorageDir, scope.namespace().value()), objectMapper);
         log.info("SkillRepository storage: {}", agentStorageDir.resolve("<namespace>").resolve(DIR));
@@ -40,7 +40,7 @@ public class FileSkillRepository implements SkillRepository {
 
     @Override
     public List<Skill> findAll() {
-        return skills.findAll(DIR).stream()
+        return skillDirectory.findAll(DIR).stream()
                 .sorted(Comparator.comparing(Skill::name))
                 .toList();
     }
@@ -48,19 +48,19 @@ public class FileSkillRepository implements SkillRepository {
     @Override
     public Optional<Skill> findById(SkillId id) {
         // A file whose content carries another id is not this skill.
-        return skills.findById(id).filter(skill -> skill.id().equals(id));
+        return skillDirectory.findById(id).filter(skill -> skill.id().equals(id));
     }
 
     @Override
     public Skill save(Skill skill) {
         Skill valid = skill.validated();
-        return skills.compute(valid.id(), current -> valid.withVersion(Versions.next(
+        return skillDirectory.compute(valid.id(), current -> valid.withVersion(Versions.next(
                 current.map(Skill::version).orElse(null), valid.version(),
                 "Skill", valid.id().value())));
     }
 
     @Override
     public void deleteById(SkillId id) {
-        skills.deleteById(id);
+        skillDirectory.deleteById(id);
     }
 }

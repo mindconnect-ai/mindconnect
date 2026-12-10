@@ -25,27 +25,27 @@ public final class FileConversationRepository implements ConversationRepository 
     static final String THREADS = "conversation-threads";
     private static final String FILE_NAME = "conversation.json";
 
-    private final DocumentDirectory<ConversationId, Conversation> conversations;
+    private final DocumentDirectory<ConversationId, Conversation> conversationDirectory;
 
     public FileConversationRepository(Path base, ObjectMapper json, TenantScope scope) {
-        this.conversations = DocumentDirectory.of(Conversation.class)
+        this.conversationDirectory = DocumentDirectory.of(Conversation.class)
                 .path((ConversationId id) -> THREADS + "/" + id.value() + "/" + FILE_NAME)
                 .build(() -> FileRepo.open(base, scope.tenant().namespace()), json);
     }
 
     @Override
     public Conversation save(Conversation conversation) {
-        return conversations.save(conversation.id(), conversation);
+        return conversationDirectory.save(conversation.id(), conversation);
     }
 
     @Override
     public Optional<Conversation> findById(ConversationId id) {
-        return conversations.findById(id);
+        return conversationDirectory.findById(id);
     }
 
     @Override
     public List<Conversation> findAll(PageRequest page) {
-        return conversations.findAll(THREADS, FILE_NAME).stream()
+        return conversationDirectory.findAll(THREADS, FILE_NAME).stream()
                 .sorted(Comparator.comparing(Conversation::createdAt).reversed())
                 .skip(page.offset())
                 .limit(page.size())
@@ -54,6 +54,6 @@ public final class FileConversationRepository implements ConversationRepository 
 
     @Override
     public void deleteById(ConversationId id) {
-        conversations.deleteById(id);
+        conversationDirectory.deleteById(id);
     }
 }

@@ -28,7 +28,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
 
     private static final String DIR = "system/registries";
 
-    private final DocumentDirectory<RegistrySourceId, RegistrySource> sources;
+    private final DocumentDirectory<RegistrySourceId, RegistrySource> sourceDirectory;
     private final Path storageDir;
     private final ScopeSupplier scope;
 
@@ -36,7 +36,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
         ObjectMapper objectMapper = json.create();
         this.storageDir = storageDir;
         this.scope = scope;
-        this.sources = DocumentDirectory.of(RegistrySource.class)
+        this.sourceDirectory = DocumentDirectory.of(RegistrySource.class)
                 .path((RegistrySourceId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace().value()), objectMapper);
     }
@@ -57,25 +57,25 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
 
     @Override
     public RegistrySource save(RegistrySource source) {
-        return sources.compute(source.id(), current -> source.withVersion(Versions.next(
+        return sourceDirectory.compute(source.id(), current -> source.withVersion(Versions.next(
                 current.map(RegistrySource::version).orElse(null), source.version(),
                 "RegistrySource", source.id().value())));
     }
 
     @Override
     public Optional<RegistrySource> findById(RegistrySourceId id) {
-        return sources.findById(id).filter(source -> source.id().equals(id));
+        return sourceDirectory.findById(id).filter(source -> source.id().equals(id));
     }
 
     @Override
     public List<RegistrySource> findAll() {
-        return sources.findAll(DIR).stream()
+        return sourceDirectory.findAll(DIR).stream()
                 .sorted(Comparator.comparing(RegistrySource::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
     @Override
     public void deleteById(RegistrySourceId id) {
-        sources.deleteById(id);
+        sourceDirectory.deleteById(id);
     }
 }

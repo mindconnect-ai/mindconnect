@@ -19,33 +19,33 @@ import java.util.Optional;
  */
 public class FilePreferenceRepository implements PreferenceRepository {
 
-    private final SystemDocumentDirectory<Preferences> preferences;
+    private final SystemDocumentDirectory<Preferences> preferenceDirectory;
 
     public FilePreferenceRepository(Path storageDir, JsonMapperFactory json) {
         Objects.requireNonNull(storageDir, "storageDir");
-        this.preferences = new SystemDocumentDirectory<>(storageDir, "preferences", Preferences.class, json);
+        this.preferenceDirectory = new SystemDocumentDirectory<>(storageDir, "preferences", Preferences.class, json);
     }
 
     @Override
     public Optional<Preferences> find(UserId userId, String scope) {
-        return preferences.findById(key(userId, checked(scope)))
+        return preferenceDirectory.findById(key(userId, checked(scope)))
                 .filter(p -> p.userId().equals(userId) && p.scope().equals(scope));
     }
 
     @Override
     public List<Preferences> findByUser(UserId userId) {
-        return preferences.findAll(FileUserRepository.fileKey(userId)).stream()
+        return preferenceDirectory.findAll(FileUserRepository.fileKey(userId)).stream()
                 .filter(p -> p.userId().equals(userId)).toList();
     }
 
     @Override
     public void save(Preferences preferences) {
-        this.preferences.save(key(preferences.userId(), checked(preferences.scope())), preferences);
+        preferenceDirectory.save(key(preferences.userId(), checked(preferences.scope())), preferences);
     }
 
     @Override
     public void delete(UserId userId, String scope) {
-        preferences.deleteById(key(userId, checked(scope)));
+        preferenceDirectory.deleteById(key(userId, checked(scope)));
     }
 
     private static String key(UserId userId, String scope) {

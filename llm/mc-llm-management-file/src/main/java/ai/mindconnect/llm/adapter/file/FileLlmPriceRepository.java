@@ -21,22 +21,22 @@ public class FileLlmPriceRepository implements LlmPriceRepository {
 
     private static final String DIR = "system/llm-prices";
 
-    private final DocumentDirectory<LlmPriceId, LlmPrice> prices;
+    private final DocumentDirectory<LlmPriceId, LlmPrice> priceDirectory;
 
     public FileLlmPriceRepository(Path storageDir, ObjectMapper objectMapper, LlmScopeSupplier scope) {
-        this.prices = DocumentDirectory.of(LlmPrice.class)
+        this.priceDirectory = DocumentDirectory.of(LlmPrice.class)
                 .path((LlmPriceId id) -> DIR + "/" + id.value() + ".json")
                 .build(() -> FileRepo.open(storageDir, scope.namespace()), objectMapper);
     }
 
     @Override
     public void save(LlmPrice price) {
-        prices.save(price.id(), price);
+        priceDirectory.save(price.id(), price);
     }
 
     @Override
     public Optional<LlmPrice> findById(LlmPriceId id) {
-        return prices.findById(id).filter(price -> price.id().equals(id));
+        return priceDirectory.findById(id).filter(price -> price.id().equals(id));
     }
 
     @Override
@@ -46,11 +46,11 @@ public class FileLlmPriceRepository implements LlmPriceRepository {
 
     @Override
     public List<LlmPrice> findAll() {
-        return prices.findAll(DIR).stream().sorted(LlmPriceList.CHRONOLOGICAL).toList();
+        return priceDirectory.findAll(DIR).stream().sorted(LlmPriceList.CHRONOLOGICAL).toList();
     }
 
     @Override
     public void deleteById(LlmPriceId id) {
-        prices.deleteById(id);
+        priceDirectory.deleteById(id);
     }
 }

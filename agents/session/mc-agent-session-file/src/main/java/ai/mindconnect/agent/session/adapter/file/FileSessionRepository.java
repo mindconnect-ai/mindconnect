@@ -33,7 +33,7 @@ public final class FileSessionRepository implements SessionRepository {
     private static final String FILE_NAME = "runtime-session.json";
     private static final String STEERING_FILE_NAME = "steering.json";
 
-    private final DocumentDirectory<SessionId, Session> sessions;
+    private final DocumentDirectory<SessionId, Session> sessionDirectory;
     /** Beside the session's file, so a turn that takes its steering messages locks this file and not the session's. */
     private final DocumentDirectory<SessionId, StoredSteering> steering;
     private final Path base;
@@ -42,7 +42,7 @@ public final class FileSessionRepository implements SessionRepository {
     public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.base = base;
         this.scope = scope;
-        this.sessions = DocumentDirectory.of(Session.class)
+        this.sessionDirectory = DocumentDirectory.of(Session.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
@@ -53,7 +53,7 @@ public final class FileSessionRepository implements SessionRepository {
 
     @Override
     public Session create(Session session) {
-        if (!sessions.insert(session.id(), session)) {
+        if (!sessionDirectory.insert(session.id(), session)) {
             throw new IllegalStateException("Session " + session.id().value() + " exists already");
         }
         return session;
@@ -61,17 +61,17 @@ public final class FileSessionRepository implements SessionRepository {
 
     @Override
     public Optional<Session> find(SessionId id) {
-        return sessions.findById(id);
+        return sessionDirectory.findById(id);
     }
 
     @Override
     public Optional<Session> update(SessionId id, UnaryOperator<Session> change) {
-        return sessions.update(id, change);
+        return sessionDirectory.update(id, change);
     }
 
     @Override
     public List<Session> findAll() {
-        return sessions.findAll(SESSIONS, FILE_NAME).stream()
+        return sessionDirectory.findAll(SESSIONS, FILE_NAME).stream()
                 .sorted(Comparator.comparing(Session::createdAt))
                 .toList();
     }
@@ -84,7 +84,7 @@ public final class FileSessionRepository implements SessionRepository {
     public boolean delete(SessionId id) {
         // What waited for the session goes with it.
         steering.deleteById(id);
-        boolean deleted = sessions.deleteById(id);
+        boolean deleted = sessionDirectory.deleteById(id);
         deleteFolderIfEmpty(FileRepo.open(base, scope.namespace().value()).resolve(SESSIONS + "/" + id.value()));
         return deleted;
     }

@@ -35,12 +35,12 @@ public final class FileAgentRepository implements AgentRepository {
 
     private final Path base;
     private final ScopeSupplier scope;
-    private final DocumentDirectory<AgentId, ManagedAgent> agents;
+    private final DocumentDirectory<AgentId, ManagedAgent> agentDirectory;
 
     public FileAgentRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.base = base;
         this.scope = scope;
-        this.agents = DocumentDirectory.of(ManagedAgent.class)
+        this.agentDirectory = DocumentDirectory.of(ManagedAgent.class)
                 .path((AgentId id) -> AGENTS + "/" + id.value() + ".json")
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
@@ -48,7 +48,7 @@ public final class FileAgentRepository implements AgentRepository {
 
     @Override
     public ManagedAgent create(ManagedAgent agent) {
-        if (!agents.insert(agent.id(), agent)) {
+        if (!agentDirectory.insert(agent.id(), agent)) {
             throw new IllegalStateException("Agent " + agent.id().value() + " exists already");
         }
         return agent;
@@ -56,7 +56,7 @@ public final class FileAgentRepository implements AgentRepository {
 
     @Override
     public Optional<ManagedAgent> find(AgentId id) {
-        return agents.findById(id);
+        return agentDirectory.findById(id);
     }
 
     /** Every agent of the namespace; a file that is no agent any more is logged and left out, the rest still listed. */
@@ -65,7 +65,7 @@ public final class FileAgentRepository implements AgentRepository {
         List<ManagedAgent> found = new ArrayList<>();
         for (AgentId id : storedIds()) {
             try {
-                agents.findById(id).ifPresent(found::add);
+                agentDirectory.findById(id).ifPresent(found::add);
             } catch (FileRepoException e) {
                 log.warn("Agent {} cannot be read and is left out: {}", id.value(), e.getMessage());
             }
@@ -89,11 +89,11 @@ public final class FileAgentRepository implements AgentRepository {
 
     @Override
     public Optional<ManagedAgent> update(AgentId id, UnaryOperator<ManagedAgent> change) {
-        return agents.update(id, change);
+        return agentDirectory.update(id, change);
     }
 
     @Override
     public boolean delete(AgentId id) {
-        return agents.deleteById(id);
+        return agentDirectory.deleteById(id);
     }
 }
