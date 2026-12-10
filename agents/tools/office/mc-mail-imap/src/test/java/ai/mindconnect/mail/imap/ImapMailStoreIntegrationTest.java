@@ -14,6 +14,7 @@ import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.domain.MailMessage;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
+import com.icegreen.greenmail.util.ServerSetup;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ImapMailStoreIntegrationTest {
 
     @RegisterExtension
-    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
+    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetup.dynamicPort(ServerSetupTest.SMTP_IMAP));
 
     private static final String ADDRESS = "alice@example.com";
     private static final String PASSWORD = "s3cret";
@@ -417,7 +418,7 @@ class ImapMailStoreIntegrationTest {
      * and that is the same either way.
      */
     private void deliverFrom(String from, String subject, String body) {
-        GreenMailUtil.sendTextEmail(ADDRESS, from, subject, body, ServerSetupTest.SMTP);
+        GreenMailUtil.sendTextEmail(ADDRESS, from, subject, body, MAIL.getSmtp().getServerSetup());
         assertThat(MAIL.waitForIncomingEmail(5_000, 1)).isTrue();
     }
 
@@ -443,12 +444,12 @@ class ImapMailStoreIntegrationTest {
     private Map<String, String> settings() {
         Map<String, String> values = new LinkedHashMap<>();
         values.put(MailAccount.HOST, "127.0.0.1");
-        values.put(MailAccount.PORT, String.valueOf(ServerSetupTest.IMAP.getPort()));
+        values.put(MailAccount.PORT, String.valueOf(MAIL.getImap().getPort()));
         values.put(MailAccount.SSL, "false");
         values.put(MailAccount.USER, ADDRESS);
         values.put(MailAccount.PASSWORD, PASSWORD);
         values.put(MailAccount.SMTP_HOST, "127.0.0.1");
-        values.put(MailAccount.SMTP_PORT, String.valueOf(ServerSetupTest.SMTP.getPort()));
+        values.put(MailAccount.SMTP_PORT, String.valueOf(MAIL.getSmtp().getPort()));
         values.put(MailAccount.SMTP_SSL, "false");
         values.put(MailAccount.SMTP_STARTTLS, "false");
         values.put(MailAccount.SMTP_USER, ADDRESS);

@@ -3,6 +3,7 @@ package ai.mindconnect.mail.imap;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
+import com.icegreen.greenmail.util.ServerSetup;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConnectionProbeTest {
 
     @RegisterExtension
-    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
+    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetup.dynamicPort(ServerSetupTest.SMTP_IMAP));
 
     private final ConnectionTester tester = new MailboxConnectionProvider().connectionTester().orElseThrow();
 
