@@ -16,7 +16,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.plugin.AccessPlugin;
+import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;

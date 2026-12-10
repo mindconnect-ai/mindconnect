@@ -91,7 +91,7 @@ import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
-import ai.mindconnect.agent.access.plugin.AccessPlugin;
+import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;

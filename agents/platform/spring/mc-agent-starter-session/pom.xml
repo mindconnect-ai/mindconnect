@@ -73,7 +73,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-access</artifactId>
+            <artifactId>mc-namespace-access</artifactId>
         </dependency>
         <!-- An application's beans with @ToolMethod methods become registry tools. -->
         <dependency>

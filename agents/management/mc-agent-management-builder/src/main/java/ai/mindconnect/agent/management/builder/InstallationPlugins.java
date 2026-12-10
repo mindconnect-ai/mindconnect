@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-import ai.mindconnect.agent.access.plugin.AccessPlugin;
+import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.management.ManagementPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.migration.plugin.MigrationPlugin;

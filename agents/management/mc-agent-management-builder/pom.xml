@@ -40,7 +40,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-access</artifactId>
+            <artifactId>mc-namespace-access</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

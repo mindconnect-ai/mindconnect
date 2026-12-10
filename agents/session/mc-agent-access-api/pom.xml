@@ -19,7 +19,7 @@
         AccessResource, AccessVote, AccessDecision, AccessDeniedException, AccessFilter), the inbound ports
         (AccessPolicy, PrincipalResolver, AccessGuard, AccessFilterSupplier) and the outbound ports a plugin contributes
         (AccessRule, GroupProvider, AccessDecisionListener). No implementation: the policy
-        composed from rules, the default rules and the group providers live in mc-agent-access.
+        composed from rules, the default rules and the group providers live in mc-namespace-access.
     </description>
 
     <dependencies>

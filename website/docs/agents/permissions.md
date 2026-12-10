@@ -8,7 +8,7 @@ description: The access policy of an installation — principals, actions, resou
 Demos: `AccessDemo` and `ToolAccessDemo` in `agents/demo/mc-agent-management-demo`.
 
 Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles); the API alone is
-`mc-agent-access-api`, the default policy `mc-agent-access`.
+`mc-agent-access-api`, the default policy `mc-namespace-access`.
 
 One installation serves many users. Whether one of them may read, change or delete a session, shape
 an agent, have a tool called or search a store is a single question, asked in one place: the
@@ -313,7 +313,7 @@ is made; a listener that fails changes no decision. `AccessDecision.reachesForei
 whether a user was let at what belongs to another user — with the refusals, what an audit trail
 keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
 `INFO`, and every refusal and every look at another user's resource at `DEBUG` (category
-`ai.mindconnect.agent.access.service.AccessAuditLog`). A listener of your own:
+`ai.mindconnect.namespace.access.service.AccessAuditLog`). A listener of your own:
 
 ```java
 try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->

@@ -56,7 +56,7 @@
         <module>management/mc-user-file</module>
         <module>management/mc-user-pg</module>
         <module>management/mc-credentials-pg</module>
-        <module>management/mc-agent-access</module>
+        <module>management/mc-namespace-access</module>
         <module>management/mc-namespace-api</module>
         <module>management/mc-namespace</module>
         <module>management/mc-namespace-file</module>

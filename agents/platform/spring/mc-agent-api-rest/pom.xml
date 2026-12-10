@@ -56,7 +56,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-access</artifactId>
+            <artifactId>mc-namespace-access</artifactId>
         </dependency>
         <!-- Turns run on the runtime on the plugin kernel, behind the chat service the bridge offers. -->
         <dependency>
