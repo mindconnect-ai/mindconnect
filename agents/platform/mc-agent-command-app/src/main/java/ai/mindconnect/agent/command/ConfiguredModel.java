@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
@@ -74,13 +75,18 @@ final class ConfiguredModel implements ModelSource {
         return chosen.name();
     }
 
+    /** The stored form of the home's configs and prices, the one the Admin UI's file store writes. */
+    static ObjectMapper homeJson() {
+        return new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create();
+    }
+
     /** The configs of the home, by file name; the built-in one where the home has none. */
     List<LlmConfig> configs(Path home) {
         Path directory = home.resolve(CONFIG_DIRECTORY);
         if (!Files.isDirectory(directory)) {
             return List.of(builtIn());
         }
-        ObjectMapper mapper = new JsonMapperFactory(List.of(new LlmJsonModule())).create();
+        ObjectMapper mapper = homeJson();
         List<LlmConfig> configs = new ArrayList<>();
         try (Stream<Path> files = Files.list(directory)) {
             for (Path file : files.filter(each -> each.getFileName().toString().endsWith(".json")).sorted().toList()) {

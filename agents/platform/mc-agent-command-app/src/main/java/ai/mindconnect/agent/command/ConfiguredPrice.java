@@ -9,17 +9,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.service.DefaultLlmCostService;
-import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.llm.management.domain.LlmPrice;
@@ -53,7 +50,7 @@ final class ConfiguredPrice {
         if (!Files.isDirectory(directory)) {
             return List.of();
         }
-        ObjectMapper mapper = new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create();
+        ObjectMapper mapper = ConfiguredModel.homeJson();
         List<LlmPrice> prices = new ArrayList<>();
         try (Stream<Path> files = Files.list(directory)) {
             for (Path file : files.filter(each -> each.getFileName().toString().endsWith(".json")).sorted().toList()) {
