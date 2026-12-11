@@ -156,7 +156,10 @@ A namespace's admins can say who may use which of its definitions — agents, to
 stores, skills — without code. The namespace keeps its own groups, each a list of members by e-mail, and
 its grants: a kind, a name (or a pattern such as `bank_*`), the grantees — `group:<name>` and `user:<email>` — and
 the action, `USE`, which reading comes with. Both are stored with the namespace (`groups` and `grants` in
-its record, on files and in Postgres alike); a record written before reads with none.
+its record, on files and in Postgres alike); a record written before reads with none. From this version on, a
+grant of a kind or action the server does not know — one a newer version saved, before rolling back — is
+ignored there, logged once, and kept unchanged whenever the record is saved, so it is back in force after
+rolling forward again.
 
 - A definition no grant covers is open to every member of the namespace, as before.
 - One a grant covers is for those the grant names, and the namespace's managers and the installation's
