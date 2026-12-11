@@ -6,11 +6,15 @@ import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiLink;
+import org.springframework.web.util.UriUtils;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * Read-only detail view of a single LLM configuration with Edit and
  * Delete actions in the header — none for a config the application's
- * configuration states: it is changed there, and says so.
+ * configuration states: it is changed there, and says so; it has an
+ * Access button instead, its edit form being none.
  */
 public final class LlmConfigDetailComponent implements UiComponent {
 
@@ -62,6 +66,9 @@ public final class LlmConfigDetailComponent implements UiComponent {
                                 ? String.join(" → ", config.fallbackModels()) : "None"));
         if (fromConfiguration) {
             detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
+            // No form to carry the "Access" field: who may pick it opens in a dialog.
+            detail.action(UiAction.secondary("access", "Access").icon("lock").dispatch("GET", "/admin/api/access/"
+                    + "llm-configs/" + UriUtils.encodePathSegment(config.name(), StandardCharsets.UTF_8)));
         } else {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
                     .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/edit"));

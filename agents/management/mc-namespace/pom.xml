@@ -18,7 +18,8 @@
         The NamespaceService of mc-namespace-api with the store in memory as its
         default, the encrypting namespace store, the namespaces' variables for a
         configuration's ${VAR} and the namespaces' plugin of the runtime
-        (NamespacePlugin). No framework and no storage library.
+        (NamespacePlugin), and the record's JSON form both stores write
+        (NamespaceJson, on Jackson). No framework and no storage library.
     </description>
 
     <dependencies>
@@ -43,6 +44,15 @@
             <artifactId>mc-plugin</artifactId>
         </dependency>
         <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
+        <!-- NamespaceJson: the stored record with the grants this version does not know, for the stores. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
         </dependency>
@@ -54,6 +64,21 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson-plugin</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

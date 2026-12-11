@@ -25,8 +25,8 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
 - **`mc`, the runtime as a shell command.** It opens sessions, asks, and
   answers a waiting turn in a later call. See [CLI and `mc`](./agents/cli.md).
 - **One access policy decides who may do what.** It covers sessions, agents,
-  tools, MCP servers, vector stores and skills. What a user may not read is
-  not found. See [Permissions: who may do what](./agents/permissions.md).
+  tools, MCP servers, vector stores, skills, LLM configs and workflows. What a
+  user may not read is not found. See [Permissions: who may do what](./agents/permissions.md).
 - **Voice conversations.** `/api/voice` is a WebSocket for talking with an
   agent: audio in, the transcript and the answer back, spoken sentence by
   sentence. Spoken output comes from the new LLM config type

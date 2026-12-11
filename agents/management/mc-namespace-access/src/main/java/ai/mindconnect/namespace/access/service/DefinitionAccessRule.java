@@ -10,8 +10,8 @@ import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 
 /**
- * What the namespace shares — agents, tools, MCP servers, stores, skills, the namespace itself: every user
- * of the namespace sees and uses it, its managers shape it. The exceptions: every user also writes into a
+ * What the namespace shares — agents, tools, MCP servers, stores, skills, LLM configs, workflows, the
+ * namespace itself: every user of the namespace sees and uses it, its managers shape it. The exceptions: every user also writes into a
  * knowledge base, an MCP server that runs on the host is registered by the installation's admins alone,
  * and a store with an owner answers to that user alone, admins included, as a chat's upload store does.
  */

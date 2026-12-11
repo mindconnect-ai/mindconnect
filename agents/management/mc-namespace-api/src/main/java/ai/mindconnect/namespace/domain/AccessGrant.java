@@ -10,8 +10,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Who may act on a definition of the namespace: an agent, a tool, an MCP server, a vector store or a skill,
- * by its name or by a pattern of names. A definition no grant covers is open to every member of the
+ * Who may act on a definition of the namespace: an agent, a tool, an MCP server, a vector store, a skill, an
+ * LLM config or a workflow, by its name (a workflow's id) or by a pattern of names. A definition no grant covers is open to every member of the
  * namespace; one a grant covers is for the principals the grant names, and the namespace's managers.
  *
  * @param kind   what kind of definition
@@ -30,7 +30,7 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
 
     /** The kinds of definition a grant can name. */
     public enum Kind {
-        AGENT, TOOL, MCP_SERVER, VECTOR_STORE, SKILL;
+        AGENT, TOOL, MCP_SERVER, VECTOR_STORE, SKILL, LLM_CONFIG, WORKFLOW;
 
         /** The kind of {@code type}; empty for sessions and namespaces, which are no definitions. */
         public static Optional<Kind> of(Class<? extends AccessResource> type) {
@@ -39,6 +39,8 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
             if (type == AccessResource.McpServer.class) return Optional.of(MCP_SERVER);
             if (type == AccessResource.VectorStore.class) return Optional.of(VECTOR_STORE);
             if (type == AccessResource.Skill.class) return Optional.of(SKILL);
+            if (type == AccessResource.LlmConfig.class) return Optional.of(LLM_CONFIG);
+            if (type == AccessResource.Workflow.class) return Optional.of(WORKFLOW);
             return Optional.empty();
         }
     }
@@ -87,6 +89,8 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
             case AccessResource.McpServer server -> server.name();
             case AccessResource.VectorStore store -> store.name();
             case AccessResource.Skill skill -> skill.name();
+            case AccessResource.LlmConfig config -> config.name();
+            case AccessResource.Workflow workflow -> workflow.id();
             case AccessResource.Session ignored -> null;
             case AccessResource.Namespace ignored -> null;
         };

@@ -14,6 +14,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 | [`mc-agent-settings-demo`](mc-agent-settings-demo) | typed settings on both builders: where the stores keep what they keep |
 | [`mc-agent-mcp-demo`](mc-agent-mcp-demo) | MCP servers, on the loop and in an installation |
 | [`mc-agent-spring-demo`](mc-agent-spring-demo) | the Spring starter |
+| [`mc-agent-voice-demo`](mc-agent-voice-demo) | the voice WebSocket of a running server, JDK only |
 | `mc-extension-demo` | an extension jar for the Admin UI |
 
 ## I embed agents in my application
@@ -70,6 +71,7 @@ holds.
 - several namespaces with agents of the same name → `NamespaceDemo` (management)
 - a tool switched on for one user alone → `UserToolDemo` (management)
 - an MCP server registered once and switched on per user → `UserMcpDemo` (mcp)
+- talk with an agent of a running server: microphone and speaker on the voice WebSocket → `VoiceDemo` (voice)
 - a session that keeps its stored agent as it began, and a fork that takes up the edited one → `StoredAgentDemo` (management)
 - stored agents as each other's sub-agents → `ManagedSubAgentDemo` (management)
 - a user's sessions with what each waits for, answered by session → `SessionStatusDemo` (management)

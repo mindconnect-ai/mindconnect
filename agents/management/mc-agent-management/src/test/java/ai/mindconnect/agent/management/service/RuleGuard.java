@@ -13,7 +13,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
  * A guard with a few rules of its own, for whoever the scope's work runs for: the system does everything; a
  * user everything with their own sessions; {@link #OVERSEER} reads and deletes everybody's; the agent
  * {@link #VAULT} is {@link #OWNER}'s alone to use, the agent {@link #SECRET} theirs alone to read and use;
- * {@link #OWNER} manages agents, {@link #MINE_MANAGER} those named {@code mine-*}, nobody else any.
+ * {@link #OWNER} manages agents, {@link #MINE_MANAGER} those named {@code mine-*}, nobody else any; the model
+ * {@link #PREMIUM} is {@link #OWNER}'s alone to use.
  */
 final class RuleGuard implements AccessGuard {
 
@@ -22,6 +23,7 @@ final class RuleGuard implements AccessGuard {
     static final UserId MINE_MANAGER = UserId.of("max");
     static final String VAULT = "vault";
     static final String SECRET = "secret";
+    static final String PREMIUM = "premium";
 
     private final ScopeSupplier scope;
 
@@ -48,6 +50,8 @@ final class RuleGuard implements AccessGuard {
                 case READ -> !agent.name().equals(SECRET) || user.equals(OWNER);
                 default -> false;
             };
+            case AccessResource.LlmConfig config -> action == AccessAction.USE
+                    && (!config.name().equals(PREMIUM) || user.equals(OWNER));
             default -> false;
         };
     }

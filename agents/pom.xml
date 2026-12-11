@@ -125,6 +125,7 @@
         <module>demo/mc-agent-management-demo</module>
         <module>demo/mc-agent-settings-demo</module>
         <module>demo/mc-agent-spring-demo</module>
+        <module>demo/mc-agent-voice-demo</module>
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>
         <module>session/mc-agent-session-pg</module>
@@ -174,6 +175,7 @@
         <module>platform/spring/mc-agent-security</module>
         <module>platform/spring/mc-agent-api-responses-rest</module>
         <module>platform/spring/mc-agent-api-app</module>
+        <module>platform/spring/mc-agent-voice-websocket</module>
         <module>platform/spring/mc-agent-starter-voice</module>
         <module>platform/spring/mc-agent-chat-ui-rest</module>
         <module>platform/spring/mc-agent-registry-admin-ui-rest</module>

@@ -30,7 +30,8 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  * The session management as whoever the current work runs for may use it — the user of the thread's scope,
  * or the system where the scope has none — every call asking the installation's {@link AccessGuard} first.
  * It is the only session management the registry hands out, so that every door — the management API, REST,
- * the UIs — asks the same questions. A session it may not {@link AccessAction#READ read} is one that does
+ * the UIs — asks the same questions. A session runs on an agent the current work may use, and on a model it
+ * may use where the model is not the stored agent's own. A session it may not {@link AccessAction#READ read} is one that does
  * not exist — absent from every list, empty where a find answers, "There is no session" where a call needs
  * one — so nothing tells it is there; one it may read but not change or delete refuses with
  * {@link AccessDeniedException}. The guard and the scope are asked at each call; where no guard is installed,
@@ -223,8 +224,10 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     /**
      * Lets a session run on {@code agent} where the current work may {@link AccessAction#USE use} it, and the
      * stored agents it names as its own: by the id in its definition ({@link AgentDefinition#AGENT_ID}), whose
-     * tools it binds, and by {@code storedId}, the session's {@link ManagedSession#AGENT_ID}. No agent, no
-     * question; an id no stored agent has names nothing to ask about.
+     * tools it binds, and by {@code storedId}, the session's {@link ManagedSession#AGENT_ID}. An id no stored
+     * agent has names nothing to ask about. The definition's model is asked about too, unless a stored agent of
+     * the definition's name runs on that same model — whoever may use an agent may use it on its own model, any
+     * other is a choice of the user's. No agent, no question.
      *
      * @throws AccessDeniedException if the current work may not use one of them
      */
@@ -238,6 +241,18 @@ final class AccessCheckedSessionManagement implements SessionManagement {
                 .forEach(id -> agentManagement.findAgentById(AgentId.of((String) id))
                         .ifPresent(stored -> names.add(stored.definition().name())));
         names.forEach(name -> requireAccess(AccessAction.USE, AccessResource.Agent.of(name)));
+        String model = agent == null || agent.modelSettings() == null ? null : agent.modelSettings().model();
+        if (model != null && !ownModel(agent.name(), model)) {
+            requireAccess(AccessAction.USE, AccessResource.LlmConfig.of(model));
+        }
+    }
+
+    /** Whether the stored agent named {@code name} runs on {@code model}. */
+    private boolean ownModel(String name, String model) {
+        return name != null && agentManagement.findAgentByName(name)
+                .map(stored -> stored.definition().modelSettings())
+                .filter(settings -> model.equals(settings.model()))
+                .isPresent();
     }
 
     private List<ManagedSession> readable(List<ManagedSession> sessions) {

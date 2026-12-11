@@ -10,6 +10,7 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
+import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
 import org.springframework.context.annotation.Bean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,10 +23,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Who may use a definition of the request's namespace, as a dialog of its own — for the tools and vector
- * stores, whose screens have no edit form to carry the field — and the picker the "Access" field of every
- * form asks for again when it changes. {@code kind} is agents, tools, mcp-servers, vector-stores or skills.
- * The MCP servers' screen, a module of its own, learns from {@link #mcpServerAccessDialog()} that the dialog is here.
+ * Who may use a definition of the request's namespace, as a dialog of its own — for the tools, vector stores,
+ * LLM configs of the application's configuration and workflows, whose screens have no edit form to carry the
+ * field — and the picker the "Access" field of every form asks for again when it changes. {@code kind} is
+ * agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows. The MCP servers' and the
+ * workflows' screens, modules of their own, learn from {@link #mcpServerAccessDialog()} and
+ * {@link #workflowAccessDialog()} that the dialog is here.
  */
 @RestController
 @RequestMapping("/admin/api/access")
@@ -45,6 +48,12 @@ public class AccessUiController {
     @Bean
     static McpServerAccessDialog mcpServerAccessDialog() {
         return new McpServerAccessDialog(API + "/mcp-servers");
+    }
+
+    /** Tells the workflows' screens to offer the dialog, and where it opens. */
+    @Bean
+    static WorkflowAccessDialog workflowAccessDialog() {
+        return new WorkflowAccessDialog(API + "/workflows");
     }
 
     @GetMapping("/{kind}/{name}")

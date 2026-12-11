@@ -211,7 +211,8 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
 | `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library: UiNode JSON under `/admin/api/**`, pages, components, SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
 | `mc-agent-chat-ui-rest` | The chat screens, embedded by the Admin UI. | Spring Web, Spring Security, OAuth2 client, Jackson |
-| `mc-agent-starter-voice` | [Voice conversations](./voice.md) over a WebSocket (`/api/voice`); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring WebSocket, Jackson |
+| `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
+| `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/api/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
 | `mc-agent-registry-admin-ui-rest` | The *Registry* screen. | Spring Web MVC |
 | `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
@@ -235,6 +236,7 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
 | `mc-agent-settings-demo` | Typed settings pick the stores: the same `SessionRuntime` and `ManagementRuntime` in memory, on files and in Postgres, the traces alone in a database of their own, agents and skills from the database, the home and the project. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
+| `mc-agent-voice-demo` | A microphone and a speaker on the [voice WebSocket](./voice.md) of a running server, with the JDK alone: push to talk, the answer streamed and spoken. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |
 
 ## From the other areas
