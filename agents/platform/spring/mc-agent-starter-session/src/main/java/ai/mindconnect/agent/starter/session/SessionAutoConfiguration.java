@@ -59,7 +59,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.filestore.port.out.FileStore;

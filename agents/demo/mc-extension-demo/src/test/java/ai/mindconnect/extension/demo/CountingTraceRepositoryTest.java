@@ -2,9 +2,9 @@ package ai.mindconnect.extension.demo;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.trace.domain.LlmCallTrace;
-import ai.mindconnect.agent.trace.domain.TraceId;
-import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
+import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

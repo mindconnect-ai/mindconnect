@@ -18,7 +18,7 @@ migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
 skill-repository-file ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin
 todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
-trace-repository-file ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRepositoryPlugin
+trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
 vector-stores ai.mindconnect.vectorstore.plugin.VectorStorePlugin
 vector-stores-file ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin
@@ -38,7 +38,7 @@ output-guards ai.mindconnect.agent.plugin.guard.OutputGuardPlugin
 response-review ai.mindconnect.agent.plugin.review.ResponseReviewPlugin
 session-title ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin
 migrations ai.mindconnect.agent.migration.plugin.MigrationPlugin
-llm-call-trace ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin
+llm-call-trace ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin
 tool-registry ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin
 directories ai.mindconnect.agent.management.directory.DirectoryPlugin
 skill-sources ai.mindconnect.agent.management.directory.SkillSourcePlugin
@@ -76,6 +76,7 @@ ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-file
 ai.mindconnect.agent.migration.keys.StoredDocuments <- migrations-file
 ai.mindconnect.agent.migration.namespace.NamespaceDocuments <- migrations-file
+ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository <- trace-repository-file
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource <- application
@@ -104,7 +105,6 @@ ai.mindconnect.agent.tools.todo.TodoListRepository <- todo-repository-file
 ai.mindconnect.agent.tools.todo.TodoListService <- todo
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository <- user-memory-repository-file
 ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
-ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository <- trace-repository-file
 ai.mindconnect.filestore.port.out.FileStore <- files
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
@@ -138,6 +138,7 @@ ai.mindconnect.agent.access.port.in.AccessPolicy
 ai.mindconnect.agent.access.port.in.PrincipalResolver
 ai.mindconnect.agent.loop.port.out.PromptRenderer
 ai.mindconnect.agent.management.port.out.AgentRepository
+ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository
 ai.mindconnect.agent.plugin.memory.SummaryStore
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource
 ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource
@@ -153,7 +154,6 @@ ai.mindconnect.agent.skill.port.out.SkillRepository
 ai.mindconnect.agent.tool.port.out.UserTimeZone
 ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
-ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
@@ -178,7 +178,7 @@ ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.sessio
 ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
 ai.mindconnect.agent.session.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
 ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.ManagementPlugin]
-ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
+ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
 ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundPluginToolResolver @-1000, ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]

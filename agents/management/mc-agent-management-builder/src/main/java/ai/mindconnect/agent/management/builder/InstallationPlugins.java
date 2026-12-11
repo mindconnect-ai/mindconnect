@@ -16,7 +16,7 @@ import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin;
 import ai.mindconnect.agent.tools.todo.plugin.TodoPlugin;
 import ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin;
-import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
+import ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.plugin.Plugin;

@@ -176,7 +176,7 @@ class ChatTurnDrawingTest {
                 sessionTurns, registry, mock(ai.mindconnect.agentrest.service.ChatOpening.class),
                 runtime.in(Scope.local()).sessionManagement(), mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
                 json,
-                mock(ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository.class),
+                mock(ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository.class),
                 new ActiveStreams(), sessionStreams,
                 mock(ai.mindconnect.agentrest.service.SessionFileService.class),
                 beans.getBeanProvider(ai.mindconnect.chatui.ui.ChatHostLinks.class),
