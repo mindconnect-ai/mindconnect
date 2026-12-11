@@ -16,7 +16,7 @@ datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
 llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
-skill-repository-file ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin
+skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
 todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
 trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
@@ -122,6 +122,7 @@ ai.mindconnect.agent.access.port.in.AccessPolicy
 ai.mindconnect.agent.access.port.in.PrincipalResolver
 ai.mindconnect.agent.loop.port.out.PromptRenderer
 ai.mindconnect.agent.management.port.out.AgentRepository
+ai.mindconnect.agent.management.skill.port.out.SkillRepository
 ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository
 ai.mindconnect.agent.plugin.memory.SummaryStore
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource
@@ -134,7 +135,6 @@ ai.mindconnect.agent.session.port.out.SessionStore
 ai.mindconnect.agent.session.port.out.SubAgentInheritance
 ai.mindconnect.agent.session.port.out.TokenCounter
 ai.mindconnect.agent.session.port.out.ToolActivation
-ai.mindconnect.agent.skill.port.out.SkillRepository
 ai.mindconnect.agent.tool.port.out.UserTimeZone
 ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository

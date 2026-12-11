@@ -54,7 +54,7 @@ import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;

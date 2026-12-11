@@ -4,7 +4,7 @@ import ai.mindconnect.agent.management.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.domain.LlmConfig;

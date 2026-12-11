@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.skill.domain;
+package ai.mindconnect.agent.management.skill.domain;
 
 /**
  * Where a skill came from. What it decides is who may change it — a stored

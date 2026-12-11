@@ -1,7 +1,7 @@
-package ai.mindconnect.agent.skill.port.out;
+package ai.mindconnect.agent.management.skill.port.out;
 
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
 
 import java.util.List;
 import java.util.Optional;

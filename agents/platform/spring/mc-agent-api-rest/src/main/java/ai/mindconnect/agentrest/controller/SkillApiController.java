@@ -1,8 +1,8 @@
 package ai.mindconnect.agentrest.controller;
 
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agentrest.service.SkillNameRule;
 import ai.mindconnect.agentrest.dto.ConflictJson;
 import ai.mindconnect.agentrest.service.ConflictException;

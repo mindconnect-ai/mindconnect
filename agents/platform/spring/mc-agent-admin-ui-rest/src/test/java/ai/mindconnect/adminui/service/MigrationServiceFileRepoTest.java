@@ -4,7 +4,7 @@ import ai.mindconnect.adminui.service.MigrationService.PendingMigration;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.adapter.secret.EncryptingLlmConfigRepository;

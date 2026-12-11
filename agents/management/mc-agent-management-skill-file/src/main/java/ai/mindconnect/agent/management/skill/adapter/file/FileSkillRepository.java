@@ -1,9 +1,9 @@
-package ai.mindconnect.agent.skill.adapter.file;
+package ai.mindconnect.agent.management.skill.adapter.file;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.common.Versions;
 import ai.mindconnect.filerepo.DocumentDirectory;
 import ai.mindconnect.filerepo.FileRepo;

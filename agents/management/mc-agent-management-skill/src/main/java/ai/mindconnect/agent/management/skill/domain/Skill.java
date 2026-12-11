@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.skill.domain;
+package ai.mindconnect.agent.management.skill.domain;
 
 import ai.mindconnect.common.TestOnly;
 import java.time.Instant;

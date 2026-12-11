@@ -1,10 +1,10 @@
-package ai.mindconnect.agent.skill.adapter.file;
+package ai.mindconnect.agent.management.skill.adapter.file;
 
 import ai.mindconnect.plugin.setting.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.skill.domain;
+package ai.mindconnect.agent.management.skill.domain;
 
 import org.junit.jupiter.api.Test;
 

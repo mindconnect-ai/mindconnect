@@ -1,9 +1,9 @@
-package ai.mindconnect.agent.skill.adapter.pg;
+package ai.mindconnect.agent.management.skill.adapter.pg;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 

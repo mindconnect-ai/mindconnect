@@ -1,10 +1,10 @@
-package ai.mindconnect.agent.skill.adapter.memory;
+package ai.mindconnect.agent.management.skill.adapter.memory;
 
 import ai.mindconnect.agent.scope.NamespaceMap;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.common.Versions;
 
 import java.util.Comparator;

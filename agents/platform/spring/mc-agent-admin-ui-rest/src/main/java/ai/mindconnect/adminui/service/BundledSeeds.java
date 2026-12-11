@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.SeedReader;
-import ai.mindconnect.agent.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;

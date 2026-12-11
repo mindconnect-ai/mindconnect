@@ -83,7 +83,7 @@ class AgentUiControllerTest {
         var beans = new StaticListableBeanFactory();
         controller = new AgentUiController(registry,
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
-                beans.getBeanProvider(ai.mindconnect.agent.skill.port.out.SkillRepository.class),
+                beans.getBeanProvider(ai.mindconnect.agent.management.skill.port.out.SkillRepository.class),
                 new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
                         new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
                 TestAccess.definitionAccess(namespaces,

@@ -1,7 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 
 import java.util.Optional;
 
