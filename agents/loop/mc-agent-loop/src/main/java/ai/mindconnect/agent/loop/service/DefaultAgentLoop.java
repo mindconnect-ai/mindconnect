@@ -132,7 +132,7 @@ public final class DefaultAgentLoop implements AgentLoop {
      * turn — also for the events the model call reports through the same listener.
      */
     private static TurnContext recorded(TurnContext turn) {
-        TurnEventListener turnEventListener = turn.events();
+        TurnEventListener turnEventListener = turn.turnEventListener();
         TurnEventListener guarded = event -> {
             try {
                 turnEventListener.onEvent(event);
@@ -158,7 +158,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             cancelled.remove(turnId);
         }
         if (!outcome.waits()) {
-            turn.events().onEvent(TurnStreamEvent.TurnUsage.of(outcome.usage()));
+            turn.turnEventListener().onEvent(TurnStreamEvent.TurnUsage.of(outcome.usage()));
         }
         return outcome;
     }

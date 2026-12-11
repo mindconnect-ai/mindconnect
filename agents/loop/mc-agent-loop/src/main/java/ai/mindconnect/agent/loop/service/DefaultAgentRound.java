@@ -92,7 +92,7 @@ public final class DefaultAgentRound implements AgentRound {
                                 BooleanSupplier cancelRequested) {
         List<TurnMessage> written = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(written)
-                ? askModel(turn.turnId(), turn.sessionId(), history, turn.events(), toolChoice, cancelRequested)
+                ? askModel(turn.turnId(), turn.sessionId(), history, turn.turnEventListener(), toolChoice, cancelRequested)
                 : advanceCalls(turn, written, cancelRequested);
     }
 
