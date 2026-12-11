@@ -67,6 +67,8 @@ final class VoiceTurn implements Runnable {
     private volatile boolean asked;
     private volatile boolean ended;
     private volatile String failure;
+    /** Set by {@link #resume}: the frames' thread empties the splitter before the next text. */
+    private volatile boolean dropPending;
 
     VoiceTurn(VoiceContext context, SessionId sessionId, Input input, String language, String voice, boolean speak,
               VoiceOutput output) {
@@ -145,8 +147,12 @@ final class VoiceTurn implements Runnable {
         speaker.hush();
     }
 
-    /** Speaks again after {@link #hush}: what was said meanwhile was nothing, so the answer goes on. */
+    /**
+     * Speaks again after {@link #hush}: what was said meanwhile was nothing, so the answer goes on from the
+     * text that arrives now. What the hush dropped, and what the splitter held meanwhile, stays unspoken.
+     */
     void resume() {
+        dropPending = true;
         speaker.resume();
     }
 
@@ -224,6 +230,10 @@ final class VoiceTurn implements Runnable {
             if (cancelled) return;
             if ("token".equals(frame.type()) && frame.text() != null) {
                 output.send(new VoiceEvent.Token(frame.text()));
+                if (dropPending) {
+                    dropPending = false;
+                    splitter.flush();
+                }
                 if (speak) splitter.add(frame.text()).forEach(speaker::add);
             } else if ("done".equals(frame.type())) {
                 done = frame;

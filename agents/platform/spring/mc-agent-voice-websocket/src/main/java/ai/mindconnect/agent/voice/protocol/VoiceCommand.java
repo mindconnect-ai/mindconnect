@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = VoiceCommand.AudioEnd.class, name = "audio_end"),
         @JsonSubTypes.Type(value = VoiceCommand.Text.class, name = "text"),
         @JsonSubTypes.Type(value = VoiceCommand.Hush.class, name = "hush"),
+        @JsonSubTypes.Type(value = VoiceCommand.Resume.class, name = "resume"),
         @JsonSubTypes.Type(value = VoiceCommand.Cancel.class, name = "cancel"),
         @JsonSubTypes.Type(value = VoiceCommand.Bye.class, name = "bye")
 })
@@ -47,6 +48,13 @@ public sealed interface VoiceCommand {
      * the caller says next goes into that turn; what the agent writes after taking it up is spoken.
      */
     record Hush() implements VoiceCommand {
+    }
+
+    /**
+     * Speak again after a {@link Hush} that came to nothing — the caller's sound was noise, and no
+     * utterance follows. What the hush dropped stays dropped; what the agent writes from now on is spoken.
+     */
+    record Resume() implements VoiceCommand {
     }
 
     /** Stop the conversation's turn and its speech. */

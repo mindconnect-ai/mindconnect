@@ -81,8 +81,9 @@ class VoiceWebSocketHandlerTest {
     }
 
     @Test
-    void a_hush_before_any_turn_is_read_and_changes_nothing() throws Exception {
+    void a_hush_or_resume_before_any_turn_is_read_and_changes_nothing() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"hush\"}"));
+        handler.handleMessage(session, new TextMessage("{\"type\":\"resume\"}"));
 
         assertThat(events).isEmpty();
         assertThat(closed).isEmpty();

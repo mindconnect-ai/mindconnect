@@ -106,6 +106,11 @@ public final class VoiceConversation {
         if (turn != null) turn.hush();
     }
 
+    /** Speaks the running turn's answer again from what comes next, after a hush that came to nothing. */
+    public synchronized void resume() {
+        if (turn != null) turn.resume();
+    }
+
     /** Cancels the conversation's turn — no other turn of the session — and drops the audio of this utterance. */
     public synchronized void cancel() {
         cancelTurn();

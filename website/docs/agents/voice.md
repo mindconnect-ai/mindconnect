@@ -77,6 +77,7 @@ turn says carries the type and fields of the
 | `audio_end` | | The utterance is complete: transcribe it and answer. While the conversation's turn runs, what was heard goes into that turn (`steered`) instead of starting a new one. |
 | `text` | `text` | A typed message instead of speech; into the running turn, like an utterance. |
 | `hush` | | Stops speaking what the answer has so far, while the turn goes on. Send it when the caller starts talking over the agent. What the agent writes after taking up the next utterance is spoken again. |
+| `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
 | `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
 | `bye` | | Ends the conversation; the server closes the connection. |
 
@@ -184,6 +185,7 @@ is the working example:
    order.
 5. When the user starts talking while it plays, stop playback, drop the
    queue and send `hush`; what the user says then goes into the running turn.
+   If it was only noise and no utterance follows, send `resume`.
 
 Which path the page opens depends on where it comes from. The server's own
 pages use `/chat/api/voice`, which rides the login session (see below). A page
@@ -232,7 +234,9 @@ so a hook of the runtime can tell a voice turn wherever it runs;
 - **One turn at a time.** A new utterance or text while the conversation's
   turn runs goes into that turn, as the typed chat steers one. The words the
   agent wrote between `hush` and taking up the utterance are not spoken. An
-  utterance in which nothing is heard changes nothing. While a typed turn of
+  utterance in which nothing is heard, or a `resume` after noise, lets the
+  voice go on from the text that comes next; what the hush dropped stays
+  dropped. While a typed turn of
   the session runs, an utterance is a turn of its own and waits (`queued`).
 - **The turn ends with the conversation.** A disconnect, `bye` or `cancel`
   cancels the conversation's turn. That differs from the REST chat, where a

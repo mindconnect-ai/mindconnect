@@ -272,6 +272,7 @@ export function installVoiceConversation(bus) {
                 // Barge-in: the agent's voice stops at once; its turn goes on and hears what the user says.
                 c.queue.clear();
                 c.ws.send(JSON.stringify({ type: "hush" }));
+                c.hushed = true;
                 c.state.accepting = false;
                 arm(c);
             } else {
@@ -283,8 +284,15 @@ export function installVoiceConversation(bus) {
             c.state.accepting = false;
             c.state.turnOpen = true;
             c.state.queued = false;
+            c.hushed = false;
             sendUtterance(c);
         } else if (heard === "noise") {
+            // A barge-in that was only noise: the agent speaks on from what it writes next.
+            if (c.hushed) {
+                c.ws.send(JSON.stringify({ type: "resume" }));
+                c.hushed = false;
+                c.state.accepting = true;
+            }
             disarm(c);
             arm(c);
             c.queue.resume();
@@ -380,6 +388,7 @@ export function installVoiceConversation(bus) {
             detector: createUtteranceDetector(),
             state: { connected: false, waiting: false, turnOpen: false, queued: false, accepting: true },
             recording: null,
+            hushed: false,
             expectAudio: null,
             note: null,
         };

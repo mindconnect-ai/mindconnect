@@ -213,22 +213,35 @@ class VoiceTurnTest {
     }
 
     @Test
-    void a_turn_resumed_after_a_hush_speaks_on() throws Exception {
+    void a_resume_after_a_hush_that_came_to_nothing_speaks_the_text_that_arrives_from_then_on() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch hushed = new CountDownLatch(1);
         CountDownLatch resumed = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            asked.countDown();
+            if (text.startsWith("Das")) await(hushed);
+        };
         VoiceTurn turn = turn(VoiceTurn.Input.ofText("Erzähl"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta("Das ist der erste Satz. Ein halber"));
+            await(hushed);
+            listener.delta(delta(" Gedanke, ungehört"));
             await(resumed);
-            listener.delta(delta("Und weiter geht es."));
+            listener.delta(delta(" Und weiter geht es."));
             listener.event(done("Und weiter geht es."));
             listener.ended(stood(TurnStatus.COMPLETED));
         }));
         Thread running = Thread.ofVirtual().start(turn);
 
+        assertThat(await(asked)).isTrue();
         turn.hush();
+        hushed.countDown();
+        Thread.sleep(100);
         turn.resume();
         resumed.countDown();
         running.join(5000);
 
-        assertThat(events).contains("speech: 1 Und weiter geht es.");
+        assertThat(events).as("what the hush dropped stays dropped").filteredOn(event -> event.startsWith("speech:"))
+                .containsExactly("speech: 1 Und weiter geht es.");
     }
 
     /** Waits for {@code latch} a few seconds at most; whether it opened. */
