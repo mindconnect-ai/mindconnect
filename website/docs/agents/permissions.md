@@ -1,6 +1,6 @@
 ---
 title: "Permissions: who may do what"
-description: The access policy of an installation — principals, actions, resources, the default rules, groups, where the runtime asks it (sessions, agents, tools, MCP servers, stores, skills), writing a rule of your own, replacing the policy, the audit listener, and how the Spring apps ask it.
+description: The access policy of an installation — principals, actions, resources, the default rules, groups, where the runtime asks it (sessions, agents, tools, MCP servers, stores, skills, LLM configs, workflows), writing a rule of your own, replacing the policy, the audit listener, and how the Spring apps ask it.
 ---
 
 # Permissions: who may do what
@@ -37,8 +37,8 @@ boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 - **`AccessResource`** — what the call acts on, typed, with its owner where it has one:
   `Session(id, owner)` (also `Session.ofOwner(user)`, the sessions of one user, and `Session.any()`,
   every user's), `Agent(name, owner)`, `Tool(name, group)`, `McpServer(name, transport)` with
-  `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `Namespace(id)`
-  (and `Namespace.toBeCreated()`, a namespace somebody wants to create).
+  `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `LlmConfig(name)`,
+  `Workflow(id)`, `Namespace(id)` (and `Namespace.toBeCreated()`, a namespace somebody wants to create).
 
 What a refusal looks like depends on the action. A session or an agent the principal may not
 **read** does not exist for it: it is missing from every list, a find is empty, and a call that needs
@@ -66,7 +66,7 @@ Creating a namespace makes its creator its admin, so no namespace grants it: `MA
 namespace** button and for the offer of a namespace of one's own
 ([Who may create a namespace](./admin-ui/deploying.md#who-may-create-a-namespace)).
 
-| Who | Sessions | Agents, tools, skills, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
+| Who | Sessions | Agents, tools, skills, LLM configs, workflows, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
 |---|---|---|---|---|
 | The system (no user) | everything | everything | everything | everything |
 | The owner | everything with their own sessions | — | — | — |
@@ -153,7 +153,7 @@ scope's user alone: asking for another user leaves them behind.
 ## Groups and grants
 
 A namespace's admins can say who may use which of its definitions — agents, tools, MCP servers, vector
-stores, skills — without code. The namespace keeps its own groups, each a list of members by e-mail, and
+stores, skills, LLM configs, workflows — without code. The namespace keeps its own groups, each a list of members by e-mail, and
 its grants: a kind, a name (or a pattern such as `bank_*`), the grantees — `group:<name>` and `user:<email>` — and
 the action, `USE`, which reading comes with. Both are stored with the namespace (`groups` and `grants` in
 its record, on files and in Postgres alike); a record written before reads with none. From this version on, a
@@ -168,17 +168,34 @@ rolling forward again.
   load the skill.
 - Managing a definition stays the managers'. There are no deny entries.
 
+Two kinds act on a choice rather than on a list:
+
+- **An LLM config's grant restricts a user choosing it as a model**: the chat's model picker lists only the
+  configs the user may use (and the one the chat runs on), and switching a session to another model —
+  in the chat's settings, through the Responses API's `model`, an ad-hoc agent definition — is refused
+  with `AccessDeniedException`. It does not restrict a stored agent's own model: a definition's model is
+  checked unless a stored agent of the definition's name runs on that same model, so whoever may use an
+  agent may use it on its model. Nor the system's calls — titles, summaries, response review, embeddings,
+  voice, transcription, fallback models, the config test; the LLM gateways ask nothing. The grant is on the
+  name a user picks: an alias's own name, not its target.
+- **A workflow's grant acts on its chat tool**: every stored workflow is the tool `workflow_<id>` in the
+  tool group `workflow`, and the tool check also asks `USE` on `Workflow(id)`, so a grant on the workflow
+  hides and refuses its tool; a grant on the tool's name still counts. Starting a workflow directly — the
+  Admin UI's Workflows screen, `/api/workflows` — stays the installation's admins', as before.
+
 The plugin's group provider puts a user in `group:<name>` for each group of the namespace that lists their
 address — the same form a token's groups take — and `GrantAccessRule` stands after the rules of other
 plugins and before the default ones: on a definition with grants it allows those they name and refuses the
 rest — also somebody it names only for another action —, managers and the system it leaves to the default
-rules. It narrows no list: a list of agents, tools, MCP servers, vector stores or skills is loaded whole, and
+rules. It narrows no list: a list of any of these kinds is loaded whole, and
 each one in it is checked, so a list, a lookup by name and a check of one always agree. The lists of
 sessions stay filtered in the store.
 
-The grants follow their definition: renaming an agent, a skill or an MCP server moves the grants on its old
-name to the new one, and deleting one of those or a vector store removes the grants on its name — whether
-through the SDK, the REST API or the Admin UI. Grants on a pattern stay as they are.
+The grants follow their definition: renaming an agent, a skill, an MCP server or an LLM config moves the
+grants on its old name to the new one, and deleting one of those, a vector store or a workflow removes the
+grants on its name — whether through the SDK, the REST API or the Admin UI. Grants on a pattern stay as
+they are. An LLM config of the application's configuration cannot be renamed or deleted, and can still be
+granted.
 
 From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
 `deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
@@ -195,11 +212,13 @@ sam lists `helpdesk` and runs it; ben, a user like him, lists only `writer`, whi
 opening a session on `helpdesk` is refused. `clearGrants` opens a definition to every member again.
 
 In the Admin UI a namespace's card has a **Groups** table for its admins — a group's members are entered
-like an invitation. The agent and skill forms have an **Access** field, *Everyone in the namespace* or
-*Selected groups and people*; tools, MCP servers and vector stores have an **Access** button that opens
-the same in a dialog — an MCP server's grants go by its display name, which its tools are checked against. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`,
-and `GET`, `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
-`vector-stores`, `skills` — for the managers alone, 403 for anybody else.
+like an invitation. The agent, skill and LLM config forms have an **Access** field, *Everyone in the
+namespace* or *Selected groups and people*; tools, MCP servers, vector stores, workflows and the LLM configs
+of the application's configuration have an **Access** button that opens the same in a dialog — an MCP
+server's grants go by its display name, which its tools are checked against, a workflow's by its id. The
+REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`, and `GET`,
+`PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
+`vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else.
 
 Every change to a group or a grant is told to the `AccessAuditListener`s as an `AccessChange` — who,
 on what, and what changed; the plugin's audit log writes it at `INFO`.
@@ -216,8 +235,9 @@ that needs it "not found".
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
-| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user | `AccessDeniedException` |
-| The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
+| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user; `USE` on its model where that is not the stored agent's own | `AccessDeniedException` |
+| The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
+| The chat's model picker | `USE` on each LLM config | the config is not listed |
 | Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
 | The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill | the skill is not there |

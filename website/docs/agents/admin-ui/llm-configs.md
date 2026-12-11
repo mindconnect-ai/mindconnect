@@ -87,6 +87,19 @@ with the voice `nova`, behind the same key. `TEXT_TO_SPEECH_MODEL` and
 `TEXT_TO_SPEECH_BASE_URL` move it elsewhere; the voice is a provider
 parameter in the form.
 
+## Who may pick it {#access}
+
+The form's **Access** field — *Everyone in the namespace* or *Selected groups
+and people* — decides who may pick the config as a model: the chat's model
+picker lists only the configs a user may use, and switching a chat or a
+Responses API call to another one is refused. A stored agent still runs on
+its own model for whoever may use the agent, and the system's own calls
+(titles, summaries, embeddings, voice, fallbacks, the Test dialog) are not
+asked. A config of the application's configuration has no form: its detail's
+**Access** button opens the same in a dialog. Renaming a config takes its
+grants along, deleting it removes them. See
+[Groups and grants](../permissions.md#groups-and-grants).
+
 ## Pricing {#pricing}
 
 Under a config's fields — on its detail view and on its edit form — sits a

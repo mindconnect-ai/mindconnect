@@ -155,6 +155,26 @@ public sealed interface AccessResource {
     }
 
     /**
+     * An LLM config, by the name a user picks it by — an alias's own name, not the config it points to. Asked
+     * where a user chooses a model; the model of a stored agent's own definition and the system's calls are
+     * not asked about.
+     */
+    record LlmConfig(String name) implements AccessResource {
+
+        public static LlmConfig of(String name) {
+            return new LlmConfig(name);
+        }
+    }
+
+    /** A stored workflow, by its id: in a chat, the tool {@code workflow_<id>} that runs it. */
+    record Workflow(String id) implements AccessResource {
+
+        public static Workflow of(String id) {
+            return new Workflow(id);
+        }
+    }
+
+    /**
      * A namespace itself: its settings, its variables, its members; without an id, a namespace yet to be
      * created ({@link #toBeCreated}), which only the installation grants.
      */

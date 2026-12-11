@@ -49,6 +49,7 @@ class LlmPriceUiControllerTest {
 
     @BeforeEach
     void setUp() {
+        configController.access(TestAccess.none());
         claude = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
                 .withApiKey("key");
         alias = LlmConfig.alias("default", "claude");

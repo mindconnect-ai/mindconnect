@@ -157,7 +157,9 @@ class FileNamespaceRepositoryTest {
     void theGroupsAndGrantsSurviveTheRoundTrip() {
         var repo = new FileNamespaceRepository(dir, mapper);
         NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
-                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")));
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("group:support")));
         repo.save(acme);
 
         assertThat(repo.findById(new Namespace("acme"))).contains(acme);

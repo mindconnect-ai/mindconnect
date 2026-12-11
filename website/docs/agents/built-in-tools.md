@@ -192,6 +192,13 @@ Every persisted workflow is exposed as its own tool, `workflow_<id>`, with
 parameters generated from the workflow's input schema — the bridge between the
 agents and the [workflow engine](/workflow/overview).
 
+**Who may use it.** A namespace's managers restrict a workflow to groups and
+people with the **Access** button on the Workflows screen (or `/api/access`,
+kind `workflows`): the grant hides and refuses its `workflow_<id>` tool in the
+chat of whoever it does not name. Starting a workflow directly on the
+Workflows screen or through `/api/workflows` stays the installation's admins',
+as before. See [Groups and grants](./permissions.md#groups-and-grants).
+
 ## Todo tools (`mc-agent-tools-todo`)
 
 A session-scoped planning list the LLM maintains while it works. No keys

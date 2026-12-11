@@ -45,6 +45,7 @@ class LlmConfigFromConfigurationTest {
         controller = new LlmConfigUiController(new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices), new ai.mindconnect.llm.management.service.DefaultLlmPriceService(prices, configs),
                 SecretCipher.noEncryption(), beans.getBeanProvider(EnvVarResolver.class), new OkHttpClient(), json,
                 beans.getBeanProvider(PluginRegistry.class));
+        controller.access(TestAccess.none());
     }
 
     @AfterEach
@@ -80,6 +81,39 @@ class LlmConfigFromConfigurationTest {
         String detail = json.writeValueAsString(controller.detail(stored.id().value()).getBody());
 
         assertThat(detail).contains("\"id\":\"edit\"", "\"id\":\"delete\"").doesNotContain("application's configuration");
+    }
+
+    @Test
+    void the_config_of_the_configuration_has_an_access_button_and_a_stored_one_its_forms_field() throws Exception {
+        String configuredDetail = json.writeValueAsString(controller.detail(configured.id().value()).getBody());
+        String storedDetail = json.writeValueAsString(controller.detail(stored.id().value()).getBody());
+
+        assertThat(configuredDetail).contains("\"id\":\"access\"", "/admin/api/access/llm-configs/luna");
+        assertThat(storedDetail).doesNotContain("\"id\":\"access\"");
+    }
+
+    @Test
+    void a_manager_restricts_a_config_in_its_form_and_its_edit_form_shows_the_selection() throws Exception {
+        var namespaces = new ai.mindconnect.namespace.service.DefaultNamespaceService(
+                new ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository(),
+                ai.mindconnect.agent.scope.Namespace.DEFAULT);
+        var acme = new ai.mindconnect.agent.scope.Namespace("acme");
+        var alice = ai.mindconnect.agent.UserId.of("alice");
+        namespaces.create("acme", null, alice);
+        namespaces.changeAccess(acme, ns -> ns.withGroup("support", java.util.Set.of()));
+        controller.access(TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, alice)));
+
+        assertThat(json.writeValueAsString(controller.newForm())).contains("Everyone in the namespace", "group:support");
+        controller.create(java.util.Map.of("name", "opus", "provider", "ANTHROPIC", "model", "claude-opus-5",
+                "apiKey", "key", "access", "SELECTED", "accessWho", List.of("group:support")));
+
+        assertThat(namespaces.findNamespace(acme).orElseThrow().grants()).singleElement().satisfies(grant -> {
+            assertThat(grant.kind()).isEqualTo(ai.mindconnect.namespace.domain.AccessGrant.Kind.LLM_CONFIG);
+            assertThat(grant.name()).isEqualTo("opus");
+        });
+        LlmConfig opus = configs.findByName("opus").orElseThrow();
+        assertThat(json.writeValueAsString(controller.editForm(opus.id().value()).getBody()))
+                .contains("\"value\":\"SELECTED\"");
     }
 
     private static int count(String text, String part) {

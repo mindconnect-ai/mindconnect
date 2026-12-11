@@ -88,7 +88,9 @@ class PgNamespaceRepositoryTest {
     @Test
     void theGroupsAndGrantsSurviveTheRoundTrip() {
         NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
-                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("user:alice@local")));
+                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("user:alice@local")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("user:alice@local")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("user:alice@local")));
         repo.save(acme);
 
         assertThat(repo.findById(new Namespace("acme"))).contains(acme);

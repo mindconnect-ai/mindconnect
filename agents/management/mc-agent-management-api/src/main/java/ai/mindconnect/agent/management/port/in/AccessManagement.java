@@ -11,7 +11,7 @@ import ai.mindconnect.namespace.domain.Email;
 
 /**
  * The groups of the scope's namespace, and who may use which of its definitions — agents, tools, MCP
- * servers, vector stores, skills. A definition without grants is open to every member of the namespace;
+ * servers, vector stores, skills, LLM configs, workflows. A definition without grants is open to every member of the namespace;
  * one with grants is for the groups ({@code group:<name>}) and people ({@code user:<email>}) they name and
  * the namespace's managers, and missing from everybody else's lists. Every call needs
  * {@link AccessAction#MANAGE} on the namespace and throws {@code AccessDeniedException} without it; every
