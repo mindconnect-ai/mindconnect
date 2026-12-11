@@ -60,6 +60,18 @@ class AccessUiControllerTest {
     }
 
     @Test
+    void theMcpServersScreenOpensThisDialog_andItsGrantIsOnTheServer() throws Exception {
+        assertThat(AccessUiController.mcpServerAccessDialog().path()).isEqualTo("/admin/api/access/mcp-servers");
+
+        controller.save("mcp-servers", "GitHub Tools", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
+
+        assertThat(grants()).singleElement().satisfies(grant -> {
+            assertThat(grant.kind()).isEqualTo(AccessGrant.Kind.MCP_SERVER);
+            assertThat(grant.name()).isEqualTo("GitHub Tools");
+        });
+    }
+
+    @Test
     void aGrantOnAPatternIsShownAsANote_notAsTheSelection() throws Exception {
         namespaces.changeAccess(ACME, ns -> ns.withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, "bank_*",
                 Set.of("group:support"))));
