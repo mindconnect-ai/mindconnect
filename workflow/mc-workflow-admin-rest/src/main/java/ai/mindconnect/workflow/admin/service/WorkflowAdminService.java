@@ -88,8 +88,21 @@ public class WorkflowAdminService {
         store.save(id, wf);
     }
 
+    /**
+     * Deletes the workflow and, once it is gone, every run that names it — whoever started them — so that a
+     * later workflow stored under the same id inherits none. An older run, known only by a workflow's name, may
+     * be another workflow's and stays.
+     *
+     * @return {@code false} for a workflow that was not there, whose runs are left alone
+     */
     public boolean delete(String id) {
-        return store.delete(id);
+        if (!store.delete(id)) {
+            return false;
+        }
+        workflowInstanceRepository.findByWorkflow(id).stream()
+                .filter(run -> id.equals(run.getWorkflowId()))
+                .forEach(run -> workflowInstanceRepository.delete(run.getInstanceId()));
+        return true;
     }
 
     /**
@@ -113,9 +126,7 @@ public class WorkflowAdminService {
                                                Map<String, Object> params,
                                                WorkflowEventListener extraListener) {
         runCheck.require(id);
-        // A run is resumed as a run of its own workflow; an older one, naming none, as the caller says.
-        boolean ofAnother = snapshot.getWorkflowId() != null && !snapshot.getWorkflowId().equals(id);
-        if (ofAnother || !reads(snapshot)) {
+        if (ofAnother(id, snapshot) || !reads(snapshot)) {
             throw new NoSuchInstanceException(snapshot.getInstanceId());
         }
         return runService.resume(id, wf, snapshot, params, extraListener);
@@ -155,8 +166,39 @@ public class WorkflowAdminService {
         return workflowInstanceRepository.delete(instanceId);
     }
 
+    /**
+     * Deletes a run as {@link #deleteInstance(String)} does, asked for under the workflow {@code workflowId}.
+     *
+     * @return {@code false} also for a run of another workflow
+     */
+    public boolean deleteInstance(String workflowId, String instanceId) {
+        Optional<WorkflowInstanceSnapshot> found = workflowInstanceRepository.findById(instanceId);
+        if (found.isPresent() && ofAnother(workflowId, found.get())) {
+            return false;
+        }
+        return deleteInstance(instanceId);
+    }
+
     public WorkflowInstanceSnapshot requireInstance(String instanceId) {
         return instance(instanceId).orElseThrow(() -> new NoSuchInstanceException(instanceId));
+    }
+
+    /**
+     * The run, asked for under the workflow {@code workflowId}.
+     *
+     * @throws NoSuchInstanceException also for a run of another workflow
+     */
+    public WorkflowInstanceSnapshot requireInstance(String workflowId, String instanceId) {
+        WorkflowInstanceSnapshot snapshot = requireInstance(instanceId);
+        if (ofAnother(workflowId, snapshot)) {
+            throw new NoSuchInstanceException(instanceId);
+        }
+        return snapshot;
+    }
+
+    /** A run belongs to its own workflow alone; an older one, naming none, to the one the caller says. */
+    private static boolean ofAnother(String workflowId, WorkflowInstanceSnapshot snapshot) {
+        return snapshot.getWorkflowId() != null && !snapshot.getWorkflowId().equals(workflowId);
     }
 
     private boolean reads(WorkflowInstanceSnapshot snapshot) {
@@ -165,9 +207,21 @@ public class WorkflowAdminService {
 
     /** Resume paths only: a finished instance is history, not a suspension. */
     public WorkflowInstanceSnapshot requireHalted(String instanceId) {
-        WorkflowInstanceSnapshot snapshot = requireInstance(instanceId);
+        return halted(requireInstance(instanceId));
+    }
+
+    /**
+     * The halted run, asked for under the workflow {@code workflowId}.
+     *
+     * @throws NoSuchInstanceException also for a run of another workflow
+     */
+    public WorkflowInstanceSnapshot requireHalted(String workflowId, String instanceId) {
+        return halted(requireInstance(workflowId, instanceId));
+    }
+
+    private static WorkflowInstanceSnapshot halted(WorkflowInstanceSnapshot snapshot) {
         if (statusOf(snapshot) != WorkflowInstanceSnapshot.Status.HALTED) {
-            throw new NoSuchInstanceException(instanceId);
+            throw new NoSuchInstanceException(snapshot.getInstanceId());
         }
         return snapshot;
     }
