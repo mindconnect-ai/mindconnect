@@ -236,6 +236,7 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
 | `mc-agent-settings-demo` | Typed settings pick the stores: the same `SessionRuntime` and `ManagementRuntime` in memory, on files and in Postgres, the traces alone in a database of their own, agents and skills from the database, the home and the project. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
+| `mc-agent-voice-demo` | A microphone and a speaker on the [voice WebSocket](./voice.md) of a running server, with the JDK alone: push to talk, the answer streamed and spoken. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |
 
 ## From the other areas

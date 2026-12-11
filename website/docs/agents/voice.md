@@ -127,6 +127,66 @@ finds it in `done`.
 ← …
 ```
 
+## Connect a microphone
+
+### From Java
+
+[`mc-agent-voice-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-voice-demo)
+is one file, `VoiceDemo`, with nothing but the JDK: `java.net.http.WebSocket`
+for the connection and `javax.sound.sampled` for the microphone and the
+speaker. It is push to talk on the console. It prints the transcript and the
+tokens, and plays each sentence. Against a server started locally without
+Keycloak it needs no token, since every request runs as the dev user. With
+authentication on, set `MC_API_TOKEN`.
+
+```bash
+java agents/demo/mc-agent-voice-demo/src/main/java/ai/mindconnect/demo/voice/VoiceDemo.java \
+     ws://localhost:PORT/api/voice AGENT_ID
+```
+
+The lines that matter:
+
+```java
+WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
+        .header("Authorization", "Bearer " + token)          // only with authentication on
+        .buildAsync(URI.create(url), events).join();
+socket.sendText("{\"type\":\"start\",\"agentId\":\"" + agentId + "\",\"inputFormat\":\"wav\"}", true);
+// record 16 kHz 16-bit mono PCM from a TargetDataLine, put a WAV header in front
+socket.sendBinary(ByteBuffer.wrap(wav), true);
+socket.sendText("{\"type\":\"audio_end\"}", true);
+// in the listener: remember each speech event, play the next binary frame as its audio
+```
+
+The JDK cannot play MP3, and MP3 is what a server speaks by default. Set the
+provider parameter `response_format` to `wav` on the `text-to-speech` config,
+and every `speech` frame comes as `audio/wav`. The browser chat plays WAV too.
+Until then the demo saves the sentences as files.
+
+### From the browser
+
+A page does what `voice-conversation.js` in `mc-agent-chat-ui-rest` does, which
+is the working example:
+
+1. Ask for the microphone with `navigator.mediaDevices.getUserMedia({audio: true})`.
+   This needs a secure context.
+2. Open the WebSocket with `binaryType = "arraybuffer"`, and send `start` with
+   the `inputFormat` the recorder produces (`webm` in Chrome and Firefox, `m4a`
+   in Safari).
+3. Record an utterance with a `MediaRecorder`, a new one per utterance (only a
+   recording's first piece carries the header). When the user stops, by a
+   button or a pause that silence detection finds, send the recording as
+   binary frames, then `audio_end`.
+4. On a `speech` frame, remember `seq` and `contentType`. Make the next binary
+   frame a `Blob` of that type, and play the blobs one after another in `seq`
+   order.
+5. When the user starts talking while it plays, stop playback, drop the
+   queue and send `cancel`.
+
+Which path the page opens depends on where it comes from. The server's own
+pages use `/chat/api/voice`, which rides the login session (see below). A page
+of another site cannot put a bearer token on a WebSocket. Its own server opens
+`/api/voice` with the token and relays the frames.
+
 ## In the chat {#in-the-chat}
 
 The chat composer of the admin UI has a **Voice conversation** button next to
