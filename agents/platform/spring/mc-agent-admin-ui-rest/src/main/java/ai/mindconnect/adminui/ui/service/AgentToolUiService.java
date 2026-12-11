@@ -7,8 +7,6 @@ import ai.mindconnect.ui.endpoint.UiPut;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.adminui.service.ToolTestService;
-import ai.mindconnect.adminui.ui.component.ToolTestComponent;
 import ai.mindconnect.adminui.ui.page.ToolBundleFormPage;
 import ai.mindconnect.adminui.ui.page.ToolDetailPage;
 import ai.mindconnect.adminui.ui.page.ToolFormPage;
@@ -25,7 +23,6 @@ import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,26 +35,25 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The tools of an agent: adding one or a set, looking at one, changing, testing and removing it. Ids are their
- * plain values; an agent or a tool that is not there is {@link DomainException} NOT_FOUND.
+ * The tools of an agent: adding one or a set, looking at one, changing and removing it; testing one is
+ * {@link AgentToolTestUiService}. Ids are their plain values; an agent or a tool that is not there is
+ * {@link DomainException} NOT_FOUND.
  */
 @UiEndpoint(value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.adminui.ui.route")
 public class AgentToolUiService {
 
     private final AgentManagement agentManagement;
     private final ToolRegistry toolRegistry;
-    private final ToolTestService toolTestService;
     private final AgentForm form;
     private final AgentDetailView detail;
     private final AgentToolUpdate agentToolUpdate;
     /** The mapper the tool components write with, made once rather than on every render. */
     private final ObjectMapper json;
 
-    public AgentToolUiService(PluginRegistry registry, ToolRegistry toolRegistry, ToolTestService toolTestService,
-                              ObjectMapper objectMapper, AgentDetailView detail, JsonMapperFactory json) {
+    public AgentToolUiService(PluginRegistry registry, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+                              AgentDetailView detail, JsonMapperFactory json) {
         this.agentManagement = registry.get(AgentManagement.class);
         this.toolRegistry = toolRegistry;
-        this.toolTestService = toolTestService;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
         this.agentToolUpdate = AgentToolUpdate.of(registry, detail);
@@ -114,34 +110,6 @@ public class AgentToolUiService {
         ToolBindingId binding = ToolBindingId.of(toolId);
         ManagedAgent agent = agent(id);
         return new ToolFormPage(agent, tool(agent, binding), toolRegistry, detail.derivedTools(), json).render();
-    }
-
-    /** A patch over the page, so its state survives opening and closing the dialog. */
-    @UiGet("/{toolId}/test")
-    public UiPatch testToolDialog(String id, String toolId) {
-        ToolBindingId binding = ToolBindingId.of(toolId);
-        ManagedAgent agent = agent(id);
-        return toolTestDialog(agent, tool(agent, binding), null, null);
-    }
-
-    @UiPost("/{toolId}/test")
-    public UiPatch runToolTest(String id, String toolId, Map<String, Object> raw) {
-        ToolBindingId binding = ToolBindingId.of(toolId);
-        ManagedAgent agent = agent(id);
-        ToolBinding tool = tool(agent, binding);
-        String argsJson = new FormBody(raw).str("arguments");
-        ToolTestService.Result result = toolTestService.test(tool, argsJson);
-        return toolTestDialog(agent, tool, argsJson, result);
-    }
-
-    private UiPatch toolTestDialog(ManagedAgent agent, ToolBinding tool, String previousJson,
-                                   ToolTestService.Result result) {
-        var component = new ToolTestComponent(agent, tool, toolRegistry, previousJson, result, json);
-        UiDialog dialog = UiDialog.of(component.title(), null, component.render());
-        dialog.setId("tool-test-dialog");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("tool-test-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
     /**
@@ -206,7 +174,8 @@ public class AgentToolUiService {
                 .orElseThrow(() -> DomainException.notFound("Agent", idValue));
     }
 
-    private static ToolBinding tool(ManagedAgent agent, ToolBindingId toolId) {
+    /** The agent's tool with this id; also the test dialog's lookup. */
+    static ToolBinding tool(ManagedAgent agent, ToolBindingId toolId) {
         return AgentSetting.tools(agent).stream()
                 .filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst()
                 .orElseThrow(() -> DomainException.notFound("Tool", toolId.value()));

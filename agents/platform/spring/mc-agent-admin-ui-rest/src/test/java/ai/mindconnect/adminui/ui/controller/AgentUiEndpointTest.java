@@ -6,7 +6,6 @@ import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.adminui.ui.service.AgentToolUiServiceBinding;
 import ai.mindconnect.adminui.ui.service.AgentUiServiceBinding;
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
-import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.adminui.ui.service.AgentDetailView;
@@ -106,9 +105,8 @@ class AgentUiEndpointTest {
         vanishing.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        var tools = new AgentToolUiService(vanishing, noTools,
-                new ToolTestService(noTools, mappers), json, new AgentDetailView(vanishing, Optional::empty, mappers, noTools),
-                mappers);
+        var tools = new AgentToolUiService(vanishing, noTools, json,
+                new AgentDetailView(vanishing, Optional::empty, mappers, noTools), mappers);
         var router = UiEndpointConfig.refusals(new UiRouter()
                 .add(AgentUiServiceBinding.bind(service))
                 .add(AgentToolUiServiceBinding.bind(tools)));

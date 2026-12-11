@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.ui.route.ToolCatalogUiServiceRoutes;
-import ai.mindconnect.adminui.ui.route.AgentToolUiServiceRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolTestUiServiceRoutes;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -68,7 +68,7 @@ public final class ToolTestComponent implements UiComponent {
                 .asEditable().asRequired()
                 .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
-                    .onClick(AgentToolUiServiceRoutes.runToolTest(id(), agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
+                    .onClick(AgentToolTestUiServiceRoutes.runToolTest(id(), agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
             // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
                     .onClick(ToolCatalogUiServiceRoutes.closeTestDialog()));

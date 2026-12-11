@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.AgentToolTestUiServiceRoutes;
 import ai.mindconnect.adminui.ui.route.AgentToolUiServiceRoutes;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
@@ -68,7 +69,7 @@ public final class ToolDetailComponent implements UiComponent {
                 .action(UiAction.primary("edit", "Edit").icon("edit")
                         .onClick(AgentToolUiServiceRoutes.editToolForm(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(AgentToolUiServiceRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
+                        .onClick(AgentToolTestUiServiceRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .link(UiLink.of("back",
                         "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));

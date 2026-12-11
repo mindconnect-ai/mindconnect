@@ -52,8 +52,10 @@ class GeneratedRoutesTest {
                 Map.of("id", id));
         assertCalls(AgentToolUiServiceRoutes.updateTool("f", id, id), AgentToolUiServiceRoutes.UPDATE_TOOL, "PUT",
                 Map.of("id", id, "toolId", id));
-        assertCalls(AgentToolUiServiceRoutes.runToolTest("f", id, id), AgentToolUiServiceRoutes.RUN_TOOL_TEST, "POST",
-                Map.of("id", id, "toolId", id));
+        assertCalls(AgentToolTestUiServiceRoutes.runToolTest("f", id, id), AgentToolTestUiServiceRoutes.RUN_TOOL_TEST,
+                "POST", Map.of("id", id, "toolId", id));
+        assertCalls(AgentToolTestUiServiceRoutes.testToolDialog(id, id), AgentToolTestUiServiceRoutes.TEST_TOOL_DIALOG,
+                "GET", Map.of("id", id, "toolId", id));
         assertThat(AgentToolUiServiceRoutes.deleteToolRow(id).getUrl()).endsWith("/tools/" + UiRoute.ROW_ID);
         assertThat(AgentToolUiServiceRoutes.viewToolRow(id).getMethod()).isEqualTo("GET");
         assertCalls(AgentToolPickerUiServiceRoutes.toolPickerDialog(id),
