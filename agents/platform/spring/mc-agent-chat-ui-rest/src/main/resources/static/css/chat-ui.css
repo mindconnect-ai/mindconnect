@@ -1107,6 +1107,35 @@
     .sui-btn.is-recording { animation: none; }
 }
 
+/* ── Voice conversation ───────────────────────────────────────────────────
+   While a conversation is on, its button stays lit across turns (the script
+   puts the class back after every patch of the composer) and says what the
+   conversation does: listening, hearing the user, the agent speaking, or
+   waiting for an answer in the chat. The placeholder says it in words. */
+.chat-form .sui-icon-btn[data-action="voice"].is-conversing {
+    color: var(--sui-color-primary, #2563eb);
+    border-color: var(--sui-color-primary, #2563eb);
+}
+
+.chat-form .sui-icon-btn[data-action="voice"].is-conversing[data-voice-state="hearing"],
+.chat-form .sui-icon-btn[data-action="voice"].is-conversing[data-voice-state="speaking"] {
+    animation: mc-recording-pulse 1.4s ease-in-out infinite;
+}
+
+.chat-form .sui-icon-btn[data-action="voice"].is-conversing[data-voice-state="hearing"] {
+    color: var(--sui-color-danger, #d33);
+    border-color: var(--sui-color-danger, #d33);
+}
+
+.chat-form .sui-icon-btn[data-action="voice"].is-conversing[data-voice-state="waiting"] {
+    color: var(--sui-color-warning, #b7791f);
+    border-color: var(--sui-color-warning, #b7791f);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-form .sui-icon-btn[data-action="voice"].is-conversing { animation: none; }
+}
+
 /* ── The composer's "+" ───────────────────────────────────────────────────
    Files, images, tools, sub-agents: one popover in the composer's
    bottom-left corner.

@@ -46,6 +46,7 @@ public class ChatFilesUiController {
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.in.LlmConfigService> llmConfigs;
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
+    private String voicePath;
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -74,6 +75,16 @@ public class ChatFilesUiController {
     @org.springframework.beans.factory.annotation.Autowired
     void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
+    }
+
+    /**
+     * Where the browser opens a voice conversation, while a voice module serves one; {@code null} hides the
+     * composer's button. Set by method for the same reason as {@link #environment}.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void voice(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint> voice) {
+        ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint endpoint = voice.getIfAvailable();
+        this.voicePath = endpoint == null ? null : endpoint.path();
     }
 
     /**
@@ -179,7 +190,8 @@ public class ChatFilesUiController {
                 .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ToolPickerComponent
                         .offered(toolRegistry.toolNamesByGroup()))
                 .withWorkingDir(session == null ? null : session.directories().workingDirectory().map(String::valueOf).orElse(null))
-                .withDirChoice(workingDirPolicy.allowsChoice());
+                .withDirChoice(workingDirPolicy.allowsChoice())
+                .withVoice(voicePath);
         return UiPatch.Operation.replace(form.id(), form.render());
     }
 }

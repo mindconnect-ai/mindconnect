@@ -27,6 +27,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -101,17 +105,63 @@ class VoiceWebSocketHandlerTest {
                 .containsExactly("MESSAGE_TOO_LONG", "NOT_STARTED");
     }
 
+    /**
+     * An error the handler answers itself waits behind a frame that is still being written, as a turn's
+     * frames do: two writes at once on one WebSocket session break the connection.
+     */
+    @Test
+    void an_error_answered_while_a_frame_is_being_written_waits_for_it() throws Exception {
+        var writing = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var inside = new AtomicInteger();
+        var mostAtOnce = new AtomicInteger();
+        List<String> sent = new CopyOnWriteArrayList<>();
+        WebSocketSession slow = session("c2", message -> {
+            mostAtOnce.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            writing.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            sent.add(JSON.readTree(message.getPayload()).path("code").asText());
+            inside.decrementAndGet();
+        });
+        handler.afterConnectionEstablished(slow);
+        // The conversation's own frame: not started, written on the turn's side and held there.
+        Thread turnSide = Thread.ofVirtual().start(() -> {
+            try {
+                handler.handleMessage(slow, new TextMessage("{\"type\":\"text\",\"text\":\"Hallo\"}"));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(writing.await(5, TimeUnit.SECONDS)).isTrue();
+
+        handler.handleMessage(slow, new TextMessage("not json"));
+        release.countDown();
+        turnSide.join(5_000);
+
+        assertThat(mostAtOnce.get()).isEqualTo(1);
+        assertThat(sent).containsExactly("NOT_STARTED", "BAD_MESSAGE");
+    }
+
+    /** What a test session does with a text frame. */
+    private interface Writer {
+        void write(TextMessage message) throws Exception;
+    }
+
     private WebSocketSession session() {
+        return session("c1", message -> events.add(JSON.readTree(message.getPayload())));
+    }
+
+    private WebSocketSession session(String id, Writer writer) {
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(VoiceHandshakeInterceptor.USER, UserId.of("ann"));
         attributes.put(VoiceHandshakeInterceptor.SCOPE, ScopeSupplier.local().get());
         return (WebSocketSession) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{WebSocketSession.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "getId" -> "c1";
+                    case "getId" -> id;
                     case "getAttributes" -> attributes;
                     case "isOpen" -> true;
                     case "sendMessage" -> {
-                        events.add(JSON.readTree(((TextMessage) args[0]).getPayload()));
+                        writer.write((TextMessage) args[0]);
                         yield null;
                     }
                     case "close" -> {

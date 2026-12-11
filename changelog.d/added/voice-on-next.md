@@ -8,5 +8,8 @@
   Spoken output comes from the new LLM config type `TEXT_TO_SPEECH`
   through `LlmSpeechGateway` (OpenAI-compatible `/v1/audio/speech`), seeded as
   `text-to-speech`; its Model dropdown lists the provider's speech models and
-  its Test button in the admin UI speaks a text. See
+  its Test button in the admin UI speaks a text. The chat composer gets a
+  **Voice conversation** button: a hands-free spoken back-and-forth in the
+  open chat, over the same endpoint at `/chat/api/voice` with the login
+  session, same-origin only. See
   [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice).

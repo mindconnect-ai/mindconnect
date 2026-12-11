@@ -209,6 +209,11 @@ reached over plain `http://` on a host name is not, and the placeholder then
 says the page is served over plain HTTP. Typing and file upload are unaffected
 either way.
 
+Beside the microphone, **Voice conversation** talks with the agent instead:
+a hands-free back-and-forth in the open chat, answered aloud through the
+`text-to-speech` config. It needs the same secure context; see
+[Voice conversations](../voice.md#in-the-chat).
+
 ## LM Studio: pick a model instead of typing it {#lm-studio}
 
 A new config starts with no provider selected; the field is required. With
