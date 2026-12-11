@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.voice.protocol;
 
-import ai.mindconnect.agentrest.dto.InterruptionJson;
+import ai.mindconnect.agent.api.rest.dto.InterruptionJson;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;

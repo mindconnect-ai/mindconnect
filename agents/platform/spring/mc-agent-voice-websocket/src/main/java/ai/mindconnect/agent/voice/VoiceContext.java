@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.service.ChatOpening;
-import ai.mindconnect.agentrest.service.SessionTurns;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.api.rest.service.SessionTurns;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;

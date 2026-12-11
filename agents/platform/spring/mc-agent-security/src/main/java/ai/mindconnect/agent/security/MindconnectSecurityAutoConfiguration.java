@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agentrest.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.jackson.JsonMapperFactory;

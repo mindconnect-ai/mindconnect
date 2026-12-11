@@ -1,0 +1,103 @@
+package ai.mindconnect.agent.admin.ui.rest;
+
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.admin.ui.component.NotificationsComponent;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.ui.model.UiDialog;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
+import ai.mindconnect.user.domain.NotificationId;
+import ai.mindconnect.user.port.in.NotificationService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Clock;
+
+/**
+ * The notification panel behind the header's bell. Everything here acts on
+ * the caller's own notices: an id that is not theirs is answered like one that
+ * does not exist.
+ *
+ * <p>Opening the panel marks what is in it as read — that is what opening it
+ * means — so the bell loses its count in the same patch that shows the list.
+ * Dismissing keeps the entry but takes it off the list; see
+ * {@link ai.mindconnect.user.domain.Notification}.
+ *
+ * <p>The service is looked up per request: this controller is component-scanned
+ * before the auto-configuration that defines {@link NotificationService}.
+ * Without it the panel answers 404.
+ */
+@RestController
+@RequestMapping(NotificationsComponent.API)
+public class NotificationUiController {
+
+    private final ObjectProvider<NotificationService> notifications;
+    private final Clock clock = Clock.systemUTC();
+
+    public NotificationUiController(ObjectProvider<NotificationService> notifications) {
+        this.notifications = notifications;
+    }
+
+    private NotificationService notifications() {
+        NotificationService service = notifications.getIfAvailable();
+        if (service == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No notifications here");
+        return service;
+    }
+
+    @GetMapping
+    public UiPatch open(@CurrentUser UserId id) {
+        var list = notifications().open(id);
+        notifications().markAllRead(id);
+        UiDialog dialog = UiDialog.of("Notifications", null,
+                NotificationsComponent.body(list, clock.instant()));
+        dialog.setId(NotificationsComponent.DIALOG_ID);
+        return UiPatch.of()
+                .patch(UiPatch.Operation.remove(NotificationsComponent.DIALOG_ID))
+                .patch(UiPatch.Operation.append("sui-dialogs", dialog))
+                .patch(UiPatch.Operation.replace(NotificationsComponent.BADGE_ID, badge(id)));
+    }
+
+    @PostMapping("/close")
+    public UiPatch close() {
+        return UiPatch.of().patch(UiPatch.Operation.remove(NotificationsComponent.DIALOG_ID));
+    }
+
+    @PostMapping("/{id}/dismiss")
+    public UiPatch dismiss(@CurrentUser UserId me, @PathVariable("id") String id) {
+        boolean dismissed = notifications().dismiss(me, NotificationId.of(id));
+        UiPatch patch = redraw(me);
+        return dismissed ? patch
+                : patch.toast(UiToast.info("That notification is already gone.").title("Nothing to dismiss"));
+    }
+
+    @PostMapping("/dismiss-all")
+    public UiPatch dismissAll(@CurrentUser UserId me) {
+        int count = notifications().dismissAll(me);
+        return redraw(me).toast(count == 0
+                ? UiToast.info("There was nothing on the list.").title("Nothing to dismiss")
+                : UiToast.success(count == 1 ? "One notification dismissed."
+                        : count + " notifications dismissed.").title("List cleared"));
+    }
+
+    /**
+     * A notice cleared because its condition went away disappears on the next
+     * sign-in, so this redraw is only ever about what the user just did.
+     */
+    private UiPatch redraw(UserId user) {
+        return UiPatch.of()
+                .patch(UiPatch.Operation.replace(NotificationsComponent.BODY_ID,
+                        NotificationsComponent.body(notifications().open(user), clock.instant())))
+                .patch(UiPatch.Operation.replace(NotificationsComponent.BADGE_ID, badge(user)));
+    }
+
+    private ai.mindconnect.ui.model.UiNode badge(UserId user) {
+        return NotificationsComponent.badge(notifications().unreadCount(user), notifications().hasActionRequired(user));
+    }
+
+}

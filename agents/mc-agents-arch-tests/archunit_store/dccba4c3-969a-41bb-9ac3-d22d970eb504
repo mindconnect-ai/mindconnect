@@ -1,11 +1,11 @@
-ai.mindconnect.adminui.ui.controller.LlmConfigUiController depends on more than 25 other classes of the project
-ai.mindconnect.adminui.ui.controller.ProfileUiController depends on more than 25 other classes of the project
+ai.mindconnect.agent.admin.ui.rest.LlmConfigUiController depends on more than 25 other classes of the project
+ai.mindconnect.agent.admin.ui.rest.ProfileUiController depends on more than 25 other classes of the project
 ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend$2 depends on more than 25 other classes of the project
 ai.mindconnect.agent.plugin.memory.MemoryPlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin depends on more than 25 other classes of the project
 ai.mindconnect.agent.session.taskqueue.service.TurnWorker depends on more than 25 other classes of the project
 ai.mindconnect.agent.starter.session.SessionAutoConfiguration depends on more than 25 other classes of the project
-ai.mindconnect.agentrest.controller.AgentApiController depends on more than 25 other classes of the project
-ai.mindconnect.agentrest.service.SessionFileService depends on more than 25 other classes of the project
-ai.mindconnect.chatui.ui.controller.ChatFilesUiController depends on more than 25 other classes of the project
-ai.mindconnect.chatui.ui.controller.ChatUiController depends on more than 25 other classes of the project
+ai.mindconnect.agent.api.rest.controller.AgentApiController depends on more than 25 other classes of the project
+ai.mindconnect.agent.api.rest.service.SessionFileService depends on more than 25 other classes of the project
+ai.mindconnect.agent.chat.ui.rest.ChatFilesUiController depends on more than 25 other classes of the project
+ai.mindconnect.agent.chat.ui.rest.ChatUiController depends on more than 25 other classes of the project

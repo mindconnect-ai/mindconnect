@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.responses.controller;
 
+import ai.mindconnect.agent.api.rest.controller.StoredFileResponse;
 import ai.mindconnect.agent.protocol.StoredFile;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.filestore.domain.FileId;
@@ -79,7 +80,7 @@ public class FilesController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(ResponsesController.error("not_found", "No file with id '" + id + "'."));
         }
-        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(stored.filename(), stored.mediaType(), true)
+        return StoredFileResponse.ok(stored.filename(), stored.mediaType(), true)
                 .body(new InputStreamResource(store.content(FileId.of(stored.id()))));
     }
 
