@@ -167,8 +167,8 @@ public final class LlmConfigFormComponent implements UiComponent {
                     + "and response format are provider parameters, in the group below.");
         }
         if (type == LlmConfigType.TEXT_TO_SPEECH) {
-            return group.hint("A speech call has no sampling settings. The voice (e.g. nova) and "
-                    + "instructions for the speaking style are provider parameters, in the group below.");
+            return group.hint("A speech call has no sampling settings. The voice (e.g. nova), the speaking "
+                    + "style, speed and audio format are provider parameters, in the group below.");
         }
         if (type == LlmConfigType.EMBEDDING) {
             group.field(UiField.number("contextWindowTokens", "Max Input Tokens", contextWindow).asEditable()

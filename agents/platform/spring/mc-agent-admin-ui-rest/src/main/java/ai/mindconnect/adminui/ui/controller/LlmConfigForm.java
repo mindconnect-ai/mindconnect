@@ -38,6 +38,8 @@ final class LlmConfigForm {
         // Hidden fields still submit (by design) — an alias must not absorb
         // the invisible provider fields, and vice versa.
         LlmModelProvider provider = isAlias ? null : requiredProvider(body);
+        LlmConfigType type = isNew || raw.containsKey("type")
+                ? typeFrom(body, isNew ? LlmConfigType.CHAT : existing.type()) : existing.type();
         return new LlmConfig(
                 isNew ? LlmConfigId.random() : existing.id(),
                 body.str("name"),
@@ -47,14 +49,13 @@ final class LlmConfigForm {
                 isAlias ? null : apiKey(existing, provider, keptOnlyForItsBaseUrl(existing, provider, body)),
                 body.dbl("defaultTemperature", isNew ? 0.7 : existing.defaultTemperature()),
                 body.num("maxOutputTokens", isNew ? 4096 : existing.maxOutputTokens()),
-                additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider),
+                additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider, type),
                 body.numOrNull("contextWindowTokens"),
                 isAlias,
                 isAlias ? body.str("delegatesTo") : null,
                 isNew || raw.containsKey("retryEnabled") ? retryFrom(body) : existing.retry(),
                 isNew || raw.containsKey("maxConcurrentRequests") ? rateLimitFrom(body) : existing.rateLimit(),
-                isNew || raw.containsKey("type")
-                        ? typeFrom(body, isNew ? LlmConfigType.CHAT : existing.type()) : existing.type(),
+                type,
                 isNew || raw.containsKey("capabilities") ? capabilitiesFrom(body) : existing.capabilities(),
                 isNew || raw.containsKey("fallbackModels") ? body.strList("fallbackModels") : existing.fallbackModels(),
                 null);
@@ -127,15 +128,17 @@ final class LlmConfigForm {
     }
     /**
      * A blank value removes the key ("(default)" means "omit it"). Specs of other
-     * providers are dropped so switching the provider leaves no stale parameters;
-     * keys unknown to any catalog pass through untouched.
+     * providers, and of other config types, are dropped so switching the provider or
+     * the type leaves no stale parameters — a key two types share, like
+     * {@code response_format}, is kept for the type it applies to; keys unknown to
+     * any catalog pass through untouched.
      */
     static Map<String, Object> additionalParamsFrom(FormBody body, Map<String, Object> existing,
-                                                            LlmModelProvider provider) {
+                                                    LlmModelProvider provider, LlmConfigType type) {
         Map<String, Object> params = new java.util.HashMap<>(
                 existing != null ? existing : Map.of());
         java.util.Set<String> mine = provider == null ? java.util.Set.of()
-                : provider.additionalParams().stream()
+                : provider.additionalParams(type).stream()
                         .map(ai.mindconnect.llm.management.domain.AdditionalParamSpec::key)
                         .collect(java.util.stream.Collectors.toSet());
         for (LlmModelProvider p : StandardLlmModelProvider.values()) {
