@@ -7,7 +7,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * What the agent pages show and set of a managed agent beyond its plain
@@ -58,22 +57,5 @@ public final class AgentSetting {
     /** The agent's tools as the tool pages edit them. */
     public static List<ToolBinding> tools(ManagedAgent agent) {
         return agent.definition().tools().stream().map(ToolBindingId::entry).toList();
-    }
-
-    /**
-     * The agent with these tools, without a bare binding of one the session's plugins offer by themselves
-     * ({@code derived}): the name alone adds nothing to what the plugin offers, while a binding that gives
-     * such a tool a description, an alias, parameters or an approval is the user's shaping and stays.
-     */
-    public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, Set<String> derived) {
-        return agent.withDefinition(agent.definition().withToolBindings(
-                tools.stream().filter(tool -> !derived.contains(tool.name()) || shaped(tool))
-                        .map(ToolBindingId::entry).toList()));
-    }
-
-    private static boolean shaped(ToolBinding tool) {
-        return tool.description().filter(description -> !description.isBlank()).isPresent()
-                || !tool.overrides().isEmpty() || tool.needsApproval() || tool.deferred()
-                || tool.maxResultChars().isPresent();
     }
 }

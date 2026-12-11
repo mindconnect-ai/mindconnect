@@ -1,13 +1,9 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
+import ai.mindconnect.agent.api.service.AgentEdit;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
-import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
@@ -16,15 +12,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiNode;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * Reads the agent form and the tool form: what was submitted, as the agent
- * or the tool to save. What a setting means in an agent's definition is each
- * capability's own business; this only says which field feeds which setting.
+ * Reads the agent form and the tool form: what was submitted, as the edit of
+ * the agent or the tool to save. What an edit means for the stored agent is
+ * {@link ai.mindconnect.agent.api.service.AgentService}'s business; this only
+ * says which field feeds which setting.
  */
 public final class AgentForm {
 
@@ -35,54 +31,50 @@ public final class AgentForm {
     }
 
     /**
-     * The agent with what the user changed in the form: each field whose sent value differs from what
-     * {@code shown} — the form as rendered for {@code agent} — held for it. Every other field keeps the
-     * agent's value exactly, whatever the form could show of it; the tools are not the form's.
+     * What the user changed in the form, as an {@link AgentEdit}: each field whose sent value differs from what
+     * {@code shown} — the form as rendered — held for it. Every other field is left out, so the agent keeps it
+     * exactly, whatever the form could show of it; the tools are not the form's.
      *
-     * @throws IllegalArgumentException for a changed memory setting that is no JSON object or names a
-     *         strategy there is none of, and for an agent left without a name or a model
+     * @throws IllegalArgumentException for a changed memory setting that is no JSON object
      */
-    public ManagedAgent agent(ManagedAgent agent, UiNode shown, FormBody body) {
+    public AgentEdit edit(UiNode shown, FormBody body) {
         Set<String> changed = FormChanges.changed(shown, body);
-        AgentDefinition definition = agent.definition();
-        if (changed.contains("name")) definition = definition.withName(text(body, "name"));
-        if (changed.contains("description")) definition = definition.withDescription(text(body, "description"));
-        if (changed.contains("systemPrompt")) definition = definition.withInstructions(text(body, "systemPrompt"));
+        AgentEdit edit = AgentEdit.none();
+        if (changed.contains("name")) edit = edit.withName(text(body, "name"));
+        if (changed.contains("description")) edit = edit.withDescription(text(body, "description"));
+        if (changed.contains("systemPrompt")) edit = edit.withSystemPrompt(text(body, "systemPrompt"));
         // The name of an LLM configuration is the model's name to the gateway; blank is none, which is refused.
-        if (changed.contains("llmConfigName")) definition = definition.withModel(text(body, "llmConfigName"));
-        if (changed.contains("maxIterations")) {
-            definition = definition.withMaxRounds(body.num("maxIterations", agent.definition().maxRounds()));
-        }
+        if (changed.contains("llmConfigName")) edit = edit.withLlmConfigName(text(body, "llmConfigName"));
+        if (changed.contains("maxIterations")) edit = edit.withMaxIterations(body.numOrNull("maxIterations"));
         if (changed.contains(AgentFormComponent.MAX_TOOL_RESULT_CHARS)) {
             // Blank is the default page: no entry, so a later default reaches this agent too.
             Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
-            definition = definition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS,
-                    page != null && page > 0 ? page : null);
+            edit = edit.withMaxToolResultChars(page != null && page > 0 ? page : 0);
         }
         if (changed.contains(AgentFormComponent.MEMORY_CONFIG)) {
-            definition = definition.withMetadata(MemoryPlugin.MEMORY,
-                    memory(text(body, AgentFormComponent.MEMORY_CONFIG)));
+            edit = edit.withMemory(memory(text(body, AgentFormComponent.MEMORY_CONFIG)));
         }
         if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
-            switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
-                case AgentSetting.NONE -> definition = definition.withSkills(List.of());
-                case AgentSetting.SPECIFIC -> definition = definition.withSkills(body.strList("skills"));
-                default -> definition = definition.withEverySkill();
-            }
+            edit = edit.withSkills(new AgentEdit.Skills(
+                    AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)), body.strList("skills")));
         }
-        if (changed.contains("subAgents")) definition = definition.withSubAgents(body.strList("subAgents"));
+        if (changed.contains("subAgents")) edit = edit.withSubAgents(body.strList("subAgents"));
         if (changed.contains(AgentMetadata.CALLABLE)) {
-            definition = AgentMetadata.withCallable(definition, Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
+            edit = edit.withCallable(Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
         }
-        if (changed.contains("responseReviewers")) {
-            definition = ResponseReviewPlugin.withReviewers(definition, body.strList("responseReviewers"));
+        if (changed.contains("responseReviewers")) edit = edit.withResponseReviewers(body.strList("responseReviewers"));
+        // Blank is none: the default rubric, symbol and greeting.
+        if (changed.contains("group")) edit = edit.withGroup(machineName(body, "group"));
+        if (changed.contains("icon")) edit = edit.withIcon(machineName(body, "icon"));
+        if (changed.contains("welcomeMessage")) {
+            String message = text(body, "welcomeMessage");
+            edit = edit.withWelcomeMessage(message.isBlank() ? "" : message);
         }
-        return agent.withDefinition(definition).shownAs(
-                changed.contains("group") ? Optional.ofNullable(AgentSetting.machineName(body.str("group"))) : agent.group(),
-                changed.contains("icon") ? Optional.ofNullable(AgentSetting.machineName(body.str("icon"))) : agent.icon(),
-                changed.contains("welcomeMessage")
-                        ? Optional.of(text(body, "welcomeMessage")).filter(message -> !message.isBlank())
-                        : agent.welcomeMessage());
+        return edit;
+    }
+
+    private static String machineName(FormBody body, String field) {
+        return Objects.requireNonNullElse(AgentSetting.machineName(body.str(field)), "");
     }
 
     /** What a field says; the client sends an emptied field as nothing. */
@@ -93,18 +85,15 @@ public final class AgentForm {
 
     /**
      * The setting the form's Memory (JSON) field holds: blank is none, so the agent gets the default,
-     * a later default included; content must be a JSON object the memory capability can read.
+     * a later default included.
      */
     private Map<String, Object> memory(String json) {
-        if (json.isBlank()) return null;
-        Map<String, Object> memory;
+        if (json.isBlank()) return Map.of();
         try {
-            memory = mapper.readValue(json, new TypeReference<>() {});
+            return mapper.readValue(json, new TypeReference<>() {});
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid memory config: " + e.getMessage(), e);
         }
-        MemoryPlugin.check(memory);
-        return memory;
     }
 
     /** A new tool from what the form sent, under {@code toolId}: there is nothing stored for it to keep. */

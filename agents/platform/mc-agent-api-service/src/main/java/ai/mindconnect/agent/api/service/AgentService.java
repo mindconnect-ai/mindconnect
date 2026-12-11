@@ -159,8 +159,8 @@ public final class AgentService {
     /**
      * {@code agent} with these tools, each with an id, without a bare binding of a tool the session's plugins
      * offer by themselves: the name alone adds nothing, while a binding that shapes such a tool stays. A tool
-     * that is not one of {@code stored} as it was may not point a path outside the namespace's directory; no
-     * two tools may have one name.
+     * that is not one of {@code stored} as it was may not point a path outside the namespace's directory, nor
+     * take the name of another tool; what is stored so already is left alone.
      */
     private ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, List<ToolBinding> stored) {
         Set<String> derived = PluginTool.offeredNames(registry);
@@ -170,8 +170,9 @@ public final class AgentService {
         for (ToolBinding given : tools) {
             ToolBinding tool = ToolBindingId.entry(given);
             if (derived.contains(tool.name()) && !shaped(tool)) continue;
-            if (!stored.contains(tool)) confinement.ifPresent(area -> requireInside(area, tool));
-            if (!tool.name().isBlank() && !names.add(tool.name())) {
+            boolean changed = !stored.contains(tool);
+            if (changed) confinement.ifPresent(area -> requireInside(area, tool));
+            if (!names.add(tool.name()) && changed && !tool.name().isBlank()) {
                 throw DomainException.invalid("Two tools are named '" + tool.name() + "': give one another name");
             }
             kept.add(tool);

@@ -18,6 +18,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.admin.ui.component.ToolFormComponent;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.AgentEdit;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -75,11 +76,12 @@ class AgentFormUntouchedTest {
         return new HashMap<>(FormChanges.shown(form));
     }
 
-    private ManagedAgent saved(ManagedAgent agent, List<ManagedAgent> all, Map<String, Object> body) {
-        return new AgentForm(json).agent(agent, form(agent, all), new FormBody(body));
+    private AgentEdit saved(ManagedAgent agent, List<ManagedAgent> all, Map<String, Object> body) {
+        return new AgentForm(json).edit(form(agent, all), new FormBody(body));
     }
 
-    private ManagedAgent savedUntouched(ManagedAgent agent, List<ManagedAgent> all) {
+    /** An edit that changes nothing leaves every field of the agent as it is stored. */
+    private AgentEdit savedUntouched(ManagedAgent agent, List<ManagedAgent> all) {
         return saved(agent, all, untouched(form(agent, all)));
     }
 
@@ -90,7 +92,7 @@ class AgentFormUntouchedTest {
         assertThat(shipped).hasSizeGreaterThan(10);
 
         for (ManagedAgent agent : shipped) {
-            assertThat(savedUntouched(agent, shipped)).as(agent.definition().name()).isEqualTo(agent);
+            assertThat(savedUntouched(agent, shipped)).as(agent.definition().name()).isEqualTo(AgentEdit.none());
         }
     }
 
@@ -98,14 +100,13 @@ class AgentFormUntouchedTest {
     void a_new_agent_saved_as_shown_runs_on_the_default_config_and_names_nothing_it_was_not_given() {
         llmConfigs.save(LlmConfig.of("cheap", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
         llmConfigs.save(LlmConfig.of("default", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
-        ManagedAgent blank = ManagedAgent.of(AgentDefinition.of("scout", "default"));
         UiNode newForm = new AgentFormComponent(null, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), "default", List.of(), json, null).render();
         Map<String, Object> body = untouched(newForm);
         body.put("name", "scout");
 
-        ManagedAgent created = new AgentForm(json).agent(blank, newForm, new FormBody(body));
+        AgentEdit created = new AgentForm(json).edit(newForm, new FormBody(body));
 
-        assertThat(created).isEqualTo(blank);
+        assertThat(created).isEqualTo(AgentEdit.none().withName("scout"));
     }
 
     @Test
@@ -118,7 +119,7 @@ class AgentFormUntouchedTest {
         AgentDefinition named = agent.definition().withSkills(List.of("zeta", "alpha")).withSubAgents(List.of("gone"));
         agent = agent.withDefinition(ResponseReviewPlugin.withReviewers(named, List.of("gone-critic")));
 
-        assertThat(savedUntouched(agent, List.of(agent))).isEqualTo(agent);
+        assertThat(savedUntouched(agent, List.of(agent))).isEqualTo(AgentEdit.none());
     }
 
     @Test
@@ -127,10 +128,7 @@ class AgentFormUntouchedTest {
                 .withInstructions("prompt")
                 .withMaxRounds(5));
 
-        ManagedAgent saved = savedUntouched(agent, List.of(agent));
-
-        assertThat(saved).isEqualTo(agent);
-        assertThat(saved.definition().metadata()).isEmpty();
+        assertThat(savedUntouched(agent, List.of(agent))).isEqualTo(AgentEdit.none());
     }
 
     @Test
@@ -141,12 +139,9 @@ class AgentFormUntouchedTest {
         body.put("maxIterations", 12);
         body.put("welcomeMessage", "Hello\nagain");
 
-        ManagedAgent saved = saved(agent, List.of(agent), body);
+        AgentEdit saved = saved(agent, List.of(agent), body);
 
-        assertThat(saved.definition().maxRounds()).isEqualTo(12);
-        assertThat(saved.welcomeMessage()).contains("Hello\nagain");
-        assertThat(saved.definition().modelSettings().model()).isEqualTo("deleted-config");
-        assertThat(saved.icon()).contains("TelescopeBig");
+        assertThat(saved).isEqualTo(AgentEdit.none().withMaxIterations(12).withWelcomeMessage("Hello\nagain"));
     }
 
     @Test
@@ -155,15 +150,14 @@ class AgentFormUntouchedTest {
         Map<String, Object> body = untouched(form(agent, List.of(agent)));
         body.put("memoryConfig", null);
 
-        assertThat(saved(agent, List.of(agent), body).definition().metadata()).doesNotContainKey("memory");
+        assertThat(saved(agent, List.of(agent), body).memory()).as("empty clears it").isEmpty();
     }
 
     @Test
     void a_form_that_sends_no_memory_field_leaves_the_setting_as_it_is() {
         ManagedAgent agent = agent(ModelSettings.of("cfg"), Map.of("memory", Map.of("strategy", "full")));
 
-        assertThat(saved(agent, List.of(agent), Map.of("name", "scout")).definition().metadata())
-                .containsEntry("memory", Map.of("strategy", "full"));
+        assertThat(saved(agent, List.of(agent), Map.of("name", "scout")).memory()).isNull();
     }
 
     @Test

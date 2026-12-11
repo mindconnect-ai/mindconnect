@@ -175,12 +175,17 @@ class AgentServiceTest {
     }
 
     @Test
-    void twoToolsOfOneNameAreInvalid() {
+    void twoToolsOfOneNameAreInvalid_twoStoredSoBeforeAreLeftAlone() {
         ManagedAgent stored = scout();
 
         assertCode(() -> update(stored, AgentEdit.none().withTools(List.of(tool("bash"), tool("bash")))), "INVALID");
         assertCode(() -> service.changeTools(stored.id(), null, tools -> List.of(ToolBinding.of("bash"),
                 ToolBinding.of("bash"))), "INVALID");
+
+        ManagedAgent twice = agents.update(stored.id(), agent -> agent.withDefinition(agent.definition()
+                .withToolBindings(ToolBindingId.entry("bash"), ToolBindingId.entry("bash"), ToolBindingId.entry("grep"))));
+        ManagedAgent changed = service.changeTools(twice.id(), null, tools -> tools.subList(0, 2));
+        assertThat(changed.definition().tools()).extracting(ToolBinding::name).containsExactly("bash", "bash");
     }
 
     @Test

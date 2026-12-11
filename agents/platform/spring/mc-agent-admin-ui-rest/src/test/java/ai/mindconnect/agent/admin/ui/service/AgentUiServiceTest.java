@@ -136,7 +136,7 @@ class AgentUiServiceTest {
 
     @Test
     void aNameAnotherAgentHasIsAnsweredWithAToastAndCreatesNothing() throws Exception {
-        var response = service.create(Map.of("name", "Scout"), user("alice"));
+        var response = service.create(Map.of("name", "Scout", "llmConfigName", "any"), user("alice"));
 
         assertThat(response).isInstanceOf(UiResponse.Patch.class);
         assertThat(json.writeValueAsString(((UiResponse.Patch) response).patch())).contains("There is already an agent named 'Scout'");

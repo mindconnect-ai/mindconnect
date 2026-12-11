@@ -12,8 +12,9 @@ import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.admin.ui.page.AgentFormPage;
 import ai.mindconnect.agent.admin.ui.page.AgentListPage;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.AgentEdit;
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -23,6 +24,7 @@ import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,9 +42,11 @@ public class AgentUiService {
 
     /** The kind of definition the form's "Access" field is about. */
     private static final String AGENTS = "agents";
+    private static final String NAME_TAKEN = "NAME_TAKEN";
 
     private final PluginRegistry registry;
     private final AgentManagement agentManagement;
+    private final AgentService agentService;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
     /** Fills the form's skills picker; optional, like the skills screen's own store, and asked at each use. */
@@ -60,6 +64,7 @@ public class AgentUiService {
                           DefinitionAccess access) {
         this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
+        this.agentService = new AgentService(registry);
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
         this.skillRepository = skillRepository;
@@ -136,25 +141,17 @@ public class AgentUiService {
         if (name == null || name.isBlank()) {
             throw DomainException.invalid("An agent needs a name");
         }
-        if (agentManagement.findAgentByName(name).isPresent()) {
-            return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
-        }
         // The model chosen, else the installation's default config; with neither the form stays with a toast.
-        String model = Optional.ofNullable(body.str("llmConfigName")).filter(chosen -> !chosen.isBlank())
-                .orElseGet(this::defaultModel);
-        if (model == null) {
+        String model = body.str("llmConfigName");
+        if ((model == null || model.isBlank()) && defaultModel() == null) {
             return UiResponse.patch(VersionedForms.noModel("Agent"));
         }
         ManagedAgent created;
         try {
             // Compared with the form of a new agent: what the user left as shown stays as it starts.
-            created = agentManagement.create(form.agent(ManagedAgent.of(AgentDefinition.of(name, model)),
-                    formComponent(null).render(), body));
-        } catch (IllegalArgumentException e) {
-            throw DomainException.invalid(e.getMessage());
+            created = agentService.create(edit(formComponent(null).render(), body));
         } catch (DomainException e) {
-            // A name an agent has that the user cannot see: no toast names it.
-            if ("NAME_TAKEN".equals(e.code())) throw DomainException.invalid(e.getMessage());
+            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
             throw e;
         }
         access.save(AGENTS, name, body);
@@ -170,32 +167,33 @@ public class AgentUiService {
      */
     @UiPut("/{id}")
     public UiResponse update(String id, Map<String, Object> raw, @UiValue UserId user) {
-        AgentId agentId = AgentId.of(id);
         var body = new FormBody(raw);
         ManagedAgent existing = find(id);
         String model = body.str("llmConfigName");
         if (model != null && model.isBlank()) {
             return UiResponse.patch(VersionedForms.noModel("Agent"));
         }
-        ManagedAgent changed;
-        try {
-            changed = form.agent(existing, formComponent(existing).render(), body);
-        } catch (IllegalArgumentException e) {
-            throw DomainException.invalid(e.getMessage());
-        }
-        String name = changed.definition().name();
-        if (agentManagement.findAgentByName(name).filter(other -> !other.id().equals(agentId)).isPresent()) {
-            return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
-        }
         // A form without a version is one that checks nothing: it saves over what is stored now.
-        Long opened = VersionedForms.version(body);
+        AgentEdit edit = edit(formComponent(existing).render(), body).withVersion(VersionedForms.version(body));
         try {
-            agentManagement.update(agentId, opened == null ? existing.version() : opened, stored -> changed);
+            ManagedAgent saved = agentService.update(existing.id(), edit);
             // A rename took the grants along already; the form says who may use it now.
-            access.save(AGENTS, name, body);
+            access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
+        } catch (DomainException e) {
+            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", edit.name()));
+            throw e;
+        }
+    }
+
+    /** What the user changed in the form {@code shown}. */
+    private AgentEdit edit(UiNode shown, FormBody body) {
+        try {
+            return form.edit(shown, body);
+        } catch (IllegalArgumentException e) {
+            throw DomainException.invalid(e.getMessage());
         }
     }
 
@@ -214,23 +212,20 @@ public class AgentUiService {
     /** @throws DomainException NOT_FOUND for no such agent */
     @UiPost("/{id}/copy")
     public UiPage copy(String id) {
-        find(id);
         // The management writes the copy's own id into its definition.
-        ManagedAgent copy = agentManagement.copy(AgentId.of(id));
+        ManagedAgent copy = agentService.copy(AgentId.of(id));
         return withAccess(formPage(copy).render(), copy);
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
     @UiDelete("/{id}")
     public UiPage delete(String id) {
-        find(id);
-        agentManagement.delete(AgentId.of(id));
+        agentService.delete(AgentId.of(id));
         return new AgentListPage(agentManagement.getAgents()).render();
     }
 
     private ManagedAgent find(String idValue) {
-        return agentManagement.findAgentById(AgentId.of(idValue))
-                .orElseThrow(() -> DomainException.notFound("Agent", idValue));
+        return agentService.getAgent(AgentId.of(idValue));
     }
 
     /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */

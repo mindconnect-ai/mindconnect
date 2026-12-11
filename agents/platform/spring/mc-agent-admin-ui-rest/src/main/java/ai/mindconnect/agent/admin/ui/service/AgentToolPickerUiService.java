@@ -7,6 +7,7 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.route.AgentToolPickerRoutes;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -48,7 +49,7 @@ public class AgentToolPickerUiService {
     private final ToolRegistry toolRegistry;
     private final AgentForm form;
     private final AgentDetailView detail;
-    private final AgentToolUpdate agentToolUpdate;
+    private final AgentService agentService;
     /** Whether the accounts behind each group still work, for whoever opens the picker. */
     private final ConnectionChips connectionChips;
 
@@ -59,7 +60,7 @@ public class AgentToolPickerUiService {
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.agentToolUpdate = AgentToolUpdate.of(registry, detail);
+        this.agentService = new AgentService(registry);
         this.connectionChips = new ConnectionChips(toolRegistry, connections.get().orElse(ChatConnections.NONE));
     }
 
@@ -87,7 +88,7 @@ public class AgentToolPickerUiService {
     }
 
     private UiPatch set(String idValue, Collection<String> names, ToolState state, UserId user) {
-        ManagedAgent updated = agentToolUpdate.update(agent(idValue).id(), tools -> {
+        ManagedAgent updated = agentService.changeTools(agent(idValue).id(), null, tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             names.forEach(name -> set(next, name, state));
             return next;

@@ -157,13 +157,18 @@ class AgentUiEndpointTest {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
-    /** {@code agents}, but an agent is found by its id only the first time it is asked for. */
+    /** {@code agents}, but an agent found by its id is deleted right after: the next one to ask finds it gone. */
     private static AgentManagement foundOnce(AgentManagement agents) {
-        java.util.concurrent.atomic.AtomicBoolean asked = new java.util.concurrent.atomic.AtomicBoolean();
         return (AgentManagement) java.lang.reflect.Proxy.newProxyInstance(AgentManagement.class.getClassLoader(),
                 new Class<?>[]{AgentManagement.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("findAgentById") && asked.getAndSet(true)) return Optional.empty();
-                    return method.invoke(agents, args);
+                    Object result;
+                    try {
+                        result = method.invoke(agents, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                    if (method.getName().equals("findAgentById")) agents.delete((ai.mindconnect.agent.AgentId) args[0]);
+                    return result;
                 });
     }
 }
