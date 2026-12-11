@@ -155,6 +155,19 @@ class AgentUiServiceTest {
     }
 
     @Test
+    void aNewAgentAndACopyAreSavedOnce_withTheirOwnIdInTheirDefinition() {
+        service.create(Map.of("name", "Poet", "llmConfigName", "any"), user("alice"));
+        ManagedAgent poet = agents.findAgentByName("Poet").orElseThrow();
+        service.copy(scout.id().value());
+        ManagedAgent copy = agents.findAgentByName("Scout-copy").orElseThrow();
+
+        assertThat(poet.version()).isEqualTo(1);
+        assertThat(poet.definition().metadata()).containsEntry(AgentDefinition.AGENT_ID, poet.id().value());
+        assertThat(copy.version()).isEqualTo(1);
+        assertThat(copy.definition().metadata()).containsEntry(AgentDefinition.AGENT_ID, copy.id().value());
+    }
+
+    @Test
     void theFormSwitchesOffThatOtherAgentsMayCallTheAgent_andOnAgain() {
         service.update(scout.id().value(), Map.of("name", "Scout", "callable", false), user("alice"));
         assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())

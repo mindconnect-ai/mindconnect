@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /**
  * The agent screens: the list, the form, the detail screen and what they save. Ids are their plain values.
@@ -158,8 +157,6 @@ public class AgentUiService {
             if ("NAME_TAKEN".equals(e.code())) throw DomainException.invalid(e.getMessage());
             throw e;
         }
-        // Only now is there an id to write into the definition.
-        agentManagement.update(created.id(), created.version(), UnaryOperator.identity());
         access.save(AGENTS, name, body);
         return UiResponse.page(detail(created.id().value(), null, null, user));
     }
@@ -218,10 +215,9 @@ public class AgentUiService {
     @UiPost("/{id}/copy")
     public UiPage copy(String id) {
         find(id);
+        // The management writes the copy's own id into its definition.
         ManagedAgent copy = agentManagement.copy(AgentId.of(id));
-        // The copy is an agent of its own: its id in its definition, not the original's.
-        ManagedAgent saved = agentManagement.update(copy.id(), copy.version(), UnaryOperator.identity());
-        return withAccess(formPage(saved).render(), saved);
+        return withAccess(formPage(copy).render(), copy);
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
