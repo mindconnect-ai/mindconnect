@@ -73,6 +73,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill</artifactId>
         </dependency>
+        <!-- UserSkillDirectory: a user's own SKILL.md files, listed beside the stored skills. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-directory</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
