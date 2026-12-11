@@ -74,9 +74,11 @@ turn says carries the type and fields of the
 |---|---|---|
 | `start` | `agentId`, `sessionId`, `language`, `inputFormat`, `voice`, `message` | Opens the conversation, once per connection. `agentId` is the agent's id; `sessionId` continues one of the caller's sessions instead. `inputFormat` is the container of the audio to come (`webm`, `wav`, `mp3`, `m4a`, `ogg`). `message` is optional and runs as a first turn right away, e.g. a brief that makes the agent open the conversation. |
 | *binary* | the audio | Part of the current utterance. Send pieces while recording, or the whole recording at once. |
-| `audio_end` | | The utterance is complete: transcribe it and answer. |
-| `text` | `text` | A typed message instead of speech. |
-| `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it when the caller starts talking, or when a recording is discarded. |
+| `audio_end` | | The utterance is complete: transcribe it and answer. While the conversation's turn runs, what was heard goes into that turn (`steered`) instead of starting a new one. |
+| `text` | `text` | A typed message instead of speech; into the running turn, like an utterance. |
+| `hush` | | Stops speaking what the answer has so far, while the turn goes on. Send it when the caller starts talking over the agent. What the agent writes after taking up the next utterance is spoken again. |
+| `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
+| `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
 | `bye` | | Ends the conversation; the server closes the connection. |
 
 ### What the server sends
@@ -85,6 +87,7 @@ turn says carries the type and fields of the
 |---|---|---|
 | `ready` | `sessionId`, `speech` | The conversation is open. Keep `sessionId` to continue it later; `speech` says whether answers come as audio. |
 | `transcript` | `text` | What was heard in the last utterance. |
+| `steered` | | The last utterance went into the running turn, as a message typed into it would: no new turn, the answer goes on. |
 | `queued` | `turnId` | The turn stands in line behind another turn of the session — a typed one still running, or one that waits for an answer — and starts once that one has ended. |
 | `token` | `text` | A fragment of the answer as it forms. |
 | `speech` | `seq`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `seq` counts from 1 within a turn. |
@@ -97,7 +100,8 @@ A turn runs `transcript` (for audio), then tokens and sentences interleaved,
 then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
 `turn_done`. A sentence that cannot be spoken is an `error` with
 `SPEECH_FAILED`; the turn goes on and its answer still arrives in full. Speaking starts with the first finished
-sentence, while the agent is still writing. A sentence ends at `.`, `!`, `?`,
+sentence, while the agent is still writing. The speech of the next sentences (up to three) is
+synthesized while one goes out, and they arrive in order. A sentence ends at `.`, `!`, `?`,
 `:` or `;` followed by a space, or at a line break. A full stop after a digit
 does not end a sentence, so "am 24. November" is spoken in one piece.
 
@@ -180,7 +184,8 @@ is the working example:
    frame a `Blob` of that type, and play the blobs one after another in `seq`
    order.
 5. When the user starts talking while it plays, stop playback, drop the
-   queue and send `cancel`.
+   queue and send `hush`; what the user says then goes into the running turn.
+   If it was only noise and no utterance follows, send `resume`.
 
 Which path the page opens depends on where it comes from. The server's own
 pages use `/chat/api/voice`, which rides the login session (see below). A page
@@ -194,7 +199,8 @@ the microphone (which only dictates into the input). Press it, allow the
 microphone, and talk: each pause after speaking ends an utterance, which goes
 to the agent as a turn of the open chat. The answer is drawn in the chat as a
 typed turn's would be, and spoken sentence by sentence. Talking while the agent
-speaks interrupts it. While the agent waits for an approval or an answer, the
+speaks silences it, and what you say goes into its turn, as a message typed into
+a running turn does; the turn is not cancelled. While the agent waits for an approval or an answer, the
 conversation stops listening; answer the card in the chat and it listens again
 once the turn has gone on. What the agent says after the answer is drawn in
 the chat but not spoken. Ending the conversation while the agent waits cancels
@@ -217,10 +223,21 @@ Hands-free listening is tuned in `TUNING` at the top of
 how long a pause ends an utterance, how long the user must talk to interrupt.
 The microphone needs a secure context, as for dictation.
 
+The user message of a voice turn carries `inputMode: "voice"` and
+`spokenLanguage` in its metadata (`VoiceTurnMetadata` in
+`ai.mindconnect.agent.voice`), kept with the message like any other metadata,
+so a hook of the runtime can tell a voice turn wherever it runs;
+`VoiceTurnMetadata.isSpoken(metadata)` reads it.
+
 ## Limits and behaviour
 
-- **One turn at a time.** A new utterance or text while a turn is running
-  cancels that turn first.
+- **One turn at a time.** A new utterance or text while the conversation's
+  turn runs goes into that turn, as the typed chat steers one. The words the
+  agent wrote between `hush` and taking up the utterance are not spoken. An
+  utterance in which nothing is heard, or a `resume` after noise, lets the
+  voice go on from the text that comes next; what the hush dropped stays
+  dropped. While a typed turn of
+  the session runs, an utterance is a turn of its own and waits (`queued`).
 - **The turn ends with the conversation.** A disconnect, `bye` or `cancel`
   cancels the conversation's turn. That differs from the REST chat, where a
   turn runs on when the client goes away. Only the voice turn is cancelled:

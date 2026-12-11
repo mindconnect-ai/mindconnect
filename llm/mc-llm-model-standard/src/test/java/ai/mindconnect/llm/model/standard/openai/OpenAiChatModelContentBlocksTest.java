@@ -3,6 +3,7 @@ package ai.mindconnect.llm.model.standard.openai;
 import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.domain.LlmContent;
 import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.ToolCall;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.standard.TestModelSettings;
@@ -82,5 +83,20 @@ class OpenAiChatModelContentBlocksTest {
         assertThat(content.get(2).path("text").asText())
                 .contains("document attached: spec.pdf (application/pdf)")
                 .contains("takes no file blocks");
+    }
+
+    @Test
+    void anAssistantTurnThatCallsToolsCarriesItsTextAsContent() throws Exception {
+        LlmChatModelRequest req = config.request(List.of(LlmMessage.user("weather?"),
+                LlmMessage.assistantWithToolCalls(List.of(new ToolCall("c1",
+                        "get_weather", Map.of()))).withText("Let me check."),
+                LlmMessage.assistantWithToolCalls(List.of(new ToolCall("c2",
+                        "get_weather", Map.of())))));
+
+        JsonNode messages = chatModel.buildRequestNode(req).path("messages");
+
+        assertThat(messages.get(1).path("content").asText()).isEqualTo("Let me check.");
+        assertThat(messages.get(1).path("tool_calls")).hasSize(1);
+        assertThat(messages.get(2).path("content").isNull()).isTrue();
     }
 }

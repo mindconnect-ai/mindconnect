@@ -4,7 +4,9 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
@@ -16,8 +18,10 @@ import java.util.List;
 
 /**
  * One connection's conversation with one agent session: collects the audio of
- * an utterance, runs a {@link VoiceTurn} for it, and cancels the running turn
- * when the caller interrupts. The scope and user were taken from the
+ * an utterance and runs a {@link VoiceTurn} for it — or, while the
+ * conversation's turn still runs, says it into that turn, as the typed chat
+ * steers. Talking over the agent hushes its voice, not its turn; only an
+ * explicit cancel or the end of the conversation stops the turn. The scope and user were taken from the
  * handshake; every piece of work runs inside that scope again, because the
  * connection's messages arrive on threads that never saw the request.
  */
@@ -97,6 +101,16 @@ public final class VoiceConversation {
         run(VoiceTurn.Input.ofText(text));
     }
 
+    /** Stops speaking the running turn's answer so far; the turn goes on ({@link VoiceTurn#hush}). */
+    public synchronized void hush() {
+        if (turn != null) turn.hush();
+    }
+
+    /** Speaks the running turn's answer again from what comes next, after a hush that came to nothing. */
+    public synchronized void resume() {
+        if (turn != null) turn.resume();
+    }
+
     /** Cancels the conversation's turn — no other turn of the session — and drops the audio of this utterance. */
     public synchronized void cancel() {
         cancelTurn();
@@ -108,15 +122,61 @@ public final class VoiceConversation {
         cancel();
     }
 
-    /** Starts a turn on its own thread; a turn still running is interrupted by the new one. */
+    /**
+     * Says the input into the conversation's turn while it runs; otherwise starts a turn for it. Steering
+     * needs the words first, so the recording is transcribed on a thread of its own.
+     */
     private void run(VoiceTurn.Input input) {
         if (sessionId == null) {
             output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
+        VoiceTurn running = turn;
+        if (running != null && running.running()) {
+            Thread.ofVirtual().name("voice-steer-" + sessionId.value())
+                    .start(() -> context.scope().runIn(scope, () -> steer(running, input)));
+            return;
+        }
+        startTurn(input);
+    }
+
+    /**
+     * Says what was heard into {@code running}; one that ended meanwhile gets a turn of its own after it.
+     * Nothing heard changes nothing: the turn goes on, and so does its voice.
+     */
+    private void steer(VoiceTurn running, VoiceTurn.Input input) {
+        String text;
+        try {
+            text = VoiceTurn.transcribed(context, input, language());
+        } catch (RuntimeException e) {
+            log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
+            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
+            running.resume();
+            return;
+        }
+        if (text == null || text.isBlank()) {
+            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+            running.resume();
+            return;
+        }
+        if (input.text() == null) output.send(new VoiceEvent.Transcript(text.strip()));
+        if (running.steer(List.of(new ContentPart.Text(text.strip()))) == Steering.ACCEPTED) {
+            output.send(new VoiceEvent.Steered());
+            return;
+        }
+        synchronized (this) {
+            if (turn == running) startTurn(VoiceTurn.Input.ofText(text.strip()));
+        }
+    }
+
+    private String language() {
+        return start.language() != null ? start.language() : context.config().language();
+    }
+
+    /** Starts a turn on its own thread; a turn of this conversation that has not ended is cancelled first. */
+    private void startTurn(VoiceTurn.Input input) {
         cancelTurn();
-        String language = start.language() != null ? start.language() : context.config().language();
-        VoiceTurn next = new VoiceTurn(context, sessionId, input, language, start.voice(), speak, output);
+        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speak, output);
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
     }

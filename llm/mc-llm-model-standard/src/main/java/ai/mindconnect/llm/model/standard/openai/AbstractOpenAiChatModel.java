@@ -272,7 +272,11 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
                 msgNode.put("tool_call_id", msg.toolCallId());
                 msgNode.put("content", msg.contentOrEmpty());
             } else if (msg.role() == MessageRole.ASSISTANT && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
-                msgNode.putNull("content");
+                if (msg.content() != null && !msg.content().isBlank()) {
+                    msgNode.put("content", msg.content());
+                } else {
+                    msgNode.putNull("content");
+                }
                 ArrayNode tcArray = msgNode.putArray("tool_calls");
                 for (ToolCall tc : msg.toolCalls()) {
                     ObjectNode tcNode = tcArray.addObject();

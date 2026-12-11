@@ -3,7 +3,9 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
@@ -11,15 +13,12 @@ import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agentrest.service.TurnFrameStream;
 import ai.mindconnect.agentrest.stream.TurnFrame;
-import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.Set;
 
 /**
  * One exchange: what the caller said (audio or text) goes to the agent as a
@@ -27,13 +26,18 @@ import java.util.concurrent.LinkedBlockingQueue;
  * sentence is spoken while the agent writes on. The turn is started and read
  * like the REST chat endpoint's ({@link TurnFrameStream}); its frames arrive on
  * the runtime's threads, speaking happens on the turn's own, so a slow speech
- * call never holds up the agent.
+ * call never holds up the agent; the speech of the next sentences is asked for
+ * while one goes out ({@link Speaker}).
  */
 final class VoiceTurn implements Runnable {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceTurn.class);
-    /** Put into the sentence queue once the agent is done; the speaker stops there. */
-    private static final String END = "\u0000end";
+    /**
+     * Frames after which the answer's text pauses — for a tool, a sub-agent, or a question to the user —
+     * so what it wrote so far is a finished utterance and is spoken now, not once the agent writes on.
+     */
+    private static final Set<String> PAUSES = Set.of("tool_call_started", "sub_agent_started",
+            "interruption_requested");
 
     /** What the caller said: recorded audio, or typed text. */
     record Input(byte[] audio, String filename, String contentType, String text) {
@@ -52,11 +56,10 @@ final class VoiceTurn implements Runnable {
     private final SessionId sessionId;
     private final Input input;
     private final String language;
-    private final String voice;
     private final boolean speak;
     private final VoiceOutput output;
     private final SentenceSplitter splitter = new SentenceSplitter();
-    private final BlockingQueue<String> sentences = new LinkedBlockingQueue<>();
+    private final Speaker speaker;
     private volatile Subscription following;
     private volatile TurnId turnId;
     private volatile boolean cancelled;
@@ -64,7 +67,8 @@ final class VoiceTurn implements Runnable {
     private volatile boolean asked;
     private volatile boolean ended;
     private volatile String failure;
-    private int seq;
+    /** Set by {@link #resume}: the frames' thread empties the splitter before the next text. */
+    private volatile boolean dropPending;
 
     VoiceTurn(VoiceContext context, SessionId sessionId, Input input, String language, String voice, boolean speak,
               VoiceOutput output) {
@@ -72,14 +76,15 @@ final class VoiceTurn implements Runnable {
         this.sessionId = sessionId;
         this.input = input;
         this.language = language;
-        this.voice = voice;
         this.speak = speak;
         this.output = output;
+        this.speaker = new Speaker(context, sessionId, voice, output);
     }
 
     @Override
     public void run() {
         try {
+            speaker.speakIn(context.scope().get());
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
@@ -87,15 +92,16 @@ final class VoiceTurn implements Runnable {
                 output.send(new VoiceEvent.TurnDone());
                 return;
             }
-            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(sessionId,
-                    List.of(new ContentPart.Text(message)), listener), new Sink());
+            TurnRequest request = request(message);
+            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(request,
+                    listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
                 return;
             }
             tellIfQueued();
-            speakSentences();
+            speaker.send();
             if (cancelled) return;
             finish();
         } catch (InterruptedException e) {
@@ -108,11 +114,53 @@ final class VoiceTurn implements Runnable {
         }
     }
 
+    /** What was said, as the session's turn marked as one that came by voice ({@link VoiceTurnMetadata}). */
+    private TurnRequest request(String message) {
+        TurnRequest request = TurnRequest.of(sessionId, List.of(new ContentPart.Text(message)))
+                .withMetadata(VoiceTurnMetadata.INPUT_MODE, VoiceTurnMetadata.VOICE);
+        return language == null ? request : request.withMetadata(VoiceTurnMetadata.LANGUAGE, language);
+    }
+
+    /**
+     * Whether the turn still runs for this conversation: submitted, followed, and neither ended, nor
+     * waiting for an answer, nor cancelled. What is said meanwhile goes into it ({@link #steer}).
+     */
+    boolean running() {
+        return following != null && turnId != null && !cancelled && !asked && !ended;
+    }
+
+    /**
+     * Says {@code content} into the turn, as the typed chat steers a running turn; its answer to it is
+     * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.
+     */
+    Steering steer(List<ContentPart> content) {
+        TurnId running = turnId;
+        if (!running()) return Steering.TURN_NOT_RUNNING;
+        return context.registry().get(TurnService.class).steer(running, content);
+    }
+
+    /**
+     * Stops speaking what the answer has so far — the caller talks over it — while the turn goes on.
+     * What the agent writes after it took up what was said meanwhile is spoken again ({@link #resume}).
+     */
+    void hush() {
+        speaker.hush();
+    }
+
+    /**
+     * Speaks again after {@link #hush}: what was said meanwhile was nothing, so the answer goes on from the
+     * text that arrives now. What the hush dropped, and what the splitter held meanwhile, stays unspoken.
+     */
+    void resume() {
+        dropPending = true;
+        speaker.resume();
+    }
+
     /** Stops the agent and the speaking; nothing more goes out for this turn. Runs in the conversation's scope. */
     void cancel() {
         cancelled = true;
         if (following != null) stopTurn();
-        sentences.add(END);
+        speaker.cancel();
     }
 
     /** Lets go of the turn, and cancels it while it is still this conversation's ({@link #stillOurs}). */
@@ -146,45 +194,19 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
-                input.filename(), input.contentType(), language, null);
-        String text = context.transcription().transcribe(request).text();
+        String text = transcribed(context, input, language);
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
         return text;
     }
 
-    private void speakSentences() throws InterruptedException {
-        if (!speak) {
-            sentences.take();
-            return;
-        }
-        for (String sentence = sentences.take(); !END.equals(sentence) && !cancelled; sentence = sentences.take()) {
-            speakOne(sentence);
-        }
-        if (!cancelled) speakOne(splitter.flush());
-    }
-
-    /** Speaks one sentence; one that cannot be spoken is told as such, and the turn goes on. */
-    private void speakOne(String sentence) {
-        String text = SpokenTextFilter.spoken(sentence);
-        if (text.isEmpty()) return;
-        LlmSpeechResult speech;
-        try {
-            speech = context.speech().synthesize(new LlmSpeechGatewayRequest(
-                    context.config().textToSpeechConfig(), text, voice, null));
-        } catch (RuntimeException e) {
-            log.warn("Could not speak a sentence in session {}: {}", sessionId, e.getMessage(), e);
-            if (!cancelled) {
-                output.send(new VoiceEvent.Error(Code.SPEECH_FAILED,
-                        "Could not speak \"" + text + "\": " + e.getMessage()));
-            }
-            return;
-        }
-        if (cancelled) return;
-        output.send(new VoiceEvent.Speech(++seq, text, speech.contentType()));
-        output.sendAudio(speech.audio());
+    /** What was said: the typed text, or the recording transcribed with the speech-to-text config. */
+    static String transcribed(VoiceContext context, Input input, String language) {
+        if (input.text() != null) return input.text();
+        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
+                input.filename(), input.contentType(), language, null);
+        return context.transcription().transcribe(request).text();
     }
 
     private void finish() {
@@ -208,9 +230,19 @@ final class VoiceTurn implements Runnable {
             if (cancelled) return;
             if ("token".equals(frame.type()) && frame.text() != null) {
                 output.send(new VoiceEvent.Token(frame.text()));
-                if (speak) sentences.addAll(splitter.add(frame.text()));
+                if (dropPending) {
+                    dropPending = false;
+                    splitter.flush();
+                }
+                if (speak) splitter.add(frame.text()).forEach(speaker::add);
             } else if ("done".equals(frame.type())) {
                 done = frame;
+            } else if (PAUSES.contains(frame.type())) {
+                speakPending();
+            } else if ("steered".equals(frame.type()) && speaker.hushed()) {
+                // What it wrote before it took up what was said belongs to what the caller talked over.
+                splitter.flush();
+                speaker.resume();
             }
         }
 
@@ -223,7 +255,18 @@ final class VoiceTurn implements Runnable {
         public void ended(String error) {
             failure = error;
             ended = !asked;
-            sentences.add(END);
+            speakPending();
+            speaker.end();
+        }
+
+        /**
+         * Hands what the splitter holds to the speaker as a sentence of its own. The splitter is used on the
+         * frames' thread alone.
+         */
+        private void speakPending() {
+            if (!speak) return;
+            String pending = splitter.flush();
+            if (!pending.isEmpty()) speaker.add(pending);
         }
     }
 }

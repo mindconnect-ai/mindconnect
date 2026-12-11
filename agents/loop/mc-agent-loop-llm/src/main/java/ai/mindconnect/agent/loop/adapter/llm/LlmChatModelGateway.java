@@ -253,6 +253,11 @@ public final class LlmChatModelGateway implements ModelGateway {
             if (!replayable.isEmpty()) {
                 message = message.with(TurnMessage.THINKING_BLOCKS, replayable);
             }
+            // What the model said before its calls was streamed as text; the message keeps it, or the history loses it.
+            String said = text.toString().trim();
+            if (!said.isEmpty()) {
+                message = message.withText(said);
+            }
             return new LlmAnswer(List.of(message), usage, truncated);
         }
 

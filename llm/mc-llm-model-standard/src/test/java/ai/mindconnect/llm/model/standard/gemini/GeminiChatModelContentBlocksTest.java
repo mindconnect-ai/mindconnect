@@ -69,4 +69,18 @@ class GeminiChatModelContentBlocksTest {
         assertThat(response.path("name").asText()).isEqualTo("get_weather");
         assertThat(response.path("response").path("content").asText()).isEqualTo("sunny");
     }
+
+    @Test
+    void a_model_turn_that_says_something_before_its_call_keeps_the_text_as_its_first_part() throws Exception {
+        LlmChatModelRequest req = config.request(List.of(
+                LlmMessage.user("weather?"),
+                LlmMessage.assistantWithToolCalls(List.of(
+                        new ToolCall("gemini-call-0", "get_weather", Map.of("city", "Bern")))).withText("Let me check."),
+                LlmMessage.tool("gemini-call-0", "sunny")));
+
+        JsonNode parts = chatModel.buildRequestNode(req).path("contents").path(1).path("parts");
+
+        assertThat(parts.get(0).path("text").asText()).isEqualTo("Let me check.");
+        assertThat(parts.get(1).path("functionCall").path("name").asText()).isEqualTo("get_weather");
+    }
 }

@@ -107,6 +107,8 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Start start -> conversation.start(start);
             case VoiceCommand.AudioEnd ignored -> conversation.endOfUtterance();
             case VoiceCommand.Text text -> conversation.text(text.text());
+            case VoiceCommand.Hush ignored -> conversation.hush();
+            case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
             case VoiceCommand.Bye ignored -> session.close(CloseStatus.NORMAL);
         }

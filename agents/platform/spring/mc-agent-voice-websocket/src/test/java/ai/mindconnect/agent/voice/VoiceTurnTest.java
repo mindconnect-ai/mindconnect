@@ -2,7 +2,9 @@ package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -28,8 +30,12 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,7 +53,7 @@ class VoiceTurnTest {
 
     private final List<String> events = new CopyOnWriteArrayList<>();
     private final List<TurnRequest> submitted = new ArrayList<>();
-    private final List<LlmSpeechGatewayRequest> spoken = new ArrayList<>();
+    private final List<LlmSpeechGatewayRequest> spoken = new CopyOnWriteArrayList<>();
     private final List<LlmTranscriptionGatewayRequest> transcribed = new ArrayList<>();
     private final List<TurnId> cancelledTurns = new CopyOnWriteArrayList<>();
     /** The session's turn that has not ended, as the runtime tells it; the voice turn's own by default. */
@@ -56,6 +62,8 @@ class VoiceTurnTest {
     private Turn current;
     /** A sentence the speech provider fails on. */
     private String unspeakable;
+    /** Runs in each speech call with its text, before it answers; a test may hold a call here. */
+    private Consumer<String> beforeSpeech = text -> { };
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -92,6 +100,158 @@ class VoiceTurnTest {
                 "audio: Wie war dein Tag?",
                 "done: Guten Morgen! Wie war dein Tag? COMPLETED",
                 "turn_done: ");
+    }
+
+    @Test
+    void what_the_agent_writes_before_a_tool_call_is_spoken_before_the_tools_result_and_only_once() {
+        String before = "Ich suche kurz im Internet.";
+        CountDownLatch spokenDuringTool = new CountDownLatch(1);
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Wetter?"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta(before));
+            listener.event(event(new TurnStreamEvent.ToolCallStarted("c1", "web_search", Map.of())));
+            // The tool runs until the sentence is spoken, for at most a few seconds; the turn ends either way.
+            for (int i = 0; i < 300 && !events.contains("speech: 1 " + before); i++) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            if (events.contains("speech: 1 " + before)) spokenDuringTool.countDown();
+            listener.event(event(new TurnStreamEvent.ToolCallResult("c1", "web_search", "Sonne", Optional.empty())));
+            listener.delta(delta("Es scheint die Sonne."));
+            listener.event(done(before + "Es scheint die Sonne."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+
+        turn.run();
+
+        assertThat(spokenDuringTool.getCount()).as("spoken while the tool ran").isZero();
+        assertThat(spoken).extracting(LlmSpeechGatewayRequest::text)
+                .containsExactly(before, "Es scheint die Sonne.");
+    }
+
+    @Test
+    void the_next_sentence_is_synthesized_while_the_one_before_is_still_on_its_way_and_they_go_out_in_order() {
+        CountDownLatch secondAsked = new CountDownLatch(1);
+        AtomicBoolean overlapped = new AtomicBoolean();
+        beforeSpeech = text -> {
+            if (text.startsWith("Zweitens")) secondAsked.countDown();
+            else overlapped.set(await(secondAsked));
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), true, listener -> {
+            listener.delta(delta("Erstens dauert das. Zweitens geht es schnell."));
+            listener.event(done("Erstens dauert das. Zweitens geht es schnell."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+
+        turn.run();
+
+        assertThat(overlapped).as("the second call started before the first returned").isTrue();
+        assertThat(events).containsExactly(
+                "token: Erstens dauert das. Zweitens geht es schnell.",
+                "speech: 1 Erstens dauert das.",
+                "audio: Erstens dauert das.",
+                "speech: 2 Zweitens geht es schnell.",
+                "audio: Zweitens geht es schnell.",
+                "done: Erstens dauert das. Zweitens geht es schnell. COMPLETED",
+                "turn_done: ");
+    }
+
+    @Test
+    void a_turn_cancelled_while_its_speech_is_on_its_way_sends_no_speech_afterwards() throws Exception {
+        CountDownLatch firstAsked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            firstAsked.countDown();
+            await(release);
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), true, listener -> {
+            listener.delta(delta("Erstens dauert das. Zweitens geht es schnell."));
+            listener.event(done("Erstens dauert das. Zweitens geht es schnell."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+        Thread running = Thread.ofVirtual().start(turn);
+
+        assertThat(await(firstAsked)).isTrue();
+        turn.cancel();
+        release.countDown();
+        running.join(5000);
+        Thread.sleep(100);
+
+        assertThat(running.isAlive()).isFalse();
+        assertThat(events).noneMatch(event -> event.startsWith("speech:") || event.startsWith("audio:"));
+    }
+
+    @Test
+    void a_hush_drops_what_is_to_come_and_what_follows_the_steering_is_spoken() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch hushed = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            asked.countDown();
+            if (text.startsWith("Das")) await(hushed);
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Erzähl"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta("Das ist der erste Satz. Das ist der zweite Satz. Das ist"));
+            await(hushed);
+            listener.delta(delta(" noch der alte Gedanke. "));
+            listener.event(event(new SessionStreamEvent.Steered("m1", "Lieber kürzer")));
+            listener.delta(delta("Gut, dann kürzer."));
+            listener.event(done("Gut, dann kürzer."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+        Thread running = Thread.ofVirtual().start(turn);
+
+        assertThat(await(asked)).isTrue();
+        turn.hush();
+        hushed.countDown();
+        running.join(5000);
+
+        assertThat(events).filteredOn(event -> event.startsWith("speech:"))
+                .containsExactly("speech: 1 Gut, dann kürzer.");
+    }
+
+    @Test
+    void a_resume_after_a_hush_that_came_to_nothing_speaks_the_text_that_arrives_from_then_on() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch hushed = new CountDownLatch(1);
+        CountDownLatch resumed = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            asked.countDown();
+            if (text.startsWith("Das")) await(hushed);
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Erzähl"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta("Das ist der erste Satz. Ein halber"));
+            await(hushed);
+            listener.delta(delta(" Gedanke, ungehört"));
+            await(resumed);
+            listener.delta(delta(" Und weiter geht es."));
+            listener.event(done("Und weiter geht es."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+        Thread running = Thread.ofVirtual().start(turn);
+
+        assertThat(await(asked)).isTrue();
+        turn.hush();
+        hushed.countDown();
+        Thread.sleep(100);
+        turn.resume();
+        resumed.countDown();
+        running.join(5000);
+
+        assertThat(events).as("what the hush dropped stays dropped").filteredOn(event -> event.startsWith("speech:"))
+                .containsExactly("speech: 1 Und weiter geht es.");
+    }
+
+    /** Waits for {@code latch} a few seconds at most; whether it opened. */
+    private static boolean await(CountDownLatch latch) {
+        try {
+            return latch.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     @Test
@@ -201,6 +361,22 @@ class VoiceTurnTest {
                 "turn_done: ");
     }
 
+    @Test
+    void the_submitted_request_says_the_turn_came_by_voice_and_in_which_language() {
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), false, listener -> {
+            listener.event(done("Hallo!"));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+
+        turn.run();
+
+        assertThat(submitted.getFirst().metadata())
+                .containsEntry(VoiceTurnMetadata.INPUT_MODE, VoiceTurnMetadata.VOICE)
+                .containsEntry(VoiceTurnMetadata.LANGUAGE, "de");
+        assertThat(VoiceTurnMetadata.isSpoken(submitted.getFirst().metadata())).isTrue();
+        assertThat(VoiceTurnMetadata.isSpoken(Map.of())).isFalse();
+    }
+
     private void awaitEvent(String event) throws InterruptedException {
         for (int i = 0; i < 500 && !events.contains(event); i++) {
             Thread.sleep(10);
@@ -217,6 +393,7 @@ class VoiceTurnTest {
             return LlmTranscriptionResult.of("Ich war im Park.");
         };
         LlmSpeechGateway speech = request -> {
+            beforeSpeech.accept(request.text());
             if (request.text().equals(unspeakable)) throw new IllegalStateException("speech provider down");
             spoken.add(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
@@ -269,6 +446,10 @@ class VoiceTurnTest {
 
     private static TurnDelta delta(String text) {
         return new TurnDelta(TurnDelta.Kind.TEXT, SESSION, TURN, Optional.empty(), text);
+    }
+
+    private static TurnEvent event(StreamEvent event) {
+        return TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
     }
 
     private static TurnEvent done(String text) {

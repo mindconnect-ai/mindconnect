@@ -63,4 +63,14 @@ class LlmMessageTest {
 
         assertThat(m.toString()).contains("content=see", "media=Image").doesNotContain("QUFBQUFBQUFB");
     }
+
+    @Test
+    void an_assistant_turn_with_tool_calls_takes_the_text_said_before_them() {
+        LlmMessage message = LlmMessage.assistantWithToolCalls(List.of(new ToolCall("c1", "search", Map.of())))
+                .withText("Let me check.");
+
+        assertThat(message.content()).isEqualTo("Let me check.");
+        assertThat(message.toolCalls()).hasSize(1);
+        assertThat(message.withText(null).content()).isNull();
+    }
 }
