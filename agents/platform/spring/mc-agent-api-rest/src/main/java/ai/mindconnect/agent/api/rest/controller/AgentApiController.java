@@ -20,7 +20,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
@@ -166,7 +165,8 @@ public class AgentApiController {
             if (req.description() != null) definition = definition.withDescription(req.description());
             if (req.systemPrompt() != null) definition = definition.withInstructions(req.systemPrompt());
             if (req.llmConfigName() != null && !req.llmConfigName().isBlank()) {
-                definition = definition.withModelSettings(ModelSettings.of(req.llmConfigName()));
+                // Another model, the rest of the model settings kept: temperature, output limit, reasoning.
+                definition = definition.withModel(req.llmConfigName());
             }
             if (req.maxIterations() != null) definition = definition.withMaxRounds(req.maxIterations());
             if (req.callableAgents() != null) definition = definition.withSubAgents(req.callableAgents());
