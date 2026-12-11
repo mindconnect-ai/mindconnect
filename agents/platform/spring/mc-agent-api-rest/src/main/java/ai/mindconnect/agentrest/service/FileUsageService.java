@@ -3,7 +3,6 @@ package ai.mindconnect.agentrest.service;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.vectorstore.domain.EntityType;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
@@ -29,7 +28,7 @@ public class FileUsageService {
      * Where files are used, by file id.
      *
      * @param chats  the caller's chats that have the file attached or indexed for them
-     * @param stores the stores the caller can reach that list the file
+     * @param stores the stores the caller may read that list the file
      */
     public record FileUsage(Map<String, List<ManagedSession>> chats, Map<String, List<VectorStoreDefinition>> stores) {
 
@@ -43,19 +42,18 @@ public class FileUsageService {
     }
 
     private final ObjectProvider<VectorStoreService> stores;
-    private final VectorStoreAccess storeAccess;
     private final PluginRegistry pluginRegistry;
 
-    public FileUsageService(ObjectProvider<VectorStoreService> stores, VectorStoreAccess storeAccess, PluginRegistry pluginRegistry) {
+    public FileUsageService(ObjectProvider<VectorStoreService> stores, PluginRegistry pluginRegistry) {
         this.stores = stores;
-        this.storeAccess = storeAccess;
         this.pluginRegistry = pluginRegistry;
     }
 
     /**
      * Where the caller's files are used: the caller's chats that have them
      * attached — images included, which are never indexed — and the stores the
-     * caller can reach that list them. A chat's upload store counts as its chat.
+     * caller may read that list them, as the vector stores list them for the
+     * request's caller. A chat's upload store counts as its chat.
      */
     public FileUsage of(UserId caller) {
         Map<String, Map<String, ManagedSession>> chats = new HashMap<>();
@@ -69,9 +67,6 @@ public class FileUsageService {
         try {
             VectorStoreService vectorStoreService = stores.getObject();
             for (VectorStoreDefinition definition : vectorStoreService.findDefinitions()) {
-                if (!storeAccess.isReachable(definition.name(), caller)) {
-                    continue;
-                }
                 ManagedSession chat = definition.scope().session().map(SessionId::value).map(ownChats::get)
                         .orElse(null);
                 vectorStoreService.get(definition.name()).members().stream()

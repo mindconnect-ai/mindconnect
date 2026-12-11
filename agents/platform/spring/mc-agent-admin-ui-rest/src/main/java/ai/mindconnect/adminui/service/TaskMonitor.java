@@ -330,20 +330,20 @@ public class TaskMonitor implements TaskListener {
     }
 
     /**
-     * Runs {@code body} bound to the namespace the task was submitted in, when there is one to bind —
-     * and finds nothing, without touching that namespace's stores, when it no longer exists.
+     * Runs {@code body} as the system, bound to the namespace the task was submitted in when there is one to
+     * bind — and finds nothing, without touching that namespace's stores, when it no longer exists. The board
+     * holds every task, whoever's work looks it up; what a viewer is shown of it is {@link #seenBy}'s to say.
      */
     private <T> Optional<T> inScopeOf(TaskRecord task, Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing,
                                       java.util.function.Supplier<Optional<T>> body) {
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             Optional<SessionTask> stamped = SessionTask.of(task).filter(known -> known.namespace() != null);
-            if (stamped.isEmpty()) return body.get();
+            if (stamped.isEmpty()) return bound.isBound() ? bound.callAsSystem(body) : body.get();
             ai.mindconnect.agent.scope.Namespace namespace = new ai.mindconnect.agent.scope.Namespace(stamped.get().namespace());
             if (!existing.computeIfAbsent(namespace, this::exists)) return Optional.empty();
-            return bound.runIn(ai.mindconnect.agent.scope.Scope.of(namespace,
-                    stamped.get().user() == null ? null : UserId.of(stamped.get().user())), body);
+            return bound.runIn(ai.mindconnect.agent.scope.Scope.of(namespace), body);
         }
-        return body.get();
+        return scope == null ? body.get() : scope.callAsSystem(body);
     }
 
     /** Whether {@code namespace} is still there; without a namespace service every one is. */

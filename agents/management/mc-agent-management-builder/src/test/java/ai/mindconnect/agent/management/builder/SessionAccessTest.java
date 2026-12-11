@@ -103,8 +103,9 @@ class SessionAccessTest {
         try (ManagementRuntime runtime = runtime()) {
             ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
 
+            // Every door answers alike: the view opens through the session management, which refuses.
             assertThatThrownBy(() -> ben.openSession(SessionSpec.of(ANNA, ASSISTANT)))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> ben.sessionManagement().createSession(SessionSpec.of(ANNA, ASSISTANT)))
                     .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> ben.sessionManagement().listen(ANNA, event -> { }))
@@ -141,7 +142,7 @@ class SessionAccessTest {
             assertThatThrownBy(() -> sessions.rename(annas, "Admin's")).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> sessions.fork(annas)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> carol.openSession(SessionSpec.of(ANNA, ASSISTANT)))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(AccessDeniedException.class);
             try (ManagedSessionHandle session = carol.openExistingSession(annas).orElseThrow()) {
                 assertThat(session.getMessages()).isNotEmpty();
                 assertThatThrownBy(() -> session.ask("Admin here?")).isInstanceOf(AccessDeniedException.class);

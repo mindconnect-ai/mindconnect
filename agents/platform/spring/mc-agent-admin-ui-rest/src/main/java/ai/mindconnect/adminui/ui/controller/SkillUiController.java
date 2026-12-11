@@ -155,7 +155,7 @@ public class SkillUiController {
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
         }
-        // Grants are kept by name: a renamed skill's form writes them under its new name.
+        // A rename took the grants along already; the form says who may use it now.
         access.save(AccessResource.Skill.of(updated.name()), body);
         return detail(idValue, user);
     }

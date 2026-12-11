@@ -4,6 +4,8 @@ package ai.mindconnect.agent.tools.vector;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
@@ -11,7 +13,11 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.jackson.IdJsonModule;
@@ -41,9 +47,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +60,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The knowledge tools against the vector stores on files with a deterministic
  * fake embedder: upsert replaces per file, search ranks semantically-near texts
  * (here: identical fake vectors) first, delete empties, and the factories
- * report unavailable without the vector stores or an embedding model.
+ * report unavailable without the vector stores or an embedding model. A tool call
+ * runs in the scope of the user its turn runs for, as the runtime runs it, and the
+ * vector stores ask the guard for that user.
  */
 class VectorToolsTest {
 
@@ -83,6 +94,56 @@ class VectorToolsTest {
 
     private ToolEnvironment env;
     private VectorStoreService stores;
+    private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
+    /** The user each chat belongs to: the first one a test names with it. */
+    private final Map<SessionId, UserId> chats = new ConcurrentHashMap<>();
+    /** Who may read and search the knowledge base {@code kb} but not change it; nobody where null. */
+    private UserId readsKbOnly;
+
+    /**
+     * The default rules for stores, in short, in an open namespace: the system may do anything, a store with
+     * an owner is that user's, a chat's store without one nobody else's; every user does the rest.
+     */
+    private final AccessGuard guard = new AccessGuard() {
+        @Override
+        public boolean allows(AccessAction action, AccessResource what) {
+            return allows(scope.get().user(), action, what);
+        }
+
+        @Override
+        public boolean allows(UserId user, AccessAction action, AccessResource what) {
+            AccessResource.VectorStore store = (AccessResource.VectorStore) what;
+            if (user == null) return true;
+            if (store.owner() != null) return store.owner().equals(user);
+            if (store.scope() == AccessResource.VectorStore.Scope.SESSION) return false;
+            return !(user.equals(readsKbOnly) && store.name().equals("kb") && action == AccessAction.WRITE);
+        }
+
+        @Override
+        public void require(AccessAction action, AccessResource what) {
+            if (!allows(action, what)) {
+                throw new AccessDeniedException(AccessPrincipal.of(scope.get()), action, what);
+            }
+        }
+    };
+
+    /** The sessions as far as the vector stores ask: whose a chat is. */
+    private final SessionRepository sessions = new SessionRepository() {
+        @Override public Session insert(Session session) { throw new UnsupportedOperationException(); }
+        @Override public Optional<Session> findById(SessionId id) {
+            return Optional.ofNullable(chats.get(id))
+                    .map(user -> new Session(id, user, Optional.empty(), null, Map.of(), Instant.EPOCH));
+        }
+        @Override public Optional<Session> update(SessionId id, UnaryOperator<Session> change) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public List<Session> findAll() { throw new UnsupportedOperationException(); }
+        @Override public boolean deleteById(SessionId id) { throw new UnsupportedOperationException(); }
+        @Override public SessionSteering getSteering(SessionId id) { throw new UnsupportedOperationException(); }
+        @Override public SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change) {
+            throw new UnsupportedOperationException();
+        }
+    };
 
     @BeforeEach
     void setUp() {
@@ -94,7 +155,9 @@ class VectorToolsTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SharedSetting.DATA_DIRECTORY, dir);
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.FILE));
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(NS));
+        registry.provide(ScopeSupplier.class, () -> scope);
+        registry.provide(AccessGuard.class, () -> guard);
+        registry.provide(SessionRepository.class, () -> sessions);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
@@ -118,19 +181,40 @@ class VectorToolsTest {
         return tool(factory, null);
     }
 
-    private Tool tool(VectorTools.BaseFactory factory, ToolCallScope scope) {
+    /** The tool of {@code factory} for a call in {@code callScope}, run as the user it names; none is the system. */
+    private Tool tool(VectorTools.BaseFactory factory, ToolCallScope callScope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
-        return factory.create(null, Optional.ofNullable(scope));
+        Tool tool = factory.create(null, Optional.ofNullable(callScope));
+        Scope turn = Scope.of(NS, callScope == null ? null : callScope.userId().orElse(null));
+        return new Tool() {
+            @Override public ai.mindconnect.agent.loop.domain.ToolDefinition definition() { return tool.definition(); }
+            @Override public ToolOutput execute(ToolCall call) {
+                try {
+                    return scope.callIn(turn, () -> tool.execute(call));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
     }
 
-    private static ToolCallScope chat(String user, SessionId sessionId) {
+    /** A call in {@code sessionId}, which is {@code user}'s unless a test named another user with it first. */
+    private ToolCallScope chat(String user, SessionId sessionId) {
+        chats.putIfAbsent(sessionId, UserId.of(user));
         return ToolCallScope.ofSession(UserId.of(user), sessionId);
     }
 
     /** A chat's upload store as the upload pipeline registers it: session-scoped, owned by the chat's user. */
     private String uploadStore(String owner, SessionId chat) {
+        chats.putIfAbsent(chat, UserId.of(owner));
         return stores.getOrCreateChatStore(chat, Optional.of(UserId.of(owner))).name();
+    }
+
+    /** {@code name} registered as it was before chat stores' names were reserved: GLOBAL, with no owner. */
+    private void registerLegacy(String name) {
+        stores.saveDefinition(VectorStoreDefinition.fromTemplate(name, stores.findTemplate("default").orElseThrow(),
+                StoreScope.GLOBAL, Optional.empty()));
     }
 
     /** Registers {@code name} with {@code scope}, for {@code owner}, as an admin or a program would. */
@@ -214,8 +298,7 @@ class VectorToolsTest {
      * A chat's upload store belongs to the chat's user. Calls made for that
      * user reach it — the ingestion workflow run on their behalf, another chat
      * of theirs, a sub-agent their chat started. Calls for anyone else are
-     * refused, and so are calls for nobody in particular: a workflow started
-     * from the workflow admin or the REST API.
+     * refused, as for a store that does not exist.
      */
     @Test
     void aChatsUploadStoreIsReachableOnlyForItsUser() {
@@ -231,14 +314,9 @@ class VectorToolsTest {
                 "chunks", List.of(Map.of("text", "finance notes")))))
                 .contains("Stored 1 chunk(s)");
 
-        // Runs for nobody in particular reach no chat's store.
-        assertThat(answer(tool(new VectorTools.SearchFactory()), Map.of("store", bobsStore, "query", "finance")))
-                .startsWith("Error:").contains("another chat's uploads");
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), ToolCallScope.detached(UserId.of("workflow"))), chunk(bobsStore, "x", "planted")))
-                .startsWith("Error:").contains("another chat's uploads");
-        // Not even when it carries the owner's user id: only a call in a chat acts for a user.
-        assertThat(answer(tool(new VectorTools.SearchFactory(), ToolCallScope.detached(UserId.of("bob"))), Map.of("store", bobsStore, "query", "finance")))
-                .startsWith("Error:").contains("another chat's uploads");
+        // A workflow run for somebody else, outside any chat, reaches it no more than their chats do.
+        assertThat(answer(tool(new VectorTools.SearchFactory(), ToolCallScope.detached(UserId.of("alice"))), Map.of("store", bobsStore, "query", "finance")))
+                .startsWith("Error:").contains("no store");
 
         // Alice, from her own chat: search, upsert and delete are refused ...
         ToolCallScope alice = chat("alice", SessionId.random());
@@ -270,41 +348,9 @@ class VectorToolsTest {
                 .contains("shared");
     }
 
-    /**
-     * An upload store registered before owners were recorded is reachable
-     * from its own chat only — until its chat writes to it again, through the
-     * upload pipeline or a tool, and the chat's user is recorded as its owner.
-     */
     @Test
-    void aKnowledgeBaseIsTheAccessPolicysToAnswerWhereThereIsAGuard() {
-        AccessGuard bobReadsOnly = new AccessGuard() {
-            @Override
-            public boolean allows(AccessAction action, AccessResource what) {
-                return true;
-            }
-
-            @Override
-            public boolean allows(UserId user, AccessAction action, AccessResource what) {
-                return !(user.equals(UserId.of("bob")) && action == AccessAction.WRITE
-                        && what.equals(AccessResource.VectorStore.of("kb")));
-            }
-
-            @Override
-            public void require(AccessAction action, AccessResource what) {
-            }
-        };
-        ToolEnvironment unguarded = env;
-        env = new ToolEnvironment() {
-            @Override
-            public <T> Optional<T> get(Class<T> type) {
-                return type == AccessGuard.class ? Optional.of(type.cast(bobReadsOnly)) : unguarded.get(type);
-            }
-
-            @Override
-            public Optional<String> getString(String key) {
-                return unguarded.getString(key);
-            }
-        };
+    void aKnowledgeBaseIsTheAccessPolicysToAnswer() {
+        readsKbOnly = UserId.of("bob");
 
         assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("alice", SessionId.random())),
                 chunk("kb", "d", "shared knowledge"))).contains("Stored 1 chunk(s)");
@@ -316,15 +362,20 @@ class VectorToolsTest {
                 Map.of("store", "kb", "query", "knowledge"))).contains("shared knowledge");
     }
 
+    /**
+     * An upload store registered before owners were recorded belongs to the
+     * user of its chat — until its chat writes to it again, through the upload
+     * pipeline or a tool, and that user is recorded as its owner.
+     */
     @Test
-    void anUploadStoreWithoutOwnerIsReachableFromItsOwnChatUntilItGetsOne() {
+    void anUploadStoreWithoutOwnerIsItsChatsUsersUntilItGetsOne() {
         SessionId oldChat = SessionId.random();
         String oldStore = "session-" + oldChat.value();
         register(oldStore, StoreScope.session(oldChat), Optional.empty());
 
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", oldChat)), Map.of("query", "container")))
                 .contains("No results");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random())), Map.of("store", oldStore, "query", "container")))
+        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", SessionId.random())), Map.of("store", oldStore, "query", "container")))
                 .startsWith("Error:");
 
         // Its own chat writes to it: the store is claimed for the chat's user.
@@ -382,10 +433,10 @@ class VectorToolsTest {
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("dave", SessionId.random())), Map.of("store", davesStore, "query", "container")))
                 .contains("container notes");
 
-        // Registered under the chat's name as GLOBAL: the chat's pipeline claims it.
+        // Registered under the chat's name as GLOBAL, as it could be once: the chat's pipeline claims it.
         SessionId erinsChat = SessionId.random();
         String erinsStore = "session-" + erinsChat.value();
-        register(erinsStore, StoreScope.GLOBAL, Optional.empty());
+        registerLegacy(erinsStore);
         register(erinsStore, StoreScope.session(erinsChat), Optional.of("erin"));
         VectorStoreDefinition claimed = definition(erinsStore);
         assertThat(claimed.scope()).isEqualTo(StoreScope.session(erinsChat));
@@ -394,7 +445,7 @@ class VectorToolsTest {
         register(erinsStore, StoreScope.session(erinsChat), Optional.of("mallory"));
         assertThat(definition(erinsStore).owner()).contains(UserId.of("erin"));
         String franksStore = "session-" + SessionId.random().value();
-        register(franksStore, StoreScope.GLOBAL, Optional.empty());
+        registerLegacy(franksStore);
         register(franksStore, StoreScope.session(SessionId.random()), Optional.of("mallory"));
         assertThat(definition(franksStore).owner()).isEmpty();
     }
@@ -406,7 +457,7 @@ class VectorToolsTest {
         Tool ingest = tool(new VectorIngestFileTool.Factory(), chat("alice", SessionId.random()));
 
         assertThat(answer(ingest, Map.of("path", "doc.txt", "store", bobsStore)))
-                .startsWith("Error:").contains("another chat's uploads");
+                .startsWith("Error:").contains("no store");
         assertThat(answer(ingest, Map.of("path", "doc.txt", "store", "kb")))
                 .contains("Stored");
 

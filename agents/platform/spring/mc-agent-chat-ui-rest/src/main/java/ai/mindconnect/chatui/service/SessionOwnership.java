@@ -32,7 +32,7 @@ public class SessionOwnership {
     private final SessionAccess sessionAccess;
 
     public SessionOwnership(PluginRegistry registry) {
-        this.sessionAccess = new SessionAccess(registry, new Oversight(registry, true));
+        this.sessionAccess = new SessionAccess(registry, new Oversight(registry));
     }
 
     /** The session, if the caller may chat in it; else empty, as for one that does not exist. */

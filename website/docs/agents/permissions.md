@@ -76,7 +76,7 @@ namespace** button and for the offer of a namespace of one's own
 | An installation admin (`installation-admin`) | as an overseer | everything | everything | everything |
 
 A store with an owner (a chat's upload store) answers to its owner alone, admins included; one of a
-chat without an owner to its chat. A user's own agent is theirs to shape. Every user writes into a
+chat without an owner to its chat's user. A user's own agent is theirs to shape. Every user writes into a
 knowledge base, as their agents' `vector_upsert` always did; creating and deleting one is the
 managers'.
 
@@ -144,6 +144,11 @@ roles to have: every user is a manager, nobody an overseer.
 In the Spring apps the groups of the caller's token can join them: set
 `mindconnect.access.token-groups-claim` to the claim that lists them — `groups` for Keycloak's group
 mapper — and each group becomes `group:<name>` (`/support` becomes `group:support`). Off unless set.
+The server reads them from the token it verified when it binds the request's scope and puts them into the
+scope, under the attribute `access.groups` (`TokenGroupAttribute`); the scope carries them into the work
+the request starts, so a turn queued on a worker thread, where no request is, counts them as the request
+did. Nothing a client sends — a header, a parameter — becomes that attribute, and they count for the
+scope's user alone: asking for another user leaves them behind.
 
 ## Groups and grants
 
@@ -156,15 +161,21 @@ its record, on files and in Postgres alike); a record written before reads with 
 - A definition no grant covers is open to every member of the namespace, as before.
 - One a grant covers is for those the grant names, and the namespace's managers and the installation's
   admins. Everybody else may neither use nor read it: it is missing from their lists of agents, the model
-  is not offered the tool, a call of it is refused, the knowledge tools and the REST API refuse the store,
-  a session does not load the skill.
+  is not offered the tool, a call of it is refused, the store does not exist for them, a session does not
+  load the skill.
 - Managing a definition stays the managers'. There are no deny entries.
 
 The plugin's group provider puts a user in `group:<name>` for each group of the namespace that lists their
 address — the same form a token's groups take — and `GrantAccessRule` stands after the rules of other
 plugins and before the default ones: on a definition with grants it allows those they name and refuses the
-rest, managers and the system it leaves to the default rules. For the lists it `refuses` the names granted
-only to others, so a store's query leaves them out (`AccessFilter.except`).
+rest — also somebody it names only for another action —, managers and the system it leaves to the default
+rules. It narrows no list: a list of agents, tools, MCP servers, vector stores or skills is loaded whole, and
+each one in it is checked, so a list, a lookup by name and a check of one always agree. The lists of
+sessions stay filtered in the store.
+
+The grants follow their definition: renaming an agent, a skill or an MCP server moves the grants on its old
+name to the new one, and deleting one of those or a vector store removes the grants on its name — whether
+through the SDK, the REST API or the Admin UI. Grants on a pattern stay as they are.
 
 From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
 `deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
@@ -192,14 +203,20 @@ on what, and what changed; the plugin's audit log writes it at `INFO`.
 
 ## Where the runtime asks
 
+The services ask themselves. The registry hands out only checked ones: the `AgentManagement` and
+`SessionManagement` of a `ScopedManagement` and the `VectorStoreService` ask the policy for each object,
+for the user of the scope at hand — whoever obtains them, the SDK, the REST API, the Admin UI or a tool.
+What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
+that needs it "not found".
+
 | Where | Asks | What a refusal looks like |
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
-| Opening a session on an agent, switching a session to one | `USE` on the agent | `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user | `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
 | Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
-| The knowledge tools on a knowledge base | `USE` to search, `WRITE` to add or remove | the tool's error |
+| The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill | the skill is not there |
 
 The tools, the stores and the skills are asked for the session's user, in the namespace the session
@@ -207,6 +224,15 @@ runs in: a session acts for its user, and so does each sub-agent's session — w
 its user may, both. A session without a user is the system's and keeps every tool and skill. A module
 below the management finds the policy as `AccessGuard` in the registry, which asks it for the work at
 hand; where there is none, nothing is checked.
+
+A store's owner — a chat's upload store is its user's — answers for it; one without an owner, written
+before stores had one, answers to its chat's user. A chat's own store is registered for its user; any
+other store is the managers' to create. Templates and indexes are not checked.
+
+What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
+`callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
+namespace of your choice — deleting a chat's store with its chat, for one. Code beside a checked service
+that must see beyond the caller runs the same way.
 
 `ToolAccessDemo` lets the group `trading` alone use the `bank_*` tools. The rule:
 
@@ -282,16 +308,16 @@ one as it is read. The session stores filter `findAll`, `findByUser` and `findBy
 `findAll`; reading one by its id is not filtered there, the management checks it.
 
 The filter is the policy's answer to `filterFor(principal, action, type)`, an `AccessFilter`: `all()`,
-`none()`, `ownedBy(users)`, `keys(ids or names)`, `anyOf(filters)` or `except(filter, names or patterns)`. The default policy gathers what each
+`none()`, `ownedBy(users)`, `keys(ids or names)` or `anyOf(filters)`. The default policy gathers what each
 rule `narrow`s to — by the default rules a user lists their own sessions, an overseer and the system every
 one, everybody every agent. A rule counts only for the kinds it `concerns()` — by default every kind;
 `AccessRule.on(AccessResource.Tool.class, …)` makes one about tools alone, as `ToolAccessDemo`'s is, and
 the lists of sessions and agents stay filtered. A rule that concerns the kind and does not narrow, as a
 lambda does not, makes the list every one, marked imprecise: it costs speed, never access, since the check
 of each one behind the list stays. A
-refusal is not taken off the filter either, for the same reason. A rule that only ever abstains or
-refuses for some principal says `AccessFilter.none()` for them. What a rule `refuses` — the grants' rule
-the names granted only to others — is left out whatever the others let through.
+refusal is not taken off the filter either, for the same reason — the grants' rule refuses, and the check
+of each one leaves out what is granted to others. A rule that only ever abstains or refuses for some
+principal says `AccessFilter.none()` for them.
 
 A store gets the filter from the `AccessFilterSupplier` in the registry, for the scope at hand, as it gets
 the namespace from the `ScopeSupplier`; without the access plugin it lists every one. A store on Postgres
@@ -302,8 +328,9 @@ answers with an `mc-jdbc` `SqlCondition`: its `sql()` goes into the query, its `
 What the runtime does for the whole namespace runs as the system and sees every session, whichever user's
 call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
 session, a caller's sub-agent sessions, the usage of a session with those under it, the turns under a
-session that is stopped. Code of your own that must see beyond the user binds `Scope.of(namespace)`
-around it with the `ScopeSupplier`'s `runIn`, or lists through `SystemSessionRepository.of(…)`.
+session that is stopped. Code of your own that must see beyond the user runs with the `ScopeSupplier`'s
+`runAsSystem` or `callAsSystem`, binds `Scope.of(namespace)` around it with `runIn`, or lists through
+`SystemSessionRepository.of(…)`.
 
 ## Replacing the policy
 
@@ -335,16 +362,17 @@ try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
 ## Spring
 
 The REST API, the Admin UI and the chat page ask the runtime's policy for the caller of the request:
-`SessionAccess` (and with it `CallerSessionAccess`), `VectorStoreAccess`, `Oversight` and
-`SessionOwnership`. Reading a session (`ownedOrAdministered`) is `READ`, chatting in it (`owned`) is
+`SessionAccess` (and with it `CallerSessionAccess`), `Oversight` and `SessionOwnership`; the vector
+stores they reach through the checked `VectorStoreService` alone. Reading a session (`ownedOrAdministered`) is `READ`, chatting in it (`owned`) is
 `WRITE`, overseeing other users' data — usage, traces, working memory, memories — is `READ` on every
 user's sessions. A request without a caller reaches nothing.
 
 The REST endpoints that change a session — chat, steer, cancel, answer a question, withdraw a waiting
 message, fork as child, compress, change the working directory, attach and detach files, delete
 messages — ask for `WRITE`, deleting it for `DELETE`: a session the caller may not read answers 404,
-one they may read but not change 403. The vector store endpoints ask `USE` to search, `WRITE` to
-ingest or remove, `MANAGE` to create or delete a store. In the Admin UI, writing an agent or a skill
+one they may read but not change 403. The vector store endpoints ask nothing themselves: the service's
+not found answers 404, its `AccessDeniedException` 403 — a store granted to somebody else is not in the
+caller's list, and its detail and entries are 404. In the Admin UI, writing an agent or a skill
 asks the policy for `MANAGE`; the other stores of a namespace's admins, and the routes
 (`NamespaceAccessInterceptor`), still ask the role.
 

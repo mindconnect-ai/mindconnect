@@ -8,10 +8,8 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.port.in.AccessPolicy;
-import ai.mindconnect.agent.access.port.in.PrincipalResolver;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -59,20 +57,17 @@ final class PluginManagementRuntime implements ManagementRuntime {
         this.scope = scope;
     }
 
-    /** The installation's access policy, looked up when asked, so that a policy a plugin provides counts. */
-    AccessPolicy access() {
-        return get(AccessPolicy.class);
-    }
-
-    /** Who {@code where} works for, as the installation's {@link PrincipalResolver} makes the principal. */
-    AccessPrincipal principalOf(Scope where) {
-        return get(PrincipalResolver.class).principalOf(where);
-    }
-
-    /** Whether {@code where} may read {@code session}: one it may not is, to it, one that does not exist. */
-    boolean reads(Scope where, Session session) {
-        return access().allows(principalOf(where), AccessAction.READ,
-                AccessResource.Session.of(session.id(), session.userId()));
+    /**
+     * Lets the work go on where {@code where} may do {@code action} with {@code what}, as the installation's
+     * {@link AccessGuard} answers in that scope; where none is installed, nothing is checked.
+     *
+     * @throws ai.mindconnect.agent.access.domain.AccessDeniedException where it may not
+     */
+    void require(Scope where, AccessAction action, AccessResource what) {
+        callIn(where, () -> {
+            registry.find(AccessGuard.class).ifPresent(guard -> guard.require(action, what));
+            return null;
+        });
     }
 
     /** The session runtime underneath, which works in the calling thread's scope; not handed out. */
@@ -88,10 +83,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return sessionRuntime.turnService();
     }
 
+    /** The agents as the registry hands them out: as the current work may use them. */
     AgentManagement agentManagement() {
         return registry.get(AgentManagement.class);
     }
 
+    /** The sessions as the registry hands them out: as the current work may use them. */
     SessionManagement sessionManagement() {
         return registry.get(SessionManagement.class);
     }
@@ -123,7 +120,6 @@ final class PluginManagementRuntime implements ManagementRuntime {
      */
     ManagedSessionHandle handOut(Scope where, SessionId sessionId) {
         return callIn(where, () -> handOut(where, sessionService().findSession(sessionId)
-                .filter(session -> reads(where, session))
                 .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
@@ -134,7 +130,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
      */
     ManagedSessionHandle handOut(Scope where, Session session) {
         requireOpen();
-        if (!reads(where, session)) {
+        // Asked of the session management, which answers as the access policy lets where read.
+        if (callIn(where, () -> sessionManagement().findSession(session.id())).isEmpty()) {
             throw new IllegalArgumentException("There is no session " + session.id().value());
         }
         listenings.forEach(listening -> listening.opened(where, session));

@@ -5,8 +5,7 @@ import ai.mindconnect.jdbc.SqlCondition;
 
 /**
  * An {@link AccessFilter} as a condition of a SQL query, for a store on Postgres: the owners as
- * {@code owner = ANY(?)}, the keys as {@code key = ANY(?)}; keys left out by pattern as
- * {@code NOT (key LIKE ANY(?))}. Maps the filter's variants onto {@link SqlCondition}, which does the SQL.
+ * {@code owner = ANY(?)}, the keys as {@code key = ANY(?)}. Maps the filter's variants onto {@link SqlCondition}, which does the SQL.
  */
 public final class AccessFilterSql {
 
@@ -23,8 +22,6 @@ public final class AccessFilterSql {
             case AccessFilter.Keys keys -> SqlCondition.in(keyColumn, keys.keys());
             case AccessFilter.AnyOf any -> SqlCondition.or(any.filters().stream()
                     .map(part -> of(part, ownerColumn, keyColumn)).toList());
-            case AccessFilter.Except except -> of(except.filter(), ownerColumn, keyColumn)
-                    .and(SqlCondition.notLike(keyColumn, except.patterns()));
         };
     }
 }

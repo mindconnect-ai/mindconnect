@@ -3,7 +3,6 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.adminui.ui.page.VectorStoreOverviewPage;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.FileUsageService;
 import ai.mindconnect.agentrest.service.VectorStoreContents;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
@@ -28,24 +27,22 @@ class VectorStoreOverview {
     private final FileUsageService fileUsage;
     private final FileStore fileStore;
     private final CurrentUsers currentUsers;
-    private final VectorStoreAccess storeAccess;
 
     VectorStoreOverview(VectorStoreRestService vectorStoreService, VectorStoreContents contents, FileUsageService fileUsage,
-                        FileStore fileStore, CurrentUsers currentUsers, VectorStoreAccess storeAccess) {
+                        FileStore fileStore, CurrentUsers currentUsers) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;
         this.fileUsage = fileUsage;
         this.fileStore = fileStore;
         this.currentUsers = currentUsers;
-        this.storeAccess = storeAccess;
     }
 
     /** The overview as tabs; {@code tab} picks which one opens (after an action, the one it happened in). */
     UiPage page(String tab) {
         List<VectorStoreTemplate> templates = vectorStoreService.templates();
         UserId caller = currentUsers.require();
-        // A chat's upload store is its user's: nobody else sees it listed.
-        var stores = contents.summaries(definition -> storeAccess.isReachable(definition.name(), caller));
+        // The stores the caller may read: another user's chat upload store is not among them.
+        var stores = contents.summaries();
         // What the Files API gives the caller by id: their own files and those
         // stored before creators were recorded — nobody else's names and ids.
         var usages = fileUsage.of(caller);

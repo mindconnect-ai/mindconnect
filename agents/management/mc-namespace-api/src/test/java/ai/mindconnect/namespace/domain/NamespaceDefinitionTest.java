@@ -145,6 +145,20 @@ class NamespaceDefinitionTest {
     }
 
     @Test
+    void renamedGrantsReplaceWhatWasLeftOnTheNewNameAndLeavePatterns() {
+        NamespaceDefinition ns = acme()
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "desk", Set.of("group:stale")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "help*", Set.of("group:staff")))
+                .withGrantsRenamed(AccessGrant.Kind.AGENT, "helpdesk", "desk");
+
+        assertThat(ns.grantsOn(AccessGrant.Kind.AGENT, "desk")).singleElement()
+                .extracting(AccessGrant::grantees).isEqualTo(Set.of("group:support"));
+        assertThat(ns.grantsOn(AccessGrant.Kind.AGENT, "helpdesk")).singleElement()
+                .extracting(AccessGrant::name).isEqualTo("help*");
+    }
+
+    @Test
     void aGrantNamesGroupsAndPeopleOnly() {
         assertThatThrownBy(() -> AccessGrant.of(AccessGrant.Kind.SKILL, "x", Set.of("support")))
                 .isInstanceOf(IllegalArgumentException.class);

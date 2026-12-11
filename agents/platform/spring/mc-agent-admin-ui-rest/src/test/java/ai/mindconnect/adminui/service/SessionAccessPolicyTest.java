@@ -80,7 +80,7 @@ class SessionAccessPolicyTest {
         registry.provide(NamespaceService.class, () -> namespaceService);
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.start();
-        return new SessionAccess(registry, new Oversight(registry, true));
+        return new SessionAccess(registry, new Oversight(registry));
     }
 
     @Test

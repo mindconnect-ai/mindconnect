@@ -1,7 +1,6 @@
-package ai.mindconnect.agent.management.builder;
+package ai.mindconnect.agent.management.service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -11,36 +10,47 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
- * The session management as the principal of a scope may use it, every call asking the installation's
- * access policy first. A session it may not {@link AccessAction#READ read} is one that does not exist —
- * absent from every list, empty where a find answers, "There is no session" where a call needs one — so
- * nothing tells it is there; one it may read but not change or delete refuses with
- * {@link AccessDeniedException}. The scope is asked at each call: a view that follows the thread's scope
- * checks the scope of the moment.
+ * The session management as whoever the current work runs for may use it — the user of the thread's scope,
+ * or the system where the scope has none — every call asking the installation's {@link AccessGuard} first.
+ * It is the only session management the registry hands out, so that every door — the management API, REST,
+ * the UIs — asks the same questions. A session it may not {@link AccessAction#READ read} is one that does
+ * not exist — absent from every list, empty where a find answers, "There is no session" where a call needs
+ * one — so nothing tells it is there; one it may read but not change or delete refuses with
+ * {@link AccessDeniedException}. The guard and the scope are asked at each call; where no guard is installed,
+ * nothing is checked. Work that must see and change everything runs as the system, in a scope without a user.
  */
 final class AccessCheckedSessionManagement implements SessionManagement {
 
     private final SessionManagement sessionManagement;
-    private final PluginManagementRuntime runtime;
-    private final Supplier<Scope> scope;
+    private final AgentManagement agentManagement;
+    private final Supplier<Optional<AccessGuard>> guard;
+    private final ScopeSupplier scope;
 
-    AccessCheckedSessionManagement(SessionManagement sessionManagement, PluginManagementRuntime runtime,
-                                   Supplier<Scope> scope) {
+    /**
+     * @param sessionManagement the sessions themselves, unchecked
+     * @param agentManagement   the agents themselves, unchecked: where a stored agent is looked up for the check
+     * @param guard             the installation's guard, looked up at each call; none checks nothing
+     * @param scope             whose user a spec that names nobody is opened for
+     */
+    AccessCheckedSessionManagement(SessionManagement sessionManagement, AgentManagement agentManagement,
+                                   Supplier<Optional<AccessGuard>> guard, ScopeSupplier scope) {
         this.sessionManagement = sessionManagement;
-        this.runtime = runtime;
+        this.agentManagement = agentManagement;
+        this.guard = guard;
         this.scope = scope;
     }
 
@@ -55,16 +65,18 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     /**
-     * Opens the spec, on an agent the principal may {@link AccessAction#USE use}; one for another user only
-     * where the principal may write that user's sessions.
+     * Opens the spec, on an agent the current work may {@link AccessAction#USE use}. A spec that names nobody
+     * or the program's {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one
+     * for another user only where the current work may write that user's sessions.
      */
     @Override
-    public ManagedSession createSession(SessionSpec spec) {
-        AccessPrincipal who = principal();
-        if (!who.isSystem() && !who.is(spec.userId())) {
-            runtime.access().require(who, AccessAction.WRITE, new AccessResource.Session(null, spec.userId()));
+    public ManagedSession createSession(SessionSpec sessionSpec) {
+        UserId user = scope.get().user();
+        SessionSpec spec = forUser(user, sessionSpec);
+        if (user != null && !user.equals(spec.userId())) {
+            requireAccess(AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()));
         }
-        requireUse(runtime, who, spec.agent());
+        requireUse(spec.agent());
         return sessionManagement.createSession(spec);
     }
 
@@ -87,8 +99,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
 
     @Override
     public Optional<ManagedSession> findSession(SessionId sessionId) {
-        AccessPrincipal who = principal();
-        return sessionManagement.findSession(sessionId).filter(session -> reads(who, session));
+        return sessionManagement.findSession(sessionId).filter(this::reads);
     }
 
     @Override
@@ -124,14 +135,15 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent) {
         require(sessionId, AccessAction.WRITE);
-        requireUse(runtime, principal(), agent);
+        requireUse(agent);
         return sessionManagement.changeAgent(sessionId, agent);
     }
 
+    /** As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse. */
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
-        requireUse(runtime, principal(), agent);
+        agentManagement.findAgentById(agent).ifPresent(found -> requireUse(found.definition()));
         return sessionManagement.useAgent(sessionId, agent);
     }
 
@@ -141,15 +153,14 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         return sessionManagement.findAgent(sessionId);
     }
 
-    /** Nothing happens for a session the principal may not read, as for one that does not exist. */
+    /** Nothing happens for a session the current work may not read, as for one that does not exist. */
     @Override
     public void delete(SessionId sessionId) {
-        AccessPrincipal who = principal();
         Optional<ManagedSession> found = sessionManagement.findSession(sessionId);
-        if (found.isPresent() && !reads(who, found.get())) {
+        if (found.isPresent() && !reads(found.get())) {
             return;
         }
-        found.ifPresent(session -> runtime.access().require(who, AccessAction.DELETE, resource(session)));
+        found.ifPresent(session -> requireAccess(AccessAction.DELETE, resource(session)));
         sessionManagement.delete(sessionId);
     }
 
@@ -165,59 +176,59 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         return sessionManagement.deleteMessagesInRange(sessionId, from, to);
     }
 
-    /** Hears {@code user}'s sessions where the principal may read them. */
+    /** Hears {@code user}'s sessions where the current work may read them. */
     @Override
     public Subscription listen(UserId user, SessionLifecycleListener listener) {
-        runtime.access().require(principal(), AccessAction.READ, AccessResource.Session.ofOwner(user));
+        requireAccess(AccessAction.READ, AccessResource.Session.ofOwner(user));
         return sessionManagement.listen(user, listener);
     }
 
     /**
-     * Lets the call on {@code sessionId} pass where the principal may do {@code action} with it, or where
+     * Lets the call on {@code sessionId} pass where the current work may do {@code action} with it, or where
      * there is no such session — the call itself answers that.
      *
-     * @throws IllegalArgumentException for a session the principal may not read, as for one that does not exist
+     * @throws IllegalArgumentException for a session it may not read, as for one that does not exist
      * @throws AccessDeniedException    for one it may read but not do {@code action} with
      */
     private void require(SessionId sessionId, AccessAction action) {
-        AccessPrincipal who = principal();
         Optional<ManagedSession> found = sessionManagement.findSession(sessionId);
         if (found.isEmpty()) {
             return;
         }
-        if (!reads(who, found.get())) {
+        if (!reads(found.get())) {
             throw new IllegalArgumentException("There is no session " + sessionId.value());
         }
         if (action != AccessAction.READ) {
-            runtime.access().require(who, action, resource(found.get()));
+            requireAccess(action, resource(found.get()));
+        }
+    }
+
+    /** @throws AccessDeniedException if the current work may not run a session on {@code agent}; no agent, no question */
+    private void requireUse(AgentDefinition agent) {
+        if (agent != null && agent.name() != null) {
+            requireAccess(AccessAction.USE, AccessResource.Agent.of(agent.name()));
         }
     }
 
     private List<ManagedSession> readable(List<ManagedSession> sessions) {
-        AccessPrincipal who = principal();
-        return sessions.stream().filter(session -> reads(who, session)).toList();
+        return guard.get().map(found -> sessions.stream()
+                .filter(session -> found.allows(AccessAction.READ, resource(session))).toList()).orElse(sessions);
     }
 
-    private boolean reads(AccessPrincipal who, ManagedSession session) {
-        return runtime.access().allows(who, AccessAction.READ, resource(session));
+    private boolean reads(ManagedSession session) {
+        return guard.get().map(found -> found.allows(AccessAction.READ, resource(session))).orElse(true);
     }
 
-    private AccessPrincipal principal() {
-        return runtime.principalOf(scope.get());
+    private void requireAccess(AccessAction action, AccessResource what) {
+        guard.get().ifPresent(found -> found.require(action, what));
     }
 
-    /** @throws AccessDeniedException if {@code who} may not run a session on {@code agent}; no agent, no question */
-    static void requireUse(PluginManagementRuntime runtime, AccessPrincipal who, AgentDefinition agent) {
-        if (agent != null && agent.name() != null) {
-            runtime.access().require(who, AccessAction.USE, AccessResource.Agent.of(agent.name()));
+    /** {@code spec} for {@code user}, where there is one and the spec names nobody or the program's local user. */
+    private static SessionSpec forUser(UserId user, SessionSpec spec) {
+        if (user == null || (spec.userId() != null && !SessionSpec.LOCAL_USER.equals(spec.userId()))) {
+            return spec;
         }
-    }
-
-    /** As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse. */
-    static void requireUse(PluginManagementRuntime runtime, AccessPrincipal who, AgentId agent) {
-        Scope where = new Scope(who.namespace(), who.user(), Map.of());
-        runtime.callIn(where, () -> runtime.agentManagement().findAgentById(agent))
-                .ifPresent(found -> requireUse(runtime, who, found.definition()));
+        return new SessionSpec(user, spec.parentId(), spec.agent(), spec.metadata(), spec.source());
     }
 
     private static AccessResource.Session resource(ManagedSession session) {

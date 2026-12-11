@@ -58,7 +58,7 @@ class AgentApiControllerOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        mvc = mvcWith(new Oversight(sessions.runtime(), false));
+        mvc = mvcWith(new Oversight(sessions.runtime()));
     }
 
     private MockMvc mvcWith(Oversight oversight) {
@@ -79,7 +79,7 @@ class AgentApiControllerOwnershipTest {
 
     /** Carol administers the namespace; nobody else does. */
     private MockMvc mvcWhereCarolOversees() {
-        return mvcWith(new Oversight(sessions.runtime(), false) {
+        return mvcWith(new Oversight(sessions.runtime()) {
             @Override
             public boolean overseesOthers(UserId caller) {
                 return UserId.of("carol").equals(caller);
@@ -89,7 +89,8 @@ class AgentApiControllerOwnershipTest {
             @Override
             public boolean allows(UserId caller, ai.mindconnect.agent.access.domain.AccessAction action,
                                   ai.mindconnect.agent.access.domain.AccessResource what) {
-                return UserId.of("carol").equals(caller) && action == ai.mindconnect.agent.access.domain.AccessAction.DELETE
+                return UserId.of("carol").equals(caller) && (action == ai.mindconnect.agent.access.domain.AccessAction.DELETE
+                        || action == ai.mindconnect.agent.access.domain.AccessAction.READ)
                         || super.allows(caller, action, what);
             }
         });

@@ -19,14 +19,6 @@ class SqlConditionTest {
     }
 
     @Test
-    void patterns_left_out_are_a_like_with_what_like_reads_as_a_wildcard_escaped() {
-        SqlCondition notLike = SqlCondition.notLike("name", Set.of("bank_*", "help%desk", "a\\b"));
-
-        assertThat(notLike.sql()).isEqualTo("NOT (name LIKE ANY(?))");
-        assertThat((String[]) notLike.parameters().getFirst()).containsExactly("a\\\\b", "bank\\_%", "help\\%desk");
-    }
-
-    @Test
     void or_joins_the_conditions_and_their_parameters_in_order() {
         SqlCondition either = SqlCondition.or(List.of(SqlCondition.in("owner", Set.of("ada")),
                 SqlCondition.in("name", Set.of("s9"))));
@@ -36,14 +28,6 @@ class SqlConditionTest {
         assertThat((String[]) either.parameters().get(1)).containsExactly("s9");
         assertThat(SqlCondition.or(List.of())).isEqualTo(SqlCondition.FALSE);
         assertThat(SqlCondition.or(List.of(SqlCondition.TRUE))).isEqualTo(SqlCondition.TRUE);
-    }
-
-    @Test
-    void and_keeps_both_parts_in_parentheses() {
-        SqlCondition both = SqlCondition.TRUE.and(SqlCondition.notLike("name", Set.of("x*")));
-
-        assertThat(both.sql()).isEqualTo("(TRUE AND NOT (name LIKE ANY(?)))");
-        assertThat(both.parameters()).hasSize(1);
     }
 
     @Test

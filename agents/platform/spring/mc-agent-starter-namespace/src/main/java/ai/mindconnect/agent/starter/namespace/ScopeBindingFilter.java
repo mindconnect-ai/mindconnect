@@ -4,7 +4,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.security.SecurityCurrentUserResolver;
+import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.user.port.in.UserService;
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -33,6 +36,12 @@ import java.util.Optional;
  * session or the remembered choice. A named namespace the caller may not work
  * in is a {@code 403}; a stale selection is dropped.
  *
+ * <p>The scope is made here and nowhere else from a request: namespace and
+ * caller, and with a {@link TokenGroupClaim} the groups of the caller's verified
+ * token ({@link TokenGroupAttribute}), which travel with the scope into the
+ * turns the request starts. Nothing the client sends — a header, a parameter —
+ * becomes an attribute of the scope.
+ *
  * <p>A {@link ScopeSupplier} that is not thread-bound has nothing to bind and
  * the filter passes the request through.
  */
@@ -49,13 +58,16 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     private final UserService userService;
     /** Which host stands for which namespace; never null, empty for an installation without brands. */
     private final HostNamespaces hosts;
+    /** The claim of the caller's token that lists their groups; null where none is configured. */
+    private final TokenGroupClaim tokenGroupClaim;
 
     public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService,
-                              HostNamespaces hosts) {
+                              HostNamespaces hosts, TokenGroupClaim tokenGroupClaim) {
         this.scope = Objects.requireNonNull(scope, "scope");
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = userService;
         this.hosts = hosts == null ? HostNamespaces.none() : hosts;
+        this.tokenGroupClaim = tokenGroupClaim;
     }
 
     /** The REST API and the Responses API, in front of which no session and no remembered choice count. */
@@ -137,8 +149,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             }
             return;
         }
-        UserId user = SecurityCurrentUserResolver.userIdOf(SecurityContextHolder.getContext().getAuthentication())
-                .orElse(null);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        UserId user = SecurityCurrentUserResolver.userIdOf(authentication).orElse(null);
         Optional<Namespace> named;
         try {
             named = named(request);
@@ -179,6 +191,9 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         }
         response.setHeader(HEADER, namespace.value());
         Scope answered = Scope.of(namespace, user);
+        if (user != null && tokenGroupClaim != null) {
+            answered = TokenGroupAttribute.carry(answered, tokenGroupClaim.namesOf(authentication));
+        }
         request.setAttribute(SCOPE_ATTRIBUTE, answered);
         bindAndProceed(bound, answered, request, response, chain);
     }

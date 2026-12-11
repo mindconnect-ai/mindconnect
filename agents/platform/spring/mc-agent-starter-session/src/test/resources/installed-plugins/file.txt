@@ -177,7 +177,7 @@ ai.mindconnect.agent.session.port.out.BackgroundWorker [ai.mindconnect.agent.plu
 ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.session.port.out.GuardResolver$anonymous, ai.mindconnect.agent.plugin.review.ResponseReviewPlugin$anonymous]
 ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
 ai.mindconnect.agent.session.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
-ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.plugin.ManagementPlugin]
+ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.service.CheckedManagement]
 ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]

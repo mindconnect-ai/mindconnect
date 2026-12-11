@@ -48,7 +48,7 @@ class SessionFilesApiControllerOwnershipTest {
     @BeforeEach
     void setUp() {
         store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
-        var controller = new SessionFilesApiController(store, null, new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)));
+        var controller = new SessionFilesApiController(store, null, new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 

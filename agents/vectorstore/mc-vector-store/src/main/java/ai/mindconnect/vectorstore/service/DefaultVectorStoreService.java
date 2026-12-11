@@ -2,7 +2,6 @@ package ai.mindconnect.vectorstore.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
@@ -23,9 +22,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The one {@link VectorStoreService}: templates from the host's settings plus the persisted ones, store
+ * The {@link VectorStoreService} underneath: templates from the host's settings plus the persisted ones, store
  * definitions and their members, and the indexes of the namespace the current call works in. Every call
- * first prepares its namespace once ({@link NamespacePreparation}).
+ * first prepares its namespace once ({@link NamespacePreparation}). It asks nobody: the registry hands it out
+ * only {@linkplain AccessCheckedVectorStoreService checked}.
  */
 public final class DefaultVectorStoreService implements VectorStoreService {
 
@@ -38,14 +38,12 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     private final VectorStoreFactory vectorStoreFactory;
     private final NamespacePreparation namespacePreparation;
 
-    public DefaultVectorStoreService(TemplateCatalog templateCatalog,
-                                     VectorStoreDefinitionRepository vectorStoreDefinitionRepository,
-                                     VectorStoreMemberRepository vectorStoreMemberRepository,
+    public DefaultVectorStoreService(TemplateCatalog templateCatalog, RepositorySet repositories,
                                      NamespaceIndexes namespaceIndexes, VectorStoreFactory vectorStoreFactory,
                                      NamespacePreparation namespacePreparation) {
         this.templateCatalog = templateCatalog;
-        this.vectorStoreDefinitionRepository = vectorStoreDefinitionRepository;
-        this.vectorStoreMemberRepository = vectorStoreMemberRepository;
+        this.vectorStoreDefinitionRepository = repositories.definitionRepository();
+        this.vectorStoreMemberRepository = repositories.memberRepository();
         this.namespaceIndexes = namespaceIndexes;
         this.vectorStoreFactory = vectorStoreFactory;
         this.namespacePreparation = namespacePreparation;
@@ -66,6 +64,9 @@ public final class DefaultVectorStoreService implements VectorStoreService {
         Optional<UserId> owner = ChatStorePolicy.ownerFor(scope, spec.caller());
         VectorStoreDefinition definition = vectorStoreDefinitionRepository.findById(name).orElse(null);
         if (definition == null) {
+            if (ChatStorePolicy.isChatStoreName(name) && !(scope instanceof StoreScope.Session)) {
+                throw new IllegalArgumentException(ChatStorePolicy.RESERVED_NAME);
+            }
             String templateName = spec.template().orElse(VectorStoreTemplate.DEFAULT);
             VectorStoreTemplate template = templateCatalog.find(templateName).orElseThrow(() ->
                     new IllegalArgumentException("Unknown vector store template '" + templateName + "'"));
@@ -99,18 +100,6 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     public Optional<SessionId> chatOf(String name) {
         namespacePreparation.ensure();
         return ChatStorePolicy.chatOf(name, vectorStoreDefinitionRepository.findById(name));
-    }
-
-    @Override
-    public boolean isReachable(String name, VectorStoreCaller caller) {
-        namespacePreparation.ensure();
-        return ChatStorePolicy.isReachable(name, vectorStoreDefinitionRepository.findById(name), caller);
-    }
-
-    @Override
-    public AccessResource.VectorStore resourceOf(String name) {
-        namespacePreparation.ensure();
-        return ChatStorePolicy.resource(name, vectorStoreDefinitionRepository.findById(name));
     }
 
     @Override

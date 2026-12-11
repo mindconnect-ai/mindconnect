@@ -4,6 +4,8 @@ import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
+import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -32,7 +34,7 @@ class ScopeBindingFilterTest {
 
     private final ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, null, null);
+    private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, null, null, null);
     private final AtomicReference<Scope> seen = new AtomicReference<>();
     private final MockFilterChain chain = freshChain();
 
@@ -52,8 +54,13 @@ class ScopeBindingFilterTest {
     }
 
     private static void signIn(String user) {
+        signIn(user, List.of());
+    }
+
+    /** {@code user} signed in with a token whose {@code groups} claim lists {@code groups}. */
+    private static void signIn(String user, List<String> groups) {
         OidcIdToken token = OidcIdToken.withTokenValue("t").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
-                .subject(user).claim(StandardClaimNames.PREFERRED_USERNAME, user).build();
+                .subject(user).claim(StandardClaimNames.PREFERRED_USERNAME, user).claim("groups", groups).build();
         DefaultOidcUser principal = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
@@ -163,7 +170,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null, null);
         signIn("david");
 
         for (String path : new String[]{"/api/v1/sessions", "/v1/responses"}) {
@@ -185,7 +192,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null, null);
         signIn("david");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
         request.getSession(true);                          // a session that holds no selection yet
@@ -202,7 +209,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("alice"), ACME);   // acme does not even exist
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null, null);
         signIn("alice");
 
         remembering.doFilter(new MockHttpServletRequest("GET", "/admin/api/agents"), new MockHttpServletResponse(), chain);
@@ -215,7 +222,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null, null);
         signIn("stranger");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/agents");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -231,7 +238,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "example.com",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null, null);
         signIn("chief");
 
         guarded.doFilter(new MockHttpServletRequest("GET", "/api/agents"), new MockHttpServletResponse(), chain);
@@ -261,7 +268,7 @@ class ScopeBindingFilterTest {
     @Test
     void aHostThatStandsForANamespaceIsThatNamespace_whateverTheUserChoseBefore() throws Exception {
         namespaces.create("erni", "ERNI AI", UserId.of("david"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("david");
         MockHttpServletRequest request = under("erni.example.com", "/chat");
         NamespaceSelection.select(request, Namespace.DEFAULT);
@@ -276,7 +283,7 @@ class ScopeBindingFilterTest {
     void underThatHostSomebodyWhoIsNotInItDoesNotGetIn_evenWithANamespaceOfTheirOwn() throws Exception {
         namespaces.create("erni", "ERNI AI", UserId.of("david"));
         namespaces.create("alice", "Alice", UserId.of("alice"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("alice");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -291,7 +298,7 @@ class ScopeBindingFilterTest {
     void aHeaderDoesNotMoveTheWorkAwayFromTheHostThatNamesIt() throws Exception {
         namespaces.create("erni", "ERNI AI", UserId.of("david"));
         namespaces.create("david", "David", UserId.of("david"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("david");
         MockHttpServletRequest request = under("erni.example.com", "/api/agents");
         request.addHeader(ScopeBindingFilter.HEADER, "david");
@@ -306,7 +313,7 @@ class ScopeBindingFilterTest {
     @Test
     void aHostThatBindsNothingLeavesTheChoiceWhereItWas() throws Exception {
         namespaces.create("david", "David", UserId.of("david"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("david");
         MockHttpServletRequest request = under("app.example.com", "/chat");
         NamespaceSelection.select(request, new Namespace("david"));
@@ -321,7 +328,7 @@ class ScopeBindingFilterTest {
     void awayFromItsOwnAddressABoundNamespaceIsNotReachable_notEvenAsTheChoiceFromBefore() throws Exception {
         namespaces.create("erni", "ERNI AI", UserId.of("david"));
         namespaces.create("david", "David", UserId.of("david"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("david");
         MockHttpServletRequest request = under("app.example.com", "/chat");
         NamespaceSelection.select(request, new Namespace("erni"));
@@ -338,7 +345,7 @@ class ScopeBindingFilterTest {
     @Test
     void namingABoundNamespaceUnderAnotherAddressIsRefused() throws Exception {
         namespaces.create("erni", "ERNI AI", UserId.of("david"));
-        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST);
+        ScopeBindingFilter byHost = new ScopeBindingFilter(bound, namespaces, null, ERNI_HOST, null);
         signIn("david");
         MockHttpServletRequest request = under("app.example.com", "/api/agents");
         request.addHeader(ScopeBindingFilter.HEADER, "erni");
@@ -355,7 +362,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null, null);
         signIn("stranger");
 
         // The point of this test: it did not. The filter refused the error page
@@ -412,5 +419,33 @@ class ScopeBindingFilterTest {
         filter.doFilter(request, new MockHttpServletResponse(), unbound);
 
         assertThat(ranBound.get()).as("the chain ran, unbound").isFalse();
+    }
+
+    @Test
+    void theScopeCarriesTheGroupsOfTheCallersVerifiedToken() throws Exception {
+        signIn("david", List.of("/support", "billing"));
+        ScopeBindingFilter withGroups = new ScopeBindingFilter(bound, namespaces, null, null, new TokenGroupClaim("groups"));
+
+        withGroups.doFilter(new MockHttpServletRequest("GET", "/api/sessions"), new MockHttpServletResponse(), chain);
+
+        assertThat(seen.get().user()).isEqualTo(UserId.of("david"));
+        assertThat(TokenGroupAttribute.groupsOf(seen.get())).containsExactlyInAnyOrder("group:support", "group:billing");
+    }
+
+    @Test
+    void nothingTheClientSendsBecomesATokenGroup() throws Exception {
+        signIn("david", List.of("support"));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/sessions");
+        request.addHeader(TokenGroupAttribute.KEY, "admins");
+        request.addHeader("X-Mindconnect-Groups", "admins");
+        request.setParameter(TokenGroupAttribute.KEY, "admins");
+        request.setAttribute(TokenGroupAttribute.KEY, "admins");
+
+        run(request);
+        assertThat(seen.get().attributes()).as("without a claim configured").isEmpty();
+
+        new ScopeBindingFilter(bound, namespaces, null, null, new TokenGroupClaim("groups"))
+                .doFilter(request, new MockHttpServletResponse(), freshChain());
+        assertThat(TokenGroupAttribute.groupsOf(seen.get())).containsExactly("group:support");
     }
 }

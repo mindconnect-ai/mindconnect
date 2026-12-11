@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.vectorstore.domain.StoreScope;
 import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
@@ -15,7 +16,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-/** The one rule for a chat's upload store, in the cases where the tools and REST once disagreed. */
+/** The one rule for a chat's upload store: what is one, as what the access policy knows it, and how it is claimed. */
 class ChatStorePolicyTest {
 
     private static final UserId ALICE = UserId.of("alice");
@@ -31,31 +32,20 @@ class ChatStorePolicyTest {
     }
 
     @Test
-    void the_owner_reaches_a_store_whose_chat_is_gone_and_nobody_else_does() {
+    void a_chats_store_is_its_owners_as_the_access_policy_knows_it() {
         Optional<VectorStoreDefinition> store = store("session-gone", StoreScope.session(SessionId.of("gone")), ALICE);
 
-        assertThat(ChatStorePolicy.isReachable("session-gone", store, caller(ALICE))).isTrue();
-        assertThat(ChatStorePolicy.isReachable("session-gone", store, caller(BOB, "gone"))).isFalse();
-        assertThat(ChatStorePolicy.isReachable("session-gone", store, caller(null, "gone"))).isFalse();
+        assertThat(ChatStorePolicy.resource("session-gone", store)).isEqualTo(AccessResource.VectorStore
+                .of("session-gone").withScope(AccessResource.VectorStore.Scope.SESSION).withOwner(ALICE));
     }
 
     @Test
-    void a_store_without_owner_answers_to_its_chat_only() {
-        Optional<VectorStoreDefinition> store = store("session-old", StoreScope.session(SessionId.of("old")), null);
-
-        assertThat(ChatStorePolicy.isReachable("session-old", store, caller(ALICE, "old"))).isTrue();
-        assertThat(ChatStorePolicy.isReachable("session-old", store, caller(ALICE, "other"))).isFalse();
-    }
-
-    @Test
-    void a_session_scoped_store_of_any_name_answers_to_its_owner_or_its_chat() {
-        Optional<VectorStoreDefinition> owned = store("notes", StoreScope.session(SessionId.of("s1")), ALICE);
+    void a_session_scoped_store_of_any_name_is_a_chats_store_of_its_session() {
         Optional<VectorStoreDefinition> unowned = store("notes", StoreScope.session(SessionId.of("s1")), null);
 
-        assertThat(ChatStorePolicy.isReachable("notes", owned, caller(ALICE))).isTrue();
-        assertThat(ChatStorePolicy.isReachable("notes", owned, caller(BOB, "s1"))).isFalse();
-        assertThat(ChatStorePolicy.isReachable("notes", unowned, caller(BOB, "s1"))).isTrue();
-        assertThat(ChatStorePolicy.isReachable("notes", unowned, caller(ALICE, "s2"))).isFalse();
+        assertThat(ChatStorePolicy.isChatStore("notes", unowned)).isTrue();
+        assertThat(ChatStorePolicy.chatOf("notes", unowned)).contains(SessionId.of("s1"));
+        assertThat(ChatStorePolicy.resource("notes", unowned).scope()).isEqualTo(AccessResource.VectorStore.Scope.SESSION);
     }
 
     @Test
@@ -63,19 +53,18 @@ class ChatStorePolicyTest {
         for (String name : new String[] {" session-abc", "SESSION-abc", "\tSession-abc"}) {
             assertThat(ChatStorePolicy.isChatStoreName(name)).as(name).isTrue();
             assertThat(ChatStorePolicy.chatSessionOf(name, Optional.empty())).as(name).contains("abc");
-            assertThat(ChatStorePolicy.isReachable(name, Optional.empty(), caller(BOB, "other"))).as(name).isFalse();
-            assertThat(ChatStorePolicy.isReachable(name, Optional.empty(), caller(ALICE, "abc"))).as(name).isTrue();
+            assertThat(ChatStorePolicy.resource(name, Optional.empty()).scope()).as(name)
+                    .isEqualTo(AccessResource.VectorStore.Scope.SESSION);
         }
     }
 
     @Test
-    void a_knowledge_base_is_open() {
+    void a_knowledge_base_is_the_namespaces() {
         Optional<VectorStoreDefinition> kb = store("handbook", StoreScope.GLOBAL, null);
 
-        assertThat(ChatStorePolicy.isReachable("handbook", kb, VectorStoreCaller.none())).isTrue();
-        assertThat(ChatStorePolicy.isReachable("handbook", Optional.empty(), VectorStoreCaller.none())).isTrue();
+        assertThat(ChatStorePolicy.resource("handbook", kb)).isEqualTo(AccessResource.VectorStore.of("handbook"));
+        assertThat(ChatStorePolicy.resource("handbook", Optional.empty())).isEqualTo(AccessResource.VectorStore.of("handbook"));
         assertThat(ChatStorePolicy.isChatStoreName("session-")).isTrue();
-        assertThat(ChatStorePolicy.isReachable("session-", Optional.empty(), caller(ALICE, "x"))).isFalse();
     }
 
     @Test

@@ -6,8 +6,8 @@ import ai.mindconnect.adminui.ui.component.VectorStoreHitsComponent;
 import ai.mindconnect.adminui.ui.page.VectorStoreDetailPage;
 import ai.mindconnect.adminui.ui.page.VectorStoreFormPage;
 import ai.mindconnect.adminui.ui.page.VectorStoreOverviewPage;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.VectorStoreContents;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -29,16 +29,21 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.function.Supplier;
 
 /**
  * Admin UI for vector stores: the overview and the store instances created
  * from templates. Everything goes through the {@link VectorStoreRestService} the
  * REST API uses, so what the screen shows is what the API and the tools do.
  *
- * <p>Templates and knowledge bases are shared configuration. A chat's upload
- * store is its user's alone ({@link VectorStoreAccess}): another user neither
- * sees it listed nor opens, searches, fills or deletes it.
+ * <p>The vector store service asks the installation's access policy itself: a
+ * store the caller may not read — another user's chat upload store, a knowledge
+ * base granted to others — is neither listed nor opened, searched, filled or
+ * deleted; it answers as one that does not exist. What the caller may see but
+ * not do is refused with a note.
  */
 @RestController
 @RequestMapping("/admin/vector-stores")
@@ -49,16 +54,13 @@ public class VectorStoreUiController {
     private final VectorStoreRestService vectorStoreService;
     private final VectorStoreContents contents;
     private final CurrentUsers currentUsers;
-    private final VectorStoreAccess storeAccess;
     private final VectorStoreOverview overview;
 
     VectorStoreUiController(VectorStoreRestService vectorStoreService, VectorStoreContents contents,
-                            CurrentUsers currentUsers, VectorStoreAccess storeAccess,
-                            VectorStoreOverview overview) {
+                            CurrentUsers currentUsers, VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;
         this.currentUsers = currentUsers;
-        this.storeAccess = storeAccess;
         this.overview = overview;
     }
 
@@ -83,21 +85,20 @@ public class VectorStoreUiController {
     public UiPage createStore(@RequestBody Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name");
-        if (name != null && storeAccess.isReserved(name)) {
-            return overview.page("stores").toast(UiToast.error(VectorStoreAccess.RESERVED_NAME));
+        if (name == null || name.isBlank()) {
+            return overview.page("stores");
         }
-        if (name != null && !name.isBlank()) {
+        return onStore(name, () -> {
             vectorStoreService.createStore(name, body.str("template"));
-        }
-        return overview.page("stores");
+            return overview.page("stores");
+        });
     }
 
     @GetMapping("/stores/{name}")
     public UiPage storeDetail(@PathVariable String name,
                               @RequestParam(required = false) String tab,
                               @RequestParam(required = false) String entry) {
-        UiPage refused = refuseForeignStore(name);
-        return refused != null ? refused : detail(name, entry).opening(tab).render();
+        return onStore(name, () -> detail(name, entry).opening(tab).render());
     }
 
     /** The store's page with both tables on their first page; {@code entry} limits the chunks to one entry. */
@@ -132,9 +133,6 @@ public class VectorStoreUiController {
     public UiPatch entriesPage(@PathVariable String name,
                                @RequestParam(required = false) String q,
                                @RequestParam(required = false) Integer page) {
-        if (refuseForeignStore(name) != null) {
-            return UiPatch.of().toast(UiToast.error("There is no store '" + name + "'."));
-        }
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreEntriesComponent.ID, entriesTable(name, q, shownPage(page))));
     }
@@ -155,9 +153,6 @@ public class VectorStoreUiController {
                               @RequestParam(required = false) String q,
                               @RequestParam(required = false) String entry,
                               @RequestParam(required = false) Integer page) {
-        if (refuseForeignStore(name) != null) {
-            return UiPatch.of().toast(UiToast.error("There is no store '" + name + "'."));
-        }
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreChunksComponent.ID, chunksTable(name, q, entry, shownPage(page))));
     }
@@ -171,8 +166,11 @@ public class VectorStoreUiController {
 
     @PostMapping("/stores/{name}/upload")
     public UiPage upload(@PathVariable String name, @RequestParam("vs-upload") List<MultipartFile> files) {
-        UiPage refused = refuseForeignStore(name);
-        if (refused != null) return refused;
+        return onStore(name, () -> uploaded(name, files));
+    }
+
+    private UiPage uploaded(String name, List<MultipartFile> files) {
+        vectorStoreService.store(name);
         StringBuilder message = new StringBuilder();
         for (var file : files) {
             String fileName = file.getOriginalFilename() == null ? "upload.bin" : file.getOriginalFilename();
@@ -188,9 +186,10 @@ public class VectorStoreUiController {
 
     @PostMapping("/stores/{name}/search")
     public UiPage search(@PathVariable String name, @RequestBody Map<String, Object> raw) {
-        UiPage refused = refuseForeignStore(name);
-        if (refused != null) return refused;
-        var body = new FormBody(raw);
+        return onStore(name, () -> searched(name, new FormBody(raw)));
+    }
+
+    private UiPage searched(String name, FormBody body) {
         String query = body.str("query");
         if (query == null || query.isBlank()) {
             return detail(name, null).opening("search").render();
@@ -208,28 +207,34 @@ public class VectorStoreUiController {
 
     @DeleteMapping("/stores/{name}/files")
     public UiPage deleteFile(@PathVariable String name, @RequestParam("file") String fileId) {
-        UiPage refused = refuseForeignStore(name);
-        if (refused != null) return refused;
-        vectorStoreService.removeEntry(name, fileId);
-        return detail(name, null).opening("search").render();
+        return onStore(name, () -> {
+            vectorStoreService.removeEntry(name, fileId);
+            return detail(name, null).opening("search").render();
+        });
     }
 
     @DeleteMapping("/stores/{name}")
     public UiPage deleteStore(@PathVariable String name) {
-        UiPage refused = refuseForeignStore(name);
-        if (refused != null) return refused;
-        vectorStoreService.deleteStore(name);
-        return overview.page("stores");
+        return onStore(name, () -> {
+            vectorStoreService.deleteStore(name);
+            return overview.page("stores");
+        });
     }
 
     /**
-     * The store overview with a "no such store" note when {@code name} is
-     * another user's chat upload store; null when the caller may reach it.
+     * What {@code body} answers, or the store overview with a note: "no such store" for a store the caller may
+     * not read, else why it was refused — an action the caller may not take, a name that does not check out.
      */
-    private UiPage refuseForeignStore(String name) {
-        if (storeAccess.isReachable(name, currentUsers.require())) {
-            return null;
+    private UiPage onStore(String name, Supplier<UiPage> body) {
+        try {
+            return body.get();
+        } catch (NoSuchElementException e) {
+            return overview.page("stores").toast(UiToast.error("There is no store '" + name + "'."));
+        } catch (AccessDeniedException e) {
+            return overview.page("stores").toast(UiToast.error("You may not "
+                    + e.action().name().toLowerCase(Locale.ROOT) + " store '" + name + "'."));
+        } catch (IllegalArgumentException e) {
+            return overview.page("stores").toast(UiToast.error(e.getMessage()));
         }
-        return overview.page("stores").toast(UiToast.error("There is no store '" + name + "'."));
     }
 }

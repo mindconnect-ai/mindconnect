@@ -11,20 +11,24 @@ import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import java.util.Optional;
 
 /**
- * The one rule for a chat's upload store, which the model's tools, the REST API and the admin UI share:
- * which name is a chat's store, who may reach it, and how it is registered and claimed.
+ * The one rule for a chat's upload store: which name is a chat's store, as what the access policy knows it,
+ * and how it is registered and claimed.
  *
- * <p>A knowledge base is open; a chat's upload store answers only to its owner, or, where no owner was
- * recorded (stores registered before owners were), to its own chat. A chat store is one registered with
- * a {@link StoreScope.Session session scope} or one whose name, stripped and in its key form, starts with
- * {@value #CHAT_STORE_PREFIX}; its chat is the scope's session, else the session the name carries. An
- * owner reaches the store after the chat is deleted; {@code " session-x"} and {@code "SESSION-x"} are
- * chat {@code x}'s store, the latter filed under its key.
+ * <p>A chat store is one registered with a {@link StoreScope.Session session scope} or one whose name,
+ * stripped and in its key form, starts with {@value #CHAT_STORE_PREFIX}; its chat is the scope's session,
+ * else the session the name carries. {@code " session-x"} and {@code "SESSION-x"} are chat {@code x}'s
+ * store, the latter filed under its key. Nobody registers a store under such a name but for its own chat
+ * ({@link #RESERVED_NAME}): else somebody could register {@code session-<someone else's chat>} and read what
+ * lands there later.
  */
 public final class ChatStorePolicy {
 
     /** The name prefix of a chat's upload store: {@code session-<sessionId>}. */
     public static final String CHAT_STORE_PREFIX = "session-";
+
+    /** Why a store cannot be registered under a chat upload store's name. */
+    public static final String RESERVED_NAME =
+            "Store names starting with 'session-' belong to chat upload stores — choose another name.";
 
     private ChatStorePolicy() {
     }
@@ -32,23 +36,6 @@ public final class ChatStorePolicy {
     /** The name of {@code chat}'s upload store. */
     public static String chatStoreName(SessionId chat) {
         return CHAT_STORE_PREFIX + chat.value();
-    }
-
-    /**
-     * Whether {@code caller} may reach the store.
-     *
-     * @param registered the store's definition; empty when it has none
-     */
-    public static boolean isReachable(String name, Optional<VectorStoreDefinition> registered,
-                                      VectorStoreCaller caller) {
-        if (!isChatStore(name, registered)) {
-            return true;
-        }
-        Optional<UserId> owner = registered.flatMap(VectorStoreDefinition::owner);
-        if (owner.isPresent()) {
-            return caller.user().equals(owner);
-        }
-        return chatSessionOf(name, registered).filter(session -> actsIn(caller, session)).isPresent();
     }
 
     /** Whether the store is a chat's upload store. */
@@ -118,16 +105,21 @@ public final class ChatStorePolicy {
      * @param registered the store's definition; empty when it has none
      */
     public static AccessResource.VectorStore resource(String name, Optional<VectorStoreDefinition> registered) {
-        AccessResource.VectorStore store = AccessResource.VectorStore.of(name);
         if (registered.isEmpty()) {
+            AccessResource.VectorStore store = AccessResource.VectorStore.of(name);
             return isChatStoreName(name) ? store.withScope(AccessResource.VectorStore.Scope.SESSION) : store;
         }
-        AccessResource.VectorStore scoped = store.withScope(switch (registered.get().scope()) {
+        return resource(name, registered.get().scope(), registered.get().owner());
+    }
+
+    /** A store {@code name} registered with {@code scope}, belonging to {@code owner} if any, as the access policy knows it. */
+    public static AccessResource.VectorStore resource(String name, StoreScope scope, Optional<UserId> owner) {
+        AccessResource.VectorStore scoped = AccessResource.VectorStore.of(name).withScope(switch (scope) {
             case StoreScope.Global ignored -> AccessResource.VectorStore.Scope.GLOBAL;
             case StoreScope.Agent ignored -> AccessResource.VectorStore.Scope.AGENT;
             case StoreScope.Session ignored -> AccessResource.VectorStore.Scope.SESSION;
         });
-        return registered.get().owner().map(scoped::withOwner).orElse(scoped);
+        return owner.map(scoped::withOwner).orElse(scoped);
     }
 
     /** The chat whose own upload store {@code name} is, when the caller acts in it. */

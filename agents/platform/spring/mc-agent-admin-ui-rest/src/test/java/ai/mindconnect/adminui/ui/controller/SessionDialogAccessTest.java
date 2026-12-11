@@ -126,13 +126,16 @@ class SessionDialogAccessTest {
         registry.provide(MemoryInspection.class, () -> sessionId ->
                 new WorkingMemory("You help.", 3, Optional.empty(), List.of(), 3, OptionalInt.empty()));
         registry.provide(MemoryCompaction.class, () -> sessionId -> 0);
+        // The installation's rules, as the runtime has them; without sign-in the open default namespace's users oversee.
+        registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
+        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
 
         var sessionService = new SessionServiceStub()
                 .session(ALICES, SessionUsage.NONE)
                 .session(BOBS, SessionUsage.NONE);
         var costs = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry, authEnabled)),
+        var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry)),
                 currentUsers());
         sessionUiController = new SessionUiController(registry,
                 new TodoListService(new InMemoryTodoListRepository(scope)), traceRepository, costs, access);

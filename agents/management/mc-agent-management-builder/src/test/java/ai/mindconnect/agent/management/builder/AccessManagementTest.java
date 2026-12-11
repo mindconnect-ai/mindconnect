@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,9 @@ import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
+import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -27,6 +30,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.plugin.Plugin;
 
@@ -41,6 +45,8 @@ class AccessManagementTest {
     private static final UserId CAROL = UserId.of("carol");
     private static final UserId ANNA = UserId.of("anna");
     private static final UserId BOB = UserId.of("bob");
+    private static final UserId DAVE = UserId.of("dave");
+    private static final List<String> BANK = List.of("bank_x", "bank_y", "writer");
 
     @TempDir
     Path data;
@@ -48,6 +54,10 @@ class AccessManagementTest {
     private final List<AccessChange> changes = new ArrayList<>();
 
     private ManagementRuntime runtime() {
+        return runtime(Plugin.of("no-rule", registry -> { }));
+    }
+
+    private ManagementRuntime runtime(Plugin rule) {
         ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
@@ -62,9 +72,10 @@ class AccessManagementTest {
                                 changes.add(change);
                             }
                         })))
+                .plugin(rule)
                 .build();
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
-        for (UserId user : List.of(ANNA, BOB)) {
+        for (UserId user : List.of(ANNA, BOB, DAVE)) {
             runtime.namespaceService().invite(ACME, CAROL, runtime.namespaceService().actor(user).email(),
                     NamespaceRole.USER);
         }
@@ -125,6 +136,90 @@ class AccessManagementTest {
             assertThatThrownBy(() -> bob.openSession("helpdesk")).isInstanceOf(IllegalArgumentException.class);
             assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().getAgents())
                     .extracting(agent -> agent.definition().name()).containsExactlyInAnyOrder("helpdesk", "writer");
+        }
+    }
+
+    @Test
+    void with_overlapping_grants_each_ones_list_check_and_open_by_name_agree() {
+        try (ManagementRuntime runtime = runtime()) {
+            bank(runtime);
+
+            // bank_* is Anna's, bank_x Bob's as well: a grant that names somebody lets them, one of those is enough.
+            seesExactly(runtime, ANNA, "bank_x", "bank_y", "writer");
+            seesExactly(runtime, BOB, "bank_x", "writer");
+            seesExactly(runtime, DAVE, "writer");
+            seesExactly(runtime, CAROL, "bank_x", "bank_y", "writer");
+        }
+    }
+
+    @Test
+    void a_plugin_rule_that_lets_a_third_user_at_a_granted_agent_shows_it_in_their_list() {
+        Plugin daveUsesBankX = Plugin.of("dave-uses-bank-x", registry -> registry.contribute(AccessRule.class,
+                AccessRule.on(AccessResource.Agent.class, (who, action, agent) -> who.is(DAVE)
+                        && agent.name().equals("bank_x") ? AccessVote.ALLOW : AccessVote.ABSTAIN)));
+        try (ManagementRuntime runtime = runtime(daveUsesBankX)) {
+            bank(runtime);
+
+            seesExactly(runtime, DAVE, "bank_x", "writer");
+            seesExactly(runtime, BOB, "bank_x", "writer");
+        }
+    }
+
+    @Test
+    void renaming_or_deleting_an_agent_takes_the_grants_on_its_name_along() {
+        try (ManagementRuntime runtime = runtime()) {
+            bank(runtime);
+            var carol = runtime.in(Scope.of(ACME, CAROL));
+            ManagedAgent bankX = carol.agentManagement().findAgentByName("bank_x").orElseThrow();
+
+            carol.agentManagement().update(bankX.id(), bankX.version(), 
+                    stored -> stored.withDefinition(stored.definition().withName("vault")));
+
+            assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("vault"))).singleElement()
+                    .satisfies(grant -> assertThat(grant.name()).isEqualTo("vault"));
+            assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("bank_x")))
+                    .as("the pattern stays").singleElement()
+                    .satisfies(grant -> assertThat(grant.name()).isEqualTo("bank_*"));
+            seesExactly(runtime, BOB, "vault", "writer");
+
+            carol.agentManagement().delete(bankX.id());
+            assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("vault"))).isEmpty();
+            assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("bank_y"))).hasSize(1);
+        }
+    }
+
+    /** bank_x, bank_y and writer; bank_* granted to Anna, bank_x to Bob. */
+    private static void bank(ManagementRuntime runtime) {
+        var carol = runtime.in(Scope.of(ACME, CAROL));
+        for (String name : BANK) {
+            carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of(name, "any")
+                    .withDescription("Does " + name + ".").withInstructions("You do " + name + ".")));
+        }
+        carol.accessManagement().setGrants(AccessResource.Agent.of("bank_*"),
+                Set.of(AccessGrant.user(runtime.namespaceService().actor(ANNA).email())), AccessAction.USE);
+        carol.accessManagement().setGrants(AccessResource.Agent.of("bank_x"),
+                Set.of(AccessGrant.user(runtime.namespaceService().actor(BOB).email())), AccessAction.USE);
+    }
+
+    /** {@code user}'s list is exactly {@code visible}, and finding each by id and by name, and opening it, agree. */
+    private static void seesExactly(ManagementRuntime runtime, UserId user, String... visible) {
+        var theirs = runtime.in(Scope.of(ACME, user));
+        var system = runtime.in(Scope.of(ACME));
+        assertThat(theirs.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
+                .as(user.value() + "'s list").containsExactlyInAnyOrder(visible);
+        for (ManagedAgent agent : system.agentManagement().getAgents()) {
+            String name = agent.definition().name();
+            boolean sees = List.of(visible).contains(name);
+            assertThat(theirs.agentManagement().findAgentById(agent.id())).as(user.value() + " checks " + name)
+                    .isEqualTo(sees ? Optional.of(agent) : Optional.empty());
+            assertThat(theirs.agentManagement().findAgentByName(name)).as(user.value() + " finds " + name)
+                    .isEqualTo(sees ? Optional.of(agent) : Optional.empty());
+            if (sees) {
+                theirs.openSession(name).close();
+            } else {
+                assertThatThrownBy(() -> theirs.openSession(name)).as(user.value() + " opens " + name)
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
         }
     }
 }

@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
  * where there is one: by the default rules the namespace's managers', and for a
  * server that runs on the host — a process or a container — the installation's
  * admins' alone. Whether such a server starts at all stays {@link
- * ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question.
+ * ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question. A server renamed — its display name
+ * changed — or deleted is told to the guard, so that the grants on its name go with it.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -63,7 +64,8 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void save(McpServerRegistration registration) {
-        repository.findById(registration.id()).ifPresent(this::requireManage);
+        Optional<McpServerRegistration> before = repository.findById(registration.id());
+        before.ifPresent(this::requireManage);
         requireManage(registration);
         McpServerRegistration stamped = new McpServerRegistration(
                 registration.id(),
@@ -75,13 +77,16 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
                 Instant.now());
         repository.save(stamped);
         gateway.forget(stamped.id());
+        before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
     }
 
     @Override
     public void delete(McpServerId id) {
-        repository.findById(id).ifPresent(this::requireManage);
+        Optional<McpServerRegistration> before = repository.findById(id);
+        before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
+        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(resource(gone))));
     }
 
     @Override

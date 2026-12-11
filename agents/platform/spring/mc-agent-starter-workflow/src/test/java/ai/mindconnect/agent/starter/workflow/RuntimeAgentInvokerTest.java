@@ -101,6 +101,8 @@ class RuntimeAgentInvokerTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ScopeSupplier.class, () -> scope);
+                        // Users shape no agent; the system shapes every one.
+                        registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, () -> new UsersShapeNoAgent(scope));
                     }
                 })
                 .plugin(new ManagementPlugin())
@@ -192,6 +194,44 @@ class RuntimeAgentInvokerTest {
     void a_new_inline_agent_naming_no_model_is_refused_where_there_is_no_default_config() {
         assertThatThrownBy(() -> invoker.upsertAgent(Map.of("name", "modelless", "systemPrompt", "Work.")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("llmConfigName");
+    }
+
+    @Test
+    void an_inline_agent_is_brought_up_as_the_system_though_the_run_is_for_a_user_who_shapes_no_agent() {
+        Scope bens = Scope.of(new Namespace("test"), UserId.of("ben"));
+        ScopeSupplier scope = pluginRegistry.get(ScopeSupplier.class);
+
+        scope.runIn(bens, () -> invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Work.", "llmConfigName", "small")));
+
+        assertThat(pluginRegistry.get(AgentManagement.class).findAgentByName("inline")).isPresent();
+        assertThatThrownBy(() -> scope.runIn(bens, () -> pluginRegistry.get(AgentManagement.class)
+                .create(ManagedAgent.of(agent("by-ben", List.of())))))
+                .as("ben himself may not").isInstanceOf(ai.mindconnect.agent.access.domain.AccessDeniedException.class);
+    }
+
+    /** A guard that refuses users to manage anything and lets everything else pass. */
+    private record UsersShapeNoAgent(ScopeSupplier scope) implements ai.mindconnect.agent.access.port.in.AccessGuard {
+
+        @Override
+        public boolean allows(ai.mindconnect.agent.access.domain.AccessAction action,
+                              ai.mindconnect.agent.access.domain.AccessResource what) {
+            return allows(scope.get().user(), action, what);
+        }
+
+        @Override
+        public boolean allows(UserId user, ai.mindconnect.agent.access.domain.AccessAction action,
+                              ai.mindconnect.agent.access.domain.AccessResource what) {
+            return user == null || action != ai.mindconnect.agent.access.domain.AccessAction.MANAGE;
+        }
+
+        @Override
+        public void require(ai.mindconnect.agent.access.domain.AccessAction action,
+                            ai.mindconnect.agent.access.domain.AccessResource what) {
+            if (!allows(action, what)) {
+                throw new ai.mindconnect.agent.access.domain.AccessDeniedException(
+                        ai.mindconnect.agent.access.domain.AccessPrincipal.of(scope.get()), action, what);
+            }
+        }
     }
 
     private void says(String instructions, Function<SessionId, TurnMessage> answer) {
