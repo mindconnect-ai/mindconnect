@@ -6,7 +6,9 @@ import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.adapter.file.FileMcpServerRepository;
 
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.adapter.encryption.EncryptingMcpServerRepository;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
@@ -25,9 +27,12 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -68,6 +73,40 @@ class McpGatewayAutoConfigurationTest {
             // One gateway the application sees, for every namespace: the local one.
             assertThat(context.getBean(McpGateway.class)).isInstanceOf(LocalMcpGateway.class);
         });
+    }
+
+    @Test
+    void with_an_encryption_key_the_values_of_a_registration_are_stored_encrypted() {
+        runner().withBean(SecretCipher.class, () -> new SecretCipher("0123456789abcdef")).run(context -> {
+            McpServerRepository repository = context.getBean(McpServerRepository.class);
+            assertThat(repository).isInstanceOf(EncryptingMcpServerRepository.class);
+            repository.save(new McpServerRegistration(McpServerId.of("vault"), "vault", null, true, "vault",
+                    new McpTarget.Process(List.of("vault-mcp"), Map.of("VAULT_TOKEN", "s3cr3t")), null));
+
+            assertThat(vaultFile()).contains("VAULT_TOKEN").doesNotContain("s3cr3t");
+        });
+    }
+
+    @Test
+    void values_stored_in_plain_are_stored_encrypted_once_a_key_is_there() throws IOException {
+        McpServerRegistration vault = new McpServerRegistration(McpServerId.of("vault"), "vault", null, true,
+                "vault", new McpTarget.Process(List.of("vault-mcp"), Map.of("VAULT_TOKEN", "s3cr3t")), null);
+        runner().run(context -> context.getBean(McpServerRepository.class).save(vault));
+        assertThat(vaultFile()).contains("s3cr3t");
+
+        runner().withBean(SecretCipher.class, () -> new SecretCipher("0123456789abcdef")).run(context -> {
+            assertThat(vaultFile()).contains("VAULT_TOKEN").doesNotContain("s3cr3t");
+            McpTarget.Process read = (McpTarget.Process) context.getBean(McpServerRepository.class)
+                    .findById(McpServerId.of("vault")).orElseThrow().target();
+            assertThat(read.env()).containsEntry("VAULT_TOKEN", "s3cr3t");
+        });
+    }
+
+    private String vaultFile() throws IOException {
+        try (Stream<Path> files = Files.list(dataDir.resolve("local/system/mcp-servers"))) {
+            return Files.readString(files.filter(file -> file.getFileName().toString().startsWith("vault"))
+                    .findFirst().orElseThrow());
+        }
     }
 
     @Test
