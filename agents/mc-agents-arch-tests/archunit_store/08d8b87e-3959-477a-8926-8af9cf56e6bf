@@ -46,7 +46,7 @@ ai.mindconnect.agent.tools.virtualenv.RemoteWorkspaceFiles has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvClientException has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider has 2 constructors
 ai.mindconnect.agent.api.rest.controller.MemoryApiController has 2 constructors
-ai.mindconnect.agent.api.rest.dto.StartSessionRequest has 3 constructors
+ai.mindconnect.agent.api.service.dto.StartSessionRequest has 3 constructors
 ai.mindconnect.agent.tools.calendar.CalendarAccounts has 2 constructors
 ai.mindconnect.calendar.domain.CalendarEvent has 2 constructors
 ai.mindconnect.calendar.domain.CalendarStoreException has 2 constructors

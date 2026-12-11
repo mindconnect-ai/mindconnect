@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
 import ai.mindconnect.agent.session.port.in.Subscription;
 

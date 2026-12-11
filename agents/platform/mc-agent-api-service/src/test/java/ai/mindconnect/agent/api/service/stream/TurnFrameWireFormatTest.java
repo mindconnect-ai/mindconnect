@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

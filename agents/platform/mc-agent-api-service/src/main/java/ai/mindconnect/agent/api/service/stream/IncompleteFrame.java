@@ -1,6 +1,6 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
-import ai.mindconnect.agent.api.rest.dto.InterruptionJson;
+import ai.mindconnect.agent.api.service.dto.InterruptionJson;
 
 import java.util.List;
 

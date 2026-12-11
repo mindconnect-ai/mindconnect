@@ -2,8 +2,8 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.dto.TranscriptionJobResponse;
-import ai.mindconnect.agent.api.rest.dto.TranscriptionJobResult;
+import ai.mindconnect.agent.api.service.dto.TranscriptionJobResponse;
+import ai.mindconnect.agent.api.service.dto.TranscriptionJobResult;
 import ai.mindconnect.agent.api.service.TranscriptionChannels;
 import ai.mindconnect.agent.api.service.TranscriptionEvent;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;

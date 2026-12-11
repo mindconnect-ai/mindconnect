@@ -1,11 +1,11 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.api.rest.dto.InterruptionJson;
+import ai.mindconnect.agent.api.service.dto.InterruptionJson;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**

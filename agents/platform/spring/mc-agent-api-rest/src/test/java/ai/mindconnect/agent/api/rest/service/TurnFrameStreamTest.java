@@ -17,7 +17,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.api.rest.stream.TurnFrame;
+import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 
 /**

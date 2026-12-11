@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;

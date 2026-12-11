@@ -4,7 +4,7 @@ import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.rest.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;

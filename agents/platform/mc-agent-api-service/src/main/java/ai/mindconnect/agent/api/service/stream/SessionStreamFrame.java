@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
 /**
  * One element of the session stream ({@code GET /api/sessions/{id}/stream}):

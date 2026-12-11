@@ -1,8 +1,8 @@
-package ai.mindconnect.agent.api.rest.stream;
+package ai.mindconnect.agent.api.service.stream;
 
 import java.util.List;
 
-import ai.mindconnect.agent.api.rest.dto.InterruptionJson;
+import ai.mindconnect.agent.api.service.dto.InterruptionJson;
 
 /**
  * The first frame of every session stream: where the buffer starts and ends,

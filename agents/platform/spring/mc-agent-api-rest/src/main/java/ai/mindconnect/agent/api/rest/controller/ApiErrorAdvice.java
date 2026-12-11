@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.rest.service.ConflictException;
+import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 

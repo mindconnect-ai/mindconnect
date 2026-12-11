@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.responses.wire;
 
-import ai.mindconnect.agent.api.rest.dto.InterruptionJson;
+import ai.mindconnect.agent.api.service.dto.InterruptionJson;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
 import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.rest.service.ConflictException;
+import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.common.StaleVersionException;
 
 class ApiErrorAdviceTest {

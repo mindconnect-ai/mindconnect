@@ -50,6 +50,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-api</artifactId>
         </dependency>
+        <!-- The frames of the session stream are views of what a turn told. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-view</artifactId>
+        </dependency>
         <!-- The viewer tool an attached image or PDF activates. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

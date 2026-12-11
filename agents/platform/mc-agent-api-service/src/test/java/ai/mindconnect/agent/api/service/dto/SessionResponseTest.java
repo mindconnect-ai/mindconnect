@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -30,7 +30,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.rest.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurns;
 
 /**
  * A running turn over REST: what a message said into it became is the caller's to read, what waits

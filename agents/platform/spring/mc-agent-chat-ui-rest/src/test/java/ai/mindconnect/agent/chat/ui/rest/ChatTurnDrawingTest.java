@@ -50,7 +50,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.rest.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
 import ai.mindconnect.agent.chat.service.SessionOwnership;
 import ai.mindconnect.agent.chat.service.SessionStreams;

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.service;
 import ai.mindconnect.agent.admin.ui.component.TaskMonitorComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.api.rest.stream.UserEventFrame;
+import ai.mindconnect.agent.api.service.stream.UserEventFrame;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.common.TestOnly;
 import com.fasterxml.jackson.core.JsonProcessingException;

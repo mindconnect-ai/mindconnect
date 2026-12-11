@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service.dto;
 
 /**
  * What a submitted transcription job answers with: its id, where to fetch the

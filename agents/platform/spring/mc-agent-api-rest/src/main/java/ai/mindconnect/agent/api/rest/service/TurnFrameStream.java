@@ -6,9 +6,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.api.rest.stream.SessionStreamFrame;
-import ai.mindconnect.agent.api.rest.stream.StreamAttachment;
-import ai.mindconnect.agent.api.rest.stream.TurnFrame;
+import ai.mindconnect.agent.api.service.stream.SessionStreamFrame;
+import ai.mindconnect.agent.api.service.stream.StreamAttachment;
+import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.session.domain.Turn;

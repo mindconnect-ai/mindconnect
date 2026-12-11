@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.service;
+package ai.mindconnect.agent.api.service;
 
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +13,8 @@ import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.api.rest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agent.api.service.dto.AnswerDeliveryJson;
 import ai.mindconnect.agent.api.service.ApiError;
-import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -26,7 +25,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * runtime addresses a turn by its own id; this is where the one is looked up
  * from the other.
  */
-@Service
 public class SessionTurns {
 
     private final PluginRegistry registry;

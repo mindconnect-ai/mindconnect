@@ -65,7 +65,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.rest.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;

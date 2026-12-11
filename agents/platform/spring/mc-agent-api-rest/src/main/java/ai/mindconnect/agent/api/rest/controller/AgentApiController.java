@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.rest.dto.UpdateToolsRequest;
+import ai.mindconnect.agent.api.service.UpdateToolsRequest;
 import ai.mindconnect.agent.api.service.Agent;
 import ai.mindconnect.agent.api.service.AgentEdit;
 import ai.mindconnect.agent.api.service.AgentService;

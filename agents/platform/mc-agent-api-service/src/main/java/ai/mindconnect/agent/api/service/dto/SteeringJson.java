@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service.dto;
 
 /**
  * What became of a message said into a session's running turn, as the REST API answers it.

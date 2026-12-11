@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.service;
+package ai.mindconnect.agent.api.service;
 
 import ai.mindconnect.agent.api.service.ApiError;
 

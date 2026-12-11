@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.service;
+package ai.mindconnect.agent.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,7 +21,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.rest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agent.api.service.dto.AnswerDeliveryJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;

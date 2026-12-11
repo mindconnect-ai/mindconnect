@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service.dto;
 
 import java.util.ArrayList;
 import java.util.List;
