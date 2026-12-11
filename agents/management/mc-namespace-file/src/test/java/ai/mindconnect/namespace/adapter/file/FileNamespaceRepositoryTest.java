@@ -8,7 +8,13 @@ import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
+import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.filerepo.DocumentDirectory;
+import ai.mindconnect.filerepo.FileRepo;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.namespace.adapter.env.EncryptingNamespaceRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
@@ -18,7 +24,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -146,7 +157,9 @@ class FileNamespaceRepositoryTest {
     void theGroupsAndGrantsSurviveTheRoundTrip() {
         var repo = new FileNamespaceRepository(dir, mapper);
         NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
-                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")));
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("group:support")));
         repo.save(acme);
 
         assertThat(repo.findById(new Namespace("acme"))).contains(acme);
@@ -163,5 +176,81 @@ class FileNamespaceRepositoryTest {
         assertThat(new FileNamespaceRepository(dir, mapper).findById(new Namespace("old"))).get()
                 .satisfies(ns -> assertThat(ns.groups()).isEmpty())
                 .satisfies(ns -> assertThat(ns.grants()).isEmpty());
+    }
+
+    /** A grant of a kind this version does not know, as a newer version wrote it. */
+    private static final String NEWER_GRANT =
+            "{\"kind\":\"SOMETHING_NEW\",\"name\":\"gpt-*\",\"grantees\":[\"group:support\"],\"action\":\"USE\"}";
+
+    private void writtenByANewerVersion(String environment) throws Exception {
+        Files.createDirectories(dir.resolve("system/namespaces"));
+        Files.writeString(dir.resolve("system/namespaces/acme.json"), """
+                {"id":"acme","displayName":"ACME","createdBy":"david@local","createdAt":"2026-09-15T12:00:00Z",\
+                "admins":["david@local"],"users":["alice@local"],"environment":%s,"brand":null,\
+                "groups":{"support":["alice@local"]},"grants":[\
+                {"kind":"AGENT","name":"helpdesk","grantees":["group:support"],"action":"USE"},%s]}
+                """.formatted(environment, NEWER_GRANT));
+    }
+
+    private List<JsonNode> storedGrants() throws Exception {
+        List<JsonNode> grants = new java.util.ArrayList<>();
+        mapper.readTree(dir.resolve("system/namespaces/acme.json").toFile()).get("grants").forEach(grants::add);
+        return grants;
+    }
+
+    @Test
+    void a_grant_of_a_kind_this_version_does_not_know_is_ignored_and_kept_through_every_change() throws Exception {
+        writtenByANewerVersion("{}");
+        var repo = new FileNamespaceRepository(dir, mapper);
+        Namespace id = new Namespace("acme");
+
+        NamespaceDefinition read = repo.findById(id).orElseThrow();
+        assertThat(read.grants()).containsExactly(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")));
+        assertThat(read.grantsOn(AccessGrant.Kind.AGENT, "gpt-4")).isEmpty();
+
+        repo.save(read.withUser(Email.of("bob@local")));
+        repo.save(repo.findById(id).orElseThrow().withGrantsRenamed(AccessGrant.Kind.AGENT, "helpdesk", "frontdesk"));
+        repo.save(repo.findById(id).orElseThrow().withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "gpt-*", Set.of("group:support"))));
+        repo.save(repo.findById(id).orElseThrow().withoutGrants(AccessGrant.Kind.TOOL, "gpt-*"));
+        repo.save(repo.findById(id).orElseThrow().withoutGroup("support"));
+
+        assertThat(storedGrants()).last().isEqualTo(mapper.readTree(NEWER_GRANT));
+        assertThat(repo.findById(id).orElseThrow().grants()).singleElement()
+                .satisfies(grant -> assertThat(grant.name()).isEqualTo("frontdesk"))
+                .satisfies(grant -> assertThat(grant.grantees()).as("the group is gone").isEmpty());
+        assertThat(repo.findAll()).singleElement().extracting(NamespaceDefinition::users).asInstanceOf(
+                org.assertj.core.api.InstanceOfAssertFactories.ITERABLE).contains(Email.of("bob@local"));
+    }
+
+    @Test
+    void rewriting_the_variables_of_the_earlier_scheme_at_start_keeps_a_grant_this_version_does_not_know() throws Exception {
+        Cipher ecb = Cipher.getInstance("AES/ECB/PKCS5Padding");
+        ecb.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("0123456789abcdef".getBytes(StandardCharsets.UTF_8), "AES"));
+        String earlier = SecretCipher.ENC + Base64.getEncoder().encodeToString(ecb.doFinal("sk-acme".getBytes(StandardCharsets.UTF_8)));
+        writtenByANewerVersion("{\"KEY\":\"" + earlier + "\"}");
+
+        var encrypting = new EncryptingNamespaceRepository(new FileNamespaceRepository(dir, mapper),
+                new SecretCipher("0123456789abcdef"));
+
+        assertThat(encrypting.rewriteEarlierScheme()).isEqualTo(1);
+        assertThat(storedGrants()).last().isEqualTo(mapper.readTree(NEWER_GRANT));
+        assertThat(encrypting.findById(new Namespace("acme")).orElseThrow().environment()).isEqualTo(Map.of("KEY", "sk-acme"));
+    }
+
+    @Test
+    void a_record_with_only_known_grants_is_written_byte_for_byte_as_before() throws Exception {
+        ObjectMapper runtime = new JsonMapperFactory(List.of(new IdJsonModule())).builder().addModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
+        NamespaceDefinition acme = acme(ALICE).withEnvironment(Map.of("KEY", "enc:abc")).withGroup("support", Set.of(ALICE))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")));
+        Path before = dir.resolve("before");
+        DocumentDirectory.of(NamespaceDefinition.class).path((Namespace id) -> "namespaces/" + id.value() + ".json")
+                .prettyPrint().build(FileRepo.open(before, FileRepo.SYSTEM_PARTITION), runtime).save(acme.id(), acme);
+
+        new FileNamespaceRepository(dir, runtime).save(acme);
+        new FileNamespaceRepository(dir, runtime).save(acme);
+
+        assertThat(Files.readString(dir.resolve("system/namespaces/acme.json")))
+                .isEqualTo(Files.readString(before.resolve("system/namespaces/acme.json")));
     }
 }

@@ -82,6 +82,21 @@ class GrantAccessRuleTest {
     }
 
     @Test
+    void an_llm_config_and_a_workflow_with_grants_are_for_those_they_name_and_the_managers() {
+        namespaces.changeAccess(ACME, ns -> ns
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("group:support"))));
+
+        for (AccessResource what : List.of(AccessResource.LlmConfig.of("opus"), AccessResource.Workflow.of("payroll"))) {
+            assertThat(policy.allows(who(ANNA), AccessAction.USE, what)).as("%s for anna", what).isTrue();
+            assertThat(policy.allows(who(BOB), AccessAction.USE, what)).as("%s for bob", what).isFalse();
+            assertThat(policy.allows(who(CAROL), AccessAction.USE, what)).as("%s for the manager", what).isTrue();
+        }
+        assertThat(policy.allows(who(BOB), AccessAction.USE, AccessResource.LlmConfig.of("haiku"))).isTrue();
+        assertThat(policy.allows(who(BOB), AccessAction.USE, AccessResource.Workflow.of("invoices"))).isTrue();
+    }
+
+    @Test
     void a_pattern_covers_every_name_it_matches_and_a_person_is_named_by_address() {
         assertThat(policy.allows(who(BOB), AccessAction.USE, AccessResource.Tool.of("bank_transfer"))).isTrue();
         assertThat(policy.allows(who(ANNA), AccessAction.USE, AccessResource.Tool.of("bank_transfer"))).isFalse();

@@ -73,6 +73,18 @@ class AccessUiServiceTest {
     }
 
     @Test
+    void theWorkflowScreensOpenThisDialog_andTheGrantsAreOnTheWorkflowAndTheLlmConfig() throws Exception {
+        assertThat(UiServiceConfig.workflowAccessDialog().path()).isEqualTo("/admin/api/access/workflows");
+
+        service.save("workflows", "payroll", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
+        service.save("llm-configs", "opus", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
+
+        assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
+                .containsExactlyInAnyOrder("WORKFLOW payroll", "LLM_CONFIG opus");
+        assertThat(json(service.dialog("llm-configs", "opus"))).contains("Access to opus");
+    }
+
+    @Test
     void aGrantOnAPatternIsShownAsANote_notAsTheSelection() throws Exception {
         namespaces.changeAccess(ACME, ns -> ns.withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, "bank_*",
                 Set.of("group:support"))));

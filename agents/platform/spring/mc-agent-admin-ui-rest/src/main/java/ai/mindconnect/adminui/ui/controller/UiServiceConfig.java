@@ -18,6 +18,7 @@ import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,6 +51,12 @@ public class UiServiceConfig {
     @Bean
     public static McpServerAccessDialog mcpServerAccessDialog() {
         return new McpServerAccessDialog(AccessRoutes.API + "/mcp-servers");
+    }
+
+    /** Tells the workflows' screens, a module of their own, to offer the access dialog, and where it opens. */
+    @Bean
+    public static WorkflowAccessDialog workflowAccessDialog() {
+        return new WorkflowAccessDialog(AccessRoutes.API + "/workflows");
     }
 
     @Bean

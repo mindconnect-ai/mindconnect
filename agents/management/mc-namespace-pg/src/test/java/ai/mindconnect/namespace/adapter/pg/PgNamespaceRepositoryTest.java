@@ -3,6 +3,10 @@ package ai.mindconnect.namespace.adapter.pg;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jdbc.Json;
+import ai.mindconnect.jdbc.Jsonb;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Actor;
@@ -11,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,10 +23,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PgNamespaceRepositoryTest {
 
     private PgNamespaceRepository repo;
+    private Sql sql;
 
     @BeforeEach
     void setUp() {
-        Sql sql = Sql.of(TestDb.require());
+        // The runtime's mapper writes an id as its plain value, as the stored rows hold it.
+        sql = Sql.of(TestDb.require(), Json.of(new JsonMapperFactory(List.of(new IdJsonModule()))));
         sql.execute("DROP TABLE IF EXISTS mc_namespace");
         repo = new PgNamespaceRepository(sql).initSchema();
     }
@@ -81,7 +88,9 @@ class PgNamespaceRepositoryTest {
     @Test
     void theGroupsAndGrantsSurviveTheRoundTrip() {
         NamespaceDefinition acme = acme(ALICE).withGroup("support", Set.of(ALICE))
-                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("user:alice@local")));
+                .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "bank_*", Set.of("user:alice@local")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("user:alice@local")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("user:alice@local")));
         repo.save(acme);
 
         assertThat(repo.findById(new Namespace("acme"))).contains(acme);
@@ -97,5 +106,24 @@ class PgNamespaceRepositoryTest {
                 .satisfies(ns -> assertThat(ns.groups()).isEmpty())
                 .satisfies(ns -> assertThat(ns.grants()).isEmpty())
                 .satisfies(ns -> assertThat(ns.users()).containsExactly(ALICE));
+    }
+
+    @Test
+    void a_grant_of_a_kind_this_version_does_not_know_is_ignored_and_kept_through_a_save() throws Exception {
+        String newer = "{\"kind\": \"SOMETHING_NEW\", \"name\": \"gpt-*\", \"action\": \"USE\", \"grantees\": [\"group:support\"]}";
+        repo.save(acme(ALICE).withGroup("support", Set.of(ALICE))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support"))));
+        sql.update("UPDATE mc_namespace SET doc = jsonb_set(doc, '{grants}', (doc->'grants') || ?) WHERE id = 'acme'",
+                Jsonb.of("[" + newer + "]"));
+
+        NamespaceDefinition read = repo.findById(new Namespace("acme")).orElseThrow();
+        assertThat(read.grants()).extracting(AccessGrant::name).containsExactly("helpdesk");
+        assertThat(repo.findAll()).singleElement().extracting(NamespaceDefinition::grants).isEqualTo(read.grants());
+
+        repo.save(read.withoutGrants(AccessGrant.Kind.AGENT, "helpdesk").withUser(Email.of("bob@local")));
+
+        assertThat(sql.scalar("SELECT (doc->'grants')::text FROM mc_namespace WHERE id = 'acme'", String.class))
+                .isEqualTo("[" + newer + "]");
+        assertThat(repo.findById(new Namespace("acme")).orElseThrow().grants()).isEmpty();
     }
 }

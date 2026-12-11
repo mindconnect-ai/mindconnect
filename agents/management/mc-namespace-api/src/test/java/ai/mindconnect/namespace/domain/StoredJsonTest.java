@@ -40,7 +40,9 @@ class StoredJsonTest {
                 Email.of("david@example.com"), CREATED, Set.of(Email.of("david@example.com")),
                 Set.of(Email.of("anna@example.com")), Map.of("API_KEY", "enc:abc123"), new Namespace("brand-x"),
                 Map.of("support", Set.of(Email.of("anna@example.com"))),
-                List.of(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")))));
+                List.of(AccessGrant.of(AccessGrant.Kind.AGENT, "helpdesk", Set.of("group:support")),
+                        AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")),
+                        AccessGrant.of(AccessGrant.Kind.WORKFLOW, "payroll", Set.of("group:support")))));
     }
 
     /** A record written before namespaces had groups and grants reads with none: every definition open. */

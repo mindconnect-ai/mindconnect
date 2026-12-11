@@ -109,6 +109,7 @@ class DefaultAccessRulesTest {
         for (AccessResource shared : new AccessResource[] {AccessResource.Agent.of("assistant"),
                 AccessResource.Tool.of("search").withGroup("web"),
                 AccessResource.Skill.of("pdf"), AccessResource.McpServer.of("wiki", Transport.REMOTE),
+                AccessResource.LlmConfig.of("opus"), AccessResource.Workflow.of("payroll"),
                 AccessResource.Namespace.of("acme")}) {
             assertThat(each(policy, USER, shared)).as("a user and %s", shared)
                     .containsExactly(actions(true, true, false, false, false));

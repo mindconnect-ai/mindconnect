@@ -1,8 +1,10 @@
-package ai.mindconnect.agent.voice.websocket;
+package ai.mindconnect.agent.starter.voice;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
+import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
+import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;

@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.TestAccess;
+
 import ai.mindconnect.adminui.ui.component.LlmPricingComponent;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -49,6 +51,7 @@ class LlmPriceUiControllerTest {
 
     @BeforeEach
     void setUp() {
+        configController.access(TestAccess.none());
         claude = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
                 .withApiKey("key");
         alias = LlmConfig.alias("default", "claude");

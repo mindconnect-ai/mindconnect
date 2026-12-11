@@ -89,7 +89,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * REST + semantic-ui front end for editing and running workflows. Returns
  * {@link UiPage} trees; the SUI message converter renders them as SSR HTML or
- * SPA JSON per the request's Accept header.
+ * SPA JSON per the request's Accept header. Where the host serves the access
+ * dialog ({@link WorkflowAccessDialog}), the list and a workflow's page open it.
  */
 @RestController
 @RequestMapping(WorkflowAdminUiController.BASE)
@@ -137,14 +138,19 @@ public class WorkflowAdminUiController {
     /** Types the strings a run or resume form submits. */
     private final ParamCoercion paramCoercion;
 
+    /** Where the host opens who may use a workflow; null where it serves no such dialog. */
+    private final WorkflowAccessDialog accessDialog;
+
     public WorkflowAdminUiController(WorkflowAdminService service,
                                    ObjectMapper objectMapper,
                                    JsonMapperFactory json,
                                    @org.springframework.beans.factory.annotation.Value(
                                            "${mindconnect.workflow-admin.browse-dir:${mindconnect.tools.base-dir:}}")
                                    String browseDir,
-                                   ObjectProvider<RunThreadContext> runContext) {
+                                   ObjectProvider<RunThreadContext> runContext,
+                                   ObjectProvider<WorkflowAccessDialog> accessDialog) {
         this.runContext = runContext.getIfAvailable(() -> RunThreadContext.NONE);
+        this.accessDialog = accessDialog.getIfAvailable();
         this.service = service;
         this.objectMapper = objectMapper;
         this.stepJsonMapper = new StepJsonMapper(json);
@@ -166,10 +172,13 @@ public class WorkflowAdminUiController {
                         .withCellTemplate(UiLink.of("wf-open", BASE + "/{id}", "{id}")))
                 .column(UiColumn.number("steps", "Steps"))
                 .rowAction(UiAction.primary("run", "Run").icon("flash")
-                        .onClick(UiTrigger.go(BASE + "/{id}/run")))
-                .rowAction(UiAction.danger("delete", "Delete").icon("delete")
-                        .confirm("Delete this workflow?")
-                        .dispatch("POST", BASE + "/{id}/delete"));
+                        .onClick(UiTrigger.go(BASE + "/{id}/run")));
+        if (accessDialog != null) {
+            table.rowAction(accessAction("{id}"));
+        }
+        table.rowAction(UiAction.danger("delete", "Delete").icon("delete")
+                .confirm("Delete this workflow?")
+                .dispatch("POST", BASE + "/{id}/delete"));
 
         for (var info : service.list(q)) {
             table.row(Map.of("id", info.id(), "name", info.name(), "steps", info.steps()));
@@ -259,9 +268,17 @@ public class WorkflowAdminUiController {
                 .onClick(UiTrigger.go(BASE)));
         header.action(UiAction.primary("run", "Run").icon("flash")
                 .onClick(UiTrigger.go(BASE + "/" + wf + "/run")));
+        if (accessDialog != null) {
+            header.action(accessAction(wf));
+        }
 
         UiStack page = UiStack.of("wf-view:" + wf).child(header).child(tabsFor(wf, data, "editor"));
         return UiPage.of(BASE + "/" + wf, page);
+    }
+
+    /** Opens who may use the workflow: in a chat its tool {@code workflow_<id>}; starting it here stays the admins'. */
+    private UiAction accessAction(String wf) {
+        return UiAction.secondary("access", "Access").icon("lock").dispatch("GET", accessDialog.path() + "/" + wf);
     }
 
     /** The workflow detail tabs; {@code initialSection} picks the tab shown after a re-render. */

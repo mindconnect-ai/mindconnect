@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
  * alone (403 for anyone else).
  */
 @Tag(name = "Access", description = "Groups of the namespace, and who may use which agent, tool, MCP server, "
-        + "vector store or skill. A definition without grants is open to every member; one with grants is for "
+        + "vector store, skill, LLM config or workflow. A definition without grants is open to every member; one with grants is for "
         + "the groups (group:<name>) and people (user:<email>) they name and the namespace's managers. "
         + "Managers only (403).")
 @RestController
@@ -87,8 +87,10 @@ public class AccessApiController {
     }
 
     @Operation(summary = "List the grants on a definition",
-            description = "kind is agents, tools, mcp-servers, vector-stores or skills; the grants on the name and "
-                    + "on every pattern (bank_*) that matches it. Empty: open to every member.")
+            description = "kind is agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows (by "
+                    + "id); the grants on the name and on every pattern (bank_*) that matches it. Empty: open to "
+                    + "every member. An LLM config's grant restricts choosing it as a model, not a stored agent's "
+                    + "own; a workflow's restricts its chat tool workflow_<id>.")
     @GetMapping("/grants/{kind}/{name}")
     public List<AccessGrant> grants(@PathVariable String kind, @PathVariable String name) {
         return access().getGrants(resource(kind, name));
@@ -123,8 +125,10 @@ public class AccessApiController {
             case "mcp-servers" -> AccessResource.McpServer.of(name);
             case "vector-stores" -> AccessResource.VectorStore.of(name);
             case "skills" -> AccessResource.Skill.of(name);
+            case "llm-configs" -> AccessResource.LlmConfig.of(name);
+            case "workflows" -> AccessResource.Workflow.of(name);
             default -> throw new IllegalArgumentException("No kind of definition '" + kind
-                    + "': agents, tools, mcp-servers, vector-stores or skills");
+                    + "': agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows");
         };
     }
 }

@@ -26,8 +26,8 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * The "Access" field of the forms of agents, tools, MCP servers, vector stores and skills: everyone in the
- * namespace (no grant on the definition's name), or the groups and people picked. It works in the request's
+ * The "Access" field of the forms of agents, tools, MCP servers, vector stores, skills and LLM configs:
+ * everyone in the namespace (no grant on the definition's name), or the groups and people picked. It works in the request's
  * namespace through {@link AccessManagement}, which asks the caller to manage it — a caller who may not gets
  * no field — and tells each change to the audit.
  */
@@ -49,7 +49,10 @@ public class DefinitionAccess {
         this.scope = scope;
     }
 
-    /** The kind of definition a path names — agents, tools, mcp-servers, vector-stores, skills — and its name. */
+    /**
+     * The kind of definition a path names — agents, tools, mcp-servers, vector-stores, skills, llm-configs,
+     * workflows (by id) — and its name.
+     */
     static AccessResource resource(String kind, String name) {
         return switch (kind) {
             case "agents" -> AccessResource.Agent.of(name);
@@ -57,6 +60,8 @@ public class DefinitionAccess {
             case "mcp-servers" -> AccessResource.McpServer.of(name);
             case "vector-stores" -> AccessResource.VectorStore.of(name);
             case "skills" -> AccessResource.Skill.of(name);
+            case "llm-configs" -> AccessResource.LlmConfig.of(name);
+            case "workflows" -> AccessResource.Workflow.of(name);
             default -> throw new IllegalArgumentException("No kind of definition '" + kind + "'");
         };
     }

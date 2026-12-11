@@ -111,6 +111,23 @@ class AccessApiControllerTest {
     }
 
     @Test
+    void an_llm_config_is_granted_by_its_name_and_a_workflow_by_its_id() throws Exception {
+        mvc.perform(put("/api/access/grants/llm-configs/opus").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/access/grants/workflows/payroll").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"grantees\":[\"group:hr\"]}")).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/access/grants/llm-configs/opus")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("LLM_CONFIG"))
+                .andExpect(jsonPath("$[0].name").value("opus"));
+        mvc.perform(get("/api/access/grants/workflows/payroll")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("WORKFLOW"))
+                .andExpect(jsonPath("$[0].grantees[0]").value("group:hr"));
+        mvc.perform(get("/api/access/grants/sessions/x")).andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("llm-configs or workflows")));
+    }
+
+    @Test
     void anybody_else_is_refused_and_a_kind_or_entry_that_names_nothing_is_a_bad_request() throws Exception {
         mvc.perform(put("/api/access/grants/tools/bank_*").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"grantees\":[\"support\"]}")).andExpect(status().isBadRequest());

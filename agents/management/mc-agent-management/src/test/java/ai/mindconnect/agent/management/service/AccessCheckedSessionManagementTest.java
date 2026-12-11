@@ -137,6 +137,38 @@ class AccessCheckedSessionManagementTest {
     }
 
     @Test
+    void a_model_the_user_may_not_use_is_refused_as_their_choice_but_not_as_a_stored_agents_own() throws Exception {
+        ManagedAgent premiumHelper = agents.create(ManagedAgent.of(AgentDefinition.of("premium-helper", RuleGuard.PREMIUM)
+                .withDescription("Helps well.").withInstructions("You help well.")));
+
+        ManagedSession bens = as(BEN, () -> checked.createSession(SessionSpec.of(premiumHelper.definition())));
+        assertThat(bens.userId()).as("the stored agent on its own model opens").isEqualTo(BEN);
+        assertThat(as(BEN, () -> checked.useAgent(bens.id(), premiumHelper.id())).userId()).isEqualTo(BEN);
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.changeAgent(bens.id(), HELPER.withModel(RuleGuard.PREMIUM))))
+                .as("another agent switched to the model").isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(
+                AgentDefinition.of("ad-hoc", RuleGuard.PREMIUM)))))
+                .as("an ad-hoc definition on the model").isInstanceOf(AccessDeniedException.class);
+        ManagedSession adas = as(OWNER, () -> checked.createSession(SessionSpec.of(HELPER)));
+        assertThat(as(OWNER, () -> checked.changeAgent(adas.id(), HELPER.withModel(RuleGuard.PREMIUM))).id())
+                .as("whoever may use the model may switch to it").isEqualTo(adas.id());
+        assertThat(checked.createSession(SessionSpec.of(AgentDefinition.of("ad-hoc", RuleGuard.PREMIUM))).id())
+                .as("the system may").isNotNull();
+    }
+
+    @Test
+    void a_stored_agent_switched_away_from_its_own_model_is_asked_about_the_new_one() throws Exception {
+        ManagedAgent helper = agents.create(ManagedAgent.of(HELPER));
+        ManagedSession bens = as(BEN, () -> checked.createSession(SessionSpec.of(helper.definition())));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.changeAgent(bens.id(),
+                helper.definition().withModel(RuleGuard.PREMIUM)))).isInstanceOf(AccessDeniedException.class);
+        assertThat(as(BEN, () -> checked.changeAgent(bens.id(), helper.definition().withInstructions("Be brief.")))
+                .id()).as("its own model with another prompt").isEqualTo(bens.id());
+    }
+
+    @Test
     void without_a_guard_nothing_is_checked() throws Exception {
         SessionId adas = adasSession();
         SessionManagement unguarded = new AccessCheckedSessionManagement(raw, agents, Optional::empty, scope);

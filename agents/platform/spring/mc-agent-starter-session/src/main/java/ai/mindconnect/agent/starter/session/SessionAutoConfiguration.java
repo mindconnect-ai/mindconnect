@@ -107,7 +107,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
  * Builds the one {@link ApplicationRuntime} of the application from its
  * settings — the session runtime and the registry it was installed in — and
  * hands out what the application's own beans inject: each export below asks
- * the registry for a service and adds nothing.
+ * the registry for a service and adds nothing, but that the LLM configs and the
+ * workflows take their access grants along when they are renamed or deleted.
  *
  * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
  * the stores follow {@code mindconnect.persistence.kind} ({@code file}, the default,
@@ -391,7 +392,8 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    RegistryExport.of("llmConfigService", LlmConfigService.class),
+                    // Renames and deletes take the config's grants along, whichever door they come through.
+                    RegistryExport.of("llmConfigService", LlmConfigService.class, AccessFollowingLlmConfigService::of),
                     RegistryExport.of("llmPriceService", LlmPriceService.class),
                     RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
@@ -403,7 +405,9 @@ public class SessionAutoConfiguration {
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
                     RegistryExport.of("vectorStoreService", VectorStoreService.class),
-                    RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class),
+                    // A delete takes the workflow's grants along, whichever door it comes through.
+                    RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class,
+                            AccessFollowingWorkflowRepository::of),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }
     }

@@ -1,7 +1,9 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.DefinitionAccess;
 import ai.mindconnect.adminui.ui.service.VersionedForms;
 import ai.mindconnect.adminui.ui.component.LlmConfigFormComponent;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -42,7 +44,8 @@ import java.util.stream.Collectors;
  * The LLM config screens. A config the application's configuration states (a
  * {@link ReadOnlyLlmConfigRepository} of the runtime's registry) is listed and
  * shown like the others, marked as such and without Edit and Delete: it is changed
- * where it is written.
+ * where it is written. Who may pick a config as a model is the form's "Access"
+ * field, and for a config of the configuration its detail's Access button.
  */
 @RestController
 @RequestMapping("/admin/api/llm-configs")
@@ -55,6 +58,8 @@ public class LlmConfigUiController {
     private final LmStudioModelCatalog lmStudio;
     private final ModelListingProbe modelListing;
     private final ObjectProvider<PluginRegistry> registry;
+    /** The form's "Access" field. */
+    private DefinitionAccess access;
 
     public LlmConfigUiController(LlmConfigService llmConfigService,
                                  LlmPriceService llmPriceService,
@@ -71,6 +76,26 @@ public class LlmConfigUiController {
         this.lmStudio = new LmStudioModelCatalog(httpClient, objectMapper);
         this.modelListing = new ModelListingProbe(new ProviderModelCatalog(httpClient, objectMapper),
                 this.environment, encryption);
+    }
+
+    /**
+     * The "Access" field of the form. Set by method, not by constructor: the constructor's parameter list is
+     * at the architecture rules' limit.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void access(DefinitionAccess access) {
+        this.access = access;
+    }
+
+    /** The page with the form's "Access" field for those who may manage the namespace. */
+    private UiPage withAccess(UiPage page, LlmConfig config) {
+        access.addTo(page, config == null ? null : AccessResource.LlmConfig.of(config.name()));
+        return page;
+    }
+
+    /** Saves what the form says about who may pick {@code config}; a rename took its grants along already. */
+    private void saveAccess(LlmConfig config, Map<String, Object> raw) {
+        access.save(AccessResource.LlmConfig.of(config.name()), new FormBody(raw));
     }
 
     /** The Pricing section under a config. */
@@ -230,7 +255,7 @@ public class LlmConfigUiController {
 
     @GetMapping("/new")
     public UiPage newForm() {
-        return new LlmConfigFormPage(null, llmConfigService.getConfigs()).render();
+        return withAccess(new LlmConfigFormPage(null, llmConfigService.getConfigs()).render(), null);
     }
 
     @GetMapping("/{id}")
@@ -259,8 +284,8 @@ public class LlmConfigUiController {
             return detail(idValue);
         }
         return llmConfigService.findConfig(id)
-                .map(c -> ResponseEntity.ok(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
-                        modelChoicesFor(c)).pricing(pricing(c)).render()))
+                .map(c -> ResponseEntity.ok(withAccess(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
+                        modelChoicesFor(c)).pricing(pricing(c)).render(), c)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -280,7 +305,8 @@ public class LlmConfigUiController {
 
     @PostMapping
     public UiPage create(@RequestBody Map<String, Object> raw) {
-        llmConfigService.save(LlmConfigForm.toConfig(null, raw));
+        LlmConfig saved = llmConfigService.save(LlmConfigForm.toConfig(null, raw));
+        saveAccess(saved, raw);
         return list();
     }
 
@@ -303,11 +329,13 @@ public class LlmConfigUiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(notSaved(e.getMessage()));
         }
+        LlmConfig saved;
         try {
-            llmConfigService.save(changed.withVersion(VersionedForms.version(new FormBody(raw))));
+            saved = llmConfigService.save(changed.withVersion(VersionedForms.version(new FormBody(raw))));
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("LLM config '" + existing.name() + "'"));
         }
+        saveAccess(saved, raw);
         return ResponseEntity.ok(list());
     }
 
