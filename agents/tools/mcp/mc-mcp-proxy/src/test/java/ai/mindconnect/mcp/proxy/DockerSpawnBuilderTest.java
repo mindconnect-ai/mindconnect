@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,7 +36,15 @@ class DockerSpawnBuilderTest {
                 .build();
 
         // -e flags come before image, in insertion order
-        assertThat(s.args()).containsSubsequence("-e", "FOO=1", "-e", "BAR=2", "img");
+        assertThat(s.args()).containsSubsequence("-e", "FOO", "-e", "BAR", "img");
+    }
+
+    @Test
+    void an_env_value_stays_off_the_command_line_and_goes_into_the_spawn_environment() {
+        McpStdioSpawn s = DockerSpawnBuilder.of("img").env("GITHUB_TOKEN", "ghp_secret").build();
+
+        assertThat(String.join(" ", s.args())).doesNotContain("ghp_secret");
+        assertThat(s.env()).containsExactly(Map.entry("GITHUB_TOKEN", "ghp_secret"));
     }
 
     @Test

@@ -1,5 +1,9 @@
 package ai.mindconnect.mcp.gateway.plugin;
 
+import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.mcp.gateway.adapter.encryption.EncryptingMcpServerRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.List;
 
 import ai.mindconnect.agent.access.port.in.AccessGuard;
@@ -26,9 +30,13 @@ import ai.mindconnect.plugin.setting.Setting;
  *
  * <p>The registrations are kept where a {@link McpStoreFactory} says — {@code FileMcpStorePlugin} for
  * files — and in memory where nobody provides one. Unlike a server with sign-in, a program decides
- * itself what starts on its machine: process and docker targets stay off until it allows them.
+ * itself what starts on its machine: process and docker targets stay off until it allows them. The
+ * values of a registration's {@code env} and {@code headers} are kept encrypted when the registry has
+ * a {@link SecretCipher}.
  */
 public final class McpGatewayPlugin implements Plugin {
+
+    private static final Logger log = LoggerFactory.getLogger(McpGatewayPlugin.class);
 
     /** Whether servers registered as a local process start on this machine. */
     public static final Setting<Boolean> ALLOW_PROCESS = Setting.flag("mcp.allow-process",
@@ -38,6 +46,7 @@ public final class McpGatewayPlugin implements Plugin {
     public static final Setting<Boolean> ALLOW_DOCKER = Setting.flag("mcp.allow-docker",
             "whether MCP servers registered as a container start on this machine").defaultsTo(false);
 
+    private PluginRegistry installedIn;
     private McpServerRepository repository;
     private LocalMcpGateway gateway;
 
@@ -53,12 +62,28 @@ public final class McpGatewayPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        installedIn = registry;
         registry.provideDefault(McpStoreFactory.class, InMemoryStores::new);
         registry.provide(McpGateway.class, () -> gateway(registry));
         registry.provide(McpRegistryAdmin.class, () -> {
             LocalMcpGateway made = gateway(registry);
             return new LocalMcpRegistryAdmin(repository, made, () -> registry.find(AccessGuard.class));
         });
+    }
+
+    /** With an encryption key, what was stored in plain or in an earlier scheme is stored encrypted. */
+    @Override
+    public void start() {
+        if (installedIn.find(SecretCipher.class).isEmpty()) {
+            return;
+        }
+        gateway(installedIn);
+        if (repository instanceof EncryptingMcpServerRepository encrypting) {
+            int rewritten = encrypting.encryptStoredValues();
+            if (rewritten > 0) {
+                log.info("The env and header values of {} MCP server(s) are now stored encrypted", rewritten);
+            }
+        }
     }
 
     /** Ends the connections the gateway opened, and the servers it started. */
@@ -74,7 +99,10 @@ public final class McpGatewayPlugin implements Plugin {
         if (gateway == null) {
             ScopeSupplier scope = registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
             McpStoreFactory mcpStoreFactory = registry.get(McpStoreFactory.class);
-            repository = mcpStoreFactory.serverRepository(scope);
+            McpServerRepository stored = mcpStoreFactory.serverRepository(scope);
+            repository = registry.find(SecretCipher.class)
+                    .<McpServerRepository>map(key -> new EncryptingMcpServerRepository(stored, key))
+                    .orElse(stored);
             gateway = LocalMcpGateway.withOwnSessionRegistry(repository, new SdkMcpProxy(),
                     mcpStoreFactory.discoveryStore(scope), scope, "auto",
                     new McpStartPolicy(registry.setting(ALLOW_PROCESS), registry.setting(ALLOW_DOCKER)));
