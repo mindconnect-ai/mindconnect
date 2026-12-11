@@ -15,6 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -225,9 +226,10 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * Lets a session run on {@code agent} where the current work may {@link AccessAction#USE use} it, and the
      * stored agents it names as its own: by the id in its definition ({@link AgentDefinition#AGENT_ID}), whose
      * tools it binds, and by {@code storedId}, the session's {@link ManagedSession#AGENT_ID}. An id no stored
-     * agent has names nothing to ask about. The definition's model is asked about too, unless a stored agent of
-     * the definition's name runs on that same model — whoever may use an agent may use it on its own model, any
-     * other is a choice of the user's. No agent, no question.
+     * agent has names nothing to ask about. The definition's model is asked about too, unless the definition is a
+     * stored agent's ({@link AgentSource#MANAGED}) and the stored agent of its name runs on that same model —
+     * whoever may use an agent may use it on its own model; any other model, and any agent defined elsewhere
+     * under a stored agent's name, is a choice of the user's. No agent, no question.
      *
      * @throws AccessDeniedException if the current work may not use one of them
      */
@@ -242,7 +244,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
                         .ifPresent(stored -> names.add(stored.definition().name())));
         names.forEach(name -> requireAccess(AccessAction.USE, AccessResource.Agent.of(name)));
         String model = agent == null || agent.modelSettings() == null ? null : agent.modelSettings().model();
-        if (model != null && !ownModel(agent.name(), model)) {
+        if (model != null && !(agent.source() == AgentSource.MANAGED && ownModel(agent.name(), model))) {
             requireAccess(AccessAction.USE, AccessResource.LlmConfig.of(model));
         }
     }

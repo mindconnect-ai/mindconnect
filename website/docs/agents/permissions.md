@@ -177,8 +177,9 @@ Two kinds act on a choice rather than on a list:
   configs the user may use (and the one the chat runs on), and switching a session to another model —
   in the chat's settings, through the Responses API's `model`, an ad-hoc agent definition — is refused
   with `AccessDeniedException`. It does not restrict a stored agent's own model: a definition's model is
-  checked unless a stored agent of the definition's name runs on that same model, so whoever may use an
-  agent may use it on its model. Nor the system's calls — titles, summaries, response review, embeddings,
+  checked unless it is a stored agent's (`AgentSource.MANAGED`) and the stored agent of its name runs on
+  that same model, so whoever may use an agent may use it on its model — an inline agent, a project's or
+  the user's file under a stored agent's name is asked about its model like any other. Nor the system's calls — titles, summaries, response review, embeddings,
   voice, transcription, fallback models; the LLM gateways ask nothing. Testing a config — the Admin UI's
   **Test** button, `POST /api/llm-configs/{id}/test` — needs `USE` on it. The grant is on the name a user
   picks: an alias's own name, not its target.
@@ -246,7 +247,7 @@ that needs it "not found".
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
-| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model where that is not the stored agent's own | a stored agent one may not `READ`: not found; `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
 | A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |

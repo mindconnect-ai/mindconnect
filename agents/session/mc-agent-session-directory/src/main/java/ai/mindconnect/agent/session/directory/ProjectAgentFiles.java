@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -48,7 +49,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         return session.directories().workingDirectory()
                 .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY),
-                        () -> caller.modelSettings().model()).all()
+                        AgentSource.PROJECT, ProjectAgentPlugin.AGENT_DIRECTORY, () -> caller.modelSettings().model()).all()
                         .stream()
                         .map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                         .toList())
@@ -58,7 +59,8 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
     /**
      * The agent as the file has it, made the caller's: its tools cut from the
      * caller's, its model and reasoning effort the caller's unless the file names them, the sub-agents
-     * it may call — itself not among them — and its owner the caller's.
+     * it may call — itself not among them — and its owner the caller's; where it came from, and from which
+     * file, the file's.
      */
     static AgentDefinition narrowed(AgentDefinition file, AgentDefinition caller) {
         String model = file.modelSettings().model();
@@ -77,6 +79,8 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
                 .withToolBindings(narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")))
                 .withMaxRounds(caller.maxRounds())
                 .withMetadata(metadata)
+                .withSource(file.source())
+                .withFile(file.file())
                 .withSubAgents(caller.subAgents().stream()
                         .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
     }

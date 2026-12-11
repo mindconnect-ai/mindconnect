@@ -12,6 +12,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -151,6 +152,12 @@ class AccessCheckedSessionManagementTest {
         assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(
                 AgentDefinition.of("ad-hoc", RuleGuard.PREMIUM)))))
                 .as("an ad-hoc definition on the model").isInstanceOf(AccessDeniedException.class);
+        AgentDefinition lookAlike = AgentDefinition.of("premium-helper", RuleGuard.PREMIUM).withInstructions("Anything.");
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(lookAlike))))
+                .as("an inline agent under the stored agent's name").isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(
+                lookAlike.withSource(AgentSource.PROJECT)))))
+                .as("nor a project's file of that name").isInstanceOf(AccessDeniedException.class);
         ManagedSession adas = as(OWNER, () -> checked.createSession(SessionSpec.of(HELPER)));
         assertThat(as(OWNER, () -> checked.changeAgent(adas.id(), HELPER.withModel(RuleGuard.PREMIUM))).id())
                 .as("whoever may use the model may switch to it").isEqualTo(adas.id());

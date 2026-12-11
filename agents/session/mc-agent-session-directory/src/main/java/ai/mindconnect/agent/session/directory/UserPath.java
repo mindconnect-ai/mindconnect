@@ -30,6 +30,22 @@ public final class UserPath {
     }
 
     /**
+     * {@code path} as its owner knows it, never a path of the server: under the account's home as
+     * {@code ~/…}; anywhere else as {@code …/} and its last segment.
+     */
+    public static String shown(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        String home = System.getProperty("user.home");
+        Path homePath = home == null || home.isBlank() ? null : Path.of(home).toAbsolutePath().normalize();
+        if (homePath != null && absolute.startsWith(homePath)) {
+            String below = homePath.relativize(absolute).toString().replace('\\', '/');
+            return below.isEmpty() ? "~" : "~/" + below;
+        }
+        Path last = absolute.getFileName();
+        return last == null ? "…" : "…/" + last;
+    }
+
+    /**
      * A user id as one path segment. Safe ids stay as they are; others are sanitised and get
      * {@code +} and 10 hex digits of their SHA-256, so two ids never share a home.
      */

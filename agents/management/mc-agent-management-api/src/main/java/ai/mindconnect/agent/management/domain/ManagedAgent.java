@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.UserId;
 
@@ -41,6 +42,14 @@ public record ManagedAgent(
         Optional<Instant> updatedAt,
         long version
 ) {
+
+    /**
+     * The definition as a stored agent's: {@link AgentSource#MANAGED} and read from no file, whatever it was
+     * handed or read with.
+     */
+    public ManagedAgent {
+        definition = definition == null ? null : definition.withSource(AgentSource.MANAGED).withFile(null);
+    }
 
     /**
      * The name of the seeded agent a chat runs on when nothing names another — a chat opened from no
