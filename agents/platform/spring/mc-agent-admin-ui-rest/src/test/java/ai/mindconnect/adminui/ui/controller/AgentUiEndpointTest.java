@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.adminui.ui.service.AgentToolUiServiceBinding;
+import ai.mindconnect.adminui.ui.service.AgentUiServiceBinding;
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -34,14 +39,9 @@ import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.bind.support.WebDataBinderFactory;
-import org.springframework.web.context.request.NativeWebRequest;
-import org.springframework.web.method.support.HandlerMethodArgumentResolver;
-import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.time.Instant;
 import java.util.List;
@@ -56,10 +56,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * What the agent screens answer over HTTP when they refuse: 404 for an agent or a session that is not there for
- * the caller, 400 for an agent without a name or a form value of the wrong shape, both without a body.
+ * What the agent screens' endpoints answer over HTTP, through the Spring adapter, when they refuse: 404 for an agent
+ * or a session that is not there for the caller, 400 for an agent without a name or a form value of the wrong shape,
+ * both without a body.
  */
-class AgentUiControllerTest {
+class AgentUiEndpointTest {
 
     private static final SessionId ALICES = SessionId.of("s1");
 
@@ -105,13 +106,14 @@ class AgentUiControllerTest {
         vanishing.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        var tools = new AgentToolUiController(new AgentToolUiService(vanishing, noTools,
+        var tools = new AgentToolUiService(vanishing, noTools,
                 new ToolTestService(noTools, mappers), json, new AgentDetailView(vanishing, Optional::empty, mappers, noTools),
-                mappers));
-        mvc = MockMvcBuilders.standaloneSetup(new AgentUiController(service), tools)
-                .setControllerAdvice(new UiServiceAdvice())
-                .setCustomArgumentResolvers(new CallerResolver())
-                .build();
+                mappers);
+        var router = UiEndpointConfig.refusals(new UiRouter()
+                .add(AgentUiServiceBinding.bind(service))
+                .add(AgentToolUiServiceBinding.bind(tools)));
+        UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);
+        mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router, List.of(theCaller))).build();
     }
 
     @Test
@@ -165,20 +167,5 @@ class AgentUiControllerTest {
                     if (method.getName().equals("findAgentById") && asked.getAndSet(true)) return Optional.empty();
                     return method.invoke(agents, args);
                 });
-    }
-
-    /** The caller of the test as the {@code @CurrentUser} parameter. */
-    private final class CallerResolver implements HandlerMethodArgumentResolver {
-
-        @Override
-        public boolean supportsParameter(MethodParameter parameter) {
-            return parameter.getParameterType().equals(UserId.class);
-        }
-
-        @Override
-        public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container,
-                                      NativeWebRequest request, WebDataBinderFactory binders) {
-            return caller;
-        }
     }
 }

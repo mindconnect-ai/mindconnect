@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.route.SkillRoutes;
+import ai.mindconnect.adminui.ui.route.SkillUiServiceRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
@@ -75,12 +75,12 @@ public final class SkillFormComponent implements UiComponent {
                         .hint("A skill switched off is offered to no agent, and stays here"))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? SkillRoutes.create(id())
-                                : SkillRoutes.update(skill.id().value(), id())))
+                                ? SkillUiServiceRoutes.create(id())
+                                : SkillUiServiceRoutes.update(id(), skill.id().value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .onClick(isNew
-                                ? SkillRoutes.list()
-                                : SkillRoutes.detail(skill.id().value())))
+                                ? SkillUiServiceRoutes.list()
+                                : SkillUiServiceRoutes.detail(skill.id().value())))
                 .link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
 
         return UiStack.of(id() + "-page").child(header).child(form);

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.AgentUiServiceRoutes;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
@@ -8,7 +9,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
-import ai.mindconnect.adminui.ui.route.AgentRoutes;
 
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
@@ -16,7 +16,6 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
-import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
@@ -158,7 +157,7 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("None: neither the skill tool nor a word about skills in the prompt. "
                                 + "All: every skill the installation, the user and the project have, "
                                 + "one added later included. Specific: only the ones ticked below")
-                        .onChange(UiTrigger.api("POST", skillsFieldUrl(), id())))
+                        .onChange(AgentUiServiceRoutes.skillsField(id(), agent == null ? null : agent.id().value())))
                 .field(skillsField(skillsMode, skillNames))
                 // Not orderable: the sub-agents are a set.
                 .field(UiField.multiselect("subAgents", "Sub-agents",
@@ -183,12 +182,12 @@ public final class AgentFormComponent implements UiComponent {
                                 + "' group — file an agent there to make it a candidate"))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? AgentRoutes.create(id())
-                                : AgentRoutes.update(agent.id().value(), id())))
+                                ? AgentUiServiceRoutes.create(id())
+                                : AgentUiServiceRoutes.update(id(), agent.id().value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .onClick(isNew
-                                ? AgentRoutes.list()
-                                : AgentRoutes.detail(agent.id().value())))
+                                ? AgentUiServiceRoutes.list(null)
+                                : AgentUiServiceRoutes.detail(agent.id().value(), null, null)))
                 .link(UiLink.of("back", "/admin/agents", "← Back to Agents"));
 
         return UiStack.of(id() + "-page").child(header).child(form);
@@ -232,10 +231,6 @@ public final class AgentFormComponent implements UiComponent {
     public static String skillsMode(String raw) {
         String mode = raw == null ? "" : raw.trim().toUpperCase(java.util.Locale.ROOT);
         return AgentSetting.NONE.equals(mode) || AgentSetting.SPECIFIC.equals(mode) ? mode : AgentSetting.ALL;
-    }
-
-    private String skillsFieldUrl() {
-        return AgentRoutes.skillsField(agent == null ? null : agent.id().value());
     }
 
     /**

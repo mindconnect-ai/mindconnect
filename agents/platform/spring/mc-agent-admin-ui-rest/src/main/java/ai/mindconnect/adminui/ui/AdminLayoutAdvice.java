@@ -1,6 +1,5 @@
 package ai.mindconnect.adminui.ui;
 
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -12,8 +11,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 /**
  * Wraps every full {@link UiPage} returned by an admin controller with the
  * shared layout, in one place, so controllers stay free of layout and no page
- * is forgotten. Patches, pages without a node (dialogs only) and pages already
- * wrapped pass through; a page with a node is a screen even when it opens a dialog.
+ * is forgotten. Patches pass through; which pages are screens {@link AdminLayoutFactory#wrap}
+ * decides, for the screens' endpoints as well.
  */
 @ControllerAdvice(basePackages = {"ai.mindconnect.adminui.ui.controller",
         "ai.mindconnect.chatui.ui.controller", "ai.mindconnect.workflow.admin",
@@ -43,14 +42,7 @@ public class AdminLayoutAdvice implements ResponseBodyAdvice<Object> {
     public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType selectedContentType,
                                   Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
-        if (!(body instanceof UiPage page)) {
-            return body;
-        }
-        UiNode root = page.getNode();
-        if (root == null || LAYOUT_ID.equals(root.getId())) {
-            return page;
-        }
-        return layoutFactory.current().withLayout(page);
+        return body instanceof UiPage page ? layoutFactory.wrap(page) : body;
     }
 
 }

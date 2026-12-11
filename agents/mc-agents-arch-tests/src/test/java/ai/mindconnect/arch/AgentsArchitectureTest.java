@@ -145,8 +145,9 @@ class AgentsArchitectureTest {
             .as("Levels: no module under agents/ outside agents/platform/spring depends on Spring");
 
     /**
-     * The admin UI's services do the screens' work and its routes name their paths; the Spring controllers
-     * only delegate to them. Knowing no Spring and no servlet, they serve the same screens from another web
+     * The admin UI's services do the screens' work and answer them as endpoints; its routes, written by the
+     * endpoint processor with the bindings beside the services, name their paths, and the Spring controllers that
+     * remain only delegate. Knowing no Spring and no servlet, they serve the same screens from another web
      * framework.
      */
     @ArchTest

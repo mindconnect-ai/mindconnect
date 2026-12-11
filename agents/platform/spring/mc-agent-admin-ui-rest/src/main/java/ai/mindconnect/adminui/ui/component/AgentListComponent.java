@@ -1,10 +1,10 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.AgentUiServiceRoutes;
 import ai.mindconnect.adminui.ui.route.ChatRoutes;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.adminui.ui.route.AgentRoutes;
 
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -56,7 +56,7 @@ public final class AgentListComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description…")
-                .onChange(AgentRoutes.search(formId)));
+                .onChange(AgentUiServiceRoutes.search(formId)));
         return form;
     }
 
@@ -65,7 +65,7 @@ public final class AgentListComponent implements UiComponent {
                 .icon("bot")
                 .headerExtra(searchForm())
                 .action(UiAction.primary("create", "New Agent").icon("add")
-                        .onClick(AgentRoutes.newForm()));
+                        .onClick(AgentUiServiceRoutes.newForm()));
 
         if (agents.isEmpty()) {
             list.item(UiList.Item.of("empty", "No agents yet")
@@ -111,10 +111,10 @@ public final class AgentListComponent implements UiComponent {
                 .action(UiAction.primary("chat", "Chat").icon("chat")
                         .onClick(ChatRoutes.startSession(a.id().value())))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
-                        .onClick(AgentRoutes.copy(a.id().value())))
+                        .onClick(AgentUiServiceRoutes.copy(a.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + a.definition().name() + "'?")
-                        .onClick(AgentRoutes.delete(a.id().value())));
+                        .onClick(AgentUiServiceRoutes.delete(a.id().value())));
     }
 
     private static UiStack headerNode(ManagedAgent a) {

@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.ui.page.MemoryPage;
 import ai.mindconnect.adminui.ui.page.TodosPage;
@@ -26,6 +31,7 @@ import org.slf4j.LoggerFactory;
  * not found. Where the memory cannot be had, the refusal's code is {@value #UNAVAILABLE} (503); a compression that
  * fails, {@value #FAILED} (500).
  */
+@UiEndpoint(value = "/admin/api/sessions/{sessionId}", routes = "ai.mindconnect.adminui.ui.route")
 public class SessionUiService {
 
     /** The code of a refusal for what this runtime cannot show now; its message is the answer's text. */
@@ -96,18 +102,20 @@ public class SessionUiService {
     }
 
     /** The checklist the LLM is fed via {@code todo_list_md}. Page or patch. */
-    public Object todos(String sessionIdValue, boolean dialog) {
-        UiPage page = todosPage(SessionId.of(sessionIdValue));
-        if (dialog) return sessionDialog("Todos", page);
-        return page;
+    @UiGet("/todos")
+    public UiResponse todos(String sessionId, @UiQuery boolean dialog) {
+        UiPage page = todosPage(SessionId.of(sessionId));
+        if (dialog) return UiResponse.patch(sessionDialog("Todos", page));
+        return UiResponse.page(page);
     }
 
     /** Answers the emptied page. */
-    public UiPage clearTodos(String sessionIdValue) {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        accessible(sessionId);
-        todoListService.clear(sessionId);
-        return todosPage(sessionId);
+    @UiDelete("/todos")
+    public UiPage clearTodos(String sessionId) {
+        SessionId id = SessionId.of(sessionId);
+        accessible(id);
+        todoListService.clear(id);
+        return todosPage(id);
     }
 
     private UiPage todosPage(SessionId sessionId) {

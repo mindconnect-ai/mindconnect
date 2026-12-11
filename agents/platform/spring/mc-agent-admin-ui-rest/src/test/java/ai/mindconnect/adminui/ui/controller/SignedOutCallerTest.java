@@ -1,5 +1,17 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.adminui.ui.service.SkillUiServiceBinding;
+import ai.mindconnect.adminui.ui.service.SessionUsageUiServiceBinding;
+import ai.mindconnect.adminui.ui.service.NamespaceGroupUiServiceBinding;
+import ai.mindconnect.adminui.ui.service.NamespaceGroupUiService;
 import ai.mindconnect.adminui.ui.service.SessionUsageUiService;
 import ai.mindconnect.adminui.ui.service.SkillUiService;
 import ai.mindconnect.adminui.ui.service.TestAccess;
@@ -17,7 +29,6 @@ import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
-import ai.mindconnect.agentrest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
@@ -39,7 +50,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * A request nobody is signed in for is answered with 401 by the screens that
- * work on the caller's own things, not with a failure inside the handler.
+ * work on the caller's own things, not with a failure inside the handler: their
+ * endpoints ask for the caller {@link UiEndpointConfig} puts into the request.
+ * One that never asks answers as usual.
  */
 class SignedOutCallerTest {
 
@@ -54,22 +67,24 @@ class SignedOutCallerTest {
         CurrentUsers nobody = new CurrentUsers(noCaller.getBeanProvider(CurrentUserResolver.class), true, "dev");
 
         SkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-        var skillController = new SkillUiController(new SkillUiService(() -> Optional.of(repository),
-                UserSkillDirectory.of("off"), TestAccess.none()));
+        var skills = new SkillUiService(() -> Optional.of(repository), UserSkillDirectory.of("off"), TestAccess.none());
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, OneAgent::new);
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.start();
         var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var usageController = new SessionUsageUiController(new SessionUsageUiService(registry, costs,
+        var usage = new SessionUsageUiService(registry, costs,
                 new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry,
-                        new ai.mindconnect.agentrest.auth.Oversight(registry)), nobody)));
+                        new ai.mindconnect.agentrest.auth.Oversight(registry)), nobody));
+        NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+        var groups = new NamespaceGroupUiService(TestAccess.runtime(namespaces), namespaces,
+                ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT)));
 
-        mvc = MockMvcBuilders.standaloneSetup(skillController, usageController)
-                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(nobody),
-                        new org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver())
-                .build();
+        var router = UiEndpointConfig.refusals(new UiRouter().add(SkillUiServiceBinding.bind(skills))
+                .add(SessionUsageUiServiceBinding.bind(usage)).add(NamespaceGroupUiServiceBinding.bind(groups)));
+        mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
+                List.of(new UiEndpointConfig().callerOfTheRequest(nobody)))).build();
     }
 
     @Test
@@ -80,6 +95,16 @@ class SignedOutCallerTest {
     @Test
     void theUsageOfAnAgentsSessionsAsksForASignIn() throws Exception {
         mvc.perform(get("/admin/api/agents/" + AGENT_ID.value() + "/usage")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aNewGroupAsksForASignIn() throws Exception {
+        mvc.perform(get("/admin/api/namespaces/acme/groups/new")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void closingTheGroupDialogDoesNot() throws Exception {
+        mvc.perform(post("/admin/api/namespaces/acme/groups/dialog/close")).andExpect(status().isOk());
     }
 
     private static ManagedAgent agent() {

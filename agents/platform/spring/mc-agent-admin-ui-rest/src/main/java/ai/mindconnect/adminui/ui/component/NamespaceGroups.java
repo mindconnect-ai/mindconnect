@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.adminui.ui.route.NamespaceGroupUiServiceRoutes;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.ui.model.UiAction;
@@ -30,23 +32,20 @@ public final class NamespaceGroups {
 
     /**
      * Each group of {@code ns} with its members.
-     *
-     * @param namespacesApi where the namespace endpoints live, {@code /{id}/groups} below it
      */
-    public static UiTable table(Namespace ns, Map<String, Set<Email>> groups, String namespacesApi) {
-        String base = namespacesApi + "/" + ns.value() + "/groups";
+    public static UiTable table(Namespace ns, Map<String, Set<Email>> groups) {
         String tableId = tableId(ns);
         UiTable table = UiTable.of(tableId, "Groups").stackOnMobile(true).icon("users")
                 .column(UiTable.Column.text("group", "Group"))
                 .column(UiTable.Column.text("members", "Members"))
                 .action(UiAction.secondary(tableId + "-add", "New group…").icon("add")
-                        .dispatch("GET", base + "/new"))
+                        .onClick(NamespaceGroupUiServiceRoutes.newGroup(ns.value())))
                 .rowAction(UiAction.secondary("edit", "Members…").icon("edit")
-                        .dispatch("GET", base + "/{id}/edit"))
+                        .onClick(NamespaceGroupUiServiceRoutes.editRow(ns.value())))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this group? Agents, tools and the rest restricted to it are then no "
                                 + "longer open to its members.")
-                        .dispatch("DELETE", base + "/{id}"));
+                        .onClick(NamespaceGroupUiServiceRoutes.deleteRow(ns.value())));
         groups.forEach((name, members) -> {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", name);
@@ -60,11 +59,11 @@ public final class NamespaceGroups {
 
     /**
      * The form that makes a group or sets its members; {@code group} null for a new one, whose name is asked.
-     * {@code error} keeps it open with the reason, {@code target} is where it posts, {@code close} what the
-     * cancel action calls.
+     * {@code error} keeps it open with the reason, {@code save} is what the save action calls, {@code close} what
+     * the cancel action calls.
      */
     public static UiForm form(String formId, String group, Collection<Email> members, String error,
-                              String target, String close) {
+                              UiTrigger save, UiTrigger close) {
         String text = members.stream().map(Email::value).sorted().collect(Collectors.joining("\n"));
         UiField name = group == null
                 ? UiField.text("name", "Name", null).asEditable().asRequired()
@@ -77,9 +76,9 @@ public final class NamespaceGroups {
                         .placeholder("e-mail addresses, one per line or separated by commas")
                         .hint("The addresses they sign in with; they need not have signed in yet."))
                 .action(UiAction.primary(formId + "-save", "Save").icon("save")
-                        .dispatch("POST", target, formId))
+                        .onClick(save))
                 .action(UiAction.secondary(formId + "-cancel", "Cancel")
-                        .dispatch("POST", close));
+                        .onClick(close));
         if (error != null) {
             form.error(error);
         }

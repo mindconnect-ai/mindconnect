@@ -5,7 +5,7 @@ import ai.mindconnect.ui.model.UiTrigger;
 import static ai.mindconnect.adminui.ui.route.RoutePath.segment;
 
 /**
- * The paths of a session's memory, traces and todos on the admin screens: the controller maps them, the screens'
+ * The paths of a session's memory and traces on the admin screens: the controller maps them, the screens'
  * actions call them. {@link RoutePath#ROW_ID} for the trace of a table row.
  */
 public final class SessionRoutes {
@@ -18,7 +18,6 @@ public final class SessionRoutes {
     public static final String TRACES_TABLE = TRACES + "/table";
     public static final String SEARCH_TRACES = TRACES + "/search";
     public static final String TRACE = TRACES + "/{traceId}";
-    public static final String TODOS = SESSION + "/todos";
 
     private SessionRoutes() {
     }

@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.route.VectorStoreUiServiceRoutes;
 import ai.mindconnect.adminui.ui.AdminPage;
-import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -33,9 +33,9 @@ public final class VectorStoreFormPage extends AdminPage {
                         .asEditable()
                         .hint("The template's settings are copied onto the store at creation"));
         form.action(UiAction.primary("create", "Create").icon("add")
-                        .onClick(VectorStoreRoutes.createStore("vs-store-form")))
-                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreRoutes.list()))
-                .link(UiLink.of("back", VectorStoreRoutes.PAGE, "← Back to Vector Stores"));
-        return UiPage.of(VectorStoreRoutes.PAGE + VectorStoreRoutes.NEW_STORE, form);
+                        .onClick(VectorStoreUiServiceRoutes.createStore("vs-store-form")))
+                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreUiServiceRoutes.list()))
+                .link(UiLink.of("back", VectorStoreUiServiceRoutes.LIST.url(), "← Back to Vector Stores"));
+        return UiPage.of(VectorStoreUiServiceRoutes.NEW_STORE.url(), form);
     }
 }

@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.service;
 
-import ai.mindconnect.adminui.ui.route.AccessRoutes;
+import ai.mindconnect.adminui.ui.route.AccessUiServiceRoutes;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -10,6 +10,9 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
 
 import java.util.List;
 import java.util.Map;
@@ -19,7 +22,10 @@ import java.util.Map;
  * stores, whose screens have no edit form to carry the field — and the picker the "Access" field of every
  * form asks for again when it changes. {@code kind} is agents, tools, mcp-servers, vector-stores or skills.
  */
+@UiEndpoint(value = AccessUiService.API, routes = "ai.mindconnect.adminui.ui.route")
 public class AccessUiService {
+
+    public static final String API = "/admin/api/access";
 
     static final String DIALOG_ID = "access-dialog";
     static final String FORM_ID = "access-form";
@@ -30,6 +36,7 @@ public class AccessUiService {
         this.access = access;
     }
 
+    @UiGet("/{kind}/{name}")
     public UiPatch dialog(String kind, String name) {
         AccessResource what = DefinitionAccess.resource(kind, name);
         List<UiField> fields = access.fields(what, FORM_ID);
@@ -39,8 +46,8 @@ public class AccessUiService {
         UiForm form = UiForm.of(FORM_ID, null);
         fields.forEach(form::field);
         form.action(UiAction.primary(FORM_ID + "-save", "Save").icon("save")
-                        .dispatch("POST", AccessRoutes.definition(kind, name), FORM_ID))
-                .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel").dispatch("POST", AccessRoutes.closeDialog()));
+                        .dispatch("POST", AccessUiServiceRoutes.SAVE.url(kind, name), FORM_ID))
+                .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel").dispatch("POST", AccessUiServiceRoutes.CLOSE_DIALOG.url()));
         UiDialog dialog = UiDialog.of("Access to " + name, null, form);
         dialog.setId(DIALOG_ID);
         return UiPatch.of()
@@ -48,6 +55,7 @@ public class AccessUiService {
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
+    @UiPost("/{kind}/{name}")
     public UiPatch save(String kind, String name, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         try {
@@ -64,6 +72,7 @@ public class AccessUiService {
     }
 
     /** The picker of the form that posted, shown or hidden as its "Access" select now says. */
+    @UiPost("/field")
     public UiPatch whoField(Map<String, Object> raw) {
         try {
             return UiPatch.of().patch(UiPatch.Operation.replace(DefinitionAccess.WHO,
@@ -73,6 +82,7 @@ public class AccessUiService {
         }
     }
 
+    @UiPost("/dialog/close")
     public UiPatch closeDialog() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }

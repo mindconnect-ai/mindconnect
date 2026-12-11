@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.service;
 
-import ai.mindconnect.adminui.ui.route.AccessRoutes;
+import ai.mindconnect.adminui.ui.route.AccessUiServiceRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -120,7 +120,7 @@ public class DefinitionAccess {
                 .asEditable()
                 .hint("Selected: only they — and the namespace's managers — see and use it; it is missing from "
                         + "everybody else's lists.")
-                .onChange(AccessRoutes.whoField(formId)));
+                .onChange(AccessUiServiceRoutes.whoField(formId)));
         fields.add(whoField(mode, List.copyOf(picked), groups));
         if (!patterns.isEmpty()) {
             fields.add(UiField.text(NOTE, "Also restricted by", String.join("; ", patterns))

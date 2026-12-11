@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.adminui.service.SessionCostService;
@@ -24,6 +29,7 @@ import java.util.List;
  * each in a dialog opened on a click. Counting reads every message of the sessions and of the
  * sessions under them, which is why the list of sessions shows no cost per row and asks here.
  */
+@UiEndpoint(value = "/admin/api", routes = "ai.mindconnect.adminui.ui.route")
 public class SessionUsageUiService {
 
     static final String AGENT_DIALOG_ID = "agent-usage-dialog";
@@ -43,26 +49,28 @@ public class SessionUsageUiService {
     }
 
     /** The session's usage and cost, those of its child sessions included, as a page or a dialog. Page or patch. */
-    public Object sessionUsage(String sessionIdValue, boolean dialog) {
-        SessionId sessionId = SessionId.of(sessionIdValue);
+    @UiGet("/sessions/{sessionId}/usage")
+    public UiResponse sessionUsage(String sessionId, @UiQuery boolean dialog) {
+        SessionId id = SessionId.of(sessionId);
         // Someone else's session in a namespace the caller does not administer is not found.
-        if (sessionAccess.ownedOrAdministered(sessionId).isEmpty()) {
-            throw DomainException.notFound("Session", sessionIdValue);
+        if (sessionAccess.ownedOrAdministered(id).isEmpty()) {
+            throw DomainException.notFound("Session", sessionId);
         }
-        SessionCost cost = sessionCostService.costOf(sessionId)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionIdValue));
-        UiPage page = page("/admin/sessions/" + sessionId.value() + "/usage",
-                new SessionUsageComponent("session-usage-" + sessionId.value(),
+        SessionCost cost = sessionCostService.costOf(id)
+                .orElseThrow(() -> DomainException.notFound("Session", sessionId));
+        UiPage page = page("/admin/sessions/" + id.value() + "/usage",
+                new SessionUsageComponent("session-usage-" + id.value(),
                         "This session and its sub-agents", cost));
-        if (dialog) return SessionUiService.sessionDialog("Usage and cost", page);
-        return page;
+        if (dialog) return UiResponse.patch(SessionUiService.sessionDialog("Usage and cost", page));
+        return UiResponse.page(page);
     }
 
     /** All of {@code user}'s sessions of the agent, as the agent's Sessions tab lists them, counted together. */
-    public UiPatch agentUsage(String agentIdValue, UserId user) {
-        AgentId agentId = AgentId.of(agentIdValue);
+    @UiGet("/agents/{id}/usage")
+    public UiPatch agentUsage(String id, @UiValue UserId user) {
+        AgentId agentId = AgentId.of(id);
         ManagedAgent agent = agentManagement.findAgentById(agentId)
-                .orElseThrow(() -> DomainException.notFound("Agent", agentIdValue));
+                .orElseThrow(() -> DomainException.notFound("Agent", id));
         List<ManagedSession> listed = sessionManagement.getSessions(user, agentId);
         SessionCost cost = sessionCostService.costOf(listed);
         UiPage page = page("/admin/agents/" + agentId.value() + "/usage",

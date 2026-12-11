@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.scope.TenantScope;
@@ -135,10 +136,10 @@ class AgentUiServiceTest {
 
     @Test
     void aNameAnotherAgentHasIsAnsweredWithAToastAndCreatesNothing() throws Exception {
-        Object response = service.create(Map.of("name", "Scout"), user("alice"));
+        var response = service.create(Map.of("name", "Scout"), user("alice"));
 
-        assertThat(response).isInstanceOf(ai.mindconnect.ui.model.UiPatch.class);
-        assertThat(json.writeValueAsString(response)).contains("There is already an agent named 'Scout'");
+        assertThat(response).isInstanceOf(UiResponse.Patch.class);
+        assertThat(json.writeValueAsString(((UiResponse.Patch) response).patch())).contains("There is already an agent named 'Scout'");
         assertThat(agents.getAgents()).hasSize(1);
     }
 

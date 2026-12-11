@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.component.ToolCatalogComponent;
 import ai.mindconnect.adminui.ui.component.ToolCatalogTestComponent;
@@ -35,6 +40,7 @@ import java.util.function.Supplier;
  * Catalog of every tool the runtime can provide, so an operator can see what
  * is available without opening an agent; its test and settings dialogs.
  */
+@UiEndpoint(value = "/admin/api/tools", routes = "ai.mindconnect.adminui.ui.route")
 public class ToolCatalogUiService {
 
     private static final Logger log = LoggerFactory.getLogger(ToolCatalogUiService.class);
@@ -83,7 +89,8 @@ public class ToolCatalogUiService {
                 .dispatch("GET", "/mcp-gateway/api/new"));
     }
 
-    public UiPage list(String q) {
+    @UiGet
+    public UiPage list(@UiQuery String q) {
         var byName = new LinkedHashMap<String, ToolCatalogComponent.Entry>();
 
         // Every tool that exists, switched off ones too: the Settings dialog
@@ -117,15 +124,18 @@ public class ToolCatalogUiService {
         return new ToolListPage(entries, q, registerActions()).render();
     }
 
+    @UiPost("/search")
     public UiPage search(Map<String, Object> raw) {
         return list(new FormBody(raw).str("q"));
     }
 
     /** A patch over the catalog, so its expanded groups survive opening and closing the dialog. */
+    @UiGet("/{name}/test")
     public UiPatch testDialog(String name) {
         return toolTestDialog(name, null, null);
     }
 
+    @UiPost("/{name}/test")
     public UiPatch runTest(String name, Map<String, Object> raw) {
         String argsJson = new FormBody(raw).str("arguments");
         var binding = ToolBinding.of(name);
@@ -133,6 +143,7 @@ public class ToolCatalogUiService {
         return toolTestDialog(name, argsJson, result);
     }
 
+    @UiGet("/{name}/settings")
     public UiPatch settingsDialog(String name) {
         return settingsDialog(name, null);
     }
@@ -141,6 +152,7 @@ public class ToolCatalogUiService {
      * An empty form is not an empty description — it means "inherit", so
      * blank fields become null and the entry disappears when nothing is left.
      */
+    @UiPost("/{name}/settings")
     public UiPatch saveSettings(String name, Map<String, Object> raw) {
         Optional<ToolRepository> repository = toolRepository.get();
         if (repository.isEmpty()) {
@@ -165,11 +177,13 @@ public class ToolCatalogUiService {
                 : "Saved.");
     }
 
+    @UiDelete("/{name}/settings")
     public UiPatch resetSettings(String name) {
         toolRepository.get().ifPresent(repository -> repository.delete(name));
         return settingsDialog(name, "Reset — the tool describes itself again.");
     }
 
+    @UiPost("/settings-dialog/close")
     public UiPatch closeSettingsDialog() {
         return UiPatch.of().patch(UiPatch.Operation.remove("tool-settings-dialog"));
     }
@@ -215,6 +229,7 @@ public class ToolCatalogUiService {
     }
 
     /** Backs the Close button of both tool-test dialogs (catalog and agent tools). */
+    @UiPost("/test-dialog/close")
     public UiPatch closeTestDialog() {
         return UiPatch.of().patch(UiPatch.Operation.remove("tool-test-dialog"));
     }

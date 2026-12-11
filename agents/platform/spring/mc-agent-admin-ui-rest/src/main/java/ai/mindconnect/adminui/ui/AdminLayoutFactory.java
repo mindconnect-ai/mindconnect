@@ -92,6 +92,20 @@ public class AdminLayoutFactory {
     }
 
     /**
+     * {@code page} in the admin shell of {@link #current()}. A page without a node (dialogs only) and a page
+     * already wrapped stay as they are; a page with a node is a screen even when it opens a dialog.
+     */
+    public UiPage wrap(UiPage page) {
+        return isScreen(page) ? current().withLayout(page) : page;
+    }
+
+    /** Whether {@code page} is a screen the shell still has to be laid around. */
+    static boolean isScreen(UiPage page) {
+        UiNode root = page.getNode();
+        return root != null && !AdminLayoutAdvice.LAYOUT_ID.equals(root.getId());
+    }
+
+    /**
      * Layout for the user currently in the {@link SecurityContextHolder}.
      * Every page names the user's stream, badge or no badge: the stream
      * carries the session events even where there is no task queue to show.

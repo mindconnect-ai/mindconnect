@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.page.VectorIndexFormPage;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -14,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /** The indexes tab of the vector stores screen: where the chunks of a template's stores are kept. */
+@UiEndpoint(value = "/admin/vector-stores/indexes", routes = "ai.mindconnect.adminui.ui.route")
 public class VectorIndexUiService {
 
     private final VectorStoreRestService vectorStoreService;
@@ -24,17 +30,20 @@ public class VectorIndexUiService {
         this.overview = overview;
     }
 
+    @UiGet("/new")
     public UiPage newForm() {
         return new VectorIndexFormPage(null, vectorStoreService.systemDatabase()).render();
     }
 
     /** A built-in index opens as the host defines it; saving it moves it for this namespace. */
+    @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
         return new VectorIndexFormPage(vectorStoreService.index(name).orElse(null),
                 vectorStoreService.systemDatabase()).render();
     }
 
     /** The kind or the database select changed: show the fields that now apply, keeping what was typed. */
+    @UiPost("/kind-fields")
     public UiPatch kindFields(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").trim();
@@ -44,7 +53,8 @@ public class VectorIndexUiService {
     }
 
     /** The overview, or a {@link UiPatch} toast that keeps the form. */
-    public Object save(Map<String, Object> raw) {
+    @UiPost
+    public UiResponse save(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").trim();
         String password = body.str("password");
@@ -62,19 +72,20 @@ public class VectorIndexUiService {
                     Optional.ofNullable(!ownDatabase || password == null || password.isBlank() ? null : password),
                     Optional.ofNullable(pgvector ? null : body.str("directory")), body.str("description"));
             if (ownDatabase && index.url().isEmpty()) {
-                return UiPatch.of().toast(UiToast.error(
+                return UiResponse.patch(UiPatch.of().toast(UiToast.error(
                         "A database of its own needs a JDBC URL — or choose the application's database.")
-                        .title("Not saved"));
+                        .title("Not saved")));
             }
             // Opened as it is saved: a wrong URL or a database without pgvector shows here, not at the next upload.
             saved = vectorStoreService.saveIndex(index);
         } catch (IllegalArgumentException e) {
-            return UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not saved"));
+            return UiResponse.patch(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not saved")));
         }
-        return overview.page("indexes").toast(UiToast.success("Index '" + index.name() + "' saved: "
-                + saved.location()));
+        return UiResponse.page(overview.page("indexes").toast(UiToast.success("Index '" + index.name() + "' saved: "
+                + saved.location())));
     }
 
+    @UiDelete("/{name}")
     public UiPage delete(String name) {
         if (!vectorStoreService.deleteIndex(name)) {
             return overview.page("indexes")

@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.route.SkillRoutes;
+import ai.mindconnect.adminui.ui.route.SkillUiServiceRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -90,7 +90,7 @@ public final class SkillListComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description\u2026")
-                .onChange(SkillRoutes.search(formId)));
+                .onChange(SkillUiServiceRoutes.search(formId)));
         return form;
     }
 }

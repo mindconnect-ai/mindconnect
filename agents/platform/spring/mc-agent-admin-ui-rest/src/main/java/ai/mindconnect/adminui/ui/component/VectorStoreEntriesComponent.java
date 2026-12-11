@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.VectorStoreUiServiceRoutes;
 import ai.mindconnect.agentrest.service.VectorStoreContents.NamedEntry;
-import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.common.Page;
 import ai.mindconnect.ui.model.UiAction;
@@ -23,7 +23,7 @@ import java.util.Map;
 public final class VectorStoreEntriesComponent implements UiComponent {
 
     public static final String ID = "vs-entries";
-    private static final String BASE = VectorStoreRoutes.PAGE;
+    private static final String BASE = VectorStoreUiServiceRoutes.LIST.path();
 
     private final String store;
     private final String query;

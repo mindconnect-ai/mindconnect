@@ -1,8 +1,12 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.adminui.ui.route.NamespaceGroupUiServiceRoutes;
 import ai.mindconnect.adminui.ui.component.NamespaceGroups;
-import ai.mindconnect.adminui.ui.page.NamespacesPage;
-import ai.mindconnect.adminui.ui.route.NamespaceGroupRoutes;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
@@ -28,6 +32,7 @@ import java.util.Set;
  * runtime's {@link AccessManagement}: it asks the caller to manage that namespace and tells each change to
  * the audit, as the REST API's does.
  */
+@UiEndpoint(value = "/admin/api/namespaces/{id}/groups", routes = "ai.mindconnect.adminui.ui.route")
 public class NamespaceGroupUiService {
 
     static final String DIALOG_ID = "namespace-group-dialog";
@@ -44,7 +49,8 @@ public class NamespaceGroupUiService {
         this.scope = scope;
     }
 
-    public UiPatch newGroup(UserId me, String id) {
+    @UiGet("/new")
+    public UiPatch newGroup(@UiValue UserId me, String id) {
         try {
             access(me, id).getGroups();
         } catch (AccessDeniedException e) {
@@ -53,7 +59,8 @@ public class NamespaceGroupUiService {
         return dialog("New group in " + id, form(id, null, Set.of(), null));
     }
 
-    public UiPatch edit(UserId me, String id, String group) {
+    @UiGet("/{group}/edit")
+    public UiPatch edit(@UiValue UserId me, String id, String group) {
         Map<String, Set<Email>> groups;
         try {
             groups = access(me, id).getGroups();
@@ -68,7 +75,8 @@ public class NamespaceGroupUiService {
     }
 
     /** Makes the group or replaces its members; a refused name or address keeps the dialog open with the reason. */
-    public UiPatch save(UserId me, String id, Map<String, Object> raw) {
+    @UiPost
+    public UiPatch save(@UiValue UserId me, String id, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         String group = body.str("name") == null ? null : body.str("name").strip();
         AccessManagement access = access(me, id);
@@ -91,7 +99,8 @@ public class NamespaceGroupUiService {
                         .title("Group saved"));
     }
 
-    public UiPatch delete(UserId me, String id, String group) {
+    @UiDelete("/{group}")
+    public UiPatch delete(@UiValue UserId me, String id, String group) {
         AccessManagement access = access(me, id);
         try {
             access.deleteGroup(group);
@@ -104,7 +113,9 @@ public class NamespaceGroupUiService {
         }
     }
 
-    public UiPatch closeDialog() {
+    /** {@code id} only because the class's path names the namespace: the dialog closes whichever it is. */
+    @UiPost("/dialog/close")
+    public UiPatch closeDialog(String id) {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }
 
@@ -125,12 +136,12 @@ public class NamespaceGroupUiService {
     private static UiPatch changed(AccessManagement access, String id) {
         Namespace namespace = new Namespace(id);
         return UiPatch.of().patch(UiPatch.Operation.replace(NamespaceGroups.tableId(namespace),
-                NamespaceGroups.table(namespace, access.getGroups(), NamespacesPage.API)));
+                NamespaceGroups.table(namespace, access.getGroups())));
     }
 
     private static UiForm form(String id, String group, Set<Email> members, String error) {
-        return NamespaceGroups.form(FORM_ID, group, members, error, NamespaceGroupRoutes.groups(id),
-                NamespaceGroupRoutes.closeDialog(id));
+        return NamespaceGroups.form(FORM_ID, group, members, error, NamespaceGroupUiServiceRoutes.save(FORM_ID, id),
+                NamespaceGroupUiServiceRoutes.closeDialog(id));
     }
 
     private static UiPatch refused(String id) {

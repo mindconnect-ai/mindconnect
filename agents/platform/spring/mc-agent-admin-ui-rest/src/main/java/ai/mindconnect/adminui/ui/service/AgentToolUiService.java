@@ -1,5 +1,12 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPut;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.adminui.ui.component.ToolTestComponent;
 import ai.mindconnect.adminui.ui.page.ToolBundleFormPage;
@@ -34,6 +41,7 @@ import java.util.Set;
  * The tools of an agent: adding one or a set, looking at one, changing, testing and removing it. Ids are their
  * plain values; an agent or a tool that is not there is {@link DomainException} NOT_FOUND.
  */
+@UiEndpoint(value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.adminui.ui.route")
 public class AgentToolUiService {
 
     private final AgentManagement agentManagement;
@@ -56,22 +64,25 @@ public class AgentToolUiService {
         this.json = json.create();
     }
 
-    public UiPage newToolForm(String idValue) {
-        return new ToolFormPage(agent(idValue), null, toolRegistry, detail.derivedTools(), json).render();
+    @UiGet("/new")
+    public UiPage newToolForm(String id) {
+        return new ToolFormPage(agent(id), null, toolRegistry, detail.derivedTools(), json).render();
     }
 
     /** The form that adds tools by the set — a group, a subgroup, everything on a connection. */
-    public UiPage newToolBundleForm(String idValue) {
-        return new ToolBundleFormPage(agent(idValue), bundles()).render();
+    @UiGet("/new-group")
+    public UiPage newToolBundleForm(String id) {
+        return new ToolBundleFormPage(agent(id), bundles()).render();
     }
 
     /** Skips names the agent already has: adding a group twice must not give the model two of everything. */
-    public UiPage addToolBundle(String idValue, Map<String, Object> raw, UserId user) {
+    @UiPost("/bundle")
+    public UiPage addToolBundle(String id, Map<String, Object> raw, @UiValue UserId user) {
         FormBody body = new FormBody(raw);
         List<String> names = bundles().expand(body.strList("bundles"));
         boolean needsApproval = Boolean.TRUE.equals(body.bool("needsApproval"));
         boolean deferred = Boolean.TRUE.equals(body.bool("deferred"));
-        ManagedAgent agent = agent(idValue);
+        ManagedAgent agent = agent(id);
         agentToolUpdate.update(agent.id(), tools -> {
             Set<String> present = new HashSet<>();
             tools.forEach(t -> present.add(t.name()));
@@ -83,7 +94,7 @@ public class AgentToolUiService {
             }
             return next;
         });
-        return detail.page(idValue, "tools", null, user);
+        return detail.page(id, "tools", null, user);
     }
 
     private ToolBundles bundles() {
@@ -91,29 +102,33 @@ public class AgentToolUiService {
         return ToolBundles.of(toolRegistry, name -> !derived.contains(name));
     }
 
-    public UiPage viewTool(String idValue, String toolIdValue) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent agent = agent(idValue);
-        return new ToolDetailPage(agent, tool(agent, toolId), toolRegistry, json).render();
+    @UiGet("/{toolId}")
+    public UiPage viewTool(String id, String toolId) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent agent = agent(id);
+        return new ToolDetailPage(agent, tool(agent, binding), toolRegistry, json).render();
     }
 
-    public UiPage editToolForm(String idValue, String toolIdValue) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent agent = agent(idValue);
-        return new ToolFormPage(agent, tool(agent, toolId), toolRegistry, detail.derivedTools(), json).render();
+    @UiGet("/{toolId}/edit")
+    public UiPage editToolForm(String id, String toolId) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent agent = agent(id);
+        return new ToolFormPage(agent, tool(agent, binding), toolRegistry, detail.derivedTools(), json).render();
     }
 
     /** A patch over the page, so its state survives opening and closing the dialog. */
-    public UiPatch testToolDialog(String idValue, String toolIdValue) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent agent = agent(idValue);
-        return toolTestDialog(agent, tool(agent, toolId), null, null);
+    @UiGet("/{toolId}/test")
+    public UiPatch testToolDialog(String id, String toolId) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent agent = agent(id);
+        return toolTestDialog(agent, tool(agent, binding), null, null);
     }
 
-    public UiPatch runToolTest(String idValue, String toolIdValue, Map<String, Object> raw) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent agent = agent(idValue);
-        ToolBinding tool = tool(agent, toolId);
+    @UiPost("/{toolId}/test")
+    public UiPatch runToolTest(String id, String toolId, Map<String, Object> raw) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent agent = agent(id);
+        ToolBinding tool = tool(agent, binding);
         String argsJson = new FormBody(raw).str("arguments");
         ToolTestService.Result result = toolTestService.test(tool, argsJson);
         return toolTestDialog(agent, tool, argsJson, result);
@@ -134,8 +149,9 @@ public class AgentToolUiService {
      *
      * @throws DomainException INVALID for a form value of the wrong shape
      */
-    public Object addTool(String idValue, Map<String, Object> raw, UserId user) {
-        AgentId id = agent(idValue).id();
+    @UiPost
+    public UiResponse addTool(String id, Map<String, Object> raw, @UiValue UserId user) {
+        AgentId agentId = agent(id).id();
         ToolBinding tool;
         try {
             tool = form.newTool(ToolBindingId.random(), new FormBody(raw));
@@ -143,13 +159,13 @@ public class AgentToolUiService {
             throw DomainException.invalid(e.getMessage());
         }
         Optional<UiPatch> refused = agentToolUpdate.refusal(tool);
-        if (refused.isPresent()) return refused.get();
-        agentToolUpdate.update(id, tools -> {
+        if (refused.isPresent()) return UiResponse.patch(refused.get());
+        agentToolUpdate.update(agentId, tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             next.add(tool);
             return next;
         });
-        return detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user);
+        return UiResponse.page(detail.page(id, "tools", ToolBindingId.ofOrRandom(tool).value(), user));
     }
 
     /**
@@ -157,10 +173,11 @@ public class AgentToolUiService {
      *
      * @throws DomainException INVALID for a form value of the wrong shape
      */
-    public Object updateTool(String idValue, String toolIdValue, Map<String, Object> raw, UserId user) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent agent = agent(idValue);
-        ToolBinding stored = tool(agent, toolId);
+    @UiPut("/{toolId}")
+    public UiResponse updateTool(String id, String toolId, Map<String, Object> raw, @UiValue UserId user) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent agent = agent(id);
+        ToolBinding stored = tool(agent, binding);
         ToolBinding updated;
         try {
             updated = form.tool(stored, new ToolFormPage(agent, stored, toolRegistry, detail.derivedTools(), json)
@@ -169,17 +186,18 @@ public class AgentToolUiService {
             throw DomainException.invalid(e.getMessage());
         }
         Optional<UiPatch> refused = agentToolUpdate.refusal(updated);
-        if (refused.isPresent()) return refused.get();
+        if (refused.isPresent()) return UiResponse.patch(refused.get());
         agentToolUpdate.update(agent.id(), tools -> tools.stream()
-                .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
+                .map(t -> ToolBindingId.ofOrRandom(t).equals(binding) ? updated : t)
                 .toList());
-        return detail.page(idValue, "tools", toolId.value(), user);
+        return UiResponse.page(detail.page(id, "tools", binding.value(), user));
     }
 
-    public UiPatch deleteTool(String idValue, String toolIdValue, UserId user) {
-        ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        ManagedAgent updated = agentToolUpdate.update(agent(idValue).id(), tools -> tools.stream()
-                .filter(t -> !ToolBindingId.ofOrRandom(t).equals(toolId)).toList());
+    @UiDelete("/{toolId}")
+    public UiPatch deleteTool(String id, String toolId, @UiValue UserId user) {
+        ToolBindingId binding = ToolBindingId.of(toolId);
+        ManagedAgent updated = agentToolUpdate.update(agent(id).id(), tools -> tools.stream()
+                .filter(t -> !ToolBindingId.ofOrRandom(t).equals(binding)).toList());
         return detail.of(updated, user).refreshTools();
     }
 

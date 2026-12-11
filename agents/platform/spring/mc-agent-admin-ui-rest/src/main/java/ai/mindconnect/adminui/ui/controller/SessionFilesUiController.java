@@ -1,10 +1,8 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.ui.route.SessionFileRoutes;
 import ai.mindconnect.adminui.ui.service.FileDownload;
 import ai.mindconnect.adminui.ui.service.SessionFileUiService;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
-import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -13,8 +11,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,12 +19,15 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.Optional;
 
-/** The session's Files dialog over HTTP; {@link SessionFileUiService} does the work. */
+/**
+ * A file of the session's Files dialog and a folder as a zip over HTTP; {@link SessionFileUiService} does the work,
+ * and its endpoints answer the rest of the dialog. Controllers because a file is shown inline and never sniffed,
+ * and a zip too large is refused with 413 and the reason, which an endpoint's file answer cannot say.
+ */
 @RestController
-@RequestMapping(SessionFileRoutes.API)
+@RequestMapping(SessionFileUiService.API)
 public class SessionFilesUiController {
 
     private final SessionFileUiService service;
@@ -37,22 +36,8 @@ public class SessionFilesUiController {
         this.service = service;
     }
 
-    /** A page or a dialog patch. */
-    @GetMapping
-    public Object browse(@PathVariable("sessionId") String sessionIdValue,
-                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
-        return service.browse(sessionIdValue, dialog);
-    }
-
-    @GetMapping(SessionFileRoutes.FOLDER)
-    public UiPatch folder(@PathVariable("sessionId") String sessionIdValue,
-                          @RequestParam("root") String root,
-                          @RequestParam(value = "path", defaultValue = "") String path) {
-        return service.folder(sessionIdValue, root, path);
-    }
-
     /** The file's bytes with its length, type and disposition, never sniffed. */
-    @GetMapping(SessionFileRoutes.CONTENT)
+    @GetMapping("/content")
     public ResponseEntity<InputStreamResource> content(@PathVariable("sessionId") String sessionIdValue,
                                                        @RequestParam("root") String root,
                                                        @RequestParam("path") String path,
@@ -68,33 +53,11 @@ public class SessionFilesUiController {
         return ResponseEntity.ok().headers(headers).body(new InputStreamResource(file.content()));
     }
 
-    @GetMapping(SessionFileRoutes.VIEW)
-    public UiPatch view(@PathVariable("sessionId") String sessionIdValue,
-                        @RequestParam("root") String root,
-                        @RequestParam("path") String path) throws IOException {
-        return service.view(sessionIdValue, root, path);
-    }
-
-    @PostMapping(SessionFileRoutes.SAVE)
-    public UiPatch save(@PathVariable("sessionId") String sessionIdValue,
-                        @RequestParam("root") String root,
-                        @RequestParam("path") String path,
-                        @RequestBody Map<String, Object> raw) throws IOException {
-        return service.save(sessionIdValue, root, path, raw);
-    }
-
-    @PostMapping(SessionFileRoutes.DELETE)
-    public UiPatch delete(@PathVariable("sessionId") String sessionIdValue,
-                          @RequestParam("root") String root,
-                          @RequestParam("path") String path) throws IOException {
-        return service.delete(sessionIdValue, root, path);
-    }
-
     /**
      * The zip written straight to the response on the request's own thread; a missing folder and one too large are
      * answered as errors of the servlet container.
      */
-    @GetMapping(SessionFileRoutes.ZIP)
+    @GetMapping("/zip")
     public void zip(@PathVariable("sessionId") String sessionIdValue,
                     @RequestParam("root") String root,
                     @RequestParam(value = "path", defaultValue = "") String path,

@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolUiServiceRoutes;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -155,8 +155,8 @@ public final class ToolFormComponent implements UiComponent {
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? AgentToolRoutes.addTool(agent.id().value(), id())
-                                : AgentToolRoutes.updateTool(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), id())))
+                                ? AgentToolUiServiceRoutes.addTool(id(), agent.id().value())
+                                : AgentToolUiServiceRoutes.updateTool(id(), agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));

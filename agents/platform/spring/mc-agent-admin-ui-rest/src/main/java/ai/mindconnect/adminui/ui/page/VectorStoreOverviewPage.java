@@ -1,10 +1,11 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.route.VectorIndexUiServiceRoutes;
+import ai.mindconnect.adminui.ui.route.VectorStoreTemplateUiServiceRoutes;
+import ai.mindconnect.adminui.ui.route.VectorStoreUiServiceRoutes;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
-import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
-import ai.mindconnect.adminui.ui.route.RoutePath;
-import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
+import ai.mindconnect.adminui.ui.component.StoredFileTabComponent;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
 import ai.mindconnect.agentrest.service.VectorStoreContents.StoreSummary;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -17,13 +18,11 @@ import ai.mindconnect.ui.model.UiSectionEntry;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.ui.model.UiUpload;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -67,24 +66,24 @@ public final class VectorStoreOverviewPage extends AdminPage {
     public UiPage render() {
         UiTable templateTable = templatesTable();
         UiTable instances = storesTable();
-        UiStack filesTab = filesTab();
+        UiStack filesTab = new StoredFileTabComponent(files, fileUsage).render();
 
         UiList header = header(tab);
 
         // Each tab click fetches the header whose action fits that tab.
         UiSection tabSection = UiSection.of("vs-page", null);
         tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
-                .onClick(VectorStoreRoutes.header("templates")));
+                .onClick(VectorStoreUiServiceRoutes.header("templates")));
         tabSection.getSections().add(UiSectionEntry.of("indexes", "Indexes", indexesTable()).icon("server")
-                .onClick(VectorStoreRoutes.header("indexes")));
+                .onClick(VectorStoreUiServiceRoutes.header("indexes")));
         tabSection.getSections().add(UiSectionEntry.of("stores", "Stores", instances).icon("server")
-                .onClick(VectorStoreRoutes.header("stores")));
+                .onClick(VectorStoreUiServiceRoutes.header("stores")));
         tabSection.getSections().add(UiSectionEntry.of("files", "Files", filesTab).icon("file")
-                .onClick(VectorStoreRoutes.header("files")));
+                .onClick(VectorStoreUiServiceRoutes.header("files")));
         tabSection.initialSection(tab);
 
         UiStack page = UiStack.of("vs-shell").child(header).child(tabSection);
-        return UiPage.of(VectorStoreRoutes.PAGE, page);
+        return UiPage.of(VectorStoreUiServiceRoutes.LIST.url(), page);
     }
 
     /**
@@ -97,13 +96,13 @@ public final class VectorStoreOverviewPage extends AdminPage {
         String active = tab == null ? "templates" : tab;
         if ("stores".equals(active)) {
             header.action(UiAction.primary("new-store", "New Store").icon("add")
-                    .onClick(VectorStoreRoutes.newStore()));
+                    .onClick(VectorStoreUiServiceRoutes.newStore()));
         } else if ("templates".equals(active)) {
             header.action(UiAction.primary("new-template", "New Template").icon("add")
-                    .onClick(VectorStoreRoutes.newTemplate()));
+                    .onClick(VectorStoreTemplateUiServiceRoutes.newForm()));
         } else if ("indexes".equals(active)) {
             header.action(UiAction.primary("new-index", "New Index").icon("add")
-                    .onClick(VectorStoreRoutes.newIndex()));
+                    .onClick(VectorIndexUiServiceRoutes.newForm()));
         }
         return header;
     }
@@ -116,10 +115,10 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("workflow", "Ingestion Workflow"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(VectorStoreRoutes.editTemplate(RoutePath.ROW_ID)))
+                        .onClick(VectorStoreTemplateUiServiceRoutes.editFormRow()))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this template? Existing stores keep their copied settings.")
-                        .onClick(VectorStoreRoutes.deleteTemplate(RoutePath.ROW_ID)));
+                        .onClick(VectorStoreTemplateUiServiceRoutes.deleteRow()));
         for (VectorStoreTemplate t : templates) {
             table.row(Map.of(
                     "id", t.name(),
@@ -141,11 +140,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("entries", "Entries"))
                 .column(UiTable.Column.text("chunks", "Chunks"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .onClick(VectorStoreRoutes.store(RoutePath.ROW_ID)))
+                        .onClick(VectorStoreUiServiceRoutes.detailRow(null, null)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this store? Its documents go with it; stored files stay searchable "
                                 + "in the other stores and chats that list them.")
-                        .onClick(VectorStoreRoutes.deleteStore(RoutePath.ROW_ID)));
+                        .onClick(VectorStoreUiServiceRoutes.deleteStoreRow()));
         for (StoreSummary summary : stores) {
             VectorStoreDefinition definition = summary.definition();
             table.row(Map.of(
@@ -160,45 +159,6 @@ public final class VectorStoreOverviewPage extends AdminPage {
         return table;
     }
 
-    /** The file store: raw uploads addressed by id, independent of any store. */
-    private UiStack filesTab() {
-        UiTable table = UiTable.of("vs-files-all", null).stackOnMobile(true)
-                .column(UiTable.Column.text("fid", "Id"))
-                .column(UiTable.Column.text("name", "Name"))
-                .column(UiTable.Column.text("type", "Type"))
-                .column(UiTable.Column.text("size", "Size"))
-                .column(UiTable.Column.text("created", "Uploaded"))
-                .column(UiTable.Column.text("used", "Used in"))
-                .rowAction(UiAction.secondary("usage", "Used in…").icon("link")
-                        .onClick(VectorStoreRoutes.fileUsage(RoutePath.ROW_ID)))
-                .rowAction(UiAction.secondary("download", "Download").icon("download")
-                        .onClick(VectorStoreRoutes.fileContent(RoutePath.ROW_ID)))
-                .rowAction(UiAction.danger("delete", "Delete").icon("delete")
-                        .confirm("Delete this file from the file store? The chats and stores that list it keep "
-                                + "their entry until it is removed there.")
-                        .onClick(VectorStoreRoutes.deleteFile(RoutePath.ROW_ID)));
-        for (StoredFile f : files) {
-            table.row(Map.of(
-                    "id", f.id().value(),
-                    "fid", f.id().value(),
-                    "name", f.name(),
-                    "type", f.contentType() == null ? "" : f.contentType(),
-                    "size", FileUsageDialogComponent.readableSize(f.size()),
-                    "created", f.createdAt() == null ? "" : f.createdAt().toString()
-                            .replace("T", " ").substring(0, 16),
-                    "used", usedIn(f.id().value())));
-        }
-        var upload = UiUpload
-                .of("vs-files-upload", "Upload to file store")
-                .multiple()
-                .hint("Stores the file and returns its id — attach to a chat via "
-                        + "POST /api/sessions/{sessionId}/files, or ingest from a store page")
-                .uploadTo(VectorStoreRoutes.FILES + VectorStoreRoutes.FILE_UPLOAD);
-
-        return UiStack.of("vs-files-tab").gap(20)
-                .child(table).child(upload);
-    }
-
     /** Every index the namespace can use: where it lives, which templates name it. */
     private UiNode indexesTable() {
         if (indexesUnavailable != null) {
@@ -211,11 +171,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("templates", "Templates"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(VectorStoreRoutes.editIndex(RoutePath.ROW_ID)))
+                        .onClick(VectorIndexUiServiceRoutes.editFormRow()))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this index definition? Stores naming it can no longer be searched; a "
                                 + "built-in index goes back to the server's settings. The chunks stay where they are.")
-                        .onClick(VectorStoreRoutes.deleteIndex(RoutePath.ROW_ID)));
+                        .onClick(VectorIndexUiServiceRoutes.deleteRow()));
         for (IndexView info : indexes) {
             IndexDefinition index = info.definition();
             String usedBy = templates.stream().filter(t -> index.name().equals(t.effectiveIndex()))
@@ -228,16 +188,5 @@ public final class VectorStoreOverviewPage extends AdminPage {
                     "description", index.description()));
         }
         return table;
-    }
-
-    /** "2 chats · 1 store", or a dash for a file nothing lists. */
-    private String usedIn(String fileId) {
-        int c = fileUsage.chatsOf(fileId).size();
-        int s = fileUsage.storesOf(fileId).size();
-        if (c == 0 && s == 0) return "—";
-        List<String> parts = new ArrayList<>();
-        if (c > 0) parts.add(c + (c == 1 ? " chat" : " chats"));
-        if (s > 0) parts.add(s + (s == 1 ? " store" : " stores"));
-        return String.join(" · ", parts);
     }
 }

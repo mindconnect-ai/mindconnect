@@ -1,5 +1,11 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiUploadedFile;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.component.VectorStoreChunksComponent;
 import ai.mindconnect.adminui.ui.component.VectorStoreEntriesComponent;
 import ai.mindconnect.adminui.ui.component.VectorStoreHitsComponent;
@@ -19,12 +25,10 @@ import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 
-import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
 /**
@@ -38,7 +42,13 @@ import java.util.function.Supplier;
  * deleted; it answers as one that does not exist. What the caller may see but
  * not do is refused with a note.
  */
+@UiEndpoint(value = VectorStoreUiService.PAGE, routes = "ai.mindconnect.adminui.ui.route")
 public class VectorStoreUiService {
+
+    /** The screen's address, in the browser and for its endpoints. */
+    public static final String PAGE = "/admin/vector-stores";
+    /** The field of a store's upload. */
+    public static final String UPLOAD_FIELD = "vs-upload";
 
     private static final int PAGE_SIZE = 20;
 
@@ -56,21 +66,25 @@ public class VectorStoreUiService {
         this.overview = overview;
     }
 
+    @UiGet
     public UiPage list() {
         return overview.page("templates");
     }
 
     /** The header with the action of the tab {@code tab}. */
-    public UiPatch header(String tab) {
+    @UiGet("/header")
+    public UiPatch header(@UiQuery String tab) {
         return UiPatch.of().patch(UiPatch.Operation.replace(VectorStoreOverviewPage.HEADER_ID,
                 VectorStoreOverviewPage.header(tab)));
     }
 
+    @UiGet("/stores/new")
     public UiPage newStore() {
         return new VectorStoreFormPage(vectorStoreService.templates().stream()
                 .map(VectorStoreTemplate::name).toList()).render();
     }
 
+    @UiPost("/stores")
     public UiPage createStore(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name");
@@ -84,46 +98,52 @@ public class VectorStoreUiService {
     }
 
     /** The store's page opening {@code tab}; {@code entry} limits the chunks to one entry. */
-    public UiPage detail(String name, String tab, String entry) {
+    @UiGet("/stores/{name}")
+    public UiPage detail(String name, @UiQuery String tab, @UiQuery String entry) {
         return onStore(name, () -> detailPage(name, entry).opening(tab).render());
     }
 
     /** {@code page} counts from 1, as the table does; none is the first. */
-    public UiPatch entriesPage(String name, String q, Integer page) {
+    @UiGet("/stores/{name}/entries/table")
+    public UiPatch entriesPage(String name, @UiQuery String q, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreEntriesComponent.ID, entriesTable(name, q, shownPage(page))));
     }
 
     /** The search field: a new search starts on page 1. */
+    @UiPost("/stores/{name}/entries/search")
     public UiPatch searchEntries(String name, Map<String, Object> raw) {
         return entriesPage(name, new FormBody(raw).str("q"), 1);
     }
 
     /** {@code page} counts from 1, as the table does; none is the first. */
-    public UiPatch chunksPage(String name, String q, String entry, Integer page) {
+    @UiGet("/stores/{name}/chunks/table")
+    public UiPatch chunksPage(String name, @UiQuery String q, @UiQuery String entry, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreChunksComponent.ID, chunksTable(name, q, entry, shownPage(page))));
     }
 
     /** The search field and the entry choice: a new search starts on page 1. */
+    @UiPost("/stores/{name}/chunks/search")
     public UiPatch searchChunks(String name, Map<String, Object> raw) {
         var body = new FormBody(raw);
         return chunksPage(name, body.str("q"), body.str("entry"), 1);
     }
 
     /**
-     * Ingests the uploaded files into the store, each with its name, content type and a way to open its bytes, the
-     * three lists in step. A file that fails is named in the note; the others still go in.
+     * Ingests the files of the {@value #UPLOAD_FIELD} field into the store. A file that fails is named in the note;
+     * the others still go in.
      */
-    public UiPage upload(String name, List<String> fileNames, List<String> contentTypes,
-                         List<Callable<InputStream>> files) {
+    @UiPost("/stores/{name}/upload")
+    public UiPage upload(String name, List<UiUploadedFile> files) {
         return onStore(name, () -> {
             vectorStoreService.store(name);
             StringBuilder message = new StringBuilder();
-            for (int i = 0; i < files.size(); i++) {
-                String fileName = fileNames.get(i) == null ? "upload.bin" : fileNames.get(i);
-                try (var content = files.get(i).call()) {
-                    message.append(vectorStoreService.ingestUpload(name, fileName, contentTypes.get(i), content,
+            for (UiUploadedFile file : files) {
+                if (!UPLOAD_FIELD.equals(file.field())) continue;
+                String fileName = file.name() == null ? "upload.bin" : file.name();
+                try (var content = file.content().open()) {
+                    message.append(vectorStoreService.ingestUpload(name, fileName, file.contentType(), content,
                             caller.get())).append('\n');
                 } catch (Exception e) {
                     message.append(fileName).append(": failed — ").append(e.getMessage()).append('\n');
@@ -133,17 +153,20 @@ public class VectorStoreUiService {
         });
     }
 
+    @UiPost("/stores/{name}/search")
     public UiPage search(String name, Map<String, Object> raw) {
         return onStore(name, () -> searched(name, new FormBody(raw)));
     }
 
-    public UiPage deleteFile(String name, String fileId) {
+    @UiDelete("/stores/{name}/files")
+    public UiPage deleteFile(String name, @UiQuery("file") String fileId) {
         return onStore(name, () -> {
             vectorStoreService.removeEntry(name, fileId);
             return detailPage(name, null).opening("search").render();
         });
     }
 
+    @UiDelete("/stores/{name}")
     public UiPage deleteStore(String name) {
         return onStore(name, () -> {
             vectorStoreService.deleteStore(name);

@@ -1,8 +1,13 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.adminui.ui.route.MemoryAdminUiServiceRoutes;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent.Row;
-import ai.mindconnect.adminui.ui.route.MemoryAdminRoutes;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -35,7 +40,12 @@ import java.util.function.Supplier;
  * the "Memory" tab of an agent's page. For admins of the namespace only; one
  * who does not oversee others there ({@link Oversight}) sees only their own.
  */
+@UiEndpoint(value = MemoryAdminUiService.API, routes = "ai.mindconnect.adminui.ui.route")
 public class MemoryAdminUiService {
+
+    /** The screen's address in the browser. */
+    public static final String PAGE = "/admin/memories";
+    public static final String API = "/admin/api/memories";
 
     static final String SEARCH_FORM_ID = "memory-search";
 
@@ -60,7 +70,8 @@ public class MemoryAdminUiService {
     }
 
     /** The page, filtered by the text in the user ids and by {@code agent}: all, {@value #SHARED} or an agent's id. */
-    public UiPage list(String user, String agent) {
+    @UiGet
+    public UiPage list(@UiQuery String user, @UiQuery String agent) {
         UiStack body = UiStack.of("admin-memory").gap(16)
                 .child(UiText.of("admin-memory-help",
                         "What agents have remembered about the users of this namespace across chats. "
@@ -78,14 +89,16 @@ public class MemoryAdminUiService {
         } else {
             body.child(adminTable(user, agent));
         }
-        return UiPage.of(MemoryAdminRoutes.PAGE, body);
+        return UiPage.of(PAGE, body);
     }
 
+    @UiPost("/search")
     public UiPage search(Map<String, Object> raw) {
         return list(string(raw, "q"), string(raw, "agent"));
     }
 
     /** The entry of the table row as a dialog; a toast for one that is gone or not the caller's to see. */
+    @UiGet("/{row}")
     public UiPatch view(String row) {
         Optional<UserMemoryService> store = memory.get();
         if (store.isEmpty()) return notFound();
@@ -98,7 +111,8 @@ public class MemoryAdminUiService {
     }
 
     /** Redraws the table the entry was deleted from: an agent's tab when {@code agent} names one. */
-    public UiPatch delete(String row, String agent) {
+    @UiDelete("/{row}")
+    public UiPatch delete(String row, @UiQuery String agent) {
         Optional<UserMemoryService> store = memory.get();
         if (store.isEmpty()) return notFound();
         boolean deleted = Row.parse(row).filter(r -> visible(r.userId()))
@@ -145,7 +159,7 @@ public class MemoryAdminUiService {
                     .filter(e -> SHARED.equals(agent) ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
                     .toList();
         }
-        return UserMemoryComponent.table(UserMemoryComponent.ADMIN_TABLE_ID, MemoryAdminRoutes.API, entries,
+        return UserMemoryComponent.table(UserMemoryComponent.ADMIN_TABLE_ID, API, entries,
                 agentNames(), true);
     }
 
@@ -154,7 +168,7 @@ public class MemoryAdminUiService {
     }
 
     private UiNode agentTable(AgentId agentId, List<MemoryEntry> entries) {
-        return UserMemoryComponent.table(UserMemoryComponent.AGENT_TABLE_ID, MemoryAdminRoutes.API, entries,
+        return UserMemoryComponent.table(UserMemoryComponent.AGENT_TABLE_ID, API, entries,
                 agentNames(), true, "?agent=" + agentId.value());
     }
 
@@ -191,7 +205,7 @@ public class MemoryAdminUiService {
                 .asEditable()
                 .icon("search")
                 .placeholder("Filter by user…")
-                .onChange(MemoryAdminRoutes.search(SEARCH_FORM_ID)));
+                .onChange(MemoryAdminUiServiceRoutes.search(SEARCH_FORM_ID)));
         Map<String, String> options = new LinkedHashMap<>();
         options.put("", "All memories");
         options.put(SHARED, "Shared by all agents");
@@ -206,7 +220,7 @@ public class MemoryAdminUiService {
         form.field(UiField.select("agent", "", agent == null ? "" : agent, options.entrySet().stream()
                         .map(o -> UiField.Option.of(o.getKey(), o.getValue())).toList())
                 .asEditable()
-                .onChange(MemoryAdminRoutes.search(SEARCH_FORM_ID)));
+                .onChange(MemoryAdminUiServiceRoutes.search(SEARCH_FORM_ID)));
         return form;
     }
 

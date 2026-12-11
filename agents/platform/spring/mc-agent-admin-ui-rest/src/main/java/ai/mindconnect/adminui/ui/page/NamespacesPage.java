@@ -152,7 +152,7 @@ public final class NamespacesPage extends AdminPage {
         card.child(table);
         if (iAmAdmin) {
             card.child(inviteForm(ns));
-            card.child(NamespaceGroups.table(ns.id(), ns.groups(), API));
+            card.child(NamespaceGroups.table(ns.id(), ns.groups()));
             card.child(EnvironmentVariables.namespaceTable(ns, API));
         }
         return card;

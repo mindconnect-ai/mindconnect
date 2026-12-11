@@ -1,6 +1,11 @@
 package ai.mindconnect.adminui.ui.service;
 
-import ai.mindconnect.adminui.ui.route.AgentToolPickerRoutes;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.adminui.ui.route.AgentToolPickerUiServiceRoutes;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -33,6 +38,7 @@ import java.util.function.Supplier;
  * the registry offers, by group, is Off, On or Search; every click saves at once and redraws the
  * picker and the tool table behind it in place. An agent that is not there is {@link DomainException} NOT_FOUND.
  */
+@UiEndpoint(value = "/admin/api/agents/{id}/tools/picker", routes = "ai.mindconnect.adminui.ui.route")
 public class AgentToolPickerUiService {
 
     private static final String DIALOG_ID = "tool-picker-dialog";
@@ -57,21 +63,24 @@ public class AgentToolPickerUiService {
     }
 
     /** A patch over the page, so the tool table behind it stays. */
-    public UiPatch toolPickerDialog(String idValue, UserId user) {
-        UiDialog dialog = UiDialog.of("Tools", null, picker(agent(idValue), user));
+    @UiGet
+    public UiPatch toolPickerDialog(String id, @UiValue UserId user) {
+        UiDialog dialog = UiDialog.of("Tools", null, picker(agent(id), user));
         dialog.setId(DIALOG_ID);
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(DIALOG_ID))
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    public UiPatch setTool(String idValue, String tool, ToolState state, UserId user) {
-        return set(idValue, List.of(tool), state, user);
+    @UiPost
+    public UiPatch setTool(String id, @UiQuery String tool, @UiQuery ToolState state, @UiValue UserId user) {
+        return set(id, List.of(tool), state, user);
     }
 
     /** Sets the tools the group holds now; one that joins later is not switched by this. */
-    public UiPatch setToolGroup(String idValue, String group, ToolState state, UserId user) {
-        return set(idValue, offeredByGroup().getOrDefault(group, Set.of()), state, user);
+    @UiPost("/group")
+    public UiPatch setToolGroup(String id, @UiQuery String group, @UiQuery ToolState state, @UiValue UserId user) {
+        return set(id, offeredByGroup().getOrDefault(group, Set.of()), state, user);
     }
 
     private UiPatch set(String idValue, Collection<String> names, ToolState state, UserId user) {
@@ -108,8 +117,8 @@ public class AgentToolPickerUiService {
         String agentId = agent.id().value();
         return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agent),
                 ToolPickerComponent.subgroups(toolRegistry, byGroup),
-                (tool, state) -> AgentToolPickerRoutes.setTool(agentId, tool, state.name()),
-                (group, state) -> AgentToolPickerRoutes.setToolGroup(agentId, group, state.name()),
+                (tool, state) -> AgentToolPickerUiServiceRoutes.setTool(agentId, tool, state),
+                (group, state) -> AgentToolPickerUiServiceRoutes.setToolGroup(agentId, group, state),
                 connectionChips.forPicker(user, byGroup));
     }
 

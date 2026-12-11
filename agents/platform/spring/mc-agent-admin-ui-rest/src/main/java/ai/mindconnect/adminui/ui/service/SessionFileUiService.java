@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.page.SessionFilesPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -34,7 +39,10 @@ import java.util.function.Supplier;
  * as in the other session dialogs; any other session is not found. These are
  * real files from real directories, a project checkout among them.
  */
+@UiEndpoint(value = SessionFileUiService.API, routes = "ai.mindconnect.adminui.ui.route")
 public class SessionFileUiService {
+
+    public static final String API = "/admin/api/sessions/{sessionId}/files";
 
     /** What a folder too large to zip is refused with. */
     public static final String ZIP_TOO_LARGE = "The folder is too large to download as a zip "
@@ -81,20 +89,23 @@ public class SessionFileUiService {
     }
 
     /** The dialog, or the page when not {@code dialog}. Page or patch. */
-    public Object browse(String sessionIdValue, boolean dialog) {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        var page = new SessionFilesPage(sessionId, browserOfOwned(sessionId)).render();
-        return dialog ? SessionUiService.sessionDialog("Files", page) : page;
+    @UiGet
+    public UiResponse browse(String sessionId, @UiQuery boolean dialog) {
+        SessionId id = SessionId.of(sessionId);
+        var page = new SessionFilesPage(id, browserOfOwned(id)).render();
+        return dialog ? UiResponse.patch(SessionUiService.sessionDialog("Files", page)) : UiResponse.page(page);
     }
 
-    /** One folder filled and open, replacing its node — for a folder the dialog did not fill up front. */
-    public UiPatch folder(String sessionIdValue, String root, String path) {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        Optional<SessionFileBrowser> directories = owned(sessionId);
+    /** One folder filled and open, replacing its node — for a folder the dialog did not fill up front; no path is the top. */
+    @UiGet("/folder")
+    public UiPatch folder(String sessionId, @UiQuery String root, @UiQuery String path) {
+        if (path == null) path = "";
+        SessionId id = SessionId.of(sessionId);
+        Optional<SessionFileBrowser> directories = owned(id);
         if (directories.isEmpty() || directories.get().list(root, path).isEmpty()) {
             throw DomainException.notFound("Folder", path);
         }
-        return new SessionFilesPage(sessionId, directories.get()).expanded(root, path);
+        return new SessionFilesPage(id, directories.get()).expanded(root, path);
     }
 
     /** One file's bytes — as an attachment with {@code download}, else in a form safe to view. */
@@ -109,21 +120,24 @@ public class SessionFileUiService {
     }
 
     /** A file in the viewer, in the tree's place: its text to edit, a frame, or a note to download it. */
-    public UiPatch view(String sessionIdValue, String root, String path) throws IOException {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        Optional<SessionFileBrowser> directories = owned(sessionId);
+    @UiGet("/view")
+    public UiPatch view(String sessionId, @UiQuery String root, @UiQuery String path) throws IOException {
+        SessionId id = SessionId.of(sessionId);
+        Optional<SessionFileBrowser> directories = owned(id);
         Optional<SessionFileBrowser.Preview> preview = directories.isEmpty() ? Optional.empty()
                 : directories.get().preview(root, path);
         if (preview.isEmpty()) {
             return SessionFilesPage.closed().toast(UiToast.error("The file is gone."));
         }
-        return new SessionFilesPage(sessionId, directories.get()).opened(root, preview.get());
+        return new SessionFilesPage(id, directories.get()).opened(root, preview.get());
     }
 
     /** The editor's text, {@code content} of the form, written back to its file; the file must still be there. */
-    public UiPatch save(String sessionIdValue, String root, String path, Map<String, Object> raw) throws IOException {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        SessionFileBrowser browser = browserOfOwned(sessionId);
+    @UiPost("/save")
+    public UiPatch save(String sessionId, @UiQuery String root, @UiQuery String path,
+                        Map<String, Object> raw) throws IOException {
+        SessionId id = SessionId.of(sessionId);
+        SessionFileBrowser browser = browserOfOwned(id);
         Object content = raw.get("content");
         Optional<SessionFileBrowser.Entry> saved;
         try {
@@ -135,12 +149,13 @@ public class SessionFileUiService {
         if (saved.isEmpty()) {
             return UiPatch.of().toast(UiToast.error("Not saved: the file is gone."));
         }
-        return new SessionFilesPage(sessionId, browser).saved(root, saved.get());
+        return new SessionFilesPage(id, browser).saved(root, saved.get());
     }
 
     /** A file, or a folder with everything in it, deleted; a directory of the session itself never is. */
-    public UiPatch delete(String sessionIdValue, String root, String path) throws IOException {
-        SessionFileBrowser browser = browserOfOwned(SessionId.of(sessionIdValue));
+    @UiPost("/delete")
+    public UiPatch delete(String sessionId, @UiQuery String root, @UiQuery String path) throws IOException {
+        SessionFileBrowser browser = browserOfOwned(SessionId.of(sessionId));
         if (!browser.delete(root, path)) {
             return UiPatch.of().toast(UiToast.error("Nothing to delete there."));
         }

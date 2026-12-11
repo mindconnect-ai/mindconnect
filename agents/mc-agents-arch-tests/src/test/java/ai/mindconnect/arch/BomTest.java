@@ -45,7 +45,8 @@ class BomTest {
      */
     private static final Set<String> FROM_SEMANTIC_UI = Set.of(
             "mc-semantic-ui-core", "mc-semantic-ui-ext-chart", "mc-semantic-ui-ext-diagram",
-            "mc-semantic-ui-ext-json", "mc-semantic-ui-ext-markdown");
+            "mc-semantic-ui-ext-json", "mc-semantic-ui-ext-markdown", "mc-semantic-ui-endpoint",
+            "mc-semantic-ui-endpoint-spring", "mc-semantic-ui-endpoint-jdk", "mc-semantic-ui-endpoint-processor");
 
     private final Path root = RepositoryRoot.find();
 

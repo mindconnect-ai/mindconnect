@@ -1,7 +1,6 @@
 package ai.mindconnect.adminui.ui;
 
 import ai.mindconnect.extension.port.in.ExtensionService;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -38,9 +37,8 @@ public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {
                                   ServerHttpRequest request, ServerHttpResponse response) {
         if (!(body instanceof UiPage page)) return body;
         // As AdminLayoutAdvice: a page that opens a dialog is still a screen.
-        UiNode root = page.getNode();
-        if (root == null || AdminLayoutAdvice.LAYOUT_ID.equals(root.getId())) return page;
+        if (!AdminLayoutFactory.isScreen(page)) return page;
         if (extensionService.pageOwner(request.getURI().getPath()).isEmpty()) return page;
-        return layoutFactory.current().withLayout(page);
+        return layoutFactory.wrap(page);
     }
 }

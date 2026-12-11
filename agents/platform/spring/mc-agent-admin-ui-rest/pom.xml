@@ -136,6 +136,16 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-ext-markdown</artifactId>
         </dependency>
+        <!-- The screens' endpoints: the services carry @UiEndpoint (mc-semantic-ui-endpoint), the adapter
+             mounts them on Spring MVC beside the remaining controllers. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
+        </dependency>
         <!-- Embedded workflow admin (list / edit / run workflows under /workflow-admin) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -214,5 +224,25 @@
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Writes the routes (ui.route) and the router bindings of the @UiEndpoint services at compile time.
+                 Appended to the parent's processors, so Lombok still runs; the version comes from mc-bom. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+                    <annotationProcessorPaths combine.children="append">
+                        <path>
+                            <groupId>ai.mindconnect</groupId>
+                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

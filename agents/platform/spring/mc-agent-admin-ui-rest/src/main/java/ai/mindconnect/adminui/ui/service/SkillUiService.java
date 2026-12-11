@@ -1,5 +1,12 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPut;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.page.SkillDetailPage;
 import ai.mindconnect.adminui.ui.page.SkillFormPage;
 import ai.mindconnect.adminui.ui.page.SkillListPage;
@@ -34,7 +41,10 @@ import java.util.function.Supplier;
  * and this UI has no business writing into somebody's repository or home
  * directory — so a file-borne skill has a detail view and no buttons.
  */
+@UiEndpoint(value = SkillUiService.API, routes = "ai.mindconnect.adminui.ui.route")
 public class SkillUiService {
+
+    public static final String API = "/admin/api/skills";
 
     /** Optional: a host that wires no store still gets the screen, reading whatever files there are. */
     private final Supplier<Optional<SkillRepository>> repository;
@@ -58,15 +68,18 @@ public class SkillUiService {
         return repository.get().isPresent();
     }
 
-    public UiPage list(UserId user) {
+    @UiGet
+    public UiPage list(@UiValue UserId user) {
         return new SkillListPage(visible(user)).render();
     }
 
-    public UiPage search(Map<String, Object> raw, UserId user) {
+    @UiPost("/search")
+    public UiPage search(Map<String, Object> raw, @UiValue UserId user) {
         String q = new FormBody(raw).str("q");
         return new SkillListPage(filter(visible(user), q), q).render();
     }
 
+    @UiGet("/new")
     public UiPage newForm() {
         return withAccess(new SkillFormPage(null).render(), null);
     }
@@ -78,13 +91,15 @@ public class SkillUiService {
     }
 
     /** @throws DomainException NOT_FOUND for no such skill */
-    public UiPage detail(String idValue, UserId user) {
-        return new SkillDetailPage(find(idValue, user)).render();
+    @UiGet("/{id}")
+    public UiPage detail(String id, @UiValue UserId user) {
+        return new SkillDetailPage(find(id, user)).render();
     }
 
     /** @throws DomainException NOT_FOUND for no such stored skill */
-    public UiPage editForm(String idValue) {
-        Skill skill = stored(idValue);
+    @UiGet("/{id}/edit")
+    public UiPage editForm(String id) {
+        Skill skill = stored(id);
         return withAccess(new SkillFormPage(skill).render(), skill);
     }
 
@@ -93,13 +108,14 @@ public class SkillUiService {
      *
      * @throws DomainException NOT_FOUND for no such skill
      */
-    public String markdown(String idValue, UserId user) {
-        return find(idValue, user).toMarkdown();
+    public String markdown(String id, UserId user) {
+        return find(id, user).toMarkdown();
     }
 
     /** The detail screen of the new skill, a {@link UiPage}, or a {@link UiPatch} toast that keeps the form. */
-    public Object create(Map<String, Object> raw, UserId user) {
-        if (!canStore()) return VersionedForms.noStore();
+    @UiPost
+    public UiResponse create(Map<String, Object> raw, @UiValue UserId user) {
+        if (!canStore()) return UiResponse.patch(VersionedForms.noStore());
         var body = new FormBody(raw);
         Skill skill = Skill.create(body.str("name"), body.str("group"), body.str("description"),
                 body.str("instructions"), toolList(body.str("tools")));
@@ -108,10 +124,10 @@ public class SkillUiService {
                     skill.tools(), false);
         }
         var refused = refusal(skill);
-        if (refused != null) return refused;
+        if (refused != null) return UiResponse.patch(refused);
         Skill saved = repository().save(skill);
         access.save(AccessResource.Skill.of(saved.name()), body);
-        return detail(saved.id().value(), user);
+        return UiResponse.page(detail(saved.id().value(), user));
     }
 
     /**
@@ -120,31 +136,33 @@ public class SkillUiService {
      *
      * @throws DomainException NOT_FOUND for no such stored skill
      */
-    public Object update(String idValue, Map<String, Object> raw, UserId user) {
-        if (!canStore()) return VersionedForms.noStore();
+    @UiPut("/{id}")
+    public UiResponse update(String id, Map<String, Object> raw, @UiValue UserId user) {
+        if (!canStore()) return UiResponse.patch(VersionedForms.noStore());
         var body = new FormBody(raw);
-        Skill existing = stored(idValue);
+        Skill existing = stored(id);
         Skill updated = existing
                 .withFields(body.str("name"), body.str("description"), body.str("instructions"),
                         toolList(body.str("tools")), body.bool("enabled", existing.enabled()))
                 .withGroup(body.str("group"))
                 .withVersion(VersionedForms.version(body));
         var refused = refusal(updated);
-        if (refused != null) return refused;
+        if (refused != null) return UiResponse.patch(refused);
         try {
             repository().save(updated);
         } catch (StaleVersionException e) {
-            return VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'");
+            return UiResponse.patch(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
         }
         // A rename took the grants along already; the form says who may use it now.
         access.save(AccessResource.Skill.of(updated.name()), body);
-        return detail(idValue, user);
+        return UiResponse.page(detail(id, user));
     }
 
     /** @throws DomainException NOT_FOUND for no such stored skill */
-    public UiPage delete(String idValue, UserId user) {
-        SkillId id = stored(idValue).id();
-        repository().deleteById(id);
+    @UiDelete("/{id}")
+    public UiPage delete(String id, @UiValue UserId user) {
+        SkillId skillId = stored(id).id();
+        repository().deleteById(skillId);
         return new SkillListPage(visible(user)).render();
     }
 

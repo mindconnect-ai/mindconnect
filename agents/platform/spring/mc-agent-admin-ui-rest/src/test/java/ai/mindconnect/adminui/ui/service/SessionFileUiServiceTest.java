@@ -1,9 +1,8 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.ui.model.UiPage;
-import ai.mindconnect.ui.model.UiPatch;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,8 +67,8 @@ class SessionFileUiServiceTest {
     void theOwnerBrowsesTheSessionsDirectories() {
         actAs("alice");
 
-        assertThat(service.browse(SESSION, false)).isInstanceOf(UiPage.class);
-        assertThat(service.browse(SESSION, true)).isInstanceOf(UiPatch.class);
+        assertThat(service.browse(SESSION, false)).isInstanceOf(UiResponse.Page.class);
+        assertThat(service.browse(SESSION, true)).isInstanceOf(UiResponse.Patch.class);
         assertThat(service.folder(SESSION, root, "out")).isNotNull();
         assertNotFound(() -> service.folder(SESSION, root, ".."));
     }

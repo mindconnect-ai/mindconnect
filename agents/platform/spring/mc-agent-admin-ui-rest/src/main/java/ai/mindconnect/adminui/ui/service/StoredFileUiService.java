@@ -1,5 +1,11 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiUploadedFile;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.service.FileUsageService;
@@ -12,17 +18,20 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.Callable;
 
 /**
  * The files tab of the vector stores screen: the stored files the Files API
  * gives the signed-in user — their own and those stored before creators were
  * recorded. Only a file's uploader deletes it.
  */
+@UiEndpoint(value = StoredFileUiService.API, routes = "ai.mindconnect.adminui.ui.route")
 public class StoredFileUiService {
+
+    public static final String API = "/admin/vector-stores/files";
+    /** The field of the files tab's upload. */
+    public static final String UPLOAD_FIELD = "vs-files-upload";
 
     private final FileStore fileStore;
     private final FileUsageService fileUsage;
@@ -35,14 +44,15 @@ public class StoredFileUiService {
     }
 
     /**
-     * The uploads are stored as {@code creator}'s files — the file store records who put them there. Each comes with
-     * its name, content type and a way to open its bytes, the three lists in step.
+     * The files of the {@value #UPLOAD_FIELD} field are stored as {@code creator}'s files — the file store records
+     * who put them there.
      */
-    public UiPage upload(List<String> fileNames, List<String> contentTypes, List<Callable<InputStream>> files,
-                         UserId creator) {
-        for (int i = 0; i < files.size(); i++) {
-            try (var content = files.get(i).call()) {
-                fileStore.save(fileNames.get(i), contentTypes.get(i), content, creator.value());
+    @UiPost("/upload")
+    public UiPage upload(List<UiUploadedFile> files, @UiValue UserId creator) {
+        for (UiUploadedFile file : files) {
+            if (!UPLOAD_FIELD.equals(file.field())) continue;
+            try (var content = file.content().open()) {
+                fileStore.save(file.name(), file.contentType(), content, creator.value());
             } catch (RuntimeException e) {
                 throw e;
             } catch (Exception e) {
@@ -62,7 +72,8 @@ public class StoredFileUiService {
     }
 
     /** Where the file is used, as a dialog over the files tab. */
-    public UiPatch usage(String id, UserId caller) {
+    @UiGet("/{id}/usage")
+    public UiPatch usage(String id, @UiValue UserId caller) {
         StoredFile file = readable(id, caller).orElse(null);
         if (file == null) {
             return UiPatch.of().toast(UiToast.error("There is no file '" + id + "'."));
@@ -74,7 +85,8 @@ public class StoredFileUiService {
     }
 
     /** Only the uploader deletes a file — the Files API's rule; a file without a creator stays. */
-    public UiPage delete(String id, UserId caller) throws IOException {
+    @UiDelete("/{id}")
+    public UiPage delete(String id, @UiValue UserId caller) throws IOException {
         var fileId = fileIdOf(id).orElse(null);
         if (fileId == null || fileStore.find(fileId).filter(f -> f.createdBy(caller.value())).isEmpty()) {
             return overview.page("files").toast(UiToast.error("Only the user who uploaded a file can delete it."));

@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.route.SkillRoutes;
+import ai.mindconnect.adminui.ui.route.SkillUiServiceRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -56,10 +56,10 @@ public final class SkillDetailComponent implements UiComponent {
         }
         if (skill.source() == SkillSource.MANAGED) {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
-                            .onClick(SkillRoutes.editForm(skill.id().value())))
+                            .onClick(SkillUiServiceRoutes.editForm(skill.id().value())))
                     .action(UiAction.danger("delete", "Delete").icon("delete")
                             .confirm("Delete skill '" + skill.name() + "'?")
-                            .onClick(SkillRoutes.delete(skill.id().value())));
+                            .onClick(SkillUiServiceRoutes.delete(skill.id().value())));
         }
         return detail.link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
     }

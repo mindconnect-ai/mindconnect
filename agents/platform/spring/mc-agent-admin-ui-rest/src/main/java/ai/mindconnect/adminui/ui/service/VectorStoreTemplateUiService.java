@@ -1,5 +1,10 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.page.VectorStoreTemplateFormPage;
 import ai.mindconnect.agentrest.service.VectorStoreRestService;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -17,6 +22,7 @@ import java.util.Map;
  * The templates tab of the vector stores screen: the policies — embedding
  * config, index, ingestion workflow — stores are created from.
  */
+@UiEndpoint(value = "/admin/vector-stores/templates", routes = "ai.mindconnect.adminui.ui.route")
 public class VectorStoreTemplateUiService {
 
     private final VectorStoreRestService vectorStoreService;
@@ -30,6 +36,7 @@ public class VectorStoreTemplateUiService {
         this.overview = overview;
     }
 
+    @UiGet("/new")
     public UiPage newForm() {
         return form(null, false);
     }
@@ -39,6 +46,7 @@ public class VectorStoreTemplateUiService {
      * properties, so editing it opens its values as an unnamed copy: name the
      * copy and it becomes a template of its own.
      */
+    @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
         return form(vectorStoreService.template(name).orElse(null), VectorStoreTemplate.DEFAULT.equals(name));
     }
@@ -48,12 +56,13 @@ public class VectorStoreTemplateUiService {
      * exists under the same name; an edit that renamed the template saves it as a
      * new one. The overview, or a {@link UiPatch} toast that keeps the form.
      */
-    public Object save(Map<String, Object> raw) {
+    @UiPost
+    public UiResponse save(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name");
         String refusal = saveRefusal(name);
         if (refusal != null) {
-            return overview.page("templates").toast(UiToast.error(refusal));
+            return UiResponse.page(overview.page("templates").toast(UiToast.error(refusal)));
         }
         Map<String, String> metadata = new LinkedHashMap<>();
         String description = body.str("description");
@@ -74,19 +83,21 @@ public class VectorStoreTemplateUiService {
             vectorStoreService.saveTemplate(template);
         } catch (StaleVersionException e) {
             if (e.expectedVersion() == 0) {
-                return UiPatch.of().toast(UiToast.error("A template named '"
+                return UiResponse.patch(UiPatch.of().toast(UiToast.error("A template named '"
                         + templateName + "' exists already — nothing was saved. Edit that one, or choose "
-                        + "another name.").title("Not saved"));
+                        + "another name.").title("Not saved")));
             }
             if (e.storedVersion() != 0) {
-                return VersionedForms.changedMeanwhile("Template '" + templateName + "'");
+                return UiResponse.patch(VersionedForms.changedMeanwhile("Template '" + templateName + "'"));
             }
             // Nothing stored under this name: the edit renamed the template — a new one.
             vectorStoreService.saveTemplate(template.withVersion(0L));
         }
-        return overview.page("templates").toast(UiToast.success("Template '" + templateName + "' saved."));
+        return UiResponse.page(overview.page("templates")
+                .toast(UiToast.success("Template '" + templateName + "' saved.")));
     }
 
+    @UiDelete("/{name}")
     public UiPage delete(String name) {
         if (VectorStoreTemplate.DEFAULT.equals(name)) {
             return overview.page("templates").toast(UiToast.error(VectorStoreTemplateFormPage.BUILT_IN_NOTE));

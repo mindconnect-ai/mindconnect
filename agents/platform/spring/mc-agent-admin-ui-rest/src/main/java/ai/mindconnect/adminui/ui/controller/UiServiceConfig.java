@@ -1,6 +1,5 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.ui.route.AccessRoutes;
 import ai.mindconnect.adminui.ui.service.AccessUiService;
 import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import ai.mindconnect.adminui.ui.service.AgentUiService;
@@ -31,7 +30,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes the UI services the screens' controllers delegate to; optional beans are looked up at each use. */
+/** Makes the UI services the screens' endpoints call; optional beans are looked up at each use. */
 @Configuration
 public class UiServiceConfig {
 
@@ -55,13 +54,13 @@ public class UiServiceConfig {
     /** Tells the MCP servers' screen, a module of its own, to offer the access dialog, and where it opens. */
     @Bean
     public static McpServerAccessDialog mcpServerAccessDialog() {
-        return new McpServerAccessDialog(AccessRoutes.API + "/mcp-servers");
+        return new McpServerAccessDialog(AccessUiService.API + "/mcp-servers");
     }
 
     /** Tells the workflows' screens, a module of their own, to offer the access dialog, and where it opens. */
     @Bean
     public static WorkflowAccessDialog workflowAccessDialog() {
-        return new WorkflowAccessDialog(AccessRoutes.API + "/workflows");
+        return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
     }
 
     @Bean

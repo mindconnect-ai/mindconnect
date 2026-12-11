@@ -1,5 +1,13 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiPut;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.adminui.ui.page.AgentFormPage;
 import ai.mindconnect.adminui.ui.page.AgentListPage;
@@ -28,6 +36,7 @@ import java.util.function.UnaryOperator;
 /**
  * The agent screens: the list, the form, the detail screen and what they save. Ids are their plain values.
  */
+@UiEndpoint(value = "/admin/api/agents", routes = "ai.mindconnect.adminui.ui.route")
 public class AgentUiService {
 
     /** The kind of definition the form's "Access" field is about. */
@@ -60,10 +69,12 @@ public class AgentUiService {
         this.access = access;
     }
 
-    public UiPage list(String q) {
+    @UiGet
+    public UiPage list(@UiQuery String q) {
         return new AgentListPage(filterAgents(agentManagement.getAgents(), q), q).render();
     }
 
+    @UiPost("/search")
     public UiPage search(Map<String, Object> raw) {
         return list(new FormBody(raw).str("q"));
     }
@@ -77,6 +88,7 @@ public class AgentUiService {
                 .toList();
     }
 
+    @UiGet("/new")
     public UiPage newForm() {
         return withAccess(formPage(null).render(), null);
     }
@@ -94,18 +106,21 @@ public class AgentUiService {
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
-    public UiPage detail(String idValue, String section, String row, UserId user) {
-        return detail.page(idValue, section, row, user);
+    @UiGet("/{id}")
+    public UiPage detail(String id, @UiQuery String section, @UiQuery String row, @UiValue UserId user) {
+        return detail.page(id, section, row, user);
     }
 
     /** @throws DomainException NOT_FOUND for someone else's session, or no such agent */
-    public UiPatch deleteSession(String idValue, String sessionIdValue, UserId user) {
-        return detail.deleteSession(idValue, sessionIdValue, user);
+    @UiDelete("/{id}/sessions/{sessionId}")
+    public UiPatch deleteSession(String id, String sessionId, @UiValue UserId user) {
+        return detail.deleteSession(id, sessionId, user);
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
-    public UiPage editForm(String idValue) {
-        ManagedAgent agent = find(idValue);
+    @UiGet("/{id}/edit")
+    public UiPage editForm(String id) {
+        ManagedAgent agent = find(id);
         return withAccess(formPage(agent).render(), agent);
     }
 
@@ -115,20 +130,21 @@ public class AgentUiService {
      *
      * @throws DomainException INVALID for a form value of the wrong shape
      */
-    public Object create(Map<String, Object> raw, UserId user) {
+    @UiPost
+    public UiResponse create(Map<String, Object> raw, @UiValue UserId user) {
         var body = new FormBody(raw);
         String name = body.str("name");
         if (name == null || name.isBlank()) {
             throw DomainException.invalid("An agent needs a name");
         }
         if (agentManagement.findAgentByName(name).isPresent()) {
-            return VersionedForms.nameTaken("Agent", name);
+            return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
         }
         // The model chosen, else the installation's default config; with neither the form stays with a toast.
         String model = Optional.ofNullable(body.str("llmConfigName")).filter(chosen -> !chosen.isBlank())
                 .orElseGet(this::defaultModel);
         if (model == null) {
-            return VersionedForms.noModel("Agent");
+            return UiResponse.patch(VersionedForms.noModel("Agent"));
         }
         ManagedAgent created;
         try {
@@ -141,7 +157,7 @@ public class AgentUiService {
         // Only now is there an id to write into the definition.
         agentManagement.update(created.id(), created.version(), UnaryOperator.identity());
         access.save(AGENTS, name, body);
-        return detail(created.id().value(), null, null, user);
+        return UiResponse.page(detail(created.id().value(), null, null, user));
     }
 
     /**
@@ -151,13 +167,14 @@ public class AgentUiService {
      * @throws DomainException NOT_FOUND for no such agent
      * @throws DomainException INVALID for a form value of the wrong shape
      */
-    public Object update(String idValue, Map<String, Object> raw, UserId user) {
-        AgentId id = AgentId.of(idValue);
+    @UiPut("/{id}")
+    public UiResponse update(String id, Map<String, Object> raw, @UiValue UserId user) {
+        AgentId agentId = AgentId.of(id);
         var body = new FormBody(raw);
-        ManagedAgent existing = find(idValue);
+        ManagedAgent existing = find(id);
         String model = body.str("llmConfigName");
         if (model != null && model.isBlank()) {
-            return VersionedForms.noModel("Agent");
+            return UiResponse.patch(VersionedForms.noModel("Agent"));
         }
         ManagedAgent changed;
         try {
@@ -166,23 +183,24 @@ public class AgentUiService {
             throw DomainException.invalid(e.getMessage());
         }
         String name = changed.definition().name();
-        if (agentManagement.findAgentByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
-            return VersionedForms.nameTaken("Agent", name);
+        if (agentManagement.findAgentByName(name).filter(other -> !other.id().equals(agentId)).isPresent()) {
+            return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
         }
         // A form without a version is one that checks nothing: it saves over what is stored now.
         Long opened = VersionedForms.version(body);
         try {
-            agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
+            agentManagement.update(agentId, opened == null ? existing.version() : opened, stored -> changed);
             // A rename took the grants along already; the form says who may use it now.
             access.save(AGENTS, name, body);
-            return detail(idValue, null, null, user);
+            return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
-            return VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'");
+            return UiResponse.patch(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
         }
     }
 
     /** The names already ticked ride along in the form body, so switching away and back loses nothing. */
-    public UiPatch skillsField(String idValue, Map<String, Object> raw) {
+    @UiPost("/skills-field")
+    public UiPatch skillsField(@UiQuery("id") String idValue, Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
                 : agentManagement.findAgentById(AgentId.of(idValue)).orElse(null);
@@ -193,20 +211,20 @@ public class AgentUiService {
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
-    public UiPage copy(String idValue) {
-        AgentId id = AgentId.of(idValue);
-        find(idValue);
-        ManagedAgent copy = agentManagement.copy(id);
+    @UiPost("/{id}/copy")
+    public UiPage copy(String id) {
+        find(id);
+        ManagedAgent copy = agentManagement.copy(AgentId.of(id));
         // The copy is an agent of its own: its id in its definition, not the original's.
         ManagedAgent saved = agentManagement.update(copy.id(), copy.version(), UnaryOperator.identity());
         return withAccess(formPage(saved).render(), saved);
     }
 
     /** @throws DomainException NOT_FOUND for no such agent */
-    public UiPage delete(String idValue) {
-        AgentId id = AgentId.of(idValue);
-        find(idValue);
-        agentManagement.delete(id);
+    @UiDelete("/{id}")
+    public UiPage delete(String id) {
+        find(id);
+        agentManagement.delete(AgentId.of(id));
         return new AgentListPage(agentManagement.getAgents()).render();
     }
 

@@ -1,7 +1,8 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.route.VectorStoreTemplateUiServiceRoutes;
+import ai.mindconnect.adminui.ui.route.VectorStoreUiServiceRoutes;
 import ai.mindconnect.adminui.ui.AdminPage;
-import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -74,9 +75,10 @@ public final class VectorStoreTemplateFormPage extends AdminPage {
                 .field(UiField.text("description", "Description",
                         t == null || builtIn ? null : t.metadata().get("description")).asEditable());
         form.action(UiAction.primary("save", builtIn ? "Save as new template" : "Save").icon("save")
-                        .onClick(VectorStoreRoutes.saveTemplate("vs-template-form")))
-                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreRoutes.list()))
-                .link(UiLink.of("back", VectorStoreRoutes.PAGE, "← Back to Vector Stores"));
-        return UiPage.of(VectorStoreRoutes.TEMPLATES + (t == null ? VectorStoreRoutes.NEW : "/" + t.name() + "/edit"), form);
+                        .onClick(VectorStoreTemplateUiServiceRoutes.save("vs-template-form")))
+                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreUiServiceRoutes.list()))
+                .link(UiLink.of("back", VectorStoreUiServiceRoutes.LIST.url(), "← Back to Vector Stores"));
+        return UiPage.of(t == null ? VectorStoreTemplateUiServiceRoutes.NEW_FORM.url()
+                : VectorStoreTemplateUiServiceRoutes.EDIT_FORM.url(t.name()), form);
     }
 }

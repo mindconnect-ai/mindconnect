@@ -5,7 +5,6 @@ import ai.mindconnect.adminui.ui.service.SessionTraceUiService;
 import ai.mindconnect.adminui.ui.service.SessionUiService;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,8 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * A session's memory, traces and todos over HTTP; {@link SessionUiService} and {@link SessionTraceUiService} do the
- * work.
+ * A session's memory and traces over HTTP; {@link SessionUiService} and {@link SessionTraceUiService} do the work.
+ * They stay controllers because what the dialogs cannot show now is answered with 503 and an action that failed
+ * with 500, both with the reason as the body, which an endpoint cannot answer ({@link UiServiceAdvice}). The todos
+ * are an endpoint of {@link SessionUiService}.
  */
 @RestController
 @RequestMapping(SessionRoutes.API)
@@ -71,17 +72,5 @@ public class SessionUiController {
     public UiPatch getTrace(@PathVariable("sessionId") String sessionIdValue,
                             @PathVariable("traceId") String traceIdValue) {
         return traceService.trace(sessionIdValue, traceIdValue);
-    }
-
-    /** A {@link UiPage} or a {@link UiPatch}. */
-    @GetMapping(SessionRoutes.TODOS)
-    public Object getTodos(@PathVariable("sessionId") String sessionIdValue,
-                           @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
-        return service.todos(sessionIdValue, dialog);
-    }
-
-    @DeleteMapping(SessionRoutes.TODOS)
-    public UiPage clearTodos(@PathVariable("sessionId") String sessionIdValue) {
-        return service.clearTodos(sessionIdValue);
     }
 }

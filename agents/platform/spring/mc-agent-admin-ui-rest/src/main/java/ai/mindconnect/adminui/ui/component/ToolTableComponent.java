@@ -1,8 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.route.RoutePath;
-import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
-import ai.mindconnect.adminui.ui.route.AgentToolPickerRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolUiServiceRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolPickerUiServiceRoutes;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -63,11 +62,11 @@ public final class ToolTableComponent implements UiComponent {
     public UiTable render() {
         var table = UiTable.of(id(), "Tools").stackOnMobile(true)
                 .action(UiAction.primary("choose-tools", "Choose tools").icon("wrench")
-                        .onClick(AgentToolPickerRoutes.toolPickerDialog(agent.id().value())))
+                        .onClick(AgentToolPickerUiServiceRoutes.toolPickerDialog(agent.id().value())))
                 .action(UiAction.secondary("add-tool", "Add custom tool…").icon("add")
-                        .onClick(AgentToolRoutes.newToolForm(agent.id().value())))
+                        .onClick(AgentToolUiServiceRoutes.newToolForm(agent.id().value())))
                 .action(UiAction.secondary("add-tools", "Add a group…").icon("add")
-                        .onClick(AgentToolRoutes.newToolBundleForm(agent.id().value())))
+                        .onClick(AgentToolUiServiceRoutes.newToolBundleForm(agent.id().value())))
                 .column(UiTable.Column.text("name", "Name"))
                 .column(UiTable.Column.text("availability", "Availability"))
                 .column(UiTable.Column.text("description", "Description"))
@@ -75,12 +74,12 @@ public final class ToolTableComponent implements UiComponent {
                 .column(UiTable.Column.text("deferred", "Deferred"))
                 .column(UiTable.Column.text("needsApproval", "Approval"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .onClick(AgentToolRoutes.viewTool(agent.id().value(), RoutePath.ROW_ID)))
+                        .onClick(AgentToolUiServiceRoutes.viewToolRow(agent.id().value())))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(AgentToolRoutes.editToolForm(agent.id().value(), RoutePath.ROW_ID)))
+                        .onClick(AgentToolUiServiceRoutes.editToolFormRow(agent.id().value())))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this tool?")
-                        .onClick(AgentToolRoutes.deleteTool(agent.id().value(), RoutePath.ROW_ID)));
+                        .onClick(AgentToolUiServiceRoutes.deleteToolRow(agent.id().value())));
 
         for (ToolBinding t : AgentSetting.tools(agent)) {
             table.row(Map.of(
