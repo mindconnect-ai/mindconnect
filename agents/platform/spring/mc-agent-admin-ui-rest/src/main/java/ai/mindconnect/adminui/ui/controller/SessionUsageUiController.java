@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.SessionUsageRoutes;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.adminui.service.SessionCostService;
@@ -30,7 +31,7 @@ import java.util.List;
  * sessions under them, which is why the list of sessions shows no cost per row and asks here.
  */
 @RestController
-@RequestMapping("/admin/api")
+@RequestMapping(SessionUsageRoutes.API)
 public class SessionUsageUiController {
 
     static final String AGENT_DIALOG_ID = "agent-usage-dialog";
@@ -50,7 +51,7 @@ public class SessionUsageUiController {
     }
 
     /** The session's usage and cost, those of its child sessions included. */
-    @GetMapping("/sessions/{sessionId}/usage")
+    @GetMapping(SessionUsageRoutes.SESSION_USAGE)
     public ResponseEntity<?> sessionUsage(@PathVariable("sessionId") String sessionIdValue,
                                           @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -70,7 +71,7 @@ public class SessionUsageUiController {
     }
 
     /** All the caller's sessions of the agent, as the agent's Sessions tab lists them, counted together. */
-    @GetMapping("/agents/{id}/usage")
+    @GetMapping(SessionUsageRoutes.AGENT_USAGE)
     public ResponseEntity<?> agentUsage(@PathVariable("id") String agentIdValue,
                                         @CurrentUser UserId user) {
         AgentId agentId = AgentId.of(agentIdValue);

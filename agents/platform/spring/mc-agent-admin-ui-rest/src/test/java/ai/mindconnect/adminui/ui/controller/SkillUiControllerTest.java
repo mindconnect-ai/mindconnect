@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.TestAccess;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;

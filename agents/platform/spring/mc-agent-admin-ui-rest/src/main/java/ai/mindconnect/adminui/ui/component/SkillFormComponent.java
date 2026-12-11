@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.controller.SkillUiController;
+import ai.mindconnect.adminui.ui.route.SkillRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
@@ -11,8 +11,6 @@ import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * Create/edit form for a stored skill ({@code null} for new). The description
@@ -77,12 +75,12 @@ public final class SkillFormComponent implements UiComponent {
                         .hint("A skill switched off is offered to no agent, and stays here"))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? trigger(on(SkillUiController.class).create(null, null), id())
-                                : trigger(on(SkillUiController.class).update(skill.id().value(), null, null), id())))
+                                ? SkillRoutes.create(id())
+                                : SkillRoutes.update(skill.id().value(), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .onClick(isNew
-                                ? trigger(on(SkillUiController.class).list(null))
-                                : trigger(on(SkillUiController.class).detail(skill.id().value(), null))))
+                                ? SkillRoutes.list()
+                                : SkillRoutes.detail(skill.id().value())))
                 .link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
 
         return UiStack.of(id() + "-page").child(header).child(form);

@@ -1,5 +1,9 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolPickerRoutes;
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
+import ai.mindconnect.adminui.ui.service.AgentForm;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -42,7 +46,7 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
  * picker and the tool table behind it in place.
  */
 @RestController
-@RequestMapping("/admin/api/agents")
+@RequestMapping(AgentRoutes.API)
 public class AgentToolPickerUiController {
 
     private static final String DIALOG_ID = "tool-picker-dialog";
@@ -67,7 +71,7 @@ public class AgentToolPickerUiController {
     }
 
     /** A patch over the page, so the tool table behind it stays. */
-    @GetMapping("/{id}/tools/picker")
+    @GetMapping(AgentToolPickerRoutes.PICKER)
     public ResponseEntity<UiPatch> toolPickerDialog(@PathVariable("id") String idValue,
                                                     @CurrentUser UserId user) {
         return agentManagement.findAgentById(AgentId.of(idValue))
@@ -81,7 +85,7 @@ public class AgentToolPickerUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/{id}/tools/picker")
+    @PostMapping(AgentToolPickerRoutes.PICKER)
     public ResponseEntity<UiPatch> setTool(@PathVariable("id") String idValue,
                                            @RequestParam String tool,
                                            @RequestParam ToolState state,
@@ -90,7 +94,7 @@ public class AgentToolPickerUiController {
     }
 
     /** Sets the tools the group holds now; one that joins later is not switched by this. */
-    @PostMapping("/{id}/tools/picker/group")
+    @PostMapping(AgentToolPickerRoutes.GROUP)
     public ResponseEntity<UiPatch> setToolGroup(@PathVariable("id") String idValue,
                                                 @RequestParam String group,
                                                 @RequestParam ToolState state,

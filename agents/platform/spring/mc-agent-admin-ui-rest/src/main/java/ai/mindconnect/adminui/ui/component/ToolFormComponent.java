@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -17,8 +17,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 import java.util.Optional;
 import java.util.ArrayList;
@@ -157,9 +155,8 @@ public final class ToolFormComponent implements UiComponent {
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? trigger(on(AgentToolUiController.class).addTool(agent.id().value(), null, null), id())
-                                : trigger(on(AgentToolUiController.class)
-                                          .updateTool(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), null, null), id())))
+                                ? AgentToolRoutes.addTool(agent.id().value(), id())
+                                : AgentToolRoutes.updateTool(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));

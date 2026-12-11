@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.controller.SkillUiController;
+import ai.mindconnect.adminui.ui.route.SkillRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -12,8 +12,6 @@ import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * One skill, read-only: what the model is told about it, and the
@@ -58,10 +56,10 @@ public final class SkillDetailComponent implements UiComponent {
         }
         if (skill.source() == SkillSource.MANAGED) {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
-                            .onClick(trigger(on(SkillUiController.class).editForm(skill.id().value()))))
+                            .onClick(SkillRoutes.editForm(skill.id().value())))
                     .action(UiAction.danger("delete", "Delete").icon("delete")
                             .confirm("Delete skill '" + skill.name() + "'?")
-                            .onClick(trigger(on(SkillUiController.class).delete(skill.id().value(), null))));
+                            .onClick(SkillRoutes.delete(skill.id().value())));
         }
         return detail.link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
     }

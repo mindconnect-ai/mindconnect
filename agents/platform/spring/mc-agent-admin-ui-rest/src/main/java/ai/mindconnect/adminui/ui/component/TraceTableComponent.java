@@ -1,7 +1,8 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.SessionRoutes;
+import ai.mindconnect.adminui.ui.route.RoutePath;
 import ai.mindconnect.llm.management.domain.LlmCostText;
-import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
@@ -26,9 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * The LLM calls of a session (sub-agents' included) as one table, one row per
@@ -102,8 +100,7 @@ public final class TraceTableComponent implements UiComponent {
 
     @Override
     public UiTable render() {
-        var open = trigger(on(SessionUiController.class)
-                .getTrace(sessionId.value(), ROW_ID.toString()));
+        var open = SessionRoutes.trace(sessionId.value(), RoutePath.ROW_ID);
 
         var table = UiTable.of(id(), null).stackOnMobile(true)
                 .headerExtra(searchForm())
@@ -149,7 +146,7 @@ public final class TraceTableComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search turn, agent, model, finish…")
-                .onChange(trigger(on(SessionUiController.class).searchTraces(sessionId.value(), null), formId)));
+                .onChange(SessionRoutes.searchTraces(sessionId.value(), formId)));
         return form;
     }
 

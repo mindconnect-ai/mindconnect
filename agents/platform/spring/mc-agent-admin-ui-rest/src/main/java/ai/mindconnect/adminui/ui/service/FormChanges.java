@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
