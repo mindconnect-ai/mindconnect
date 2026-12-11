@@ -34,7 +34,7 @@ class McpServerPrefixIsFixedTest {
 
     private final FakeAdmin admin = new FakeAdmin();
     private final McpGatewayUiController controller =
-            new McpGatewayUiController(admin, new SilentGateway(), null, new JsonMapperFactory(List.of()));
+            new McpGatewayUiController(admin, new SilentGateway(), null, new JsonMapperFactory(List.of()), null);
 
     private static McpTarget target() {
         return new McpTarget.Process(List.of("/bin/echo", "hi"), Map.of());
