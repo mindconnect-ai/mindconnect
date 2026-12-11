@@ -3,8 +3,17 @@ package ai.mindconnect.agent.tools.workflow.step;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
+import ai.mindconnect.workflow.execution.WorkflowContext;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Executes an {@link AgentCallData}: resolves the message against the workflow
@@ -41,9 +50,15 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
         if (inline) {
             @SuppressWarnings("unchecked")
             Map<String, Object> spec = (Map<String, Object>) resolveDeep(cfg.getAgentSpec());
-            String workflow = getWorkflowContext() == null ? null : getWorkflowContext().getId();
+            Object workflowId = getWorkflowContext() == null ? null
+                    : getWorkflowContext().getAttribute(WorkflowContext.STORED_WORKFLOW_ID);
+            if (!(workflowId instanceof String stored) || stored.isBlank()) {
+                throw new IllegalStateException("agent-call step '" + cfg.getName()
+                        + "': an agent defined inline needs a stored workflow to be named after, and this run is"
+                        + " of none");
+            }
             logDebug("calling inline agent '%s'", spec.get("name"));
-            setResult(AgentInvokers.require().callInline(spec, inlineAgentId(workflow, cfg.getName()), message, caller));
+            setResult(AgentInvokers.require().callInline(spec, inlineAgentId(stored, stepPath()), message, caller));
             return;
         }
         String agentName = cfg.getAgent().trim();
@@ -55,12 +70,36 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
     }
 
     /**
-     * The id of the agent {@code step} of {@code workflow} defines inline: the same in every run of the step,
-     * and unlike the random ids stored agents get, so it names no stored agent.
+     * Where this step sits in its workflow: the names of the blocks around it, outermost first — a called
+     * workflow's among them —, and its own; without the workflow's name, which may change while its id stays.
      */
-    static AgentId inlineAgentId(String workflow, String step) {
-        String id = "workflow" + (workflow == null ? "" : "." + slug(workflow)) + "." + slug(step == null ? "step" : step);
-        return AgentId.of(id.length() > 128 ? id.substring(0, 128) : id);
+    private List<String> stepPath() {
+        List<String> names = new ArrayList<>(getVariableScope().getScopeNamesHierarchy());
+        Collections.reverse(names);
+        return names.size() > 1 ? names.subList(1, names.size()) : names;
+    }
+
+    /**
+     * The id of the agent the step at {@code stepPath} of the workflow stored under {@code workflowId} defines
+     * inline: the same in every run of the step, another for every other step or workflow — a hash of the two
+     * behind the step's name for the reader —, and unlike the random ids stored agents get, so it names no
+     * stored agent.
+     */
+    static AgentId inlineAgentId(String workflowId, List<String> stepPath) {
+        String path = stepPath.stream().map(String::valueOf).collect(Collectors.joining("/"));
+        // Length-prefixed, so no two pairs make the same text.
+        String pair = workflowId.length() + ":" + workflowId + "/" + path;
+        String name = slug(stepPath.isEmpty() ? "step" : String.valueOf(stepPath.get(stepPath.size() - 1)));
+        return AgentId.of("workflow." + (name.length() > 40 ? name.substring(0, 40) : name) + "." + sha256(pair));
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String slug(String text) {

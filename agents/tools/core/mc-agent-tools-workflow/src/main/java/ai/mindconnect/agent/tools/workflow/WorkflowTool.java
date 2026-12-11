@@ -9,6 +9,7 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.schema.SchemaValidator;
 import ai.mindconnect.workflow.domain.HaltData;
 import ai.mindconnect.workflow.domain.WorkflowData;
+import ai.mindconnect.workflow.execution.WorkflowContext;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshots;
@@ -79,6 +80,13 @@ final class WorkflowTool implements Tool {
         return ToolOutput.ok(execute(call.arguments()));
     }
 
+    /** The run's attributes, and the id its workflow is stored under, which its steps name things after. */
+    private Map<String, Object> stored(Map<String, Object> given) {
+        Map<String, Object> all = new LinkedHashMap<>(given == null ? Map.of() : given);
+        all.put(WorkflowContext.STORED_WORKFLOW_ID, workflowId);
+        return all;
+    }
+
     public String execute(Map<String, Object> arguments) {
         WorkflowData wf = repository.findById(workflowId).orElse(null);
         if (wf == null) {
@@ -96,7 +104,7 @@ final class WorkflowTool implements Tool {
 
         try {
             WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(json)).withEnvironment(environment)
-                    .executeWorkflow(wf, args, attributes);
+                    .executeWorkflow(wf, args, stored(attributes));
             if (result.isError()) {
                 Throwable error = result.getError();
                 String message = error != null && error.getMessage() != null

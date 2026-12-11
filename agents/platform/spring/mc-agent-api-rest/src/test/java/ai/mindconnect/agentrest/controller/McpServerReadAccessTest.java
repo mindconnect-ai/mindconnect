@@ -1,12 +1,14 @@
 package ai.mindconnect.agentrest.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -31,7 +33,10 @@ import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
-/** Saving over an MCP server the caller may not read is answered as for one that does not exist: 404. */
+/**
+ * An MCP server the caller may not read is answered as one that does not exist: not listed, not opened, and
+ * saving over it is a 404 — while the gateway still resolves it for the agents.
+ */
 class McpServerReadAccessTest {
 
     private volatile boolean secretHidden;
@@ -39,7 +44,7 @@ class McpServerReadAccessTest {
     private final AccessGuard guard = new AccessGuard() {
         @Override
         public boolean allows(AccessAction action, AccessResource what) {
-            return !(secretHidden && what instanceof AccessResource.McpServer server && server.name().equals("secret"));
+            return !(secretHidden && what instanceof AccessResource.McpServer server && Set.of("secret", "Hidden Vault").contains(server.name()));
         }
 
         @Override
@@ -74,8 +79,40 @@ class McpServerReadAccessTest {
                                     + "\"target\":\"{\\\"type\\\":\\\"http\\\",\\\"url\\\":\\\"http://localhost:2/mcp\\\"}\"}"))
                     .andExpect(status().isNotFound());
 
+            secretHidden = false;
             assertThat(admin.findById(McpServerId.of("secret"))).get()
                     .extracting(McpServerRegistration::displayName).isEqualTo("secret");
+        }
+    }
+
+    @Test
+    void a_server_one_may_not_read_is_neither_listed_nor_opened_but_still_serves_the_agents() throws Exception {
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            registry.provide(AccessGuard.class, () -> guard);
+            registry.install(new McpGatewayPlugin());
+            registry.start();
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(new McpServerRegistration(McpServerId.of("secret"), "Hidden Vault", null, true, "vault",
+                    new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null));
+            admin.save(new McpServerRegistration(McpServerId.of("open"), "Open Shelf", null, true, "shelf",
+                    new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null));
+            secretHidden = true;
+            McpGateway gateway = registry.get(McpGateway.class);
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(new McpGatewayUiController(admin, gateway, null,
+                            new JsonMapperFactory(List.of()), null))
+                    .setControllerAdvice(new AccessDeniedAdvice()).build();
+
+            String list = mvc.perform(get("/mcp-gateway/api")).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(list).contains("Open Shelf").doesNotContain("Hidden Vault");
+            String opened = mvc.perform(get("/mcp-gateway/secret")).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(opened).as("the list again, as for a server that does not exist")
+                    .doesNotContain("Hidden Vault").contains("Open Shelf");
+            assertThat(admin.all()).extracting(McpServerRegistration::id).containsExactly(McpServerId.of("open"));
+            assertThat(admin.findById(McpServerId.of("secret"))).isEmpty();
+            assertThat(gateway.servers()).as("the gateway resolves servers for the agents unfiltered")
+                    .extracting(info -> info.id()).contains(McpServerId.of("secret"), McpServerId.of("open"));
         }
     }
 }

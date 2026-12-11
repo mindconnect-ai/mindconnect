@@ -182,7 +182,8 @@ Two kinds act on a choice rather than on a list:
   the user's file under a stored agent's name is asked about its model like any other. Nor the system's calls — titles, summaries, response review, embeddings,
   voice, transcription, fallback models; the LLM gateways ask nothing. Testing a config — the Admin UI's
   **Test** button, `POST /api/llm-configs/{id}/test` — needs `USE` on it. The grant is on the name a user
-  picks: an alias's own name, not its target.
+  picks: an alias's own name, not its target — and resolving an alias to its config also needs `READ` on
+  the target, so an alias shows no config the caller may not read.
 - **A workflow's grant acts on its chat tool**: every stored workflow is the tool `workflow_<id>` in the
   tool group `workflow`, and the tool check also asks `USE` on `Workflow(id)`, so a grant on the workflow
   hides and refuses its tool; a grant on the tool's name still counts. Starting a workflow directly — a run
@@ -250,9 +251,11 @@ that needs it "not found".
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
+| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run kept before runs named their user only the overseers and the workflow's managers see and delete | not there: not listed, 404; `AccessDeniedException` |
 | A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |
+| The MCP servers as the Admin UI lists and opens them | `READ` on the server, with how it runs; the gateway resolving the servers for a running agent asks nothing here — each tool is asked for `USE` | not listed, not opened |
 | Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh or delete it | a stored server one may not `READ`: not found (`NoSuchElementException`), a delete does nothing; `AccessDeniedException` |
 | The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill, for the session's user; the stored skills are read as the system | the skill is not there |
@@ -415,7 +418,7 @@ one they may read but not change 403. The vector store endpoints ask nothing the
 not found answers 404, its `AccessDeniedException` 403 — a store granted to somebody else is not in the
 caller's list, and its detail and entries are 404. So do the skills, LLM configs and workflows: one the
 caller may not read is not listed, and reading, changing, deleting, testing or running it answers 404, as
-does changing an MCP server the caller may not read; every `NoSuchElementException` that reaches a
+does a workflow run the caller may not see and changing an MCP server the caller may not read; every `NoSuchElementException` that reaches a
 controller is a 404 (`AccessDeniedAdvice`). In the Admin UI, writing an agent or a skill
 asks the policy for `MANAGE`; changing or deleting an agent the caller may not read answers 404 there and
 in the REST API alike; the other stores of a namespace's admins, and the routes

@@ -168,7 +168,7 @@ class McpRegistryAccessTest {
     }
 
     @Test
-    void a_server_one_may_not_read_is_none_to_change_refresh_or_delete() {
+    void a_server_one_may_not_read_is_not_there_to_list_find_change_refresh_or_delete() {
         try (PluginRegistry registry = registry(true)) {
             McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
             admin.save(remote("secret"));
@@ -181,6 +181,9 @@ class McpRegistryAccessTest {
             admin.refresh(McpServerId.of("secret"));
             admin.delete(McpServerId.of("secret"));
 
+            assertThat(admin.all()).as("nor listed").isEmpty();
+            assertThat(admin.findById(McpServerId.of("secret"))).as("nor found").isEmpty();
+            secretHidden = false;
             assertThat(admin.findById(McpServerId.of("secret"))).get()
                     .extracting(McpServerRegistration::displayName).isEqualTo("secret");
             assertThat(told).isEmpty();

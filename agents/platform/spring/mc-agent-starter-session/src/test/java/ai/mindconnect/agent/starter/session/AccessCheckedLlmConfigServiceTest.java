@@ -96,8 +96,10 @@ class AccessCheckedLlmConfigServiceTest {
         assertThat(configs.findConfig("secret")).isEmpty();
         assertThat(configs.findResolvedConfig("secret")).isEmpty();
         assertThat(configs.findResolvedConfig("open")).isPresent();
-        assertThat(configs.findResolvedConfig("hidden-alias")).as("an alias is asked about by its own name")
-                .isPresent();
+        assertThat(configs.findResolvedConfig("hidden-alias"))
+                .as("an alias one may read resolves to no config one may not").isEmpty();
+        stored.save(LlmConfig.alias("open-alias", "open"));
+        assertThat(configs.findResolvedConfig("open-alias")).get().extracting(LlmConfig::name).isEqualTo("open");
     }
 
     private LlmConfigService checked(Set<String> managed, Set<String> hidden) {

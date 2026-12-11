@@ -37,7 +37,8 @@ import org.slf4j.LoggerFactory;
  * admins' alone; a rename — its display name changed — under both names. Whether such a server starts at
  * all stays {@link ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question. A server renamed or
  * deleted is told to the {@link AccessGrantFollower}, so that the grants on its name go with it. A stored
- * server one may not {@link AccessAction#READ read} is none to change, refresh or delete.
+ * server one may not {@link AccessAction#READ read} is neither listed nor found, and none to change, refresh or
+ * delete.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -61,14 +62,16 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         this.follower = follower;
     }
 
+    /** The servers one may read. The gateway resolving servers for running agents reads its store itself. */
     @Override
     public List<McpServerRegistration> all() {
-        return repository.findAll();
+        return repository.findAll().stream().filter(this::reads).toList();
     }
 
+    /** The server, where one may read it; empty where not, as for one that does not exist. */
     @Override
     public Optional<McpServerRegistration> findById(McpServerId id) {
-        return repository.findById(id);
+        return repository.findById(id).filter(this::reads);
     }
 
     /** @throws NoSuchElementException for a stored server one may not read, as there were none */

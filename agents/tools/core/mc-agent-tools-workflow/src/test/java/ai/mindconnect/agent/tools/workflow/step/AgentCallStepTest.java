@@ -4,6 +4,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import ai.mindconnect.workflow.domain.WorkflowData;
+import ai.mindconnect.workflow.execution.WorkflowContext;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
@@ -107,18 +108,42 @@ class AgentCallStepTest {
         call.setAgentSpec(Map.of("name", "poet", "systemPrompt", "You write about ${topic}."));
 
         WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())))
-                .executeWorkflow(wf, Map.of("topic", "spring"));
+                .executeWorkflow(wf, Map.of("topic", "spring"), Map.of(WorkflowContext.STORED_WORKFLOW_ID, "wf-7"));
 
         assertThat(result.isSuccess()).as(String.valueOf(result.getError())).isTrue();
         assertThat(result.getResult()).isEqualTo("Roses are red");
         assertThat(inline).containsExactly(Map.of("name", "poet", "systemPrompt", "You write about spring."),
-                AgentId.of("workflow.agent-call-test.ask"), "Write a poem about spring");
+                AgentCallStep.inlineAgentId("wf-7", List.of("ask")), "Write a poem about spring");
+        assertThat(((AgentId) inline.get(1)).value()).as("named after the stored id, not the workflow's name")
+                .startsWith("workflow.ask.").doesNotContain("agent-call-test");
     }
 
     @Test
-    void anInlineAgentIdIsAValidIdWhateverTheNames() {
-        assertThat(AgentCallStep.inlineAgentId("Word Report (v2)", "Write One/Section").value())
-                .isEqualTo("workflow.word-report-v2-.write-one-section");
-        assertThat(AgentCallStep.inlineAgentId(null, "x".repeat(200)).value()).hasSize(128);
+    void anInlineAgentInARunOfNoStoredWorkflowIsRefused() {
+        AgentInvokers.set((agent, message, caller) -> "unused");
+        WorkflowData wf = workflow();
+        AgentCallData call = (AgentCallData) wf.getSteps().get(0);
+        call.setAgent(null);
+        call.setAgentSpec(Map.of("name", "poet"));
+
+        WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())))
+                .executeWorkflow(wf, Map.of("topic", "spring"));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(String.valueOf(result.getError())).contains("needs a stored workflow");
+    }
+
+    @Test
+    void twoDifferentStepsOfWorkflowsNeverShareAnInlineAgentId() {
+        // Names that slug alike, and pairs that join alike, still differ.
+        assertThat(AgentCallStep.inlineAgentId("Report A", List.of("write")))
+                .isNotEqualTo(AgentCallStep.inlineAgentId("report-a", List.of("write")));
+        assertThat(AgentCallStep.inlineAgentId("a/b", List.of("c")))
+                .isNotEqualTo(AgentCallStep.inlineAgentId("a", List.of("b", "c")));
+        assertThat(AgentCallStep.inlineAgentId("wf", List.of("Write One")))
+                .isNotEqualTo(AgentCallStep.inlineAgentId("wf", List.of("write-one")));
+        assertThat(AgentCallStep.inlineAgentId("wf", List.of("write")))
+                .as("the same in every run").isEqualTo(AgentCallStep.inlineAgentId("wf", List.of("write")));
+        assertThat(AgentCallStep.inlineAgentId("wf", List.of("x".repeat(500))).value()).hasSizeLessThanOrEqualTo(128);
     }
 }

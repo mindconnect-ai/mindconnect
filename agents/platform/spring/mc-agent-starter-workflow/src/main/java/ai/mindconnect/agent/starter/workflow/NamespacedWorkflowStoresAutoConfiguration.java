@@ -107,8 +107,12 @@ public class NamespacedWorkflowStoresAutoConfiguration {
                 JsonMapperFactory json) {
             EnvVarResolver envVarResolver = environment.getIfAvailable(EnvVarResolver::system);
             return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, workflowInstanceRepository,
-                    envVarResolver.shared()::asMap, new AccessRunCheck(() -> Optional.ofNullable(
-                            registry.getIfAvailable()).flatMap(found -> found.find(AccessGuard.class))), json);
+                    envVarResolver.shared()::asMap, new AccessRunCheck(
+                            () -> Optional.ofNullable(registry.getIfAvailable())
+                                    .flatMap(found -> found.find(AccessGuard.class)),
+                            () -> Optional.ofNullable(registry.getIfAvailable())
+                                    .flatMap(found -> found.find(ScopeSupplier.class))
+                                    .flatMap(scope -> scope.get().userIfAny())), json);
         }
 
         /**

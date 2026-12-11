@@ -61,10 +61,13 @@ public final class AccessCheckedLlmConfigService implements LlmConfigService {
         return llmConfigService.findConfig(name).filter(this::reads);
     }
 
-    /** The config of {@code name}, aliases followed, where one may read the config of that name. */
+    /**
+     * The config of {@code name}, aliases followed, where one may read both the config of that name and the
+     * one it resolves to: an alias one may read shows no config one may not.
+     */
     @Override
     public Optional<LlmConfig> findResolvedConfig(String name) {
-        return reads(name) ? llmConfigService.findResolvedConfig(name) : Optional.empty();
+        return reads(name) ? llmConfigService.findResolvedConfig(name).filter(this::reads) : Optional.empty();
     }
 
     /** @throws NoSuchElementException for a stored config one may not read, as there were none */

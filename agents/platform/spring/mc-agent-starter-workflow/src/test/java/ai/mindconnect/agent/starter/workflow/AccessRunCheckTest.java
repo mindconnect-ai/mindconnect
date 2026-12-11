@@ -40,10 +40,10 @@ class AccessRunCheckTest {
 
     @Test
     void a_workflow_runs_where_it_may_be_used() {
-        AccessRunCheck check = new AccessRunCheck(() -> Optional.of(openOnly));
+        AccessRunCheck check = new AccessRunCheck(() -> Optional.of(openOnly), () -> Optional.of(UserId.of("alice")));
 
         assertThatCode(() -> check.require("open")).doesNotThrowAnyException();
         assertThatThrownBy(() -> check.require("payroll")).isInstanceOf(AccessDeniedException.class);
-        assertThatCode(() -> new AccessRunCheck(Optional::empty).require("payroll")).doesNotThrowAnyException();
+        assertThatCode(() -> new AccessRunCheck(Optional::empty, Optional::empty).require("payroll")).doesNotThrowAnyException();
     }
 }

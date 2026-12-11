@@ -17,6 +17,7 @@ import ai.mindconnect.vectorstore.domain.EntityType;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.workflow.execution.WorkflowContext;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -395,7 +396,8 @@ public class SessionFileService {
                     ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, ai.mindconnect.agent.loop.domain.SessionDirectories.of(sessionDir));
                     result = executor.executeWorkflow(workflow,
                             Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
-                            Map.of(ToolCallScope.class.getName(), scope));
+                            Map.of(ToolCallScope.class.getName(), scope,
+                                    WorkflowContext.STORED_WORKFLOW_ID, ingestionWorkflow.get()));
                 } else {
                     Path dir = spoolBase.resolve("vector-store-uploads").resolve(storeName);
                     Files.createDirectories(dir);
@@ -407,7 +409,8 @@ public class SessionFileService {
                             Map.of("file", spoolBase.relativize(target).toString(), "store", storeName,
                                     "file_id", stored.id().value()),
                             Map.of(ToolCallScope.class.getName(),
-                                    ToolCallScope.ofSession(session.userId(), sessionId)));
+                                    ToolCallScope.ofSession(session.userId(), sessionId),
+                                    WorkflowContext.STORED_WORKFLOW_ID, ingestionWorkflow.get()));
                 }
                 if (!result.isSuccess()) {
                     discardCopy(copy, copiedBefore);
