@@ -356,13 +356,13 @@ public class WorkflowAdminUiController {
     /** Reopen a kept run — renders the trace stored on the instance exactly as when it ran. */
     @GetMapping("/{wf}/instance/{id}/view")
     public UiPage viewInstance(@PathVariable String wf, @PathVariable String id) {
-        return renderRun(wf, service.traceReport(requireInstance(id)));
+        return renderRun(wf, service.traceReport(requireInstance(wf, id)));
     }
 
     /** Delete a kept run — history and, when it was still halted, the resume state with it. */
     @PostMapping("/{wf}/instance/{id}/delete")
     public UiPage deleteInstance(@PathVariable String wf, @PathVariable String id) {
-        service.deleteInstance(id);
+        service.deleteInstance(wf, id);
         return view(wf);
     }
 
@@ -797,9 +797,9 @@ public class WorkflowAdminUiController {
                 try {
                     WorkflowRunService.RunReport report;
                     if (run.snapshot != null) {
-                        report = service.resume(run.data, run.snapshot, run.typed, run.view);
+                        report = service.resume(run.wf, run.data, run.snapshot, run.typed, run.view);
                     } else {
-                        report = service.run(run.data, run.typed, run.view, run.persist);
+                        report = service.run(run.wf, run.data, run.typed, run.view, run.persist);
                     }
                     run.report = report;
                     run.view.finish(renderRun(wf, report).getNode());
@@ -819,6 +819,8 @@ public class WorkflowAdminUiController {
 
     /** One streamed run; the report is kept so F5 on the live URL still renders the outcome. */
     private final class LiveRun {
+        /** The id the workflow is stored under. */
+        final String wf;
         final WorkflowData data;
         final Map<String, Object> typed;
         final boolean persist;
@@ -841,6 +843,7 @@ public class WorkflowAdminUiController {
 
         LiveRun(String wf, WorkflowData data, Map<String, Object> typed, boolean persist,
                 WorkflowInstanceSnapshot snapshot, String channelId) {
+            this.wf = wf;
             this.data = data;
             this.typed = typed;
             this.persist = persist;
@@ -1041,7 +1044,7 @@ public class WorkflowAdminUiController {
         Map<String, Object> typed = paramCoercion.coerce(data.getParams(), params);
 
         // Runs in the host's context, so its steps act for the signed-in user.
-        WorkflowRunService.RunReport report = runContext.call(() -> service.run(data, typed, null, persist));
+        WorkflowRunService.RunReport report = runContext.call(() -> service.run(wf, data, typed, null, persist));
         return renderRun(wf, report);
     }
 
@@ -1049,7 +1052,7 @@ public class WorkflowAdminUiController {
     @PostMapping("/{wf}/instance/{instanceId}/continue")
     public UiPatch continuePicker(@PathVariable String wf, @PathVariable String instanceId) {
         WorkflowData data = require(wf);
-        WorkflowInstanceSnapshot snapshot = requireHalted(instanceId);
+        WorkflowInstanceSnapshot snapshot = requireHalted(wf, instanceId);
         HaltData halt = WorkflowInstanceSnapshots.pendingHalt(data, snapshot).orElse(null);
 
         String url = BASE + "/" + wf + "/instance/" + enc(instanceId) + "/resume";
@@ -1116,7 +1119,7 @@ public class WorkflowAdminUiController {
     public UiPage startResume(@PathVariable String wf, @PathVariable String instanceId,
                               @RequestBody Map<String, Object> params) {
         WorkflowData data = require(wf);
-        WorkflowInstanceSnapshot snapshot = requireHalted(instanceId);
+        WorkflowInstanceSnapshot snapshot = requireHalted(wf, instanceId);
         Schema expected = WorkflowInstanceSnapshots.pendingHalt(data, snapshot)
                 .map(HaltData::getResumeParams).orElse(null);
         Map<String, Object> typed = paramCoercion.coerce(expected, params);
@@ -1132,7 +1135,7 @@ public class WorkflowAdminUiController {
     public UiPage resumeInstance(@PathVariable String wf, @PathVariable String instanceId,
                                  @RequestBody Map<String, Object> params) {
         WorkflowData data = require(wf);
-        WorkflowInstanceSnapshot snapshot = requireHalted(instanceId);
+        WorkflowInstanceSnapshot snapshot = requireHalted(wf, instanceId);
         Schema expected = WorkflowInstanceSnapshots.pendingHalt(data, snapshot)
                 .map(HaltData::getResumeParams).orElse(null);
         return resumeAndRender(wf, data, snapshot, paramCoercion.coerce(expected, params));
@@ -1140,16 +1143,16 @@ public class WorkflowAdminUiController {
 
     private UiPage resumeAndRender(String wf, WorkflowData data,
                                    WorkflowInstanceSnapshot snapshot, Map<String, Object> params) {
-        WorkflowRunService.RunReport report = runContext.call(() -> service.resume(data, snapshot, params));
+        WorkflowRunService.RunReport report = runContext.call(() -> service.resume(wf, data, snapshot, params));
         return renderRun(wf, report);
     }
 
-    private WorkflowInstanceSnapshot requireInstance(String instanceId) {
-        return service.requireInstance(instanceId);
+    private WorkflowInstanceSnapshot requireInstance(String wf, String instanceId) {
+        return service.requireInstance(wf, instanceId);
     }
 
-    private WorkflowInstanceSnapshot requireHalted(String instanceId) {
-        return service.requireHalted(instanceId);
+    private WorkflowInstanceSnapshot requireHalted(String wf, String instanceId) {
+        return service.requireHalted(wf, instanceId);
     }
 
     private UiPage renderRun(String wf, WorkflowRunService.RunReport report) {
@@ -1183,7 +1186,7 @@ public class WorkflowAdminUiController {
             // Suspended: Resume/Log tabs; a Continue button if the snapshot is unreadable.
             try {
                 WorkflowData data = require(wf);
-                WorkflowInstanceSnapshot snapshot = requireInstance(report.instanceId());
+                WorkflowInstanceSnapshot snapshot = requireInstance(wf, report.instanceId());
                 HaltData halt = WorkflowInstanceSnapshots.pendingHalt(data, snapshot).orElse(null);
                 String resumeUrl = BASE + "/" + wf + "/instance/"
                         + enc(report.instanceId()) + "/resume/start";

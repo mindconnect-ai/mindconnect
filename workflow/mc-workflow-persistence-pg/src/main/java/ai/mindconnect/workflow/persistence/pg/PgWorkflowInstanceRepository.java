@@ -118,9 +118,11 @@ public final class PgWorkflowInstanceRepository implements WorkflowInstanceRepos
     }
 
     @Override
-    public List<WorkflowInstanceSnapshot> findByWorkflow(String workflowName) {
-        return sql.query("SELECT doc FROM mc_workflow_instance WHERE partition_key = ? AND workflow_name = ? ORDER BY suspended_at DESC, id",
-                row -> serializer.fromJson(row.string("doc")), partition.get(), workflowName);
+    public List<WorkflowInstanceSnapshot> findByWorkflow(String workflowId) {
+        // The stored id is a field of the document; an older run without it is found by its name, as before.
+        return sql.query("SELECT doc FROM mc_workflow_instance WHERE partition_key = ? AND (doc->>'workflowId' = ?"
+                        + " OR (doc->>'workflowId' IS NULL AND workflow_name = ?)) ORDER BY suspended_at DESC, id",
+                row -> serializer.fromJson(row.string("doc")), partition.get(), workflowId, workflowId);
     }
 
     @Override

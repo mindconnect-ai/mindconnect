@@ -12,6 +12,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -150,11 +151,11 @@ class RepositoryAgentManagementTest {
         assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
     }
 
-    /** The definition as it is stored: with its agent's id in its metadata. */
+    /** The definition as it is stored: with its agent's id in its metadata, and saying it is a stored agent's. */
     private static AgentDefinition identified(AgentDefinition definition, AgentId id) {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
         metadata.put(AgentDefinition.AGENT_ID, id.value());
-        return definition.withMetadata(metadata);
+        return definition.withMetadata(metadata).withSource(AgentSource.MANAGED);
     }
 
     @org.junit.jupiter.api.Test

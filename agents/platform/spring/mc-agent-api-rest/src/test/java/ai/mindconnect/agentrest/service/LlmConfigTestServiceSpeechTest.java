@@ -61,6 +61,7 @@ class LlmConfigTestServiceSpeechTest {
         var beans = new StaticListableBeanFactory();
         if (speech != null) beans.addBean("speech", speech);
         return new LlmConfigTestService(null, beans.getBeanProvider(LlmEmbeddingGateway.class),
-                beans.getBeanProvider(LlmTranscriptionGateway.class), beans.getBeanProvider(LlmSpeechGateway.class));
+                beans.getBeanProvider(LlmTranscriptionGateway.class), beans.getBeanProvider(LlmSpeechGateway.class),
+                beans.getBeanProvider(ai.mindconnect.plugin.PluginRegistry.class));
     }
 }

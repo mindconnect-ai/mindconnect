@@ -14,6 +14,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -184,7 +185,8 @@ class SessionForkTest {
 
         ManagedSession fork = management.fork(source.id());
 
-        assertThat(fork.agent()).contains(new SessionAgent(HELPER, false, Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
+        assertThat(fork.agent()).contains(new SessionAgent(stored.definition(), false,
+                Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
         assertThat(fork.agentId()).contains(stored.id());
     }
 
@@ -202,7 +204,7 @@ class SessionForkTest {
 
         assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.");
         assertThat(fork.agent()).as("the agent's definition, without the source's own changes")
-                .contains(new SessionAgent(edited, false, Optional.empty()));
+                .contains(new SessionAgent(edited.withSource(AgentSource.MANAGED), false, Optional.empty()));
         assertThat(management.getSession(source.id()).agent())
                 .contains(new SessionAgent(HELPER.withModel("gpt-other"), true,
                         Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));

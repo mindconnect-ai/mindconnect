@@ -17,9 +17,10 @@ import ai.mindconnect.vectorstore.domain.EntityType;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.workflow.execution.WorkflowContext;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,7 +59,7 @@ public class SessionFileService {
     private final ObjectProvider<VectorStoreService> storesProvider;
     private final ObjectProvider<ToolActivation> activationsProvider;
     private final PluginRegistry pluginRegistry;
-    private final ObjectProvider<WorkflowDataRepository> workflowsProvider;
+    private final IngestionWorkflowExecution ingestionWorkflowExecution;
     private final Path spoolBase;
     /** Where a call works — every store call names the namespace. */
     private final ai.mindconnect.common.env.EnvVarResolver environment;
@@ -69,7 +70,7 @@ public class SessionFileService {
                               ObjectProvider<VectorStoreService> storesProvider,
                               ObjectProvider<ToolActivation> activationsProvider,
                               PluginRegistry pluginRegistry,
-                              ObjectProvider<WorkflowDataRepository> workflowsProvider,
+                              IngestionWorkflowExecution ingestionWorkflowExecution,
                               @Value("${mindconnect.tools.base-dir:#{systemProperties['user.home']}}") String toolsBaseDir,
                               ObjectProvider<ai.mindconnect.agent.management.directory.UserHome> userHome,
                               ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
@@ -78,7 +79,7 @@ public class SessionFileService {
         this.storesProvider = storesProvider;
         this.activationsProvider = activationsProvider;
         this.pluginRegistry = pluginRegistry;
-        this.workflowsProvider = workflowsProvider;
+        this.ingestionWorkflowExecution = ingestionWorkflowExecution;
         this.spoolBase = Path.of(toolsBaseDir).toAbsolutePath().normalize();
         this.userHome = userHome.getIfAvailable(ai.mindconnect.agent.management.directory.UserHome::none);
     }
@@ -374,14 +375,15 @@ public class SessionFileService {
                 }
                 store.ingest(ref, stored.name(), text);
             } else {
-                WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
-                if (workflowDataRepository == null) {
+                // The store's template is the authority: its workflow is read whoever uploads.
+                WorkflowData workflow;
+                try {
+                    workflow = ingestionWorkflowExecution.workflow(ingestionWorkflow.get());
+                } catch (NotConfiguredException e) {
                     discardCopy(copy, copiedBefore);
                     return new AttachResult(stored, storeName, false,
                             stored.name() + ": the workflow engine is not configured in this application.");
                 }
-                var workflow = workflowDataRepository.findById(ingestionWorkflow.get()).orElseThrow(() ->
-                        new IllegalStateException("Ingestion workflow '" + ingestionWorkflow.get() + "' not found"));
                 var executor = new WorkflowExecutorService(SpiWorkflowContextFactory.create(
                         pluginRegistry.get(JsonMapperFactory.class)))
                         .withEnvironment(environment.shared()::asMap);
@@ -395,7 +397,8 @@ public class SessionFileService {
                     ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, ai.mindconnect.agent.loop.domain.SessionDirectories.of(sessionDir));
                     result = executor.executeWorkflow(workflow,
                             Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
-                            Map.of(ToolCallScope.class.getName(), scope));
+                            Map.of(ToolCallScope.class.getName(), scope,
+                                    WorkflowContext.STORED_WORKFLOW_ID, ingestionWorkflow.get()));
                 } else {
                     Path dir = spoolBase.resolve("vector-store-uploads").resolve(storeName);
                     Files.createDirectories(dir);
@@ -407,7 +410,8 @@ public class SessionFileService {
                             Map.of("file", spoolBase.relativize(target).toString(), "store", storeName,
                                     "file_id", stored.id().value()),
                             Map.of(ToolCallScope.class.getName(),
-                                    ToolCallScope.ofSession(session.userId(), sessionId)));
+                                    ToolCallScope.ofSession(session.userId(), sessionId),
+                                    WorkflowContext.STORED_WORKFLOW_ID, ingestionWorkflow.get()));
                 }
                 if (!result.isSuccess()) {
                     discardCopy(copy, copiedBefore);

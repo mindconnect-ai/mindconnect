@@ -13,6 +13,8 @@
     },
     "tools" : [ ],
     "maxRounds" : 10,
+    "source" : "MANAGED",
+    "file" : null,
     "metadata" : {
       "memory" : {
         "strategy" : "none"

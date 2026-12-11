@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.management.service;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
@@ -12,6 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -66,9 +70,11 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     /**
-     * Opens the spec, on an agent the current work may {@link AccessAction#USE use}. A spec that names nobody
-     * or the program's {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one
-     * for another user only where the current work may write that user's sessions.
+     * Opens the spec, on an agent the current work may {@link AccessAction#USE use} — the stored agent the
+     * spec names ({@link ManagedSession#AGENT_ID}) too, whose own memory and stores the session reaches —
+     * under a parent session it may write. A spec that names nobody or the program's
+     * {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one for another user
+     * only where the current work may write that user's sessions.
      */
     @Override
     public ManagedSession createSession(SessionSpec sessionSpec) {
@@ -77,7 +83,8 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         if (user != null && !user.equals(spec.userId())) {
             requireAccess(AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()));
         }
-        requireUse(spec.agent());
+        spec.parentId().ifPresent(parent -> require(parent, AccessAction.WRITE));
+        requireUse(spec.agent(), spec.metadata().get(ManagedSession.AGENT_ID));
         return sessionManagement.createSession(spec);
     }
 
@@ -136,15 +143,26 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent) {
         require(sessionId, AccessAction.WRITE);
-        requireUse(agent);
+        requireUse(agent, null);
         return sessionManagement.changeAgent(sessionId, agent);
     }
 
-    /** As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse. */
+    /**
+     * As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse,
+     * and one the current work may not {@link AccessAction#READ read} is refused as it is.
+     *
+     * @throws IllegalArgumentException for an agent the current work may not read, as for one that does not exist
+     */
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
-        agentManagement.findAgentById(agent).ifPresent(found -> requireUse(found.definition()));
+        agentManagement.findAgentById(agent).ifPresent(found -> {
+            if (!guard.get().map(checking -> checking.allows(AccessAction.READ,
+                    AccessResource.Agent.of(found.definition().name()))).orElse(true)) {
+                throw new IllegalArgumentException("There is no agent " + agent.value());
+            }
+            requireUse(found.definition(), null);
+        });
         return sessionManagement.useAgent(sessionId, agent);
     }
 
@@ -205,26 +223,30 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     /**
-     * Lets a session run on {@code agent} where the current work may {@link AccessAction#USE use} the agent, by
-     * its name, and its model, unless the model is the stored agent's own: a definition's model is asked
-     * about unless a stored agent of the definition's name runs on that same model — whoever may use an agent
-     * may use it on its own model, any other is a choice of the user's. No agent, no question.
+     * Lets a session run on {@code agent} where the current work may {@link AccessAction#USE use} it, and the
+     * stored agents it names as its own: by the id in its definition ({@link AgentDefinition#AGENT_ID}), whose
+     * tools it binds, and by {@code storedId}, the session's {@link ManagedSession#AGENT_ID}. An id no stored
+     * agent has names nothing to ask about. The definition's model is asked about too, unless the definition is a
+     * stored agent's ({@link AgentSource#MANAGED}) and the stored agent of its name runs on that same model —
+     * whoever may use an agent may use it on its own model; any other model, and any agent defined elsewhere
+     * under a stored agent's name, is a choice of the user's. No agent, no question.
      *
-     * @throws AccessDeniedException if the current work may not
+     * @throws AccessDeniedException if the current work may not use one of them
      */
-    private void requireUse(AgentDefinition agent) {
-        if (agent == null) {
-            return;
+    private void requireUse(AgentDefinition agent, Object storedId) {
+        Set<String> names = new LinkedHashSet<>();
+        if (agent != null && agent.name() != null) {
+            names.add(agent.name());
         }
-        guard.get().ifPresent(found -> {
-            if (agent.name() != null) {
-                found.require(AccessAction.USE, AccessResource.Agent.of(agent.name()));
-            }
-            String model = agent.modelSettings() == null ? null : agent.modelSettings().model();
-            if (model != null && !ownModel(agent.name(), model)) {
-                found.require(AccessAction.USE, AccessResource.LlmConfig.of(model));
-            }
-        });
+        Stream.of(agent == null ? null : agent.metadata().get(AgentDefinition.AGENT_ID), storedId)
+                .filter(id -> id instanceof String named && !named.isBlank())
+                .forEach(id -> agentManagement.findAgentById(AgentId.of((String) id))
+                        .ifPresent(stored -> names.add(stored.definition().name())));
+        names.forEach(name -> requireAccess(AccessAction.USE, AccessResource.Agent.of(name)));
+        String model = agent == null || agent.modelSettings() == null ? null : agent.modelSettings().model();
+        if (model != null && !(agent.source() == AgentSource.MANAGED && ownModel(agent.name(), model))) {
+            requireAccess(AccessAction.USE, AccessResource.LlmConfig.of(model));
+        }
     }
 
     /** Whether the stored agent named {@code name} runs on {@code model}. */

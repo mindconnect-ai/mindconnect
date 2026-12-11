@@ -82,6 +82,25 @@ public class WorkflowSimpleTests {
         Assertions.assertThat(list).hasSize(3);
     }
 
+    /** Each parallel iteration runs through the run's hand-over, which the host gives it as an attribute. */
+    @Test
+    public void forEachParallelHandsEachIterationOverAsTheRunSays() {
+        WorkflowData wd = createForEach();
+        ((ForEachData) wd.getSteps().get(0)).setParallel(true);
+        java.util.concurrent.atomic.AtomicInteger carried = new java.util.concurrent.atomic.AtomicInteger();
+        ThreadHandOver handOver = body -> {
+            carried.incrementAndGet();
+            return body;
+        };
+
+        WorkflowResult result = createService().executeWorkflow(wd, forEachParams(),
+                Map.of(ThreadHandOver.class.getName(), handOver));
+
+        Assertions.assertThat(result.isSuccess()).isTrue();
+        Assertions.assertThat((List<?>) result.getResult()).hasSize(3);
+        Assertions.assertThat(carried).hasValue(3);
+    }
+
     // -----------------------------------------------------------------------
     // Workflow builders
     // -----------------------------------------------------------------------

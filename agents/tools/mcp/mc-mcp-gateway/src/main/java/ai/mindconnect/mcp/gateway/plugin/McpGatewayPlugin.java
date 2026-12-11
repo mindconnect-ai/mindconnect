@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
 
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.mcp.gateway.adapter.memory.InMemoryMcpDiscoveryStore;
@@ -67,7 +68,8 @@ public final class McpGatewayPlugin implements Plugin {
         registry.provide(McpGateway.class, () -> gateway(registry));
         registry.provide(McpRegistryAdmin.class, () -> {
             LocalMcpGateway made = gateway(registry);
-            return new LocalMcpRegistryAdmin(repository, made, () -> registry.find(AccessGuard.class));
+            return new LocalMcpRegistryAdmin(repository, made, () -> registry.find(AccessGuard.class),
+                    () -> registry.find(AccessGrantFollower.class));
         });
     }
 

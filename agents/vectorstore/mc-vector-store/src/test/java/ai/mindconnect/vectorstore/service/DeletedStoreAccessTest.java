@@ -3,6 +3,7 @@ package ai.mindconnect.vectorstore.service;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
@@ -17,11 +18,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A store deleted is told to the access guard, so that the grants on its name go with it. */
+/** A store deleted is told to the grant follower, so that the grants on its name go with it. */
 class DeletedStoreAccessTest {
 
     @Test
-    void deleting_a_store_tells_the_guard() {
+    void deleting_a_store_tells_the_grant_follower() {
         List<AccessResource> deleted = new CopyOnWriteArrayList<>();
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, ScopeSupplier::local);
@@ -40,6 +41,11 @@ class DeletedStoreAccessTest {
 
             @Override
             public void require(AccessAction action, AccessResource what) {
+            }
+        });
+        registry.provide(AccessGrantFollower.class, () -> new AccessGrantFollower() {
+            @Override
+            public void renamed(AccessResource from, AccessResource to) {
             }
 
             @Override

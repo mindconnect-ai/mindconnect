@@ -107,6 +107,23 @@
             <artifactId>mc-vector-store</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The answers of the MCP servers' admin screens to a server one may not read, with the shared advice. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-admin-ui-rest</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The REST answers of a workflow one may not read or use, with the shared advice. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-rest</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

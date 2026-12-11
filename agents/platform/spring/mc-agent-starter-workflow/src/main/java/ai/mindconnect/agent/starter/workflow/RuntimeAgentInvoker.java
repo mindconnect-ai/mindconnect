@@ -1,32 +1,31 @@
 package ai.mindconnect.agent.starter.workflow;
 
-import ai.mindconnect.agent.tool.domain.ToolBindingId;
-import ai.mindconnect.agent.management.domain.ManagedSession;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.setting.DefaultModel;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvoker;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Lets an agent-call workflow step run a turn of the runtime in this
- * process: the named agent is asked in a session of the run's own, as the
- * user the workflow runs for, and its answer is the step's result.
+ * process: the agent — stored, or defined by the step — is asked in a session
+ * of the run's own, as the user the workflow runs for, and its answer is the
+ * step's result.
  */
 final class RuntimeAgentInvoker implements AgentInvoker {
 
@@ -38,74 +37,51 @@ final class RuntimeAgentInvoker implements AgentInvoker {
     RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller workflowCaller, Duration timeout) {
         this.registry = registry;
         this.workflowCaller = workflowCaller;
-        this.calls = new WorkflowAgentCalls(
-                name -> agents().findAgentByName(name).map(agent -> agent.id()),
-                (agent, user) -> {
-                    SessionManagement sessionManagement = registry.get(SessionManagement.class);
-                    ManagedAgent stored = agents().findAgentById(agent)
-                            .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agent.value()));
-                    return SessionId.of(sessionManagement.createSession(stored.sessionSpec(user)
-                            .withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
-                },
-                (session, message) -> new RuntimeChatTurn(registry,
-                        session, message),
+        this.calls = new WorkflowAgentCalls((session, message) -> new RuntimeChatTurn(registry, session, message),
                 timeout);
-    }
-
-    private AgentManagement agents() {
-        return registry.get(AgentManagement.class);
     }
 
     @Override
     public String call(String agentName, String message, ToolCallScope caller) {
-        return calls.call(agentName, message, workflowCaller.of(caller).orElse(null));
+        return calls.call(agentName, user -> open(registry.get(AgentManagement.class).findAgentByName(agentName)
+                        .orElseThrow(() -> new IllegalArgumentException("No agent named '" + agentName + "'"))
+                        .sessionSpec(user)),
+                message, workflowCaller.of(caller).orElse(null));
     }
 
     /**
-     * Creates the agent a step describes inline, or brings the stored one of
-     * that name up to the description: what the spec leaves out stays as it
-     * is, the tools are the ones it names. A new agent without a model runs
-     * on the installation's default config.
-     */
-    /**
-     * As the system: the step brings the agent up to what the workflow says, whoever the run is for — a user
-     * who may not shape agents included; the workflow is the namespace's configuration, shaped by its managers.
+     * Asks the agent the spec describes, in a session that carries it: nothing is stored, so runs with
+     * different values in the spec never see each other's, and a stored agent of the same name stays as it is.
+     * The session asks what every session asks — that the user may use the agent's name and its model.
+     * Without a model the agent runs on the installation's default config.
      */
     @Override
-    public String upsertAgent(Map<String, Object> spec) {
-        return registry.get(ScopeSupplier.class).callAsSystem(() -> upsert(spec));
+    public String callInline(Map<String, Object> spec, AgentId id, String message, ToolCallScope caller) {
+        AgentDefinition agent = definition(spec).withMetadata(AgentDefinition.AGENT_ID, id.value());
+        return calls.call(agent.name(), user -> open(SessionSpec.of(user, agent)),
+                message, workflowCaller.of(caller).orElse(null));
     }
 
-    private String upsert(Map<String, Object> spec) {
+    private SessionId open(SessionSpec spec) {
+        return SessionId.of(registry.get(SessionManagement.class)
+                .createSession(spec.withMetadata(ManagedSession.TYPE, WorkflowAgentCalls.SESSION_TYPE)).id().value());
+    }
+
+    private AgentDefinition definition(Map<String, Object> spec) {
         String name = text(spec.get("name"));
         if (name == null) {
             throw new IllegalArgumentException("agentSpec needs a 'name'");
         }
-        String instructions = text(spec.get("systemPrompt"));
-        String description = text(spec.get("description"));
         String model = text(spec.get("llmConfigName"));
-        List<ToolBinding> tools = tools(spec.get("tools"));
-
-        Optional<ManagedAgent> stored = agents().findAgentByName(name);
-        if (stored.isEmpty()) {
-            String llm = model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
-                    .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name
-                            + "' needs an 'llmConfigName': the installation has no default config"));
-            agents().create(ManagedAgent.of(AgentDefinition.of(name, llm)
-                    .withDescription(description == null ? "" : description)
-                    .withInstructions(instructions == null ? "" : instructions)
-                    .withToolBindings(tools)));
-        } else {
-            agents().update(stored.get().id(), stored.get().version(), current -> {
-                AgentDefinition before = current.definition();
-                return current.withDefinition(before.withName(name)
-                        .withDescription(description != null ? description : before.description())
-                        .withInstructions(instructions != null ? instructions : before.instructions())
-                        .withModelSettings(model != null ? ModelSettings.of(model) : before.modelSettings())
-                        .withToolBindings(tools));
-            });
-        }
-        return name;
+        String llm = model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
+                .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name
+                        + "' needs an 'llmConfigName': the installation has no default config"));
+        String description = text(spec.get("description"));
+        String instructions = text(spec.get("systemPrompt"));
+        return AgentDefinition.of(name, llm)
+                .withDescription(description == null ? "" : description)
+                .withInstructions(instructions == null ? "" : instructions)
+                .withToolBindings(tools(spec.get("tools")));
     }
 
     private static List<ToolBinding> tools(Object raw) {

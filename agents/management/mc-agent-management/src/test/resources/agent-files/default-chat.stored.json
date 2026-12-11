@@ -213,6 +213,8 @@
       }
     } ],
     "maxRounds" : 10,
+    "source" : "MANAGED",
+    "file" : null,
     "metadata" : {
       "memory" : {
         "maxConversationRatio" : 0.8,

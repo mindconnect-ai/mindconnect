@@ -131,7 +131,8 @@ class AgentAccessTest {
             var session = anna.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
             assertThatThrownBy(() -> anna.sessionManagement().useAgent(session, trader.id()))
-                    .isInstanceOf(AccessDeniedException.class);
+                    .as("a stored agent she may not read is none").isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("There is no agent " + trader.id().value());
             assertThatThrownBy(() -> anna.sessionManagement().changeAgent(session, TRADER))
                     .isInstanceOf(AccessDeniedException.class);
         }

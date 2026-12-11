@@ -65,6 +65,12 @@
             <artifactId>mc-namespace</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The checked vector store service, with this policy and follower end to end. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

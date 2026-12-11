@@ -13,6 +13,7 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -63,6 +64,8 @@ class ProjectAgentFilesTest {
         assertThat(reader.metadata()).isEqualTo(
                 Map.of(AgentDefinition.AGENT_ID, "a1", "subAgents", List.of("explorer"),
                         SubAgentToolResolver.ORIGIN, "this project"));
+        assertThat(reader.source()).isEqualTo(AgentSource.PROJECT);
+        assertThat(reader.file()).as("relative to the working directory").isEqualTo(".mindconnect/agents/reader.md");
     }
 
     @Test

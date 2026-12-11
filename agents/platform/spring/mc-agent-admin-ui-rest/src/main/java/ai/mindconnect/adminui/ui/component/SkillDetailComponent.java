@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.agent.session.directory.UserPath;
+import java.nio.file.Path;
 import ai.mindconnect.adminui.ui.route.SkillRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
@@ -48,12 +50,10 @@ public final class SkillDetailComponent implements UiComponent {
                 .field(UiField.text("description", "Description", skill.description()))
                 .field(UiField.text("group", "Group", skill.group()))
                 .field(UiField.bool("enabled", "Enabled", skill.enabled()))
-                .field(UiField.text("source", "Source", sourceLabel(skill)))
-                .field(UiField.text("tools", "Tools it expects",
-                        skill.tools().isEmpty() ? "—" : String.join(", ", skill.tools())));
-        if (skill.directory() != null) {
-            detail.field(UiField.text("directory", "Directory", skill.directory()));
-        }
+                .field(UiField.text("source", "Source", sourceLabel(skill)));
+        location(skill).ifPresent(where -> detail.field(UiField.text("directory", "Location", where)));
+        detail.field(UiField.text("tools", "Tools it expects",
+                skill.tools().isEmpty() ? "—" : String.join(", ", skill.tools())));
         if (skill.source() == SkillSource.MANAGED) {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
                             .onClick(SkillRoutes.editForm(skill.id().value())))
@@ -69,6 +69,14 @@ public final class SkillDetailComponent implements UiComponent {
                 .child(UiMarkdown.of(id() + "-instructions-md",
                         "### Instructions\n_What the agent receives when it loads this skill._\n\n"
                                 + skill.instructions()));
+    }
+
+    /**
+     * Where a skill read off disk lies, as its owner knows the place ({@code ~/…}), never as a path of the
+     * server; empty for a stored skill. Only what is shown: the skill keeps its directory as it is.
+     */
+    static java.util.Optional<String> location(Skill skill) {
+        return java.util.Optional.ofNullable(skill.directory()).map(directory -> UserPath.shown(Path.of(directory)));
     }
 
     /** Where the skill comes from, and for a file one, what that means for editing. */

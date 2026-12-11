@@ -149,39 +149,17 @@ public class WorkflowRunService {
         this.json = json;
     }
 
-    public RunReport run(WorkflowData wf, Map<String, Object> params) {
-        return run(wf, params, null);
-    }
-
-    /** With a listener that observes the execution live, for streaming progress to a UI. */
-    public RunReport run(WorkflowData wf, Map<String, Object> params,
-                         WorkflowEventListener extraListener) {
-        return run(wf, params, extraListener, false);
-    }
-
     /**
+     * Runs {@code wf}, stored under {@code workflowId}, for {@code startedBy} ({@code null} for nobody), with a
+     * listener that observes the execution live ({@code null} for none). The steps find the stored id under
+     * {@link WorkflowContext#STORED_WORKFLOW_ID}; a kept run records both.
+     *
      * @param persist keep the instance as history even when the run finishes.
      *                A halted run is always written — the suspension would be
      *                unreachable otherwise.
      */
-    public RunReport run(WorkflowData wf, Map<String, Object> params,
-                         WorkflowEventListener extraListener,
-                         boolean persist) {
-        return run(wf, params, extraListener, persist, Map.of());
-    }
-
-    /**
-     * With attributes for its steps (see {@link WorkflowContext#getAttributes()});
-     * they are not part of a suspension, so a resumed run starts without them.
-     */
-    public RunReport runWithAttributes(WorkflowData wf, Map<String, Object> params,
-                                       Map<String, Object> attributes) {
-        return run(wf, params, null, false, attributes);
-    }
-
-    private RunReport run(WorkflowData wf, Map<String, Object> params,
-                          WorkflowEventListener extraListener,
-                          boolean persist, Map<String, Object> attributes) {
+    public RunReport run(String workflowId, String startedBy, WorkflowData wf, Map<String, Object> params,
+                         WorkflowEventListener extraListener, boolean persist) {
         Recorder recorder = new Recorder(wf);
         // SPI factory wires every WorkflowConfigurer on the classpath — so the
         // json:, javascript:, … resolvers are all active during the run.
@@ -192,34 +170,37 @@ public class WorkflowRunService {
             service.addEventListener(extraListener);
         }
 
-        long startedAt = System.currentTimeMillis();
+        Kept kept = new Kept(workflowId, startedBy, System.currentTimeMillis());
         try {
-            return report(wf, service.executeWorkflow(wf, params == null ? Map.of() : params, attributes),
-                    recorder, null, startedAt, persist);
+            return report(wf, service.executeWorkflow(wf, params == null ? Map.of() : params,
+                            workflowId == null ? Map.of() : Map.of(WorkflowContext.STORED_WORKFLOW_ID, workflowId)),
+                    recorder, null, kept, persist);
         } catch (Exception e) {
             return failed(e);
         }
     }
 
-    /** The instance is rebuilt around a new context; the snapshot never held the old one. */
-    public RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
-                            Map<String, Object> params) {
-        return resume(wf, snapshot, params, null);
-    }
-
-    /** Like {@link #resume(WorkflowData, WorkflowInstanceSnapshot, Map)}, with an extra listener (live views). */
-    public RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
-                            Map<String, Object> params,
-                            WorkflowEventListener extraListener) {
+    /**
+     * Resumes a run of {@code wf}, stored under {@code workflowId}, with an extra listener ({@code null} for
+     * none). The instance is rebuilt around a new context; the snapshot never held the old one. The run keeps
+     * whom it was started for, and from now on says which stored workflow it is of.
+     */
+    public RunReport resume(String workflowId, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
+                            Map<String, Object> params, WorkflowEventListener extraListener) {
         Recorder recorder = new Recorder(wf);
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
         WorkflowContext context = factory.instantiate(wf.getName());
+        if (workflowId != null) {
+            context.setAttribute(WorkflowContext.STORED_WORKFLOW_ID, workflowId);
+        }
         // On the instance's own context: continueWorkflow builds a context only
         // for an instance that has none.
         context.addEventListener(recorder);
         if (extraListener != null) {
             context.addEventListener(extraListener);
         }
+        Kept kept = new Kept(workflowId, snapshot.getStartedBy(),
+                snapshot.getStartedAt() > 0 ? snapshot.getStartedAt() : snapshot.getSuspendedAt());
 
         try {
             WorkflowInstance restored = WorkflowInstanceSnapshots.restore(wf, snapshot, context);
@@ -228,17 +209,18 @@ public class WorkflowRunService {
 
             // Saved again under the same id, so the id and the history stay stable
             // across halts; a resumed run was kept when it halted, so it stays kept.
-            return report(wf, result, recorder, snapshot,
-                    snapshot.getStartedAt() > 0 ? snapshot.getStartedAt() : snapshot.getSuspendedAt(),
-                    true);
+            return report(wf, result, recorder, snapshot, kept, true);
         } catch (Exception e) {
             // Nothing got persisted: the suspension is untouched and can be retried.
             return failed(e);
         }
     }
 
+    /** Which stored workflow a run is of, whom it was started for, and since when: what a kept run records. */
+    private record Kept(String workflowId, String startedBy, long startedAt) {}
+
     private RunReport report(WorkflowData wf, WorkflowResult result, Recorder recorder,
-                             WorkflowInstanceSnapshot prior, long startedAt, boolean persist) {
+                             WorkflowInstanceSnapshot prior, Kept kept, boolean persist) {
         Outcome outcome = result.isSuccess() ? Outcome.SUCCESS
                 : result.isHalted() ? Outcome.HALTED
                 : Outcome.ERROR;
@@ -263,7 +245,7 @@ public class WorkflowRunService {
         boolean keep = outcome == Outcome.HALTED || persist || prior != null;
         if (workflowInstanceRepository != null && result.getInstance() != null && keep) {
             String instanceId = workflowInstanceRepository.save(
-                    snapshotFor(wf, outcome, result, report, prior, startedAt));
+                    snapshotFor(wf, outcome, result, report, prior, kept));
             return new RunReport(report.outcome(), report.result(), report.error(),
                     report.roots(), report.steps(), report.scope(), instanceId);
         }
@@ -278,7 +260,7 @@ public class WorkflowRunService {
     private WorkflowInstanceSnapshot snapshotFor(WorkflowData wf, Outcome outcome,
                                                         WorkflowResult result, RunReport report,
                                                         WorkflowInstanceSnapshot prior,
-                                                        long startedAt) {
+                                                        Kept kept) {
         long now = System.currentTimeMillis();
         WorkflowInstanceSnapshot snap = outcome == Outcome.HALTED
                 ? WorkflowInstanceSnapshots.capture(result.getInstance(), now)
@@ -288,7 +270,9 @@ public class WorkflowRunService {
             snap.setSuspendedAt(now);
         }
         snap.setInstanceId(prior == null ? null : prior.getInstanceId());
-        snap.setStartedAt(startedAt > 0 ? startedAt : now);
+        snap.setStartedAt(kept.startedAt() > 0 ? kept.startedAt() : now);
+        snap.setWorkflowId(kept.workflowId());
+        snap.setStartedBy(kept.startedBy());
         snap.setStatus(switch (outcome) {
             case SUCCESS -> WorkflowInstanceSnapshot.Status.FINISHED;
             case HALTED -> WorkflowInstanceSnapshot.Status.HALTED;

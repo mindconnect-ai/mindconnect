@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.builder.LoopAdapterFactory;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -112,7 +113,7 @@ final class SessionAdapterFactory {
 
     /** Agents from a directory of agent files, as a bare loop reads them; {@code defaultModel} for a file naming none. */
     static AgentResolver agentDirectory(Path directory, Supplier<String> defaultModel) {
-        return new DirectoryAgentResolver(directory, defaultModel);
+        return new DirectoryAgentResolver(directory, AgentSource.INLINE, null, defaultModel);
     }
 
     /** The tools of MCP servers; needs {@code mc-agent-tools-mcp}. */
