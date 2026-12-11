@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.SessionRoutes;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -33,7 +34,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.plugin.PluginRegistry;
 
 @RestController
-@RequestMapping("/admin/api")
+@RequestMapping(SessionRoutes.API)
 public class SessionUiController {
 
     /** DOM id of the per-call dialog; one open at a time, re-opening replaces it. */
@@ -99,7 +100,7 @@ public class SessionUiController {
     }
 
     /** Without {@code seq} the whole page; with it a patch of only the detail pane. */
-    @GetMapping("/sessions/{sessionId}/memory")
+    @GetMapping(SessionRoutes.MEMORY)
     public ResponseEntity<?> getMemory(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestParam(value = "seq", required = false) Integer seq,
                                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
@@ -117,7 +118,7 @@ public class SessionUiController {
     }
 
     /** Answers the re-rendered page, so the operator sees the effect at once. */
-    @PostMapping("/sessions/{sessionId}/memory/compress")
+    @PostMapping(SessionRoutes.COMPRESS_MEMORY)
     public ResponseEntity<?> compressMemory(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         Optional<ManagedSession> session = accessible(sessionId);
@@ -136,7 +137,7 @@ public class SessionUiController {
     }
 
     /** Headers only: the payloads are loaded per row by {@link #getTrace}. */
-    @GetMapping("/sessions/{sessionId}/traces")
+    @GetMapping(SessionRoutes.TRACES)
     public ResponseEntity<?> getTraces(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -154,7 +155,7 @@ public class SessionUiController {
     }
 
     /** A patch of the table alone, so the dialog it sits in stays open. */
-    @GetMapping("/sessions/{sessionId}/traces/table")
+    @GetMapping(SessionRoutes.TRACES_TABLE)
     public ResponseEntity<?> tracesTable(@PathVariable("sessionId") String sessionIdValue,
                                          @RequestParam(value = "q", required = false) String q,
                                          @RequestParam(value = "page", required = false) Integer page,
@@ -173,7 +174,7 @@ public class SessionUiController {
     }
 
     /** A new search starts on page 1 and keeps the sort. */
-    @PostMapping("/sessions/{sessionId}/traces/search")
+    @PostMapping(SessionRoutes.SEARCH_TRACES)
     public ResponseEntity<?> searchTraces(@PathVariable("sessionId") String sessionIdValue,
                                           @RequestBody java.util.Map<String, Object> raw) {
         var form = new ai.mindconnect.chatui.ui.controller.FormBody(raw);
@@ -200,7 +201,7 @@ public class SessionUiController {
      * The tool results come from the history of the session that issued the
      * call — for a sub-agent's call that is not the session in the path.
      */
-    @GetMapping("/sessions/{sessionId}/traces/{traceId}")
+    @GetMapping(SessionRoutes.TRACE)
     public ResponseEntity<?> getTrace(@PathVariable("sessionId") String sessionIdValue,
                                       @PathVariable("traceId") String traceIdValue) {
         if (traceRepository == null) {
@@ -235,7 +236,7 @@ public class SessionUiController {
     }
 
     /** The checklist the LLM is fed via {@code todo_list_md}. */
-    @GetMapping("/sessions/{sessionId}/todos")
+    @GetMapping(SessionRoutes.TODOS)
     public ResponseEntity<?> getTodos(@PathVariable("sessionId") String sessionIdValue,
                                       @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -249,7 +250,7 @@ public class SessionUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @DeleteMapping("/sessions/{sessionId}/todos")
+    @DeleteMapping(SessionRoutes.TODOS)
     public ResponseEntity<?> clearTodos(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (accessible(sessionId).isEmpty()) return ResponseEntity.notFound().build();

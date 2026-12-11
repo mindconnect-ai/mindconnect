@@ -8,11 +8,9 @@ import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
-import ai.mindconnect.adminui.ui.controller.AgentUiController;
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
 import java.util.List;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiAction;
@@ -130,10 +128,10 @@ public final class AgentDetailComponent implements UiComponent {
                 .field(UiField.number("maxIterations", "Max Iterations", definition.maxRounds()))
                 .field(UiField.text("memory", "Memory", memorySummary()))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentUiController.class).editForm(agent.id().value()))))
+                        .onClick(AgentRoutes.editForm(agent.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + definition.name() + "'?")
-                        .onClick(trigger(on(AgentUiController.class).delete(agent.id().value()))));
+                        .onClick(AgentRoutes.delete(agent.id().value())));
     }
 
     /** Which skills the agent may load: none, all, or the ones named. */

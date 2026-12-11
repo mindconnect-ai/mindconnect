@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.controller.SkillUiController;
+import ai.mindconnect.adminui.ui.route.SkillRoutes;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.chatui.ui.UiComponent;
@@ -9,8 +9,6 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiList;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 import java.util.List;
 
@@ -95,7 +93,7 @@ public final class SkillListComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description\u2026")
-                .onChange(trigger(on(SkillUiController.class).search(null, null), formId)));
+                .onChange(SkillRoutes.search(formId)));
         return form;
     }
 }

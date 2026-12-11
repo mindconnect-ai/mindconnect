@@ -1,5 +1,6 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.adminui.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -15,8 +16,6 @@ import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
-import ai.mindconnect.ui.model.UiTrigger;
-import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -32,22 +31,19 @@ import java.util.stream.Collectors;
  * namespace through {@link AccessManagement}, which asks the caller to manage it — a caller who may not gets
  * no field — and tells each change to the audit.
  */
-@Component
-class DefinitionAccess {
+public class DefinitionAccess {
 
     static final String MODE = "access";
     static final String WHO = "accessWho";
     static final String NOTE = "accessNote";
     static final String EVERYONE = "EVERYONE";
     static final String SELECTED = "SELECTED";
-    /** Where the "Access" select asks for the picker again when it changes. */
-    static final String WHO_FIELD_URL = "/admin/api/access/field";
 
     private final ScopedManagement management;
     private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
 
-    DefinitionAccess(ScopedManagement management, NamespaceService namespaceService, ScopeSupplier scope) {
+    public DefinitionAccess(ScopedManagement management, NamespaceService namespaceService, ScopeSupplier scope) {
         this.management = management;
         this.namespaceService = namespaceService;
         this.scope = scope;
@@ -71,12 +67,12 @@ class DefinitionAccess {
     }
 
     /** {@link #addTo(UiPage, AccessResource)} for the definition of {@code kind} named {@code name}, null if new. */
-    boolean addTo(UiPage page, String kind, String name) {
+    public boolean addTo(UiPage page, String kind, String name) {
         return addTo(page, name == null ? null : resource(kind, name));
     }
 
     /** {@link #save(AccessResource, FormBody)} for the definition of {@code kind} named {@code name}. */
-    void save(String kind, String name, FormBody body) {
+    public void save(String kind, String name, FormBody body) {
         save(resource(kind, name), body);
     }
 
@@ -87,7 +83,7 @@ class DefinitionAccess {
      *
      * @return whether the fields were added
      */
-    boolean addTo(UiPage page, AccessResource what) {
+    public boolean addTo(UiPage page, AccessResource what) {
         UiForm form = formIn(page.getNode());
         if (form == null) return false;
         List<UiField> fields = fields(what, form.getId());
@@ -124,7 +120,7 @@ class DefinitionAccess {
                 .asEditable()
                 .hint("Selected: only they — and the namespace's managers — see and use it; it is missing from "
                         + "everybody else's lists.")
-                .onChange(UiTrigger.api("POST", WHO_FIELD_URL, formId)));
+                .onChange(AccessRoutes.whoField(formId)));
         fields.add(whoField(mode, List.copyOf(picked), groups));
         if (!patterns.isEmpty()) {
             fields.add(UiField.text(NOTE, "Also restricted by", String.join("; ", patterns))
@@ -143,7 +139,7 @@ class DefinitionAccess {
      *
      * @throws AccessDeniedException for a caller who may not manage the namespace
      */
-    void save(AccessResource what, FormBody body) {
+    public void save(AccessResource what, FormBody body) {
         String mode = body.str(MODE);
         if (mode == null) return;
         if (SELECTED.equals(mode)) {

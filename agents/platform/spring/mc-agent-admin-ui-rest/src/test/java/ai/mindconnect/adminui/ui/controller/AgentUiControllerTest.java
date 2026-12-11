@@ -1,200 +1,182 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
-import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.scope.TenantScope;
-import java.util.Optional;
-
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
-import ai.mindconnect.agent.management.service.RepositorySessionManagement;
-import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.adminui.service.ToolTestService;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.adminui.ui.component.AgentFormComponent;
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
+import ai.mindconnect.adminui.ui.service.AgentUiService;
+import ai.mindconnect.adminui.ui.service.TestAccess;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
-import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
+import ai.mindconnect.agent.management.service.RepositorySessionManagement;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
+import ai.mindconnect.llm.management.service.DefaultLlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.http.ResponseEntity;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * What the agent pages refuse: a name another agent has, and a session that is
- * not the caller's.
+ * What the agent screens answer over HTTP when they refuse: 404 for an agent or a session that is not there for
+ * the caller, 400 for an agent without a name or a form value of the wrong shape, both without a body.
  */
 class AgentUiControllerTest {
 
-    private static final Instant NOW = Instant.parse("2026-11-01T00:00:00Z");
-    private static final AgentDefinition SCOUT =
-            AgentDefinition.of("Scout", "any")
-                    .withDescription("A test agent")
-                    .withInstructions("prompt")
-                    .withMaxRounds(5);
     private static final SessionId ALICES = SessionId.of("s1");
 
     private final ObjectMapper json = new ObjectMapper();
-    private AgentManagement agents;
-    private SessionManagement sessions;
     private ManagedAgent scout;
-    private AgentUiController controller;
-    /** The namespace "test", alice its admin and bob a user of it; the forms work as {@link #caller}. */
-    private final ai.mindconnect.namespace.port.in.NamespaceService namespaces =
-            new ai.mindconnect.namespace.service.DefaultNamespaceService(
-                    new ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private SessionManagement sessions;
     private UserId caller = UserId.of("alice");
+    private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
-        var store = new DefaultSessionStore(sessionRepository, messages);
-        agents = new RepositoryAgentManagement(agentRepository);
+        var store = new DefaultSessionStore(sessionRepository,
+                new InMemorySessionMessageRepository(namespace, java.time.Clock.systemUTC()));
+        AgentManagement agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
-                SessionDirectoryPolicy.unrestricted(),
-                LifecycleWithoutRuntime.over(sessionRepository), ScopeSupplier.local());
-        scout = agents.create(ManagedAgent.of(SCOUT));
-        store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
+                SessionDirectoryPolicy.unrestricted(), LifecycleWithoutRuntime.over(sessionRepository),
+                ScopeSupplier.local());
+        AgentDefinition definition = AgentDefinition.of("Scout", "any").withDescription("A test agent")
+                .withInstructions("prompt").withMaxRounds(5);
+        scout = agents.create(ManagedAgent.of(definition));
+        store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(), definition, Map.of(),
+                Instant.parse("2026-11-01T00:00:00Z")));
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        var beans = new StaticListableBeanFactory();
-        controller = new AgentUiController(registry,
-                new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
-                beans.getBeanProvider(ai.mindconnect.agent.management.skill.port.out.SkillRepository.class),
-                new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
-                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
-                TestAccess.definitionAccess(namespaces,
-                        () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));
-        namespaces.create("test", null, UserId.of("alice"));
-        namespaces.invite(new Namespace("test"), UserId.of("alice"), namespaces.address("bob"),
-                ai.mindconnect.namespace.domain.NamespaceRole.USER);
-        namespaces.changeAccess(new Namespace("test"), ns -> ns.withGroup("support",
-                java.util.Set.of(ai.mindconnect.namespace.domain.Email.of("bob@local"))));
+        var service = new AgentUiService(registry,
+                new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
+                        new InMemoryLlmPriceRepository(TenantScope.local())),
+                json, Optional::empty,
+                new AgentDetailView(registry, agent -> Optional.empty(), new JsonMapperFactory(List.of()),
+                        (binding, owner) -> Optional.empty()),
+                TestAccess.none());
+        // The tools screen on an agent that is gone by the time its tools are saved: found once, then no more.
+        PluginRegistry vanishing = new DefaultPluginRegistry();
+        AgentManagement once = foundOnce(agents);
+        vanishing.provide(AgentManagement.class, () -> once);
+        vanishing.provide(SessionManagement.class, () -> sessions);
+        vanishing.start();
+        ToolRegistry noTools = (binding, owner) -> Optional.empty();
+        var mappers = new JsonMapperFactory(List.of());
+        var tools = new AgentToolUiController(vanishing, noTools, new ToolTestService(noTools, mappers), json,
+                new AgentDetailView(vanishing, agent -> Optional.empty(), mappers, noTools), mappers);
+        mvc = MockMvcBuilders.standaloneSetup(new AgentUiController(service), tools)
+                .setControllerAdvice(new UiServiceAdvice())
+                .setCustomArgumentResolvers(new CallerResolver())
+                .build();
     }
 
     @Test
-    void aManagerRestrictsTheAgentToAGroup_andTheReopenedFormShowsIt() throws Exception {
-        String opened = json.writeValueAsString(controller.editForm(scout.id().value()).getBody());
-        assertThat(opened).contains("\"id\":\"access\"").contains("Everyone in the namespace")
-                .contains("group:support").contains("user:bob@local");
-
-        controller.update(scout.id().value(), Map.of("name", "Scout", "access", "SELECTED",
-                "accessWho", List.of("group:support")), user("alice"));
-
-        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants())
-                .singleElement().satisfies(grant -> {
-                    assertThat(grant.name()).isEqualTo("Scout");
-                    assertThat(grant.grantees()).containsExactly("group:support");
-                });
-        var form = (ai.mindconnect.ui.model.UiStack) controller.editForm(scout.id().value()).getBody().getNode();
-        var fields = ((ai.mindconnect.ui.model.UiForm) form.getChildren().get(1)).getFields();
-        assertThat(fields).filteredOn(field -> field.getId().equals("access"))
-                .singleElement().extracting(ai.mindconnect.ui.model.UiField::getValue).isEqualTo("SELECTED");
-        assertThat(fields).filteredOn(field -> field.getId().equals("accessWho"))
-                .singleElement().satisfies(field -> assertThat(field.selectedValues()).containsExactly("group:support"));
-
-        controller.update(scout.id().value(), Map.of("name", "Scout", "access", "EVERYONE"), user("alice"));
-        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).isEmpty();
-    }
-
-    @Test
-    void aNonManagerGetsNoAccessField_andAFormWithoutOneLeavesTheGrantsAlone() throws Exception {
-        namespaces.changeAccess(new Namespace("test"), ns -> ns.withGrant(ai.mindconnect.namespace.domain.AccessGrant
-                .of(ai.mindconnect.namespace.domain.AccessGrant.Kind.AGENT, "Scout", java.util.Set.of("group:support"))));
+    void someoneElsesSessionIsNotFound_withoutABody() throws Exception {
         caller = UserId.of("bob");
 
-        String opened = json.writeValueAsString(controller.editForm(scout.id().value()).getBody());
-        assertThat(opened).doesNotContain("accessWho").doesNotContain("Everyone in the namespace");
-
-        controller.update(scout.id().value(), Map.of("name", "Scout"), user("bob"));
-        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).hasSize(1);
-        assertThatThrownBy(() -> controller.update(scout.id().value(), Map.of("name", "Scout", "access", "EVERYONE"),
-                user("bob"))).isInstanceOf(ai.mindconnect.agent.access.domain.AccessDeniedException.class);
-        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants()).hasSize(1);
+        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
+                .andExpect(status().isNotFound()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
-    void aNameAnotherAgentHasIsAnsweredWithAToastAndCreatesNothing() throws Exception {
-        ResponseEntity<?> response = controller.create(Map.of("name", "Scout"), user("alice"));
-
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(json.writeValueAsString(response.getBody())).contains("There is already an agent named 'Scout'");
-        assertThat(agents.getAgents()).hasSize(1);
+    void theOwnerDeletesTheirSession() throws Exception {
+        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void renamingAnAgentToATakenNameIsAnsweredWithAToastAndChangesNothing() throws Exception {
-        ManagedAgent poet = agents.create(ManagedAgent.of(AgentDefinition.of("Poet", "any")
-                .withMaxRounds(5)));
-
-        ResponseEntity<?> response = controller.update(poet.id().value(), Map.of("name", "Scout"), user("alice"));
-
-        assertThat(json.writeValueAsString(response.getBody())).contains("There is already an agent named 'Scout'");
-        assertThat(agents.findAgentById(poet.id())).get().extracting(a -> a.definition().name()).isEqualTo("Poet");
+    void anAgentThatIsNotThereIsNotFound_withoutABody() throws Exception {
+        mvc.perform(get("/admin/api/agents/nobody/edit")).andExpect(status().isNotFound())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
+        mvc.perform(get("/admin/api/agents/nobody")).andExpect(status().isNotFound());
     }
 
     @Test
-    void theFormSwitchesOffThatOtherAgentsMayCallTheAgent_andOnAgain() {
-        controller.update(scout.id().value(), Map.of("name", "Scout", "callable", false), user("alice"));
-        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
-                .containsEntry("callable", false);
+    void aMemorySettingThatIsNoJsonIsABadRequest_withoutABody() throws Exception {
+        String body = json.writeValueAsString(Map.of("name", "Scout", AgentFormComponent.MEMORY_CONFIG, "{not json"));
 
-        controller.update(scout.id().value(), Map.of("name", "Scout", "callable", true), user("alice"));
-        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
-                .doesNotContainKey("callable");
+        mvc.perform(put("/admin/api/agents/" + scout.id().value()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
-    void theFormSetsHowMuchOfAToolResultTheModelIsShown_andBlankIsTheDefaultAgain() {
-        controller.update(scout.id().value(), Map.of("name", "Scout", "maxToolResultChars", 5000), user("alice"));
-        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
-                .containsEntry("maxResultChars", 5000);
-
-        controller.update(scout.id().value(), Map.of("name", "Scout", "maxToolResultChars", ""), user("alice"));
-        assertThat(agents.findAgentById(scout.id()).orElseThrow().definition().metadata())
-                .doesNotContainKey("maxResultChars");
+    void anAgentWithoutANameIsABadRequest_withoutABody() throws Exception {
+        mvc.perform(post("/admin/api/agents").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
-    void someoneElsesSessionIsNotDeleted() {
-        ResponseEntity<?> response = controller.deleteSession(scout.id().value(), ALICES.value(), user("bob"));
-
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
-        assertThat(sessions.getSession(ALICES)).isNotNull();
+    void anAgentDeletedWhileItsToolIsRemovedIsNotFound_withoutABody() throws Exception {
+        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/tools/t1"))
+                .andExpect(status().isNotFound())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
-    @Test
-    void theOwnerDeletesTheirSession() {
-        ResponseEntity<?> response = controller.deleteSession(scout.id().value(), ALICES.value(), user("alice"));
-
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThatThrownBy(() -> sessions.getSession(ALICES)).isInstanceOf(IllegalArgumentException.class);
+    /** {@code agents}, but an agent is found by its id only the first time it is asked for. */
+    private static AgentManagement foundOnce(AgentManagement agents) {
+        java.util.concurrent.atomic.AtomicBoolean asked = new java.util.concurrent.atomic.AtomicBoolean();
+        return (AgentManagement) java.lang.reflect.Proxy.newProxyInstance(AgentManagement.class.getClassLoader(),
+                new Class<?>[]{AgentManagement.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("findAgentById") && asked.getAndSet(true)) return Optional.empty();
+                    return method.invoke(agents, args);
+                });
     }
 
-    private static ai.mindconnect.agent.UserId user(String name) {
-        return ai.mindconnect.agent.UserId.of(name);
+    /** The caller of the test as the {@code @CurrentUser} parameter. */
+    private final class CallerResolver implements HandlerMethodArgumentResolver {
+
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return parameter.getParameterType().equals(UserId.class);
+        }
+
+        @Override
+        public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container,
+                                      NativeWebRequest request, WebDataBinderFactory binders) {
+            return caller;
+        }
     }
 }

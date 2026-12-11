@@ -1,243 +1,96 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.common.StaleVersionException;
-import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
+import ai.mindconnect.adminui.ui.service.AgentUiService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.adminui.ui.component.AgentFormComponent;
-import ai.mindconnect.adminui.ui.page.AgentFormPage;
-import ai.mindconnect.adminui.ui.page.AgentListPage;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.setting.DefaultModel;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.chatui.ui.controller.FormBody;
-import ai.mindconnect.common.DomainException;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import ai.mindconnect.plugin.PluginRegistry;
 
-/**
- * The agent screens. Ids in paths are their plain values.
- */
+/** The agent screens over HTTP; {@link AgentUiService} does the work. */
 @RestController
-@RequestMapping("/admin/api/agents")
+@RequestMapping(AgentRoutes.API)
 public class AgentUiController {
 
-    private final PluginRegistry registry;
-    private final AgentManagement agentManagement;
-    private final LlmConfigService llmConfigService;
-    private final ObjectMapper objectMapper;
-    /** Fills the form's skills picker; optional, like the skills screen's own store. */
-    private final ObjectProvider<SkillRepository> skillCatalog;
-    private final AgentForm form;
-    private final AgentDetailView detail;
-    /** The kind of definition the form's "Access" field is about. */
-    private static final String AGENTS = "agents";
+    private final AgentUiService service;
 
-    /** The form's "Access" field: who may use the agent. */
-    private final DefinitionAccess access;
-
-    public AgentUiController(PluginRegistry registry,
-                             LlmConfigService llmConfigService,
-                             ObjectMapper objectMapper,
-                             ObjectProvider<SkillRepository> skillCatalog,
-                             AgentDetailView detail,
-                             DefinitionAccess access) {
-        this.registry = registry;
-        this.agentManagement = registry.get(AgentManagement.class);
-        this.llmConfigService = llmConfigService;
-        this.objectMapper = objectMapper;
-        this.skillCatalog = skillCatalog;
-        this.form = new AgentForm(objectMapper);
-        this.detail = detail;
-        this.access = access;
+    public AgentUiController(AgentUiService service) {
+        this.service = service;
     }
 
     @GetMapping
     public UiPage list(@RequestParam(required = false) String q) {
-        return new AgentListPage(filterAgents(agentManagement.getAgents(), q), q).render();
+        return service.list(q);
     }
 
-    @PostMapping("/search")
+    @PostMapping(AgentRoutes.SEARCH)
     public UiPage search(@RequestBody Map<String, Object> raw) {
-        return list(new FormBody(raw).str("q"));
+        return service.search(raw);
     }
 
-    private static List<ManagedAgent> filterAgents(List<ManagedAgent> all, String q) {
-        if (q == null || q.isBlank()) return all;
-        String needle = q.toLowerCase();
-        return all.stream()
-                .filter(a -> a.definition().name().toLowerCase().contains(needle)
-                        || a.definition().description().toLowerCase().contains(needle))
-                .toList();
-    }
-
-    @GetMapping("/new")
+    @GetMapping(AgentRoutes.NEW)
     public UiPage newForm() {
-        return withAccess(formPage(null).render(), null);
+        return service.newForm();
     }
 
-    /** The page with the form's "Access" field for those who may manage the namespace. */
-    private UiPage withAccess(UiPage page, ManagedAgent agent) {
-        access.addTo(page, AGENTS, agent == null ? null : agent.definition().name());
-        return page;
+    @GetMapping(AgentRoutes.AGENT)
+    public UiPage detail(@PathVariable("id") String idValue,
+                         @RequestParam(required = false) String section,
+                         @RequestParam(required = false) String row,
+                         @CurrentUser UserId user) {
+        return service.detail(idValue, section, row, user);
     }
 
-    /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
-    private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentManagement.getAgents(), objectMapper,
-                skills());
+    @DeleteMapping(AgentRoutes.SESSION)
+    public UiPatch deleteSession(@PathVariable("id") String idValue,
+                                 @PathVariable("sessionId") String sessionIdValue,
+                                 @CurrentUser UserId user) {
+        return service.deleteSession(idValue, sessionIdValue, user);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue,
-                                         @RequestParam(required = false) String section,
-                                         @RequestParam(required = false) String row,
-                                         @CurrentUser UserId user) {
-        return detail.page(idValue, section, row, user);
+    @GetMapping(AgentRoutes.EDIT)
+    public UiPage editForm(@PathVariable("id") String idValue) {
+        return service.editForm(idValue);
     }
 
-    @DeleteMapping("/{id}/sessions/{sessionId}")
-    public ResponseEntity<UiPatch> deleteSession(@PathVariable("id") String idValue,
-                                                 @PathVariable("sessionId") String sessionIdValue,
-                                                 @CurrentUser UserId user) {
-        return detail.deleteSession(idValue, sessionIdValue, user);
-    }
-
-    @GetMapping("/{id}/edit")
-    public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
-        return agentManagement.findAgentById(AgentId.of(idValue))
-                .map(a -> ResponseEntity.ok(withAccess(formPage(a).render(), a)))
-                .orElse(ResponseEntity.notFound().build());
-    }
-
+    /** A {@link UiPage}, or a {@link UiPatch} toast that keeps the form. */
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody Map<String, Object> raw,
-                                    @CurrentUser UserId user) {
-        var body = new FormBody(raw);
-        String name = body.str("name");
-        if (name == null || name.isBlank()) {
-            throw DomainException.invalid("An agent needs a name");
-        }
-        if (agentManagement.findAgentByName(name).isPresent()) {
-            return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
-        }
-        // The model chosen, else the installation's default config; with neither the form stays with a toast.
-        String model = Optional.ofNullable(body.str("llmConfigName")).filter(chosen -> !chosen.isBlank())
-                .orElseGet(this::defaultModel);
-        if (model == null) {
-            return ResponseEntity.ok(VersionedForms.noModel("Agent"));
-        }
-        ManagedAgent created;
-        try {
-            // Compared with the form of a new agent: what the user left as shown stays as it starts.
-            created = agentManagement.create(form.agent(ManagedAgent.of(AgentDefinition.of(name, model)),
-                    formComponent(null).render(), body));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
-        // Only now is there an id to write into the definition.
-        agentManagement.update(created.id(), created.version(), java.util.function.UnaryOperator.identity());
-        access.save(AGENTS, name, body);
-        return detail(created.id().value(), null, null, user);
+    public Object create(@RequestBody Map<String, Object> raw, @CurrentUser UserId user) {
+        return service.create(raw, user);
     }
 
-    /** When the agent was saved since the form was opened, the form stays with a toast. */
-    @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable("id") String idValue,
-                                    @RequestBody Map<String, Object> raw,
-                                    @CurrentUser UserId user) {
-        AgentId id = AgentId.of(idValue);
-        var body = new FormBody(raw);
-        ManagedAgent existing = agentManagement.findAgentById(id).orElse(null);
-        if (existing == null) {
-            return ResponseEntity.notFound().build();
-        }
-        String model = body.str("llmConfigName");
-        if (model != null && model.isBlank()) {
-            return ResponseEntity.ok(VersionedForms.noModel("Agent"));
-        }
-        ManagedAgent changed;
-        try {
-            changed = form.agent(existing, formComponent(existing).render(), body);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
-        String name = changed.definition().name();
-        if (agentManagement.findAgentByName(name).filter(other -> !other.id().equals(id)).isPresent()) {
-            return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
-        }
-        // A form without a version is one that checks nothing: it saves over what is stored now.
-        Long opened = VersionedForms.version(body);
-        try {
-            agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
-            // A rename took the grants along already; the form says who may use it now.
-            access.save(AGENTS, name, body);
-            return detail(idValue, null, null, user);
-        } catch (StaleVersionException e) {
-            return ResponseEntity.ok(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
-        }
+    /** A {@link UiPage}, or a {@link UiPatch} toast that keeps the form. */
+    @PutMapping(AgentRoutes.AGENT)
+    public Object update(@PathVariable("id") String idValue,
+                         @RequestBody Map<String, Object> raw,
+                         @CurrentUser UserId user) {
+        return service.update(idValue, raw, user);
     }
 
-    /** The names already ticked ride along in the form body, so switching away and back loses nothing. */
-    @PostMapping("/skills-field")
+    @PostMapping(AgentRoutes.SKILLS_FIELD)
     public UiPatch skillsField(@RequestParam(value = "id", required = false) String idValue,
                                @RequestBody Map<String, Object> raw) {
-        var body = new FormBody(raw);
-        ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agentManagement.findAgentById(AgentId.of(idValue)).orElse(null);
-        var picker = formComponent(agent);
-        return UiPatch.of().patch(UiPatch.Operation.replace("skills",
-                picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
-                        body.strList("skills"))));
+        return service.skillsField(idValue, raw);
     }
 
-    /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
-    private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentManagement.getAgents(),
-                objectMapper, skills());
+    @PostMapping(AgentRoutes.COPY)
+    public UiPage copy(@PathVariable("id") String idValue) {
+        return service.copy(idValue);
     }
 
-    /** The config a new agent starts on; {@code null} where the installation has none. */
-    private String defaultModel() {
-        return registry.find(DefaultModel.class).map(DefaultModel::configName).orElse(null);
-    }
-
-    private SkillRepository skills() {
-        return skillCatalog.getIfAvailable();
-    }
-
-    @PostMapping("/{id}/copy")
-    public ResponseEntity<UiPage> copy(@PathVariable("id") String idValue) {
-        AgentId id = AgentId.of(idValue);
-        if (agentManagement.findAgentById(id).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        ManagedAgent copy = agentManagement.copy(id);
-        // The copy is an agent of its own: its id in its definition, not the original's.
-        ManagedAgent saved = agentManagement.update(copy.id(), copy.version(), java.util.function.UnaryOperator.identity());
-        return ResponseEntity.ok(withAccess(formPage(saved).render(), saved));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue) {
-        AgentId id = AgentId.of(idValue);
-        return agentManagement.findAgentById(id)
-                .map(existing -> {
-                    agentManagement.delete(id);
-                    return ResponseEntity.ok(new AgentListPage(agentManagement.getAgents()).render());
-                })
-                .orElse(ResponseEntity.notFound().build());
+    @DeleteMapping(AgentRoutes.AGENT)
+    public UiPage delete(@PathVariable("id") String idValue) {
+        return service.delete(idValue);
     }
 }

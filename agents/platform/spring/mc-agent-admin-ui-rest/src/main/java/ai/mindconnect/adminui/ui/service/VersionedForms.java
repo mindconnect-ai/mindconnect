@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiPatch;
@@ -13,15 +13,15 @@ import ai.mindconnect.ui.model.UiToast;
  * client shows only a generic message for a non-2xx answer, and a patch leaves
  * the form — and what the user typed into it — on screen.
  */
-class VersionedForms {
+public final class VersionedForms {
 
-    static final String FIELD = "version";
+    public static final String FIELD = "version";
 
     private VersionedForms() {
     }
 
     /** The version the form was opened with, or {@code null} when it carries none. */
-    static Long version(FormBody body) {
+    public static Long version(FormBody body) {
         String raw = body.str(FIELD);
         if (raw == null || raw.isBlank()) return null;
         try {
@@ -37,7 +37,7 @@ class VersionedForms {
      * refusal, a patch rather than a status: the form and what the user
      * typed stay on screen.
      */
-    static UiPatch unusableName(String what, String name) {
+    public static UiPatch unusableName(String what, String name) {
         return UiPatch.of().toast(UiToast.error("'" + name + "' cannot be used as a name here: use "
                 + "lower-case letters, digits and dashes, starting with a letter or digit.")
                 .title(what + " not saved"));
@@ -48,27 +48,27 @@ class VersionedForms {
      * skill's or an agent's, which the runtime looks up by name, so two of them
      * would leave one silently unreachable.
      */
-    static UiPatch nameTaken(String what, String name) {
+    public static UiPatch nameTaken(String what, String name) {
         return UiPatch.of().toast(UiToast.error("There is already " + (what.startsWith("A") ? "an " : "a ") + what.toLowerCase(java.util.Locale.ROOT)
                         + " named '" + name + "'. Choose another name, or edit that one.")
                 .title(what + " not saved"));
     }
 
     /** What the save answers to {@code what} without a model, which every agent names. */
-    static UiPatch noModel(String what) {
+    public static UiPatch noModel(String what) {
         return UiPatch.of().toast(UiToast.error("Choose the LLM config the agent runs on: every agent names one.")
                 .title(what + " not saved"));
     }
 
     /** What a save answers on a host that wires no store for what it is saving. */
-    static UiPatch noStore() {
+    public static UiPatch noStore() {
         return UiPatch.of().toast(UiToast.error("This installation stores no skills. A project or a "
                         + "user can still keep them as SKILL.md files, and agents read those.")
                 .title("Not saved"));
     }
 
     /** What the save answers when {@code what} (e.g. "Agent 'scout'") was saved by someone else first. */
-    static UiPatch changedMeanwhile(String what) {
+    public static UiPatch changedMeanwhile(String what) {
         return UiPatch.of().toast(UiToast.error(what + " was changed by someone else in the meantime — "
                 + "your changes were not saved. Reload to see the current version.").title("Not saved"));
     }

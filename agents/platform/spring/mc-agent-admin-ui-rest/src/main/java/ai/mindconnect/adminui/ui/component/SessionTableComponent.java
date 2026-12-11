@@ -1,14 +1,12 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.SessionUsageRoutes;
+import ai.mindconnect.adminui.ui.route.RoutePath;
+import ai.mindconnect.adminui.ui.route.ChatRoutes;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.adminui.ui.controller.AgentUiController;
-import ai.mindconnect.adminui.ui.controller.SessionUsageUiController;
-import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
 
-import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.SessionStatus;
@@ -59,22 +57,21 @@ public final class SessionTableComponent implements UiComponent {
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")
-                        .onClick(trigger(on(ChatUiController.class).startSession(agent.value(), null))))
+                        .onClick(ChatRoutes.startSession(agent.value())))
                 // Usage and cost on a click, never per row: counting reads every message of a session.
                 .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
-                        .onClick(trigger(on(SessionUsageUiController.class).agentUsage(agent.value(), null))))
+                        .onClick(SessionUsageRoutes.agentUsage(agent.value())))
                 .column(UiTable.Column.text("title", "Title").asSortable())
                 .column(UiTable.Column.text("status", "Status"))
                 .column(UiTable.Column.text("userId", "User"))
                 .column(UiTable.Column.date("startedAt", "Started").asSortable())
                 .rowAction(UiAction.secondary("open", "Open").icon("show")
-                        .onClick(trigger(on(ChatUiController.class).getSession(ROW_ID.toString(), null))))
+                        .onClick(ChatRoutes.session(RoutePath.ROW_ID)))
                 .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
-                        .onClick(trigger(on(SessionUsageUiController.class).sessionUsage(ROW_ID.toString(), true))))
+                        .onClick(SessionUsageRoutes.sessionUsage(RoutePath.ROW_ID, true)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this session?")
-                        .onClick(trigger(on(AgentUiController.class)
-                                .deleteSession(agent.value(), ROW_ID.toString(), null))));
+                        .onClick(AgentRoutes.deleteSession(agent.value(), RoutePath.ROW_ID)));
 
         for (ManagedSession session : ofAgent) {
             table.row(Map.of(

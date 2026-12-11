@@ -1,5 +1,8 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.SkillRoutes;
+import ai.mindconnect.adminui.ui.service.DefinitionAccess;
+import ai.mindconnect.adminui.ui.service.VersionedForms;
 import ai.mindconnect.adminui.ui.page.SkillDetailPage;
 import ai.mindconnect.adminui.ui.page.SkillFormPage;
 import ai.mindconnect.adminui.ui.page.SkillListPage;
@@ -43,7 +46,7 @@ import java.util.Optional;
  * directory — so a file-borne skill has a detail view and no buttons.
  */
 @RestController
-@RequestMapping("/admin/api/skills")
+@RequestMapping(SkillRoutes.API)
 public class SkillUiController {
 
     private final ObjectProvider<SkillRepository> repositoryProvider;
@@ -74,14 +77,14 @@ public class SkillUiController {
         return new SkillListPage(visible(user)).render();
     }
 
-    @PostMapping("/search")
+    @PostMapping(SkillRoutes.SEARCH)
     public UiPage search(@RequestBody Map<String, Object> raw,
                          @CurrentUser UserId user) {
         String q = new FormBody(raw).str("q");
         return new SkillListPage(filter(visible(user), q), q).render();
     }
 
-    @GetMapping("/new")
+    @GetMapping(SkillRoutes.NEW)
     public UiPage newForm() {
         return withAccess(new SkillFormPage(null).render(), null);
     }
@@ -92,7 +95,7 @@ public class SkillUiController {
         return page;
     }
 
-    @GetMapping("/{id}")
+    @GetMapping(SkillRoutes.SKILL)
     public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue,
                                          @CurrentUser UserId user) {
         return find(idValue, user)
@@ -100,7 +103,7 @@ public class SkillUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/{id}/edit")
+    @GetMapping(SkillRoutes.EDIT)
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
         return repository().findById(SkillId.of(idValue))
                 .map(skill -> ResponseEntity.ok(withAccess(new SkillFormPage(skill).render(), skill)))
@@ -108,7 +111,7 @@ public class SkillUiController {
     }
 
     /** Put under a project's {@code .mindconnect/skills/}, a {@code SKILL.md} travels with the code. */
-    @GetMapping(value = "/{id}/markdown", produces = "text/markdown")
+    @GetMapping(value = SkillRoutes.MARKDOWN, produces = "text/markdown")
     public ResponseEntity<String> markdown(@PathVariable("id") String idValue,
                                            @CurrentUser UserId user) {
         return find(idValue, user)
@@ -135,7 +138,7 @@ public class SkillUiController {
     }
 
     /** When the skill was saved since the form was opened, the form stays with a toast. */
-    @PutMapping("/{id}")
+    @PutMapping(SkillRoutes.SKILL)
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw,
                                     @CurrentUser UserId user) {
@@ -160,7 +163,7 @@ public class SkillUiController {
         return detail(idValue, user);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping(SkillRoutes.SKILL)
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue,
                                          @CurrentUser UserId user) {
         SkillId id = SkillId.of(idValue);

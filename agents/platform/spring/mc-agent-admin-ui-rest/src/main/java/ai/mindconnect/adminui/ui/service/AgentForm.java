@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
@@ -26,11 +26,11 @@ import java.util.Set;
  * or the tool to save. What a setting means in an agent's definition is each
  * capability's own business; this only says which field feeds which setting.
  */
-final class AgentForm {
+public final class AgentForm {
 
     private final ObjectMapper mapper;
 
-    AgentForm(ObjectMapper mapper) {
+    public AgentForm(ObjectMapper mapper) {
         this.mapper = mapper;
     }
 
@@ -42,7 +42,7 @@ final class AgentForm {
      * @throws IllegalArgumentException for a changed memory setting that is no JSON object or names a
      *         strategy there is none of, and for an agent left without a name or a model
      */
-    ManagedAgent agent(ManagedAgent agent, UiNode shown, FormBody body) {
+    public ManagedAgent agent(ManagedAgent agent, UiNode shown, FormBody body) {
         Set<String> changed = FormChanges.changed(shown, body);
         AgentDefinition definition = agent.definition();
         if (changed.contains("name")) definition = definition.withName(text(body, "name"));
@@ -108,7 +108,7 @@ final class AgentForm {
     }
 
     /** A new tool from what the form sent, under {@code toolId}: there is nothing stored for it to keep. */
-    ToolBinding newTool(ToolBindingId toolId, FormBody body) {
+    public ToolBinding newTool(ToolBindingId toolId, FormBody body) {
         return tool(new ToolBinding("", false, Map.of()).withMetadata(ToolBindingId.METADATA_KEY, toolId.value()),
                 body.data().keySet(), body);
     }
@@ -119,7 +119,7 @@ final class AgentForm {
      *
      * @throws IllegalArgumentException for changed overrides that are no JSON object
      */
-    ToolBinding tool(ToolBinding stored, UiNode shown, FormBody body) {
+    public ToolBinding tool(ToolBinding stored, UiNode shown, FormBody body) {
         return tool(stored, FormChanges.changed(shown, body), body);
     }
 

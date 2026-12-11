@@ -9,9 +9,11 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.adapter.catalog.DockerMcpCatalog;
+import ai.mindconnect.mcp.gateway.adapter.encryption.EncryptingMcpServerRepository;
 import ai.mindconnect.mcp.gateway.adapter.file.FileMcpStoreFactory;
 import ai.mindconnect.mcp.gateway.config.BundledMcpRegistrations;
 import ai.mindconnect.mcp.gateway.service.McpStartPolicy;
@@ -29,6 +31,7 @@ import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -64,6 +67,8 @@ public class McpGatewayAutoConfiguration {
      * The registrations, in the namespace of the call. The default namespace is
      * seeded here, before anything is served, because the first tool lookup happens
      * while the tool registry is being built; existing files are never overwritten.
+     * With an encryption key the values of {@code env} and {@code headers} are
+     * stored encrypted.
      */
     @Bean
     @ConditionalOnMissingBean({McpServerRepository.class, McpGateway.class})
@@ -74,14 +79,24 @@ public class McpGatewayAutoConfiguration {
             // The installation's default namespace: start-up works there when nothing else is bound.
             @Value("${mindconnect.namespace:local}") String defaultNamespace,
             @Value("${mindconnect.data.base-dir:./data}") String dataBaseDir,
-            JsonMapperFactory json) {
+            JsonMapperFactory json,
+            ObjectProvider<SecretCipher> encryption) {
         ScopeSupplier current = scope.getIfAvailable(ScopeSupplier::local);
-        McpServerRepository repository = stores.getIfAvailable(() -> fileStores(environment, dataBaseDir, json))
+        McpServerRepository stored = stores.getIfAvailable(() -> fileStores(environment, dataBaseDir, json))
                 .serverRepository(current);
+        SecretCipher key = encryption.getIfAvailable();
+        McpServerRepository repository = key == null ? stored : new EncryptingMcpServerRepository(stored, key);
         StartupScope.run(current, new Namespace(defaultNamespace),
                 () -> BundledMcpRegistrations.seed(repository,
                         InitialDataPatternResolver.resolve("classpath:initial-data/mcp-servers/*.json"), json));
         return repository;
+    }
+
+    /** Once the context is up, what was stored in plain is stored encrypted, in every namespace. */
+    @Bean
+    McpServerValueEncryption mcpServerValueEncryption(ListableBeanFactory beanFactory,
+            @Value("${mindconnect.namespace:local}") String defaultNamespace) {
+        return new McpServerValueEncryption(beanFactory, new Namespace(defaultNamespace));
     }
 
     /**

@@ -144,6 +144,17 @@ class AgentsArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("org.springframework..")
             .as("Levels: no module under agents/ outside agents/platform/spring depends on Spring");
 
+    /**
+     * The admin UI's services do the screens' work and its routes name their paths; the Spring controllers
+     * only delegate to them. Knowing no Spring and no servlet, they serve the same screens from another web
+     * framework.
+     */
+    @ArchTest
+    static final ArchRule adminUiServicesKnowNoWebFramework = noClasses()
+            .that().resideInAnyPackage("ai.mindconnect.adminui.ui.service..", "ai.mindconnect.adminui.ui.route..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
+            .as("Levels: the admin UI's services and routes know neither Spring nor servlets");
+
     /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
     @ArchTest
     static void springExceptionsStillUseSpring(JavaClasses classes) {
