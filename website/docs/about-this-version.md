@@ -27,6 +27,10 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
 - **One access policy decides who may do what.** It covers sessions, agents,
   tools, MCP servers, vector stores and skills. What a user may not read is
   not found. See [Permissions: who may do what](./agents/permissions.md).
+- **Voice conversations.** `/api/voice` is a WebSocket for talking with an
+  agent: audio in, the transcript and the answer back, spoken sentence by
+  sentence. Spoken output comes from the new LLM config type
+  `TEXT_TO_SPEECH`. See [Voice conversations](./agents/voice.md).
 - **In the chat**, a message sent while a turn runs is steered into it, and
   agents with the new memory tools remember the user across chats.
 
