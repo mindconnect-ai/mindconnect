@@ -184,6 +184,53 @@ class VoiceTurnTest {
         assertThat(events).noneMatch(event -> event.startsWith("speech:") || event.startsWith("audio:"));
     }
 
+    @Test
+    void a_hush_drops_what_is_to_come_and_what_follows_the_steering_is_spoken() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch hushed = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            asked.countDown();
+            if (text.startsWith("Das")) await(hushed);
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Erzähl"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta("Das ist der erste Satz. Das ist der zweite Satz. Das ist"));
+            await(hushed);
+            listener.delta(delta(" noch der alte Gedanke. "));
+            listener.event(event(new SessionStreamEvent.Steered("m1", "Lieber kürzer")));
+            listener.delta(delta("Gut, dann kürzer."));
+            listener.event(done("Gut, dann kürzer."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+        Thread running = Thread.ofVirtual().start(turn);
+
+        assertThat(await(asked)).isTrue();
+        turn.hush();
+        hushed.countDown();
+        running.join(5000);
+
+        assertThat(events).filteredOn(event -> event.startsWith("speech:"))
+                .containsExactly("speech: 1 Gut, dann kürzer.");
+    }
+
+    @Test
+    void a_turn_resumed_after_a_hush_speaks_on() throws Exception {
+        CountDownLatch resumed = new CountDownLatch(1);
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Erzähl"), true, listener -> Thread.ofVirtual().start(() -> {
+            await(resumed);
+            listener.delta(delta("Und weiter geht es."));
+            listener.event(done("Und weiter geht es."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+        Thread running = Thread.ofVirtual().start(turn);
+
+        turn.hush();
+        turn.resume();
+        resumed.countDown();
+        running.join(5000);
+
+        assertThat(events).contains("speech: 1 Und weiter geht es.");
+    }
+
     /** Waits for {@code latch} a few seconds at most; whether it opened. */
     private static boolean await(CountDownLatch latch) {
         try {

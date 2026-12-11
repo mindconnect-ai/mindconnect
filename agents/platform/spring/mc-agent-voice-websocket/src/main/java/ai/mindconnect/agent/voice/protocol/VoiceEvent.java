@@ -26,6 +26,14 @@ public sealed interface VoiceEvent {
         public String type() { return "transcript"; }
     }
 
+    /**
+     * What was just said went into the running turn, as the typed chat steers one: no new turn, the
+     * answer goes on and takes it up.
+     */
+    record Steered() implements VoiceEvent {
+        public String type() { return "steered"; }
+    }
+
     /** The turn stands in line behind another turn of the session, which has not ended yet. */
     record Queued(String turnId) implements VoiceEvent {
         public String type() { return "queued"; }

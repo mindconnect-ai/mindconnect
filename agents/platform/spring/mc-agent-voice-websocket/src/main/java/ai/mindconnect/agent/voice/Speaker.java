@@ -14,6 +14,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -22,7 +23,8 @@ import java.util.concurrent.LinkedBlockingQueue;
  * Speaks a turn's sentences in order while synthesizing ahead: a sentence's speech is asked for as soon
  * as it is cut, at most {@link #AHEAD} at once, so the next one is ready when the one before has gone
  * out. Sentences are added on the frames' thread, which never waits for a speech call; the turn's own
- * thread sends them, each speech event with its audio, in the order they were added.
+ * thread sends them, each speech event with its audio, in the order they were added. A hush drops
+ * what is still to come and adds nothing until the speaker resumes.
  */
 final class Speaker {
 
@@ -30,10 +32,10 @@ final class Speaker {
     /** At most this many speech calls of a turn run at once. */
     static final int AHEAD = 3;
     /** Put into the queue once the turn is done; the sending stops there. */
-    private static final Sentence END = new Sentence("", new CompletableFuture<>());
+    private static final Sentence END = new Sentence("", new CompletableFuture<>(), -1);
 
-    /** A sentence to be spoken and its speech, once it is there. */
-    private record Sentence(String text, CompletableFuture<LlmSpeechResult> speech) {}
+    /** A sentence to be spoken and its speech, once it is there; of the hushes so far, the how-manieth. */
+    private record Sentence(String text, CompletableFuture<LlmSpeechResult> speech, int hushes) {}
 
     private final VoiceContext context;
     private final SessionId sessionId;
@@ -45,6 +47,9 @@ final class Speaker {
     /** The turn's scope, which the speech calls run in on their own threads; set before the first sentence. */
     private volatile Scope scope;
     private volatile boolean cancelled;
+    private volatile boolean hushed;
+    /** How often it was hushed: a sentence added before the last hush is not sent. */
+    private volatile int hushes;
     private int seq;
 
     Speaker(VoiceContext context, SessionId sessionId, String voice, VoiceOutput output) {
@@ -62,8 +67,8 @@ final class Speaker {
     /** Adds a sentence and asks for its speech if fewer than {@link #AHEAD} calls run. Never waits. */
     synchronized void add(String sentence) {
         String text = SpokenTextFilter.spoken(sentence);
-        if (cancelled || text.isEmpty()) return;
-        Sentence next = new Sentence(text, new CompletableFuture<>());
+        if (cancelled || hushed || text.isEmpty()) return;
+        Sentence next = new Sentence(text, new CompletableFuture<>(), hushes);
         inOrder.add(next);
         notAsked.add(next);
         askWhatFits();
@@ -72,6 +77,24 @@ final class Speaker {
     /** No more sentences: the sending ends after the last one added. */
     void end() {
         inOrder.add(END);
+    }
+
+    /** Drops what is still to come: nothing added so far is sent, and nothing more is added until {@link #resume}. */
+    synchronized void hush() {
+        hushed = true;
+        hushes++;
+        notAsked.forEach(sentence -> sentence.speech().cancel(true));
+        notAsked.clear();
+        asking.forEach(Thread::interrupt);
+    }
+
+    /** Takes sentences again after a {@link #hush}. */
+    synchronized void resume() {
+        hushed = false;
+    }
+
+    boolean hushed() {
+        return hushed;
     }
 
     /** Stops: nothing more is sent, sentences not yet asked for are not, and the running calls are interrupted. */
@@ -91,18 +114,21 @@ final class Speaker {
 
     /** Sends one sentence's speech; one that could not be spoken is told as such, and the turn goes on. */
     private void sendOne(Sentence sentence) throws InterruptedException {
+        if (sentence.hushes() != hushes) return;
         LlmSpeechResult speech;
         try {
             speech = sentence.speech().get();
+        } catch (CancellationException e) {
+            return;
         } catch (ExecutionException e) {
-            if (cancelled) return;
+            if (cancelled || sentence.hushes() != hushes) return;
             Throwable cause = e.getCause();
             log.warn("Could not speak a sentence in session {}: {}", sessionId, cause.getMessage(), cause);
             output.send(new VoiceEvent.Error(Code.SPEECH_FAILED,
                     "Could not speak \"" + sentence.text() + "\": " + cause.getMessage()));
             return;
         }
-        if (cancelled) return;
+        if (cancelled || sentence.hushes() != hushes) return;
         output.send(new VoiceEvent.Speech(++seq, sentence.text(), speech.contentType()));
         output.sendAudio(speech.audio());
     }

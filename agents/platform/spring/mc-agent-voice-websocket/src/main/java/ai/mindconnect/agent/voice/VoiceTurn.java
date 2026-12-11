@@ -3,6 +3,7 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -118,6 +119,37 @@ final class VoiceTurn implements Runnable {
         return language == null ? request : request.withMetadata(VoiceTurnMetadata.LANGUAGE, language);
     }
 
+    /**
+     * Whether the turn still runs for this conversation: submitted, followed, and neither ended, nor
+     * waiting for an answer, nor cancelled. What is said meanwhile goes into it ({@link #steer}).
+     */
+    boolean running() {
+        return following != null && turnId != null && !cancelled && !asked && !ended;
+    }
+
+    /**
+     * Says {@code content} into the turn, as the typed chat steers a running turn; its answer to it is
+     * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.
+     */
+    Steering steer(List<ContentPart> content) {
+        TurnId running = turnId;
+        if (!running()) return Steering.TURN_NOT_RUNNING;
+        return context.registry().get(TurnService.class).steer(running, content);
+    }
+
+    /**
+     * Stops speaking what the answer has so far — the caller talks over it — while the turn goes on.
+     * What the agent writes after it took up what was said meanwhile is spoken again ({@link #resume}).
+     */
+    void hush() {
+        speaker.hush();
+    }
+
+    /** Speaks again after {@link #hush}: what was said meanwhile was nothing, so the answer goes on. */
+    void resume() {
+        speaker.resume();
+    }
+
     /** Stops the agent and the speaking; nothing more goes out for this turn. Runs in the conversation's scope. */
     void cancel() {
         cancelled = true;
@@ -156,13 +188,19 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
-                input.filename(), input.contentType(), language, null);
-        String text = context.transcription().transcribe(request).text();
+        String text = transcribed(context, input, language);
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
         return text;
+    }
+
+    /** What was said: the typed text, or the recording transcribed with the speech-to-text config. */
+    static String transcribed(VoiceContext context, Input input, String language) {
+        if (input.text() != null) return input.text();
+        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
+                input.filename(), input.contentType(), language, null);
+        return context.transcription().transcribe(request).text();
     }
 
     private void finish() {
@@ -191,6 +229,10 @@ final class VoiceTurn implements Runnable {
                 done = frame;
             } else if (PAUSES.contains(frame.type())) {
                 speakPending();
+            } else if ("steered".equals(frame.type()) && speaker.hushed()) {
+                // What it wrote before it took up what was said belongs to what the caller talked over.
+                splitter.flush();
+                speaker.resume();
             }
         }
 
