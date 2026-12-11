@@ -3,12 +3,11 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
+import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,7 +25,7 @@ public final class VoiceConversation {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceConversation.class);
 
-    private final VoicePorts ports;
+    private final VoiceContext context;
     private final Scope scope;
     private final UserId user;
     private final VoiceOutput output;
@@ -35,25 +34,31 @@ public final class VoiceConversation {
     private SessionId sessionId;
     private boolean speak;
     private VoiceTurn turn;
+    /** The recording outgrew one utterance: the rest of it is dropped until it ends or is cancelled. */
+    private boolean droppingUtterance;
 
     /** @param scope the handshake's scope: its namespace, on behalf of its user */
-    public VoiceConversation(VoicePorts ports, Scope scope, UserId user, VoiceOutput output) {
-        this.ports = ports;
+    public VoiceConversation(VoiceContext context, Scope scope, UserId user, VoiceOutput output) {
+        this.context = context;
         this.scope = scope;
         this.user = user;
         this.output = output;
     }
 
+    /**
+     * Opens the conversation. Refused as the REST API refuses it: a session the caller may not see as
+     * not found, one they may see but not write in as forbidden — thrown, for the connection to tell.
+     */
     public synchronized void start(VoiceCommand.Start command) {
         if (sessionId != null) {
-            output.send(new VoiceEvent.Error("already-started", "The conversation is already open"));
+            output.send(new VoiceEvent.Error(Code.ALREADY_STARTED, "The conversation is already open"));
             return;
         }
-        ports.scope().runIn(scope, () -> {
+        context.scope().runIn(scope, () -> {
             SessionId opened = openSession(command);
             start = command;
             sessionId = opened;
-            speak = ports.llmConfigRepository().findResolvedByName(ports.settings().textToSpeechConfig()).isPresent();
+            speak = context.llmConfigRepository().findResolvedByName(context.config().textToSpeechConfig()).isPresent();
         });
         log.info("Voice conversation open: session {} for {} (speech {})", sessionId, user, speak ? "on" : "off");
         output.send(new VoiceEvent.Ready(sessionId.value(), speak));
@@ -63,19 +68,25 @@ public final class VoiceConversation {
     }
 
     public synchronized void audio(byte[] chunk) {
-        if (utterance.size() + chunk.length > ports.settings().maxUtteranceBytes()) {
+        if (droppingUtterance) return;
+        if (utterance.size() + chunk.length > context.config().maxUtteranceBytes()) {
             utterance.reset();
-            output.send(new VoiceEvent.Error("utterance-too-long", "The recording is too long for one turn"));
+            droppingUtterance = true;
+            output.send(new VoiceEvent.Error(Code.UTTERANCE_TOO_LONG, "The recording is too long for one turn"));
             return;
         }
         utterance.writeBytes(chunk);
     }
 
     public synchronized void endOfUtterance() {
+        if (droppingUtterance) {
+            droppingUtterance = false;
+            return;
+        }
         byte[] audio = utterance.toByteArray();
         utterance.reset();
         if (audio.length == 0) {
-            output.send(new VoiceEvent.Error("nothing-heard", "No audio arrived for this turn"));
+            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "No audio arrived for this turn"));
             return;
         }
         run(VoiceTurn.Input.ofAudio(audio, start == null ? null : start.inputFormat()));
@@ -86,11 +97,11 @@ public final class VoiceConversation {
         run(VoiceTurn.Input.ofText(text));
     }
 
+    /** Cancels the conversation's turn — no other turn of the session — and drops the audio of this utterance. */
     public synchronized void cancel() {
-        VoiceTurn running = turn;
-        if (running != null) ports.scope().runIn(scope, running::cancel);
-        turn = null;
+        cancelTurn();
         utterance.reset();
+        droppingUtterance = false;
     }
 
     public void close() {
@@ -100,33 +111,33 @@ public final class VoiceConversation {
     /** Starts a turn on its own thread; a turn still running is interrupted by the new one. */
     private void run(VoiceTurn.Input input) {
         if (sessionId == null) {
-            output.send(new VoiceEvent.Error("not-started", "Send a start message first"));
+            output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
-        cancel();
-        String language = start.language() != null ? start.language() : ports.settings().language();
-        VoiceTurn next = new VoiceTurn(ports, sessionId, input, language, start.voice(), speak, output);
+        cancelTurn();
+        String language = start.language() != null ? start.language() : context.config().language();
+        VoiceTurn next = new VoiceTurn(context, sessionId, input, language, start.voice(), speak, output);
         turn = next;
-        Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> ports.scope().runIn(scope, next));
+        Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
+    }
+
+    private void cancelTurn() {
+        VoiceTurn running = turn;
+        if (running != null) context.scope().runIn(scope, running::cancel);
+        turn = null;
     }
 
     /**
-     * The session to talk in: one of the caller's to continue, as the REST API checks it before a chat
-     * message, or a new one on the named agent, opened for the caller as the REST API opens one.
+     * The session to talk in: one of the caller's to continue, checked as the REST API checks it before a
+     * chat message, or a new one on the agent, opened for the caller as {@code POST /api/sessions} opens one.
      */
     private SessionId openSession(VoiceCommand.Start command) {
         if (command.sessionId() != null && !command.sessionId().isBlank()) {
-            return ports.sessionAccess().owned(SessionId.of(command.sessionId()), user)
-                    .map(ManagedSession::id)
-                    .orElseThrow(() -> new IllegalArgumentException("No such session: " + command.sessionId()));
+            return context.sessionAccess().require(SessionId.of(command.sessionId()), user, AccessAction.WRITE).id();
         }
-        if (command.agent() == null || command.agent().isBlank()) {
-            throw new IllegalArgumentException("Name an agent or a session to continue");
+        if (command.agentId() == null || command.agentId().isBlank()) {
+            throw new IllegalArgumentException("Name an agentId or a sessionId to continue");
         }
-        AgentManagement agentManagement = ports.registry().get(AgentManagement.class);
-        ManagedAgent agent = agentManagement.findAgentByName(command.agent())
-                .or(() -> agentManagement.findAgentById(AgentId.of(command.agent())))
-                .orElseThrow(() -> new IllegalArgumentException("No such agent: " + command.agent()));
-        return ports.chatOpening().open(agent.id(), user, null, null, List.of()).id();
+        return context.chatOpening().open(AgentId.of(command.agentId()), user, null, null, List.of()).id();
     }
 }

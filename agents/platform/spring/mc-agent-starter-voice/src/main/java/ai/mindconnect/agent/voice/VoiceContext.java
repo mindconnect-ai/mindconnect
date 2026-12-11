@@ -16,16 +16,16 @@ import ai.mindconnect.plugin.PluginRegistry;
  * checked and driven through the same services the REST chat endpoint uses, so
  * the access policy and the runtime's turn handling are the same for both.
  *
- * @param registry where the agent management is found, in the scope of the calling thread
+ * @param registry where the turn service is found, in the scope of the calling thread
  */
-public record VoicePorts(PluginRegistry registry,
-                         ChatOpening chatOpening,
-                         SessionAccess sessionAccess,
-                         SessionTurns sessionTurns,
-                         TurnFrameStream frameStream,
-                         LlmTranscriptionGateway transcription,
-                         LlmSpeechGateway speech,
-                         LlmConfigRepository llmConfigRepository,
-                         ScopeSupplier scope,
-                         VoiceSettings settings) {
+public record VoiceContext(PluginRegistry registry,
+                           ChatOpening chatOpening,
+                           SessionAccess sessionAccess,
+                           SessionTurns sessionTurns,
+                           TurnFrameStream frameStream,
+                           LlmTranscriptionGateway transcription,
+                           LlmSpeechGateway speech,
+                           LlmConfigRepository llmConfigRepository,
+                           ScopeSupplier scope,
+                           VoiceConfig config) {
 }

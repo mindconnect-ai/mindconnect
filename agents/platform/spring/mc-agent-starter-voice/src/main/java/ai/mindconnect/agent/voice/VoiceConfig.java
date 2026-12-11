@@ -9,6 +9,6 @@ package ai.mindconnect.agent.voice;
  * @param language           the spoken language when a client names none
  * @param maxUtteranceBytes  how much audio one utterance may carry
  */
-public record VoiceSettings(String speechToTextConfig, String textToSpeechConfig, String language,
-                            int maxUtteranceBytes) {
+public record VoiceConfig(String speechToTextConfig, String textToSpeechConfig, String language,
+                          int maxUtteranceBytes) {
 }
