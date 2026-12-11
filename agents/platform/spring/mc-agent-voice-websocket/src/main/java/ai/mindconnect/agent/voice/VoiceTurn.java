@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
@@ -35,6 +36,12 @@ final class VoiceTurn implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(VoiceTurn.class);
     /** Put into the sentence queue once the agent is done; the speaker stops there. */
     private static final String END = "\u0000end";
+    /**
+     * Frames after which the answer's text pauses — for a tool, a sub-agent, or a question to the user —
+     * so what it wrote so far is a finished utterance and is spoken now, not once the agent writes on.
+     */
+    private static final Set<String> PAUSES = Set.of("tool_call_started", "sub_agent_started",
+            "interruption_requested");
 
     /** What the caller said: recorded audio, or typed text. */
     record Input(byte[] audio, String filename, String contentType, String text) {
@@ -172,7 +179,6 @@ final class VoiceTurn implements Runnable {
         for (String sentence = sentences.take(); !END.equals(sentence) && !cancelled; sentence = sentences.take()) {
             speakOne(sentence);
         }
-        if (!cancelled) speakOne(splitter.flush());
     }
 
     /** Speaks one sentence; one that cannot be spoken is told as such, and the turn goes on. */
@@ -220,6 +226,8 @@ final class VoiceTurn implements Runnable {
                 if (speak) sentences.addAll(splitter.add(frame.text()));
             } else if ("done".equals(frame.type())) {
                 done = frame;
+            } else if (PAUSES.contains(frame.type())) {
+                speakPending();
             }
         }
 
@@ -232,7 +240,18 @@ final class VoiceTurn implements Runnable {
         public void ended(String error) {
             failure = error;
             ended = !asked;
+            speakPending();
             sentences.add(END);
+        }
+
+        /**
+         * Puts what the splitter holds into the queue as a sentence of its own. The splitter is used on the
+         * frames' thread alone; the speaking thread only reads the queue.
+         */
+        private void speakPending() {
+            if (!speak) return;
+            String pending = splitter.flush();
+            if (!pending.isEmpty()) sentences.add(pending);
         }
     }
 }

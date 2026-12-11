@@ -2,7 +2,9 @@ package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,6 +96,36 @@ class VoiceTurnTest {
                 "audio: Wie war dein Tag?",
                 "done: Guten Morgen! Wie war dein Tag? COMPLETED",
                 "turn_done: ");
+    }
+
+    @Test
+    void what_the_agent_writes_before_a_tool_call_is_spoken_before_the_tools_result_and_only_once() {
+        String before = "Ich suche kurz im Internet.";
+        CountDownLatch spokenDuringTool = new CountDownLatch(1);
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Wetter?"), true, listener -> Thread.ofVirtual().start(() -> {
+            listener.delta(delta(before));
+            listener.event(event(new TurnStreamEvent.ToolCallStarted("c1", "web_search", Map.of())));
+            // The tool runs until the sentence is spoken, for at most a few seconds; the turn ends either way.
+            for (int i = 0; i < 300 && !events.contains("speech: 1 " + before); i++) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            if (events.contains("speech: 1 " + before)) spokenDuringTool.countDown();
+            listener.event(event(new TurnStreamEvent.ToolCallResult("c1", "web_search", "Sonne", Optional.empty())));
+            listener.delta(delta("Es scheint die Sonne."));
+            listener.event(done(before + "Es scheint die Sonne."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        }));
+
+        turn.run();
+
+        assertThat(spokenDuringTool.getCount()).as("spoken while the tool ran").isZero();
+        assertThat(spoken).extracting(LlmSpeechGatewayRequest::text)
+                .containsExactly(before, "Es scheint die Sonne.");
     }
 
     @Test
@@ -286,6 +319,10 @@ class VoiceTurnTest {
 
     private static TurnDelta delta(String text) {
         return new TurnDelta(TurnDelta.Kind.TEXT, SESSION, TURN, Optional.empty(), text);
+    }
+
+    private static TurnEvent event(StreamEvent event) {
+        return TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
     }
 
     private static TurnEvent done(String text) {
