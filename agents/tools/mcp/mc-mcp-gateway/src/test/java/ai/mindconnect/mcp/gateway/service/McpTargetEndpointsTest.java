@@ -78,7 +78,8 @@ class McpTargetEndpointsTest {
                 Map.of("${" + UNSET + "}", "value"), List.of(), List.of()));
 
         assertThat(spawn.args()).contains("mcp/${" + UNSET + "}");
-        assertThat(spawn.args()).containsSubsequence("-e", "${" + UNSET + "}=value");
+        assertThat(spawn.args()).containsSubsequence("-e", "${" + UNSET + "}");
+        assertThat(spawn.env()).containsEntry("${" + UNSET + "}", "value");
     }
 
     @Test
@@ -86,7 +87,8 @@ class McpTargetEndpointsTest {
         McpStdioSpawn spawn = (McpStdioSpawn) endpoints.toEndpoint(new McpTarget.Docker(
                 "mcp/github", List.of(), Map.of("MODE", "read-only"), List.of(), List.of()));
 
-        assertThat(spawn.args()).containsSubsequence("-e", "MODE=read-only");
+        assertThat(spawn.args()).containsSubsequence("-e", "MODE");
+        assertThat(spawn.env()).containsEntry("MODE", "read-only");
     }
 
     @Test
@@ -101,8 +103,9 @@ class McpTargetEndpointsTest {
         assertThat(spawn.command()).isEqualTo("podman");
         assertThat(spawn.args()).containsSubsequence("run", "-i", "--rm")
                 .containsSubsequence("-v", existingHostDir + ":/root/.gmail-mcp")
-                .containsSubsequence("-e", "GMAIL_OAUTH_PATH=/root/.gmail-mcp/keys.json")
+                .containsSubsequence("-e", "GMAIL_OAUTH_PATH")
                 .containsSubsequence("--memory=512m", "mcp/gmail:latest");
+        assertThat(spawn.env()).containsEntry("GMAIL_OAUTH_PATH", "/root/.gmail-mcp/keys.json");
     }
 
     @Test
