@@ -16,7 +16,6 @@ import ai.mindconnect.agent.api.service.AgentEdit;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
@@ -44,8 +43,8 @@ public class AgentUiService {
     private static final String AGENTS = "agents";
     private static final String NAME_TAKEN = "NAME_TAKEN";
 
+    /** Where the installation's default model is asked for. */
     private final PluginRegistry registry;
-    private final AgentManagement agentManagement;
     private final AgentService agentService;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
@@ -57,14 +56,14 @@ public class AgentUiService {
     private final DefinitionAccess access;
 
     public AgentUiService(PluginRegistry registry,
+                          AgentService agentService,
                           LlmConfigService llmConfigService,
                           ObjectMapper objectMapper,
                           Supplier<Optional<SkillRepository>> skillRepository,
                           AgentDetailView detail,
                           DefinitionAccess access) {
         this.registry = registry;
-        this.agentManagement = registry.get(AgentManagement.class);
-        this.agentService = new AgentService(registry);
+        this.agentService = agentService;
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
         this.skillRepository = skillRepository;
@@ -75,7 +74,7 @@ public class AgentUiService {
 
     @UiGet
     public UiPage list(@UiQuery String q) {
-        return new AgentListPage(filterAgents(agentManagement.getAgents(), q), q).render();
+        return new AgentListPage(filterAgents(agentService.getAgents(), q), q).render();
     }
 
     @UiPost("/search")
@@ -105,7 +104,7 @@ public class AgentUiService {
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentManagement.getAgents(), objectMapper,
+        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentService.getAgents(), objectMapper,
                 skills());
     }
 
@@ -202,7 +201,8 @@ public class AgentUiService {
     public UiPatch skillsField(@UiQuery("id") String idValue, Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agentManagement.findAgentById(AgentId.of(idValue)).orElse(null);
+                : agentService.getAgents().stream()
+                        .filter(each -> each.id().value().equals(idValue)).findFirst().orElse(null);
         var picker = formComponent(agent);
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
                 picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
@@ -221,7 +221,7 @@ public class AgentUiService {
     @UiDelete("/{id}")
     public UiPage delete(String id) {
         agentService.delete(AgentId.of(id));
-        return new AgentListPage(agentManagement.getAgents()).render();
+        return new AgentListPage(agentService.getAgents()).render();
     }
 
     private ManagedAgent find(String idValue) {
@@ -230,7 +230,7 @@ public class AgentUiService {
 
     /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
     private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentManagement.getAgents(),
+        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentService.getAgents(),
                 objectMapper, skills());
     }
 

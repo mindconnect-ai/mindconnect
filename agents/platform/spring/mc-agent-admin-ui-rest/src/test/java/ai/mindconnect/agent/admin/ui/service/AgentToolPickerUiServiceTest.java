@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -73,7 +74,7 @@ class AgentToolPickerUiServiceTest {
         };
         var mappers = new JsonMapperFactory(List.of());
         var detail = new AgentDetailView(registry, Optional::empty, mappers, tools);
-        service = new AgentToolPickerUiService(registry, tools, json, detail, Optional::empty);
+        service = new AgentToolPickerUiService(new AgentService(registry), tools, json, detail, Optional::empty);
     }
 
     private String base() {

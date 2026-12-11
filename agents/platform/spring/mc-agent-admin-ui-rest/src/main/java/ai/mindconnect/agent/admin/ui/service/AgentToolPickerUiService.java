@@ -11,7 +11,6 @@ import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.chat.ui.ChatConnections;
@@ -19,8 +18,6 @@ import ai.mindconnect.agent.chat.ui.component.ConnectionChips;
 import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
-import ai.mindconnect.common.DomainException;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
@@ -37,7 +34,7 @@ import java.util.function.Supplier;
 /**
  * "Choose tools" on an agent's Tools tab: the chat's tool picker over the agent itself. Every tool
  * the registry offers, by group, is Off, On or Search; every click saves at once and redraws the
- * picker and the tool table behind it in place. An agent that is not there is {@link DomainException} NOT_FOUND.
+ * picker and the tool table behind it in place. An agent that is not there is {@link ai.mindconnect.common.DomainException} NOT_FOUND.
  */
 @UiEndpoint(name = "AgentToolPicker", value = "/admin/api/agents/{id}/tools/picker",
         routes = "ai.mindconnect.agent.admin.ui.route")
@@ -45,7 +42,6 @@ public class AgentToolPickerUiService {
 
     private static final String DIALOG_ID = "tool-picker-dialog";
 
-    private final AgentManagement agentManagement;
     private final ToolRegistry toolRegistry;
     private final AgentForm form;
     private final AgentDetailView detail;
@@ -54,13 +50,12 @@ public class AgentToolPickerUiService {
     private final ConnectionChips connectionChips;
 
     /** @param connections optional: without them no group shows whether its accounts work */
-    public AgentToolPickerUiService(PluginRegistry registry, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+    public AgentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
                                     AgentDetailView detail, Supplier<Optional<ChatConnections>> connections) {
-        this.agentManagement = registry.get(AgentManagement.class);
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.agentService = new AgentService(registry);
+        this.agentService = agentService;
         this.connectionChips = new ConnectionChips(toolRegistry, connections.get().orElse(ChatConnections.NONE));
     }
 
@@ -131,7 +126,6 @@ public class AgentToolPickerUiService {
     }
 
     private ManagedAgent agent(String idValue) {
-        return agentManagement.findAgentById(AgentId.of(idValue))
-                .orElseThrow(() -> DomainException.notFound("Agent", idValue));
+        return agentService.getAgent(AgentId.of(idValue));
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -90,7 +91,7 @@ class AgentUiEndpointTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        var service = new AgentUiService(registry,
+        var service = new AgentUiService(registry, new AgentService(registry),
                 new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
                         new InMemoryLlmPriceRepository(TenantScope.local())),
                 json, Optional::empty,
@@ -105,7 +106,7 @@ class AgentUiEndpointTest {
         vanishing.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        var tools = new AgentToolUiService(vanishing, noTools, json,
+        var tools = new AgentToolUiService(new AgentService(vanishing), noTools, json,
                 new AgentDetailView(vanishing, Optional::empty, mappers, noTools), mappers);
         var router = UiEndpointConfig.refusals(new UiRouter()
                 .add(AgentBinding.bind(service))

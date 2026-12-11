@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -79,7 +80,7 @@ class AgentUiServiceTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        service = new AgentUiService(registry,
+        service = new AgentUiService(registry, new AgentService(registry),
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
                 Optional::empty,
                 new AgentDetailView(registry, Optional::empty,

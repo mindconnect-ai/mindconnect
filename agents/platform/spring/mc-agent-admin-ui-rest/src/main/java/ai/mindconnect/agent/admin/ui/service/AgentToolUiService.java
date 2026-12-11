@@ -16,14 +16,12 @@ import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -45,7 +43,6 @@ import java.util.Set;
 @UiEndpoint(name = "AgentTool", value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolUiService {
 
-    private final AgentManagement agentManagement;
     private final ToolRegistry toolRegistry;
     private final AgentForm form;
     private final AgentDetailView detail;
@@ -53,13 +50,12 @@ public class AgentToolUiService {
     /** The mapper the tool components write with, made once rather than on every render. */
     private final ObjectMapper json;
 
-    public AgentToolUiService(PluginRegistry registry, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+    public AgentToolUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
                               AgentDetailView detail, JsonMapperFactory json) {
-        this.agentManagement = registry.get(AgentManagement.class);
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.agentService = new AgentService(registry);
+        this.agentService = agentService;
         this.json = json.create();
     }
 
@@ -180,8 +176,7 @@ public class AgentToolUiService {
     }
 
     private ManagedAgent agent(String idValue) {
-        return agentManagement.findAgentById(AgentId.of(idValue))
-                .orElseThrow(() -> DomainException.notFound("Agent", idValue));
+        return agentService.getAgent(AgentId.of(idValue));
     }
 
     /** The agent's tool with this id; also the test dialog's lookup. */

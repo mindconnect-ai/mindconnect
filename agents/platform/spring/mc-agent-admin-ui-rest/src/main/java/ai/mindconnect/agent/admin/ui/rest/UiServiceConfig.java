@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.service.AccessUiService;
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.admin.ui.service.AgentDetailView;
 import ai.mindconnect.agent.admin.ui.service.AgentUiService;
 import ai.mindconnect.agent.admin.ui.service.DefinitionAccess;
@@ -70,10 +71,10 @@ public class UiServiceConfig {
     }
 
     @Bean
-    AgentUiService agentUiService(PluginRegistry registry, LlmConfigService llmConfigService, ObjectMapper objectMapper,
-                                  ObjectProvider<SkillRepository> skillRepository, AgentDetailView detail,
-                                  DefinitionAccess access) {
-        return new AgentUiService(registry, llmConfigService, objectMapper,
+    AgentUiService agentUiService(PluginRegistry registry, AgentService agentService, LlmConfigService llmConfigService,
+                                  ObjectMapper objectMapper, ObjectProvider<SkillRepository> skillRepository,
+                                  AgentDetailView detail, DefinitionAccess access) {
+        return new AgentUiService(registry, agentService, llmConfigService, objectMapper,
                 () -> Optional.ofNullable(skillRepository.getIfAvailable()), detail, access);
     }
 
