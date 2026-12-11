@@ -151,7 +151,7 @@ public class WorkflowAdminService {
         if (found.isEmpty()) {
             return false;
         }
-        runCheck.requireDelete(found.get().storedWorkflowId(), found.get().getStartedBy());
+        runCheck.requireDelete(found.get().getWorkflowId(), found.get().getStartedBy());
         return workflowInstanceRepository.delete(instanceId);
     }
 
@@ -160,7 +160,7 @@ public class WorkflowAdminService {
     }
 
     private boolean reads(WorkflowInstanceSnapshot snapshot) {
-        return runCheck.reads(snapshot.storedWorkflowId(), snapshot.getStartedBy());
+        return runCheck.reads(snapshot.getWorkflowId(), snapshot.getStartedBy());
     }
 
     /** Resume paths only: a finished instance is history, not a suspension. */

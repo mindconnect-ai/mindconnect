@@ -198,9 +198,7 @@ public class McpGatewayUiController {
      */
     @PostMapping("/api/{id}/refresh")
     public UiPage refresh(@PathVariable String id) {
-        McpServerId server = McpServerId.of(id);
-        admin.refresh(server);
-        gateway.tools(server);             // ask now, not at some later lookup
+        admin.refresh(McpServerId.of(id));
         return edit(id);
     }
 

@@ -3,6 +3,9 @@ package ai.mindconnect.agent.tools.workflow.step;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
+import ai.mindconnect.workflow.execution.BaseStepContainerInstance;
+import ai.mindconnect.workflow.execution.ForEachStep;
+import ai.mindconnect.workflow.execution.StepContainerInstance;
 import ai.mindconnect.workflow.execution.WorkflowContext;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -70,13 +73,23 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
     }
 
     /**
-     * Where this step sits in its workflow: the names of the blocks around it, outermost first — a called
-     * workflow's among them —, and its own; without the workflow's name, which may change while its id stays.
+     * Where this step sits in its workflow, by the names its definition gives: the steps around it, outermost
+     * first — a called workflow's call among them —, and its own; without the workflow's name, which may change
+     * while its id stays, and without a for-each's iterations, so every iteration and every run is the same.
      */
     private List<String> stepPath() {
-        List<String> names = new ArrayList<>(getVariableScope().getScopeNamesHierarchy());
+        List<String> names = new ArrayList<>();
+        names.add(getConfig().getName());
+        StepContainerInstance<?> at = getContainer();
+        while (at instanceof BaseStepContainerInstance<?> container && container.getParent() != null) {
+            // An iteration's block is the for-each's own doing, named by its index.
+            if (!(container.getParent() instanceof ForEachStep)) {
+                names.add(container.getConfig().getName());
+            }
+            at = container.getParent();
+        }
         Collections.reverse(names);
-        return names.size() > 1 ? names.subList(1, names.size()) : names;
+        return names;
     }
 
     /**

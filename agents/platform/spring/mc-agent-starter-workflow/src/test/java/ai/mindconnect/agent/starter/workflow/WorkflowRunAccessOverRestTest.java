@@ -49,8 +49,9 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
  * The runs of a stored workflow over REST, as {@link AccessRunCheck} rules them: a run is seen by whoever
  * started it and by those overseeing the namespace, both only with READ on the workflow; deleted by whoever
  * started it or may manage the workflow; resumed by those who may see it and use the workflow. One that may
- * not be seen is not there — not listed, 404. A run that names nobody, as those kept before runs did, only the
- * overseers and the workflow's managers see and delete; it resumes by its workflow's name, as before.
+ * not be seen is not there — not listed, 404. A run kept before runs named their stored workflow and their
+ * starter is known only by its workflow's name, which may be another workflow's id: only the overseers see,
+ * delete and resume it — the workflow's managers not —, and it resumes by that name, as before.
  */
 class WorkflowRunAccessOverRestTest {
 
@@ -61,8 +62,8 @@ class WorkflowRunAccessOverRestTest {
     private volatile String user;
 
     /**
-     * alice and bob read and use {@code flow}; olga oversees the namespace and reads it; mia reads, uses and
-     * manages it.
+     * alice and bob read and use {@code flow}; olga oversees the namespace and reads it, otto oversees it and
+     * reads and uses it; mia reads, uses and manages it.
      */
     private final AccessGuard guard = new AccessGuard() {
         @Override
@@ -73,13 +74,13 @@ class WorkflowRunAccessOverRestTest {
         @Override
         public boolean allows(UserId who, AccessAction action, AccessResource what) {
             if (what.equals(AccessResource.Session.any())) {
-                return who.value().equals("olga") && action == AccessAction.READ;
+                return Set.of("olga", "otto").contains(who.value()) && action == AccessAction.READ;
             }
             if (!(what instanceof AccessResource.Workflow)) {
                 return false;
             }
             Set<AccessAction> granted = switch (who.value()) {
-                case "alice", "bob" -> Set.of(AccessAction.READ, AccessAction.USE);
+                case "alice", "bob", "otto" -> Set.of(AccessAction.READ, AccessAction.USE);
                 case "olga" -> Set.of(AccessAction.READ);
                 case "mia" -> Set.of(AccessAction.READ, AccessAction.USE, AccessAction.MANAGE);
                 default -> Set.of();
@@ -166,7 +167,7 @@ class WorkflowRunAccessOverRestTest {
     }
 
     @Test
-    void an_older_run_naming_nobody_is_only_the_overseers_and_managers_and_resumes_by_its_name() throws Exception {
+    void an_older_run_is_only_the_overseers_and_resumes_by_its_name() throws Exception {
         String first = older(start("alice"));
         String second = older(start("alice"));
 
@@ -182,6 +183,12 @@ class WorkflowRunAccessOverRestTest {
         mvc.perform(delete("/api/workflow-instances/" + second)).andExpect(status().isNoContent());
 
         as("mia");
+        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/workflow-instances/" + first + "/resume")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
+
+        as("otto");
         mvc.perform(get("/api/workflow-instances/" + first)).andExpect(status().isOk());
         mvc.perform(post("/api/workflow-instances/" + first + "/resume")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcome").value("SUCCESS"));

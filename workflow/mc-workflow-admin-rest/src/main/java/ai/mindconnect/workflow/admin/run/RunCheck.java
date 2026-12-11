@@ -21,7 +21,8 @@ public interface RunCheck {
 
     /**
      * Whether a run of the workflow stored under {@code workflowId}, started for {@code startedBy}
-     * ({@code null} for nobody known), may be seen; one that may not is not there.
+     * ({@code null} for nobody known), may be seen; one that may not is not there. {@code workflowId} is
+     * {@code null} for a run kept before runs named their stored workflow, known only by the workflow's name.
      */
     default boolean reads(String workflowId, String startedBy) {
         return true;

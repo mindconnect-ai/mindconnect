@@ -17,10 +17,12 @@ import ai.mindconnect.workflow.admin.run.RunCheck;
  *   <li>starting one, a run or a resume, needs {@link AccessAction#USE} on the workflow, as the tool
  *       {@code workflow_<id>} does;</li>
  *   <li>seeing a run needs {@link AccessAction#READ} on the workflow, and the run being the caller's own or
- *       the caller overseeing the namespace's sessions; a run that names nobody, one kept before runs did,
- *       only the overseers and those who may {@link AccessAction#MANAGE manage} the workflow see;</li>
- *   <li>deleting a run it may see needs the run being its own, or {@code MANAGE} on the workflow; one that
- *       names nobody the overseers may delete too.</li>
+ *       the caller overseeing the namespace's sessions; a run started for nobody only the overseers and those
+ *       who may {@link AccessAction#MANAGE manage} the workflow see;</li>
+ *   <li>deleting a run it may see needs the run being its own, or {@code MANAGE} on the workflow; one started
+ *       for nobody the overseers may delete too;</li>
+ *   <li>a run kept before runs named their stored workflow is known only by the workflow's name, which may
+ *       be another workflow's id: only the overseers see, delete and resume it.</li>
  * </ul>
  */
 final class AccessRunCheck implements RunCheck {
@@ -52,6 +54,9 @@ final class AccessRunCheck implements RunCheck {
         if (found.isEmpty() || caller.isEmpty()) {
             return true;
         }
+        if (workflowId == null) {
+            return oversees(found.get());
+        }
         AccessResource workflow = AccessResource.Workflow.of(workflowId);
         if (!found.get().allows(AccessAction.READ, workflow)) {
             return false;
@@ -67,6 +72,10 @@ final class AccessRunCheck implements RunCheck {
         Optional<AccessGuard> found = guard.get();
         Optional<UserId> caller = user.get();
         if (found.isEmpty() || caller.isEmpty()) {
+            return;
+        }
+        if (workflowId == null) {
+            found.get().require(AccessAction.READ, AccessResource.Session.any());
             return;
         }
         boolean own = startedBy != null && startedBy.equals(caller.get().value());

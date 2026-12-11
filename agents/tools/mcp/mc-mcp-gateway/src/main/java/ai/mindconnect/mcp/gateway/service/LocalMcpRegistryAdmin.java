@@ -122,7 +122,9 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         }
         stored.ifPresent(this::requireManage);
         gateway.forget(id);
-        log.info("MCP server '{}': discovery dropped, next lookup asks again", id);
+        // Asked again now, so the answer is there to show; only a server one may read is reached.
+        gateway.tools(id);
+        log.info("MCP server '{}': discovered again", id);
     }
 
     @Override

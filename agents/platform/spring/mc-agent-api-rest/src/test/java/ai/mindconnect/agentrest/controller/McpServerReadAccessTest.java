@@ -5,7 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.sun.net.httpserver.HttpServer;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -113,6 +117,46 @@ class McpServerReadAccessTest {
             assertThat(admin.findById(McpServerId.of("secret"))).isEmpty();
             assertThat(gateway.servers()).as("the gateway resolves servers for the agents unfiltered")
                     .extracting(info -> info.id()).contains(McpServerId.of("secret"), McpServerId.of("open"));
+        }
+    }
+
+    @Test
+    void refreshing_a_server_one_may_not_read_does_not_reach_it() throws Exception {
+        // Only the hidden server's own address counts: the list shown afterwards asks the readable one.
+        AtomicInteger reached = new AtomicInteger();
+        AtomicInteger openReached = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            (exchange.getRequestURI().getPath().startsWith("/secret") ? reached : openReached).incrementAndGet();
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        server.start();
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            registry.provide(AccessGuard.class, () -> guard);
+            registry.install(new McpGatewayPlugin());
+            registry.start();
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(new McpServerRegistration(McpServerId.of("secret"), "Hidden Vault", null, true, "vault",
+                    new McpTarget.Http(URI.create(base + "/secret/mcp"), Map.of()), null));
+            admin.save(new McpServerRegistration(McpServerId.of("open"), "Open Shelf", null, true, "shelf",
+                    new McpTarget.Http(URI.create(base + "/open/mcp"), Map.of()), null));
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(new McpGatewayUiController(admin,
+                            registry.get(McpGateway.class), null, new JsonMapperFactory(List.of()), null))
+                    .setControllerAdvice(new AccessDeniedAdvice()).build();
+            secretHidden = true;
+            reached.set(0);
+            openReached.set(0);
+
+            mvc.perform(post("/mcp-gateway/api/secret/refresh")).andExpect(status().isOk());
+            assertThat(reached).as("a server one may not read is not reached").hasValue(0);
+
+            mvc.perform(post("/mcp-gateway/api/open/refresh")).andExpect(status().isOk());
+            assertThat(openReached.get()).as("one one may read is asked again right away").isPositive();
+            assertThat(reached).hasValue(0);
+        } finally {
+            server.stop(0);
         }
     }
 }
