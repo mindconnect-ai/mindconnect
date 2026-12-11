@@ -140,6 +140,8 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
 | `http` | a remote endpoint over streamable HTTP — https unless it is on localhost |
 
 - **Try before you save.** *Test connection* starts the server once and lists its tools.
+- **Who may use it.** The row's **Access** button restricts a server's tools to groups and
+  people of the namespace — see [Groups and grants](permissions.md#groups-and-grants).
 - **Suggestions.** With `MC_MCP_CATALOG_ENABLED=true` the screen searches Docker's MCP
   catalog and prefills a registration; required secrets arrive as `${NAME}`
   placeholders to replace with the value.

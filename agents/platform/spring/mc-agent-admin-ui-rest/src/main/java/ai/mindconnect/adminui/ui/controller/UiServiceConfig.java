@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.AccessRoutes;
 import ai.mindconnect.adminui.ui.service.AccessUiService;
 import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import ai.mindconnect.adminui.ui.service.AgentUiService;
@@ -13,6 +14,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,6 +44,12 @@ public class UiServiceConfig {
     @Bean
     AccessUiService accessUiService(DefinitionAccess access) {
         return new AccessUiService(access);
+    }
+
+    /** Tells the MCP servers' screen, a module of its own, to offer the access dialog, and where it opens. */
+    @Bean
+    public static McpServerAccessDialog mcpServerAccessDialog() {
+        return new McpServerAccessDialog(AccessRoutes.API + "/mcp-servers");
     }
 
     @Bean

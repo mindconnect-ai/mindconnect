@@ -193,8 +193,8 @@ opening a session on `helpdesk` is refused. `clearGrants` opens a definition to 
 
 In the Admin UI a namespace's card has a **Groups** table for its admins — a group's members are entered
 like an invitation. The agent and skill forms have an **Access** field, *Everyone in the namespace* or
-*Selected groups and people*; tools and vector stores have an **Access** button that opens the same in a
-dialog. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`,
+*Selected groups and people*; tools, MCP servers and vector stores have an **Access** button that opens
+the same in a dialog — an MCP server's grants go by its display name, which its tools are checked against. The REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`,
 and `GET`, `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
 `vector-stores`, `skills` — for the managers alone, 403 for anybody else.
 

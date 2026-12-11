@@ -6,6 +6,7 @@ import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -44,13 +45,16 @@ public class McpGatewayUiController {
     /** Null when this installation offers no catalog to browse. */
     private final McpCatalog catalog;
     private final McpTargetForm mcpTargetForm;
+    /** Null when the host serves no dialog of who may use a server. */
+    private final McpServerAccessDialog accessDialog;
 
     public McpGatewayUiController(McpRegistryAdmin admin, McpGateway gateway, McpCatalog catalog,
-                                  JsonMapperFactory json) {
+                                  JsonMapperFactory json, McpServerAccessDialog accessDialog) {
         this.admin = admin;
         this.gateway = gateway;
         this.catalog = catalog;
         this.mcpTargetForm = new McpTargetForm(json);
+        this.accessDialog = accessDialog;
     }
 
     @GetMapping
@@ -61,7 +65,7 @@ public class McpGatewayUiController {
     @GetMapping("/api")
     public UiPage list() {
         return UiPage.of(McpServerListView.BASE,
-                new McpServerListView(admin.all(), gateway, catalog != null).render());
+                new McpServerListView(admin.all(), gateway, catalog != null, accessDialog).render());
     }
 
     /** The catalog screen; the search field posts back here. */

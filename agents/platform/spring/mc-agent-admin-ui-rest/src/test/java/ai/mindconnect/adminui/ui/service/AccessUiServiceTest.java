@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.service;
 
+import ai.mindconnect.adminui.ui.controller.UiServiceConfig;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -57,6 +58,18 @@ class AccessUiServiceTest {
 
         service.save("tools", "web_search", Map.of("access", "EVERYONE", "accessWho", List.of("user:bob@local")));
         assertThat(grants()).isEmpty();
+    }
+
+    @Test
+    void theMcpServersScreenOpensThisDialog_andItsGrantIsOnTheServer() throws Exception {
+        assertThat(UiServiceConfig.mcpServerAccessDialog().path()).isEqualTo("/admin/api/access/mcp-servers");
+
+        service.save("mcp-servers", "GitHub Tools", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
+
+        assertThat(grants()).singleElement().satisfies(grant -> {
+            assertThat(grant.kind()).isEqualTo(AccessGrant.Kind.MCP_SERVER);
+            assertThat(grant.name()).isEqualTo("GitHub Tools");
+        });
     }
 
     @Test
