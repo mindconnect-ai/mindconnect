@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.VectorStoreUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.api.rest.service.VectorStoreContents.Chunk;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.common.Page;
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 public final class VectorStoreChunksComponent implements UiComponent {
 
     public static final String ID = "vs-chunks";
-    private static final String BASE = VectorStoreUiServiceRoutes.LIST.path();
+    private static final String BASE = VectorStoreRoutes.LIST.path();
 
     private final String store;
     private final String query;

@@ -41,7 +41,7 @@ import java.util.function.Supplier;
  * and this UI has no business writing into somebody's repository or home
  * directory — so a file-borne skill has a detail view and no buttons.
  */
-@UiEndpoint(value = SkillUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Skill", value = SkillUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class SkillUiService {
 
     public static final String API = "/admin/api/skills";
@@ -108,8 +108,9 @@ public class SkillUiService {
      *
      * @throws DomainException NOT_FOUND for no such skill
      */
-    public String markdown(String id, UserId user) {
-        return find(id, user).toMarkdown();
+    @UiGet("/{id}/markdown")
+    public UiResponse markdown(String id, @UiValue UserId user) {
+        return UiResponse.text(find(id, user).toMarkdown(), "text/markdown");
     }
 
     /** The detail screen of the new skill, a {@link UiPage}, or a {@link UiPatch} toast that keeps the form. */

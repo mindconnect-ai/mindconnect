@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.AccessUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
@@ -120,7 +120,7 @@ public final class ToolCatalogComponent implements UiComponent {
         content.child(UiAction.secondary("settings-" + e.name(), "Settings").icon("tools")
                 .dispatch("GET", "/admin/api/tools/" + e.name() + "/settings"));
         content.child(UiAction.secondary("access-" + e.name(), "Access").icon("lock")
-                .dispatch("GET", AccessUiServiceRoutes.DIALOG.url("tools", e.name())));
+                .dispatch("GET", AccessRoutes.DIALOG.url("tools", e.name())));
         return UiList.Item.of("tool-" + e.name(), e.name())
                 .content(content)
                 // Client-controlled: the user's toggle survives any re-render.

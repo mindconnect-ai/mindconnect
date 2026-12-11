@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.route;
 
-import ai.mindconnect.agent.admin.ui.rest.SessionUiController;
 import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,11 +20,7 @@ class ControllerRoutesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"s1", "a b/c?d&é"})
-    void sessions(String id) {
-        assertThat(SessionRoutes.trace(id, RoutePath.ROW_ID))
-                .isEqualTo(trigger(on(SessionUiController.class).getTrace(id, ROW)));
-        assertThat(SessionRoutes.searchTraces(id, "f"))
-                .isEqualTo(trigger(on(SessionUiController.class).searchTraces(id, null), "f"));
+    void chat(String id) {
         assertThat(ChatRoutes.startSession(id)).isEqualTo(trigger(on(ChatUiController.class).startSession(id, null)));
         assertThat(ChatRoutes.session(RoutePath.ROW_ID)).isEqualTo(trigger(on(ChatUiController.class).getSession(ROW, null)));
         assertThat(ChatRoutes.session(id)).isEqualTo(trigger(on(ChatUiController.class).getSession(id, null)));

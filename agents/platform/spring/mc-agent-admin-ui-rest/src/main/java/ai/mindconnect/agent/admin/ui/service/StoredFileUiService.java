@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -26,7 +28,7 @@ import java.util.Optional;
  * gives the signed-in user — their own and those stored before creators were
  * recorded. Only a file's uploader deletes it.
  */
-@UiEndpoint(value = StoredFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "StoredFile", value = StoredFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class StoredFileUiService {
 
     public static final String API = "/admin/vector-stores/files";
@@ -48,9 +50,9 @@ public class StoredFileUiService {
      * who put them there.
      */
     @UiPost("/upload")
-    public UiPage upload(List<UiUploadedFile> files, @UiValue UserId creator) {
+    public UiPage upload(@UiUploaded(value = UPLOAD_FIELD, required = true) List<UiUploadedFile> files,
+                         @UiValue UserId creator) {
         for (UiUploadedFile file : files) {
-            if (!UPLOAD_FIELD.equals(file.field())) continue;
             try (var content = file.content().open()) {
                 fileStore.save(file.name(), file.contentType(), content, creator.value());
             } catch (RuntimeException e) {
@@ -63,12 +65,13 @@ public class StoredFileUiService {
     }
 
     /**
-     * What the Files API would give {@code caller}: the Files API takes bearer tokens only, so the browser
-     * downloads here, with its session.
+     * What the Files API would give {@code caller}, as an attachment: the Files API takes bearer tokens only, so the
+     * browser downloads here, with its session.
      */
-    public FileDownload download(String id, UserId caller) throws IOException {
+    @UiGet("/{id}/content")
+    public UiResponse download(String id, @UiValue UserId caller) {
         StoredFile file = readable(id, caller).orElseThrow(() -> DomainException.notFound("File", id));
-        return new FileDownload(file.name(), file.contentType(), -1, false, fileStore.content(file.id()));
+        return UiResponse.file(file.name(), file.contentType(), -1, () -> fileStore.content(file.id()));
     }
 
     /** Where the file is used, as a dialog over the files tab. */

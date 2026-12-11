@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -42,7 +43,7 @@ import java.util.function.Supplier;
  * deleted; it answers as one that does not exist. What the caller may see but
  * not do is refused with a note.
  */
-@UiEndpoint(value = VectorStoreUiService.PAGE, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "VectorStore", value = VectorStoreUiService.PAGE, routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreUiService {
 
     /** The screen's address, in the browser and for its endpoints. */
@@ -135,12 +136,11 @@ public class VectorStoreUiService {
      * the others still go in.
      */
     @UiPost("/stores/{name}/upload")
-    public UiPage upload(String name, List<UiUploadedFile> files) {
+    public UiPage upload(String name, @UiUploaded(value = UPLOAD_FIELD, required = true) List<UiUploadedFile> files) {
         return onStore(name, () -> {
             vectorStoreService.store(name);
             StringBuilder message = new StringBuilder();
             for (UiUploadedFile file : files) {
-                if (!UPLOAD_FIELD.equals(file.field())) continue;
                 String fileName = file.name() == null ? "upload.bin" : file.name();
                 try (var content = file.content().open()) {
                     message.append(vectorStoreService.ingestUpload(name, fileName, file.contentType(), content,
@@ -159,7 +159,7 @@ public class VectorStoreUiService {
     }
 
     @UiDelete("/stores/{name}/files")
-    public UiPage deleteFile(String name, @UiQuery("file") String fileId) {
+    public UiPage deleteFile(String name, @UiQuery(value = "file", required = true) String fileId) {
         return onStore(name, () -> {
             vectorStoreService.removeEntry(name, fileId);
             return detailPage(name, null).opening("search").render();

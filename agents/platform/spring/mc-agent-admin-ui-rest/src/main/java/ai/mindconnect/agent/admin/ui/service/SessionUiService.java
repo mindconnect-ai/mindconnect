@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiPath;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -31,7 +33,7 @@ import org.slf4j.LoggerFactory;
  * not found. Where the memory cannot be had, the refusal's code is {@value #UNAVAILABLE} (503); a compression that
  * fails, {@value #FAILED} (500).
  */
-@UiEndpoint(value = "/admin/api/sessions/{sessionId}", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Session", value = "/admin/api/sessions/{sessionId}", routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionUiService {
 
     /** The code of a refusal for what this runtime cannot show now; its message is the answer's text. */
@@ -71,7 +73,9 @@ public class SessionUiService {
     }
 
     /** Without {@code seq} the whole page, or the dialog; with it a patch of only the detail pane. Page or patch. */
-    public Object memory(String sessionIdValue, Integer seq, boolean dialog) {
+    @UiGet("/memory")
+    public UiResponse memory(@UiPath("sessionId") String sessionIdValue, @UiQuery Integer seq,
+                             @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         ManagedSession session = accessible(sessionId);
         var memory = safeMemorySnapshot(sessionId);
@@ -79,13 +83,14 @@ public class SessionUiService {
             throw new DomainException(UNAVAILABLE, "Working memory unavailable for this session");
         }
         var page = new MemoryPage(session.id(), agentNameOf(session), memory, json);
-        if (seq != null) return page.selectEntry(seq);
-        if (dialog) return sessionDialog("Working Memory", page.render());
-        return page.render();
+        if (seq != null) return UiResponse.patch(page.selectEntry(seq));
+        if (dialog) return UiResponse.patch(sessionDialog("Working Memory", page.render()));
+        return UiResponse.page(page.render());
     }
 
     /** Answers the re-rendered page, so the operator sees the effect at once. */
-    public UiPage compressMemory(String sessionIdValue) {
+    @UiPost("/memory/compress")
+    public UiPage compressMemory(@UiPath("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         ManagedSession session = accessible(sessionId);
         try {

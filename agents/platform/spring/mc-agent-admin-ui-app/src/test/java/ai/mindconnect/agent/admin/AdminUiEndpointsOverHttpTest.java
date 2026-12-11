@@ -1,6 +1,17 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.admin.ui.service.SessionFileUiService;
+import ai.mindconnect.agent.admin.ui.service.SessionTraceUiService;
+import ai.mindconnect.agent.admin.ui.service.SessionUiService;
+import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.management.directory.SessionFileBrowser;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.common.DomainException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import java.nio.file.Path;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import java.nio.charset.StandardCharsets;
@@ -63,8 +74,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * The screens that moved from Spring controllers to endpoints, through the real app with authentication on: a
  * screen comes back in the admin shell, a posted list arrives as a list, the servlet filters (security, CSRF,
  * onboarding, scope binding, same-URL forwarding) and the {@code HandlerInterceptor}s of the
- * {@code WebMvcConfigurer}s still run in front of them, an upload is stored, the download that stayed a controller
- * keeps its headers, and refusals answer as the controllers' did.
+ * {@code WebMvcConfigurer}s still run in front of them, an upload is stored, the downloads keep the headers the
+ * controllers gave them, and refusals answer as the controllers' did — 503 and 413 with their reason.
  */
 @SpringBootTest(properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
@@ -87,6 +98,7 @@ class AdminUiEndpointsOverHttpTest {
     private static final Namespace ACME = new Namespace("acme");
     private static final String REFUSING = "/admin/api/test/refusing";
     private static final String CSRF = "test-csrf-token";
+    private static final AtomicReference<Path> DATA = new AtomicReference<>();
 
     @DynamicPropertySource
     static void tempDataDir(DynamicPropertyRegistry registry) {
@@ -94,6 +106,8 @@ class AdminUiEndpointsOverHttpTest {
             var dir = Files.createTempDirectory("mc-endpoints-http-test");
             registry.add("mindconnect.data.base-dir", dir::toString);
             registry.add("mindconnect.tools.base-dir", dir::toString);
+            registry.add("mindconnect.tools.working-dir-root", dir::toString);
+            DATA.set(dir);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -126,6 +140,10 @@ class AdminUiEndpointsOverHttpTest {
     @Autowired NamespaceService namespaces;
     @Autowired FileStore fileStore;
     @Autowired ScopeSupplier scope;
+    @Autowired AgentManagement agents;
+    @Autowired ChatOpening chats;
+    /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
+    @MockitoBean SessionTraceUiService traces;
 
     @BeforeEach
     void namespace() {
@@ -228,7 +246,72 @@ class AdminUiEndpointsOverHttpTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"=?UTF-8?Q?notes.txt?=\"; filename*=UTF-8''notes.txt"))
+                .andExpect(header().stringValues("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().doesNotExist(HttpHeaders.CONTENT_LENGTH))
                 .andExpect(content().string("hello"));
+    }
+
+    @Test
+    void aSkillComesAsMarkdown() throws Exception {
+        MockHttpSession session = signedIn("ann");
+        String detail = mvc.perform(withCsrf(inAcme(post("/admin/api/skills"))).session(session)
+                        .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"md-skill\",\"description\":\"A test ä\",\"instructions\":\"Do it\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        var id = java.util.regex.Pattern.compile("/admin/skills/([^\"/?]+)").matcher(detail);
+        assertThat(id.find()).as(detail).isTrue();
+
+        byte[] markdown = "---\nname: md-skill\ndescription: A test ä\n---\n\nDo it\n"
+                .getBytes(StandardCharsets.UTF_8);
+        mvc.perform(inAcme(get("/admin/api/skills/" + id.group(1) + "/markdown")).session(session))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/markdown;charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, String.valueOf(markdown.length)))
+                .andExpect(content().bytes(markdown));
+        mvc.perform(inAcme(get("/admin/api/skills/nobody/markdown")).session(session))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(""));
+    }
+
+    @Test
+    void whatCannotBeShownNowIs503WithTheReason() throws Exception {
+        when(traces.traces("s1", false)).thenThrow(
+                new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
+
+        mvc.perform(inAcme(get("/admin/api/sessions/s1/traces")).session(signedIn("ann"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8"))
+                .andExpect(content().string("LLM call trace persistence is not enabled"));
+    }
+
+    /** A file of the session is viewed inline, with its length, and a folder too large to zip is refused unzipped. */
+    @Test
+    void aSessionFileIsViewedInline_andAFolderTooLargeIsRefusedWithTheReason() throws Exception {
+        Path work = Files.createDirectories(DATA.get().resolve("endpoints-work"));
+        Files.writeString(work.resolve("notes.txt"), "hello ä");
+        Path big = Files.createDirectories(work.resolve("big"));
+        for (int i = 0; i <= SessionFileBrowser.MAX_ARCHIVE_FILES; i++) Files.writeString(big.resolve("f" + i), "x");
+        ManagedSession opened = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
+                () -> chats.open(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
+                        work.toString(), List.of()));
+        String files = "/admin/api/sessions/" + opened.id().value() + "/files";
+        String root = work.toRealPath().toString();
+        MockHttpSession session = signedIn("ann");
+
+        mvc.perform(inAcme(get(files + "/content")).param("root", root).param("path", "notes.txt").session(session))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"=?UTF-8?Q?notes.txt?=\"; filename*=UTF-8''notes.txt"))
+                .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "8"))
+                .andExpect(header().stringValues("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes("hello ä".getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(inAcme(get(files + "/zip")).param("root", root).param("path", "big").session(session))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(header().doesNotExist(HttpHeaders.CONTENT_DISPOSITION))
+                .andExpect(content().string(SessionFileUiService.ZIP_TOO_LARGE));
     }
 
     private static MockHttpServletRequestBuilder inAcme(MockHttpServletRequestBuilder request) {

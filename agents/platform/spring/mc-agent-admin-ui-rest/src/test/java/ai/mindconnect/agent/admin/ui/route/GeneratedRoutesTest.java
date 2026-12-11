@@ -24,42 +24,42 @@ class GeneratedRoutesTest {
     @ParameterizedTest
     @ValueSource(strings = {"a1", "a b/c?d&é"})
     void agents(String id) {
-        assertCalls(AgentUiServiceRoutes.detail(id, null, null), AgentUiServiceRoutes.DETAIL, "GET", Map.of("id", id));
-        assertCalls(AgentUiServiceRoutes.editForm(id), AgentUiServiceRoutes.EDIT_FORM, "GET", Map.of("id", id));
-        assertCalls(AgentUiServiceRoutes.update("f", id), AgentUiServiceRoutes.UPDATE, "PUT", Map.of("id", id));
-        assertCalls(AgentUiServiceRoutes.copy(id), AgentUiServiceRoutes.COPY, "POST", Map.of("id", id));
-        assertCalls(AgentUiServiceRoutes.delete(id), AgentUiServiceRoutes.DELETE, "DELETE", Map.of("id", id));
-        assertCalls(AgentUiServiceRoutes.deleteSession(id, id), AgentUiServiceRoutes.DELETE_SESSION, "DELETE",
+        assertCalls(AgentRoutes.detail(id, null, null), AgentRoutes.DETAIL, "GET", Map.of("id", id));
+        assertCalls(AgentRoutes.editForm(id), AgentRoutes.EDIT_FORM, "GET", Map.of("id", id));
+        assertCalls(AgentRoutes.update("f", id), AgentRoutes.UPDATE, "PUT", Map.of("id", id));
+        assertCalls(AgentRoutes.copy(id), AgentRoutes.COPY, "POST", Map.of("id", id));
+        assertCalls(AgentRoutes.delete(id), AgentRoutes.DELETE, "DELETE", Map.of("id", id));
+        assertCalls(AgentRoutes.deleteSession(id, id), AgentRoutes.DELETE_SESSION, "DELETE",
                 Map.of("id", id, "sessionId", id));
-        assertThat(AgentUiServiceRoutes.update("f", id).getPayload()).isEqualTo("f");
+        assertThat(AgentRoutes.update("f", id).getPayload()).isEqualTo("f");
     }
 
     @Test
     void agentPaths() {
-        assertThat(AgentUiServiceRoutes.list(null).getUrl()).isEqualTo("/admin/api/agents");
-        assertThat(AgentUiServiceRoutes.search("f").getUrl()).isEqualTo("/admin/api/agents/search");
-        assertThat(AgentUiServiceRoutes.newForm().getUrl()).isEqualTo("/admin/api/agents/new");
-        assertThat(AgentUiServiceRoutes.create("f").getMethod()).isEqualTo("POST");
-        assertThat(AgentUiServiceRoutes.deleteSessionRow("a1").getUrl()).endsWith("/sessions/" + UiRoute.ROW_ID);
+        assertThat(AgentRoutes.list(null).getUrl()).isEqualTo("/admin/api/agents");
+        assertThat(AgentRoutes.search("f").getUrl()).isEqualTo("/admin/api/agents/search");
+        assertThat(AgentRoutes.newForm().getUrl()).isEqualTo("/admin/api/agents/new");
+        assertThat(AgentRoutes.create("f").getMethod()).isEqualTo("POST");
+        assertThat(AgentRoutes.deleteSessionRow("a1").getUrl()).endsWith("/sessions/" + UiRoute.ROW_ID);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"a1", "a b/c?d&é"})
     void agentTools(String id) {
-        assertCalls(AgentToolUiServiceRoutes.newToolForm(id), AgentToolUiServiceRoutes.NEW_TOOL_FORM, "GET",
+        assertCalls(AgentToolRoutes.newToolForm(id), AgentToolRoutes.NEW_TOOL_FORM, "GET",
                 Map.of("id", id));
-        assertCalls(AgentToolUiServiceRoutes.addTool("f", id), AgentToolUiServiceRoutes.ADD_TOOL, "POST",
+        assertCalls(AgentToolRoutes.addTool("f", id), AgentToolRoutes.ADD_TOOL, "POST",
                 Map.of("id", id));
-        assertCalls(AgentToolUiServiceRoutes.updateTool("f", id, id), AgentToolUiServiceRoutes.UPDATE_TOOL, "PUT",
+        assertCalls(AgentToolRoutes.updateTool("f", id, id), AgentToolRoutes.UPDATE_TOOL, "PUT",
                 Map.of("id", id, "toolId", id));
-        assertCalls(AgentToolTestUiServiceRoutes.runToolTest("f", id, id), AgentToolTestUiServiceRoutes.RUN_TOOL_TEST,
+        assertCalls(AgentToolTestRoutes.runToolTest("f", id, id), AgentToolTestRoutes.RUN_TOOL_TEST,
                 "POST", Map.of("id", id, "toolId", id));
-        assertCalls(AgentToolTestUiServiceRoutes.testToolDialog(id, id), AgentToolTestUiServiceRoutes.TEST_TOOL_DIALOG,
+        assertCalls(AgentToolTestRoutes.testToolDialog(id, id), AgentToolTestRoutes.TEST_TOOL_DIALOG,
                 "GET", Map.of("id", id, "toolId", id));
-        assertThat(AgentToolUiServiceRoutes.deleteToolRow(id).getUrl()).endsWith("/tools/" + UiRoute.ROW_ID);
-        assertThat(AgentToolUiServiceRoutes.viewToolRow(id).getMethod()).isEqualTo("GET");
-        assertCalls(AgentToolPickerUiServiceRoutes.toolPickerDialog(id),
-                AgentToolPickerUiServiceRoutes.TOOL_PICKER_DIALOG, "GET", Map.of("id", id));
+        assertThat(AgentToolRoutes.deleteToolRow(id).getUrl()).endsWith("/tools/" + UiRoute.ROW_ID);
+        assertThat(AgentToolRoutes.viewToolRow(id).getMethod()).isEqualTo("GET");
+        assertCalls(AgentToolPickerRoutes.toolPickerDialog(id),
+                AgentToolPickerRoutes.TOOL_PICKER_DIALOG, "GET", Map.of("id", id));
     }
 
     /** Tool and group names in the query, odd ones too: blanks, {@code &}, {@code =}, {@code +}, an arrow. */
@@ -67,10 +67,10 @@ class GeneratedRoutesTest {
     @ValueSource(strings = {"web_search", "mcp__a b&c=d+e/f?g:h@i!j$k'l(m)n*o,p;q~r", "Data → Memory%"})
     void agentToolPicker(String name) {
         for (ToolState state : ToolState.values()) {
-            UiTrigger tool = AgentToolPickerUiServiceRoutes.setTool("a b", name, state);
-            assertCalls(tool, AgentToolPickerUiServiceRoutes.SET_TOOL, "POST", Map.of("id", "a b"));
+            UiTrigger tool = AgentToolPickerRoutes.setTool("a b", name, state);
+            assertCalls(tool, AgentToolPickerRoutes.SET_TOOL, "POST", Map.of("id", "a b"));
             assertThat(query(tool)).isEqualTo(Map.of("tool", name, "state", state.name()));
-            UiTrigger group = AgentToolPickerUiServiceRoutes.setToolGroup("a1", name, state);
+            UiTrigger group = AgentToolPickerRoutes.setToolGroup("a1", name, state);
             assertThat(query(group)).isEqualTo(Map.of("group", name, "state", state.name()));
         }
     }
@@ -78,53 +78,67 @@ class GeneratedRoutesTest {
     @ParameterizedTest
     @ValueSource(strings = {"s1", "a b/c?d&é"})
     void skills(String id) {
-        assertCalls(SkillUiServiceRoutes.detail(id), SkillUiServiceRoutes.DETAIL, "GET", Map.of("id", id));
-        assertCalls(SkillUiServiceRoutes.update("f", id), SkillUiServiceRoutes.UPDATE, "PUT", Map.of("id", id));
-        assertCalls(SkillUiServiceRoutes.delete(id), SkillUiServiceRoutes.DELETE, "DELETE", Map.of("id", id));
-        assertThat(SkillUiServiceRoutes.list().getUrl()).isEqualTo("/admin/api/skills");
-        assertThat(SkillUiServiceRoutes.create("f").getMethod()).isEqualTo("POST");
+        assertCalls(SkillRoutes.detail(id), SkillRoutes.DETAIL, "GET", Map.of("id", id));
+        assertCalls(SkillRoutes.update("f", id), SkillRoutes.UPDATE, "PUT", Map.of("id", id));
+        assertCalls(SkillRoutes.delete(id), SkillRoutes.DELETE, "DELETE", Map.of("id", id));
+        assertThat(SkillRoutes.list().getUrl()).isEqualTo("/admin/api/skills");
+        assertThat(SkillRoutes.create("f").getMethod()).isEqualTo("POST");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"v1", "a b/c?d&é"})
     void vectorStores(String name) {
-        assertCalls(VectorStoreUiServiceRoutes.detail(name, null, null), VectorStoreUiServiceRoutes.DETAIL, "GET",
+        assertCalls(VectorStoreRoutes.detail(name, null, null), VectorStoreRoutes.DETAIL, "GET",
                 Map.of("name", name));
-        assertCalls(VectorStoreUiServiceRoutes.deleteStore(name), VectorStoreUiServiceRoutes.DELETE_STORE, "DELETE",
+        assertCalls(VectorStoreRoutes.deleteStore(name), VectorStoreRoutes.DELETE_STORE, "DELETE",
                 Map.of("name", name));
-        assertCalls(VectorStoreTemplateUiServiceRoutes.editForm(name), VectorStoreTemplateUiServiceRoutes.EDIT_FORM,
+        assertCalls(VectorStoreTemplateRoutes.editForm(name), VectorStoreTemplateRoutes.EDIT_FORM,
                 "GET", Map.of("name", name));
-        assertCalls(VectorIndexUiServiceRoutes.editForm(name), VectorIndexUiServiceRoutes.EDIT_FORM, "GET",
+        assertCalls(VectorIndexRoutes.editForm(name), VectorIndexRoutes.EDIT_FORM, "GET",
                 Map.of("name", name));
-        assertCalls(StoredFileUiServiceRoutes.usage(name), StoredFileUiServiceRoutes.USAGE, "GET", Map.of("id", name));
-        assertThat(VectorStoreUiServiceRoutes.list().getUrl()).isEqualTo("/admin/vector-stores");
-        assertThat(VectorStoreUiServiceRoutes.header("stores").getUrl())
+        assertCalls(StoredFileRoutes.usage(name), StoredFileRoutes.USAGE, "GET", Map.of("id", name));
+        assertThat(VectorStoreRoutes.list().getUrl()).isEqualTo("/admin/vector-stores");
+        assertThat(VectorStoreRoutes.header("stores").getUrl())
                 .isEqualTo("/admin/vector-stores/header?tab=stores");
-        assertThat(VectorStoreTemplateUiServiceRoutes.save("f").getUrl()).isEqualTo("/admin/vector-stores/templates");
-        assertThat(VectorIndexUiServiceRoutes.kindFields("f").getUrl())
+        assertThat(VectorStoreTemplateRoutes.save("f").getUrl()).isEqualTo("/admin/vector-stores/templates");
+        assertThat(VectorIndexRoutes.kindFields("f").getUrl())
                 .isEqualTo("/admin/vector-stores/indexes/kind-fields");
-        assertThat(StoredFileUiServiceRoutes.deleteRow().getUrl())
+        assertThat(StoredFileRoutes.deleteRow().getUrl())
                 .isEqualTo("/admin/vector-stores/files/" + UiRoute.ROW_ID);
-        assertThat(StoredFileContentRoute.trigger(RoutePath.ROW_ID).getUrl())
+        assertThat(StoredFileRoutes.DOWNLOAD.url(UiRoute.ROW_ID))
                 .isEqualTo("/admin/vector-stores/files/" + UiRoute.ROW_ID + "/content");
+        assertCalls(SkillRoutes.markdown(name), SkillRoutes.MARKDOWN, "GET", Map.of("id", name));
+        assertCalls(SessionFileRoutes.content(name, "/r", "a/b", true), SessionFileRoutes.CONTENT, "GET",
+                Map.of("sessionId", name));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"s1", "a b/c?d&é"})
     void sessions(String id) {
-        assertCalls(SessionUsageUiServiceRoutes.agentUsage(id), SessionUsageUiServiceRoutes.AGENT_USAGE, "GET",
+        assertCalls(SessionUsageRoutes.agentUsage(id), SessionUsageRoutes.AGENT_USAGE, "GET",
                 Map.of("id", id));
-        assertThat(SessionUsageUiServiceRoutes.sessionUsageRow(true).getUrl())
+        assertThat(SessionUsageRoutes.sessionUsageRow(true).getUrl())
                 .isEqualTo("/admin/api/sessions/" + UiRoute.ROW_ID + "/usage?dialog=true");
-        assertCalls(SessionUiServiceRoutes.todos(id, false), SessionUiServiceRoutes.TODOS, "GET",
+        assertCalls(SessionRoutes.todos(id, false), SessionRoutes.TODOS, "GET",
                 Map.of("sessionId", id));
-        assertThat(ToolCatalogUiServiceRoutes.closeTestDialog().getUrl()).isEqualTo("/admin/api/tools/test-dialog/close");
+        assertCalls(SessionRoutes.memory(id, 3, false), SessionRoutes.MEMORY, "GET",
+                Map.of("sessionId", id));
+        assertCalls(SessionRoutes.compressMemory(id), SessionRoutes.COMPRESS_MEMORY, "POST",
+                Map.of("sessionId", id));
+        assertCalls(SessionTraceRoutes.trace(id, id), SessionTraceRoutes.TRACE, "GET",
+                Map.of("sessionId", id, "traceId", id));
+        assertCalls(SessionTraceRoutes.searchTraces("f", id), SessionTraceRoutes.SEARCH_TRACES, "POST",
+                Map.of("sessionId", id));
+        assertThat(SessionTraceRoutes.traceRow("s1").getUrl())
+                .isEqualTo("/admin/api/sessions/s1/traces/" + UiRoute.ROW_ID);
+        assertThat(SessionTraceRoutes.TRACES_TABLE.path()).isEqualTo("/admin/api/sessions/{sessionId}/traces/table");
+        assertThat(ToolCatalogRoutes.closeTestDialog().getUrl()).isEqualTo("/admin/api/tools/test-dialog/close");
     }
 
     @Test
     void theGroupsLieBelowTheNamespaces() {
-        assertThat(NamespaceGroupUiServiceRoutes.NEW_GROUP.path()).isEqualTo(NamespacesPage.API + "/{id}/groups/new");
-        assertThat(NamespaceGroupUiServiceRoutes.newGroup("acme").getUrl()).isEqualTo(NamespacesPage.API + "/acme/groups/new");
+        assertThat(NamespaceGroupRoutes.NEW_GROUP.path()).isEqualTo(NamespacesPage.API + "/{id}/groups/new");
+        assertThat(NamespaceGroupRoutes.newGroup("acme").getUrl()).isEqualTo(NamespacesPage.API + "/acme/groups/new");
     }
 
     private static void assertCalls(UiTrigger trigger, UiRoute route, String method, Map<String, String> values) {

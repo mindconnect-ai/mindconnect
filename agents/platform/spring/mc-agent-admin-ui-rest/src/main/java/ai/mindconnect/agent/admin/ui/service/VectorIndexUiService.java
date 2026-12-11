@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /** The indexes tab of the vector stores screen: where the chunks of a template's stores are kept. */
-@UiEndpoint(value = "/admin/vector-stores/indexes", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "VectorIndex", value = "/admin/vector-stores/indexes",
+        routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorIndexUiService {
 
     private final VectorStoreRestService vectorStoreService;

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
@@ -51,15 +52,15 @@ class StoredFileUiServiceTest {
         StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), "alice");
         StoredFile legacy = store.save("old.txt", "text/plain", text("before creators"), null);
 
-        FileDownload own = service.download(alices.id().value(), ALICE);
+        UiResponse.File own = (UiResponse.File) service.download(alices.id().value(), ALICE);
         assertThat(own.name()).isEqualTo("notes.txt");
         assertThat(own.contentType()).isEqualTo("text/plain");
-        assertThat(own.inline()).isFalse();
+        assertThat(own.attachment()).isTrue();
         assertThat(body(own)).isEqualTo("hello");
         assertNotFound(UUID.randomUUID().toString(), ALICE);
 
         assertNotFound(alices.id().value(), BOB);
-        assertThat(body(service.download(legacy.id().value(), BOB))).isEqualTo("before creators");
+        assertThat(body((UiResponse.File) service.download(legacy.id().value(), BOB))).isEqualTo("before creators");
     }
 
     @Test
@@ -78,8 +79,8 @@ class StoredFileUiServiceTest {
         return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String body(FileDownload file) throws Exception {
-        try (InputStream in = file.content()) {
+    private static String body(UiResponse.File file) throws Exception {
+        try (InputStream in = file.content().open()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }

@@ -11,9 +11,9 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.admin.ui.service.SkillUiServiceBinding;
-import ai.mindconnect.agent.admin.ui.service.SessionUsageUiServiceBinding;
-import ai.mindconnect.agent.admin.ui.service.NamespaceGroupUiServiceBinding;
+import ai.mindconnect.agent.admin.ui.service.SkillBinding;
+import ai.mindconnect.agent.admin.ui.service.SessionUsageBinding;
+import ai.mindconnect.agent.admin.ui.service.NamespaceGroupBinding;
 import ai.mindconnect.agent.admin.ui.service.NamespaceGroupUiService;
 import ai.mindconnect.agent.admin.ui.service.SessionUsageUiService;
 import ai.mindconnect.agent.admin.ui.service.SkillUiService;
@@ -84,8 +84,8 @@ class SignedOutCallerTest {
         var groups = new NamespaceGroupUiService(TestAccess.runtime(namespaces), namespaces,
                 ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT)));
 
-        var router = UiEndpointConfig.refusals(new UiRouter().add(SkillUiServiceBinding.bind(skills))
-                .add(SessionUsageUiServiceBinding.bind(usage)).add(NamespaceGroupUiServiceBinding.bind(groups)));
+        var router = UiEndpointConfig.refusals(new UiRouter().add(SkillBinding.bind(skills))
+                .add(SessionUsageBinding.bind(usage)).add(NamespaceGroupBinding.bind(groups)));
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
                 List.of(new UiEndpointConfig().callerOfTheRequest(nobody)))).build();
     }

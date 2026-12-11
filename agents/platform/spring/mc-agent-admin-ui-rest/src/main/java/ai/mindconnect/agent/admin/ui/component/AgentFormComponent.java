@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.AgentUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
@@ -157,7 +157,7 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("None: neither the skill tool nor a word about skills in the prompt. "
                                 + "All: every skill the installation, the user and the project have, "
                                 + "one added later included. Specific: only the ones ticked below")
-                        .onChange(AgentUiServiceRoutes.skillsField(id(), agent == null ? null : agent.id().value())))
+                        .onChange(AgentRoutes.skillsField(id(), agent == null ? null : agent.id().value())))
                 .field(skillsField(skillsMode, skillNames))
                 // Not orderable: the sub-agents are a set.
                 .field(UiField.multiselect("subAgents", "Sub-agents",
@@ -182,12 +182,12 @@ public final class AgentFormComponent implements UiComponent {
                                 + "' group — file an agent there to make it a candidate"))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? AgentUiServiceRoutes.create(id())
-                                : AgentUiServiceRoutes.update(id(), agent.id().value())))
+                                ? AgentRoutes.create(id())
+                                : AgentRoutes.update(id(), agent.id().value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .onClick(isNew
-                                ? AgentUiServiceRoutes.list(null)
-                                : AgentUiServiceRoutes.detail(agent.id().value(), null, null)))
+                                ? AgentRoutes.list(null)
+                                : AgentRoutes.detail(agent.id().value(), null, null)))
                 .link(UiLink.of("back", "/admin/agents", "← Back to Agents"));
 
         return UiStack.of(id() + "-page").child(header).child(form);

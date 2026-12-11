@@ -1,6 +1,12 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.service.StoredFileUiService;
+import ai.mindconnect.agent.admin.ui.service.StoredFileBinding;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
@@ -10,8 +16,6 @@ import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.ResponseEntity;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -20,8 +24,12 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/** A stored file is downloaded as the Files API serves it: an attachment under its name, of its type. */
+/**
+ * A stored file is downloaded over HTTP as the Files API serves it: an attachment under its name, of its type, never
+ * sniffed; one whose type does not read comes as bytes.
+ */
 class VectorStoreFileDownloadTest {
 
     @TempDir
@@ -31,17 +39,26 @@ class VectorStoreFileDownloadTest {
     void theFileComesAsAnAttachmentUnderItsName() throws Exception {
         FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
-        var controller = new StoredFileUiController(new StoredFileUiService(store, null, null));
+        var router = UiEndpointConfig.refusals(new UiRouter()
+                .add(StoredFileBinding.bind(new StoredFileUiService(store, null, null))));
+        UiRequestCustomizer alice = (http, request) -> request.value(UserId.class, () -> UserId.of("alice"));
+        MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router, List.of(alice))).build();
         StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), "alice");
+        StoredFile odd = store.save("odd.bin", "not a type", text("odd"), "alice");
 
-        ResponseEntity<InputStreamResource> own = controller.downloadStoredFile(alices.id().value(), UserId.of("alice"));
+        var own = mvc.perform(get("/admin/vector-stores/files/" + alices.id().value() + "/content"))
+                .andReturn().getResponse();
 
-        assertThat(own.getStatusCode().value()).isEqualTo(200);
-        assertThat(own.getHeaders().getFirst("Content-Disposition")).startsWith("attachment").contains("notes.txt");
-        assertThat(own.getHeaders().getContentType().toString()).isEqualTo("text/plain");
-        try (InputStream in = own.getBody().getInputStream()) {
-            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("hello");
-        }
+        assertThat(own.getStatus()).isEqualTo(200);
+        assertThat(own.getHeader("Content-Disposition")).startsWith("attachment").contains("notes.txt");
+        assertThat(own.getContentType()).isEqualTo("text/plain");
+        assertThat(own.getHeader("Content-Length")).isNull();
+        assertThat(own.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(own.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("hello");
+        assertThat(mvc.perform(get("/admin/vector-stores/files/" + odd.id().value() + "/content")).andReturn()
+                .getResponse().getContentType()).isEqualTo("application/octet-stream");
+        assertThat(mvc.perform(get("/admin/vector-stores/files/file-nope/content")).andReturn().getResponse()
+                .getStatus()).isEqualTo(404);
     }
 
     private static InputStream text(String content) {

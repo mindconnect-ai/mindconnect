@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutAdvice;
-import ai.mindconnect.agent.admin.ui.rest.SkillUiController;
+import ai.mindconnect.agent.admin.ui.rest.ProfileUiController;
 import ai.mindconnect.agent.registry.admin.ui.RegistryUiController;
 import ai.mindconnect.mcp.gateway.admin.ui.McpGatewayUiController;
 import ai.mindconnect.workflow.admin.ui.WorkflowAdminUiController;
@@ -38,7 +38,7 @@ class AdminLayoutReachesEveryScreenTest {
 
     @Test
     void the_other_embedded_screens_keep_it_too() {
-        assertThat(WRAPPED.test(SkillUiController.class)).as("admin UI").isTrue();
+        assertThat(WRAPPED.test(ProfileUiController.class)).as("admin UI").isTrue();
         assertThat(WRAPPED.test(WorkflowAdminUiController.class)).as("workflow admin").isTrue();
         assertThat(WRAPPED.test(RegistryUiController.class)).as("registry").isTrue();
     }

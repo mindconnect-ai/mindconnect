@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.page;
 
-import ai.mindconnect.agent.admin.ui.route.VectorIndexUiServiceRoutes;
-import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateUiServiceRoutes;
-import ai.mindconnect.agent.admin.ui.route.VectorStoreUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
+import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateRoutes;
+import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.admin.ui.AdminPage;
 import ai.mindconnect.agent.admin.ui.component.StoreScopeLabel;
 import ai.mindconnect.agent.admin.ui.component.StoredFileTabComponent;
@@ -73,17 +73,17 @@ public final class VectorStoreOverviewPage extends AdminPage {
         // Each tab click fetches the header whose action fits that tab.
         UiSection tabSection = UiSection.of("vs-page", null);
         tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
-                .onClick(VectorStoreUiServiceRoutes.header("templates")));
+                .onClick(VectorStoreRoutes.header("templates")));
         tabSection.getSections().add(UiSectionEntry.of("indexes", "Indexes", indexesTable()).icon("server")
-                .onClick(VectorStoreUiServiceRoutes.header("indexes")));
+                .onClick(VectorStoreRoutes.header("indexes")));
         tabSection.getSections().add(UiSectionEntry.of("stores", "Stores", instances).icon("server")
-                .onClick(VectorStoreUiServiceRoutes.header("stores")));
+                .onClick(VectorStoreRoutes.header("stores")));
         tabSection.getSections().add(UiSectionEntry.of("files", "Files", filesTab).icon("file")
-                .onClick(VectorStoreUiServiceRoutes.header("files")));
+                .onClick(VectorStoreRoutes.header("files")));
         tabSection.initialSection(tab);
 
         UiStack page = UiStack.of("vs-shell").child(header).child(tabSection);
-        return UiPage.of(VectorStoreUiServiceRoutes.LIST.url(), page);
+        return UiPage.of(VectorStoreRoutes.LIST.url(), page);
     }
 
     /**
@@ -96,13 +96,13 @@ public final class VectorStoreOverviewPage extends AdminPage {
         String active = tab == null ? "templates" : tab;
         if ("stores".equals(active)) {
             header.action(UiAction.primary("new-store", "New Store").icon("add")
-                    .onClick(VectorStoreUiServiceRoutes.newStore()));
+                    .onClick(VectorStoreRoutes.newStore()));
         } else if ("templates".equals(active)) {
             header.action(UiAction.primary("new-template", "New Template").icon("add")
-                    .onClick(VectorStoreTemplateUiServiceRoutes.newForm()));
+                    .onClick(VectorStoreTemplateRoutes.newForm()));
         } else if ("indexes".equals(active)) {
             header.action(UiAction.primary("new-index", "New Index").icon("add")
-                    .onClick(VectorIndexUiServiceRoutes.newForm()));
+                    .onClick(VectorIndexRoutes.newForm()));
         }
         return header;
     }
@@ -115,10 +115,10 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("workflow", "Ingestion Workflow"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(VectorStoreTemplateUiServiceRoutes.editFormRow()))
+                        .onClick(VectorStoreTemplateRoutes.editFormRow()))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this template? Existing stores keep their copied settings.")
-                        .onClick(VectorStoreTemplateUiServiceRoutes.deleteRow()));
+                        .onClick(VectorStoreTemplateRoutes.deleteRow()));
         for (VectorStoreTemplate t : templates) {
             table.row(Map.of(
                     "id", t.name(),
@@ -140,11 +140,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("entries", "Entries"))
                 .column(UiTable.Column.text("chunks", "Chunks"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .onClick(VectorStoreUiServiceRoutes.detailRow(null, null)))
+                        .onClick(VectorStoreRoutes.detailRow(null, null)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this store? Its documents go with it; stored files stay searchable "
                                 + "in the other stores and chats that list them.")
-                        .onClick(VectorStoreUiServiceRoutes.deleteStoreRow()));
+                        .onClick(VectorStoreRoutes.deleteStoreRow()));
         for (StoreSummary summary : stores) {
             VectorStoreDefinition definition = summary.definition();
             table.row(Map.of(
@@ -171,11 +171,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("templates", "Templates"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(VectorIndexUiServiceRoutes.editFormRow()))
+                        .onClick(VectorIndexRoutes.editFormRow()))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this index definition? Stores naming it can no longer be searched; a "
                                 + "built-in index goes back to the server's settings. The chunks stay where they are.")
-                        .onClick(VectorIndexUiServiceRoutes.deleteRow()));
+                        .onClick(VectorIndexRoutes.deleteRow()));
         for (IndexView info : indexes) {
             IndexDefinition index = info.definition();
             String usedBy = templates.stream().filter(t -> index.name().equals(t.effectiveIndex()))

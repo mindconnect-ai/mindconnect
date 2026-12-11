@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.AgentUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.route.ChatRoutes;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
 import ai.mindconnect.agent.chat.ui.UiComponent;
@@ -56,7 +56,7 @@ public final class AgentListComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description…")
-                .onChange(AgentUiServiceRoutes.search(formId)));
+                .onChange(AgentRoutes.search(formId)));
         return form;
     }
 
@@ -65,7 +65,7 @@ public final class AgentListComponent implements UiComponent {
                 .icon("bot")
                 .headerExtra(searchForm())
                 .action(UiAction.primary("create", "New Agent").icon("add")
-                        .onClick(AgentUiServiceRoutes.newForm()));
+                        .onClick(AgentRoutes.newForm()));
 
         if (agents.isEmpty()) {
             list.item(UiList.Item.of("empty", "No agents yet")
@@ -111,10 +111,10 @@ public final class AgentListComponent implements UiComponent {
                 .action(UiAction.primary("chat", "Chat").icon("chat")
                         .onClick(ChatRoutes.startSession(a.id().value())))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
-                        .onClick(AgentUiServiceRoutes.copy(a.id().value())))
+                        .onClick(AgentRoutes.copy(a.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + a.definition().name() + "'?")
-                        .onClick(AgentUiServiceRoutes.delete(a.id().value())));
+                        .onClick(AgentRoutes.delete(a.id().value())));
     }
 
     private static UiStack headerNode(ManagedAgent a) {

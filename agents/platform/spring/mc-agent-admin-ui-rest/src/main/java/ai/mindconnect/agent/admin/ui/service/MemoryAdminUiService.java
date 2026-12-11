@@ -5,7 +5,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.ui.route.MemoryAdminUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.MemoryAdminRoutes;
 import ai.mindconnect.agent.admin.ui.component.UserMemoryComponent;
 import ai.mindconnect.agent.admin.ui.component.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
@@ -40,7 +40,7 @@ import java.util.function.Supplier;
  * the "Memory" tab of an agent's page. For admins of the namespace only; one
  * who does not oversee others there ({@link Oversight}) sees only their own.
  */
-@UiEndpoint(value = MemoryAdminUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "MemoryAdmin", value = MemoryAdminUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class MemoryAdminUiService {
 
     /** The screen's address in the browser. */
@@ -205,7 +205,7 @@ public class MemoryAdminUiService {
                 .asEditable()
                 .icon("search")
                 .placeholder("Filter by user…")
-                .onChange(MemoryAdminUiServiceRoutes.search(SEARCH_FORM_ID)));
+                .onChange(MemoryAdminRoutes.search(SEARCH_FORM_ID)));
         Map<String, String> options = new LinkedHashMap<>();
         options.put("", "All memories");
         options.put(SHARED, "Shared by all agents");
@@ -220,7 +220,7 @@ public class MemoryAdminUiService {
         form.field(UiField.select("agent", "", agent == null ? "" : agent, options.entrySet().stream()
                         .map(o -> UiField.Option.of(o.getKey(), o.getValue())).toList())
                 .asEditable()
-                .onChange(MemoryAdminUiServiceRoutes.search(SEARCH_FORM_ID)));
+                .onChange(MemoryAdminRoutes.search(SEARCH_FORM_ID)));
         return form;
     }
 

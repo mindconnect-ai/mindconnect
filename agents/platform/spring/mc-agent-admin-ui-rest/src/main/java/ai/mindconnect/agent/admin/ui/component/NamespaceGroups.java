@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.ui.model.UiTrigger;
-import ai.mindconnect.agent.admin.ui.route.NamespaceGroupUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.NamespaceGroupRoutes;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.ui.model.UiAction;
@@ -39,13 +39,13 @@ public final class NamespaceGroups {
                 .column(UiTable.Column.text("group", "Group"))
                 .column(UiTable.Column.text("members", "Members"))
                 .action(UiAction.secondary(tableId + "-add", "New group…").icon("add")
-                        .onClick(NamespaceGroupUiServiceRoutes.newGroup(ns.value())))
+                        .onClick(NamespaceGroupRoutes.newGroup(ns.value())))
                 .rowAction(UiAction.secondary("edit", "Members…").icon("edit")
-                        .onClick(NamespaceGroupUiServiceRoutes.editRow(ns.value())))
+                        .onClick(NamespaceGroupRoutes.editRow(ns.value())))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this group? Agents, tools and the rest restricted to it are then no "
                                 + "longer open to its members.")
-                        .onClick(NamespaceGroupUiServiceRoutes.deleteRow(ns.value())));
+                        .onClick(NamespaceGroupRoutes.deleteRow(ns.value())));
         groups.forEach((name, members) -> {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", name);

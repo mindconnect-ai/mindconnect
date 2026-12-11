@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.AgentUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
@@ -128,10 +128,10 @@ public final class AgentDetailComponent implements UiComponent {
                 .field(UiField.number("maxIterations", "Max Iterations", definition.maxRounds()))
                 .field(UiField.text("memory", "Memory", memorySummary()))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(AgentUiServiceRoutes.editForm(agent.id().value())))
+                        .onClick(AgentRoutes.editForm(agent.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + definition.name() + "'?")
-                        .onClick(AgentUiServiceRoutes.delete(agent.id().value())));
+                        .onClick(AgentRoutes.delete(agent.id().value())));
     }
 
     /** Which skills the agent may load: none, all, or the ones named. */

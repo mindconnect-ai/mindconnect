@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiPath;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -39,7 +40,7 @@ import java.util.function.Supplier;
  * as in the other session dialogs; any other session is not found. These are
  * real files from real directories, a project checkout among them.
  */
-@UiEndpoint(value = SessionFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "SessionFile", value = SessionFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionFileUiService {
 
     public static final String API = "/admin/api/sessions/{sessionId}/files";
@@ -98,8 +99,7 @@ public class SessionFileUiService {
 
     /** One folder filled and open, replacing its node — for a folder the dialog did not fill up front; no path is the top. */
     @UiGet("/folder")
-    public UiPatch folder(String sessionId, @UiQuery String root, @UiQuery String path) {
-        if (path == null) path = "";
+    public UiPatch folder(String sessionId, @UiQuery(required = true) String root, @UiQuery(fallback = "") String path) {
         SessionId id = SessionId.of(sessionId);
         Optional<SessionFileBrowser> directories = owned(id);
         if (directories.isEmpty() || directories.get().list(root, path).isEmpty()) {
@@ -108,20 +108,22 @@ public class SessionFileUiService {
         return new SessionFilesPage(id, directories.get()).expanded(root, path);
     }
 
-    /** One file's bytes — as an attachment with {@code download}, else in a form safe to view. */
-    public FileDownload content(String sessionIdValue, String root, String path, boolean download)
-            throws IOException {
-        Optional<SessionFileBrowser> directories = owned(SessionId.of(sessionIdValue));
+    /** One file's bytes, with its length — as an attachment with {@code download}, else in a form safe to view. */
+    @UiGet("/content")
+    public UiResponse content(String sessionId, @UiQuery(required = true) String root,
+                              @UiQuery(required = true) String path, @UiQuery boolean download) throws IOException {
+        Optional<SessionFileBrowser> directories = owned(SessionId.of(sessionId));
         SessionFileBrowser.Content file = (directories.isEmpty() ? Optional.<SessionFileBrowser.Content>empty()
                 : directories.get().open(root, path)).orElseThrow(() -> DomainException.notFound("File", path));
         String viewAs = download ? null : VIEWABLE.get(extension(file.name()));
-        return new FileDownload(file.name(), viewAs == null ? OCTET_STREAM : viewAs, file.size(), viewAs != null,
-                file.stream());
+        var answer = UiResponse.file(file.name(), viewAs == null ? OCTET_STREAM : viewAs, file.size(), file::stream);
+        return viewAs == null ? answer : answer.inline();
     }
 
     /** A file in the viewer, in the tree's place: its text to edit, a frame, or a note to download it. */
     @UiGet("/view")
-    public UiPatch view(String sessionId, @UiQuery String root, @UiQuery String path) throws IOException {
+    public UiPatch view(String sessionId, @UiQuery(required = true) String root,
+                        @UiQuery(required = true) String path) throws IOException {
         SessionId id = SessionId.of(sessionId);
         Optional<SessionFileBrowser> directories = owned(id);
         Optional<SessionFileBrowser.Preview> preview = directories.isEmpty() ? Optional.empty()
@@ -134,8 +136,8 @@ public class SessionFileUiService {
 
     /** The editor's text, {@code content} of the form, written back to its file; the file must still be there. */
     @UiPost("/save")
-    public UiPatch save(String sessionId, @UiQuery String root, @UiQuery String path,
-                        Map<String, Object> raw) throws IOException {
+    public UiPatch save(String sessionId, @UiQuery(required = true) String root,
+                        @UiQuery(required = true) String path, Map<String, Object> raw) throws IOException {
         SessionId id = SessionId.of(sessionId);
         SessionFileBrowser browser = browserOfOwned(id);
         Object content = raw.get("content");
@@ -154,7 +156,8 @@ public class SessionFileUiService {
 
     /** A file, or a folder with everything in it, deleted; a directory of the session itself never is. */
     @UiPost("/delete")
-    public UiPatch delete(String sessionId, @UiQuery String root, @UiQuery String path) throws IOException {
+    public UiPatch delete(String sessionId, @UiQuery(required = true) String root,
+                          @UiQuery(required = true) String path) throws IOException {
         SessionFileBrowser browser = browserOfOwned(SessionId.of(sessionId));
         if (!browser.delete(root, path)) {
             return UiPatch.of().toast(UiToast.error("Nothing to delete there."));
@@ -163,16 +166,21 @@ public class SessionFileUiService {
     }
 
     /**
-     * A folder and everything below it as a zip, to be written by the caller; empty for none the caller may have.
-     * One past the archive limits says so ({@link SessionFileBrowser.Archive#tooLarge()}), refused with
-     * {@link #ZIP_TOO_LARGE} before anything is written.
+     * A folder and everything below it as a zip, written straight to the answer; not found for none the caller may
+     * have. One past the archive limits is refused with {@link #ZIP_TOO_LARGE} before anything is written.
      */
-    public Optional<SessionFileBrowser.Archive> zip(String sessionIdValue, String root, String path) {
+    @UiGet("/zip")
+    public UiResponse zip(@UiPath("sessionId") String sessionIdValue, @UiQuery(required = true) String root,
+                          @UiQuery(fallback = "") String path) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         Optional<SessionFileBrowser> directories = owned(sessionId);
         // A directory is named the way the dialog shows it: the chat's own is not its session id.
         String name = path.isBlank() ? DirectoryPickerComponent.label(root, sessionId) : null;
-        return directories.isEmpty() ? Optional.empty() : directories.get().archive(root, path, name);
+        Optional<SessionFileBrowser.Archive> archive = directories.isEmpty() ? Optional.empty()
+                : directories.get().archive(root, path, name);
+        if (archive.isEmpty()) return UiResponse.notFound();
+        if (archive.get().tooLarge()) return UiResponse.tooLarge(ZIP_TOO_LARGE);
+        return UiResponse.file(archive.get().name(), "application/zip", archive.get()::writeTo);
     }
 
     private SessionFileBrowser browserOfOwned(SessionId sessionId) {

@@ -40,7 +40,7 @@ import java.util.function.Supplier;
  * Catalog of every tool the runtime can provide, so an operator can see what
  * is available without opening an agent; its test and settings dialogs.
  */
-@UiEndpoint(value = "/admin/api/tools", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "ToolCatalog", value = "/admin/api/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class ToolCatalogUiService {
 
     private static final Logger log = LoggerFactory.getLogger(ToolCatalogUiService.class);

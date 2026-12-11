@@ -3,8 +3,8 @@ package ai.mindconnect.agent.admin.ui.rest;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
-import ai.mindconnect.agent.admin.ui.service.AgentToolUiServiceBinding;
-import ai.mindconnect.agent.admin.ui.service.AgentUiServiceBinding;
+import ai.mindconnect.agent.admin.ui.service.AgentToolBinding;
+import ai.mindconnect.agent.admin.ui.service.AgentBinding;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
@@ -108,8 +108,8 @@ class AgentUiEndpointTest {
         var tools = new AgentToolUiService(vanishing, noTools, json,
                 new AgentDetailView(vanishing, Optional::empty, mappers, noTools), mappers);
         var router = UiEndpointConfig.refusals(new UiRouter()
-                .add(AgentUiServiceBinding.bind(service))
-                .add(AgentToolUiServiceBinding.bind(tools)));
+                .add(AgentBinding.bind(service))
+                .add(AgentToolBinding.bind(tools)));
         UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router, List.of(theCaller))).build();
     }

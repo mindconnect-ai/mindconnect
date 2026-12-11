@@ -2,10 +2,14 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
 import ai.mindconnect.agent.admin.ui.service.SessionTraceUiService;
+import ai.mindconnect.agent.admin.ui.service.SessionTraceBinding;
 import ai.mindconnect.agent.admin.ui.service.SessionUiService;
+import ai.mindconnect.agent.admin.ui.service.SessionBinding;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** What a session's dialogs cannot show is answered with 503 and the reason as the body. */
-class SessionUiControllerTest {
+class SessionUiEndpointTest {
 
     @Test
     void tracesWithoutTracePersistenceAreUnavailable() throws Exception {
@@ -26,14 +30,16 @@ class SessionUiControllerTest {
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.provide(ObjectMapper.class, ObjectMapper::new);
         registry.start();
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SessionUiController(
-                        new SessionUiService(registry, null, null), new SessionTraceUiService(registry, Optional::empty, null, null)))
-                .setControllerAdvice(new UiServiceAdvice())
-                .build();
+        var router = UiEndpointConfig.refusals(new UiRouter()
+                .add(SessionBinding.bind(new SessionUiService(registry, null, null)))
+                .add(SessionTraceBinding.bind(new SessionTraceUiService(registry, Optional::empty, null, null))));
+        MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();
 
-        mvc.perform(get("/admin/api/sessions/s1/traces"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .isEqualTo("LLM call trace persistence is not enabled"));
+        for (String path : new String[] {"", "/table", "/t1"}) {
+            mvc.perform(get("/admin/api/sessions/s1/traces" + path))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .isEqualTo("LLM call trace persistence is not enabled"));
+        }
     }
 }

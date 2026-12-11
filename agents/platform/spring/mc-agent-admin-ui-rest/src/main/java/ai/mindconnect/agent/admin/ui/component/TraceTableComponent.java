@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
-import ai.mindconnect.agent.admin.ui.route.RoutePath;
+import ai.mindconnect.agent.admin.ui.route.SessionTraceRoutes;
 import ai.mindconnect.llm.management.domain.LlmCostText;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
@@ -100,7 +99,7 @@ public final class TraceTableComponent implements UiComponent {
 
     @Override
     public UiTable render() {
-        var open = SessionRoutes.trace(sessionId.value(), RoutePath.ROW_ID);
+        var open = SessionTraceRoutes.traceRow(sessionId.value());
 
         var table = UiTable.of(id(), null).stackOnMobile(true)
                 .headerExtra(searchForm())
@@ -146,7 +145,7 @@ public final class TraceTableComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search turn, agent, model, finish…")
-                .onChange(SessionRoutes.searchTraces(sessionId.value(), formId)));
+                .onChange(SessionTraceRoutes.searchTraces(formId, sessionId.value())));
         return form;
     }
 

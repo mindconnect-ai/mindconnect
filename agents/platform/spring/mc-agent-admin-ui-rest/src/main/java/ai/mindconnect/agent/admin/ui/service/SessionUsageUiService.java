@@ -29,7 +29,7 @@ import java.util.List;
  * each in a dialog opened on a click. Counting reads every message of the sessions and of the
  * sessions under them, which is why the list of sessions shows no cost per row and asks here.
  */
-@UiEndpoint(value = "/admin/api", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "SessionUsage", value = "/admin/api", routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionUsageUiService {
 
     static final String AGENT_DIALOG_ID = "agent-usage-dialog";

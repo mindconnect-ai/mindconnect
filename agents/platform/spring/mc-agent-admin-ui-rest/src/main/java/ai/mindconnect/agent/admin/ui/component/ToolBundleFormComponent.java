@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.AgentToolUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentToolRoutes;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.chat.ui.UiComponent;
@@ -52,7 +52,7 @@ public final class ToolBundleFormComponent implements UiComponent {
                 .field(UiField.bool("deferred", "Deferred (via tool search only)", false).asEditable()
                         .hint("Not offered to the LLM up front — the agent finds them with tool_search."))
                 .action(UiAction.primary("save", "Add").icon("add")
-                        .onClick(AgentToolUiServiceRoutes.addToolBundle(id(), agent.id().value())))
+                        .onClick(AgentToolRoutes.addToolBundle(id(), agent.id().value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel").dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));
     }

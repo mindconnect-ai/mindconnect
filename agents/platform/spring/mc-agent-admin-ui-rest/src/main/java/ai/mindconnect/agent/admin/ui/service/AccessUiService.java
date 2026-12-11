@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
-import ai.mindconnect.agent.admin.ui.route.AccessUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
@@ -22,7 +22,7 @@ import java.util.Map;
  * stores, whose screens have no edit form to carry the field — and the picker the "Access" field of every
  * form asks for again when it changes. {@code kind} is agents, tools, mcp-servers, vector-stores or skills.
  */
-@UiEndpoint(value = AccessUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Access", value = AccessUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class AccessUiService {
 
     public static final String API = "/admin/api/access";
@@ -46,8 +46,8 @@ public class AccessUiService {
         UiForm form = UiForm.of(FORM_ID, null);
         fields.forEach(form::field);
         form.action(UiAction.primary(FORM_ID + "-save", "Save").icon("save")
-                        .dispatch("POST", AccessUiServiceRoutes.SAVE.url(kind, name), FORM_ID))
-                .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel").dispatch("POST", AccessUiServiceRoutes.CLOSE_DIALOG.url()));
+                        .dispatch("POST", AccessRoutes.SAVE.url(kind, name), FORM_ID))
+                .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel").dispatch("POST", AccessRoutes.CLOSE_DIALOG.url()));
         UiDialog dialog = UiDialog.of("Access to " + name, null, form);
         dialog.setId(DIALOG_ID);
         return UiPatch.of()

@@ -39,7 +39,7 @@ import java.util.Set;
  * {@link AgentToolTestUiService}. Ids are their plain values; an agent or a tool that is not there is
  * {@link DomainException} NOT_FOUND.
  */
-@UiEndpoint(value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "AgentTool", value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolUiService {
 
     private final AgentManagement agentManagement;

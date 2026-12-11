@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.SessionUsageUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
 import ai.mindconnect.agent.admin.ui.route.RoutePath;
-import ai.mindconnect.agent.admin.ui.route.AgentUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.route.ChatRoutes;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.agent.AgentId;
@@ -60,7 +60,7 @@ public final class SessionTableComponent implements UiComponent {
                         .onClick(ChatRoutes.startSession(agent.value())))
                 // Usage and cost on a click, never per row: counting reads every message of a session.
                 .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
-                        .onClick(SessionUsageUiServiceRoutes.agentUsage(agent.value())))
+                        .onClick(SessionUsageRoutes.agentUsage(agent.value())))
                 .column(UiTable.Column.text("title", "Title").asSortable())
                 .column(UiTable.Column.text("status", "Status"))
                 .column(UiTable.Column.text("userId", "User"))
@@ -68,10 +68,10 @@ public final class SessionTableComponent implements UiComponent {
                 .rowAction(UiAction.secondary("open", "Open").icon("show")
                         .onClick(ChatRoutes.session(RoutePath.ROW_ID)))
                 .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
-                        .onClick(SessionUsageUiServiceRoutes.sessionUsageRow(true)))
+                        .onClick(SessionUsageRoutes.sessionUsageRow(true)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this session?")
-                        .onClick(AgentUiServiceRoutes.deleteSessionRow(agent.value())));
+                        .onClick(AgentRoutes.deleteSessionRow(agent.value())));
 
         for (ManagedSession session : ofAgent) {
             table.row(Map.of(

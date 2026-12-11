@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiPath;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.service.CallerSessionAccess;
 import ai.mindconnect.agent.admin.service.SessionCostService;
 import ai.mindconnect.agent.admin.ui.component.RoundtripCardComponent;
@@ -33,6 +39,8 @@ import java.util.function.Supplier;
  * session's owner and an admin of its namespace: any other session is not found. Without trace persistence every
  * answer is refused as {@link SessionUiService#UNAVAILABLE}.
  */
+@UiEndpoint(name = "SessionTrace", value = "/admin/api/sessions/{sessionId}/traces",
+        routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionTraceUiService {
 
     /** DOM id of the per-call dialog; one open at a time, re-opening replaces it. */
@@ -58,19 +66,22 @@ public class SessionTraceUiService {
     }
 
     /** Headers only: the payloads are loaded per row by {@link #trace}. Page or patch. */
-    public Object traces(String sessionIdValue, boolean dialog) {
+    @UiGet
+    public UiResponse traces(@UiPath("sessionId") String sessionIdValue, @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         LlmCallTraceRepository repository = traceRepository();
         ManagedSession session = accessible(sessionId);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(repository, sessionId);
         String agentName = sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse("(no agent)");
         var page = new TracesPage(sessionId, agentName, traces, sessionCostService.costOfCalls(traces));
-        if (dialog) return SessionUiService.sessionDialog("Traces", page.render());
-        return page.render();
+        if (dialog) return UiResponse.patch(SessionUiService.sessionDialog("Traces", page.render()));
+        return UiResponse.page(page.render());
     }
 
     /** A patch of the table alone, so the dialog it sits in stays open. */
-    public UiPatch tracesTable(String sessionIdValue, String q, Integer page, String sort, String dir) {
+    @UiGet("/table")
+    public UiPatch tracesTable(@UiPath("sessionId") String sessionIdValue, @UiQuery String q, @UiQuery Integer page,
+                               @UiQuery String sort, @UiQuery String dir) {
         LlmCallTraceRepository repository = traceRepository();
         SessionId sessionId = SessionId.of(sessionIdValue);
         accessible(sessionId);
@@ -82,7 +93,8 @@ public class SessionTraceUiService {
     }
 
     /** A new search starts on page 1 and keeps the sort. */
-    public UiPatch searchTraces(String sessionIdValue, Map<String, Object> raw) {
+    @UiPost("/search")
+    public UiPatch searchTraces(@UiPath("sessionId") String sessionIdValue, Map<String, Object> raw) {
         var form = new FormBody(raw);
         return tracesTable(sessionIdValue, form.str("q"), 1, form.str("sort"), form.str("dir"));
     }
@@ -91,7 +103,8 @@ public class SessionTraceUiService {
      * The call as a dialog. The tool results come from the history of the session that issued the
      * call — for a sub-agent's call that is not the session in the path.
      */
-    public UiPatch trace(String sessionIdValue, String traceIdValue) {
+    @UiGet("/{traceId}")
+    public UiPatch trace(@UiPath("sessionId") String sessionIdValue, @UiPath("traceId") String traceIdValue) {
         LlmCallTraceRepository repository = traceRepository();
         SessionId sessionId = SessionId.of(sessionIdValue);
         accessible(sessionId);

@@ -43,10 +43,10 @@ class SessionFileUiServiceTest {
     void theOwnerDownloadsAFileTheAgentWrote() throws Exception {
         actAs("alice");
 
-        FileDownload file = service.content(SESSION, root, "out/result.csv", true);
+        UiResponse.File file = (UiResponse.File) service.content(SESSION, root, "out/result.csv", true);
 
         assertThat(file.name()).isEqualTo("result.csv");
-        assertThat(file.inline()).isFalse();
+        assertThat(file.attachment()).isTrue();
         assertThat(file.contentType()).isEqualTo("application/octet-stream");
         assertThat(file.size()).isEqualTo(9);
         assertThat(body(file)).isEqualTo("total\n60\n");
@@ -56,10 +56,10 @@ class SessionFileUiServiceTest {
     void htmlIsViewedAsItsSource() throws Exception {
         actAs("alice");
 
-        FileDownload file = service.content(SESSION, root, "page.html", false);
+        UiResponse.File file = (UiResponse.File) service.content(SESSION, root, "page.html", false);
 
         assertThat(file.contentType()).isEqualTo("text/plain;charset=UTF-8");
-        assertThat(file.inline()).isTrue();
+        assertThat(file.attachment()).isFalse();
         assertThat(body(file)).contains("<script>");
     }
 
@@ -80,7 +80,7 @@ class SessionFileUiServiceTest {
         assertNotFound(() -> service.browse(SESSION, true));
         assertNotFound(() -> service.folder(SESSION, root, "out"));
         assertNotFound(() -> service.content(SESSION, root, "out/result.csv", true));
-        assertThat(service.zip(SESSION, root, "out")).isEmpty();
+        assertThat(service.zip(SESSION, root, "out")).isInstanceOf(UiResponse.NotFound.class);
     }
 
     @Test
@@ -95,7 +95,7 @@ class SessionFileUiServiceTest {
 
         assertNotFound(() -> service.content(SESSION, root, "../secret.txt", true));
         assertNotFound(() -> service.content(SESSION, tmp.toRealPath().toString(), "secret.txt", true));
-        assertThat(service.zip(SESSION, root, "..")).isEmpty();
+        assertThat(service.zip(SESSION, root, "..")).isInstanceOf(UiResponse.NotFound.class);
     }
 
     @Test
@@ -158,8 +158,8 @@ class SessionFileUiServiceTest {
         caller.set(UserId.of(user));
     }
 
-    private static String body(FileDownload file) throws Exception {
-        try (InputStream in = file.content()) {
+    private static String body(UiResponse.File file) throws Exception {
+        try (InputStream in = file.content().open()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }

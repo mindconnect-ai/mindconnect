@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.admin.ui.route.RoutePath;
-import ai.mindconnect.agent.admin.ui.route.StoredFileContentRoute;
-import ai.mindconnect.agent.admin.ui.route.StoredFileUiServiceRoutes;
+import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.agent.admin.ui.route.StoredFileRoutes;
 import ai.mindconnect.agent.api.rest.service.FileUsageService.FileUsage;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -45,13 +45,13 @@ public final class StoredFileTabComponent implements UiComponent {
                 .column(UiTable.Column.text("created", "Uploaded"))
                 .column(UiTable.Column.text("used", "Used in"))
                 .rowAction(UiAction.secondary("usage", "Used in…").icon("link")
-                        .onClick(StoredFileUiServiceRoutes.usageRow()))
+                        .onClick(StoredFileRoutes.usageRow()))
                 .rowAction(UiAction.secondary("download", "Download").icon("download")
-                        .onClick(StoredFileContentRoute.trigger(RoutePath.ROW_ID)))
+                        .onClick(UiTrigger.openInTab(StoredFileRoutes.DOWNLOAD.url(UiRoute.ROW_ID))))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this file from the file store? The chats and stores that list it keep "
                                 + "their entry until it is removed there.")
-                        .onClick(StoredFileUiServiceRoutes.deleteRow()));
+                        .onClick(StoredFileRoutes.deleteRow()));
         for (StoredFile f : files) {
             table.row(Map.of(
                     "id", f.id().value(),
@@ -68,7 +68,7 @@ public final class StoredFileTabComponent implements UiComponent {
                 .multiple()
                 .hint("Stores the file and returns its id — attach to a chat via "
                         + "POST /api/sessions/{sessionId}/files, or ingest from a store page")
-                .uploadTo(StoredFileUiServiceRoutes.UPLOAD.url());
+                .uploadTo(StoredFileRoutes.UPLOAD.url());
 
         return UiStack.of(id()).gap(20)
                 .child(table).child(upload);

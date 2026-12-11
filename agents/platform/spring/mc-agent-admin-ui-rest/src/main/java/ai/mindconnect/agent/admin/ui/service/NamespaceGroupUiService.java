@@ -5,7 +5,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.ui.route.NamespaceGroupUiServiceRoutes;
+import ai.mindconnect.agent.admin.ui.route.NamespaceGroupRoutes;
 import ai.mindconnect.agent.admin.ui.component.NamespaceGroups;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -32,7 +32,8 @@ import java.util.Set;
  * runtime's {@link AccessManagement}: it asks the caller to manage that namespace and tells each change to
  * the audit, as the REST API's does.
  */
-@UiEndpoint(value = "/admin/api/namespaces/{id}/groups", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "NamespaceGroup", value = "/admin/api/namespaces/{id}/groups",
+        routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceGroupUiService {
 
     static final String DIALOG_ID = "namespace-group-dialog";
@@ -140,8 +141,8 @@ public class NamespaceGroupUiService {
     }
 
     private static UiForm form(String id, String group, Set<Email> members, String error) {
-        return NamespaceGroups.form(FORM_ID, group, members, error, NamespaceGroupUiServiceRoutes.save(FORM_ID, id),
-                NamespaceGroupUiServiceRoutes.closeDialog(id));
+        return NamespaceGroups.form(FORM_ID, group, members, error, NamespaceGroupRoutes.save(FORM_ID, id),
+                NamespaceGroupRoutes.closeDialog(id));
     }
 
     private static UiPatch refused(String id) {
