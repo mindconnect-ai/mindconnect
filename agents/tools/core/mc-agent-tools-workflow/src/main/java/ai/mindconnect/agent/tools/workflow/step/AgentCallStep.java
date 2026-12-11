@@ -18,6 +18,10 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
         // started it may call — and never write an agent definition.
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
+        // On whose behalf: the host puts the caller's scope on the run; a run
+        // started for nobody in particular has none.
+        ToolCallScope caller = getWorkflowContext() == null ? null
+                : getWorkflowContext().getAttribute(ToolCallScope.class);
         String agentName;
         if (limits != null && cfg.getAgentSpec() != null && !cfg.getAgentSpec().isEmpty()) {
             throw new IllegalStateException("agent-call step '" + cfg.getName()
@@ -27,7 +31,7 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
             Object resolved = resolveDeep(cfg.getAgentSpec());
             @SuppressWarnings("unchecked")
             java.util.Map<String, Object> spec = (java.util.Map<String, Object>) resolved;
-            agentName = AgentInvokers.require().upsertAgent(spec);
+            agentName = AgentInvokers.require().upsertAgent(spec, caller);
         } else if (cfg.getAgent() != null && !cfg.getAgent().isBlank()) {
             agentName = cfg.getAgent().trim();
         } else {
@@ -44,10 +48,6 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
         }
 
         logDebug("calling agent '%s'", agentName);
-        // On whose behalf: the host puts the caller's scope on the run; a run
-        // started for nobody in particular has none.
-        ToolCallScope caller = getWorkflowContext() == null ? null
-                : getWorkflowContext().getAttribute(ToolCallScope.class);
         String answer = AgentInvokers.require().call(agentName, message, caller);
         setResult(answer);
     }

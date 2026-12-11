@@ -11,7 +11,11 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.workflow.domain.AssignVariablesData;
+import ai.mindconnect.workflow.domain.ForEachData;
 import ai.mindconnect.workflow.domain.HaltData;
 import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.domain.WorkflowData;
@@ -121,6 +125,57 @@ class WorkflowToolProviderTest {
 
             assertThat(answer(tool, Map.of())).isEqualTo("probed");
             assertThat(scopes).containsExactly(alice);
+        } finally {
+            ToolInvokers.clear();
+        }
+    }
+
+    /**
+     * A library's scope binds a user to the calling thread alone: a parallel for-each hands it to the
+     * threads its iterations run on, so each one works for that user, not for the scope fixed at start.
+     */
+    @Test
+    void aParallelForEachRunsEachIterationAsTheUserTheRunIsFor() throws Exception {
+        ToolCallData probe = new ToolCallData();
+        probe.setName("probe");
+        probe.setTool("probe_tool");
+        probe.setArguments("{}");
+        probe.setAssignResultToVar("out");
+        ForEachData loop = new ForEachData();
+        loop.setName("each");
+        loop.setRunVar("item");
+        loop.setLoopOver("items");
+        loop.setParallel(true);
+        loop.addSteps(probe);
+        loop.setResultFrom("out");
+        loop.setAssignResultToVar("outs");
+        WorkflowData wf = new WorkflowData();
+        wf.setName("fanning");
+        wf.setResultFrom("outs");
+        wf.addSteps(loop);
+        repository.save("fanning", wf);
+
+        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        WorkflowToolProvider library = new WorkflowToolProvider();
+        library.bind(MapToolEnvironment.builder()
+                .service(WorkflowDataRepository.class, repository)
+                .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()))
+                .service(ScopeSupplier.class, scope)
+                .build());
+        List<Object> users = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ToolInvokers.set((binding, args, caller) -> {
+            users.add(String.valueOf(scope.get().user()));
+            return "probed";
+        });
+        try {
+            Tool tool = library.create("workflow_fanning", ToolBinding.of("workflow_fanning"), Optional.empty())
+                    .orElseThrow();
+
+            String answer = scope.callIn(Scope.of(new Namespace("test"), UserId.of("alice")),
+                    () -> answer(tool, Map.of("items", List.of("a", "b", "c"))));
+
+            assertThat(answer).contains("probed");
+            assertThat(users).containsExactly("alice", "alice", "alice");
         } finally {
             ToolInvokers.clear();
         }

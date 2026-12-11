@@ -11,6 +11,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.schema.SchemaValidator;
 import ai.mindconnect.workflow.domain.WorkflowData;
+import ai.mindconnect.workflow.execution.ThreadHandOver;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import org.slf4j.Logger;
@@ -39,11 +40,14 @@ final class RunWorkflowTool implements Tool {
     private final String workingDir;
     private final ToolCallScope scope;
     private final CallerLimits limits;
+    private final ThreadHandOver handOver;
     private final List<ProjectWorkflows.ProjectWorkflow> listed;
     private final JsonMapperFactory json;
 
-    RunWorkflowTool(ToolCallScope scope, CallerLimits limits, JsonMapperFactory json) {
+    /** @param handOver takes the caller's scope to the threads of a parallel for-each */
+    RunWorkflowTool(ToolCallScope scope, CallerLimits limits, ThreadHandOver handOver, JsonMapperFactory json) {
         this.scope = scope;
+        this.handOver = handOver;
         this.workingDir = scope == null ? null : scope.directories().workingDirectory().map(Path::toString).orElse(null);
         this.limits = limits;
         this.json = json;
@@ -142,6 +146,7 @@ final class RunWorkflowTool implements Tool {
         Map<String, Object> attributes = new LinkedHashMap<>();
         if (scope != null) attributes.put(ToolCallScope.class.getName(), scope);
         attributes.put(CallerLimits.class.getName(), limits);
+        attributes.put(ThreadHandOver.class.getName(), handOver);
         try {
             WorkflowResult result = new WorkflowExecutorService(RestrictedWorkflowContext.create(json))
                     .withEnvironment(Map::of)

@@ -2,6 +2,8 @@ package ai.mindconnect.agent.tools.workflow;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.workflow.execution.ThreadHandOver;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -38,6 +40,8 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     /** The host's mapper factory, for a run's JSON support. */
     private JsonMapperFactory json;
 
+    private ThreadHandOver handOver = ThreadHandOver.NONE;
+
     @Override
     public String group() {
         return GROUP;
@@ -50,6 +54,7 @@ public final class WorkflowToolProvider implements MultiToolProvider {
                 .<Supplier<Map<String, String>>>map(vars -> vars.shared()::asMap)
                 .orElse(WorkflowExecutorService::processEnvironment);
         json = env.require(JsonMapperFactory.class);
+        handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
         repository = env.get(WorkflowDataRepository.class).orElseThrow(() -> new IllegalStateException(
                 "WorkflowToolProvider: the tool environment carries no WorkflowDataRepository"
                         + " — no workflow tools available"));
@@ -88,6 +93,14 @@ public final class WorkflowToolProvider implements MultiToolProvider {
         // The run acts for this scope: its tool steps resolve their tools with it.
         // The tool catalog probes with no caller, which a run tolerates.
         return repository.findById(workflowId)
-                .map(wf -> new WorkflowTool(repository, workflowId, wf, caller.orElse(null), environment, json));
+                .map(wf -> new WorkflowTool(repository, workflowId, wf, attributes(caller), environment, json));
+    }
+
+    /** What a run carries: on whose behalf, where there is a caller, and the scope to its threads. */
+    private Map<String, Object> attributes(Optional<ToolCallScope> caller) {
+        Map<String, Object> attributes = new java.util.HashMap<>();
+        attributes.put(ThreadHandOver.class.getName(), handOver);
+        caller.ifPresent(scope -> attributes.put(ToolCallScope.class.getName(), scope));
+        return Map.copyOf(attributes);
     }
 }

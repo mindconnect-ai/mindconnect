@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -66,14 +68,25 @@ final class RuntimeAgentInvoker implements AgentInvoker {
      * that name up to the description: what the spec leaves out stays as it
      * is, the tools are the ones it names. A new agent without a model runs
      * on the installation's default config.
-     */
-    /**
-     * As the system: the step brings the agent up to what the workflow says, whoever the run is for — a user
-     * who may not shape agents included; the workflow is the namespace's configuration, shaped by its managers.
+     *
+     * <p>As the user the run is for, who has to be allowed to manage the agent: a step writes an agent
+     * definition, and a workflow anyone may run is no way around who may shape agents. A run for nobody in
+     * particular writes in the scope it runs in.
      */
     @Override
-    public String upsertAgent(Map<String, Object> spec) {
-        return registry.get(ScopeSupplier.class).callAsSystem(() -> upsert(spec));
+    public String upsertAgent(Map<String, Object> spec, ToolCallScope caller) {
+        Optional<UserId> user = workflowCaller.of(caller).flatMap(ToolCallScope::userId);
+        if (user.isEmpty()) {
+            return upsert(spec);
+        }
+        ScopeSupplier scope = registry.get(ScopeSupplier.class);
+        try {
+            return scope.callIn(TokenGroupAttribute.forUser(scope.get(), user.get()), () -> upsert(spec));
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private String upsert(Map<String, Object> spec) {

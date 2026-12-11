@@ -33,7 +33,8 @@ import java.util.Optional;
  *
  * <p>The run acts for the caller: the {@link ToolCallScope} this tool was created with goes
  * onto the run, so its tool-call steps resolve their tools for the same user, session and
- * agent a direct call would have.
+ * agent a direct call would have; and with it the {@link ScopeHandOver}, so that a parallel
+ * for-each works in the caller's scope on its threads too.
  *
  * <p>Outcomes map to LLM-readable text: the workflow result on success, a descriptive error
  * on failure, and for a halt (human-in-the-loop suspension) a message naming the inputs the
@@ -47,19 +48,19 @@ final class WorkflowTool implements Tool {
     private final String workflowId;
     private final Schema params;
     private final String description;
-    private final ToolCallScope scope;
+    private final Map<String, Object> attributes;
     private final Supplier<Map<String, String>> environment;
     private final JsonMapperFactory json;
 
     WorkflowTool(WorkflowDataRepository repository, String workflowId, WorkflowData snapshot,
-                 ToolCallScope scope, Supplier<Map<String, String>> environment, JsonMapperFactory json) {
+                 Map<String, Object> attributes, Supplier<Map<String, String>> environment, JsonMapperFactory json) {
         this.environment = environment;
         this.json = json;
         this.repository = repository;
         this.workflowId = workflowId;
         this.params = snapshot.getParams() != null ? snapshot.getParams() : Schema.object();
         this.description = buildDescription(workflowId, snapshot);
-        this.scope = scope;
+        this.attributes = attributes;
     }
 
     /** A workflow's steps may do anything, so its run is treated as one that changes things. */
@@ -95,8 +96,7 @@ final class WorkflowTool implements Tool {
 
         try {
             WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(json)).withEnvironment(environment)
-                    .executeWorkflow(wf, args,
-                            scope == null ? Map.of() : Map.of(ToolCallScope.class.getName(), scope));
+                    .executeWorkflow(wf, args, attributes);
             if (result.isError()) {
                 Throwable error = result.getError();
                 String message = error != null && error.getMessage() != null

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
@@ -134,6 +135,50 @@ class AccessCheckedSessionManagementTest {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> as(BEN, () -> checked.useAgent(bens.id(), vault.id())))
                 .as("a stored agent is looked up for the question").isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void a_stored_agent_one_may_not_read_is_no_agent_to_switch_to() throws Exception {
+        ManagedSession bens = as(BEN, () -> checked.createSession(SessionSpec.of(HELPER)));
+        ManagedAgent secret = agents.create(ManagedAgent.of(AgentDefinition.of(RuleGuard.SECRET, "any")
+                .withDescription("Hides.").withInstructions("You hide.")));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.useAgent(bens.id(), secret.id())))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no agent " + secret.id().value());
+        assertThatThrownBy(() -> as(BEN, () -> checked.useAgent(bens.id(), AgentId.of("no-such-agent"))))
+                .as("as for one that does not exist").isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("There is no agent no-such-agent");
+        assertThat(raw.findAgent(bens.id())).get().extracting(AgentDefinition::name).isEqualTo("helper");
+    }
+
+    @Test
+    void a_session_opens_under_a_parent_only_where_the_parent_may_be_written() throws Exception {
+        SessionId adas = adasSession();
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(childOf(adas, BEN))))
+                .as("one ben may not read does not exist for him")
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("There is no session");
+        assertThatThrownBy(() -> as(OVERSEER, () -> checked.createSession(childOf(adas, OVERSEER))))
+                .as("one carol may read but not write").isInstanceOf(AccessDeniedException.class);
+        assertThat(as(OWNER, () -> checked.createSession(childOf(adas, OWNER))).parentId()).contains(adas);
+    }
+
+    @Test
+    void a_session_that_names_a_stored_agent_as_its_own_needs_using_that_agent() throws Exception {
+        ManagedAgent vault = agents.create(ManagedAgent.of(VAULT));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, vault.id().value())))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(
+                HELPER.withMetadata(AgentDefinition.AGENT_ID, vault.id().value()))))).isInstanceOf(AccessDeniedException.class);
+        assertThat(as(OWNER, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, vault.id().value()))).agentId()).contains(vault.id());
+        assertThat(as(BEN, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, "no-such-agent"))).userId()).isEqualTo(BEN);
+    }
+
+    private static SessionSpec childOf(SessionId parent, UserId user) {
+        return new SessionSpec(user, Optional.of(parent), HELPER, Map.of(), Optional.empty());
     }
 
     @Test

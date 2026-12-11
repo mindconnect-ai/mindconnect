@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -52,6 +54,9 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 
 /** An agent-call step against the runtime: a turn of a stored agent, in a session of the run's own. */
 class RuntimeAgentInvokerTest {
+
+    private static final UserId BEN = UserId.of("ben");
+    private static final UserId ADA = UserId.of("ada");
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     /** Scripts of their own, for the agents whose instructions hold the key; each step is given the session. */
@@ -101,8 +106,8 @@ class RuntimeAgentInvokerTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ScopeSupplier.class, () -> scope);
-                        // Users shape no agent; the system shapes every one.
-                        registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, () -> new UsersShapeNoAgent(scope));
+                        // Of the users, ada alone shapes agents; the system shapes every one.
+                        registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, () -> new AdaManages(scope));
                     }
                 })
                 .plugin(new ManagementPlugin())
@@ -172,8 +177,8 @@ class RuntimeAgentInvokerTest {
     @Test
     void an_inline_agent_is_created_and_then_brought_up_to_its_description() {
         invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "First.", "llmConfigName", "small",
-                "tools", List.of(Map.of("name", "mail_send", "tool", "smtp"))));
-        invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Second."));
+                "tools", List.of(Map.of("name", "mail_send", "tool", "smtp"))), null);
+        invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Second."), null);
 
         AgentDefinition stored = pluginRegistry.get(AgentManagement.class).findAgentByName("inline").orElseThrow()
                 .definition();
@@ -184,7 +189,7 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void an_inline_agent_gets_the_default_round_limit() {
-        invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work.", "llmConfigName", "small"));
+        invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work.", "llmConfigName", "small"), null);
 
         assertThat(pluginRegistry.get(AgentManagement.class).findAgentByName("rounds").orElseThrow()
                 .definition().maxRounds()).isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS).isEqualTo(20);
@@ -192,25 +197,32 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void a_new_inline_agent_naming_no_model_is_refused_where_there_is_no_default_config() {
-        assertThatThrownBy(() -> invoker.upsertAgent(Map.of("name", "modelless", "systemPrompt", "Work.")))
+        assertThatThrownBy(() -> invoker.upsertAgent(Map.of("name", "modelless", "systemPrompt", "Work."), null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("llmConfigName");
     }
 
     @Test
-    void an_inline_agent_is_brought_up_as_the_system_though_the_run_is_for_a_user_who_shapes_no_agent() {
-        Scope bens = Scope.of(new Namespace("test"), UserId.of("ben"));
-        ScopeSupplier scope = pluginRegistry.get(ScopeSupplier.class);
+    void an_inline_agent_is_written_as_the_user_the_run_is_for_who_has_to_be_allowed_to_manage_it() {
+        AgentManagement agents = pluginRegistry.get(AgentManagement.class);
+        agents.create(ManagedAgent.of(agent("inline", List.of())));
+        Map<String, Object> bens = Map.of("name", "inline", "systemPrompt", "Ben's now.", "llmConfigName", "small");
 
-        scope.runIn(bens, () -> invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Work.", "llmConfigName", "small")));
+        assertThatThrownBy(() -> invoker.upsertAgent(bens, ToolCallScope.detached(BEN)))
+                .as("a run for ben may not overwrite it").isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> pluginRegistry.get(ScopeSupplier.class).runIn(Scope.of(new Namespace("test"), BEN),
+                () -> invoker.upsertAgent(bens, null)))
+                .as("nor one started from ben's request").isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> invoker.upsertAgent(Map.of("name", "by-ben", "systemPrompt", "Work.",
+                "llmConfigName", "small"), ToolCallScope.detached(BEN))).isInstanceOf(AccessDeniedException.class);
+        assertThat(agents.findAgentByName("inline").orElseThrow().definition().instructions()).isEqualTo("You work.");
+        assertThat(agents.findAgentByName("by-ben")).isEmpty();
 
-        assertThat(pluginRegistry.get(AgentManagement.class).findAgentByName("inline")).isPresent();
-        assertThatThrownBy(() -> scope.runIn(bens, () -> pluginRegistry.get(AgentManagement.class)
-                .create(ManagedAgent.of(agent("by-ben", List.of())))))
-                .as("ben himself may not").isInstanceOf(ai.mindconnect.agent.access.domain.AccessDeniedException.class);
+        invoker.upsertAgent(Map.of("name", "inline", "systemPrompt", "Ada's now."), ToolCallScope.detached(ADA));
+        assertThat(agents.findAgentByName("inline").orElseThrow().definition().instructions()).isEqualTo("Ada's now.");
     }
 
-    /** A guard that refuses users to manage anything and lets everything else pass. */
-    private record UsersShapeNoAgent(ScopeSupplier scope) implements ai.mindconnect.agent.access.port.in.AccessGuard {
+    /** A guard that lets the system do everything, and of the users ada alone manage. */
+    private record AdaManages(ScopeSupplier scope) implements ai.mindconnect.agent.access.port.in.AccessGuard {
 
         @Override
         public boolean allows(ai.mindconnect.agent.access.domain.AccessAction action,
@@ -221,14 +233,14 @@ class RuntimeAgentInvokerTest {
         @Override
         public boolean allows(UserId user, ai.mindconnect.agent.access.domain.AccessAction action,
                               ai.mindconnect.agent.access.domain.AccessResource what) {
-            return user == null || action != ai.mindconnect.agent.access.domain.AccessAction.MANAGE;
+            return user == null || user.equals(ADA) || action != ai.mindconnect.agent.access.domain.AccessAction.MANAGE;
         }
 
         @Override
         public void require(ai.mindconnect.agent.access.domain.AccessAction action,
                             ai.mindconnect.agent.access.domain.AccessResource what) {
             if (!allows(action, what)) {
-                throw new ai.mindconnect.agent.access.domain.AccessDeniedException(
+                throw new AccessDeniedException(
                         ai.mindconnect.agent.access.domain.AccessPrincipal.of(scope.get()), action, what);
             }
         }
