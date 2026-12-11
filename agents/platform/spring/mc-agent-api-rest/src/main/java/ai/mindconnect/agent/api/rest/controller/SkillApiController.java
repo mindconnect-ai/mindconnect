@@ -4,7 +4,7 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.api.service.SkillNameRule;
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -102,7 +102,7 @@ public class SkillApiController {
             case UNUSABLE -> ResponseEntity.badRequest().body("Skill name '" + skill.name() + "' is not usable: "
                     + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
                     + "64 characters");
-            case TAKEN -> throw new ConflictException(ConflictJson.Code.NAME_TAKEN,
+            case TAKEN -> throw new ConflictException(ApiError.Code.NAME_TAKEN,
                     "A skill named '" + skill.name() + "' already exists");
         }).orElse(null);
     }

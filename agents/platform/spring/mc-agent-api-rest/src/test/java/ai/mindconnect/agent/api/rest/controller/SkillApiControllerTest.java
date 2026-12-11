@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -47,7 +47,7 @@ class SkillApiControllerTest {
 
     private static void assertNameTaken(ThrowingCallable save) {
         assertThatThrownBy(save).isInstanceOfSatisfying(ConflictException.class,
-                conflict -> assertThat(conflict.code()).isEqualTo(ConflictJson.Code.NAME_TAKEN));
+                conflict -> assertThat(conflict.code()).isEqualTo(ApiError.Code.NAME_TAKEN));
     }
 
     @Test

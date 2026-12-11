@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.config;
 
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
@@ -40,6 +41,11 @@ public class ApiServiceConfig {
 
     /** Where uploads are spooled that have no other place. */
     private static final String TOOLS_BASE_DIR = "${mindconnect.tools.base-dir:#{systemProperties['user.home']}}";
+
+    @Bean
+    AgentService agentService(PluginRegistry registry) {
+        return new AgentService(registry);
+    }
 
     @Bean
     ChatOpening chatOpening(PluginRegistry registry) {

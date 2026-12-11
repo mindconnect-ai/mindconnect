@@ -72,6 +72,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
+        <!-- ToolPathConfinement: a tool's path overrides stay in the namespace's directory. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool</artifactId>
+        </dependency>
         <!-- FileTextReader: an upload is read as vector_ingest_file reads a file. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -157,6 +162,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

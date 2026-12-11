@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import ai.mindconnect.common.StaleVersionException;
 
@@ -16,7 +16,7 @@ class ConflictAdviceTest {
 
     @Test
     void a_stale_save_answers_409_with_both_versions() throws Exception {
-        ResponseEntity<ConflictJson> response = advice.conflict(new StaleVersionException("Agent", "planner", 3, 5));
+        ResponseEntity<ApiError> response = advice.conflict(new StaleVersionException("Agent", "planner", 3, 5));
 
         assertThat(response.getStatusCode().value()).isEqualTo(409);
         assertThat(new ObjectMapper().writeValueAsString(response.getBody())).isEqualTo(
@@ -26,8 +26,8 @@ class ConflictAdviceTest {
 
     @Test
     void every_other_conflict_has_the_same_fields() throws Exception {
-        ResponseEntity<ConflictJson> response = advice.conflict(
-                new ConflictException(ConflictJson.Code.NAME_TAKEN, "A skill named 'release' already exists"));
+        ResponseEntity<ApiError> response = advice.conflict(
+                new ConflictException(ApiError.Code.NAME_TAKEN, "A skill named 'release' already exists"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(409);
         assertThat(new ObjectMapper().writeValueAsString(response.getBody())).isEqualTo(

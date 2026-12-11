@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** The flat tool entries a client edits carry a stored tool binding there and back unchanged. */
-class AgentToolJsonTest {
+class AgentToolTest {
 
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -36,7 +36,7 @@ class AgentToolJsonTest {
         ManagedAgent read = files.read(stored);
         AgentDefinition definition = read.definition();
         // The way a client edits them: flat, through the readers, and back through the withers.
-        List<ToolBinding> again = AgentToolJson.bindings(AgentToolJson.of(definition.tools()));
+        List<ToolBinding> again = AgentTool.bindings(AgentTool.of(definition.tools()));
 
         assertThat(json.readTree(files.write(read.withDefinition(definition.withToolBindings(again)))))
                 .isEqualTo(json.readTree(stored));
@@ -52,12 +52,12 @@ class AgentToolJsonTest {
         ToolBinding read = json.readValue(stored, ToolBinding.class);
 
         assertThat(read.maxResultChars()).hasValue(4000);
-        assertThat(json.readTree(json.writeValueAsString(AgentToolJson.of(read).toBinding())))
+        assertThat(json.readTree(json.writeValueAsString(AgentTool.of(read).toBinding())))
                 .isEqualTo(json.readTree(stored));
     }
 
     private static String resource(String name) {
-        try (InputStream in = AgentToolJsonTest.class.getResourceAsStream("/agent-files/" + name)) {
+        try (InputStream in = AgentToolTest.class.getResourceAsStream("/agent-files/" + name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -22,7 +22,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.rest.dto.AnswerDeliveryJson;
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -75,7 +75,7 @@ class SessionTurnsTest {
 
         assertThatThrownBy(() -> sessionTurns.submitResume(SESSION, words))
                 .isInstanceOfSatisfying(ConflictException.class,
-                        conflict -> assertThat(conflict.code()).isEqualTo(ConflictJson.Code.WRONG_KIND));
+                        conflict -> assertThat(conflict.code()).isEqualTo(ApiError.Code.WRONG_KIND));
         verify(turns, never()).getOpenInterruptions(SESSION);
     }
 

@@ -4,6 +4,8 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import java.nio.file.Path;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.api.rest.dto.*;
+import ai.mindconnect.agent.api.service.AgentTool;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.rest.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
@@ -225,7 +227,7 @@ public class AgentApiController {
                                     @RequestBody UpdateToolsRequest req) {
         log.info("PUT /api/agents/{}/tools count={}", agentId, req.tools().size());
         // A tool sent switched off is one the agent does not have.
-        List<ToolBinding> tools = AgentToolJson.bindings(req.tools());
+        List<ToolBinding> tools = AgentTool.bindings(req.tools());
         return changeAgent(agentId, null,
                 stored -> stored.withDefinition(stored.definition().withToolBindings(tools)));
     }
@@ -626,7 +628,7 @@ public class AgentApiController {
         try {
             deleted = management.deleteMessagesInRange(id, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
-            throw new ConflictException(ConflictJson.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
+            throw new ConflictException(ApiError.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
         }
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,

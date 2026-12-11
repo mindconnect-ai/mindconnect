@@ -1,6 +1,5 @@
-package ai.mindconnect.agent.api.rest.dto;
+package ai.mindconnect.agent.api.service;
 
-import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 
@@ -10,30 +9,28 @@ import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
- * A tool entry of an agent, flat, as a client sends it to replace an agent's
- * tools, lenient where a hand-written list is: a missing id gets a fresh one,
+ * A tool entry of an agent, flat, as {@link Agent} shows it and a client sends it back to replace an
+ * agent's tools, lenient where a hand-written list is: a missing id gets a fresh one,
  * missing flags take their defaults. Unknown fields are ignored.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record AgentToolJson(String id, String name, String description, Map<String, Object> overrides,
-                            Boolean enabled, Boolean deferred, Boolean needsApproval, Integer maxResultChars) {
+public record AgentTool(String id, String name, String description, Map<String, Object> overrides,
+                        Boolean enabled, Boolean deferred, Boolean needsApproval, Integer maxResultChars) {
 
-    @TestOnly
-    public static AgentToolJson of(ToolBinding tool) {
-        return new AgentToolJson(ToolBindingId.ofOrRandom(tool).value(), tool.name(), tool.description().orElse(null),
+    public static AgentTool of(ToolBinding tool) {
+        return new AgentTool(ToolBindingId.ofOrRandom(tool).value(), tool.name(), tool.description().orElse(null),
                 tool.overrides(), true, tool.deferred(), tool.needsApproval(),
                 tool.maxResultChars().isPresent() ? tool.maxResultChars().getAsInt() : null);
     }
 
     /** The entries as the agent's bindings; an entry sent switched off is a tool the agent does not have. */
-    public static List<ToolBinding> bindings(List<AgentToolJson> tools) {
+    public static List<ToolBinding> bindings(List<AgentTool> tools) {
         return tools == null ? List.of()
-                : tools.stream().filter(AgentToolJson::switchedOn).map(AgentToolJson::toBinding).toList();
+                : tools.stream().filter(AgentTool::switchedOn).map(AgentTool::toBinding).toList();
     }
 
-    @TestOnly
-    public static List<AgentToolJson> of(List<ToolBinding> tools) {
-        return tools == null ? List.of() : tools.stream().map(AgentToolJson::of).toList();
+    public static List<AgentTool> of(List<ToolBinding> tools) {
+        return tools == null ? List.of() : tools.stream().map(AgentTool::of).toList();
     }
 
     /** Whether the entry is switched on: it is unless it says otherwise. */

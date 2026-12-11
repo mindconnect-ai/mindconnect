@@ -14,7 +14,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.dto.AnswerDeliveryJson;
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -101,7 +101,7 @@ public class SessionTurns {
             return AnswerDeliveryJson.delivered(delivery.turns());
         }
         if (delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
-            throw new ConflictException(ConflictJson.Code.WRONG_KIND, answer.decidesApproval()
+            throw new ConflictException(ApiError.Code.WRONG_KIND, answer.decidesApproval()
                     ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
                     : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");
         }

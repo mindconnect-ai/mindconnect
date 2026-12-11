@@ -1,0 +1,56 @@
+package ai.mindconnect.agent.api.service;
+
+import java.util.Optional;
+
+import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.StaleVersionException;
+
+/**
+ * The body of a refused request of the REST API.
+ *
+ * @param error           what is in the way, for a person
+ * @param code            the same for a program
+ * @param expectedVersion the version the request was made from; {@code null} but for {@link Code#STALE_VERSION}
+ * @param storedVersion   the version stored now; {@code null} but for {@link Code#STALE_VERSION}
+ */
+public record ApiError(String error, Code code, Long expectedVersion, Long storedVersion) {
+
+    /** Why a request was refused. */
+    public enum Code {
+        /** The request cannot be used as it is: a value of the wrong shape, a field that cannot be cleared. */
+        INVALID,
+        /** The caller may see it, but not do this with it. */
+        FORBIDDEN,
+        /** There is none, or none the caller may see. */
+        NOT_FOUND,
+        /** Somebody saved it since the client read it; nothing was written. */
+        STALE_VERSION,
+        /** Another one has the name already. */
+        NAME_TAKEN,
+        /** It comes from the application's configuration and is changed there. */
+        READ_ONLY,
+        /** The messages belong to a turn that has not ended: cancel the turn first. */
+        UNFINISHED_TURN,
+        /**
+         * The question is of another kind than the answer — a reply in words to an approval, a
+         * decision to a question — and stays open.
+         */
+        WRONG_KIND
+    }
+
+    public static ApiError of(Code code, String error) {
+        return new ApiError(error, code, null, null);
+    }
+
+    /** The refusal as the API tells it; empty for a code it has none of. */
+    public static Optional<ApiError> of(DomainException refusal) {
+        if (refusal instanceof StaleVersionException stale) {
+            return Optional.of(new ApiError(stale.getMessage(), Code.STALE_VERSION, stale.expectedVersion(),
+                    stale.storedVersion()));
+        }
+        for (Code code : Code.values()) {
+            if (code.name().equals(refusal.code())) return Optional.of(of(code, refusal.getMessage()));
+        }
+        return Optional.empty();
+    }
+}

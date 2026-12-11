@@ -45,6 +45,10 @@ public final class NamespaceToolPaths implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        // Where an agent's tools are saved, the same area refuses an override outside it: a setting of the
+        // application, there while the plugin installs.
+        confinement(registry).ifPresent(confinement ->
+                registry.provide(ToolPathConfinement.class, () -> confinement));
         // The setting is read when the tools are built, once every setting source is in place.
         registry.contribute(ToolRegistryPlugin.Layer.class, tools -> confinement(registry)
                 .<ToolRegistry>map(confinement -> new ConfinedToolRegistry(tools, confinement)).orElse(tools));

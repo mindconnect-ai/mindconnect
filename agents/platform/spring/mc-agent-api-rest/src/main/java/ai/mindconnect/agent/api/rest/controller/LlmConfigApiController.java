@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.dto.ConflictJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -131,7 +131,7 @@ public class LlmConfigApiController {
         try {
             return change.get();
         } catch (UnsupportedOperationException readOnly) {
-            throw new ConflictException(ConflictJson.Code.READ_ONLY, readOnly.getMessage());
+            throw new ConflictException(ApiError.Code.READ_ONLY, readOnly.getMessage());
         }
     }
 }
