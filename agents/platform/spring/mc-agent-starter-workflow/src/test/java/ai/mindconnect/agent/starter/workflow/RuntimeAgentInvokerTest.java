@@ -32,6 +32,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.plugin.ManagementPlugin;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -180,6 +181,20 @@ class RuntimeAgentInvokerTest {
         assertThat(stored.instructions()).isEqualTo("Second.");
         assertThat(stored.modelSettings().model()).as("what the spec leaves out stays").isEqualTo("small");
         assertThat(stored.tools()).as("the tools are the ones the spec names").isEmpty();
+    }
+
+    @Test
+    void another_model_in_the_spec_keeps_the_stored_agents_other_model_settings() {
+        AgentManagement agents = pluginRegistry.get(AgentManagement.class);
+        pluginRegistry.get(ScopeSupplier.class).callAsSystem(() -> agents.create(ManagedAgent.of(
+                AgentDefinition.of("tuned", "small").withModelSettings(ModelSettings.of("small").withTemperature(0.2)
+                        .withMaxOutputTokens(900).withReasoningEffort("high")))));
+
+        invoker.upsertAgent(Map.of("name", "tuned", "llmConfigName", "large"));
+
+        assertThat(agents.findAgentByName("tuned").orElseThrow().definition().modelSettings())
+                .isEqualTo(ModelSettings.of("large").withTemperature(0.2).withMaxOutputTokens(900)
+                        .withReasoningEffort("high"));
     }
 
     @Test

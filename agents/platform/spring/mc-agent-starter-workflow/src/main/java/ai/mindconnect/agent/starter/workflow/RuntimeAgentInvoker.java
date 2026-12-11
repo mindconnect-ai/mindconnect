@@ -14,7 +14,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -98,11 +97,12 @@ final class RuntimeAgentInvoker implements AgentInvoker {
         } else {
             agents().update(stored.get().id(), stored.get().version(), current -> {
                 AgentDefinition before = current.definition();
-                return current.withDefinition(before.withName(name)
+                AgentDefinition after = before.withName(name)
                         .withDescription(description != null ? description : before.description())
                         .withInstructions(instructions != null ? instructions : before.instructions())
-                        .withModelSettings(model != null ? ModelSettings.of(model) : before.modelSettings())
-                        .withToolBindings(tools));
+                        .withToolBindings(tools);
+                // Another model, the agent's other model settings kept.
+                return current.withDefinition(model != null ? after.withModel(model) : after);
             });
         }
         return name;
