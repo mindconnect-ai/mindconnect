@@ -124,6 +124,16 @@ a `SKILL.md` (`/admin/api/skills/{id}/markdown`, or `/api/skills/{id}/markdown`)
 — drop that file into a repository's `.mindconnect/skills/` and it travels with
 the code.
 
+`/api/skills` does what the screen does, with the same rules: it lists the
+stored skills the caller may read, then the caller's own files (`source`
+`USER`, the name as id), which it reads and never changes (`409 READ_ONLY`).
+`POST` and `PUT` take `name`, `description`, `group`, `instructions`, `tools`,
+`enabled` and `version`; a field left out keeps its value, `""` clears the
+description and puts the skill back into the `general` group, `[]` clears the
+tools, and a skill without a name or instructions is refused (`400 INVALID`).
+Creating, changing and deleting a skill is for those who may manage it — by
+the default rules the namespace's managers.
+
 Skills shipped with the app are installed from `initial-data/skills/*.md`
 into every namespace, the first time the namespace is used, when no stored
 skill carries their name; see [Initial data](./initial-data.md). A stored skill

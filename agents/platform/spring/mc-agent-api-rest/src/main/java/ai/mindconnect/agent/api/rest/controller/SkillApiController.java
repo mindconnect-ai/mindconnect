@@ -1,13 +1,15 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import java.util.List;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.api.service.SkillEdit;
+import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.common.DomainException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,15 +21,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 /**
- * External REST API for the skills this installation stores — the ones an
- * agent with skills switched on can load with the {@code skill} tool.
- *
- * <p>Skills a project or a user keeps as {@code SKILL.md} files are read
- * where they lie and are not writable here; they show up in an agent's
- * catalog all the same.
+ * External REST API for the skills of the caller's namespace: what {@link SkillService} does, as JSON. The
+ * stored skills are changed here; the caller's own {@code SKILL.md} files are listed and read, and changed where
+ * they lie. A skill is taken in as a {@link SkillEdit}; a refusal is an
+ * {@link ai.mindconnect.agent.api.service.ApiError} ({@link ApiErrorAdvice}).
  */
 @Tag(name = "Skills", description = "Instruction packs an agent loads on demand: only name and "
         + "description are in its prompt, the body arrives when it calls the skill tool.")
@@ -35,87 +33,66 @@ import java.util.List;
 @RequestMapping("/api/skills")
 public class SkillApiController {
 
-    private static final Logger log = LoggerFactory.getLogger(SkillApiController.class);
+    private static final String REFUSALS = " Refused with 400 (INVALID) for a name no model could type or empty "
+            + "instructions, 403 (FORBIDDEN) when the caller may not manage the skill, 404 (NOT_FOUND) for a skill "
+            + "the caller cannot see, 409 for a name another skill has (NAME_TAKEN), a `version` that is no longer "
+            + "the stored one (STALE_VERSION, with expectedVersion and storedVersion) or a skill of the caller's own "
+            + "files (READ_ONLY); the body is {error, code}.";
 
-    private final SkillRepository repository;
+    private final SkillService skillService;
 
-    public SkillApiController(SkillRepository repository) {
-        this.repository = repository;
+    public SkillApiController(SkillService skillService) {
+        this.skillService = skillService;
     }
 
-    /**
-     * A skill as the API takes it. {@code version} is the skill's version as
-     * read: the save is refused with 409 when it was saved since; without
-     * one it is applied to the skill as stored.
-     */
-    public record SkillRequest(String name, String description, String instructions,
-                               List<String> tools, Boolean enabled, Long version) {}
-
-    @Operation(summary = "List stored skills")
+    @Operation(summary = "List skills",
+            description = "The stored skills the caller may read, switched-off ones included, then the caller's own "
+                    + "SKILL.md files (source USER), whose id is their name.")
     @GetMapping
-    public List<Skill> findAll() {
-        return repository.findAll();
+    public List<Skill> getSkills(@CurrentUser UserId caller) {
+        return skillService.getSkills(caller);
     }
 
-    @Operation(summary = "Get a skill")
+    @Operation(summary = "Get a skill", description = "A stored skill by its id, or one of the caller's own files "
+            + "by its name.")
     @GetMapping("/{id}")
-    public Skill findById(@PathVariable String id) {
-        return stored(id);
+    public Skill getSkill(@PathVariable String id, @CurrentUser UserId caller) {
+        return skillService.getSkill(SkillId.of(id), caller);
     }
 
     @Operation(summary = "Get a skill as SKILL.md",
-            description = "The skill in the portable form: front matter with name, description "
+            description = "The skill in the portable form: front matter with name, group, description "
                     + "and tools, then the instructions. Drop it into a project's "
-                    + ".mindconnect/skills/ to carry it with the code.")
+                    + ".mindconnect/skills/ to carry it with the code. A missing skill is a 404 with the body "
+                    + "{error, code}.")
     @GetMapping(value = "/{id}/markdown", produces = MediaType.TEXT_MARKDOWN_VALUE)
-    public ResponseEntity<String> markdown(@PathVariable String id) {
-        // A Markdown answer has no room for an error body: a missing skill is a bare 404.
-        return repository.findById(SkillId.of(id))
-                .map(skill -> ResponseEntity.ok(skill.toMarkdown()))
-                .orElse(ResponseEntity.notFound().build());
+    public String markdown(@PathVariable String id, @CurrentUser UserId caller) {
+        return skillService.getSkill(SkillId.of(id), caller).toMarkdown();
     }
 
     @Operation(summary = "Create a skill",
-            description = "Refused with 400 (INVALID) when the name is not lower-case letters, digits and "
-                    + "dashes, and with 409 (NAME_TAKEN) when a stored skill already has it; the body is {error, code}.")
+            description = "Takes the fields of an update; `name` and `instructions` are needed. `group` defaults to "
+                    + "general, `enabled` to true." + REFUSALS)
     @PostMapping
-    public Skill create(@RequestBody SkillRequest req) {
-        log.info("POST /api/skills name={}", req.name());
-        Skill skill = Skill.create(req.name(), req.description(), req.instructions(), req.tools());
-        if (req.enabled() != null && !req.enabled()) {
-            skill = skill.withFields(skill.name(), skill.description(), skill.instructions(),
-                    skill.tools(), false);
-        }
-        return repository.save(skill);
+    public Skill create(@RequestBody SkillEdit edit) {
+        return skillService.create(edit);
     }
 
     @Operation(summary = "Update a skill",
-            description = "Absent fields keep their current value. Send the skill's `version` as "
-                    + "you read it to have the update refused with 409 (STALE_VERSION) when it was saved since; "
-                    + "a name is refused as on create.")
+            description = "A field left out (or null) keeps its value; \"\" clears `description` and puts the skill "
+                    + "back into the general `group`, and is refused for `name` and `instructions`. `tools` replaces "
+                    + "the whole list, [] clears it. Send `version` as read to have the update refused when the "
+                    + "skill was saved since; without it the update is made to the skill as stored." + REFUSALS)
     @PutMapping("/{id}")
-    public Skill update(@PathVariable String id, @RequestBody SkillRequest req) {
-        log.info("PUT /api/skills/{}", id);
-        Skill existing = stored(id);
-        Skill updated = existing
-                .withFields(req.name() == null ? existing.name() : req.name(),
-                        req.description() == null ? existing.description() : req.description(),
-                        req.instructions() == null ? existing.instructions() : req.instructions(),
-                        req.tools() == null ? existing.tools() : req.tools(),
-                        req.enabled() == null ? existing.enabled() : req.enabled())
-                .withVersion(req.version());
-        return repository.save(updated);
+    public Skill update(@PathVariable String id, @RequestBody SkillEdit edit, @CurrentUser UserId caller) {
+        return skillService.update(SkillId.of(id), edit, caller);
     }
 
-    @Operation(summary = "Delete a skill")
+    @Operation(summary = "Delete a skill", description = "A stored skill; one of the caller's files is deleted where "
+            + "it lies." + REFUSALS)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        log.info("DELETE /api/skills/{}", id);
-        repository.deleteById(stored(id).id());
+    public ResponseEntity<Void> delete(@PathVariable String id, @CurrentUser UserId caller) {
+        skillService.delete(SkillId.of(id), caller);
         return ResponseEntity.noContent().build();
-    }
-
-    private Skill stored(String id) {
-        return repository.findById(SkillId.of(id)).orElseThrow(() -> DomainException.notFound("Skill", id));
     }
 }

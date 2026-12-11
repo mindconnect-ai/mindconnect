@@ -184,12 +184,12 @@ A refused change to an agent or a skill answers with one body, whatever it is ab
 
 | status | `code` | |
 |---|---|---|
-| 400 | `INVALID` | a value the agent or skill cannot be saved with: a name, a model or a setting cleared that cannot be, a memory setting no turn could run with |
+| 400 | `INVALID` | a value the agent or skill cannot be saved with: a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with |
 | 403 | `FORBIDDEN` | the access policy does not let the caller do this |
 | 404 | `NOT_FOUND` | there is none, or none the caller may see |
 | 409 | `STALE_VERSION` | the object was saved since you read it; nothing was written |
 | 409 | `NAME_TAKEN` | another agent or skill has the name |
-| 409 | `READ_ONLY` | the LLM config comes from the application's configuration and is changed there |
+| 409 | `READ_ONLY` | the LLM config comes from the application's configuration, the skill from the caller's own `SKILL.md` files; each is changed there |
 | 409 | `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
 | 409 | `WRONG_KIND` | the answer is of another kind than the question, which stays open |
 
