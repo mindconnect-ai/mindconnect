@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.domain.MailAttachment;
@@ -96,8 +96,8 @@ final class MemoryMail {
         return new MailAccounts(connections(), List.of(provider()));
     }
 
-    private Connections connections() {
-        return new Connections() {
+    private ConnectionResolver connections() {
+        return new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId user, String provider) {
                 if (!PROVIDER.equals(provider)) return List.of();
                 return boxes.keySet().stream().map(MemoryMail::connection).toList();

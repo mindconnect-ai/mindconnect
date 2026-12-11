@@ -11,7 +11,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.ConnectedTool;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,14 +31,14 @@ public final class ConnectionBoundTool implements Tool {
 
     private final ConnectedTool delegate;
     private final ConnectionSpec spec;
-    private final Connections connections;
+    private final ConnectionResolver connectionResolver;
     private final UserId userId;
 
     private ConnectionBoundTool(ConnectedTool delegate, ConnectionSpec spec,
-                                Connections connections, UserId userId) {
+                                ConnectionResolver connectionResolver, UserId userId) {
         this.delegate = delegate;
         this.spec = spec;
-        this.connections = connections;
+        this.connectionResolver = connectionResolver;
         this.userId = userId;
     }
 
@@ -47,12 +47,12 @@ public final class ConnectionBoundTool implements Tool {
      * declared a {@link ConnectionSpec}; returns it unchanged otherwise, so a
      * tool that needs no account carries no wrapper at all.
      */
-    public static Tool wrap(Tool delegate, ConnectionSpec spec, Connections connections, Optional<ToolCallScope> caller) {
+    public static Tool wrap(Tool delegate, ConnectionSpec spec, ConnectionResolver connectionResolver, Optional<ToolCallScope> caller) {
         if (!(delegate instanceof ConnectedTool connected) || spec == null) {
             return delegate;
         }
         return new ConnectionBoundTool(connected, spec,
-                connections == null ? Connections.none() : connections,
+                connectionResolver == null ? ConnectionResolver.none() : connectionResolver,
                 caller.flatMap(ToolCallScope::userId).orElse(null));
     }
 
@@ -93,7 +93,7 @@ public final class ConnectionBoundTool implements Tool {
             String key = named == null ? null : String.valueOf(named).strip();
             Optional<ToolConnection> found = userId == null
                     ? Optional.empty()
-                    : connections.resolve(userId, param.provider(), key);
+                    : connectionResolver.resolve(userId, param.provider(), key);
             if (found.isEmpty()) {
                 if (!param.required()) continue;
                 return ToolOutput.ok("Error: " + missing(param, key));
@@ -109,7 +109,7 @@ public final class ConnectionBoundTool implements Tool {
     }
 
     private List<ToolConnection> available(ConnectionParam param) {
-        return userId == null ? List.of() : connections.getConnections(userId, param.provider());
+        return userId == null ? List.of() : connectionResolver.getConnections(userId, param.provider());
     }
 
     /**

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.calendar;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.mail.OfficeTool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -55,7 +55,7 @@ public class CalendarToolProvider implements MultiToolProvider {
     public void bind(ToolEnvironment env) {
         link = env.get(EventLink.class).orElse(null);
         bind(env.get(CalendarAccounts.class)
-                .orElseGet(() -> env.get(Connections.class).map(CalendarAccounts::new).orElse(null)),
+                .orElseGet(() -> env.get(ConnectionResolver.class).map(CalendarAccounts::new).orElse(null)),
                 UserTimeZone.of(env));
     }
 

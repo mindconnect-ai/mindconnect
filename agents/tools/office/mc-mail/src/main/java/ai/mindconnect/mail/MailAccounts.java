@@ -6,7 +6,7 @@ import ai.mindconnect.mail.port.out.MailProvider;
 import ai.mindconnect.mail.port.out.MailStore;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.AccountRegistry;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 
 import java.util.List;
 import java.util.ServiceLoader;
@@ -26,13 +26,13 @@ import java.util.ServiceLoader;
 public class MailAccounts extends AccountRegistry<MailProvider, MailStore, ConnectedMailbox> {
 
     /** Every provider the classpath brings. */
-    public MailAccounts(Connections connections) {
-        this(connections, ServiceLoader.load(MailProvider.class).stream().map(ServiceLoader.Provider::get).toList());
+    public MailAccounts(ConnectionResolver connectionResolver) {
+        this(connectionResolver, ServiceLoader.load(MailProvider.class).stream().map(ServiceLoader.Provider::get).toList());
     }
 
     /** The providers given — for a host that builds them itself, and for tests. */
-    public MailAccounts(Connections connections, List<MailProvider> providers) {
-        super(connections, providers, "mailbox");
+    public MailAccounts(ConnectionResolver connectionResolver, List<MailProvider> providers) {
+        super(connectionResolver, providers, "mailbox");
     }
 
     @Override

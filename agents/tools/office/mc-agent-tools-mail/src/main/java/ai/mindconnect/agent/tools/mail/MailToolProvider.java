@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.mail;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
@@ -86,7 +86,7 @@ public class MailToolProvider implements MultiToolProvider {
     public void bind(ToolEnvironment env) {
         link = env.get(MailLink.class).orElse(null);
         MailAccounts accounts = env.get(MailAccounts.class)
-                .orElseGet(() -> env.get(Connections.class).map(MailAccounts::new).orElse(null));
+                .orElseGet(() -> env.get(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
         bind(accounts, env.get(MailListViews.class).orElse(null),
                 env.get(CurrentView.class).orElseGet(CurrentView.Memory::new),
                 env.get(MailIndex.class).orElse(null), UserTimeZone.of(env));

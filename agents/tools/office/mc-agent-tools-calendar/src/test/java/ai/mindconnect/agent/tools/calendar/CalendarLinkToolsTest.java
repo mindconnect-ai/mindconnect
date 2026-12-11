@@ -7,7 +7,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.calendar.domain.CalendarEvent;
 import ai.mindconnect.calendar.domain.EventDraft;
@@ -73,7 +73,7 @@ class CalendarLinkToolsTest {
         return ((ToolOutput.Completed) tool(provider, name).execute(ToolCall.of("call", name, arguments))).text();
     }
 
-    private static Connections connections() {
+    private static ConnectionResolver connections() {
         ToolConnection work = new ToolConnection() {
             @Override public String key() { return "work"; }
             @Override public String label() { return "Work"; }
@@ -81,7 +81,7 @@ class CalendarLinkToolsTest {
             @Override public String value(String field) { return null; }
             @Override public boolean usable() { return true; }
         };
-        return new Connections() {
+        return new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return provider.equals("memory") ? List.of(work) : List.of();
             }

@@ -11,7 +11,7 @@ import java.util.Optional;
  * the store behind it is {@code mc-credentials}, and a host that keeps no
  * connections binds none of this.
  */
-public interface Connections {
+public interface ConnectionResolver {
 
     /** What {@code userId} attached for {@code provider} — their default first. */
     List<ToolConnection> getConnections(UserId userId, String provider);
@@ -24,8 +24,8 @@ public interface Connections {
     Optional<ToolConnection> resolve(UserId userId, String provider, String key);
 
     /** No connections at all — the default for a host that assembled no store. */
-    static Connections none() {
-        return new Connections() {
+    static ConnectionResolver none() {
+        return new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return List.of(); }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return Optional.empty();

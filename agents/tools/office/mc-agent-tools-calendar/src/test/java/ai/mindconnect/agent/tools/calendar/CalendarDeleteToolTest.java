@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.calendar.domain.CalendarEvent;
 import ai.mindconnect.calendar.domain.EventDraft;
@@ -89,7 +89,7 @@ class CalendarDeleteToolTest {
             @Override public String value(String field) { return null; }
             @Override public boolean usable() { return true; }
         };
-        Connections connections = new Connections() {
+        ConnectionResolver connections = new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return List.of(work); }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return Optional.of(work);

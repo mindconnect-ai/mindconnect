@@ -7,7 +7,7 @@ import ai.mindconnect.calendar.port.out.CalendarStore;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.AccountRegistry;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -28,13 +28,13 @@ import java.util.ServiceLoader;
 public class CalendarAccounts extends AccountRegistry<CalendarProvider, CalendarStore, ConnectedCalendar> {
 
     /** Every provider the classpath brings. */
-    public CalendarAccounts(Connections connections) {
-        this(connections, ServiceLoader.load(CalendarProvider.class).stream().map(ServiceLoader.Provider::get).toList());
+    public CalendarAccounts(ConnectionResolver connectionResolver) {
+        this(connectionResolver, ServiceLoader.load(CalendarProvider.class).stream().map(ServiceLoader.Provider::get).toList());
     }
 
     /** The providers given — for a host that builds them itself, and for tests. */
-    public CalendarAccounts(Connections connections, List<CalendarProvider> providers) {
-        super(connections, providers, "calendar");
+    public CalendarAccounts(ConnectionResolver connectionResolver, List<CalendarProvider> providers) {
+        super(connectionResolver, providers, "calendar");
     }
 
     @Override

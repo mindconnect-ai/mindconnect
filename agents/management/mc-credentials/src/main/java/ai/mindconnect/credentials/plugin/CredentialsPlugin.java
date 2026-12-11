@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.credentials.adapter.env.EncryptingConnectionRepository;
 import ai.mindconnect.credentials.adapter.env.EncryptingOAuthProviderRepository;
@@ -76,7 +76,7 @@ public final class CredentialsPlugin implements Plugin {
         registry.provide(OAuthFlow.class, () -> new OAuthFlow(registry.get(ObjectMapper.class)));
         registry.provide(OAuthConnections.class, () -> new OAuthConnections(registry.get(ConnectionService.class),
                 registry.get(OAuthProviderRepository.class), registry.get(OAuthFlow.class)));
-        registry.provide(Connections.class, () -> new ServiceConnections(
+        registry.provide(ConnectionResolver.class, () -> new ServiceConnections(
                 registry.get(ConnectionService.class), registry.get(OAuthConnections.class)::ensureFresh));
     }
 

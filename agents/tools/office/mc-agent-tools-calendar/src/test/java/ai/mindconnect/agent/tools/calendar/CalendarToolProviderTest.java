@@ -11,7 +11,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 
 /** One family of calendar tools for every kind of account, and every change a tool of its own. */
 class CalendarToolProviderTest {
@@ -34,7 +34,7 @@ class CalendarToolProviderTest {
     @Test
     void a_catalog_asking_for_nobody_in_particular_sees_each_tool_without_a_user_but_cannot_run_it() {
         CalendarToolProvider provider = new CalendarToolProvider()
-                .bind(new CalendarAccounts(Connections.none(), List.of()));
+                .bind(new CalendarAccounts(ConnectionResolver.none(), List.of()));
 
         for (String name : provider.toolNames()) {
             Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();

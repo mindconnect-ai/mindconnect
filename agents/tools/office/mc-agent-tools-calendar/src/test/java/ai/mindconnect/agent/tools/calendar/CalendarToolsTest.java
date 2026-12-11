@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tools.calendar;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
@@ -125,7 +125,7 @@ class CalendarToolsTest {
                 return true;
             }
         };
-        Connections connections = new Connections() {
+        ConnectionResolver connections = new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return provider.equals(calendar.provider) ? List.of(connection) : List.of();
             }

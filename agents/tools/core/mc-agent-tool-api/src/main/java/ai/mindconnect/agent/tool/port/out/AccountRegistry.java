@@ -23,7 +23,7 @@ import ai.mindconnect.agent.tool.domain.ToolConnection;
  */
 public abstract class AccountRegistry<P, S, A> {
 
-    private final Connections connections;
+    private final ConnectionResolver connectionResolver;
     private final Map<String, P> providers;
     private final String noun;
 
@@ -31,8 +31,8 @@ public abstract class AccountRegistry<P, S, A> {
      * @param providers in the order a user's accounts are listed in; the first of a name wins
      * @param noun      what an account is called in a refusal: "mailbox", "calendar"
      */
-    protected AccountRegistry(Connections connections, List<P> providers, String noun) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    protected AccountRegistry(ConnectionResolver connectionResolver, List<P> providers, String noun) {
+        this.connectionResolver = Objects.requireNonNull(connectionResolver, "connectionResolver");
         this.noun = noun;
         Map<String, P> known = new LinkedHashMap<>();
         for (P provider : providers) {
@@ -67,7 +67,7 @@ public abstract class AccountRegistry<P, S, A> {
     public List<A> getAccounts(UserId user) {
         List<A> accounts = new ArrayList<>();
         for (String provider : providers.keySet()) {
-            for (ToolConnection connection : connections.getConnections(user, provider)) {
+            for (ToolConnection connection : connectionResolver.getConnections(user, provider)) {
                 accounts.add(account(provider, connection));
             }
         }
@@ -98,7 +98,7 @@ public abstract class AccountRegistry<P, S, A> {
         if (found == null) {
             throw refused("\"" + provider + "\" is not a " + noun + " this installation can open.");
         }
-        ToolConnection connection = connections.resolve(user, provider, accountId.substring(dot + 1))
+        ToolConnection connection = connectionResolver.resolve(user, provider, accountId.substring(dot + 1))
                 .orElseThrow(() -> refused("That " + noun + " is not connected any more. Attach it again under "
                         + "Connections in your profile."));
         return opener.apply(found, connection);
