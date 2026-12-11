@@ -189,6 +189,9 @@ public class GeminiChatModel extends SseStreamingChatModel {
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
                 turn.put("role", "model");
                 ArrayNode parts = turn.putArray("parts");
+                if (msg.content() != null && !msg.content().isBlank()) {
+                    parts.addObject().put("text", msg.content());
+                }
                 for (ToolCall tc : msg.toolCalls()) {
                     toolNameById.put(tc.id(), tc.name());
                     ObjectNode part = parts.addObject();

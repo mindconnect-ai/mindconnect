@@ -113,4 +113,22 @@ class ClaudeChatModelThinkingTest {
         assertThat(content.get(0).has("thinking")).isFalse();
         assertThat(content.get(1).path("type").asText()).isEqualTo("tool_use");
     }
+
+    @Test
+    void replay_rendersTheTextBeforeTheToolUseAfterTheThinking() throws Exception {
+        TestModelSettings cfg = config(Map.of("thinking", "adaptive"));
+        LlmMessage assistant = LlmMessage.assistantWithToolCalls(
+                List.of(new ThinkingBlock("thinking", "Look it up.", null, "SIG==")),
+                List.of(new ToolCall("toolu_01A", "get_weather", Map.of("city", "Berlin"), null)))
+                .withText("Let me check the weather.");
+        LlmChatModelRequest req = cfg.request(List.of(LlmMessage.user("weather?"), assistant));
+
+        JsonNode content = chatModel.buildRequestNode(req).path("messages").path(1).path("content");
+
+        assertThat(content).hasSize(3);
+        assertThat(content.get(0).path("type").asText()).isEqualTo("thinking");
+        assertThat(content.get(1).path("type").asText()).isEqualTo("text");
+        assertThat(content.get(1).path("text").asText()).isEqualTo("Let me check the weather.");
+        assertThat(content.get(2).path("type").asText()).isEqualTo("tool_use");
+    }
 }

@@ -159,9 +159,11 @@ public final class MessageListComponent implements UiComponent {
                 .sorted(Comparator.comparingLong(ManagedMessage::sequence))
                 .toList();
 
+        // A message that calls tools is drawn too when the model said something before its calls.
         List<ManagedMessage> chatMessages = sorted.stream()
                 .filter(m -> m.message().type() == TurnMessage.Type.USER
-                        || m.message().type() == TurnMessage.Type.ASSISTANT)
+                        || m.message().type() == TurnMessage.Type.ASSISTANT
+                        || m.message().type() == TurnMessage.Type.TOOL_CALL && !m.message().text().isBlank())
                 .toList();
 
         if (chatMessages.isEmpty()) {
@@ -192,7 +194,8 @@ public final class MessageListComponent implements UiComponent {
                         list.item(((UiList) Thoughts.card(m, thought).render()).getItems().get(0)));
             }
             list.item(messageItem(m, isUser));
-            prevAgentSeq = m.sequence();
+            // The cards of a message's own calls come after what it said, with the next stretch.
+            prevAgentSeq = m.message().type() == TurnMessage.Type.TOOL_CALL ? m.sequence() - 1 : m.sequence();
         }
         // The in-flight turn's cards have no answer yet; without them a
         // mid-turn rebuild would make the running cards vanish.
