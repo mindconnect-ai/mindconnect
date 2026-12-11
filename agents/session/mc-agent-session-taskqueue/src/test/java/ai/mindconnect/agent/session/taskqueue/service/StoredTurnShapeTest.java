@@ -181,8 +181,11 @@ class StoredTurnShapeTest {
                 .withMaxRounds(12)
                 .withMetadata("id", "a-1")
                 .withMetadata("subAgents", List.of("fact-checker")));
-        assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { }))
-                .isEqualTo(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
+        // Written again it says the same, and where the agent came from, which it did not say: nowhere known, no file.
+        Map<String, Object> written = new LinkedHashMap<>(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
+        written.put("source", "INLINE");
+        written.put("file", null);
+        assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { })).isEqualTo(written);
     }
 
     private static TaskRecord task() {

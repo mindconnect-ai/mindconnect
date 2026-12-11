@@ -147,8 +147,11 @@ mapper — and each group becomes `group:<name>` (`/support` becomes `group:supp
 The server reads them from the token it verified when it binds the request's scope and puts them into the
 scope, under the attribute `access.groups` (`TokenGroupAttribute`); the scope carries them into the work
 the request starts, so a turn queued on a worker thread, where no request is, counts them as the request
-did. Nothing a client sends — a header, a parameter — becomes that attribute, and they count for the
-scope's user alone: asking for another user leaves them behind.
+did, and its tool calls and sub-agents with it: a turn keeps the token groups it was submitted with, however
+late it runs. A namespace's own groups are read afresh at every check, so removing someone from one counts
+at once, for the turns already queued too. Nothing a client sends — a header, a parameter — becomes that
+attribute, and they count for the scope's user alone: asking for another user leaves them behind, so a turn an overseer starts in another user's session is decided for that user
+with the groups the installation knows for them, not with the overseer's token groups.
 
 ## Groups and grants
 
@@ -174,14 +177,18 @@ Two kinds act on a choice rather than on a list:
   configs the user may use (and the one the chat runs on), and switching a session to another model —
   in the chat's settings, through the Responses API's `model`, an ad-hoc agent definition — is refused
   with `AccessDeniedException`. It does not restrict a stored agent's own model: a definition's model is
-  checked unless a stored agent of the definition's name runs on that same model, so whoever may use an
-  agent may use it on its model. Nor the system's calls — titles, summaries, response review, embeddings,
-  voice, transcription, fallback models, the config test; the LLM gateways ask nothing. The grant is on the
-  name a user picks: an alias's own name, not its target.
+  checked unless it is a stored agent's (`AgentSource.MANAGED`) and the stored agent of its name runs on
+  that same model, so whoever may use an agent may use it on its model — an inline agent, a project's or
+  the user's file under a stored agent's name is asked about its model like any other. Nor the system's calls — titles, summaries, response review, embeddings,
+  voice, transcription, fallback models; the LLM gateways ask nothing. Testing a config — the Admin UI's
+  **Test** button, `POST /api/llm-configs/{id}/test` — needs `USE` on it. The grant is on the name a user
+  picks: an alias's own name, not its target — and resolving an alias to its config also needs `READ` on
+  the target, so an alias shows no config the caller may not read.
 - **A workflow's grant acts on its chat tool**: every stored workflow is the tool `workflow_<id>` in the
   tool group `workflow`, and the tool check also asks `USE` on `Workflow(id)`, so a grant on the workflow
-  hides and refuses its tool; a grant on the tool's name still counts. Starting a workflow directly — the
-  Admin UI's Workflows screen, `/api/workflows` — stays the installation's admins', as before.
+  hides and refuses its tool; a grant on the tool's name still counts. Starting a workflow directly — a run
+  or a resume from the Admin UI's Workflows screen or `/api/workflows` — needs `USE` on it as well, asked
+  in `WorkflowAdminService` for both.
 
 The plugin's group provider puts a user in `group:<name>` for each group of the namespace that lists their
 address — the same form a token's groups take — and `GrantAccessRule` stands after the rules of other
@@ -195,7 +202,13 @@ The grants follow their definition: renaming an agent, a skill, an MCP server or
 grants on its old name to the new one, and deleting one of those, a vector store or a workflow removes the
 grants on its name — whether through the SDK, the REST API or the Admin UI. Grants on a pattern stay as
 they are. An LLM config of the application's configuration cannot be renamed or deleted, and can still be
-granted.
+granted. A rename needs `MANAGE` under the stored name and under the new one, so that one who may manage
+`mine-*` cannot take over `payroll` by saving it as `mine-x`, nor its grants with it. The services ask before
+they write and tell the `AccessGrantFollower` (`mc-agent-access-api`, found in the registry) afterwards the
+very resource they asked about — a chat's upload store with its owner, an MCP server with how it runs —, so
+an owner deleting their own chat store takes its grants along. The follower decides nothing and refuses
+nothing after the write: it trusts its callers, which have asked before they wrote. The definition and its
+grants are kept in two stores, so the two writes are not one transaction.
 
 From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
 `deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
@@ -233,24 +246,32 @@ that needs it "not found".
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
-| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
-| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
-| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user; `USE` on its model where that is not the stored agent's own | `AccessDeniedException` |
+| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
+| The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
+| Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
+| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume | not there: not listed, 404; `AccessDeniedException` |
+| A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |
-| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
+| The MCP servers as the Admin UI lists and opens them | `READ` on the server, with how it runs; the gateway resolving the servers for a running agent asks nothing here — each tool is asked for `USE` | not listed, not opened |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NoSuchElementException`), a delete does nothing; `AccessDeniedException` |
 | The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
-| The skills of a session | `USE` on the skill | the skill is not there |
+| The skills of a session | `USE` on the skill, for the session's user; the stored skills are read as the system | the skill is not there |
 
 The tools, the stores and the skills are asked for the session's user, in the namespace the session
 runs in: a session acts for its user, and so does each sub-agent's session — what its agent names and
 its user may, both. A session without a user is the system's and keeps every tool and skill. A module
 below the management finds the policy as `AccessGuard` in the registry, which asks it for the work at
-hand; where there is none, nothing is checked.
+hand and only asks; where there is none, nothing is checked. A name another agent has is refused with
+"There is an agent named X already", even where the caller may not read that agent; only one who may manage
+that name gets that far, since a create or a rename needs `MANAGE` on it first.
 
 A store's owner — a chat's upload store is its user's — answers for it; one without an owner, written
 before stores had one, answers to its chat's user. A chat's own store is registered for its user; any
-other store is the managers' to create. Templates and indexes are not checked.
+other store is the managers' to create. Templates and indexes every user of the namespace reads; saving
+or deleting one needs `MANAGE` on the namespace (`Namespace(id)`).
 
 What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
 `callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
@@ -395,8 +416,12 @@ message, fork as child, compress, change the working directory, attach and detac
 messages — ask for `WRITE`, deleting it for `DELETE`: a session the caller may not read answers 404,
 one they may read but not change 403. The vector store endpoints ask nothing themselves: the service's
 not found answers 404, its `AccessDeniedException` 403 — a store granted to somebody else is not in the
-caller's list, and its detail and entries are 404. In the Admin UI, writing an agent or a skill
-asks the policy for `MANAGE`; the other stores of a namespace's admins, and the routes
+caller's list, and its detail and entries are 404. So do the skills, LLM configs and workflows: one the
+caller may not read is not listed, and reading, changing, deleting, testing or running it answers 404, as
+does a workflow run the caller may not see and changing an MCP server the caller may not read; every `NoSuchElementException` that reaches a
+controller is a 404 (`AccessDeniedAdvice`). In the Admin UI, writing an agent or a skill
+asks the policy for `MANAGE`; changing or deleting an agent the caller may not read answers 404 there and
+in the REST API alike; the other stores of a namespace's admins, and the routes
 (`NamespaceAccessInterceptor`), still ask the role.
 
 The rules, groups and listeners of your application are plugins: a `Plugin` bean is installed into

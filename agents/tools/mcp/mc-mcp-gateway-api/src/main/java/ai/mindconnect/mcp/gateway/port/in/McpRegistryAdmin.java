@@ -47,10 +47,10 @@ public interface McpRegistryAdmin {
     McpDiscovery discovery(McpServerId id);
 
     /**
-     * Forgets what was discovered for a server, so the next lookup asks it
-     * again. For the case the registration did not change but the server
-     * did — a new image tag behind the same name, a server that has learned
-     * a tool.
+     * Forgets what was discovered for a server and asks it again right away.
+     * For the case the registration did not change but the server did — a new
+     * image tag behind the same name, a server that has learned a tool. A
+     * server one may not read is neither forgotten nor asked.
      */
     void refresh(McpServerId id);
 }

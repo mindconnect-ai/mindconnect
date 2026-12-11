@@ -43,8 +43,8 @@ public class WorkflowApiController {
     public record RunResult(String outcome, String instanceId, String result, String error) {}
 
     /** One stored run (the instance IS the run record). */
-    public record InstanceInfo(String instanceId, String workflowName, String status,
-                               long startedAt, long suspendedAt) {}
+    public record InstanceInfo(String instanceId, String workflowName, String workflowId, String startedBy,
+                               String status, long startedAt, long suspendedAt) {}
 
     private final ObjectMapper workflowMapper;
 
@@ -123,7 +123,7 @@ public class WorkflowApiController {
                                          @RequestParam(defaultValue = "false") boolean persist) {
         WorkflowData wf = service.find(id).orElse(null);
         if (wf == null) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(toResult(runContext.call(() -> service.run(wf, params, null, persist))));
+        return ResponseEntity.ok(toResult(runContext.call(() -> service.run(id, wf, params, null, persist))));
     }
 
     /** Errors surface both as a step event with state {@code ERROR} and in the result. */
@@ -168,7 +168,7 @@ public class WorkflowApiController {
         // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
-                WorkflowRunService.RunReport report = service.run(wf, params, progress, persist);
+                WorkflowRunService.RunReport report = service.run(id, wf, params, progress, persist);
                 emitter.send(SseEmitter
                         .event().name("result").data(
                                 workflowMapper.writeValueAsString(toResult(report)),
@@ -209,9 +209,11 @@ public class WorkflowApiController {
         if (WorkflowAdminService.statusOf(snapshot) != WorkflowInstanceSnapshot.Status.HALTED) {
             return ResponseEntity.status(409).build();   // finished/errored history, nothing to resume
         }
-        WorkflowData wf = service.find(snapshot.getWorkflowName()).orElse(null);
+        // By the id the run names, or for an older run by its name, as before.
+        String workflowId = snapshot.storedWorkflowId();
+        WorkflowData wf = service.find(workflowId).orElse(null);
         if (wf == null) return ResponseEntity.status(409).build();
-        return ResponseEntity.ok(toResult(runContext.call(() -> service.resume(wf, snapshot, params))));
+        return ResponseEntity.ok(toResult(runContext.call(() -> service.resume(workflowId, wf, snapshot, params))));
     }
 
     @Operation(summary = "Delete a run instance")
@@ -227,7 +229,7 @@ public class WorkflowApiController {
     }
 
     private static InstanceInfo toInfo(WorkflowInstanceSnapshot s) {
-        return new InstanceInfo(s.getInstanceId(), s.getWorkflowName(),
+        return new InstanceInfo(s.getInstanceId(), s.getWorkflowName(), s.storedWorkflowId(), s.getStartedBy(),
                 WorkflowAdminService.statusOf(s).name(), s.getStartedAt(), s.getSuspendedAt());
     }
 }

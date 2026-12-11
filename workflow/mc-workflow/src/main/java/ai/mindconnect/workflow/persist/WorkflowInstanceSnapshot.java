@@ -37,8 +37,17 @@ public class WorkflowInstanceSnapshot {
      */
     private String runTraceJson;
 
-    /** The workflow this instance is running — the id the definition is stored under. */
+    /** The name of the workflow this instance is running, as its definition says it. */
     private String workflowName;
+
+    /**
+     * The id the workflow's definition is stored under; {@code null} for a run kept before runs said it,
+     * which is taken to be of the workflow stored under its {@link #workflowName}.
+     */
+    private String workflowId;
+
+    /** The user the run was started for, as the host handed it; {@code null} for nobody and for older runs. */
+    private String startedBy;
 
     /**
      * The definition's shape when the run started; restore refuses a changed
@@ -51,4 +60,9 @@ public class WorkflowInstanceSnapshot {
 
     /** The resume chain. Only present while {@link #status} is {@code HALTED}. */
     private FrameSnapshot root;
+
+    /** The id the run's workflow is stored under: {@link #workflowId}, or for an older run its name. */
+    public String storedWorkflowId() {
+        return workflowId != null ? workflowId : workflowName;
+    }
 }

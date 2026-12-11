@@ -196,6 +196,26 @@ caller's sub-agents along with its tools, so an agent limited to two others cann
 reach a third by way of a file in the repository.
 :::
 
+## Where an agent comes from
+
+Every `AgentDefinition` carries its `source`, set by whoever supplies the
+agent and never by its caller:
+
+| `AgentSource` | The agent is |
+|---|---|
+| `MANAGED` | stored by the installation — created in the Admin UI, through the API or from the seeds |
+| `USER` | a file in the user's own `agents` directory |
+| `PROJECT` | a file in the session's `.mindconnect/agents/` |
+| `INLINE` | built in code, from a directory a program was pointed at, or by a workflow step's inline spec |
+
+A user's or a project's agent also carries its `file`, as its owner knows
+it — `~/.mindconnect/agents/verifier.md`, `.mindconnect/agents/verifier.md` —
+and never as a path of the server.
+
+What it decides today is the model check: only a stored agent runs on its own
+model for whoever may use it; any other agent, even under a stored agent's
+name, asks `USE` on its model as well — see [Access](./permissions.md).
+
 ## A lead that plans and checks
 
 `LeadAgentDemo`'s lead writes no text itself: it plans, hands the English text to a copywriter, checks

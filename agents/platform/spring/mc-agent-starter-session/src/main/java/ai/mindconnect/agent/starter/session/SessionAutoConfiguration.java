@@ -392,8 +392,8 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    // Renames and deletes take the config's grants along, whichever door they come through.
-                    RegistryExport.of("llmConfigService", LlmConfigService.class, AccessFollowingLlmConfigService::of),
+                    // Writes need MANAGE; renames and deletes take the grants along, whichever door.
+                    RegistryExport.of("llmConfigService", LlmConfigService.class, AccessCheckedLlmConfigService::of),
                     RegistryExport.of("llmPriceService", LlmPriceService.class),
                     RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
@@ -405,9 +405,9 @@ public class SessionAutoConfiguration {
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
                     RegistryExport.of("vectorStoreService", VectorStoreService.class),
-                    // A delete takes the workflow's grants along, whichever door it comes through.
+                    // Writes need MANAGE; a delete takes the grants along, whichever door.
                     RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class,
-                            AccessFollowingWorkflowRepository::of),
+                            AccessCheckedWorkflowRepository::of),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }
     }

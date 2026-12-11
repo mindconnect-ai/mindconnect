@@ -30,6 +30,15 @@ import java.util.Optional;
  *                      {@linkplain #subAgents() sub-agents} and
  *                      {@linkplain #skills() skills} are kept here too and
  *                      read with their own methods, never by key
+ * @param source        where the agent came from, set by whoever supplies it
+ *                      and never by its caller; {@code null} reads as
+ *                      {@link AgentSource#INLINE}
+ * @param file          the file a {@link AgentSource#USER user's} or
+ *                      {@link AgentSource#PROJECT project's} agent was read
+ *                      from, as its owner knows it — {@code ~/…} for the
+ *                      user's, relative to the working directory for the
+ *                      project's —, never a path of the server; {@code null}
+ *                      for every other agent
  */
 public record AgentDefinition(
         String name,
@@ -38,7 +47,9 @@ public record AgentDefinition(
         ModelSettings modelSettings,
         List<ToolBinding> tools,
         int maxRounds,
-        Map<String, Object> metadata
+        Map<String, Object> metadata,
+        AgentSource source,
+        String file
 ) {
 
     /** The key in {@link #metadata} under which stored agents carry their sub-agents: a list of agent names. */
@@ -69,6 +80,8 @@ public record AgentDefinition(
         }
         tools = List.copyOf(tools);
         metadata = Map.copyOf(metadata);
+        source = source == null ? AgentSource.INLINE : source;
+        file = file == null || file.isBlank() ? null : file;
     }
 
     /**
@@ -79,22 +92,23 @@ public record AgentDefinition(
      * @param model the name of a model configuration
      */
     public static AgentDefinition of(String name, String model) {
-        return new AgentDefinition(name, "", "", ModelSettings.of(model), List.of(), DEFAULT_MAX_ROUNDS, Map.of());
+        return new AgentDefinition(name, "", "", ModelSettings.of(model), List.of(), DEFAULT_MAX_ROUNDS, Map.of(),
+                AgentSource.INLINE, null);
     }
 
     /** This agent under another name, the rest kept. */
     public AgentDefinition withName(String name) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /** This agent with another description of when to use it, the rest kept. */
     public AgentDefinition withDescription(String description) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /** This agent with other instructions, the rest kept. */
     public AgentDefinition withInstructions(String instructions) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /** This agent on another model, by the name of its configuration, the rest of its model settings kept. */
@@ -104,7 +118,7 @@ public record AgentDefinition(
 
     /** This agent with all of these model settings at once; they must name a model. */
     public AgentDefinition withModelSettings(ModelSettings modelSettings) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /**
@@ -130,7 +144,7 @@ public record AgentDefinition(
      * does, so a plain tool beside a configured one is named here too, as {@code ToolBinding.of("glob")}.
      */
     public AgentDefinition withToolBindings(List<ToolBinding> bindings) {
-        return new AgentDefinition(name, description, instructions, modelSettings, bindings, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, bindings, maxRounds, metadata, source, file);
     }
 
     /** {@link #withToolBindings(List)} with the bindings given one by one. */
@@ -168,7 +182,7 @@ public record AgentDefinition(
 
     /** This agent allowed another number of model rounds per turn, the rest kept. */
     public AgentDefinition withMaxRounds(int maxRounds) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /**
@@ -187,7 +201,19 @@ public record AgentDefinition(
 
     /** This agent with exactly this metadata in place of what was there; for whoever reads an agent from storage. */
     public AgentDefinition withMetadata(Map<String, ?> metadata) {
-        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, Map.copyOf(metadata));
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, Map.copyOf(metadata),
+                source, file);
+    }
+
+    /** This agent as it came from {@code source}, the rest kept; for whoever supplies agents, never their callers. */
+    public AgentDefinition withSource(AgentSource source) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source,
+                file);
+    }
+
+    /** This agent as read from {@code file}, the rest kept; {@code null} for none. For the directory readers alone. */
+    public AgentDefinition withFile(String file) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata, source, file);
     }
 
     /** The agents this one may hand a task to; none when it names none. */

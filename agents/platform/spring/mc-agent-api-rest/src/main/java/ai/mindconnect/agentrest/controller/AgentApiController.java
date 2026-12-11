@@ -247,14 +247,18 @@ public class AgentApiController {
         return registry.get(AgentManagement.class);
     }
 
-    /** @param version the agent's version as the caller read it; {@code null} applies to the agent as stored */
+    /**
+     * 404 for an agent the caller may not read, as for one that does not exist.
+     *
+     * @param version the agent's version as the caller read it; {@code null} applies to the agent as stored
+     */
     private ManagedAgent changeAgent(String agentId, Long version,
                                      java.util.function.UnaryOperator<ManagedAgent> change) {
         AgentId id = AgentId.of(agentId);
-        long expected = version != null ? version : agents().findAgentById(id)
+        ManagedAgent stored = agents().findAgentById(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.NOT_FOUND, "No such agent")).version();
-        return agents().update(id, expected, change);
+                        org.springframework.http.HttpStatus.NOT_FOUND, "No such agent"));
+        return agents().update(id, version != null ? version : stored.version(), change);
     }
 
     @Operation(tags = "Sessions", summary = "Start a chat session",

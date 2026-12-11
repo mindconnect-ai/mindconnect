@@ -21,11 +21,15 @@ import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 
-/** A definition renamed or deleted takes the grants on its name along; those on a pattern stay. */
-class ScopedAccessGuardTest {
+/**
+ * A definition renamed or deleted takes the grants on its name along; those on a pattern stay. The follower
+ * decides nothing: its callers have asked the guard before they wrote.
+ */
+class ScopedAccessGrantFollowerTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId CAROL = UserId.of("carol");
+    private static final UserId DAVE = UserId.of("dave");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
@@ -40,9 +44,13 @@ class ScopedAccessGuardTest {
             changes.add(change);
         }
     };
-    private final ScopedAccessGuard guard = new ScopedAccessGuard(() -> Scope.of(ACME, CAROL),
-            new GroupPrincipalResolver(List.of(new NamespaceGroupProvider(() -> Optional.of(namespaces), false))),
-            new RuleAccessPolicy(List.of(), List.of(audit)), () -> Optional.of(namespaces));
+    private ScopedAccessGrantFollower follower = followerFor(CAROL);
+
+    private ScopedAccessGrantFollower followerFor(UserId user) {
+        return new ScopedAccessGrantFollower(() -> Scope.of(ACME, user),
+                new GroupPrincipalResolver(List.of(new NamespaceGroupProvider(() -> Optional.of(namespaces), false))),
+                new RuleAccessPolicy(DefaultAccessRules.of(false), List.of(audit)), () -> Optional.of(namespaces));
+    }
 
     @BeforeEach
     void acme() {
@@ -59,7 +67,7 @@ class ScopedAccessGuardTest {
 
     @Test
     void a_rename_moves_the_grants_on_the_name_and_leaves_patterns_and_other_kinds() {
-        guard.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
+        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT support-desk", "AGENT help*", "SKILL helpdesk");
@@ -69,7 +77,7 @@ class ScopedAccessGuardTest {
 
     @Test
     void a_delete_removes_the_grants_on_the_name_only() {
-        guard.deleted(AccessResource.Skill.of("helpdesk"));
+        follower.deleted(AccessResource.Skill.of("helpdesk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT helpdesk", "AGENT help*");
@@ -82,8 +90,8 @@ class ScopedAccessGuardTest {
                 .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
                 .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "helpdesk", Set.of("group:support"))));
 
-        guard.renamed(AccessResource.LlmConfig.of("opus"), AccessResource.LlmConfig.of("opus-5"));
-        guard.deleted(AccessResource.Workflow.of("helpdesk"));
+        follower.renamed(AccessResource.LlmConfig.of("opus"), AccessResource.LlmConfig.of("opus-5"));
+        follower.deleted(AccessResource.Workflow.of("helpdesk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name()).containsExactlyInAnyOrder(
                 "AGENT helpdesk", "AGENT help*", "SKILL helpdesk", "LLM_CONFIG opus-5");
@@ -92,11 +100,25 @@ class ScopedAccessGuardTest {
 
     @Test
     void what_changes_no_grant_is_not_saved_nor_told() {
-        guard.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
-        guard.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
-        guard.deleted(AccessResource.Tool.of("web_search"));
+        follower.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
+        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
+        follower.deleted(AccessResource.Tool.of("web_search"));
 
         assertThat(grants()).hasSize(3);
         assertThat(changes).isEmpty();
+    }
+
+    @Test
+    void deleting_a_chat_store_removes_the_grants_on_its_name_for_its_owner_as_told() {
+        namespaces.changeAccess(ACME, ns -> ns
+                .withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, "session-daves-chat", Set.of("group:support"))));
+        follower = followerFor(DAVE);
+
+        // Decides nothing: the caller asked the guard about this store, its owner's, before it deleted it.
+        follower.deleted(new AccessResource.VectorStore("session-daves-chat", AccessResource.VectorStore.Scope.SESSION,
+                DAVE));
+
+        assertThat(grants()).hasSize(3);
+        assertThat(changes).singleElement().satisfies(change -> assertThat(change.who().userIfAny()).contains(DAVE));
     }
 }

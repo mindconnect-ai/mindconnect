@@ -195,9 +195,9 @@ agents and the [workflow engine](/workflow/overview).
 **Who may use it.** A namespace's managers restrict a workflow to groups and
 people with the **Access** button on the Workflows screen (or `/api/access`,
 kind `workflows`): the grant hides and refuses its `workflow_<id>` tool in the
-chat of whoever it does not name. Starting a workflow directly on the
-Workflows screen or through `/api/workflows` stays the installation's admins',
-as before. See [Groups and grants](./permissions.md#groups-and-grants).
+chat of whoever it does not name, and refuses running or resuming it directly
+on the Workflows screen or through `/api/workflows`; one they may not read is
+not listed there at all. See [Groups and grants](./permissions.md#groups-and-grants).
 
 ## Todo tools (`mc-agent-tools-todo`)
 

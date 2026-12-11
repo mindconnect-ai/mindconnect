@@ -6,6 +6,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -25,6 +26,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -53,7 +55,8 @@ class AccessCheckedVectorStoreServiceTest {
 
     /**
      * The default rules for stores, in short: a store with an owner is that user's; "secret" is granted to
-     * Alice alone; the manager registers and deletes; every user reads, uses and writes the rest.
+     * Alice alone; the manager registers and deletes; every user reads, uses and writes the rest. The manager
+     * alone manages the namespace.
      */
     private final AccessGuard guard = new AccessGuard() {
         @Override
@@ -63,8 +66,11 @@ class AccessCheckedVectorStoreServiceTest {
 
         @Override
         public boolean allows(UserId user, AccessAction action, AccessResource what) {
-            AccessResource.VectorStore store = (AccessResource.VectorStore) what;
             if (user == null) return true;
+            if (what instanceof AccessResource.Namespace namespace) {
+                return namespace.id().equals(TEST.value()) && (action != AccessAction.MANAGE || user.equals(MANAGER));
+            }
+            AccessResource.VectorStore store = (AccessResource.VectorStore) what;
             if (store.owner() != null) return store.owner().equals(user);
             if (store.scope() == AccessResource.VectorStore.Scope.SESSION) return false;
             if (store.name().equals("secret") && !user.equals(ALICE)) return false;
@@ -96,8 +102,9 @@ class AccessCheckedVectorStoreServiceTest {
     void setUp() {
         // Without a guard the plugin's service checks nothing: this one checks, and knows Alice's chat.
         stores = new AccessCheckedVectorStoreService(registry(null).get(VectorStoreService.class),
-                () -> Optional.of(guard), chat -> Optional.ofNullable(Map.of(ALICES_CHAT, ALICE,
-                        SessionId.of("bobs-chat"), BOB, SessionId.of("managers-chat"), MANAGER).get(chat)));
+                () -> Optional.of(guard), Optional::empty, chat -> Optional.ofNullable(Map.of(ALICES_CHAT, ALICE,
+                        SessionId.of("bobs-chat"), BOB, SessionId.of("managers-chat"), MANAGER).get(chat)),
+                scope::namespace);
         stores.saveDefinition(definition("handbook", StoreScope.GLOBAL, null));
         stores.saveDefinition(definition("secret", StoreScope.GLOBAL, null));
         stores.saveDefinition(definition("session-alices-chat", StoreScope.session(ALICES_CHAT), null));
@@ -175,6 +182,32 @@ class AccessCheckedVectorStoreServiceTest {
     }
 
     @Test
+    void an_owner_deleting_their_own_chat_store_tells_the_follower_the_store_the_guard_allowed() {
+        List<String> told = new ArrayList<>();
+        AccessGrantFollower follower = new AccessGrantFollower() {
+            @Override
+            public void renamed(AccessResource from, AccessResource to) {
+            }
+
+            @Override
+            public void deleted(AccessResource what) {
+                // The store it is told is the one the guard was asked about, with its owner.
+                told.add(what + " " + guard.allows(AccessAction.MANAGE, what));
+            }
+        };
+        VectorStoreService following = new AccessCheckedVectorStoreService(registry(null).get(VectorStoreService.class),
+                () -> Optional.of(guard), () -> Optional.of(follower), chat -> Optional.of(ALICE).filter(
+                        user -> chat.equals(ALICES_CHAT)), scope::namespace);
+        following.saveDefinition(definition("session-alices-chat", StoreScope.session(ALICES_CHAT), null));
+
+        as(ALICE, () -> following.deleteDefinition("session-alices-chat"));
+
+        assertThat(following.findDefinition("session-alices-chat")).isEmpty();
+        assertThat(told).containsExactly(new AccessResource.VectorStore("session-alices-chat",
+                AccessResource.VectorStore.Scope.SESSION, ALICE) + " true");
+    }
+
+    @Test
     void writing_into_a_store_one_may_read_but_not_write_is_refused() {
         stores.saveDefinition(definition("bobs-notes", StoreScope.GLOBAL, BOB));
         stores.saveDefinition(definition("alices-notes", StoreScope.GLOBAL, ALICE));
@@ -198,6 +231,25 @@ class AccessCheckedVectorStoreServiceTest {
                 .hasMessage(ChatStorePolicy.RESERVED_NAME));
         as(MANAGER, () -> assertThatThrownBy(() -> stores.getOrCreate("session-bobs-chat-2", VectorStoreSpec.of()))
                 .as("another chat's name, as one that does not exist").isInstanceOf(NoSuchElementException.class));
+    }
+
+    @Test
+    void templates_and_indexes_are_read_by_every_user_and_changed_by_the_namespaces_managers() {
+        VectorStoreTemplate template = VectorStoreTemplate.of("bobs-template", "embeddings");
+
+        as(BOB, () -> assertThatThrownBy(() -> stores.saveTemplate(template)).isInstanceOf(AccessDeniedException.class));
+        as(MANAGER, () -> stores.saveTemplate(template));
+        assertThat(as(BOB, () -> stores.findTemplate("bobs-template"))).isPresent();
+        assertThat(as(BOB, () -> stores.findTemplates())).isNotEmpty();
+        as(BOB, () -> assertThatThrownBy(() -> stores.deleteTemplate("bobs-template"))
+                .isInstanceOf(AccessDeniedException.class));
+        as(MANAGER, () -> stores.deleteTemplate("bobs-template"));
+        assertThat(as(BOB, () -> stores.findTemplate("bobs-template"))).isEmpty();
+
+        assertThat(as(BOB, () -> stores.findIndexes())).isNotNull();
+        as(BOB, () -> assertThatThrownBy(() -> stores.saveIndex(null)).isInstanceOf(AccessDeniedException.class));
+        as(BOB, () -> assertThatThrownBy(() -> stores.deleteIndex("any")).isInstanceOf(AccessDeniedException.class));
+        assertThat(as(MANAGER, () -> stores.deleteIndex("no-such-index"))).isFalse();
     }
 
     @Test

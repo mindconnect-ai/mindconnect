@@ -79,6 +79,9 @@ public final class SkillListComponent implements UiComponent {
             case USER -> "from the user's skills directory — edited in its file";
             case PROJECT -> "from a project's .mindconnect/skills — edited in its file";
         };
+        if (where != null) {
+            where = SkillDetailComponent.location(skill).map(at -> "from " + at + " — edited in its file").orElse(where);
+        }
         if (skill.description().isBlank()) return where;
         return where == null ? skill.description() : skill.description() + " · " + where;
     }

@@ -3,6 +3,7 @@ package ai.mindconnect.agentrest.service;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.workflow.execution.WorkflowContext;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -42,7 +43,7 @@ public class IngestionWorkflowExecution {
         WorkflowResult result = new WorkflowExecutorService(
                 SpiWorkflowContextFactory.create(pluginRegistry.get(JsonMapperFactory.class)))
                 .withEnvironment(environment.shared()::asMap)
-                .executeWorkflow(workflow, params);
+                .executeWorkflow(workflow, params, Map.of(WorkflowContext.STORED_WORKFLOW_ID, workflowName));
         return summarize(result);
     }
 
