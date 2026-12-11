@@ -28,6 +28,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -199,6 +200,22 @@ class VoiceTurnTest {
                 "audio: Wie war dein Tag?",
                 "done: Guten Morgen! Wie war dein Tag? COMPLETED",
                 "turn_done: ");
+    }
+
+    @Test
+    void the_submitted_request_says_the_turn_came_by_voice_and_in_which_language() {
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), false, listener -> {
+            listener.event(done("Hallo!"));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+
+        turn.run();
+
+        assertThat(submitted.getFirst().metadata())
+                .containsEntry(VoiceTurnMetadata.INPUT_MODE, VoiceTurnMetadata.VOICE)
+                .containsEntry(VoiceTurnMetadata.LANGUAGE, "de");
+        assertThat(VoiceTurnMetadata.isSpoken(submitted.getFirst().metadata())).isTrue();
+        assertThat(VoiceTurnMetadata.isSpoken(Map.of())).isFalse();
     }
 
     private void awaitEvent(String event) throws InterruptedException {

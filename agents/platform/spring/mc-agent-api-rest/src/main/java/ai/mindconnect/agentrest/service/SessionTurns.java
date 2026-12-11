@@ -41,7 +41,17 @@ public class SessionTurns {
      * @param listener who hears the turn; {@link TurnListener#NOBODY} where a session listener does
      */
     public TurnId submit(SessionId sessionId, List<ContentPart> input, TurnListener listener) {
-        return registry.get(TurnService.class).submit(TurnRequest.of(sessionId, input), listener);
+        return submit(TurnRequest.of(sessionId, input), listener);
+    }
+
+    /**
+     * Starts the turn {@code request} asks for, on the agent its session keeps — for a caller that knows
+     * more of the input than its parts, which the request's metadata keeps on the user's message.
+     *
+     * @param listener who hears the turn; {@link TurnListener#NOBODY} where a session listener does
+     */
+    public TurnId submit(TurnRequest request, TurnListener listener) {
+        return registry.get(TurnService.class).submit(request, listener);
     }
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */

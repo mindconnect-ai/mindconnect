@@ -4,6 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
@@ -87,8 +88,9 @@ final class VoiceTurn implements Runnable {
                 output.send(new VoiceEvent.TurnDone());
                 return;
             }
-            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(sessionId,
-                    List.of(new ContentPart.Text(message)), listener), new Sink());
+            TurnRequest request = request(message);
+            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(request,
+                    listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
@@ -106,6 +108,13 @@ final class VoiceTurn implements Runnable {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
             output.send(new VoiceEvent.TurnDone());
         }
+    }
+
+    /** What was said, as the session's turn marked as one that came by voice ({@link VoiceTurnMetadata}). */
+    private TurnRequest request(String message) {
+        TurnRequest request = TurnRequest.of(sessionId, List.of(new ContentPart.Text(message)))
+                .withMetadata(VoiceTurnMetadata.INPUT_MODE, VoiceTurnMetadata.VOICE);
+        return language == null ? request : request.withMetadata(VoiceTurnMetadata.LANGUAGE, language);
     }
 
     /** Stops the agent and the speaking; nothing more goes out for this turn. Runs in the conversation's scope. */

@@ -20,6 +20,8 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
 import ai.mindconnect.agentrest.dto.ConflictJson;
@@ -107,6 +109,15 @@ class SessionTurnsTest {
         assertThat(sessionTurns.steer(SESSION, said)).isEqualTo(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
         assertThat(sessionTurns.steer(SESSION, said))
                 .isEqualTo(ai.mindconnect.agent.session.domain.Steering.TURN_NOT_RUNNING);
+    }
+
+    @Test
+    void a_request_is_submitted_with_its_metadata() {
+        TurnRequest request = TurnRequest.text(SESSION, "Hello").withMetadata("inputMode", "voice");
+        when(turns.submit(request, TurnListener.NOBODY)).thenReturn(TURN);
+
+        assertThat(sessionTurns.submit(request, TurnListener.NOBODY))
+                .isEqualTo(TURN);
     }
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {

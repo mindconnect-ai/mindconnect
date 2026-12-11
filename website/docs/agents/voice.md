@@ -217,6 +217,12 @@ Hands-free listening is tuned in `TUNING` at the top of
 how long a pause ends an utterance, how long the user must talk to interrupt.
 The microphone needs a secure context, as for dictation.
 
+The user message of a voice turn carries `inputMode: "voice"` and
+`spokenLanguage` in its metadata (`VoiceTurnMetadata` in
+`ai.mindconnect.agent.voice`), kept with the message like any other metadata,
+so a hook of the runtime can tell a voice turn wherever it runs;
+`VoiceTurnMetadata.isSpoken(metadata)` reads it.
+
 ## Limits and behaviour
 
 - **One turn at a time.** A new utterance or text while a turn is running
