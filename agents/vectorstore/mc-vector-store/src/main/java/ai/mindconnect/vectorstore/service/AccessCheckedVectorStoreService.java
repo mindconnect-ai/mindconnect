@@ -32,7 +32,8 @@ import java.util.function.Supplier;
  * changing and deleting a store {@link AccessAction#MANAGE}, refused with {@link AccessDeniedException}. A
  * chat's upload store without a recorded owner belongs to the user of its chat. The namespace's templates and
  * indexes are read by every user of the namespace; saving and deleting one needs {@link AccessAction#MANAGE} on
- * the namespace ({@link AccessResource.Namespace}). A store deleted is told to
+ * the namespace ({@link AccessResource.Namespace}), and so does purging a namespace, on the purged one. A store
+ * deleted is told to
  * the {@link AccessGrantFollower} as the guard was asked about it — a chat's store with its owner — so that the
  * grants on its name go with it. It is the only vector store service the registry
  * hands out; the guard is asked at each call, and where none is installed nothing is checked.
@@ -172,6 +173,7 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     @Override
     public void purge(Namespace namespace) {
+        requireManages(namespace);
         service.purge(namespace);
     }
 
@@ -218,8 +220,12 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     /** Templates and indexes are the namespace's configuration: its managers shape them. */
     private void requireManagesNamespace() {
+        requireManages(namespace.get());
+    }
+
+    private void requireManages(Namespace namespace) {
         guard.get().ifPresent(found -> found.require(AccessAction.MANAGE,
-                AccessResource.Namespace.of(namespace.get().value())));
+                AccessResource.Namespace.of(namespace.value())));
     }
 
     /** A chat's store that names no owner is its chat's user's, where the chat is known. */

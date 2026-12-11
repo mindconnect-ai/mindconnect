@@ -251,13 +251,13 @@ that needs it "not found".
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
-| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume | not there: not listed, 404; `AccessDeniedException` |
+| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume. In the Admin UI a run is there only under its own workflow's address. Deleting a workflow deletes the runs that name it | not there: not listed, 404; `AccessDeniedException` |
 | A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |
 | The MCP servers as the Admin UI lists and opens them | `READ` on the server, with how it runs; the gateway resolving the servers for a running agent asks nothing here — each tool is asked for `USE` | not listed, not opened |
 | Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NoSuchElementException`), a delete does nothing; `AccessDeniedException` |
-| The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
+| The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store; `MANAGE` on the namespace to purge it | not found (`NoSuchElementException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill, for the session's user; the stored skills are read as the system | the skill is not there |
 
 The tools, the stores and the skills are asked for the session's user, in the namespace the session
@@ -273,10 +273,17 @@ before stores had one, answers to its chat's user. A chat's own store is registe
 other store is the managers' to create. Templates and indexes every user of the namespace reads; saving
 or deleting one needs `MANAGE` on the namespace (`Namespace(id)`).
 
+A store's ingestion workflow is its template's choice, and only the namespace's managers write
+templates: an upload needs `WRITE` on the store and no right on the workflow, which is loaded as the
+system. Its tool steps still run for the chat's user.
+
 What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
 `callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
 namespace of your choice — deleting a chat's store with its chat, for one. Code beside a checked service
 that must see beyond the caller runs the same way.
+
+Deleting a namespace is its creator's alone, checked once by the `NamespaceService`; the purges that
+follow — sessions, workflows and their runs, vector stores — run as the system and ask nothing per item.
 
 `ToolAccessDemo` lets the group `trading` alone use the `bank_*` tools. The rule:
 

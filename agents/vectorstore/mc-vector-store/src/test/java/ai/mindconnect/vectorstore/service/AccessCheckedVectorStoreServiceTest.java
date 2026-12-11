@@ -26,6 +26,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -250,6 +251,29 @@ class AccessCheckedVectorStoreServiceTest {
         as(BOB, () -> assertThatThrownBy(() -> stores.saveIndex(null)).isInstanceOf(AccessDeniedException.class));
         as(BOB, () -> assertThatThrownBy(() -> stores.deleteIndex("any")).isInstanceOf(AccessDeniedException.class));
         assertThat(as(MANAGER, () -> stores.deleteIndex("no-such-index"))).isFalse();
+    }
+
+    @Test
+    void purging_a_namespace_needs_to_manage_the_purged_one() {
+        List<Namespace> purged = new ArrayList<>();
+        VectorStoreService recording = (VectorStoreService) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {VectorStoreService.class}, (proxy, method, arguments) -> {
+                    assertThat(method.getName()).isEqualTo("purge");
+                    purged.add((Namespace) arguments[0]);
+                    return null;
+                });
+        VectorStoreService checked = new AccessCheckedVectorStoreService(recording, () -> Optional.of(guard),
+                Optional::empty, chat -> Optional.empty(), scope::namespace);
+        Namespace other = new Namespace("other");
+
+        as(BOB, () -> assertThatThrownBy(() -> checked.purge(TEST)).isInstanceOf(AccessDeniedException.class));
+        as(MANAGER, () -> assertThatThrownBy(() -> checked.purge(other)).as("manages the current one only")
+                .isInstanceOf(AccessDeniedException.class));
+        assertThat(purged).isEmpty();
+
+        as(MANAGER, () -> checked.purge(TEST));
+        scope.runIn(Scope.of(other), () -> checked.purge(other));
+        assertThat(purged).containsExactly(TEST, other);
     }
 
     @Test
