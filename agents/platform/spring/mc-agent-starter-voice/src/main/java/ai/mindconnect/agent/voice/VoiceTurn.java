@@ -3,8 +3,12 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
+import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
+import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agentrest.service.TurnFrameStream;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
@@ -44,7 +48,7 @@ final class VoiceTurn implements Runnable {
         }
     }
 
-    private final VoicePorts ports;
+    private final VoiceContext context;
     private final SessionId sessionId;
     private final Input input;
     private final String language;
@@ -54,16 +58,17 @@ final class VoiceTurn implements Runnable {
     private final SentenceSplitter splitter = new SentenceSplitter();
     private final BlockingQueue<String> sentences = new LinkedBlockingQueue<>();
     private volatile Subscription following;
+    private volatile TurnId turnId;
     private volatile boolean cancelled;
-    private volatile String reply;
+    private volatile TurnFrame done;
     private volatile boolean asked;
-    private volatile boolean finished;
+    private volatile boolean ended;
     private volatile String failure;
     private int seq;
 
-    VoiceTurn(VoicePorts ports, SessionId sessionId, Input input, String language, String voice, boolean speak,
+    VoiceTurn(VoiceContext context, SessionId sessionId, Input input, String language, String voice, boolean speak,
               VoiceOutput output) {
-        this.ports = ports;
+        this.context = context;
         this.sessionId = sessionId;
         this.input = input;
         this.language = language;
@@ -78,17 +83,18 @@ final class VoiceTurn implements Runnable {
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
-                output.send(new VoiceEvent.Error("nothing-heard", "Nothing was heard in the recording"));
+                output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
                 output.send(new VoiceEvent.TurnDone());
                 return;
             }
-            following = ports.frameStream().stream(listener -> ports.sessionTurns().submit(sessionId,
+            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(sessionId,
                     List.of(new ContentPart.Text(message)), listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
                 return;
             }
+            tellIfQueued();
             speakSentences();
             if (cancelled) return;
             finish();
@@ -97,7 +103,7 @@ final class VoiceTurn implements Runnable {
         } catch (RuntimeException e) {
             if (cancelled) return;
             log.warn("Voice turn in session {} failed: {}", sessionId, e.getMessage(), e);
-            output.send(new VoiceEvent.Error("turn-failed", e.getMessage()));
+            output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
             output.send(new VoiceEvent.TurnDone());
         }
     }
@@ -109,19 +115,40 @@ final class VoiceTurn implements Runnable {
         sentences.add(END);
     }
 
-    /**
-     * Lets go of the turn and cancels it unless it has ended: a running one, and one that waits for an
-     * answer, which would otherwise hold every later turn of the session back.
-     */
+    /** Lets go of the turn, and cancels it while it is still this conversation's ({@link #stillOurs}). */
     private void stopTurn() {
         following.close();
-        if (!finished) ports.sessionTurns().cancel(sessionId);
+        TurnId submitted = turnId;
+        if (submitted != null && stillOurs(submitted)) context.registry().get(TurnService.class).cancel(submitted);
+    }
+
+    /**
+     * Whether the turn is still this conversation's to stop: while it runs or stands in line, and while it
+     * waits for the answer it asked for, which would otherwise hold every later turn of the session back.
+     * Once someone answered it elsewhere — in the typed chat — it goes on as theirs; once it ended there is
+     * nothing to stop.
+     */
+    private boolean stillOurs(TurnId submitted) {
+        if (ended) return false;
+        if (!asked) return true;
+        return context.registry().get(TurnService.class).findTurn(submitted).map(Turn::waitsForAnswer).orElse(false);
+    }
+
+    /**
+     * Tells the client that the turn waits for another turn of the session to end — a typed one still
+     * running, or one that waits for an answer — rather than leaving it in silence until its turn comes.
+     */
+    private void tellIfQueued() {
+        TurnId submitted = turnId;
+        if (context.sessionTurns().unfinished(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
+            output.send(new VoiceEvent.Queued(submitted.value()));
+        }
     }
 
     private String transcribe() {
-        var request = new LlmTranscriptionGatewayRequest(ports.settings().speechToTextConfig(), input.audio(),
+        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
                 input.filename(), input.contentType(), language, null);
-        String text = ports.transcription().transcribe(request).text();
+        String text = context.transcription().transcribe(request).text();
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
@@ -139,11 +166,22 @@ final class VoiceTurn implements Runnable {
         if (!cancelled) speakOne(splitter.flush());
     }
 
+    /** Speaks one sentence; one that cannot be spoken is told as such, and the turn goes on. */
     private void speakOne(String sentence) {
         String text = SpokenTextFilter.spoken(sentence);
         if (text.isEmpty()) return;
-        LlmSpeechResult speech = ports.speech().synthesize(new LlmSpeechGatewayRequest(
-                ports.settings().textToSpeechConfig(), text, voice, null));
+        LlmSpeechResult speech;
+        try {
+            speech = context.speech().synthesize(new LlmSpeechGatewayRequest(
+                    context.config().textToSpeechConfig(), text, voice, null));
+        } catch (RuntimeException e) {
+            log.warn("Could not speak a sentence in session {}: {}", sessionId, e.getMessage(), e);
+            if (!cancelled) {
+                output.send(new VoiceEvent.Error(Code.SPEECH_FAILED,
+                        "Could not speak \"" + text + "\": " + e.getMessage()));
+            }
+            return;
+        }
         if (cancelled) return;
         output.send(new VoiceEvent.Speech(++seq, text, speech.contentType()));
         output.sendAudio(speech.audio());
@@ -151,17 +189,18 @@ final class VoiceTurn implements Runnable {
 
     private void finish() {
         if (failure != null) {
-            output.send(new VoiceEvent.Error("turn-failed", failure));
+            output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            output.send(new VoiceEvent.Error("approval-required",
-                    "The agent waits for an answer (a tool approval or a question), which a voice conversation cannot give"));
-        } else {
-            output.send(new VoiceEvent.Reply(reply));
+            List<InterruptionJson> open = context.sessionTurns().open(sessionId).stream()
+                    .map(InterruptionJson::of).toList();
+            output.send(new VoiceEvent.Incomplete(turnId.value(), open));
+        } else if (done != null) {
+            output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));
         }
         output.send(new VoiceEvent.TurnDone());
     }
 
-    /** The turn's frames as the conversation's events: the answer's tokens, its whole text, how it ended. */
+    /** The turn's frames as the conversation's events: the answer's tokens, its done frame, how it ended. */
     private final class Sink implements TurnFrameStream.Sink {
 
         @Override
@@ -171,19 +210,19 @@ final class VoiceTurn implements Runnable {
                 output.send(new VoiceEvent.Token(frame.text()));
                 if (speak) sentences.addAll(splitter.add(frame.text()));
             } else if ("done".equals(frame.type())) {
-                reply = frame.text();
+                done = frame;
             }
         }
 
         @Override
-        public void asked(TurnId turnId) {
+        public void asked(TurnId waiting) {
             asked = true;
         }
 
         @Override
         public void ended(String error) {
             failure = error;
-            finished = !asked;
+            ended = !asked;
             sentences.add(END);
         }
     }

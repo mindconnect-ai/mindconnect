@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.voice.VoicePorts;
-import ai.mindconnect.agent.voice.VoiceSettings;
+import ai.mindconnect.agent.voice.VoiceConfig;
+import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;
@@ -55,24 +55,24 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceSettings voiceSettings(@Value("${mindconnect.voice.speech-to-text:speech-to-text}") String stt,
+    public VoiceConfig voiceConfig(@Value("${mindconnect.voice.speech-to-text:speech-to-text}") String stt,
                                        @Value("${mindconnect.voice.text-to-speech:text-to-speech}") String tts,
                                        @Value("${mindconnect.voice.language:de}") String language) {
-        return new VoiceSettings(stt, tts, language, maxUtteranceBytes);
+        return new VoiceConfig(stt, tts, language, maxUtteranceBytes);
     }
 
     @Bean
-    public VoicePorts voicePorts(PluginRegistry registry, ChatOpening chatOpening, SessionAccess sessionAccess,
-                                 SessionTurns sessionTurns, TurnFrameStream frameStream,
-                                 LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
-                                 LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceSettings settings) {
-        return new VoicePorts(registry, chatOpening, sessionAccess, sessionTurns, frameStream, transcription, speech,
-                llmConfigRepository, scope, settings);
+    public VoiceContext voiceContext(PluginRegistry registry, ChatOpening chatOpening, SessionAccess sessionAccess,
+                                     SessionTurns sessionTurns, TurnFrameStream frameStream,
+                                     LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
+                                     LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
+        return new VoiceContext(registry, chatOpening, sessionAccess, sessionTurns, frameStream, transcription, speech,
+                llmConfigRepository, scope, config);
     }
 
     @Bean
-    public VoiceWebSocketHandler voiceWebSocketHandler(VoicePorts ports, ObjectMapper json) {
-        return new VoiceWebSocketHandler(ports, json);
+    public VoiceWebSocketHandler voiceWebSocketHandler(VoiceContext context, ObjectMapper json) {
+        return new VoiceWebSocketHandler(context, json);
     }
 
     @Bean

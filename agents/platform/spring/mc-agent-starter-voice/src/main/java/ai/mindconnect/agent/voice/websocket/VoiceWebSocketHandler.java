@@ -1,16 +1,20 @@
 package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.VoiceConversation;
 import ai.mindconnect.agent.voice.VoiceOutput;
-import ai.mindconnect.agent.voice.VoicePorts;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
+import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -28,49 +32,82 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link VoiceConversation}, and writes its events back. Sends go through a
  * {@link ConcurrentWebSocketSessionDecorator}, because a turn's tokens and
  * its speech come from different threads.
+ *
+ * <p>Messages are taken in pieces ({@link #supportsPartialMessages()}): the container keeps a buffer
+ * of the size of the largest message it assembles, for as long as the connection lives, so a buffer
+ * as large as an utterance would pin that much memory per connection. Audio pieces go straight to
+ * the conversation, which holds an utterance to its limit; a command is put together here, to its own.
  */
 public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceWebSocketHandler.class);
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_BYTES = 8 * 1024 * 1024;
-    private static final int TEXT_LIMIT_BYTES = 1024 * 1024;
+    /** The container's buffer for one piece of a message, per connection. */
+    private static final int PIECE_BYTES = 8 * 1024;
+    /** The longest command: room for a first message or a typed text of some pages. */
+    private static final int COMMAND_CHARS = 64 * 1024;
 
-    private final VoicePorts ports;
+    private final VoiceContext context;
     private final ObjectMapper json;
-    private final Map<String, VoiceConversation> conversations = new ConcurrentHashMap<>();
+    private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
-    public VoiceWebSocketHandler(VoicePorts ports, ObjectMapper json) {
-        this.ports = ports;
+    public VoiceWebSocketHandler(VoiceContext context, ObjectMapper json) {
+        this.context = context;
         this.json = json;
+    }
+
+    @Override
+    public boolean supportsPartialMessages() {
+        return true;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         // Per connection rather than on the container, so a host's mock-servlet tests still start.
-        session.setBinaryMessageSizeLimit(ports.settings().maxUtteranceBytes());
-        session.setTextMessageSizeLimit(TEXT_LIMIT_BYTES);
+        session.setBinaryMessageSizeLimit(PIECE_BYTES);
+        session.setTextMessageSizeLimit(PIECE_BYTES);
         var out = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES);
         UserId user = (UserId) session.getAttributes().get(VoiceHandshakeInterceptor.USER);
         Scope scope = (Scope) session.getAttributes().get(VoiceHandshakeInterceptor.SCOPE);
-        conversations.put(session.getId(), new VoiceConversation(ports, scope, user, new SessionOutput(out)));
+        connections.put(session.getId(),
+                new Connection(new VoiceConversation(context, scope, user, new SessionOutput(out))));
     }
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
-        VoiceConversation conversation = conversations.get(session.getId());
+        Connection connection = connections.get(session.getId());
+        if (!connection.collect(message.getPayload(), message.isLast())) return;
+        String command = connection.takeCommand();
+        if (command == null) {
+            reply(session, new VoiceEvent.Error(Code.MESSAGE_TOO_LONG,
+                    "A message may carry at most " + COMMAND_CHARS + " characters"));
+            return;
+        }
         try {
-            switch (json.readValue(message.getPayload(), VoiceCommand.class)) {
-                case VoiceCommand.Start start -> conversation.start(start);
-                case VoiceCommand.AudioEnd ignored -> conversation.endOfUtterance();
-                case VoiceCommand.Text text -> conversation.text(text.text());
-                case VoiceCommand.Cancel ignored -> conversation.cancel();
-                case VoiceCommand.Bye ignored -> session.close(CloseStatus.NORMAL);
-            }
+            handle(session, connection.conversation, json.readValue(command, VoiceCommand.class));
         } catch (JsonProcessingException e) {
-            reply(session, new VoiceEvent.Error("bad-message", "Unreadable message: " + e.getOriginalMessage()));
+            reply(session, new VoiceEvent.Error(Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage()));
         } catch (IllegalArgumentException e) {
-            reply(session, new VoiceEvent.Error("bad-request", e.getMessage()));
+            reply(session, new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
+        } catch (AccessDeniedException e) {
+            reply(session, new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
+        } catch (ResponseStatusException e) {
+            // The REST API's refusal of a session: what the caller may not see is not found, as there.
+            reply(session, new VoiceEvent.Error(
+                    e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND) ? Code.NOT_FOUND : Code.FORBIDDEN,
+                    e.getReason()));
+        }
+    }
+
+    private static void handle(WebSocketSession session, VoiceConversation conversation, VoiceCommand command)
+            throws IOException {
+        switch (command) {
+            case VoiceCommand.Start start -> conversation.start(start);
+            case VoiceCommand.AudioEnd ignored -> conversation.endOfUtterance();
+            case VoiceCommand.Text text -> conversation.text(text.text());
+            case VoiceCommand.Cancel ignored -> conversation.cancel();
+            case VoiceCommand.Bye ignored -> session.close(CloseStatus.NORMAL);
         }
     }
 
@@ -79,17 +116,48 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         var payload = message.getPayload();
         byte[] chunk = new byte[payload.remaining()];
         payload.get(chunk);
-        conversations.get(session.getId()).audio(chunk);
+        connections.get(session.getId()).conversation.audio(chunk);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        VoiceConversation conversation = conversations.remove(session.getId());
-        if (conversation != null) conversation.close();
+        Connection connection = connections.remove(session.getId());
+        if (connection != null) connection.conversation.close();
     }
 
     private void reply(WebSocketSession session, VoiceEvent event) throws IOException {
         session.sendMessage(new TextMessage(json.writeValueAsString(event)));
+    }
+
+    /** One client's conversation, and the command whose pieces are still arriving. */
+    private static final class Connection {
+
+        private final VoiceConversation conversation;
+        private final StringBuilder command = new StringBuilder();
+        private boolean tooLong;
+
+        Connection(VoiceConversation conversation) {
+            this.conversation = conversation;
+        }
+
+        /** Adds a piece of a command; whether it was the last. A command that grows too long is dropped. */
+        boolean collect(String piece, boolean last) {
+            if (!tooLong && command.length() + piece.length() <= COMMAND_CHARS) {
+                command.append(piece);
+            } else {
+                tooLong = true;
+                command.setLength(0);
+            }
+            return last;
+        }
+
+        /** The whole command, or {@code null} for one that was too long; ready for the next. */
+        String takeCommand() {
+            String whole = tooLong ? null : command.toString();
+            command.setLength(0);
+            tooLong = false;
+            return whole;
+        }
     }
 
     /** The conversation's events as frames on the decorated session. */

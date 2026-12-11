@@ -59,17 +59,20 @@ token then never reaches the browser.
 
 ## The protocol
 
-Text frames are JSON objects with a `type`; binary frames are audio.
+Text frames are JSON objects with a `type`; binary frames are audio. What a
+turn says carries the type and fields of the
+[REST chat stream](./rest-api.md)'s frame for the same thing (`token`,
+`done`, `incomplete`); the start takes `agentId` as `POST /api/sessions` does.
 
 ### What the client sends
 
 | Frame | Fields | Meaning |
 |---|---|---|
-| `start` | `agent`, `sessionId`, `language`, `inputFormat`, `voice`, `message` | Opens the conversation, once per connection. `agent` names the agent (name or id); `sessionId` continues one of the caller's sessions instead. `inputFormat` is the container of the audio to come (`webm`, `wav`, `mp3`, `m4a`, `ogg`). `message` is optional and runs as a first turn right away, e.g. a brief that makes the agent open the conversation. |
+| `start` | `agentId`, `sessionId`, `language`, `inputFormat`, `voice`, `message` | Opens the conversation, once per connection. `agentId` is the agent's id; `sessionId` continues one of the caller's sessions instead. `inputFormat` is the container of the audio to come (`webm`, `wav`, `mp3`, `m4a`, `ogg`). `message` is optional and runs as a first turn right away, e.g. a brief that makes the agent open the conversation. |
 | *binary* | the audio | Part of the current utterance. Send pieces while recording, or the whole recording at once. |
-| `audio.end` | | The utterance is complete: transcribe it and answer. |
+| `audio_end` | | The utterance is complete: transcribe it and answer. |
 | `text` | `text` | A typed message instead of speech. |
-| `cancel` | | Stops the running turn and its speech and drops audio received since the last `audio.end`. Use it when the caller starts talking, or when a recording is discarded. |
+| `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it when the caller starts talking, or when a recording is discarded. |
 | `bye` | | Ends the conversation; the server closes the connection. |
 
 ### What the server sends
@@ -78,14 +81,18 @@ Text frames are JSON objects with a `type`; binary frames are audio.
 |---|---|---|
 | `ready` | `sessionId`, `speech` | The conversation is open. Keep `sessionId` to continue it later; `speech` says whether answers come as audio. |
 | `transcript` | `text` | What was heard in the last utterance. |
-| `agent.token` | `text` | A fragment of the answer as it forms. |
+| `queued` | `turnId` | The turn stands in line behind another turn of the session — a typed one still running, or one that waits for an answer — and starts once that one has ended. |
+| `token` | `text` | A fragment of the answer as it forms. |
 | `speech` | `seq`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `seq` counts from 1 within a turn. |
-| `agent.done` | `text` | The whole answer. It is the authority over the tokens. |
-| `turn.done` | | The turn is over. |
-| `error` | `code`, `message` | Something went wrong. `code` is stable: `nothing-heard`, `utterance-too-long`, `turn-failed`, `approval-required`, `bad-request`, `bad-message`, `not-started`, `already-started`. |
+| `done` | `text`, `verdict`, `reason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it. `text` is the whole answer, the authority over the tokens. |
+| `incomplete` | `turnId`, `interruptions` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. |
+| `turn_done` | | The turn is over; the client may listen again. |
+| `error` | `code`, `message` | Something went wrong. `code` is stable: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
 
 A turn runs `transcript` (for audio), then tokens and sentences interleaved,
-then `agent.done` and `turn.done`. Speaking starts with the first finished
+then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
+`turn_done`. A sentence that cannot be spoken is an `error` with
+`SPEECH_FAILED`; the turn goes on and its answer still arrives in full. Speaking starts with the first finished
 sentence, while the agent is still writing. A sentence ends at `.`, `!`, `?`,
 `:` or `;` followed by a space, or at a line break. A full stop after a digit
 does not end a sentence, so "am 24. November" is spoken in one piece.
@@ -95,23 +102,23 @@ bullets, code ticks and link targets are left out of the spoken text, and so
 is anything in double square brackets, such as `[[END]]`. A prompt can
 therefore ask the agent for a marker meant for the client, for example "write
 `[[END]]` after your goodbye". The listener never hears it, and the client
-finds it in `agent.done`.
+finds it in `done`.
 
 ### Example
 
 ```text
-→ {"type":"start","agent":"interviewer","language":"de","inputFormat":"webm",
+→ {"type":"start","agentId":"3f0c…","language":"de","inputFormat":"webm",
    "message":"Begin the interview with a short greeting and the first question."}
 ← {"type":"ready","sessionId":"6e43ad53-…","speech":true}
-← {"type":"agent.token","text":"Hallo"} …
+← {"type":"token","text":"Hallo"} …
 ← {"type":"speech","seq":1,"text":"Hallo, schön, dass du da bist.","contentType":"audio/mpeg"}
 ← (binary: mp3)
 ← {"type":"speech","seq":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"agent.done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?"}
-← {"type":"turn.done"}
+← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","verdict":"COMPLETED"}
+← {"type":"turn_done"}
 → (binary) (binary) (binary)
-→ {"type":"audio.end"}
+→ {"type":"audio_end"}
 ← {"type":"transcript","text":"Ganz gut, ich war im Park."}
 ← …
 ```
@@ -120,15 +127,25 @@ finds it in `agent.done`.
 
 - **One turn at a time.** A new utterance or text while a turn is running
   cancels that turn first.
+- **The turn ends with the conversation.** A disconnect, `bye` or `cancel`
+  cancels the conversation's turn. That differs from the REST chat, where a
+  turn runs on when the client goes away. Only the voice turn is cancelled:
+  a typed turn of the same session is left alone.
 - **No approvals.** A voice conversation cannot answer an approval or a
-  question to the user. A turn that waits for one ends with
-  `approval-required`, and the next utterance or text cancels it. Agents
+  question to the user. A turn that waits for one ends with `incomplete`,
+  and the next utterance, text or `cancel` cancels it, unless it was
+  answered elsewhere, such as in the typed chat, and runs on there. Agents
   meant for voice should not need approvals.
 - **Utterance size.** One utterance may carry up to
-  `mindconnect.voice.max-utterance-bytes` (10 MiB by default).
+  `mindconnect.voice.max-utterance-bytes` (10 MiB by default). A recording
+  that grows past it gets `UTTERANCE_TOO_LONG` once; the rest of it is
+  dropped until `audio_end` or `cancel`. Audio may come in frames of any
+  size; a text frame (a command) may carry up to 65,536 characters.
 - **Sessions are the caller's.** `sessionId` must be a session the
   authenticated user may write in, as the access policy decides: by default
-  their own. Any other is refused like an unknown one.
+  their own. One they may not see is `NOT_FOUND`, one they may see but not
+  write in `FORBIDDEN`, as the REST API answers them. An agent the policy
+  does not let them use is `FORBIDDEN` too. The connection stays open.
 
 ## Settings
 

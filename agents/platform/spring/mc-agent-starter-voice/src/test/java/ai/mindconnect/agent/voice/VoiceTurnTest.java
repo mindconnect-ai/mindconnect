@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,12 +43,19 @@ class VoiceTurnTest {
 
     private static final SessionId SESSION = SessionId.of("s1");
     private static final TurnId TURN = TurnId.of("t1");
+    private static final TurnId TYPED = TurnId.of("typed");
 
-    private final List<String> events = new ArrayList<>();
+    private final List<String> events = new CopyOnWriteArrayList<>();
     private final List<TurnRequest> submitted = new ArrayList<>();
     private final List<LlmSpeechGatewayRequest> spoken = new ArrayList<>();
     private final List<LlmTranscriptionGatewayRequest> transcribed = new ArrayList<>();
-    private final List<TurnId> cancelledTurns = new ArrayList<>();
+    private final List<TurnId> cancelledTurns = new CopyOnWriteArrayList<>();
+    /** The session's turn that has not ended, as the runtime tells it; the voice turn's own by default. */
+    private Turn unfinished = stood(TurnStatus.RUNNING);
+    /** The voice turn as it stands when it is looked up. */
+    private Turn current;
+    /** A sentence the speech provider fails on. */
+    private String unspeakable;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -76,14 +84,14 @@ class VoiceTurnTest {
         assertThat(submitted.getFirst().input()).containsExactly(new ContentPart.Text("Hallo"));
         assertThat(spoken).extracting(LlmSpeechGatewayRequest::configName).containsOnly("text-to-speech");
         assertThat(events).containsExactly(
-                "agent.token: Guten Mor",
-                "agent.token: gen! Wie war dein Tag?",
+                "token: Guten Mor",
+                "token: gen! Wie war dein Tag?",
                 "speech: 1 Guten Morgen!",
                 "audio: Guten Morgen!",
                 "speech: 2 Wie war dein Tag?",
                 "audio: Wie war dein Tag?",
-                "agent.done: Guten Morgen! Wie war dein Tag?",
-                "turn.done: ");
+                "done: Guten Morgen! Wie war dein Tag? COMPLETED",
+                "turn_done: ");
     }
 
     @Test
@@ -103,11 +111,11 @@ class VoiceTurnTest {
         });
         assertThat(submitted.getFirst().input()).containsExactly(new ContentPart.Text("Ich war im Park."));
         assertThat(spoken).as("no speech config, no speech").isEmpty();
-        assertThat(events).containsExactly("transcript: Ich war im Park.", "agent.done: Schön.", "turn.done: ");
+        assertThat(events).containsExactly("transcript: Ich war im Park.", "done: Schön. COMPLETED", "turn_done: ");
     }
 
     @Test
-    void a_turn_that_waits_for_an_answer_ends_with_approval_required() {
+    void a_turn_that_waits_for_an_answer_ends_incomplete_with_what_it_asks() {
         VoiceTurn turn = turn(VoiceTurn.Input.ofText("Lösch alles"), true, listener -> {
             listener.event(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), new SessionStreamEvent.Waiting()));
             listener.waiting(stood(TurnStatus.INTERRUPTED));
@@ -115,9 +123,7 @@ class VoiceTurnTest {
 
         turn.run();
 
-        assertThat(events).hasSize(2);
-        assertThat(events.getFirst()).startsWith("error: approval-required");
-        assertThat(events.getLast()).isEqualTo("turn.done: ");
+        assertThat(events).containsExactly("incomplete: t1 0", "turn_done: ");
     }
 
     @Test
@@ -125,6 +131,7 @@ class VoiceTurnTest {
         VoiceTurn turn = turn(VoiceTurn.Input.ofText("Lösch alles"), false,
                 listener -> listener.waiting(stood(TurnStatus.INTERRUPTED)));
         turn.run();
+        current = stood(TurnStatus.INTERRUPTED);
 
         turn.cancel();
 
@@ -144,6 +151,63 @@ class VoiceTurnTest {
         assertThat(cancelledTurns).as("another client's turn in the session is not ours to stop").isEmpty();
     }
 
+    @Test
+    void a_turn_in_line_behind_a_typed_turn_says_so_and_cancel_stops_the_voice_turn_not_the_typed_one()
+            throws InterruptedException {
+        unfinished = new Turn(TYPED, Optional.empty(), SESSION, null, TurnStatus.RUNNING, List.of(), Optional.empty(),
+                Optional.empty());
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Und weiter?"), false, listener -> { });
+        Thread running = Thread.ofVirtual().start(turn);
+        awaitEvent("queued: t1");
+
+        turn.cancel();
+        running.join(5_000);
+
+        assertThat(running.isAlive()).isFalse();
+        assertThat(cancelledTurns).as("the typed turn ahead is not the voice conversation's")
+                .containsExactly(TURN);
+    }
+
+    @Test
+    void cancelling_after_a_waiting_turn_was_answered_in_the_typed_chat_cancels_nothing() {
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Lösch alles"), false,
+                listener -> listener.waiting(stood(TurnStatus.INTERRUPTED)));
+        turn.run();
+        current = stood(TurnStatus.RUNNING);
+
+        turn.cancel();
+
+        assertThat(cancelledTurns).as("the turn goes on as the typed chat's").isEmpty();
+    }
+
+    @Test
+    void a_sentence_that_cannot_be_spoken_is_reported_and_the_turn_goes_on_to_its_end() {
+        unspeakable = "Guten Morgen!";
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), true, listener -> {
+            listener.delta(delta("Guten Morgen! Wie war dein Tag?"));
+            listener.event(done("Guten Morgen! Wie war dein Tag?"));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+
+        turn.run();
+
+        assertThat(events).hasSize(6);
+        assertThat(events.get(1)).startsWith("error: SPEECH_FAILED").contains("Guten Morgen!");
+        assertThat(events).containsSubsequence(
+                "token: Guten Morgen! Wie war dein Tag?",
+                "speech: 1 Wie war dein Tag?",
+                "audio: Wie war dein Tag?",
+                "done: Guten Morgen! Wie war dein Tag? COMPLETED",
+                "turn_done: ");
+    }
+
+    private void awaitEvent(String event) throws InterruptedException {
+        for (int i = 0; i < 500 && !events.contains(event); i++) {
+            Thread.sleep(10);
+        }
+        assertThat(events).contains(event);
+    }
+
     /** A turn whose runtime tells {@code script} to the listener the stream hands it, as the turn runs. */
     private VoiceTurn turn(VoiceTurn.Input input, boolean speak, Consumer<TurnListener> script) {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
@@ -153,18 +217,20 @@ class VoiceTurnTest {
             return LlmTranscriptionResult.of("Ich war im Park.");
         };
         LlmSpeechGateway speech = request -> {
+            if (request.text().equals(unspeakable)) throw new IllegalStateException("speech provider down");
             spoken.add(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         };
-        VoicePorts ports = new VoicePorts(registry, null, null, new SessionTurns(registry),
+        VoiceContext context = new VoiceContext(registry, null, null, new SessionTurns(registry),
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
-                new VoiceSettings("speech-to-text", "text-to-speech", "de", 1024));
-        return new VoiceTurn(ports, SESSION, input, "de", null, speak, output);
+                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024));
+        return new VoiceTurn(context, SESSION, input, "de", null, speak, output);
     }
 
     /**
-     * Only what a voice turn calls: submit, which runs the script, and the cancel of the session's
-     * unfinished turn; anything else is a mistake of the test.
+     * Only what a voice turn calls: submit, which runs the script, the session's unfinished turn, the
+     * turn as it stands, what the session asks, and the cancel of one turn by its id; anything else is a
+     * mistake of the test.
      */
     private TurnService turnService(Consumer<TurnListener> script) {
         return (TurnService) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{TurnService.class},
@@ -178,7 +244,13 @@ class VoiceTurnTest {
                     }
                     switch (method.getName()) {
                         case "findUnfinishedTurn" -> {
-                            return Optional.of(stood(TurnStatus.INTERRUPTED));
+                            return Optional.of(unfinished);
+                        }
+                        case "findTurn" -> {
+                            return Optional.ofNullable(current);
+                        }
+                        case "getOpenInterruptions" -> {
+                            return List.of();
                         }
                         case "cancel" -> {
                             cancelledTurns.add((TurnId) args[0]);
@@ -212,7 +284,9 @@ class VoiceTurnTest {
         return switch (event) {
             case VoiceEvent.Token token -> token.text();
             case VoiceEvent.Speech speech -> speech.seq() + " " + speech.text();
-            case VoiceEvent.Reply reply -> reply.text();
+            case VoiceEvent.Done done -> done.text() + " " + done.verdict();
+            case VoiceEvent.Incomplete incomplete -> incomplete.turnId() + " " + incomplete.interruptions().size();
+            case VoiceEvent.Queued queued -> queued.turnId();
             case VoiceEvent.Transcript transcript -> transcript.text();
             case VoiceEvent.Error error -> error.code() + " " + error.message();
             default -> "";
