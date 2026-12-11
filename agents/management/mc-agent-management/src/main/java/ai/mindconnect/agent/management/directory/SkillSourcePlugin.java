@@ -38,13 +38,18 @@ public final class SkillSourcePlugin implements Plugin {
                 new InMemorySkillRepository(registry.get(ScopeSupplier.class)), registry));
         // The files first: the contribution installed first wins a name.
         new SkillFilePlugin().install(registry);
-        registry.contribute(SessionSkillResolver.class, stored(registry.supplier(SkillRepository.class)));
+        registry.contribute(SessionSkillResolver.class, stored(registry));
     }
 
-    /** The stored skills that are switched on, read anew for every call. */
-    public static SessionSkillResolver stored(Supplier<SkillRepository> repository) {
-        SkillResolver enabled = () -> repository.get().findAll().stream()
-                .filter(Skill::enabled).map(Skill::definition).toList();
+    /**
+     * The stored skills that are switched on, read anew for every call — as the system: which of them a
+     * session's user may use is asked where the session picks its skills, once.
+     */
+    public static SessionSkillResolver stored(PluginRegistry registry) {
+        Supplier<SkillRepository> repository = registry.supplier(SkillRepository.class);
+        Supplier<List<Skill>> all = () -> repository.get().findAll();
+        SkillResolver enabled = () -> registry.find(ScopeSupplier.class).map(scope -> scope.callAsSystem(all))
+                .orElseGet(all).stream().filter(Skill::enabled).map(Skill::definition).toList();
         return SessionSkillResolver.of(enabled);
     }
 }

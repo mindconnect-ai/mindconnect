@@ -123,7 +123,7 @@ public class WorkflowApiController {
                                          @RequestParam(defaultValue = "false") boolean persist) {
         WorkflowData wf = service.find(id).orElse(null);
         if (wf == null) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(toResult(runContext.call(() -> service.run(wf, params, null, persist))));
+        return ResponseEntity.ok(toResult(runContext.call(() -> service.run(id, wf, params, null, persist))));
     }
 
     /** Errors surface both as a step event with state {@code ERROR} and in the result. */
@@ -168,7 +168,7 @@ public class WorkflowApiController {
         // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
-                WorkflowRunService.RunReport report = service.run(wf, params, progress, persist);
+                WorkflowRunService.RunReport report = service.run(id, wf, params, progress, persist);
                 emitter.send(SseEmitter
                         .event().name("result").data(
                                 workflowMapper.writeValueAsString(toResult(report)),
@@ -211,7 +211,7 @@ public class WorkflowApiController {
         }
         WorkflowData wf = service.find(snapshot.getWorkflowName()).orElse(null);
         if (wf == null) return ResponseEntity.status(409).build();
-        return ResponseEntity.ok(toResult(runContext.call(() -> service.resume(wf, snapshot, params))));
+        return ResponseEntity.ok(toResult(runContext.call(() -> service.resume(snapshot.getWorkflowName(), wf, snapshot, params))));
     }
 
     @Operation(summary = "Delete a run instance")

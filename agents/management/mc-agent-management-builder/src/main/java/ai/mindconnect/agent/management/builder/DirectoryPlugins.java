@@ -50,8 +50,7 @@ final class DirectoryPlugins {
             // The stored skills alone, without the files of a user or a project; in memory where no store keeps them.
             registry.provideDefault(SkillRepository.class, () -> AccessCheckedSkillRepository.of(
                     new InMemorySkillRepository(registry.get(ScopeSupplier.class)), registry));
-            registry.contribute(SessionSkillResolver.class,
-                    SkillSourcePlugin.stored(registry.supplier(SkillRepository.class)));
+            registry.contribute(SessionSkillResolver.class, SkillSourcePlugin.stored(registry));
         }
         if (part.settingsDirectory != null) {
             plugins.add(new SettingsFilePlugin());

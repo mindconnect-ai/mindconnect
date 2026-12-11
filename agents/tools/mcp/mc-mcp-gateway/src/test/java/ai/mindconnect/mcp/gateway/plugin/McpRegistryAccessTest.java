@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -34,13 +35,16 @@ class McpRegistryAccessTest {
 
     private final List<AccessResource> asked = new CopyOnWriteArrayList<>();
     private final List<String> told = new CopyOnWriteArrayList<>();
+    /** Whether the server named {@code secret} is hidden from whoever the work runs for. */
+    private volatile boolean secretHidden;
 
     /** A manager's guard: everything but a server that runs on the host. */
     private final AccessGuard managers = new AccessGuard() {
         @Override
         public boolean allows(AccessAction action, AccessResource what) {
             asked.add(what);
-            return !(what instanceof AccessResource.McpServer server && server.runsOnHost());
+            return !(what instanceof AccessResource.McpServer server
+                    && (server.runsOnHost() || secretHidden && server.name().equals("secret")));
         }
 
         @Override
@@ -160,6 +164,26 @@ class McpRegistryAccessTest {
 
             assertThat(asked).contains(AccessResource.McpServer.of("wiki", AccessResource.McpServer.Transport.REMOTE),
                     AccessResource.McpServer.of("Team wiki", AccessResource.McpServer.Transport.REMOTE));
+        }
+    }
+
+    @Test
+    void a_server_one_may_not_read_is_none_to_change_refresh_or_delete() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(remote("secret"));
+            secretHidden = true;
+            told.clear();
+
+            assertThatThrownBy(() -> admin.save(new McpServerRegistration(McpServerId.of("secret"), "mine", null,
+                    true, "mine", new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null)))
+                    .isInstanceOf(NoSuchElementException.class).hasMessage("There is no MCP server secret");
+            admin.refresh(McpServerId.of("secret"));
+            admin.delete(McpServerId.of("secret"));
+
+            assertThat(admin.findById(McpServerId.of("secret"))).get()
+                    .extracting(McpServerRegistration::displayName).isEqualTo("secret");
+            assertThat(told).isEmpty();
         }
     }
 

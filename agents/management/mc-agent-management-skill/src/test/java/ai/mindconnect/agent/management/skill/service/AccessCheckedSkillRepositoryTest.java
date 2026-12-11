@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -91,6 +92,41 @@ class AccessCheckedSkillRepositoryTest {
         skills.deleteById(mineB.id());
         assertThat(told).as("told only of what the guard let manage").containsExactly("renamed mine-a to mine-b",
                 "deleted mine-b");
+    }
+
+    @Test
+    void a_skill_one_may_not_read_is_not_there_to_list_find_change_or_delete() {
+        Skill secret = stored.save(Skill.create("secret", "Hides.", "Hide.", List.of()));
+        stored.save(Skill.create("open", "Shows.", "Show.", List.of()));
+        AccessGuard secretHidden = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return !((AccessResource.Skill) what).name().equals("secret");
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return allows(action, what);
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                if (!allows(action, what)) {
+                    throw new AccessDeniedException(AccessPrincipal.of(Scope.local()), action, what);
+                }
+            }
+        };
+        SkillRepository skills = new AccessCheckedSkillRepository(stored, () -> Optional.of(secretHidden),
+                () -> Optional.of(follower));
+
+        assertThat(skills.findAll()).extracting(Skill::name).containsExactly("open");
+        assertThat(skills.findById(secret.id())).isEmpty();
+        assertThat(skills.findByName("secret")).isEmpty();
+        assertThatThrownBy(() -> skills.save(renamed(secret, "mine")))
+                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no skill " + secret.id().value());
+        skills.deleteById(secret.id());
+        assertThat(stored.findById(secret.id())).get().extracting(Skill::name).isEqualTo("secret");
+        assertThat(told).isEmpty();
     }
 
     private static Skill renamed(Skill skill, String name) {

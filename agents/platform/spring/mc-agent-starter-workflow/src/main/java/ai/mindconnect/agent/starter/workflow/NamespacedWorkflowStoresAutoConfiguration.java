@@ -1,8 +1,10 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.workflow.persistence.file.FileWorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.file.FileWorkflowInstanceRepository;
@@ -20,6 +22,7 @@ import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -93,16 +96,19 @@ public class NamespacedWorkflowStoresAutoConfiguration {
 
         /**
          * The admin's runs resolve {@code ${env.X}} through the host's {@link EnvVarResolver} — on a
-         * server the user's, the namespace's and the process's variables — like the LLM gateways do.
+         * server the user's, the namespace's and the process's variables — like the LLM gateways do; and
+         * start a stored workflow where the caller may use it ({@link AccessRunCheck}).
          */
         @Bean
         @ConditionalOnMissingBean
         ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(
                 WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
-                ObjectProvider<EnvVarResolver> environment, JsonMapperFactory json) {
+                ObjectProvider<EnvVarResolver> environment, ObjectProvider<PluginRegistry> registry,
+                JsonMapperFactory json) {
             EnvVarResolver envVarResolver = environment.getIfAvailable(EnvVarResolver::system);
             return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(store, workflowInstanceRepository,
-                    envVarResolver.shared()::asMap, json);
+                    envVarResolver.shared()::asMap, new AccessRunCheck(() -> Optional.ofNullable(
+                            registry.getIfAvailable()).flatMap(found -> found.find(AccessGuard.class))), json);
         }
 
         /**

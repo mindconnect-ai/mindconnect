@@ -1,6 +1,7 @@
 package ai.mindconnect.workflow.admin.service;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.admin.run.WorkflowRunService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.edit.StepNames;
@@ -26,22 +27,25 @@ public class WorkflowAdminService {
     private final WorkflowDataRepository store;
     private final WorkflowInstanceRepository workflowInstanceRepository;
     private final WorkflowRunService runService;
+    private final RunCheck runCheck;
 
     public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                                 JsonMapperFactory json) {
-        this(store, workflowInstanceRepository, null, json);
+        this(store, workflowInstanceRepository, null, RunCheck.NONE, json);
     }
 
     /**
      * @param environment what a run's {@code env} variable holds; the process environment when null
+     * @param runCheck    what the host asks before a stored workflow runs or resumes
      * @param json        the host's mapper factory, which a run's trace is written with
      */
     public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
-                                Supplier<Map<String, String>> environment,
+                                Supplier<Map<String, String>> environment, RunCheck runCheck,
                                 JsonMapperFactory json) {
         this.store = store;
         this.workflowInstanceRepository = workflowInstanceRepository;
         this.runService = new WorkflowRunService(workflowInstanceRepository, environment, json);
+        this.runCheck = runCheck;
     }
 
     /** Optionally filtered by a case-insensitive match on id or name. */
@@ -89,21 +93,28 @@ public class WorkflowAdminService {
         return store.delete(id);
     }
 
-    /** Persists the instance always on a halt, and on a finished run when {@code persist} is set. */
-    public WorkflowRunService.RunReport run(WorkflowData wf, Map<String, Object> params,
+    /**
+     * Runs {@code wf}, stored under {@code id}, where the host's {@link RunCheck} lets it — the admin UI's and
+     * the REST API's runs alike. Persists the instance always on a halt, and on a finished run when
+     * {@code persist} is set.
+     */
+    public WorkflowRunService.RunReport run(String id, WorkflowData wf, Map<String, Object> params,
                                             WorkflowEventListener extraListener, boolean persist) {
+        runCheck.require(id);
         return runService.run(wf, params, extraListener, persist);
     }
 
-    /** Overwrites the instance in place. */
-    public WorkflowRunService.RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
+    /** Resumes as {@link #run} runs, where the {@link RunCheck} lets it. Overwrites the instance in place. */
+    public WorkflowRunService.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                                                Map<String, Object> params,
                                                WorkflowEventListener extraListener) {
+        runCheck.require(id);
         return runService.resume(wf, snapshot, params, extraListener);
     }
 
-    public WorkflowRunService.RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
+    public WorkflowRunService.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                                                Map<String, Object> params) {
+        runCheck.require(id);
         return runService.resume(wf, snapshot, params);
     }
 

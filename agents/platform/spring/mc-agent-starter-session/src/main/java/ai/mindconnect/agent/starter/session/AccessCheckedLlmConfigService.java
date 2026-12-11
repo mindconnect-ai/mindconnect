@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.starter.session;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -15,22 +16,24 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The LLM configs as whoever the current work runs for may write them — whether the admin UI or the REST API
- * saves. Saving and deleting a config needs {@link AccessAction#MANAGE} on it, asked of the installation's
- * {@link AccessGuard}, a rename under the stored and under the new name, and refuses with
- * {@link AccessDeniedException} otherwise; a stored config one may not {@link AccessAction#READ read} is none
- * to change or delete. A rename or a delete is told to the {@link AccessGrantFollower} afterwards, so that the
- * grants on the config's name go with it. The LLM area knows no access, so the agents' side wraps the service
- * where it hands it out; where no guard is installed nothing is checked, and where no follower is, nothing is
- * told.
+ * The LLM configs as whoever the current work runs for may see and write them — whether the admin UI or the
+ * REST API asks. A config one may not {@link AccessAction#READ read} is not there: not listed, not found, not
+ * resolved, none to change or delete. Saving and deleting a config needs {@link AccessAction#MANAGE} on it,
+ * asked of the installation's {@link AccessGuard}, a rename under the stored and under the new name, and
+ * refuses with {@link AccessDeniedException} otherwise. A rename or a delete is told to the
+ * {@link AccessGrantFollower} afterwards, so that the grants on the config's name go with it. The LLM area
+ * knows no access, so the agents' side wraps the service where it hands it out; where no guard is installed
+ * nothing is checked, and where no follower is, nothing is told. The runtime resolves a turn's model through
+ * the registry's own service, which this does not wrap: whether a session may use its model is asked once,
+ * where the session opens or switches its agent.
  */
-final class AccessCheckedLlmConfigService implements LlmConfigService {
+public final class AccessCheckedLlmConfigService implements LlmConfigService {
 
     private final LlmConfigService llmConfigService;
     private final Supplier<Optional<AccessGuard>> guard;
     private final Supplier<Optional<AccessGrantFollower>> follower;
 
-    AccessCheckedLlmConfigService(LlmConfigService llmConfigService, Supplier<Optional<AccessGuard>> guard,
+    public AccessCheckedLlmConfigService(LlmConfigService llmConfigService, Supplier<Optional<AccessGuard>> guard,
                                   Supplier<Optional<AccessGrantFollower>> follower) {
         this.llmConfigService = llmConfigService;
         this.guard = guard;
@@ -38,32 +41,33 @@ final class AccessCheckedLlmConfigService implements LlmConfigService {
     }
 
     /** {@code registry}'s service, asking the registry's guard and telling its follower, looked up at each write. */
-    static LlmConfigService of(PluginRegistry registry) {
+    public static LlmConfigService of(PluginRegistry registry) {
         return new AccessCheckedLlmConfigService(registry.get(LlmConfigService.class),
                 () -> registry.find(AccessGuard.class), () -> registry.find(AccessGrantFollower.class));
     }
 
     @Override
     public List<LlmConfig> getConfigs() {
-        return llmConfigService.getConfigs();
+        return llmConfigService.getConfigs().stream().filter(this::reads).toList();
     }
 
     @Override
     public Optional<LlmConfig> findConfig(LlmConfigId id) {
-        return llmConfigService.findConfig(id);
+        return llmConfigService.findConfig(id).filter(this::reads);
     }
 
     @Override
     public Optional<LlmConfig> findConfig(String name) {
-        return llmConfigService.findConfig(name);
+        return llmConfigService.findConfig(name).filter(this::reads);
     }
 
+    /** The config of {@code name}, aliases followed, where one may read the config of that name. */
     @Override
     public Optional<LlmConfig> findResolvedConfig(String name) {
-        return llmConfigService.findResolvedConfig(name);
+        return reads(name) ? llmConfigService.findResolvedConfig(name) : Optional.empty();
     }
 
-    /** @throws IllegalArgumentException for a stored config one may not read, as there were none */
+    /** @throws NoSuchElementException for a stored config one may not read, as there were none */
     @Override
     public LlmConfig save(LlmConfig config) {
         Optional<LlmConfig> before = config.id() == null ? Optional.empty() : readable(config.id());
@@ -93,13 +97,18 @@ final class AccessCheckedLlmConfigService implements LlmConfigService {
     private Optional<LlmConfig> readable(LlmConfigId id) {
         Optional<LlmConfig> found = llmConfigService.findConfig(id);
         if (found.isPresent() && !reads(found.get())) {
-            throw new IllegalArgumentException("There is no LLM config " + id.value());
+            throw new NoSuchElementException("There is no LLM config " + id.value());
         }
         return found;
     }
 
     private boolean reads(LlmConfig config) {
-        return guard.get().map(found -> found.allows(AccessAction.READ, resource(config))).orElse(true);
+        return reads(config.name());
+    }
+
+    private boolean reads(String name) {
+        return guard.get().map(found -> found.allows(AccessAction.READ, AccessResource.LlmConfig.of(name)))
+                .orElse(true);
     }
 
     private void manage(LlmConfig config) {

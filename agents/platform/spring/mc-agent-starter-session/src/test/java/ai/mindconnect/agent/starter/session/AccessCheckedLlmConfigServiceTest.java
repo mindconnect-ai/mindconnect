@@ -3,6 +3,7 @@ package ai.mindconnect.agent.starter.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,7 +21,8 @@ import ai.mindconnect.scope.TenantScope;
 
 /**
  * An LLM config is saved and deleted where it may be managed, renamed where both names may; one that may
- * not be read is none to change; a rename or a delete is told to the follower after the write.
+ * not be read is not there: not listed, not found, not resolved, none to change; a rename or a delete is told
+ * to the follower after the write.
  */
 class AccessCheckedLlmConfigServiceTest {
 
@@ -76,10 +78,26 @@ class AccessCheckedLlmConfigServiceTest {
         LlmConfigService configs = checked(Set.of("secret"), Set.of("secret"));
 
         assertThatThrownBy(() -> configs.save(secret.withApiKey("other")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no LLM config " + secret.id().value());
+                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no LLM config " + secret.id().value());
         assertThat(configs.delete(secret.id())).isFalse();
         assertThat(stored.findConfig(secret.id())).isPresent();
         assertThat(follower.told).isEmpty();
+    }
+
+    @Test
+    void a_config_one_may_not_read_is_neither_listed_nor_found_nor_resolved() {
+        LlmConfig secret = stored.save(config("secret"));
+        stored.save(config("open"));
+        stored.save(LlmConfig.alias("hidden-alias", "secret"));
+        LlmConfigService configs = checked(Set.of(), Set.of("secret"));
+
+        assertThat(configs.getConfigs()).extracting(LlmConfig::name).containsExactlyInAnyOrder("open", "hidden-alias");
+        assertThat(configs.findConfig(secret.id())).isEmpty();
+        assertThat(configs.findConfig("secret")).isEmpty();
+        assertThat(configs.findResolvedConfig("secret")).isEmpty();
+        assertThat(configs.findResolvedConfig("open")).isPresent();
+        assertThat(configs.findResolvedConfig("hidden-alias")).as("an alias is asked about by its own name")
+                .isPresent();
     }
 
     private LlmConfigService checked(Set<String> managed, Set<String> hidden) {

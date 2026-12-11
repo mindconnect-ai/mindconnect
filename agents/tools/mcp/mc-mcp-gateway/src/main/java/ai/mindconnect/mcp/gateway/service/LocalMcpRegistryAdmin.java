@@ -2,6 +2,7 @@ package ai.mindconnect.mcp.gateway.service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -35,7 +36,8 @@ import org.slf4j.LoggerFactory;
  * server that runs on the host — a process or a container — the installation's
  * admins' alone; a rename — its display name changed — under both names. Whether such a server starts at
  * all stays {@link ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question. A server renamed or
- * deleted is told to the {@link AccessGrantFollower}, so that the grants on its name go with it.
+ * deleted is told to the {@link AccessGrantFollower}, so that the grants on its name go with it. A stored
+ * server one may not {@link AccessAction#READ read} is none to change, refresh or delete.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -69,9 +71,13 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         return repository.findById(id);
     }
 
+    /** @throws NoSuchElementException for a stored server one may not read, as there were none */
     @Override
     public void save(McpServerRegistration registration) {
         Optional<McpServerRegistration> before = repository.findById(registration.id());
+        if (before.isPresent() && !reads(before.get())) {
+            throw new NoSuchElementException("There is no MCP server " + registration.id().value());
+        }
         before.ifPresent(this::requireManage);
         requireManage(registration);
         McpServerRegistration stamped = new McpServerRegistration(
@@ -87,9 +93,13 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         before.ifPresent(stored -> follower.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
     }
 
+    /** A server one may not read is not deleted, as one that does not exist. */
     @Override
     public void delete(McpServerId id) {
         Optional<McpServerRegistration> before = repository.findById(id);
+        if (before.isPresent() && !reads(before.get())) {
+            return;
+        }
         before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
@@ -103,7 +113,11 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void refresh(McpServerId id) {
-        repository.findById(id).ifPresent(this::requireManage);
+        Optional<McpServerRegistration> stored = repository.findById(id);
+        if (stored.isPresent() && !reads(stored.get())) {
+            return;
+        }
+        stored.ifPresent(this::requireManage);
         gateway.forget(id);
         log.info("MCP server '{}': discovery dropped, next lookup asks again", id);
     }
@@ -119,6 +133,10 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
             log.info("probe of MCP server '{}' failed: {}", draft.id(), e.toString());
             return McpProbeResult.failure(rootMessage(e), System.currentTimeMillis() - started);
         }
+    }
+
+    private boolean reads(McpServerRegistration registration) {
+        return guard.get().map(found -> found.allows(AccessAction.READ, resource(registration))).orElse(true);
     }
 
     /** @throws AccessDeniedException if whoever the work runs for may not manage the server */
