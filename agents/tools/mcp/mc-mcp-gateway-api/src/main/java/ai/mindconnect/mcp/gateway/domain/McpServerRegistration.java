@@ -61,6 +61,10 @@ public record McpServerRegistration(
      */
     private static final Pattern TOOL_NAME_PREFIX = Pattern.compile("[A-Za-z0-9_-]{1,32}");
 
+    public McpServerRegistration withTarget(McpTarget target) {
+        return new McpServerRegistration(id, displayName, description, enabled, toolNamePrefix, target, updatedAt);
+    }
+
     public McpServerInfo toInfo() {
         return new McpServerInfo(id, displayName, description, toolNamePrefix);
     }

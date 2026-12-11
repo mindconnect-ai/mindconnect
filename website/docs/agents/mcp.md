@@ -146,7 +146,9 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   catalog and prefills a registration; required secrets arrive as `${NAME}`
   placeholders to replace with the value.
 - **Values are used as entered.** A value in `env` or `headers` — an API key, say —
-  is stored in the registration and sent as it is. `${NAME}` is reserved for
+  is stored in the registration and sent as it is; with an encryption key
+  (`MINDCONNECT_ENCRYPTION_SECRET_KEY`) the values are stored encrypted, the names
+  in plain. `${NAME}` is reserved for
   variables of the signed-in user; until users can set them, a registration that
   uses one does not start. The environment of the server process is never read.
 - **Starting a server here is the installation's decision.** `process` and `docker`

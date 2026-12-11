@@ -57,7 +57,10 @@ public final class DockerSpawnBuilder {
         return this;
     }
 
-    /** Set/replace an env-var that will be passed via {@code -e KEY=VALUE}. */
+    /**
+     * Set/replace an env-var of the container: passed as {@code -e KEY}, its value in the
+     * environment of the container CLI, which hands it on.
+     */
     public DockerSpawnBuilder env(String key, String value) {
         env.put(key, value);
         return this;
@@ -88,13 +91,12 @@ public final class DockerSpawnBuilder {
             args.add("-v");
             args.add(vol[0] + ":" + vol[1]);
         }
-        // Env vars additionally travel to Docker via -e so the MCP process
-        // sees them INSIDE the container. They are deliberately NOT passed as
-        // McpStdioSpawn.env() — that would be the environment of the `docker`
-        // command itself, not of the container.
-        for (Map.Entry<String, String> e : env.entrySet()) {
+        // Only the name goes on the command line, which every user of the
+        // machine can read in the process list; the CLI takes the value from
+        // its own environment, McpStdioSpawn.env(), into the container.
+        for (String name : env.keySet()) {
             args.add("-e");
-            args.add(e.getKey() + "=" + e.getValue());
+            args.add(name);
         }
         args.addAll(extraDockerFlags);
         args.add(image);
@@ -105,7 +107,7 @@ public final class DockerSpawnBuilder {
         return new McpStdioSpawn(
                 binary,
                 args,
-                Map.of(),           // the env goes in as -e flags, see above
+                env,
                 startupTimeout,
                 callTimeout
         );
