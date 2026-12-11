@@ -14,6 +14,9 @@ other API call.
 
 A server gets the endpoint by depending on `mc-agent-starter-voice`. The module
 registers itself, and nothing else is needed. The admin UI app includes it.
+The conversation, the protocol and the WebSocket handler live in
+`mc-agent-voice-websocket`, which the starter brings; the starter only wires
+them.
 
 ```xml
 <dependency>
