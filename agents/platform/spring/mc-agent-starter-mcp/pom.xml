@@ -45,6 +45,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
         </dependency>
+        <!-- The namespaces whose registrations are stored encrypted at start. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-api</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-access-api</artifactId>
