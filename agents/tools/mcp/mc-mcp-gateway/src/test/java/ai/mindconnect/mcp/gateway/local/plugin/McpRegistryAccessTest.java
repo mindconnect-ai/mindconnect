@@ -15,6 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -53,7 +54,10 @@ class McpRegistryAccessTest {
                 throw new AccessDeniedException(AccessPrincipal.of(Scope.local().withUser(UserId.of("carol"))), action, what);
             }
         }
+    };
 
+    /** What keeps the grants with the servers' names: here, what it was told. */
+    private final AccessGrantFollower follower = new AccessGrantFollower() {
         @Override
         public void renamed(AccessResource from, AccessResource to) {
             told.add("renamed " + AccessResource.McpServer.class.cast(from).name() + " to "
@@ -70,6 +74,7 @@ class McpRegistryAccessTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         if (guarded) {
             registry.provide(AccessGuard.class, () -> managers);
+            registry.provide(AccessGrantFollower.class, () -> follower);
         }
         registry.install(new McpGatewayPlugin());
         registry.start();
@@ -114,7 +119,7 @@ class McpRegistryAccessTest {
     }
 
     @Test
-    void a_server_renamed_or_deleted_is_told_to_the_guard_so_its_grants_go_along() {
+    void a_server_renamed_or_deleted_is_told_to_the_follower_so_its_grants_go_along() {
         try (PluginRegistry registry = registry(true)) {
             McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
             admin.save(remote("wiki"));
@@ -135,6 +140,22 @@ class McpRegistryAccessTest {
 
             assertThat(registry.get(McpRegistryAdmin.class).all()).hasSize(1);
             assertThat(asked).isEmpty();
+        }
+    }
+
+    @Test
+    void a_rename_needs_manage_on_the_stored_and_on_the_new_name() {
+        try (PluginRegistry registry = registry(true)) {
+            McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
+            admin.save(remote("wiki"));
+            McpServerRegistration wiki = admin.findById(McpServerId.of("wiki")).orElseThrow();
+            asked.clear();
+
+            admin.save(new McpServerRegistration(wiki.id(), "Team wiki", wiki.description(), wiki.enabled(),
+                    wiki.toolNamePrefix(), wiki.target(), null));
+
+            assertThat(asked).contains(AccessResource.McpServer.of("wiki", AccessResource.McpServer.Transport.REMOTE),
+                    AccessResource.McpServer.of("Team wiki", AccessResource.McpServer.Transport.REMOTE));
         }
     }
 

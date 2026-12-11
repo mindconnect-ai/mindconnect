@@ -19,10 +19,11 @@ public interface AgentInvoker {
 
     /**
      * Creates or updates (by {@code name}) an agent definition from an inline
-     * spec — see {@code AgentCallData#getAgentSpec()} for the shape. Returns
+     * spec — see {@code AgentCallData#getAgentSpec()} for the shape — as
+     * {@code caller}, who has to be allowed to manage the agent. Returns
      * the agent name to call. Optional capability: the default throws.
      */
-    default String upsertAgent(java.util.Map<String, Object> spec) {
+    default String upsertAgent(java.util.Map<String, Object> spec, ToolCallScope caller) {
         throw new UnsupportedOperationException("This runtime does not support inline agent specs");
     }
 }

@@ -59,7 +59,12 @@ class ScopeBindingFilterTest {
 
     /** {@code user} signed in with a token whose {@code groups} claim lists {@code groups}. */
     private static void signIn(String user, List<String> groups) {
-        OidcIdToken token = OidcIdToken.withTokenValue("t").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
+        signIn(user, groups, Instant.now().plusSeconds(60));
+    }
+
+    /** {@code user} signed in with an ID token listing {@code groups} that expires at {@code expiresAt}. */
+    private static void signIn(String user, List<String> groups, Instant expiresAt) {
+        OidcIdToken token = OidcIdToken.withTokenValue("t").issuedAt(expiresAt.minusSeconds(300)).expiresAt(expiresAt)
                 .subject(user).claim(StandardClaimNames.PREFERRED_USERNAME, user).claim("groups", groups).build();
         DefaultOidcUser principal = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token);
         SecurityContextHolder.getContext().setAuthentication(
@@ -430,6 +435,19 @@ class ScopeBindingFilterTest {
 
         assertThat(seen.get().user()).isEqualTo(UserId.of("david"));
         assertThat(TokenGroupAttribute.groupsOf(seen.get())).containsExactlyInAnyOrder("group:support", "group:billing");
+        assertThat(TokenGroupAttribute.expiryOf(seen.get())).as("with the token's expiry").isPresent();
+    }
+
+    @Test
+    void theGroupsOfAnExpiredIdTokenAreNotCarried() throws Exception {
+        signIn("david", List.of("support"), Instant.now().minusSeconds(1));
+        ScopeBindingFilter withGroups = new ScopeBindingFilter(bound, namespaces, null, null, new TokenGroupClaim("groups"));
+
+        withGroups.doFilter(new MockHttpServletRequest("GET", "/api/sessions"), new MockHttpServletResponse(), chain);
+
+        assertThat(seen.get().user()).isEqualTo(UserId.of("david"));
+        assertThat(TokenGroupAttribute.groupsOf(seen.get())).isEmpty();
+        assertThat(seen.get().attributes()).isEmpty();
     }
 
     @Test

@@ -5,6 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.vectorstore.domain.EntityRef;
@@ -29,22 +30,34 @@ import java.util.function.Supplier;
  * first: one it may not {@link AccessAction#READ read} does not exist to it ({@link NoSuchElementException});
  * searching needs {@link AccessAction#USE}, changing the entries {@link AccessAction#WRITE}, registering,
  * changing and deleting a store {@link AccessAction#MANAGE}, refused with {@link AccessDeniedException}. A
- * chat's upload store without a recorded owner belongs to the user of its chat. A store deleted is told to
- * the guard, so that the grants on its name go with it. It is the only vector store service the registry
+ * chat's upload store without a recorded owner belongs to the user of its chat. The namespace's templates and
+ * indexes are read by every user of the namespace; saving and deleting one needs {@link AccessAction#MANAGE} on
+ * the namespace ({@link AccessResource.Namespace}). A store deleted is told to
+ * the {@link AccessGrantFollower}, so that the grants on its name go with it. It is the only vector store service the registry
  * hands out; the guard is asked at each call, and where none is installed nothing is checked.
  */
 public final class AccessCheckedVectorStoreService implements VectorStoreService {
 
     private final VectorStoreService service;
     private final Supplier<Optional<AccessGuard>> guard;
+    private final Supplier<Optional<AccessGrantFollower>> follower;
     private final Function<SessionId, Optional<UserId>> chatUser;
+    private final Supplier<Namespace> namespace;
 
-    /** @param chatUser the user a chat belongs to; empty where the chat is not known */
+    /**
+     * @param follower  what keeps the grants with the stores' names, if anything does
+     * @param chatUser  the user a chat belongs to; empty where the chat is not known
+     * @param namespace the namespace the current work runs in, whose templates and indexes these are
+     */
     public AccessCheckedVectorStoreService(VectorStoreService service, Supplier<Optional<AccessGuard>> guard,
-                                           Function<SessionId, Optional<UserId>> chatUser) {
+                                           Supplier<Optional<AccessGrantFollower>> follower,
+                                           Function<SessionId, Optional<UserId>> chatUser,
+                                           Supplier<Namespace> namespace) {
         this.service = service;
         this.guard = guard;
+        this.follower = follower;
         this.chatUser = chatUser;
+        this.namespace = namespace;
     }
 
     @Override
@@ -99,7 +112,7 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
         AccessResource.VectorStore store = readable(name);
         require(AccessAction.MANAGE, store);
         service.deleteDefinition(name);
-        guard.get().ifPresent(found -> found.deleted(AccessResource.VectorStore.of(name)));
+        follower.get().ifPresent(found -> found.deleted(AccessResource.VectorStore.of(name)));
     }
 
     @Override
@@ -119,11 +132,13 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     @Override
     public VectorStoreTemplate saveTemplate(VectorStoreTemplate template) {
+        requireManagesNamespace();
         return service.saveTemplate(template);
     }
 
     @Override
     public void deleteTemplate(String name) {
+        requireManagesNamespace();
         service.deleteTemplate(name);
     }
 
@@ -139,11 +154,13 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     @Override
     public IndexView saveIndex(IndexDefinition index) {
+        requireManagesNamespace();
         return service.saveIndex(index);
     }
 
     @Override
     public boolean deleteIndex(String name) {
+        requireManagesNamespace();
         return service.deleteIndex(name);
     }
 
@@ -196,6 +213,12 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     private void require(AccessAction action, AccessResource.VectorStore store) {
         guard.get().ifPresent(found -> found.require(action, store));
+    }
+
+    /** Templates and indexes are the namespace's configuration: its managers shape them. */
+    private void requireManagesNamespace() {
+        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE,
+                AccessResource.Namespace.of(namespace.get().value())));
     }
 
     /** A chat's store that names no owner is its chat's user's, where the chat is known. */

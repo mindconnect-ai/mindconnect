@@ -15,6 +15,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import org.junit.jupiter.api.Test;
 
+import static ai.mindconnect.agent.management.RuleGuard.MINE_MANAGER;
 import static ai.mindconnect.agent.management.RuleGuard.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,7 +29,7 @@ class AccessCheckedAgentManagementTest {
     private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
     private final AgentManagement raw = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
     private final AgentManagement checked = new AccessCheckedAgentManagement(raw,
-            () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
+            () -> Optional.<AccessGuard>of(new RuleGuard(scope)), Optional::empty);
 
     private static ManagedAgent agent(String name) {
         return ManagedAgent.of(AgentDefinition.of(name, "any").withDescription("An agent.").withInstructions("Work."));
@@ -59,5 +60,50 @@ class AccessCheckedAgentManagementTest {
         assertThatThrownBy(() -> as(BEN, () -> checked.copy(helper.id()))).isInstanceOf(AccessDeniedException.class);
         assertThat(as(OWNER, () -> checked.copy(helper.id()))).isNotNull();
         assertThat(checked.create(agent("by-the-system"))).as("the system shapes every agent").isNotNull();
+    }
+
+    @Test
+    void a_rename_needs_manage_on_the_stored_and_on_the_new_name() throws Exception {
+        ManagedAgent payroll = raw.create(agent("payroll"));
+        ManagedAgent mine = raw.create(agent("mine-a"));
+
+        assertThatThrownBy(() -> as(MINE_MANAGER, () -> checked.update(payroll.id(), payroll.version(),
+                stored -> renamed(stored, "mine-x")))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(MINE_MANAGER, () -> checked.update(mine.id(), mine.version(),
+                stored -> renamed(stored, "payroll-2")))).isInstanceOf(AccessDeniedException.class);
+        assertThat(raw.findAgentById(payroll.id())).get().extracting(found -> found.definition().name()).isEqualTo("payroll");
+        assertThat(raw.findAgentById(mine.id())).get().extracting(found -> found.definition().name()).isEqualTo("mine-a");
+
+        assertThat(as(MINE_MANAGER, () -> checked.update(mine.id(), mine.version(), stored -> renamed(stored, "mine-b")))
+                .definition().name()).isEqualTo("mine-b");
+    }
+
+    @Test
+    void a_name_another_agent_has_is_refused_without_telling_of_that_agent() throws Exception {
+        raw.create(agent("mine-hidden"));
+        ManagedAgent mine = raw.create(agent("mine-a"));
+
+        assertThatThrownBy(() -> as(MINE_MANAGER, () -> checked.update(mine.id(), mine.version(),
+                stored -> renamed(stored, "mine-hidden")))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The name mine-hidden cannot be used: choose another");
+    }
+
+    @Test
+    void changing_copying_and_deleting_an_agent_one_may_not_read_answers_as_for_one_that_does_not_exist() throws Exception {
+        ManagedAgent secret = raw.create(agent(RuleGuard.SECRET));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.update(secret.id(), secret.version(), stored -> stored)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no agent " + secret.id().value());
+        assertThatThrownBy(() -> as(BEN, () -> checked.copy(secret.id())))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no agent " + secret.id().value());
+        as(BEN, () -> {
+            checked.delete(secret.id());
+            return null;
+        });
+        assertThat(raw.findAgentById(secret.id())).as("not deleted, and nothing told").isPresent();
+    }
+
+    private static ManagedAgent renamed(ManagedAgent stored, String name) {
+        return stored.withDefinition(stored.definition().withName(name));
     }
 }

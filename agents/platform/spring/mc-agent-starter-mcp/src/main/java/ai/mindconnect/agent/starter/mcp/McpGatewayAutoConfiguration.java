@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -169,7 +170,7 @@ public class McpGatewayAutoConfiguration {
      * class, {@code @ConditionalOnBean} only sees the bean methods declared
      * before it.
      *
-     * <p>Its writes ask the runtime's access guard, found at each write.
+     * <p>Its writes ask the runtime's access guard and tell its grant follower, found at each write.
      */
     @Bean
     @ConditionalOnMissingBean
@@ -177,6 +178,7 @@ public class McpGatewayAutoConfiguration {
     public McpRegistryAdmin mcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway,
                                              ObjectProvider<PluginRegistry> registry) {
         return new LocalMcpRegistryAdmin(repository, gateway,
-                () -> Optional.ofNullable(registry.getIfAvailable()).flatMap(found -> found.find(AccessGuard.class)));
+                () -> Optional.ofNullable(registry.getIfAvailable()).flatMap(found -> found.find(AccessGuard.class)),
+                () -> Optional.ofNullable(registry.getIfAvailable()).flatMap(found -> found.find(AccessGrantFollower.class)));
     }
 }

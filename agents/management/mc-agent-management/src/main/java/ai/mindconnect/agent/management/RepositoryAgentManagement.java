@@ -97,9 +97,10 @@ public final class RepositoryAgentManagement implements AgentManagement {
         return definition.withMetadata(AgentDefinition.AGENT_ID, id.value()).withMetadata(EARLIER_COPY, null);
     }
 
+    /** Refused in words that do not tell whether the agent that has the name is one the caller may see. */
     private void requireFreeName(String name, AgentId owner) {
         findAgentByName(name).filter(taken -> !taken.id().equals(owner)).ifPresent(taken -> {
-            throw new IllegalArgumentException("There is an agent named " + name + " already");
+            throw new IllegalArgumentException("The name " + name + " cannot be used: choose another");
         });
     }
 

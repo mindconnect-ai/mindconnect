@@ -137,6 +137,36 @@ class AccessCheckedSessionManagementTest {
     }
 
     @Test
+    void a_session_opens_under_a_parent_only_where_the_parent_may_be_written() throws Exception {
+        SessionId adas = adasSession();
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(childOf(adas, BEN))))
+                .as("one ben may not read does not exist for him")
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("There is no session");
+        assertThatThrownBy(() -> as(OVERSEER, () -> checked.createSession(childOf(adas, OVERSEER))))
+                .as("one carol may read but not write").isInstanceOf(AccessDeniedException.class);
+        assertThat(as(OWNER, () -> checked.createSession(childOf(adas, OWNER))).parentId()).contains(adas);
+    }
+
+    @Test
+    void a_session_that_names_a_stored_agent_as_its_own_needs_using_that_agent() throws Exception {
+        ManagedAgent vault = agents.create(ManagedAgent.of(VAULT));
+
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, vault.id().value())))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.createSession(SessionSpec.of(
+                HELPER.withMetadata(AgentDefinition.AGENT_ID, vault.id().value()))))).isInstanceOf(AccessDeniedException.class);
+        assertThat(as(OWNER, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, vault.id().value()))).agentId()).contains(vault.id());
+        assertThat(as(BEN, () -> checked.createSession(SessionSpec.of(HELPER)
+                .withMetadata(ManagedSession.AGENT_ID, "no-such-agent"))).userId()).isEqualTo(BEN);
+    }
+
+    private static SessionSpec childOf(SessionId parent, UserId user) {
+        return new SessionSpec(user, Optional.of(parent), HELPER, Map.of(), Optional.empty());
+    }
+
+    @Test
     void without_a_guard_nothing_is_checked() throws Exception {
         SessionId adas = adasSession();
         SessionManagement unguarded = new AccessCheckedSessionManagement(raw, agents, Optional::empty, scope);

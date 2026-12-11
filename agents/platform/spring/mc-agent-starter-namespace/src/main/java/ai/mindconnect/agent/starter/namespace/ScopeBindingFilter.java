@@ -38,9 +38,9 @@ import java.util.Optional;
  *
  * <p>The scope is made here and nowhere else from a request: namespace and
  * caller, and with a {@link TokenGroupClaim} the groups of the caller's verified
- * token ({@link TokenGroupAttribute}), which travel with the scope into the
- * turns the request starts. Nothing the client sends — a header, a parameter —
- * becomes an attribute of the scope.
+ * token ({@link TokenGroupAttribute}) with the token's expiry, which travel with
+ * the scope into the turns the request starts and count until the token expires.
+ * Nothing the client sends — a header, a parameter — becomes an attribute of the scope.
  *
  * <p>A {@link ScopeSupplier} that is not thread-bound has nothing to bind and
  * the filter passes the request through.
@@ -192,7 +192,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         response.setHeader(HEADER, namespace.value());
         Scope answered = Scope.of(namespace, user);
         if (user != null && tokenGroupClaim != null) {
-            answered = TokenGroupAttribute.carry(answered, tokenGroupClaim.namesOf(authentication));
+            answered = TokenGroupAttribute.carry(answered, tokenGroupClaim.namesOf(authentication),
+                    tokenGroupClaim.expiryOf(authentication).orElse(null));
         }
         request.setAttribute(SCOPE_ATTRIBUTE, answered);
         bindAndProceed(bound, answered, request, response, chain);

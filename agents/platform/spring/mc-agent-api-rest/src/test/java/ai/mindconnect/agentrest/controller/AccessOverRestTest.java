@@ -45,8 +45,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -104,7 +106,8 @@ class AccessOverRestTest {
                 new FilesystemFileStore(dir.resolve("files"), ScopeSupplier.fixed(ACME),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
                 new SessionAccess(registry, new Oversight(registry)), new ObjectMapper(), null);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new AccessDeniedAdvice())
+                .setCustomArgumentResolvers(callers.resolver())
                 .addFilters(scopeOfTheCaller()).build();
     }
 
@@ -182,5 +185,25 @@ class AccessOverRestTest {
 
         actAs(CEO);
         mvc.perform(get("/api/sessions/" + ceos.id().value() + "/history")).andExpect(status().isOk());
+    }
+
+    @Test
+    void bob_changing_or_deleting_an_agent_he_may_not_read_is_answered_as_for_one_that_does_not_exist() throws Exception {
+        actAs(BOB);
+
+        mvc.perform(put("/api/agents/" + bankBot.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Mine now.\",\"version\":" + bankBot.version() + "}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/agents/" + bankBot.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Mine now.\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/agents/" + bankBot.id().value())).andExpect(status().isNotFound());
+        mvc.perform(put("/api/agents/" + helper.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Mine now.\"}"))
+                .andExpect(status().isForbidden());
+
+        actAs(ALICE);
+        mvc.perform(get("/api/agents/" + bankBot.id().value())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.definition.description").value("An agent."));
     }
 }

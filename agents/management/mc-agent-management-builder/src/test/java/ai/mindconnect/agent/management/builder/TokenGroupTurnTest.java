@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -43,6 +44,8 @@ class TokenGroupTurnTest {
             .withDescription("Helps.").withInstructions("You answer at the support desk.")
             .withToolBindings(ToolBinding.of("x"));
 
+    private static final Instant VALID = Instant.now().plusSeconds(3600);
+
     @TempDir
     Path data;
 
@@ -60,7 +63,7 @@ class TokenGroupTurnTest {
             carol.accessManagement().setGrants(AccessResource.Tool.of("x"), Set.of(AccessGrant.group("support")),
                     AccessAction.USE);
 
-            Scope fromTheRequest = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support"));
+            Scope fromTheRequest = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support"), VALID);
             try (ManagedSessionHandle session = runtime.in(fromTheRequest).openSession(DESK.name())) {
                 session.ask("Help me.");
             }
@@ -75,11 +78,22 @@ class TokenGroupTurnTest {
 
     @Test
     void the_token_groups_count_for_the_scopes_user_alone() {
-        Scope sams = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support", "a,b", " "));
+        Scope sams = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support", "a,b", " "), VALID);
 
         assertThat(TokenGroupAttribute.groupsOf(sams)).containsExactly("group:support");
         assertThat(TokenGroupAttribute.groupsOf(TokenGroupAttribute.forUser(sams, SAM))).containsExactly("group:support");
         assertThat(TokenGroupAttribute.groupsOf(TokenGroupAttribute.forUser(sams, CAROL))).isEmpty();
         assertThat(TokenGroupAttribute.groupsOf(sams.withUser(null))).as("the system is in no group").isEmpty();
+    }
+
+    @Test
+    void the_token_groups_count_until_the_token_expires_and_not_without_an_expiry() throws Exception {
+        Scope expiring = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support"), Instant.now().plusMillis(300));
+
+        assertThat(TokenGroupAttribute.groupsOf(expiring)).containsExactly("group:support");
+        Thread.sleep(400);
+        assertThat(TokenGroupAttribute.groupsOf(expiring)).as("past the token's expiry").isEmpty();
+        assertThat(TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support"), null).attributes())
+                .as("no expiry known").isEmpty();
     }
 }

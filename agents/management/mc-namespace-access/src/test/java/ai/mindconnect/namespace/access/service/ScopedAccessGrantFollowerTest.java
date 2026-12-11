@@ -1,6 +1,7 @@
 package ai.mindconnect.namespace.access.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessChange;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.scope.Namespace;
@@ -21,11 +23,15 @@ import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 
-/** A definition renamed or deleted takes the grants on its name along; those on a pattern stay. */
-class ScopedAccessGuardTest {
+/**
+ * A definition renamed or deleted takes the grants on its name along; those on a pattern stay. Only for one
+ * who may manage it, under both names.
+ */
+class ScopedAccessGrantFollowerTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId CAROL = UserId.of("carol");
+    private static final UserId DAVE = UserId.of("dave");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
@@ -40,9 +46,13 @@ class ScopedAccessGuardTest {
             changes.add(change);
         }
     };
-    private final ScopedAccessGuard guard = new ScopedAccessGuard(() -> Scope.of(ACME, CAROL),
-            new GroupPrincipalResolver(List.of(new NamespaceGroupProvider(() -> Optional.of(namespaces), false))),
-            new RuleAccessPolicy(List.of(), List.of(audit)), () -> Optional.of(namespaces));
+    private ScopedAccessGrantFollower follower = followerFor(CAROL);
+
+    private ScopedAccessGrantFollower followerFor(UserId user) {
+        return new ScopedAccessGrantFollower(() -> Scope.of(ACME, user),
+                new GroupPrincipalResolver(List.of(new NamespaceGroupProvider(() -> Optional.of(namespaces), false))),
+                new RuleAccessPolicy(DefaultAccessRules.of(false), List.of(audit)), () -> Optional.of(namespaces));
+    }
 
     @BeforeEach
     void acme() {
@@ -59,7 +69,7 @@ class ScopedAccessGuardTest {
 
     @Test
     void a_rename_moves_the_grants_on_the_name_and_leaves_patterns_and_other_kinds() {
-        guard.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
+        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT support-desk", "AGENT help*", "SKILL helpdesk");
@@ -69,7 +79,7 @@ class ScopedAccessGuardTest {
 
     @Test
     void a_delete_removes_the_grants_on_the_name_only() {
-        guard.deleted(AccessResource.Skill.of("helpdesk"));
+        follower.deleted(AccessResource.Skill.of("helpdesk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT helpdesk", "AGENT help*");
@@ -78,9 +88,22 @@ class ScopedAccessGuardTest {
 
     @Test
     void what_changes_no_grant_is_not_saved_nor_told() {
-        guard.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
-        guard.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
-        guard.deleted(AccessResource.Tool.of("web_search"));
+        follower.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
+        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
+        follower.deleted(AccessResource.Tool.of("web_search"));
+
+        assertThat(grants()).hasSize(3);
+        assertThat(changes).isEmpty();
+    }
+
+    @Test
+    void one_who_may_not_manage_the_definition_moves_and_removes_no_grant() {
+        follower = followerFor(DAVE);
+
+        assertThatThrownBy(() -> follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("mine")))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> follower.deleted(AccessResource.Skill.of("helpdesk")))
+                .isInstanceOf(AccessDeniedException.class);
 
         assertThat(grants()).hasSize(3);
         assertThat(changes).isEmpty();

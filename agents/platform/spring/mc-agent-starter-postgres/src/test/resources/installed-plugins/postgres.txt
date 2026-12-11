@@ -144,6 +144,7 @@ com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- application
 == defaults
 ai.mindconnect.agent.access.port.in.AccessFilterSupplier
+ai.mindconnect.agent.access.port.in.AccessGrantFollower
 ai.mindconnect.agent.access.port.in.AccessGuard
 ai.mindconnect.agent.access.port.in.AccessPolicy
 ai.mindconnect.agent.access.port.in.PrincipalResolver

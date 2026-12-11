@@ -136,10 +136,14 @@ In the Spring apps the groups of the caller's token can join them: set
 `mindconnect.access.token-groups-claim` to the claim that lists them — `groups` for Keycloak's group
 mapper — and each group becomes `group:<name>` (`/support` becomes `group:support`). Off unless set.
 The server reads them from the token it verified when it binds the request's scope and puts them into the
-scope, under the attribute `access.groups` (`TokenGroupAttribute`); the scope carries them into the work
-the request starts, so a turn queued on a worker thread, where no request is, counts them as the request
-did. Nothing a client sends — a header, a parameter — becomes that attribute, and they count for the
-scope's user alone: asking for another user leaves them behind.
+scope, under the attribute `access.groups` (`TokenGroupAttribute`), with the token's expiry — a bearer
+JWT's `exp`, the ID token's of a browser login — under `access.groups.expires`; the scope carries them into
+the work the request starts, so a turn queued on a worker thread, where no request is, counts them as the
+request did — until the token expires: a turn that runs later runs without them, and a token without an
+expiry brings no groups. A queued task keeps them as a list with that expiry. Nothing a client sends — a
+header, a parameter — becomes that attribute, and they count for the scope's user alone: asking for another
+user leaves them behind, so a turn an overseer starts in another user's session is decided for that user
+with the groups the installation knows for them, not with the overseer's token groups.
 
 ## Groups and grants
 
@@ -166,7 +170,12 @@ sessions stay filtered in the store.
 
 The grants follow their definition: renaming an agent, a skill or an MCP server moves the grants on its old
 name to the new one, and deleting one of those or a vector store removes the grants on its name — whether
-through the SDK, the REST API or the Admin UI. Grants on a pattern stay as they are.
+through the SDK, the REST API or the Admin UI. Grants on a pattern stay as they are. A rename needs `MANAGE`
+under the stored name and under the new one, so that one who may manage `mine-*` cannot take over `payroll`
+by saving it as `mine-x`, nor its grants with it. The services ask before they write and tell the
+`AccessGrantFollower` (`mc-agent-access-api`, found in the registry) afterwards; it asks again before it
+moves or removes a grant. The definition and its grants are kept in two stores, so the two writes are not
+one transaction.
 
 From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
 `deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
@@ -202,11 +211,13 @@ that needs it "not found".
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
-| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, `DELETE` to delete | not found; `AccessDeniedException` |
-| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent, `MANAGE` to create, change, copy, delete it | not found; `AccessDeniedException` |
-| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user | `AccessDeniedException` |
+| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
+| Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches | `AccessDeniedException` |
+| Saving and deleting a skill | `MANAGE` on the skill, a rename under both names | `AccessDeniedException` |
+| A workflow step that defines its agent inline | `MANAGE` on the agent, for the user the run is for | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server | the tool is not offered; a call is answered in the tool's place |
-| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs | `AccessDeniedException` |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names | `AccessDeniedException` |
 | The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store | not found (`NoSuchElementException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill | the skill is not there |
 
@@ -214,11 +225,13 @@ The tools, the stores and the skills are asked for the session's user, in the na
 runs in: a session acts for its user, and so does each sub-agent's session — what its agent names and
 its user may, both. A session without a user is the system's and keeps every tool and skill. A module
 below the management finds the policy as `AccessGuard` in the registry, which asks it for the work at
-hand; where there is none, nothing is checked.
+hand and only asks; where there is none, nothing is checked. A name another agent has is refused in the
+same words whether the caller may see that agent or not.
 
 A store's owner — a chat's upload store is its user's — answers for it; one without an owner, written
 before stores had one, answers to its chat's user. A chat's own store is registered for its user; any
-other store is the managers' to create. Templates and indexes are not checked.
+other store is the managers' to create. Templates and indexes every user of the namespace reads; saving
+or deleting one needs `MANAGE` on the namespace (`Namespace(id)`).
 
 What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
 `callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
@@ -364,7 +377,8 @@ messages — ask for `WRITE`, deleting it for `DELETE`: a session the caller may
 one they may read but not change 403. The vector store endpoints ask nothing themselves: the service's
 not found answers 404, its `AccessDeniedException` 403 — a store granted to somebody else is not in the
 caller's list, and its detail and entries are 404. In the Admin UI, writing an agent or a skill
-asks the policy for `MANAGE`; the other stores of a namespace's admins, and the routes
+asks the policy for `MANAGE`; changing or deleting an agent the caller may not read answers 404 there and
+in the REST API alike; the other stores of a namespace's admins, and the routes
 (`NamespaceAccessInterceptor`), still ask the role.
 
 The rules, groups and listeners of your application are plugins: a `Plugin` bean is installed into

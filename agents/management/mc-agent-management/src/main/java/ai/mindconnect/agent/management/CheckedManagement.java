@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -30,7 +31,8 @@ final class CheckedManagement {
         Supplier<Optional<AccessGuard>> guard = () -> registry.find(AccessGuard.class);
         // The agents themselves, unchecked: for the checks themselves alone.
         Supplier<AgentManagement> agents = () -> new RepositoryAgentManagement(registry.get(AgentRepository.class));
-        registry.provide(AgentManagement.class, () -> new AccessCheckedAgentManagement(agents.get(), guard));
+        registry.provide(AgentManagement.class, () -> new AccessCheckedAgentManagement(agents.get(), guard,
+                () -> registry.find(AccessGrantFollower.class)));
         registry.provide(SessionManagement.class, () -> new AccessCheckedSessionManagement(new RepositorySessionManagement(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),
                 registry.get(AgentRepository.class),

@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.security;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import org.springframework.security.core.Authentication;
@@ -12,7 +14,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * bearer JWT or the ID token of a browser login: Keycloak's {@code groups} claim lists {@code /support}, which
  * is the group {@code support}. The request's scope carries them for the caller ({@link TokenGroupAttribute}),
  * so that they count in the work the request starts, a turn on a worker thread included, as the access groups
- * {@code group:<name>}.
+ * {@code group:<name>}, until the token expires ({@link #expiryOf}).
  */
 public final class TokenGroupClaim {
 
@@ -35,5 +37,19 @@ public final class TokenGroupClaim {
                 .map(name -> name.startsWith("/") ? name.substring(1) : name)
                 .filter(name -> !name.isBlank())
                 .toList();
+    }
+
+    /**
+     * When the token behind {@code authentication} expires — a bearer JWT's {@code exp}, the ID token's of a
+     * browser login; empty without a token or an expiry, and then its groups count for nobody.
+     */
+    public Optional<Instant> expiryOf(Authentication authentication) {
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+            return Optional.ofNullable(jwt.getToken().getExpiresAt());
+        }
+        if (authentication != null && authentication.getPrincipal() instanceof OidcUser oidc && oidc.getIdToken() != null) {
+            return Optional.ofNullable(oidc.getIdToken().getExpiresAt());
+        }
+        return Optional.empty();
     }
 }

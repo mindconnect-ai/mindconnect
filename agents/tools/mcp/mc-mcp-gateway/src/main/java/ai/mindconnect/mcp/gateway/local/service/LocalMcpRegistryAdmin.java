@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
@@ -32,9 +33,9 @@ import org.slf4j.LoggerFactory;
  * {@link AccessAction#MANAGE} on it, asked of the installation's {@link AccessGuard}
  * where there is one: by the default rules the namespace's managers', and for a
  * server that runs on the host — a process or a container — the installation's
- * admins' alone. Whether such a server starts at all stays {@link
- * ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy}'s question. A server renamed — its display name
- * changed — or deleted is told to the guard, so that the grants on its name go with it.
+ * admins' alone; a rename — its display name changed — under both names. Whether such a server starts at
+ * all stays {@link ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy}'s question. A server renamed or
+ * deleted is told to the {@link AccessGrantFollower}, so that the grants on its name go with it.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -43,13 +44,19 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
     private final McpServerRepository repository;
     private final LocalMcpGateway gateway;
     private final Supplier<Optional<AccessGuard>> guard;
+    private final Supplier<Optional<AccessGrantFollower>> follower;
 
-    /** @param guard the installation's access guard, if there is one, looked up at each write */
+    /**
+     * @param guard    the installation's access guard, if there is one, looked up at each write
+     * @param follower what keeps the grants with the servers' names, if anything does, looked up at each write
+     */
     public LocalMcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway,
-                                 Supplier<Optional<AccessGuard>> guard) {
+                                 Supplier<Optional<AccessGuard>> guard,
+                                 Supplier<Optional<AccessGrantFollower>> follower) {
         this.repository = repository;
         this.gateway = gateway;
         this.guard = guard;
+        this.follower = follower;
     }
 
     @Override
@@ -77,7 +84,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
                 Instant.now());
         repository.save(stamped);
         gateway.forget(stamped.id());
-        before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
+        before.ifPresent(stored -> follower.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
     }
 
     @Override
@@ -86,7 +93,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
-        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(resource(gone))));
+        before.ifPresent(gone -> follower.get().ifPresent(found -> found.deleted(resource(gone))));
     }
 
     @Override

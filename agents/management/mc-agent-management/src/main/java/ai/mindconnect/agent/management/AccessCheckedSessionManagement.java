@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.management;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
@@ -65,9 +68,11 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     /**
-     * Opens the spec, on an agent the current work may {@link AccessAction#USE use}. A spec that names nobody
-     * or the program's {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one
-     * for another user only where the current work may write that user's sessions.
+     * Opens the spec, on an agent the current work may {@link AccessAction#USE use} — the stored agent the
+     * spec names ({@link ManagedSession#AGENT_ID}) too, whose own memory and stores the session reaches —
+     * under a parent session it may write. A spec that names nobody or the program's
+     * {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one for another user
+     * only where the current work may write that user's sessions.
      */
     @Override
     public ManagedSession createSession(SessionSpec sessionSpec) {
@@ -76,7 +81,8 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         if (user != null && !user.equals(spec.userId())) {
             requireAccess(AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()));
         }
-        requireUse(spec.agent());
+        spec.parentId().ifPresent(parent -> require(parent, AccessAction.WRITE));
+        requireUse(spec.agent(), spec.metadata().get(ManagedSession.AGENT_ID));
         return sessionManagement.createSession(spec);
     }
 
@@ -135,7 +141,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent) {
         require(sessionId, AccessAction.WRITE);
-        requireUse(agent);
+        requireUse(agent, null);
         return sessionManagement.changeAgent(sessionId, agent);
     }
 
@@ -143,7 +149,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
-        agentManagement.findAgentById(agent).ifPresent(found -> requireUse(found.definition()));
+        agentManagement.findAgentById(agent).ifPresent(found -> requireUse(found.definition(), null));
         return sessionManagement.useAgent(sessionId, agent);
     }
 
@@ -203,11 +209,24 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         }
     }
 
-    /** @throws AccessDeniedException if the current work may not run a session on {@code agent}; no agent, no question */
-    private void requireUse(AgentDefinition agent) {
+    /**
+     * Lets a session run on {@code agent} where the current work may {@link AccessAction#USE use} it, and the
+     * stored agents it names as its own: by the id in its definition ({@link AgentDefinition#AGENT_ID}), whose
+     * tools it binds, and by {@code storedId}, the session's {@link ManagedSession#AGENT_ID}. No agent, no
+     * question; an id no stored agent has names nothing to ask about.
+     *
+     * @throws AccessDeniedException if the current work may not use one of them
+     */
+    private void requireUse(AgentDefinition agent, Object storedId) {
+        Set<String> names = new LinkedHashSet<>();
         if (agent != null && agent.name() != null) {
-            requireAccess(AccessAction.USE, AccessResource.Agent.of(agent.name()));
+            names.add(agent.name());
         }
+        Stream.of(agent == null ? null : agent.metadata().get(AgentDefinition.AGENT_ID), storedId)
+                .filter(id -> id instanceof String named && !named.isBlank())
+                .forEach(id -> agentManagement.findAgentById(AgentId.of((String) id))
+                        .ifPresent(stored -> names.add(stored.definition().name())));
+        names.forEach(name -> requireAccess(AccessAction.USE, AccessResource.Agent.of(name)));
     }
 
     private List<ManagedSession> readable(List<ManagedSession> sessions) {
