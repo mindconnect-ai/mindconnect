@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
@@ -81,5 +84,41 @@ class AgentCallStepTest {
 
         assertThat(result.isError()).isTrue();
         assertThat(String.valueOf(result.getError())).contains("neither agent nor agentSpec configured");
+    }
+
+    @Test
+    void anInlineAgentIsCalledWithItsResolvedSpecUnderAnIdOfItsStep() {
+        List<Object> inline = new ArrayList<>();
+        AgentInvokers.set(new AgentInvoker() {
+            @Override
+            public String call(String agentName, String message, ToolCallScope caller) {
+                throw new AssertionError("no stored agent is asked");
+            }
+
+            @Override
+            public String callInline(Map<String, Object> spec, AgentId id, String message, ToolCallScope caller) {
+                inline.addAll(List.of(spec, id, message));
+                return "Roses are red";
+            }
+        });
+        WorkflowData wf = workflow();
+        AgentCallData call = (AgentCallData) wf.getSteps().get(0);
+        call.setAgent(null);
+        call.setAgentSpec(Map.of("name", "poet", "systemPrompt", "You write about ${topic}."));
+
+        WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())))
+                .executeWorkflow(wf, Map.of("topic", "spring"));
+
+        assertThat(result.isSuccess()).as(String.valueOf(result.getError())).isTrue();
+        assertThat(result.getResult()).isEqualTo("Roses are red");
+        assertThat(inline).containsExactly(Map.of("name", "poet", "systemPrompt", "You write about spring."),
+                AgentId.of("workflow.agent-call-test.ask"), "Write a poem about spring");
+    }
+
+    @Test
+    void anInlineAgentIdIsAValidIdWhateverTheNames() {
+        assertThat(AgentCallStep.inlineAgentId("Word Report (v2)", "Write One/Section").value())
+                .isEqualTo("workflow.word-report-v2-.write-one-section");
+        assertThat(AgentCallStep.inlineAgentId(null, "x".repeat(200)).value()).hasSize(128);
     }
 }

@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import java.util.Map;
 
 /**
  * The seam between the workflow engine and the agent runtime, implemented by
@@ -18,12 +20,13 @@ public interface AgentInvoker {
     String call(String agentName, String message, ToolCallScope caller);
 
     /**
-     * Creates or updates (by {@code name}) an agent definition from an inline
-     * spec — see {@code AgentCallData#getAgentSpec()} for the shape — as
-     * {@code caller}, who has to be allowed to manage the agent. Returns
-     * the agent name to call. Optional capability: the default throws.
+     * One full chat turn, as {@link #call}, with an agent the step defines itself — see
+     * {@code AgentCallData#getAgentSpec()} for the shape of {@code spec}. The agent is part of the session
+     * only: nothing is stored, and a stored agent of the same name stays as it is. {@code id} names the
+     * agent the same in every run of the step, for what tools keep per agent.
+     * Optional capability: the default throws.
      */
-    default String upsertAgent(java.util.Map<String, Object> spec, ToolCallScope caller) {
+    default String callInline(Map<String, Object> spec, AgentId id, String message, ToolCallScope caller) {
         throw new UnsupportedOperationException("This runtime does not support inline agent specs");
     }
 }
