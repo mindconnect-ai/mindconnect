@@ -132,6 +132,9 @@ class SignedOutCallerTest {
         @Override public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
             throw new UnsupportedOperationException();
         }
+        @Override public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
+            throw new UnsupportedOperationException();
+        }
         @Override public ManagedAgent copy(AgentId id) { throw new UnsupportedOperationException(); }
         @Override public void delete(AgentId id) { throw new UnsupportedOperationException(); }
     }

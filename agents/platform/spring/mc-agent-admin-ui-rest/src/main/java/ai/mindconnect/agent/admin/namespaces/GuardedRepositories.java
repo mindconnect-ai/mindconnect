@@ -64,6 +64,12 @@ public final class GuardedRepositories {
         }
 
         @Override
+        public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
+            manage(id);
+            return delegate.update(id, change);
+        }
+
+        @Override
         public ManagedAgent copy(AgentId id) {
             manage(id);
             return delegate.copy(id);

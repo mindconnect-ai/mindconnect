@@ -31,6 +31,8 @@ import ai.mindconnect.agent.api.rest.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import ai.mindconnect.agent.api.rest.stream.UserEventFrame;
 import ai.mindconnect.agent.api.rest.stream.TurnFrame;
+import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.filestore.domain.FileId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -117,6 +119,14 @@ public class AgentApiController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
+    }
+
+    /** What the agent management refuses: a missing agent is 404, any other refusal the caller's request, 400. */
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<?> refused(DomainException e) {
+        if (e instanceof StaleVersionException stale) return new ConflictAdvice().conflict(stale);
+        HttpStatus status = "NOT_FOUND".equals(e.code()) ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(Map.of("error", e.getMessage()));
     }
 
     @Operation(tags = "Agents", summary = "Create an agent",

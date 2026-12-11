@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -56,8 +57,18 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
+        return update(id, (Long) expectedVersion, change);
+    }
+
+    @Override
+    public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
+        return update(id, null, change);
+    }
+
+    /** @param expectedVersion {@code null} changes the agent as stored, whatever its version */
+    private ManagedAgent update(AgentId id, Long expectedVersion, UnaryOperator<ManagedAgent> change) {
         return agentRepository.update(id, stored -> {
-            if (stored.version() != expectedVersion) {
+            if (expectedVersion != null && stored.version() != expectedVersion) {
                 throw new StaleVersionException("Agent", stored.definition().name(), expectedVersion,
                         stored.version());
             }
@@ -67,13 +78,13 @@ public final class RepositoryAgentManagement implements AgentManagement {
             return new ManagedAgent(id, identified(changed.definition(), id), changed.group(),
                     changed.icon(), changed.welcomeMessage(), changed.status(), stored.createdAt(),
                     Optional.of(Instant.now()), stored.version() + 1);
-        }).orElseThrow(() -> new IllegalArgumentException("There is no agent " + id.value()));
+        }).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
     }
 
     @Override
     public ManagedAgent copy(AgentId id) {
         ManagedAgent original = agentRepository.findById(id).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + id.value()));
+                DomainException.notFound("Agent", id.value()));
         AgentDefinition definition = original.definition();
         return create(new ManagedAgent(null, definition.withName(freeNameLike(definition.name())),
                 original.group(), original.icon(), original.welcomeMessage(), original.status(), Optional.empty(),
@@ -99,7 +110,8 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     private void requireFreeName(String name, AgentId owner) {
         findAgentByName(name).filter(taken -> !taken.id().equals(owner)).ifPresent(taken -> {
-            throw new IllegalArgumentException("There is an agent named " + name + " already");
+            // The name the caller chose, nothing of the agent that has it: it may be one the caller cannot read.
+            throw DomainException.nameTaken("Agent", name);
         });
     }
 

@@ -61,6 +61,11 @@ class NamespaceWriteGuardTest {
             return null;
         }
 
+        @Override public ManagedAgent update(AgentId id, java.util.function.UnaryOperator<ManagedAgent> change) {
+            saved.add(id.value());
+            return null;
+        }
+
         @Override public ManagedAgent copy(AgentId id) {
             saved.add(id.value());
             return null;
@@ -147,6 +152,11 @@ class NamespaceWriteGuardTest {
                 reached.add("update");
                 return null;
             }
+            @Override public ai.mindconnect.agent.management.domain.ManagedAgent update(AgentId id,
+                    java.util.function.UnaryOperator<ai.mindconnect.agent.management.domain.ManagedAgent> change) {
+                reached.add("update");
+                return null;
+            }
             @Override public ai.mindconnect.agent.management.domain.ManagedAgent copy(
                     AgentId id) {
                 reached.add("copy");
@@ -163,6 +173,7 @@ class NamespaceWriteGuardTest {
         assertThat(guarded.getAgents()).isEmpty();
         assertThatThrownBy(() -> guarded.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.update(id, 1, agent -> agent)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> guarded.update(id, agent -> agent)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.copy(id)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.delete(id)).isInstanceOf(AccessDeniedException.class);
 

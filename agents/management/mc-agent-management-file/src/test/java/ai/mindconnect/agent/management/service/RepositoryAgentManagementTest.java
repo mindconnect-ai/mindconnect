@@ -20,6 +20,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -72,7 +73,7 @@ class RepositoryAgentManagementTest {
         assertThat(created.definition()).as("as given, and saying whose it is")
                 .isEqualTo(identified(definition("researcher"), created.id()));
         assertThatThrownBy(() -> agents.create(ManagedAgent.of(definition("researcher"))))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.code()).isEqualTo("NAME_TAKEN"));
     }
 
     @ParameterizedTest
@@ -92,10 +93,27 @@ class RepositoryAgentManagementTest {
         assertThatThrownBy(() -> agents.update(created.id(), 1, agent -> agent))
                 .isInstanceOf(StaleVersionException.class);
         assertThatThrownBy(() -> agents.update(created.id(), 2, agent -> agent.withDefinition(definition("writer"))))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.code()).isEqualTo("NAME_TAKEN"));
         assertThat(agents.findAgentById(created.id()).orElseThrow().version()).isEqualTo(2);
         assertThatThrownBy(() -> agents.update(AgentId.of("unknown"), 1, agent -> agent))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.code()).isEqualTo("NOT_FOUND"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("repositories")
+    void a_change_without_a_version_is_made_to_the_agent_as_stored(AgentRepository repository) {
+        AgentManagement agents = new RepositoryAgentManagement(repository);
+        ManagedAgent created = agents.create(ManagedAgent.of(definition("researcher")));
+        agents.update(created.id(), 1, agent -> agent.withDefinition(agent.definition().withDescription("Looks up.")));
+
+        ManagedAgent renamed = agents.update(created.id(),
+                agent -> agent.withDefinition(agent.definition().withName("scout")));
+
+        assertThat(renamed.version()).isEqualTo(3);
+        assertThat(renamed.definition().name()).isEqualTo("scout");
+        assertThat(renamed.definition().description()).as("the change in between is kept").isEqualTo("Looks up.");
+        assertThatThrownBy(() -> agents.update(AgentId.of("unknown"), agent -> agent))
+                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.code()).isEqualTo("NOT_FOUND"));
     }
 
     @ParameterizedTest

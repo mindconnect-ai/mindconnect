@@ -55,9 +55,19 @@ final class AccessCheckedAgentManagement implements AgentManagement {
 
     @Override
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
+        return checked(id, () -> agentManagement.update(id, expectedVersion, change));
+    }
+
+    @Override
+    public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
+        return checked(id, () -> agentManagement.update(id, change));
+    }
+
+    /** The change once the agent may be managed; a rename takes the grants on its name along. */
+    private ManagedAgent checked(AgentId id, Supplier<ManagedAgent> change) {
         Optional<ManagedAgent> before = agentManagement.findAgentById(id);
         before.ifPresent(this::manage);
-        ManagedAgent after = agentManagement.update(id, expectedVersion, change);
+        ManagedAgent after = change.get();
         before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(after))));
         return after;
     }

@@ -153,6 +153,10 @@ public class AgentUiService {
                     formComponent(null).render(), body));
         } catch (IllegalArgumentException e) {
             throw DomainException.invalid(e.getMessage());
+        } catch (DomainException e) {
+            // A name an agent has that the user cannot see: no toast names it.
+            if ("NAME_TAKEN".equals(e.code())) throw DomainException.invalid(e.getMessage());
+            throw e;
         }
         // Only now is there an id to write into the definition.
         agentManagement.update(created.id(), created.version(), UnaryOperator.identity());

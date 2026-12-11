@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.EntityId;
 import ai.mindconnect.agent.api.rest.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.service.ChatOpening;
@@ -69,5 +70,13 @@ class AgentApiControllerAgentTest {
         assertThat(settings.temperature()).isEqualTo(0.2);
         assertThat(settings.maxOutputTokens()).isEqualTo(900);
         assertThat(settings.reasoningEffort()).isEqualTo("high");
+    }
+
+    @Test
+    void aMissingAgentIsNotFound_withAVersionOrWithout() throws Exception {
+        mvc.perform(put("/api/agents/" + EntityId.randomValue()).contentType(MediaType.APPLICATION_JSON).content("{\"version\":1}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/agents/" + EntityId.randomValue()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
     }
 }
