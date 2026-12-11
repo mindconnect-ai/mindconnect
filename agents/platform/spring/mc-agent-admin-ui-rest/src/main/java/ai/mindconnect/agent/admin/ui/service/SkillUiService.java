@@ -17,7 +17,6 @@ import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
-import ai.mindconnect.agent.api.service.SkillNameRule;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
@@ -45,6 +44,9 @@ import java.util.function.Supplier;
 public class SkillUiService {
 
     public static final String API = "/admin/api/skills";
+
+    private static final String NAME_TAKEN = "NAME_TAKEN";
+    private static final String INVALID = "INVALID";
 
     /** Optional: a host that wires no store still gets the screen, reading whatever files there are. */
     private final Supplier<Optional<SkillRepository>> repository;
@@ -124,9 +126,12 @@ public class SkillUiService {
             skill = skill.withFields(skill.name(), skill.description(), skill.instructions(),
                     skill.tools(), false);
         }
-        var refused = refusal(skill);
-        if (refused != null) return UiResponse.patch(refused);
-        Skill saved = repository().save(skill);
+        Skill saved;
+        try {
+            saved = repository().save(skill);
+        } catch (DomainException e) {
+            return UiResponse.patch(refusal(e, skill.name()));
+        }
         access.save(AccessResource.Skill.of(saved.name()), body);
         return UiResponse.page(detail(saved.id().value(), user));
     }
@@ -147,12 +152,12 @@ public class SkillUiService {
                         toolList(body.str("tools")), body.bool("enabled", existing.enabled()))
                 .withGroup(body.str("group"))
                 .withVersion(VersionedForms.version(body));
-        var refused = refusal(updated);
-        if (refused != null) return UiResponse.patch(refused);
         try {
             repository().save(updated);
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
+        } catch (DomainException e) {
+            return UiResponse.patch(refusal(e, updated.name()));
         }
         // A rename took the grants along already; the form says who may use it now.
         access.save(AccessResource.Skill.of(updated.name()), body);
@@ -189,12 +194,11 @@ public class SkillUiService {
         return List.copyOf(skills);
     }
 
-    /** {@link SkillNameRule} as the form's message, or {@code null} when the skill can be saved. */
-    private UiPatch refusal(Skill skill) {
-        return SkillNameRule.violation(skill, repository()).map(violation -> switch (violation) {
-            case UNUSABLE -> VersionedForms.unusableName("Skill", skill.name());
-            case TAKEN -> VersionedForms.nameTaken("Skill", skill.name());
-        }).orElse(null);
+    /** A refused save as the form's message: a name taken as on the agent form, anything else as the store says it. */
+    private static UiPatch refusal(DomainException refused, String name) {
+        if (NAME_TAKEN.equals(refused.code())) return VersionedForms.nameTaken("Skill", name);
+        if (INVALID.equals(refused.code())) return VersionedForms.invalid("Skill", refused.getMessage());
+        throw refused;
     }
 
     /** The comma-separated tools field as a list; empty when it says nothing. */

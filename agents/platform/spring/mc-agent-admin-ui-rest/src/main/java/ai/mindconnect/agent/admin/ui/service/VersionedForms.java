@@ -32,15 +32,12 @@ public final class VersionedForms {
     }
 
     /**
-     * What the save answers to a name the runtime could not work with — a
-     * skill's, which the model has to be able to type. Like the version
-     * refusal, a patch rather than a status: the form and what the user
-     * typed stay on screen.
+     * What the save answers to a value the store refuses (INVALID), in the store's words — a skill's name a
+     * model could not type, its instructions left empty. A patch rather than a status: the form and what the
+     * user typed stay on screen.
      */
-    public static UiPatch unusableName(String what, String name) {
-        return UiPatch.of().toast(UiToast.error("'" + name + "' cannot be used as a name here: use "
-                + "lower-case letters, digits and dashes, starting with a letter or digit.")
-                .title(what + " not saved"));
+    public static UiPatch invalid(String what, String message) {
+        return UiPatch.of().toast(UiToast.error(message).title(what + " not saved"));
     }
 
     /**

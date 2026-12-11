@@ -3,7 +3,6 @@ package ai.mindconnect.agent.api.rest.controller;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.api.service.SkillNameRule;
 import ai.mindconnect.common.DomainException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -87,23 +86,7 @@ public class SkillApiController {
             skill = skill.withFields(skill.name(), skill.description(), skill.instructions(),
                     skill.tools(), false);
         }
-        requireUsableName(skill);
         return repository.save(skill);
-    }
-
-    /**
-     * {@link SkillNameRule} as a refusal: a name no model could type is the
-     * caller's mistake (INVALID), a name another stored skill has a conflict (NAME_TAKEN).
-     */
-    private void requireUsableName(Skill skill) {
-        SkillNameRule.violation(skill, repository).ifPresent(violation -> {
-            throw switch (violation) {
-                case UNUSABLE -> DomainException.invalid("Skill name '" + skill.name() + "' is not usable: "
-                        + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
-                        + "64 characters");
-                case TAKEN -> DomainException.nameTaken("Skill", skill.name());
-            };
-        });
     }
 
     @Operation(summary = "Update a skill",
@@ -121,7 +104,6 @@ public class SkillApiController {
                         req.tools() == null ? existing.tools() : req.tools(),
                         req.enabled() == null ? existing.enabled() : req.enabled())
                 .withVersion(req.version());
-        requireUsableName(updated);
         return repository.save(updated);
     }
 

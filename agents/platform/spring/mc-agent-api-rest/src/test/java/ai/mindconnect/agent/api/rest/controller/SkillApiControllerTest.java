@@ -5,6 +5,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.service.AccessFollowingSkillRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,7 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SkillApiControllerTest {
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(repository);
+    private final SkillApiController controller = new SkillApiController(
+            new AccessFollowingSkillRepository(repository, java.util.Optional::empty));
 
     private static SkillApiController.SkillRequest request(String name) {
         return new SkillApiController.SkillRequest(name, "Use when releasing", "Tag, then push.",

@@ -28,8 +28,14 @@ class SkillUiServiceTest {
     private final SkillUiService service = service(repository);
 
     private static SkillUiService service(SkillRepository repository) {
-        return new SkillUiService(() -> Optional.of(repository),
+        return new SkillUiService(() -> Optional.of(checked(repository)),
                 ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"), TestAccess.none());
+    }
+
+    /** The store as the registry hands it out, refusing a name the runtime could not work with. */
+    private static SkillRepository checked(SkillRepository repository) {
+        return new ai.mindconnect.agent.management.skill.service.AccessFollowingSkillRepository(repository,
+                Optional::empty);
     }
 
     private static Skill stored(String name, boolean enabled) {
@@ -80,7 +86,7 @@ class SkillUiServiceTest {
         var acme = new ai.mindconnect.agent.scope.Namespace("acme");
         namespaces.create("acme", null, ALICE);
         namespaces.changeAccess(acme, ns -> ns.withGroup("support", java.util.Set.of()));
-        var managed = new SkillUiService(() -> Optional.of(repository),
+        var managed = new SkillUiService(() -> Optional.of(checked(repository)),
                 ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"),
                 TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, ALICE)));
 
