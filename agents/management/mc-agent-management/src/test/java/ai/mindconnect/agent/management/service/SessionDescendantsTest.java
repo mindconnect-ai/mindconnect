@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management;
+package ai.mindconnect.agent.management.service;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;

@@ -82,7 +82,7 @@ class UserStreamTest {
                 TaskMonitorTest.caller("root"));
         var stored = new InMemorySessionRepository(ScopeSupplier.local());
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.local(), java.time.Clock.systemUTC());
-        sessions = new ai.mindconnect.agent.management.RepositorySessionManagement(stored,
+        sessions = new ai.mindconnect.agent.management.service.RepositorySessionManagement(stored,
                 new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy.unrestricted(),

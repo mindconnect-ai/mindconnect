@@ -7,7 +7,7 @@ import ai.mindconnect.agent.registry.domain.ImportStatus;
 import ai.mindconnect.agent.registry.domain.ImportedItem;
 import ai.mindconnect.agent.registry.domain.RegistryEntry;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
-import ai.mindconnect.agent.management.RepositoryAgentManagement;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;

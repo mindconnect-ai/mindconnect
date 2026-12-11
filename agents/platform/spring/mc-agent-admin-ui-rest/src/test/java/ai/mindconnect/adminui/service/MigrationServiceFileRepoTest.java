@@ -52,7 +52,7 @@ class MigrationServiceFileRepoTest {
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         repo = new EncryptingLlmConfigRepository(new FileLlmConfigRepository(dir, json, TenantScope.fixed("test")), ENCRYPTION);
         service = new MigrationService(repo,
-                new ai.mindconnect.agent.management.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))), new InMemorySkillRepository(ScopeSupplier.local()), new InMemoryWorkflowDataRepository(),
+                new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))), new InMemorySkillRepository(ScopeSupplier.local()), new InMemoryWorkflowDataRepository(),
                 json, encryption, new JsonMapperFactory(List.of(new LlmJsonModule())));
     }
 

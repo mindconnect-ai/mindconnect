@@ -1,10 +1,15 @@
-package ai.mindconnect.agent.management;
+package ai.mindconnect.agent.management.plugin;
 
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.service.ManagedAgentResolver;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
+import ai.mindconnect.agent.management.service.RepositorySessionManagement;
+import ai.mindconnect.agent.management.service.SessionLifecycle;
+import ai.mindconnect.agent.management.service.StoredAgentSessions;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.TurnService;

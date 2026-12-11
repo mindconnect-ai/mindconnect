@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management;
+package ai.mindconnect.agent.management.service;
 
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -15,12 +15,12 @@ import ai.mindconnect.plugin.hook.BeforeOutcome;
  * What a session on a stored agent needs of the runtime: its agent kept as the session took it, also for
  * a session stored before sessions kept their agent, and sub-agents of their own.
  */
-final class StoredAgentSessions {
+public final class StoredAgentSessions {
 
     private StoredAgentSessions() {
     }
 
-    static void install(PluginRegistry registry) {
+    public static void install(PluginRegistry registry) {
         // A sub-agent works where its caller works; what the installation keeps of the caller's session
         // alone — the stored agent it came from, its title, its attachments — stays the caller's.
         registry.provideDefault(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
-import ai.mindconnect.agent.management.ManagementPlugin;
+import ai.mindconnect.agent.management.plugin.ManagementPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management;
+package ai.mindconnect.agent.management.service;
 
 import java.util.List;
 import java.util.Optional;
