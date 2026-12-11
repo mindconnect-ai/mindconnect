@@ -97,7 +97,8 @@ A turn runs `transcript` (for audio), then tokens and sentences interleaved,
 then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
 `turn_done`. A sentence that cannot be spoken is an `error` with
 `SPEECH_FAILED`; the turn goes on and its answer still arrives in full. Speaking starts with the first finished
-sentence, while the agent is still writing. A sentence ends at `.`, `!`, `?`,
+sentence, while the agent is still writing. The speech of the next sentences (up to three) is
+synthesized while one goes out, and they arrive in order. A sentence ends at `.`, `!`, `?`,
 `:` or `;` followed by a space, or at a line break. A full stop after a digit
 does not end a sentence, so "am 24. November" is spoken in one piece.
 

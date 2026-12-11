@@ -34,6 +34,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,7 +53,7 @@ class VoiceTurnTest {
 
     private final List<String> events = new CopyOnWriteArrayList<>();
     private final List<TurnRequest> submitted = new ArrayList<>();
-    private final List<LlmSpeechGatewayRequest> spoken = new ArrayList<>();
+    private final List<LlmSpeechGatewayRequest> spoken = new CopyOnWriteArrayList<>();
     private final List<LlmTranscriptionGatewayRequest> transcribed = new ArrayList<>();
     private final List<TurnId> cancelledTurns = new CopyOnWriteArrayList<>();
     /** The session's turn that has not ended, as the runtime tells it; the voice turn's own by default. */
@@ -60,6 +62,8 @@ class VoiceTurnTest {
     private Turn current;
     /** A sentence the speech provider fails on. */
     private String unspeakable;
+    /** Runs in each speech call with its text, before it answers; a test may hold a call here. */
+    private Consumer<String> beforeSpeech = text -> { };
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -126,6 +130,68 @@ class VoiceTurnTest {
         assertThat(spokenDuringTool.getCount()).as("spoken while the tool ran").isZero();
         assertThat(spoken).extracting(LlmSpeechGatewayRequest::text)
                 .containsExactly(before, "Es scheint die Sonne.");
+    }
+
+    @Test
+    void the_next_sentence_is_synthesized_while_the_one_before_is_still_on_its_way_and_they_go_out_in_order() {
+        CountDownLatch secondAsked = new CountDownLatch(1);
+        AtomicBoolean overlapped = new AtomicBoolean();
+        beforeSpeech = text -> {
+            if (text.startsWith("Zweitens")) secondAsked.countDown();
+            else overlapped.set(await(secondAsked));
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), true, listener -> {
+            listener.delta(delta("Erstens dauert das. Zweitens geht es schnell."));
+            listener.event(done("Erstens dauert das. Zweitens geht es schnell."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+
+        turn.run();
+
+        assertThat(overlapped).as("the second call started before the first returned").isTrue();
+        assertThat(events).containsExactly(
+                "token: Erstens dauert das. Zweitens geht es schnell.",
+                "speech: 1 Erstens dauert das.",
+                "audio: Erstens dauert das.",
+                "speech: 2 Zweitens geht es schnell.",
+                "audio: Zweitens geht es schnell.",
+                "done: Erstens dauert das. Zweitens geht es schnell. COMPLETED",
+                "turn_done: ");
+    }
+
+    @Test
+    void a_turn_cancelled_while_its_speech_is_on_its_way_sends_no_speech_afterwards() throws Exception {
+        CountDownLatch firstAsked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        beforeSpeech = text -> {
+            firstAsked.countDown();
+            await(release);
+        };
+        VoiceTurn turn = turn(VoiceTurn.Input.ofText("Hallo"), true, listener -> {
+            listener.delta(delta("Erstens dauert das. Zweitens geht es schnell."));
+            listener.event(done("Erstens dauert das. Zweitens geht es schnell."));
+            listener.ended(stood(TurnStatus.COMPLETED));
+        });
+        Thread running = Thread.ofVirtual().start(turn);
+
+        assertThat(await(firstAsked)).isTrue();
+        turn.cancel();
+        release.countDown();
+        running.join(5000);
+        Thread.sleep(100);
+
+        assertThat(running.isAlive()).isFalse();
+        assertThat(events).noneMatch(event -> event.startsWith("speech:") || event.startsWith("audio:"));
+    }
+
+    /** Waits for {@code latch} a few seconds at most; whether it opened. */
+    private static boolean await(CountDownLatch latch) {
+        try {
+            return latch.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     @Test
@@ -267,6 +333,7 @@ class VoiceTurnTest {
             return LlmTranscriptionResult.of("Ich war im Park.");
         };
         LlmSpeechGateway speech = request -> {
+            beforeSpeech.accept(request.text());
             if (request.text().equals(unspeakable)) throw new IllegalStateException("speech provider down");
             spoken.add(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
