@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.SessionFixture;
+import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
+import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
@@ -48,7 +49,8 @@ class SessionFilesApiControllerOwnershipTest {
     void setUp() {
         store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
         var controller = new SessionFilesApiController(store, null, new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setControllerAdvice(new RequestRefusedAdvice()).build();
     }
 
     @Test

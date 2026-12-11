@@ -3,8 +3,8 @@ package ai.mindconnect.agent.chat.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

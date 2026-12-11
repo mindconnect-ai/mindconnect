@@ -17,7 +17,7 @@ import ai.mindconnect.agent.tools.usermemory.MemoryReach;
 import ai.mindconnect.agent.tools.usermemory.MemoryReadTool;
 import ai.mindconnect.agent.tools.usermemory.MemoryWriteTool;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;

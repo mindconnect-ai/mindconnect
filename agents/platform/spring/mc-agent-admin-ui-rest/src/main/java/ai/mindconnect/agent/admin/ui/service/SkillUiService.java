@@ -17,7 +17,7 @@ import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
-import ai.mindconnect.agent.api.rest.service.SkillNameRule;
+import ai.mindconnect.agent.api.service.SkillNameRule;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;

@@ -3,8 +3,8 @@ package ai.mindconnect.agent.chat.ui.rest;
 import java.util.Optional;
 
 import ai.mindconnect.agent.api.rest.dto.InterruptionAnswerJson;
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
-import ai.mindconnect.agent.api.rest.service.SessionFileService;
+import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.rest.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.service.*;

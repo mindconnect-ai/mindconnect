@@ -10,7 +10,7 @@ import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.todo.TodoListService;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.chat.service.SessionOwnership;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.springframework.beans.factory.ObjectProvider;

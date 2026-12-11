@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -26,9 +27,9 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.api.rest.SessionFixture;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.SessionFixture;
+import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.rest.service.SessionTurns;
 
 /**
@@ -48,7 +49,8 @@ class RunningTurnApiControllerTest {
     void setUp() {
         var controller = new RunningTurnApiController(sessionTurns, sessions.runtime(),
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setControllerAdvice(new RequestRefusedAdvice()).build();
         alices = sessions.openOn("a1", "alice").id();
         callers.actAs("alice");
     }

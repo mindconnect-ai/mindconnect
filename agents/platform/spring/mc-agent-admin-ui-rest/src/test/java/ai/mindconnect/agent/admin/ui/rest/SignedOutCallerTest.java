@@ -2,8 +2,8 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import ai.mindconnect.agent.api.rest.auth.Oversight;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
@@ -31,8 +31,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.scope.TenantScope;
@@ -40,7 +40,6 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -65,9 +64,8 @@ class SignedOutCallerTest {
 
     @BeforeEach
     void setUp() {
-        var noCaller = new StaticListableBeanFactory();
-        noCaller.addBean("resolver", (CurrentUserResolver) Optional::empty);
-        CurrentUsers nobody = new CurrentUsers(noCaller.getBeanProvider(CurrentUserResolver.class), true, "dev");
+        CurrentUserResolver noCaller = Optional::empty;
+        CurrentUsers nobody = new CurrentUsers(() -> Optional.of(noCaller), true, "dev");
 
         SkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
         var skills = new SkillUiService(() -> Optional.of(repository), UserSkillDirectory.of("off"), TestAccess.none());

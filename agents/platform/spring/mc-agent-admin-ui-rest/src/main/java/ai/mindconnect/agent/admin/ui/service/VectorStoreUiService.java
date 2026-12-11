@@ -15,8 +15,8 @@ import ai.mindconnect.agent.admin.ui.page.VectorStoreFormPage;
 import ai.mindconnect.agent.admin.ui.page.VectorStoreOverviewPage;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.api.rest.service.VectorStoreContents;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.VectorStoreContents;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -34,7 +34,7 @@ import java.util.function.Supplier;
 
 /**
  * The vector stores overview and the store instances created from templates.
- * Everything goes through the {@link VectorStoreRestService} the REST API uses,
+ * Everything goes through the {@link VectorStoreManagementService} the REST API uses,
  * so what the screen shows is what the API and the tools do.
  *
  * <p>The vector store service asks the installation's access policy itself: a
@@ -53,13 +53,13 @@ public class VectorStoreUiService {
 
     private static final int PAGE_SIZE = 20;
 
-    private final VectorStoreRestService vectorStoreService;
+    private final VectorStoreManagementService vectorStoreService;
     private final VectorStoreContents contents;
     /** Who is asking; refuses a signed-out caller, which the host answers with 401. */
     private final Supplier<UserId> caller;
     private final VectorStoreOverview overview;
 
-    public VectorStoreUiService(VectorStoreRestService vectorStoreService, VectorStoreContents contents,
+    public VectorStoreUiService(VectorStoreManagementService vectorStoreService, VectorStoreContents contents,
                                 Supplier<UserId> caller, VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;

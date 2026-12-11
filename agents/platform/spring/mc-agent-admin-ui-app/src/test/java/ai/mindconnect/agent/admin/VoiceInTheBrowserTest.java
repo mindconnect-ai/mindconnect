@@ -5,7 +5,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.api.service.ChatOpening;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

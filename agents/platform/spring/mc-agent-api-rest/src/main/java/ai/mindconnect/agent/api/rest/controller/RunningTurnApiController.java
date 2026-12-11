@@ -11,7 +11,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.rest.dto.SessionResponse;
 import ai.mindconnect.agent.api.rest.dto.SteeringJson;
 import ai.mindconnect.agent.api.rest.dto.WaitingMessageJson;

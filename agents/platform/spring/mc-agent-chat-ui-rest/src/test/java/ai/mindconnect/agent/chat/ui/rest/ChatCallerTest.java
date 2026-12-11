@@ -2,11 +2,9 @@ package ai.mindconnect.agent.chat.ui.rest;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -47,8 +46,7 @@ class ChatCallerTest {
 
     @Test
     void a_request_without_a_caller_is_answered_with_401() throws Exception {
-        var beans = new StaticListableBeanFactory();
-        CurrentUsers nobody = new CurrentUsers(beans.getBeanProvider(CurrentUserResolver.class), true, "dev");
+        CurrentUsers nobody = new CurrentUsers(Optional::empty, true, "dev");
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new StreamController(null, null, null))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(nobody))
                 .build();

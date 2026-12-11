@@ -26,8 +26,8 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;

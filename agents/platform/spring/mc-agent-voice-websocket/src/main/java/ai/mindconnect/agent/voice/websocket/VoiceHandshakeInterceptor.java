@@ -2,7 +2,7 @@ package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;

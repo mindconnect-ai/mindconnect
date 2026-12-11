@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.api.rest.service.VectorStoreContents.Chunk;
+import ai.mindconnect.agent.api.service.VectorStoreContents.Chunk;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.common.Page;
 import ai.mindconnect.ui.model.UiField;

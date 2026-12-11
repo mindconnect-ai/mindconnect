@@ -11,14 +11,13 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.ChatOpening;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -199,7 +198,7 @@ class VoiceWebSocketHandlerTest {
 
         @Override
         public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such session");
+            throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
         }
     }
 }

@@ -15,8 +15,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
-import ai.mindconnect.agent.api.rest.service.SessionFileService;
+import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.chat.ui.ChatHostLinks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -5,7 +5,8 @@ import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.service.AccessUiService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -34,7 +35,7 @@ public class UiEndpointConfig {
      */
     @Bean
     UiRequestCustomizer callerOfTheRequest(CurrentUsers currentUsers) {
-        return (http, request) -> request.value(UserId.class, currentUsers::require);
+        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(currentUsers));
     }
 
     /**

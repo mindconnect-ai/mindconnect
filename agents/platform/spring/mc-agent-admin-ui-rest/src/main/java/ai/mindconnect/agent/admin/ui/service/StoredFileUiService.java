@@ -10,7 +10,7 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.component.FileUsageDialogComponent;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.service.FileUsageService;
+import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;

@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.page.VectorStoreTemplateFormPage;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -26,11 +26,11 @@ import java.util.Map;
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreTemplateUiService {
 
-    private final VectorStoreRestService vectorStoreService;
+    private final VectorStoreManagementService vectorStoreService;
     private final LlmConfigService llmConfigService;
     private final VectorStoreOverview overview;
 
-    public VectorStoreTemplateUiService(VectorStoreRestService vectorStoreService, LlmConfigService llmConfigService,
+    public VectorStoreTemplateUiService(VectorStoreManagementService vectorStoreService, LlmConfigService llmConfigService,
                                         VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
         this.llmConfigService = llmConfigService;

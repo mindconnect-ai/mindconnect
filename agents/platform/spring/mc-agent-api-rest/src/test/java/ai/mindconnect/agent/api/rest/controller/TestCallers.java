@@ -1,10 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 
 import java.util.Optional;
@@ -24,9 +23,7 @@ class TestCallers {
 
     /** The {@code @CurrentUser} resolver, answering with whoever {@link #actAs} named last. */
     HandlerMethodArgumentResolver resolver() {
-        var beans = new StaticListableBeanFactory();
-        beans.addBean("resolver", (CurrentUserResolver) () -> Optional.ofNullable(current.get()));
-        return new CurrentUserWebConfig.Resolver(
-                new CurrentUsers(beans.getBeanProvider(CurrentUserResolver.class), true, "dev"));
+        CurrentUserResolver resolver = () -> Optional.ofNullable(current.get());
+        return new CurrentUserWebConfig.Resolver(new CurrentUsers(() -> Optional.of(resolver), true, "dev"));
     }
 }

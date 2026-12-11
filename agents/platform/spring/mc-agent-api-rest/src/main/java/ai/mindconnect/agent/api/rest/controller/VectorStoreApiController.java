@@ -2,8 +2,8 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.service.NotConfiguredException;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.NotConfiguredException;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -34,7 +34,7 @@ import java.util.Optional;
 
 /**
  * External REST API for vector stores, a thin shell over
- * {@link VectorStoreRestService}.
+ * {@link VectorStoreManagementService}.
  *
  * <p>The vector store service asks the installation's access policy itself, in
  * the request's scope: a store the caller may not read — a chat's upload store
@@ -96,9 +96,9 @@ public class VectorStoreApiController {
         }
     }
 
-    private final VectorStoreRestService service;
+    private final VectorStoreManagementService service;
 
-    public VectorStoreApiController(VectorStoreRestService service) {
+    public VectorStoreApiController(VectorStoreManagementService service) {
         this.service = service;
     }
 
@@ -249,7 +249,7 @@ public class VectorStoreApiController {
                     + "document {id} of this store — text with no file behind it — replacing what the "
                     + "document had. The same chunks again are not embedded again.")
     @PutMapping("/stores/{name}/documents/{id}")
-    public ResponseEntity<VectorStoreRestService.UpsertedDocument> putDocument(
+    public ResponseEntity<VectorStoreManagementService.UpsertedDocument> putDocument(
             @PathVariable String name, @PathVariable String id, @RequestBody DocumentRequest request) {
         if (request.chunks() == null || request.chunks().isEmpty()
                 || request.chunks().stream().anyMatch(c -> c.text() == null || c.text().isBlank())) {
@@ -261,7 +261,7 @@ public class VectorStoreApiController {
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
-    public ResponseEntity<List<VectorStoreRestService.Entry>> entries(@PathVariable String name) {
+    public ResponseEntity<List<VectorStoreManagementService.Entry>> entries(@PathVariable String name) {
         return ResponseEntity.ok(service.entries(name));
     }
 
@@ -282,7 +282,7 @@ public class VectorStoreApiController {
                     + "similarity) — among the given entities only (id, plus type/source/container where needed), and passing the metadata filters. "
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
-    public ResponseEntity<List<VectorStoreRestService.Hit>> search(@PathVariable String name,
+    public ResponseEntity<List<VectorStoreManagementService.Hit>> search(@PathVariable String name,
                                                                @RequestBody SearchRequest request) {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().build();

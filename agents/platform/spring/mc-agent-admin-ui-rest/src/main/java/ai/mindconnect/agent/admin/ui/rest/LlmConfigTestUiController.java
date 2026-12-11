@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.component.LlmConfigTestComponent;
-import ai.mindconnect.agent.api.rest.service.LlmConfigTestService;
+import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.service.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.service.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.service.SessionUiService;
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;

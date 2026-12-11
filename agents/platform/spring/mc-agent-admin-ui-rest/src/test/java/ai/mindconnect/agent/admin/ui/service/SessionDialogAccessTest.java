@@ -30,10 +30,10 @@ import ai.mindconnect.agent.plugin.llmtrace.adapter.memory.InMemoryLlmCallTraceR
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceContext;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -48,7 +48,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.lang.reflect.Proxy;
 import java.time.Clock;
@@ -251,8 +250,7 @@ class SessionDialogAccessTest {
     }
 
     private CurrentUsers currentUsers() {
-        var beans = new StaticListableBeanFactory();
-        beans.addBean("resolver", (CurrentUserResolver) () -> Optional.ofNullable(caller.get()));
-        return new CurrentUsers(beans.getBeanProvider(CurrentUserResolver.class), true, "dev");
+        CurrentUserResolver resolver = () -> Optional.ofNullable(caller.get());
+        return new CurrentUsers(() -> Optional.of(resolver), true, "dev");
     }
 }

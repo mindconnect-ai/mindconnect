@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
 /**
  * Marks a {@link ai.mindconnect.agent.UserId} controller parameter as the
  * authenticated caller of the request. The value never comes from the client:
- * it is what the security layer established (see {@link CurrentUsers}). A
+ * it is what the security layer established (see {@link ai.mindconnect.agent.api.service.auth.CurrentUsers}). A
  * request without an authenticated caller does not reach the method — it is
  * answered with 401.
  */

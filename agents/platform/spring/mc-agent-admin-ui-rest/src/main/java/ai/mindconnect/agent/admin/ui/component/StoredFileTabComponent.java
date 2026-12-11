@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.component;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.agent.admin.ui.route.StoredFileRoutes;
-import ai.mindconnect.agent.api.rest.service.FileUsageService.FileUsage;
+import ai.mindconnect.agent.api.service.FileUsageService.FileUsage;
 import ai.mindconnect.agent.chat.ui.UiComponent;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;

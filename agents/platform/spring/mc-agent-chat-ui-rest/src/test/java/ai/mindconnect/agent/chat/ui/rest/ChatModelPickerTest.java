@@ -8,8 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
-import ai.mindconnect.agent.api.rest.service.SessionFileService;
+import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.chat.ui.ChatHostLinks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

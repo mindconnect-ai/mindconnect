@@ -247,6 +247,7 @@
         <module>agents/tools/mcp/mc-mcp-gateway-pg</module>
         <module>agents/tools/mcp/mc-agent-tools-mcp</module>
         <module>agents/platform/spring/mc-mcp-gateway-admin-ui-rest</module>
+        <module>agents/platform/mc-agent-api-service</module>
         <module>agents/platform/spring/mc-agent-api-rest</module>
         <module>agents/platform/spring/mc-agent-security</module>
         <module>agents/platform/spring/mc-agent-api-responses-rest</module>

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.api.rest.service.SkillNameRule;
+import ai.mindconnect.agent.api.service.SkillNameRule;
 import ai.mindconnect.agent.api.rest.dto.ConflictJson;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import io.swagger.v3.oas.annotations.Operation;

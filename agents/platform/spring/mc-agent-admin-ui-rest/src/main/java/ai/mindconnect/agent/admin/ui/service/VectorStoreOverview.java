@@ -2,9 +2,9 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.page.VectorStoreOverviewPage;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.service.FileUsageService;
-import ai.mindconnect.agent.api.rest.service.VectorStoreContents;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.FileUsageService;
+import ai.mindconnect.agent.api.service.VectorStoreContents;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -20,14 +20,14 @@ import java.util.function.Supplier;
  */
 public class VectorStoreOverview {
 
-    private final VectorStoreRestService vectorStoreService;
+    private final VectorStoreManagementService vectorStoreService;
     private final VectorStoreContents contents;
     private final FileUsageService fileUsage;
     private final FileStore fileStore;
     /** Who is asking; refuses a signed-out caller, which the host answers with 401. */
     private final Supplier<UserId> caller;
 
-    public VectorStoreOverview(VectorStoreRestService vectorStoreService, VectorStoreContents contents,
+    public VectorStoreOverview(VectorStoreManagementService vectorStoreService, VectorStoreContents contents,
                                FileUsageService fileUsage, FileStore fileStore, Supplier<UserId> caller) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;

@@ -12,7 +12,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.api.rest.SessionFixture;
+import ai.mindconnect.agent.api.service.SessionFixture;
 
 /**
  * A client that opens while a turn runs has heard none of its events: the

@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.page.VectorIndexFormPage;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -23,10 +23,10 @@ import java.util.Optional;
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorIndexUiService {
 
-    private final VectorStoreRestService vectorStoreService;
+    private final VectorStoreManagementService vectorStoreService;
     private final VectorStoreOverview overview;
 
-    public VectorIndexUiService(VectorStoreRestService vectorStoreService, VectorStoreOverview overview) {
+    public VectorIndexUiService(VectorStoreManagementService vectorStoreService, VectorStoreOverview overview) {
         this.vectorStoreService = vectorStoreService;
         this.overview = overview;
     }

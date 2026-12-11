@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.security;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;

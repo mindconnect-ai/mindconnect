@@ -2,7 +2,7 @@ package ai.mindconnect.agent.responses.config;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
-import ai.mindconnect.agent.api.rest.service.SessionFileService;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -11,7 +11,8 @@ import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
-import ai.mindconnect.agent.api.rest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -52,7 +53,7 @@ public class ResponsesApiConfiguration {
     @ConditionalOnMissingBean
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentUsers currentUsers,
                                                        org.springframework.beans.factory.ObjectProvider<SessionFileService> sessionFiles) {
-        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, currentUsers::require);
+        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentUsers));
         var store = registry.find(ai.mindconnect.filestore.port.out.FileStore.class);
         var attach = sessionFiles.getIfAvailable();
         if (store.isEmpty() || attach == null) {

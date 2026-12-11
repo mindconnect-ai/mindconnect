@@ -2,6 +2,7 @@ package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.VoiceConversation;
@@ -13,8 +14,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -93,11 +92,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             reply.send(new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
         } catch (AccessDeniedException e) {
             reply.send(new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
-        } catch (ResponseStatusException e) {
+        } catch (RequestRefusedException e) {
             // The REST API's refusal of a session: what the caller may not see is not found, as there.
             reply.send(new VoiceEvent.Error(
-                    e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND) ? Code.NOT_FOUND : Code.FORBIDDEN,
-                    e.getReason()));
+                    e.reason() == RequestRefusedException.Reason.NOT_FOUND ? Code.NOT_FOUND : Code.FORBIDDEN,
+                    e.getMessage()));
         }
     }
 

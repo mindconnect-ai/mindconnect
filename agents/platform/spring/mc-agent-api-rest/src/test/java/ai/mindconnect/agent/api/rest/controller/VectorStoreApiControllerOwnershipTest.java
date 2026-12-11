@@ -15,8 +15,8 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.agent.api.rest.service.IngestionWorkflowExecution;
-import ai.mindconnect.agent.api.rest.service.VectorStoreRestService;
+import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
+import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -110,13 +110,10 @@ class VectorStoreApiControllerOwnershipTest {
     }
 
     /** The service over the registry's vector stores, without a file store or an ingestion workflow. */
-    private VectorStoreRestService service() {
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("vectorStoreService", registry.get(VectorStoreService.class));
-        StaticListableBeanFactory none = new StaticListableBeanFactory();
-        return new VectorStoreRestService(beans.getBeanProvider(VectorStoreService.class),
-                none.getBeanProvider(FileStore.class), dir.toString(), none.getBeanProvider(DocumentTextReader.class),
-                mock(IngestionWorkflowExecution.class));
+    private VectorStoreManagementService service() {
+        VectorStoreService stores = registry.get(VectorStoreService.class);
+        return new VectorStoreManagementService(() -> java.util.Optional.of(stores), java.util.Optional::<FileStore>empty,
+                dir.toString(), java.util.Optional::<DocumentTextReader>empty, mock(IngestionWorkflowExecution.class));
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {
@@ -215,7 +212,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void ingestion_reads_the_file_as_the_caller() throws Exception {
-        VectorStoreRestService service = mock(VectorStoreRestService.class);
+        VectorStoreManagementService service = mock(VectorStoreManagementService.class);
         when(service.ingestStoredFile(any(), any(), any())).thenReturn("ingested");
         MockMvc mocked = mvc(new VectorStoreApiController(service));
 

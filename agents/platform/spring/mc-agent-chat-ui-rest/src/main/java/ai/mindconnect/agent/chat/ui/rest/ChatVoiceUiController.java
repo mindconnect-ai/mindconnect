@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat.ui.rest;
 
-import ai.mindconnect.agent.api.rest.service.TranscriptionJobService;
+import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
 import ai.mindconnect.agent.chat.service.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;

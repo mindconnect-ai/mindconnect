@@ -6,6 +6,6 @@ ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin depends on more t
 ai.mindconnect.agent.session.taskqueue.service.TurnWorker depends on more than 25 other classes of the project
 ai.mindconnect.agent.starter.session.SessionAutoConfiguration depends on more than 25 other classes of the project
 ai.mindconnect.agent.api.rest.controller.AgentApiController depends on more than 25 other classes of the project
-ai.mindconnect.agent.api.rest.service.SessionFileService depends on more than 25 other classes of the project
+ai.mindconnect.agent.api.service.SessionFileService depends on more than 25 other classes of the project
 ai.mindconnect.agent.chat.ui.rest.ChatFilesUiController depends on more than 25 other classes of the project
 ai.mindconnect.agent.chat.ui.rest.ChatUiController depends on more than 25 other classes of the project

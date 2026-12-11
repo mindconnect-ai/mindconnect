@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.dto.ConflictJson;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
-import ai.mindconnect.agent.api.rest.service.LlmConfigTestService;
+import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import io.swagger.v3.oas.annotations.Operation;

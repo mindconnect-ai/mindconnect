@@ -17,6 +17,11 @@
     <description>Agent REST controllers and DTOs — library, no Spring Boot main class</description>
 
     <dependencies>
+        <!-- What the endpoints do, in plain classes; created here as beans (ApiServiceConfig, CallerConfig). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-management</artifactId>
@@ -110,6 +115,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The session fixture. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
         <!-- In-memory conversations, so controller tests run on the real session service. -->

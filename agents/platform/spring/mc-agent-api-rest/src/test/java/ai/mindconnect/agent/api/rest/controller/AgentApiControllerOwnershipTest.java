@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.rest.SessionFixture;
-import ai.mindconnect.agent.api.rest.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionFixture;
+import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.rest.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -11,8 +12,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.rest.auth.SessionAccess;
-import ai.mindconnect.agent.api.rest.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -78,7 +79,8 @@ class AgentApiControllerOwnershipTest {
                 sessionTurns, frameStream, sessions.runtime(), compaction, opener,
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),
                 new SessionAccess(sessions.runtime(), oversight), new ObjectMapper(), null);
-        return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+        return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setControllerAdvice(new RequestRefusedAdvice()).build();
     }
 
     /** Carol administers the namespace; nobody else does. */
