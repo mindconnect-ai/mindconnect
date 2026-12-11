@@ -1,13 +1,11 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.ChatRoutes;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.adminui.ui.controller.AgentUiController;
-import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -58,7 +56,7 @@ public final class AgentListComponent implements UiComponent {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description…")
-                .onChange(trigger(on(AgentUiController.class).search(null), formId)));
+                .onChange(AgentRoutes.search(formId)));
         return form;
     }
 
@@ -67,7 +65,7 @@ public final class AgentListComponent implements UiComponent {
                 .icon("bot")
                 .headerExtra(searchForm())
                 .action(UiAction.primary("create", "New Agent").icon("add")
-                        .onClick(trigger(on(AgentUiController.class).newForm())));
+                        .onClick(AgentRoutes.newForm()));
 
         if (agents.isEmpty()) {
             list.item(UiList.Item.of("empty", "No agents yet")
@@ -111,12 +109,12 @@ public final class AgentListComponent implements UiComponent {
                 .description(a.definition().description())
                 .href("/admin/agents/" + a.id().value())
                 .action(UiAction.primary("chat", "Chat").icon("chat")
-                        .onClick(trigger(on(ChatUiController.class).startSession(a.id().value(), null))))
+                        .onClick(ChatRoutes.startSession(a.id().value())))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
-                        .onClick(trigger(on(AgentUiController.class).copy(a.id().value()))))
+                        .onClick(AgentRoutes.copy(a.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + a.definition().name() + "'?")
-                        .onClick(trigger(on(AgentUiController.class).delete(a.id().value()))));
+                        .onClick(AgentRoutes.delete(a.id().value())));
     }
 
     private static UiStack headerNode(ManagedAgent a) {

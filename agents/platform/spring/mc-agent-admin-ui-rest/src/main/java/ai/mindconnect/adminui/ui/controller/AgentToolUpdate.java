@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;

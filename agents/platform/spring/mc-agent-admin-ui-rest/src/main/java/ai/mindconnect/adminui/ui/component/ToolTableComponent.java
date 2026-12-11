@@ -1,14 +1,12 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.RoutePath;
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolPickerRoutes;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.adminui.ui.controller.AgentToolPickerUiController;
-import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.ui.model.UiAction;
@@ -65,11 +63,11 @@ public final class ToolTableComponent implements UiComponent {
     public UiTable render() {
         var table = UiTable.of(id(), "Tools").stackOnMobile(true)
                 .action(UiAction.primary("choose-tools", "Choose tools").icon("wrench")
-                        .onClick(trigger(on(AgentToolPickerUiController.class).toolPickerDialog(agent.id().value(), null))))
+                        .onClick(AgentToolPickerRoutes.toolPickerDialog(agent.id().value())))
                 .action(UiAction.secondary("add-tool", "Add custom tool…").icon("add")
-                        .onClick(trigger(on(AgentToolUiController.class).newToolForm(agent.id().value()))))
+                        .onClick(AgentToolRoutes.newToolForm(agent.id().value())))
                 .action(UiAction.secondary("add-tools", "Add a group…").icon("add")
-                        .onClick(trigger(on(AgentToolUiController.class).newToolBundleForm(agent.id().value()))))
+                        .onClick(AgentToolRoutes.newToolBundleForm(agent.id().value())))
                 .column(UiTable.Column.text("name", "Name"))
                 .column(UiTable.Column.text("availability", "Availability"))
                 .column(UiTable.Column.text("description", "Description"))
@@ -77,12 +75,12 @@ public final class ToolTableComponent implements UiComponent {
                 .column(UiTable.Column.text("deferred", "Deferred"))
                 .column(UiTable.Column.text("needsApproval", "Approval"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .onClick(trigger(on(AgentToolUiController.class).viewTool(agent.id().value(), ROW_ID.toString()))))
+                        .onClick(AgentToolRoutes.viewTool(agent.id().value(), RoutePath.ROW_ID)))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), ROW_ID.toString()))))
+                        .onClick(AgentToolRoutes.editToolForm(agent.id().value(), RoutePath.ROW_ID)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this tool?")
-                        .onClick(trigger(on(AgentToolUiController.class).deleteTool(agent.id().value(), ROW_ID.toString(), null))));
+                        .onClick(AgentToolRoutes.deleteTool(agent.id().value(), RoutePath.ROW_ID)));
 
         for (ToolBinding t : AgentSetting.tools(agent)) {
             table.row(Map.of(

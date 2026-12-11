@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -73,8 +74,7 @@ class AgentToolPickerUiControllerTest {
             }
         };
         var mappers = new JsonMapperFactory(List.of());
-        var detail = new AgentDetailView(registry,
-                new StaticListableBeanFactory().getBeanProvider(MemoryAdminUiController.class), mappers, tools);
+        var detail = new AgentDetailView(registry, agent -> java.util.Optional.empty(), mappers, tools);
         controller = new AgentToolPickerUiController(registry, tools, json, detail,
                 new StaticListableBeanFactory().getBeanProvider(ai.mindconnect.chatui.ui.ChatConnections.class));
     }

@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -22,14 +22,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The groups of a namespace on the namespaces screen are its managers' to set, also while the request works
  * in another namespace: the screen lists every namespace of the caller.
  */
-class NamespaceGroupUiControllerTest {
+class NamespaceGroupUiServiceTest {
 
     private static final Namespace ACME = new Namespace("acme");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
     /** The request works in the default namespace, the screen changes acme. */
-    private final NamespaceGroupUiController controller = new NamespaceGroupUiController(
+    private final NamespaceGroupUiService service = new NamespaceGroupUiService(
             TestAccess.runtime(namespaces), namespaces, ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT)));
 
     @BeforeEach
@@ -40,42 +40,42 @@ class NamespaceGroupUiControllerTest {
 
     @Test
     void aManagerMakesAGroupByAddresses_editsItsMembers_andDeletesIt() throws Exception {
-        assertThat(json(controller.newGroup(user("alice"), "acme"))).contains("New group in acme");
+        assertThat(json(service.newGroup(user("alice"), "acme"))).contains("New group in acme");
 
-        String saved = json(controller.save(user("alice"), "acme",
+        String saved = json(service.save(user("alice"), "acme",
                 Map.of("name", "support", "members", "bob, carol@example.org\ndave")));
 
         assertThat(saved).contains("Group saved").contains("namespace-acme-groups").contains("carol@example.org");
         assertThat(groups()).containsEntry("support",
                 Set.of(Email.of("bob@local"), Email.of("carol@example.org"), Email.of("dave@local")));
 
-        assertThat(json(controller.edit(user("alice"), "acme", "support"))).contains("Members of support")
+        assertThat(json(service.edit(user("alice"), "acme", "support"))).contains("Members of support")
                 .contains("dave@local");
-        controller.save(user("alice"), "acme", Map.of("name", "support", "members", "bob"));
+        service.save(user("alice"), "acme", Map.of("name", "support", "members", "bob"));
         assertThat(groups()).containsEntry("support", Set.of(Email.of("bob@local")));
 
-        assertThat(json(controller.delete(user("alice"), "acme", "support"))).contains("Group deleted");
+        assertThat(json(service.delete(user("alice"), "acme", "support"))).contains("Group deleted");
         assertThat(groups()).isEmpty();
     }
 
     @Test
     void aUserOfTheNamespaceIsRefused_andNothingChanges() throws Exception {
-        controller.save(user("alice"), "acme", Map.of("name", "support", "members", "bob"));
+        service.save(user("alice"), "acme", Map.of("name", "support", "members", "bob"));
 
-        assertThat(json(controller.newGroup(user("bob"), "acme"))).contains("Only a manager of 'acme'");
-        assertThat(json(controller.edit(user("bob"), "acme", "support"))).contains("Only a manager of 'acme'");
-        assertThat(json(controller.save(user("bob"), "acme", Map.of("name", "support", "members", "bob, mallory"))))
+        assertThat(json(service.newGroup(user("bob"), "acme"))).contains("Only a manager of 'acme'");
+        assertThat(json(service.edit(user("bob"), "acme", "support"))).contains("Only a manager of 'acme'");
+        assertThat(json(service.save(user("bob"), "acme", Map.of("name", "support", "members", "bob, mallory"))))
                 .contains("Only a manager of 'acme'");
-        assertThat(json(controller.delete(user("bob"), "acme", "support"))).contains("Only a manager of 'acme'");
+        assertThat(json(service.delete(user("bob"), "acme", "support"))).contains("Only a manager of 'acme'");
 
         assertThat(groups()).containsEntry("support", Set.of(Email.of("bob@local")));
     }
 
     @Test
     void aMalformedAddressKeepsTheDialogOpenWithTheReason() throws Exception {
-        String refused = json(controller.save(user("alice"), "acme", Map.of("name", "support", "members", "a@b@c")));
+        String refused = json(service.save(user("alice"), "acme", Map.of("name", "support", "members", "a@b@c")));
 
-        assertThat(refused).contains(NamespaceGroupUiController.DIALOG_ID).doesNotContain("Group saved");
+        assertThat(refused).contains(NamespaceGroupUiService.DIALOG_ID).doesNotContain("Group saved");
         assertThat(groups()).isEmpty();
     }
 

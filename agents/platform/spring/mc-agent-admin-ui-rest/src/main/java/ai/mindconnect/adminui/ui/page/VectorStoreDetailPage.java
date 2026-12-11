@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.page;
 
+import ai.mindconnect.adminui.ui.route.AccessRoutes;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
 import ai.mindconnect.ui.model.UiAction;
@@ -80,7 +81,7 @@ public final class VectorStoreDetailPage extends AdminPage {
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
                 .onClick(UiTrigger.go(BASE)));
         header.action(UiAction.secondary("access", "Access").icon("lock")
-                .dispatch("GET", "/admin/api/access/vector-stores/" + name));
+                .dispatch("GET", AccessRoutes.definition("vector-stores", name)));
         page.child(header);
         page.child(UiText.of("vs-detail-meta", "template " + definition.templateName().orElse("")
                 + " · embedding " + definition.embeddingConfig()

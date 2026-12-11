@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.ToolCatalogRoutes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
@@ -43,7 +44,7 @@ import java.util.Map;
  * is available without opening an agent.
  */
 @RestController
-@RequestMapping("/admin/api/tools")
+@RequestMapping(ToolCatalogRoutes.API)
 public class ToolCatalogUiController {
 
     private static final Logger log = LoggerFactory.getLogger(ToolCatalogUiController.class);
@@ -130,18 +131,18 @@ public class ToolCatalogUiController {
         return new ToolListPage(entries, q, registerActions()).render();
     }
 
-    @PostMapping("/search")
+    @PostMapping(ToolCatalogRoutes.SEARCH)
     public UiPage search(@RequestBody Map<String, Object> raw) {
         return list(new FormBody(raw).str("q"));
     }
 
     /** A patch over the catalog, so its expanded groups survive opening and closing the dialog. */
-    @GetMapping("/{name}/test")
+    @GetMapping(ToolCatalogRoutes.TEST)
     public ai.mindconnect.ui.model.UiPatch testDialog(@PathVariable String name) {
         return toolTestDialog(name, null, null);
     }
 
-    @PostMapping("/{name}/test")
+    @PostMapping(ToolCatalogRoutes.TEST)
     public ai.mindconnect.ui.model.UiPatch runTest(@PathVariable String name,
                                                    @RequestBody Map<String, Object> raw) {
         String argsJson = new FormBody(raw).str("arguments");
@@ -150,7 +151,7 @@ public class ToolCatalogUiController {
         return toolTestDialog(name, argsJson, result);
     }
 
-    @GetMapping("/{name}/settings")
+    @GetMapping(ToolCatalogRoutes.SETTINGS)
     public ai.mindconnect.ui.model.UiPatch settingsDialog(@PathVariable String name) {
         return settingsDialog(name, null);
     }
@@ -159,7 +160,7 @@ public class ToolCatalogUiController {
      * An empty form is not an empty description — it means "inherit", so
      * blank fields become null and the entry disappears when nothing is left.
      */
-    @PostMapping("/{name}/settings")
+    @PostMapping(ToolCatalogRoutes.SETTINGS)
     public ai.mindconnect.ui.model.UiPatch saveSettings(@PathVariable String name,
                                                         @RequestBody Map<String, Object> raw) {
         ToolRepository repository = toolRepository.getIfAvailable();
@@ -185,7 +186,7 @@ public class ToolCatalogUiController {
                 : "Saved.");
     }
 
-    @DeleteMapping("/{name}/settings")
+    @DeleteMapping(ToolCatalogRoutes.SETTINGS)
     public ai.mindconnect.ui.model.UiPatch resetSettings(@PathVariable String name) {
         ToolRepository repository = toolRepository.getIfAvailable();
         if (repository != null) {
@@ -194,7 +195,7 @@ public class ToolCatalogUiController {
         return settingsDialog(name, "Reset — the tool describes itself again.");
     }
 
-    @PostMapping("/settings-dialog/close")
+    @PostMapping(ToolCatalogRoutes.CLOSE_SETTINGS_DIALOG)
     public ai.mindconnect.ui.model.UiPatch closeSettingsDialog() {
         return ai.mindconnect.ui.model.UiPatch.of()
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.remove("tool-settings-dialog"));
@@ -242,7 +243,7 @@ public class ToolCatalogUiController {
     }
 
     /** Backs the Close button of both tool-test dialogs (catalog and agent tools). */
-    @PostMapping("/test-dialog/close")
+    @PostMapping(ToolCatalogRoutes.CLOSE_TEST_DIALOG)
     public ai.mindconnect.ui.model.UiPatch closeTestDialog() {
         return ai.mindconnect.ui.model.UiPatch.of()
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.remove("tool-test-dialog"));

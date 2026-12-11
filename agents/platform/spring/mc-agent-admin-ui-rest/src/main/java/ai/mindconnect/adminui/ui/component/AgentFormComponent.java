@@ -8,10 +8,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
-import ai.mindconnect.adminui.ui.controller.AgentUiController;
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -185,12 +183,12 @@ public final class AgentFormComponent implements UiComponent {
                                 + "' group — file an agent there to make it a candidate"))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
-                                ? trigger(on(AgentUiController.class).create(null, null), id())
-                                : trigger(on(AgentUiController.class).update(agent.id().value(), null, null), id())))
+                                ? AgentRoutes.create(id())
+                                : AgentRoutes.update(agent.id().value(), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
                         .onClick(isNew
-                                ? trigger(on(AgentUiController.class).list(null))
-                                : trigger(on(AgentUiController.class).detail(agent.id().value(), null, null, null))))
+                                ? AgentRoutes.list()
+                                : AgentRoutes.detail(agent.id().value())))
                 .link(UiLink.of("back", "/admin/agents", "← Back to Agents"));
 
         return UiStack.of(id() + "-page").child(header).child(form);
@@ -237,7 +235,7 @@ public final class AgentFormComponent implements UiComponent {
     }
 
     private String skillsFieldUrl() {
-        return "/admin/api/agents/skills-field" + (agent == null ? "" : "?id=" + agent.id().value());
+        return AgentRoutes.skillsField(agent == null ? null : agent.id().value());
     }
 
     /**

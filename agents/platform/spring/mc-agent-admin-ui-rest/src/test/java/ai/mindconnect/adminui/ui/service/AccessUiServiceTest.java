@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -23,14 +23,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The access dialog of a tool or a vector store, and the picker the "Access" select asks for again: a
  * manager of the namespace restricts and opens a definition, anybody else is refused.
  */
-class AccessUiControllerTest {
+class AccessUiServiceTest {
 
     private static final Namespace ACME = new Namespace("acme");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
     private UserId caller = UserId.of("alice");
-    private final AccessUiController controller = new AccessUiController(
+    private final AccessUiService service = new AccessUiService(
             TestAccess.definitionAccess(namespaces, () -> Scope.of(ACME, caller)));
 
     @BeforeEach
@@ -42,10 +42,10 @@ class AccessUiControllerTest {
 
     @Test
     void aManagerRestrictsAToolToAPerson_andOpensItAgain() throws Exception {
-        String dialog = json(controller.dialog("tools", "web_search"));
+        String dialog = json(service.dialog("tools", "web_search"));
         assertThat(dialog).contains("Access to web_search").contains("group:support").contains("user:bob@local");
 
-        String saved = json(controller.save("tools", "web_search",
+        String saved = json(service.save("tools", "web_search",
                 Map.of("access", "SELECTED", "accessWho", List.of("user:bob@local"))));
 
         assertThat(saved).contains("Access saved");
@@ -55,7 +55,7 @@ class AccessUiControllerTest {
             assertThat(grant.grantees()).containsExactly("user:bob@local");
         });
 
-        controller.save("tools", "web_search", Map.of("access", "EVERYONE", "accessWho", List.of("user:bob@local")));
+        service.save("tools", "web_search", Map.of("access", "EVERYONE", "accessWho", List.of("user:bob@local")));
         assertThat(grants()).isEmpty();
     }
 
@@ -64,7 +64,7 @@ class AccessUiControllerTest {
         namespaces.changeAccess(ACME, ns -> ns.withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, "bank_*",
                 Set.of("group:support"))));
 
-        String dialog = json(controller.dialog("vector-stores", "bank_docs"));
+        String dialog = json(service.dialog("vector-stores", "bank_docs"));
 
         assertThat(dialog).contains("Also restricted by").contains("bank_* → group:support")
                 .contains("\"value\":\"EVERYONE\"");
@@ -72,18 +72,18 @@ class AccessUiControllerTest {
 
     @Test
     void thePickerShowsForSelectedOnly() throws Exception {
-        assertThat(json(controller.whoField(Map.of("access", "SELECTED")))).doesNotContain("sui-hidden");
-        assertThat(json(controller.whoField(Map.of("access", "EVERYONE")))).contains("sui-hidden");
+        assertThat(json(service.whoField(Map.of("access", "SELECTED")))).doesNotContain("sui-hidden");
+        assertThat(json(service.whoField(Map.of("access", "EVERYONE")))).contains("sui-hidden");
     }
 
     @Test
     void aUserOfTheNamespaceIsRefused() throws Exception {
         caller = UserId.of("bob");
 
-        assertThat(json(controller.dialog("skills", "release"))).contains("Only a manager").doesNotContain("accessWho");
-        assertThat(json(controller.save("skills", "release", Map.of("access", "SELECTED", "accessWho",
+        assertThat(json(service.dialog("skills", "release"))).contains("Only a manager").doesNotContain("accessWho");
+        assertThat(json(service.save("skills", "release", Map.of("access", "SELECTED", "accessWho",
                 List.of("user:bob@local"))))).contains("Only a manager");
-        assertThat(json(controller.whoField(Map.of("access", "SELECTED")))).contains("Only a manager");
+        assertThat(json(service.whoField(Map.of("access", "SELECTED")))).contains("Only a manager");
         assertThat(grants()).isEmpty();
     }
 

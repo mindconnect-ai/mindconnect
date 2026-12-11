@@ -1,12 +1,10 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -68,9 +66,9 @@ public final class ToolDetailComponent implements UiComponent {
                 .field(UiField.text("description", "Description", tool.description().orElse(null)))
                 .field(UiField.textarea("overrides", "Overrides (JSON)", overridesJson))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
-                        .onClick(trigger(on(AgentToolUiController.class).editToolForm(agent.id().value(), ToolBindingId.ofOrRandom(tool).value()))))
+                        .onClick(AgentToolRoutes.editToolForm(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(trigger(on(AgentToolUiController.class).testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value()))))
+                        .onClick(AgentToolRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .link(UiLink.of("back",
                         "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));

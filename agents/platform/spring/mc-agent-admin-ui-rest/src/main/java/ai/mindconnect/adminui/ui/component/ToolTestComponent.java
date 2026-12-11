@@ -1,13 +1,11 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.ToolCatalogRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
-import ai.mindconnect.adminui.ui.controller.ToolCatalogUiController;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -70,11 +68,10 @@ public final class ToolTestComponent implements UiComponent {
                 .asEditable().asRequired()
                 .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
-                    .onClick(trigger(on(AgentToolUiController.class).runToolTest(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), null),
-                            id())))
+                    .onClick(AgentToolRoutes.runToolTest(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), id())))
             // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
-                    .onClick(trigger(on(ToolCatalogUiController.class).closeTestDialog())));
+                    .onClick(ToolCatalogRoutes.closeTestDialog()));
 
         var stack = UiStack.of(id() + "-stack").child(form);
         if (result != null) stack.child(renderResult());

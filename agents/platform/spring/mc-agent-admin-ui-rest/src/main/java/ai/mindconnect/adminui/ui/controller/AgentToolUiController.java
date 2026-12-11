@@ -1,5 +1,9 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.route.AgentRoutes;
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
+import ai.mindconnect.adminui.ui.service.AgentForm;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.service.ToolTestService;
@@ -36,7 +40,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * testing and removing it. Ids in paths are their plain values.
  */
 @RestController
-@RequestMapping("/admin/api/agents")
+@RequestMapping(AgentRoutes.API)
 public class AgentToolUiController {
 
     private final AgentManagement agentManagement;
@@ -59,7 +63,7 @@ public class AgentToolUiController {
         this.json = json.create();
     }
 
-    @GetMapping("/{id}/tools/new")
+    @GetMapping(AgentToolRoutes.NEW)
     public ResponseEntity<UiPage> newToolForm(@PathVariable("id") String idValue) {
         return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(new ToolFormPage(a, null, toolRegistry, detail.derivedTools(), json).render()))
@@ -67,7 +71,7 @@ public class AgentToolUiController {
     }
 
     /** The form that adds tools by the set — a group, a subgroup, everything on a connection. */
-    @GetMapping("/{id}/tools/new-group")
+    @GetMapping(AgentToolRoutes.NEW_BUNDLE)
     public ResponseEntity<UiPage> newToolBundleForm(@PathVariable("id") String idValue) {
         return agentManagement.findAgentById(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(new ToolBundleFormPage(a, bundles()).render()))
@@ -75,7 +79,7 @@ public class AgentToolUiController {
     }
 
     /** Skips names the agent already has: adding a group twice must not give the model two of everything. */
-    @PostMapping("/{id}/tools/bundle")
+    @PostMapping(AgentToolRoutes.BUNDLE)
     public ResponseEntity<UiPage> addToolBundle(@PathVariable("id") String idValue,
                                                 @RequestBody Map<String, Object> raw,
                                                 @CurrentUser UserId user) {
@@ -97,7 +101,7 @@ public class AgentToolUiController {
                         }
                         return next;
                     });
-                    return detail.page(idValue, "tools", null, user);
+                    return ResponseEntity.ok(detail.page(idValue, "tools", null, user));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -107,7 +111,7 @@ public class AgentToolUiController {
         return ToolBundles.of(toolRegistry, name -> !derived.contains(name));
     }
 
-    @GetMapping("/{id}/tools/{toolId}")
+    @GetMapping(AgentToolRoutes.TOOL)
     public ResponseEntity<UiPage> viewTool(@PathVariable("id") String idValue,
                                            @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
@@ -120,7 +124,7 @@ public class AgentToolUiController {
         return ResponseEntity.ok(new ToolDetailPage(a, tool, toolRegistry, json).render());
     }
 
-    @GetMapping("/{id}/tools/{toolId}/edit")
+    @GetMapping(AgentToolRoutes.EDIT)
     public ResponseEntity<UiPage> editToolForm(@PathVariable("id") String idValue,
                                                @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
@@ -134,7 +138,7 @@ public class AgentToolUiController {
     }
 
     /** A patch over the page, so its state survives opening and closing the dialog. */
-    @GetMapping("/{id}/tools/{toolId}/test")
+    @GetMapping(AgentToolRoutes.TEST)
     public ResponseEntity<UiPatch> testToolDialog(@PathVariable("id") String idValue,
                                                   @PathVariable("toolId") String toolIdValue) {
         AgentId id = AgentId.of(idValue);
@@ -147,7 +151,7 @@ public class AgentToolUiController {
         return ResponseEntity.ok(toolTestDialog(a, tool, null, null));
     }
 
-    @PostMapping("/{id}/tools/{toolId}/test")
+    @PostMapping(AgentToolRoutes.TEST)
     public ResponseEntity<UiPatch> runToolTest(@PathVariable("id") String idValue,
                                                @PathVariable("toolId") String toolIdValue,
                                                @RequestBody Map<String, Object> raw) {
@@ -175,7 +179,7 @@ public class AgentToolUiController {
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    @PostMapping("/{id}/tools")
+    @PostMapping(AgentToolRoutes.TOOLS)
     public ResponseEntity<?> addTool(@PathVariable("id") String idValue,
                                      @RequestBody Map<String, Object> raw,
                                      @CurrentUser UserId user) {
@@ -194,10 +198,10 @@ public class AgentToolUiController {
             next.add(tool);
             return next;
         });
-        return detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user);
+        return ResponseEntity.ok(detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user));
     }
 
-    @PutMapping("/{id}/tools/{toolId}")
+    @PutMapping(AgentToolRoutes.TOOL)
     public ResponseEntity<?> updateTool(@PathVariable("id") String idValue,
                                         @PathVariable("toolId") String toolIdValue,
                                         @RequestBody Map<String, Object> raw,
@@ -220,10 +224,10 @@ public class AgentToolUiController {
         agentToolUpdate.update(id, tools -> tools.stream()
                 .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
                 .toList());
-        return detail.page(idValue, "tools", toolId.value(), user);
+        return ResponseEntity.ok(detail.page(idValue, "tools", toolId.value(), user));
     }
 
-    @DeleteMapping("/{id}/tools/{toolId}")
+    @DeleteMapping(AgentToolRoutes.TOOL)
     public ResponseEntity<UiPatch> deleteTool(@PathVariable("id") String idValue,
                                               @PathVariable("toolId") String toolIdValue,
                                               @CurrentUser UserId user) {

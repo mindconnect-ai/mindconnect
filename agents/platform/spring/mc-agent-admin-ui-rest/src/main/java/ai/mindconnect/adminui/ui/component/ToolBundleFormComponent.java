@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.ui.route.AgentToolRoutes;
 import ai.mindconnect.agent.tool.service.ToolBundles;
-import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
@@ -13,8 +13,6 @@ import ai.mindconnect.ui.model.UiNode;
 import java.util.ArrayList;
 import java.util.List;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * Adds tools to an agent by the set: a group, a subgroup, everything on one
@@ -54,7 +52,7 @@ public final class ToolBundleFormComponent implements UiComponent {
                 .field(UiField.bool("deferred", "Deferred (via tool search only)", false).asEditable()
                         .hint("Not offered to the LLM up front — the agent finds them with tool_search."))
                 .action(UiAction.primary("save", "Add").icon("add")
-                        .onClick(trigger(on(AgentToolUiController.class).addToolBundle(agent.id().value(), null, null), id())))
+                        .onClick(AgentToolRoutes.addToolBundle(agent.id().value(), id())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel").dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));
     }

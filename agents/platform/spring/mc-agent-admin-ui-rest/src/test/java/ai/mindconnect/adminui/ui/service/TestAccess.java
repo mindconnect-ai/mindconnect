@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -25,13 +25,13 @@ import java.util.function.UnaryOperator;
  * The runtime's access management as the admin UI's tests need it, over a namespace service: a namespace's
  * admins manage it, anybody else is refused as the access policy refuses them.
  */
-final class TestAccess {
+public final class TestAccess {
 
     private TestAccess() {
     }
 
     /** What {@link ManagementRuntime#current()} hands out: the scope {@code scope} supplies at each call. */
-    static ScopedManagement scoped(NamespaceService namespaces, Supplier<Scope> scope) {
+    public static ScopedManagement scoped(NamespaceService namespaces, Supplier<Scope> scope) {
         AccessManagement access = new Management(namespaces, scope);
         return (ScopedManagement) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
                 new Class<?>[]{ScopedManagement.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -42,7 +42,7 @@ final class TestAccess {
     }
 
     /** A runtime whose {@code in(scope)} is the access management of that scope. */
-    static ManagementRuntime runtime(NamespaceService namespaces) {
+    public static ManagementRuntime runtime(NamespaceService namespaces) {
         return (ManagementRuntime) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
                 new Class<?>[]{ManagementRuntime.class}, (proxy, method, args) -> {
                     if (method.getName().equals("in")) {
@@ -54,12 +54,12 @@ final class TestAccess {
     }
 
     /** The definition access the forms use, in the namespace and for the user of {@code scope}. */
-    static DefinitionAccess definitionAccess(NamespaceService namespaces, ScopeSupplier scope) {
+    public static DefinitionAccess definitionAccess(NamespaceService namespaces, ScopeSupplier scope) {
         return new DefinitionAccess(scoped(namespaces, scope), namespaces, scope);
     }
 
     /** Definition access for a caller who manages nothing: the forms carry no access fields. */
-    static DefinitionAccess none() {
+    public static DefinitionAccess none() {
         return definitionAccess(new ai.mindconnect.namespace.service.DefaultNamespaceService(
                 new ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository(),
                 ai.mindconnect.agent.scope.Namespace.DEFAULT), ScopeSupplier.local());
