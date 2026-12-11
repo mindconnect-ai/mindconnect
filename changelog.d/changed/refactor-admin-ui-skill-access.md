@@ -1,0 +1,1 @@
+- **agents:** **Skills follow the access policy as agents do, whoever reads or writes them:** a skill a user may not read is not listed or found for them, and creating, changing or deleting one — a registry install included — needs the right to manage it. Seeding, migrations at start-up and sessions are unchanged: a session still offers every skill its user may use.
