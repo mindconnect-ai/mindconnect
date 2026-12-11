@@ -280,7 +280,7 @@ public class ChatUiController {
         AgentId agentId = boundAgentId(session);
 
         var form = new ai.mindconnect.chatui.ui.component.ChatSettingsComponent(
-                sessionId, llmConfigService.getConfigs(), selectableAgents(agentId),
+                sessionId, pickableConfigs(ChatAgent.model(effective)), selectableAgents(agentId),
                 ChatAgent.model(effective), agentId, effective.definition().instructions()).render();
 
         return ResponseEntity.ok(openDialog(
@@ -312,7 +312,7 @@ public class ChatUiController {
                         orKeep(body.str("llmConfigName"), ChatAgent.model(effective)),
                         orKeep(body.str("systemPrompt"), effective.definition().instructions())));
         var form = new ai.mindconnect.chatui.ui.component.ChatSettingsComponent(
-                sessionId, llmConfigService.getConfigs(), selectableAgents(bound),
+                sessionId, pickableConfigs(values.llmConfigName()), selectableAgents(bound),
                 values.llmConfigName(), ChatAgent.id(picked), values.systemPrompt());
         return ResponseEntity.ok(UiPatch.of().patch(UiPatch.Operation.replace(form.id(), form.render())));
     }
@@ -802,10 +802,32 @@ public class ChatUiController {
         return List.copyOf(names);
     }
 
-    /** {@code agent-default}, a swappable pointer at the default, else the first configured model. */
+    /**
+     * The models the settings offer: the ones the user may use, and the one the chat runs on now — a stored
+     * agent's own model is the user's with the agent, and Apply must not change what the form did not.
+     */
+    private List<ai.mindconnect.llm.management.domain.LlmConfig> pickableConfigs(String current) {
+        return llmConfigService.getConfigs().stream()
+                .filter(config -> config.name().equals(current) || usable(config.name()))
+                .toList();
+    }
+
+    /** Whether the scope's user may pick the model {@code name}: what the access guard says, all where there is none. */
+    private boolean usable(String name) {
+        return registry.find(ai.mindconnect.agent.access.port.in.AccessGuard.class)
+                .map(guard -> guard.allows(ai.mindconnect.agent.access.domain.AccessAction.USE,
+                        ai.mindconnect.agent.access.domain.AccessResource.LlmConfig.of(name)))
+                .orElse(true);
+    }
+
+    /**
+     * {@code agent-default}, a swappable pointer at the default, else the first configured model — of the
+     * ones the user may use.
+     */
     private String defaultLlmConfigName() {
         var names = llmConfigService.getConfigs().stream()
                 .map(ai.mindconnect.llm.management.domain.LlmConfig::name)
+                .filter(this::usable)
                 .toList();
         return names.stream().filter("agent-default"::equals).findFirst()
                 .or(() -> names.stream().findFirst())

@@ -1,5 +1,7 @@
 package ai.mindconnect.namespace.domain;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import org.junit.jupiter.api.Test;
@@ -156,6 +158,21 @@ class NamespaceDefinitionTest {
                 .extracting(AccessGrant::grantees).isEqualTo(Set.of("group:support"));
         assertThat(ns.grantsOn(AccessGrant.Kind.AGENT, "helpdesk")).singleElement()
                 .extracting(AccessGrant::name).isEqualTo("help*");
+    }
+
+    @Test
+    void anLlmConfigIsGrantedByItsNameAndAWorkflowByItsId() {
+        AccessGrant opus = AccessGrant.on(AccessResource.LlmConfig.of("opus"), Set.of("group:support"), AccessAction.USE);
+        AccessGrant payroll = AccessGrant.on(AccessResource.Workflow.of("payroll"), Set.of("group:hr"), AccessAction.USE);
+
+        assertThat(opus.kind()).isEqualTo(AccessGrant.Kind.LLM_CONFIG);
+        assertThat(payroll.kind()).isEqualTo(AccessGrant.Kind.WORKFLOW);
+        assertThat(AccessGrant.nameOf(AccessResource.Workflow.of("payroll"))).isEqualTo("payroll");
+        NamespaceDefinition ns = acme().withGrant(opus).withGrant(payroll);
+        assertThat(ns.grantsOn(AccessGrant.Kind.LLM_CONFIG, "opus")).containsExactly(opus);
+        assertThat(ns.grantsOn(AccessGrant.Kind.WORKFLOW, "opus")).isEmpty();
+        assertThat(ns.withGrantsRenamed(AccessGrant.Kind.LLM_CONFIG, "opus", "opus-5")
+                .grantsOn(AccessGrant.Kind.LLM_CONFIG, "opus-5")).hasSize(1);
     }
 
     @Test

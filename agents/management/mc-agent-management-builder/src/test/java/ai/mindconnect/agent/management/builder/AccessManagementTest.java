@@ -26,6 +26,7 @@ import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -185,6 +186,33 @@ class AccessManagementTest {
             carol.agentManagement().delete(bankX.id());
             assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("vault"))).isEmpty();
             assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("bank_y"))).hasSize(1);
+        }
+    }
+
+    @Test
+    void a_restricted_model_is_refused_as_a_users_choice_while_an_agent_stored_on_it_still_runs() {
+        try (ManagementRuntime runtime = runtime()) {
+            var carol = runtime.in(Scope.of(ACME, CAROL));
+            carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("deep", "premium")
+                    .withDescription("Thinks.").withInstructions("You think.")));
+            AgentDefinition writer = carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("writer", "any")
+                    .withDescription("Writes.").withInstructions("You write."))).definition();
+            carol.accessManagement().setGrants(AccessResource.LlmConfig.of("premium"),
+                    Set.of(AccessGrant.user(runtime.namespaceService().actor(ANNA).email())), AccessAction.USE);
+
+            var bob = runtime.in(Scope.of(ACME, BOB));
+            try (ManagedSessionHandle deep = bob.openSession("deep")) {
+                assertThat(deep.ask("Hello?")).as("the agent on its own model, a turn and all").isEqualTo("Answered.");
+            }
+            try (ManagedSessionHandle writing = bob.openSession("writer")) {
+                assertThatThrownBy(() -> bob.sessionManagement().changeAgent(writing.sessionId(),
+                        writer.withModel("premium"))).isInstanceOf(AccessDeniedException.class);
+            }
+            var anna = runtime.in(Scope.of(ACME, ANNA));
+            try (ManagedSessionHandle writing = anna.openSession("writer")) {
+                anna.sessionManagement().changeAgent(writing.sessionId(), writer.withModel("premium"));
+                assertThat(writing.ask("Hello?")).isEqualTo("Answered.");
+            }
         }
     }
 

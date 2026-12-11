@@ -77,6 +77,20 @@ class ScopedAccessGuardTest {
     }
 
     @Test
+    void an_llm_configs_grants_follow_its_rename_and_a_workflows_go_with_its_delete() {
+        namespaces.changeAccess(ACME, ns -> ns
+                .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
+                .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "helpdesk", Set.of("group:support"))));
+
+        guard.renamed(AccessResource.LlmConfig.of("opus"), AccessResource.LlmConfig.of("opus-5"));
+        guard.deleted(AccessResource.Workflow.of("helpdesk"));
+
+        assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name()).containsExactlyInAnyOrder(
+                "AGENT helpdesk", "AGENT help*", "SKILL helpdesk", "LLM_CONFIG opus-5");
+        assertThat(changes).hasSize(2);
+    }
+
+    @Test
     void what_changes_no_grant_is_not_saved_nor_told() {
         guard.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
         guard.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));

@@ -26,7 +26,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * The tools a session's user may {@link AccessAction#USE use}: what the model is offered, and what a call
  * may run. A tool is asked about by its name and the group it is registered in; one of an MCP server — the
- * group {@value #MCP_GROUP}, the server its subgroup — needs the server as well. A session acts for its
+ * group {@value #MCP_GROUP}, the server its subgroup — needs the server as well, and one that runs a stored
+ * workflow — {@code workflow_<id>} in the group {@value #WORKFLOW_GROUP} — the workflow. A session acts for its
  * user, in the namespace of the scope it runs in, and so does each sub-agent's session for the same user:
  * what its agent names and its user may, both. A session without a user is the system's, and keeps every
  * tool.
@@ -35,6 +36,14 @@ public final class ToolAccessHook {
 
     /** The group the tools of the MCP servers are registered in, the server being the subgroup. */
     static final String MCP_GROUP = "mcp";
+
+    /**
+     * The group the tools of the stored workflows are registered in, each named {@code workflow_<id>}, as the
+     * workflow tools name them — a module this one does not see.
+     */
+    static final String WORKFLOW_GROUP = "workflow";
+
+    private static final String WORKFLOW_PREFIX = WORKFLOW_GROUP + "_";
 
     private final Supplier<Scope> scope;
     private final Supplier<PrincipalResolver> principalResolver;
@@ -94,7 +103,18 @@ public final class ToolAccessHook {
             return false;
         }
         String server = MCP_GROUP.equals(group) ? registry.map(r -> r.subgroupOf(toolName)).orElse(null) : null;
-        return server == null || policy.get().allows(who, AccessAction.USE, AccessResource.McpServer.of(server));
+        if (server != null && !policy.get().allows(who, AccessAction.USE, AccessResource.McpServer.of(server))) {
+            return false;
+        }
+        AccessResource.Workflow workflow = workflowOf(toolName, group);
+        return workflow == null || policy.get().allows(who, AccessAction.USE, workflow);
+    }
+
+    /** The stored workflow {@code toolName} runs, as {@code workflow_<id>} of {@value #WORKFLOW_GROUP}; else null. */
+    private static AccessResource.Workflow workflowOf(String toolName, String group) {
+        boolean runsOne = WORKFLOW_GROUP.equals(group) && toolName.startsWith(WORKFLOW_PREFIX)
+                && toolName.length() > WORKFLOW_PREFIX.length();
+        return runsOne ? AccessResource.Workflow.of(toolName.substring(WORKFLOW_PREFIX.length())) : null;
     }
 
     private AccessPrincipal principalOf(UserId user) {

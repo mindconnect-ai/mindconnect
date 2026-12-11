@@ -37,7 +37,8 @@ public final class GrantAccessRule implements AccessRule {
     @Override
     public Set<Class<? extends AccessResource>> concerns() {
         return Set.of(AccessResource.Agent.class, AccessResource.Tool.class, AccessResource.McpServer.class,
-                AccessResource.VectorStore.class, AccessResource.Skill.class);
+                AccessResource.VectorStore.class, AccessResource.Skill.class, AccessResource.LlmConfig.class,
+                AccessResource.Workflow.class);
     }
 
     @Override
