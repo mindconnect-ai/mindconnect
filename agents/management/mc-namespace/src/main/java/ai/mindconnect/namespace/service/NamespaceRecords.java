@@ -6,7 +6,7 @@ import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
-import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -22,17 +22,17 @@ final class NamespaceRecords {
     private final NamespaceRepository repository;
     private final Namespace defaultNamespace;
     private final Clock clock;
-    private final UserEmails emails;
+    private final UserEmailResolver userEmailResolver;
     private final String emailDomain;
     private final List<Email> defaultAdmins;
     private final ConcurrentHashMap<Namespace, Object> locks = new ConcurrentHashMap<>();
 
-    NamespaceRecords(NamespaceRepository repository, Namespace defaultNamespace, Clock clock, UserEmails emails,
+    NamespaceRecords(NamespaceRepository repository, Namespace defaultNamespace, Clock clock, UserEmailResolver userEmailResolver,
                      String emailDomain, List<Email> defaultAdmins) {
         this.repository = Objects.requireNonNull(repository, "namespaceRepository");
         this.defaultNamespace = Objects.requireNonNull(defaultNamespace, "defaultNamespace");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.emails = Objects.requireNonNull(emails, "emails");
+        this.userEmailResolver = Objects.requireNonNull(userEmailResolver, "userEmailResolver");
         String domain = emailDomain == null || emailDomain.isBlank()
                 ? DefaultNamespaceService.DEFAULT_EMAIL_DOMAIN : emailDomain.strip();
         this.emailDomain = domain.startsWith("@") ? domain.substring(1) : domain;
@@ -94,7 +94,7 @@ final class NamespaceRecords {
 
     Actor actor(UserId user) {
         Objects.requireNonNull(user, "user");
-        Email address = emails.emailOf(user)
+        Email address = userEmailResolver.emailOf(user)
                 .orElseGet(() -> Email.qualified(user.value(), emailDomain));
         return Actor.of(user, address);
     }

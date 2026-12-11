@@ -20,12 +20,12 @@ import java.util.Optional;
  * account can be in a namespace at all.
  */
 @FunctionalInterface
-public interface UserEmails {
+public interface UserEmailResolver {
 
     Optional<Email> emailOf(UserId id);
 
     /** Nobody has a stored address: every actor falls back to its id at the installation's domain. */
-    static UserEmails none() {
+    static UserEmailResolver none() {
         return id -> Optional.empty();
     }
 }
