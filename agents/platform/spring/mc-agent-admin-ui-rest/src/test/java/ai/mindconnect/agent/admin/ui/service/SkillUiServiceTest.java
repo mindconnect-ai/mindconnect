@@ -28,8 +28,12 @@ class SkillUiServiceTest {
     private final SkillUiService service = service(repository);
 
     private static SkillUiService service(SkillRepository repository) {
-        return new SkillUiService(() -> Optional.of(checked(repository)),
-                ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"), TestAccess.none());
+        return new SkillUiService(skillService(repository), TestAccess.none());
+    }
+
+    private static ai.mindconnect.agent.api.service.SkillService skillService(SkillRepository repository) {
+        return new ai.mindconnect.agent.api.service.SkillService(checked(repository),
+                () -> Optional.of(ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off")));
     }
 
     /** The store as the registry hands it out, refusing a name the runtime could not work with. */
@@ -86,8 +90,7 @@ class SkillUiServiceTest {
         var acme = new ai.mindconnect.agent.scope.Namespace("acme");
         namespaces.create("acme", null, ALICE);
         namespaces.changeAccess(acme, ns -> ns.withGroup("support", java.util.Set.of()));
-        var managed = new SkillUiService(() -> Optional.of(checked(repository)),
-                ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off"),
+        var managed = new SkillUiService(skillService(repository),
                 TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, ALICE)));
 
         assertThat(json(managed.newForm())).contains("Everyone in the namespace").contains("group:support");
@@ -100,7 +103,7 @@ class SkillUiServiceTest {
             assertThat(grant.grantees()).containsExactly("group:support");
         });
         Skill release = repository.findAll().getFirst();
-        assertThat(json(managed.editForm(release.id().value()))).contains("\"value\":\"SELECTED\"");
+        assertThat(json(managed.editForm(release.id().value(), ALICE))).contains("\"value\":\"SELECTED\"");
     }
 
     @Test

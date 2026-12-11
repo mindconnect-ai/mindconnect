@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.service.AccessUiService;
 import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.admin.ui.service.AgentDetailView;
 import ai.mindconnect.agent.admin.ui.service.AgentUiService;
 import ai.mindconnect.agent.admin.ui.service.DefinitionAccess;
@@ -9,7 +10,6 @@ import ai.mindconnect.agent.admin.ui.service.MemoryAdminUiService;
 import ai.mindconnect.agent.admin.ui.service.NamespaceGroupUiService;
 import ai.mindconnect.agent.admin.ui.service.SkillUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.api.service.auth.Oversight;
@@ -79,9 +79,8 @@ public class UiServiceConfig {
     }
 
     @Bean
-    SkillUiService skillUiService(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory,
-                                  DefinitionAccess access) {
-        return new SkillUiService(() -> Optional.ofNullable(repository.getIfAvailable()), userSkillDirectory, access);
+    SkillUiService skillUiService(SkillService skillService, DefinitionAccess access) {
+        return new SkillUiService(skillService, access);
     }
 
     /** The memory and the agents are found once, in the runtime's registry if there is one. */

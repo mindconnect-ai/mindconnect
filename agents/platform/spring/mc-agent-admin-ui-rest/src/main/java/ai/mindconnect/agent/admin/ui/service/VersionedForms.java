@@ -32,11 +32,11 @@ public final class VersionedForms {
     }
 
     /**
-     * What the save answers to a value the store refuses (INVALID), in the store's words — a skill's name a
-     * model could not type, its instructions left empty. A patch rather than a status: the form and what the
-     * user typed stay on screen.
+     * What the save answers to a refusal in the words of whoever refused it — a skill's name a model could not
+     * type, its instructions left empty, a file that is changed where it lies. A patch rather than a status: the
+     * form and what the user typed stay on screen.
      */
-    public static UiPatch invalid(String what, String message) {
+    public static UiPatch refused(String what, String message) {
         return UiPatch.of().toast(UiToast.error(message).title(what + " not saved"));
     }
 
@@ -55,13 +55,6 @@ public final class VersionedForms {
     public static UiPatch noModel(String what) {
         return UiPatch.of().toast(UiToast.error("Choose the LLM config the agent runs on: every agent names one.")
                 .title(what + " not saved"));
-    }
-
-    /** What a save answers on a host that wires no store for what it is saving. */
-    public static UiPatch noStore() {
-        return UiPatch.of().toast(UiToast.error("This installation stores no skills. A project or a "
-                        + "user can still keep them as SKILL.md files, and agents read those.")
-                .title("Not saved"));
     }
 
     /** What the save answers when {@code what} (e.g. "Agent 'scout'") was saved by someone else first. */
