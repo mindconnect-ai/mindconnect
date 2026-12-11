@@ -34,7 +34,7 @@ class SkillUiServiceTest {
 
     /** The store as the registry hands it out, refusing a name the runtime could not work with. */
     private static SkillRepository checked(SkillRepository repository) {
-        return new ai.mindconnect.agent.management.skill.service.AccessFollowingSkillRepository(repository,
+        return new ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository(repository,
                 Optional::empty);
     }
 

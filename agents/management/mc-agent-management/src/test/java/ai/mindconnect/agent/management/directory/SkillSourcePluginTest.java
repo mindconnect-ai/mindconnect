@@ -17,6 +17,12 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
@@ -71,5 +77,46 @@ class SkillSourcePluginTest {
         registry.provide(SkillRepository.class, () -> stored);
         registry.install(new SkillSourcePlugin());
         return SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class)).forSession(session);
+    }
+
+    /**
+     * Whoever a turn runs for, the stored skills reach the session whole: whether its user may use each is the
+     * skill plugin's question, as it is for a sub-agent, not what the turn's caller may read.
+     */
+    @Test
+    void theStoredSkillsAreReadAsTheSystem_whoeverTheTurnRunsFor() throws Exception {
+        UserId ben = UserId.of("ben");
+        ScopeSupplier scope = ScopeSupplier.fixed(Namespace.DEFAULT);
+        AccessGuard readsNothingButTheSystem = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return scope.get().user() == null;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return user == null;
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+            }
+        };
+        SkillRepository checked = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
+                () -> Optional.of(readsNothingButTheSystem));
+        checked.save(Skill.create("report", "Use when reporting.", "Write it.", List.of()));
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.set(SkillFilePlugin.USER_SKILLS, "off");
+        registry.provide(ScopeSupplier.class, () -> scope);
+        registry.provide(SkillRepository.class, () -> checked);
+        registry.install(new SkillSourcePlugin());
+        Session session = new Session(SessionId.of("s1"), ben, Optional.empty(), null, Map.of(), Instant.EPOCH);
+
+        List<String> offered = scope.callIn(Scope.of(Namespace.DEFAULT, ben), () -> SessionSkillResolver
+                .combinedEachTime(() -> registry.all(SessionSkillResolver.class)).forSession(session).all()
+                .stream().map(SkillDefinition::name).toList());
+
+        assertThat(scope.callIn(Scope.of(Namespace.DEFAULT, ben), checked::findAll)).as("ben reads none").isEmpty();
+        assertThat(offered).containsExactly("report");
     }
 }

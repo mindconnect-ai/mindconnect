@@ -12,7 +12,14 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
@@ -45,12 +52,14 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The per-namespace seeding, end to end through a {@link ThreadBoundScopeSupplier}
@@ -80,6 +89,7 @@ class NamespaceSeedingTest {
     private final Map<Namespace, InMemoryExtensionActivationRepository> decisions = new ConcurrentHashMap<>();
 
     private ThreadBoundScopeSupplier scope;
+    private SkillRepository skills;
     private NamespaceSeeding seeding;
     private final AtomicInteger runs = new AtomicInteger();
     private NamespaceService namespaces;
@@ -117,8 +127,10 @@ class NamespaceSeedingTest {
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
                 AgentManagement.class,
                 ns -> agentStores.computeIfAbsent(ns, n -> agentStore())), guard);
-        SkillRepository skills = new GuardedRepositories.Skills(perNamespace(SkillRepository.class,
-                ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))), guard);
+        // Checked as the registry checks them, by a guard that lets the system alone manage a skill.
+        skills = new GuardedRepositories.Skills(new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
+                ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))),
+                () -> Optional.of(systemManages())), guard);
         WorkflowDataRepository workflows = new GuardedRepositories.Workflows(perNamespace(
                 WorkflowDataRepository.class,
                 ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())), guard);
@@ -140,6 +152,28 @@ class NamespaceSeedingTest {
                 provider(NamespaceService.class, namespaces));
         seeding.afterSingletonsInstantiated();
         runs.set(0);
+    }
+
+    /** Everybody reads and uses everything; only the system, a scope without a user, manages. */
+    private AccessGuard systemManages() {
+        return new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return allows(scope.get().user(), action, what);
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return user == null || action == AccessAction.READ || action == AccessAction.USE;
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                if (!allows(action, what)) {
+                    throw new AccessDeniedException(AccessPrincipal.of(scope.get()), action, what);
+                }
+            }
+        };
     }
 
     private static ExtensionManifest.Contributes contributes(ExtensionManifest.Content content) {
@@ -314,6 +348,16 @@ class NamespaceSeedingTest {
         use(ERNI);
 
         assertThat(agentNames(ERNI)).contains("host-helper");
+    }
+
+    /** The seeding runs as the system: what a plain user's request may not manage is installed all the same. */
+    @Test
+    void the_seeding_writes_a_skill_the_user_whose_request_triggers_it_may_not() {
+        use(LOCAL);
+
+        assertThat(skillStores.get(LOCAL).findByName("crm-notes")).isPresent();
+        assertThatThrownBy(() -> in(LOCAL, () -> skills.save(Skill.create("mine", "Use when mine.", "Do it.",
+                List.of())))).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
