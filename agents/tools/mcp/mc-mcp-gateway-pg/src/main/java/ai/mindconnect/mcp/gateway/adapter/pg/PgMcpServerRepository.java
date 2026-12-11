@@ -5,7 +5,7 @@ import ai.mindconnect.jdbc.DocumentTable;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
-import ai.mindconnect.mcp.gateway.local.service.McpRegistrationJson;
+import ai.mindconnect.mcp.gateway.service.McpRegistrationJson;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
