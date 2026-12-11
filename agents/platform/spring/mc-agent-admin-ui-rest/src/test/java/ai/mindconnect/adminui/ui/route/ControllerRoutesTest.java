@@ -6,7 +6,11 @@ import ai.mindconnect.adminui.ui.controller.MemoryAdminUiController;
 import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.adminui.ui.controller.SessionUsageUiController;
 import ai.mindconnect.adminui.ui.controller.SkillUiController;
+import ai.mindconnect.adminui.ui.controller.StoredFileUiController;
 import ai.mindconnect.adminui.ui.controller.ToolCatalogUiController;
+import ai.mindconnect.adminui.ui.controller.VectorIndexUiController;
+import ai.mindconnect.adminui.ui.controller.VectorStoreTemplateUiController;
+import ai.mindconnect.adminui.ui.controller.VectorStoreUiController;
 import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 import org.junit.jupiter.api.Test;
@@ -81,6 +85,44 @@ class ControllerRoutesTest {
         assertThat(SkillRoutes.editForm(id)).isEqualTo(trigger(on(SkillUiController.class).editForm(id)));
         assertThat(SkillRoutes.update(id, "f")).isEqualTo(trigger(on(SkillUiController.class).update(id, null, null), "f"));
         assertThat(SkillRoutes.delete(id)).isEqualTo(trigger(on(SkillUiController.class).delete(id, null)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"v1", "a b/c?d&é"})
+    void vectorStores(String name) throws Exception {
+        assertThat(VectorStoreRoutes.list()).isEqualTo(trigger(on(VectorStoreUiController.class).list()));
+        assertThat(VectorStoreRoutes.header("stores"))
+                .isEqualTo(trigger(on(VectorStoreUiController.class).headerPatch("stores")));
+        assertThat(VectorStoreRoutes.newStore()).isEqualTo(trigger(on(VectorStoreUiController.class).newStore()));
+        assertThat(VectorStoreRoutes.createStore("f"))
+                .isEqualTo(trigger(on(VectorStoreUiController.class).createStore(null), "f"));
+        assertThat(VectorStoreRoutes.store(RoutePath.ROW_ID))
+                .isEqualTo(trigger(on(VectorStoreUiController.class).storeDetail(ROW, null, null)));
+        assertThat(VectorStoreRoutes.store(name))
+                .isEqualTo(trigger(on(VectorStoreUiController.class).storeDetail(name, null, null)));
+        assertThat(VectorStoreRoutes.deleteStore(name))
+                .isEqualTo(trigger(on(VectorStoreUiController.class).deleteStore(name)));
+        assertThat(VectorStoreRoutes.newTemplate())
+                .isEqualTo(trigger(on(VectorStoreTemplateUiController.class).newTemplate()));
+        assertThat(VectorStoreRoutes.editTemplate(name))
+                .isEqualTo(trigger(on(VectorStoreTemplateUiController.class).editTemplate(name)));
+        assertThat(VectorStoreRoutes.saveTemplate("f"))
+                .isEqualTo(trigger(on(VectorStoreTemplateUiController.class).saveTemplate(null), "f"));
+        assertThat(VectorStoreRoutes.deleteTemplate(RoutePath.ROW_ID))
+                .isEqualTo(trigger(on(VectorStoreTemplateUiController.class).deleteTemplate(ROW)));
+        assertThat(VectorStoreRoutes.newIndex()).isEqualTo(trigger(on(VectorIndexUiController.class).newIndex()));
+        assertThat(VectorStoreRoutes.editIndex(name))
+                .isEqualTo(trigger(on(VectorIndexUiController.class).editIndex(name)));
+        assertThat(VectorStoreRoutes.saveIndex("f"))
+                .isEqualTo(trigger(on(VectorIndexUiController.class).saveIndex(null), "f"));
+        assertThat(VectorStoreRoutes.indexKindFields("f"))
+                .isEqualTo(trigger(on(VectorIndexUiController.class).indexKindFields(null), "f"));
+        assertThat(VectorStoreRoutes.deleteIndex(RoutePath.ROW_ID))
+                .isEqualTo(trigger(on(VectorIndexUiController.class).deleteIndex(ROW)));
+        assertThat(VectorStoreRoutes.fileUsage(name))
+                .isEqualTo(trigger(on(StoredFileUiController.class).fileUsage(name, null)));
+        assertThat(VectorStoreRoutes.deleteFile(RoutePath.ROW_ID))
+                .isEqualTo(trigger(on(StoredFileUiController.class).deleteStoredFile(ROW, null)));
     }
 
     @ParameterizedTest

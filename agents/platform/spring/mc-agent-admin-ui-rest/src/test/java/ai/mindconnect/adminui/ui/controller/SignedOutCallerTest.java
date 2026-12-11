@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.SessionUsageUiService;
 import ai.mindconnect.adminui.ui.service.SkillUiService;
 import ai.mindconnect.adminui.ui.service.TestAccess;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
@@ -61,9 +62,9 @@ class SignedOutCallerTest {
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.start();
         var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var usageController = new SessionUsageUiController(registry, costs,
+        var usageController = new SessionUsageUiController(new SessionUsageUiService(registry, costs,
                 new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry,
-                        new ai.mindconnect.agentrest.auth.Oversight(registry)), nobody));
+                        new ai.mindconnect.agentrest.auth.Oversight(registry)), nobody)));
 
         mvc = MockMvcBuilders.standaloneSetup(skillController, usageController)
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(nobody),

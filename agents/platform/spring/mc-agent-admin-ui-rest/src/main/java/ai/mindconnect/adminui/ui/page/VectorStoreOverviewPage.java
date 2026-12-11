@@ -3,6 +3,8 @@ package ai.mindconnect.adminui.ui.page;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
 import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
+import ai.mindconnect.adminui.ui.route.RoutePath;
+import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
 import ai.mindconnect.agentrest.service.VectorStoreContents.StoreSummary;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -15,7 +17,6 @@ import ai.mindconnect.ui.model.UiSectionEntry;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.ui.model.UiUpload;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -34,7 +35,6 @@ import java.util.stream.Collectors;
 public final class VectorStoreOverviewPage extends AdminPage {
 
     public static final String HEADER_ID = "vs-header";
-    private static final String BASE = "/admin/vector-stores";
 
     private final List<VectorStoreTemplate> templates;
     private final List<IndexView> indexes;
@@ -74,17 +74,17 @@ public final class VectorStoreOverviewPage extends AdminPage {
         // Each tab click fetches the header whose action fits that tab.
         UiSection tabSection = UiSection.of("vs-page", null);
         tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
-                .onClick(UiTrigger.api("GET", BASE + "/header?tab=templates")));
+                .onClick(VectorStoreRoutes.header("templates")));
         tabSection.getSections().add(UiSectionEntry.of("indexes", "Indexes", indexesTable()).icon("server")
-                .onClick(UiTrigger.api("GET", BASE + "/header?tab=indexes")));
+                .onClick(VectorStoreRoutes.header("indexes")));
         tabSection.getSections().add(UiSectionEntry.of("stores", "Stores", instances).icon("server")
-                .onClick(UiTrigger.api("GET", BASE + "/header?tab=stores")));
+                .onClick(VectorStoreRoutes.header("stores")));
         tabSection.getSections().add(UiSectionEntry.of("files", "Files", filesTab).icon("file")
-                .onClick(UiTrigger.api("GET", BASE + "/header?tab=files")));
+                .onClick(VectorStoreRoutes.header("files")));
         tabSection.initialSection(tab);
 
         UiStack page = UiStack.of("vs-shell").child(header).child(tabSection);
-        return UiPage.of(BASE, page);
+        return UiPage.of(VectorStoreRoutes.PAGE, page);
     }
 
     /**
@@ -97,13 +97,13 @@ public final class VectorStoreOverviewPage extends AdminPage {
         String active = tab == null ? "templates" : tab;
         if ("stores".equals(active)) {
             header.action(UiAction.primary("new-store", "New Store").icon("add")
-                    .dispatch("GET", "/admin/vector-stores/stores/new"));
+                    .onClick(VectorStoreRoutes.newStore()));
         } else if ("templates".equals(active)) {
             header.action(UiAction.primary("new-template", "New Template").icon("add")
-                    .dispatch("GET", "/admin/vector-stores/templates/new"));
+                    .onClick(VectorStoreRoutes.newTemplate()));
         } else if ("indexes".equals(active)) {
             header.action(UiAction.primary("new-index", "New Index").icon("add")
-                    .dispatch("GET", "/admin/vector-stores/indexes/new"));
+                    .onClick(VectorStoreRoutes.newIndex()));
         }
         return header;
     }
@@ -116,10 +116,10 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("workflow", "Ingestion Workflow"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .dispatch("GET", "/admin/vector-stores/templates/{id}/edit"))
+                        .onClick(VectorStoreRoutes.editTemplate(RoutePath.ROW_ID)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this template? Existing stores keep their copied settings.")
-                        .dispatch("DELETE", "/admin/vector-stores/templates/{id}"));
+                        .onClick(VectorStoreRoutes.deleteTemplate(RoutePath.ROW_ID)));
         for (VectorStoreTemplate t : templates) {
             table.row(Map.of(
                     "id", t.name(),
@@ -141,11 +141,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("entries", "Entries"))
                 .column(UiTable.Column.text("chunks", "Chunks"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .dispatch("GET", "/admin/vector-stores/stores/{id}"))
+                        .onClick(VectorStoreRoutes.store(RoutePath.ROW_ID)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this store? Its documents go with it; stored files stay searchable "
                                 + "in the other stores and chats that list them.")
-                        .dispatch("DELETE", "/admin/vector-stores/stores/{id}"));
+                        .onClick(VectorStoreRoutes.deleteStore(RoutePath.ROW_ID)));
         for (StoreSummary summary : stores) {
             VectorStoreDefinition definition = summary.definition();
             table.row(Map.of(
@@ -170,13 +170,13 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("created", "Uploaded"))
                 .column(UiTable.Column.text("used", "Used in"))
                 .rowAction(UiAction.secondary("usage", "Used in…").icon("link")
-                        .onClick(UiTrigger.api("GET", BASE + "/files/{id}/usage")))
+                        .onClick(VectorStoreRoutes.fileUsage(RoutePath.ROW_ID)))
                 .rowAction(UiAction.secondary("download", "Download").icon("download")
-                        .onClick(UiTrigger.openInTab(BASE + "/files/{id}/content")))
+                        .onClick(VectorStoreRoutes.fileContent(RoutePath.ROW_ID)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this file from the file store? The chats and stores that list it keep "
                                 + "their entry until it is removed there.")
-                        .dispatch("DELETE", "/admin/vector-stores/files/{id}"));
+                        .onClick(VectorStoreRoutes.deleteFile(RoutePath.ROW_ID)));
         for (StoredFile f : files) {
             table.row(Map.of(
                     "id", f.id().value(),
@@ -193,7 +193,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .multiple()
                 .hint("Stores the file and returns its id — attach to a chat via "
                         + "POST /api/sessions/{sessionId}/files, or ingest from a store page")
-                .uploadTo("/admin/vector-stores/files/upload");
+                .uploadTo(VectorStoreRoutes.FILES + VectorStoreRoutes.FILE_UPLOAD);
 
         return UiStack.of("vs-files-tab").gap(20)
                 .child(table).child(upload);
@@ -211,11 +211,11 @@ public final class VectorStoreOverviewPage extends AdminPage {
                 .column(UiTable.Column.text("templates", "Templates"))
                 .column(UiTable.Column.text("description", "Description"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .dispatch("GET", BASE + "/indexes/{id}/edit"))
+                        .onClick(VectorStoreRoutes.editIndex(RoutePath.ROW_ID)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this index definition? Stores naming it can no longer be searched; a "
                                 + "built-in index goes back to the server's settings. The chunks stay where they are.")
-                        .dispatch("DELETE", BASE + "/indexes/{id}"));
+                        .onClick(VectorStoreRoutes.deleteIndex(RoutePath.ROW_ID)));
         for (IndexView info : indexes) {
             IndexDefinition index = info.definition();
             String usedBy = templates.stream().filter(t -> index.name().equals(t.effectiveIndex()))

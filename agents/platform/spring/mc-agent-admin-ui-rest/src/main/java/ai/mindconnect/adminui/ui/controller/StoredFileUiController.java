@@ -1,14 +1,13 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.ui.component.FileUsageDialogComponent;
+import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
+import ai.mindconnect.adminui.ui.service.FileDownload;
+import ai.mindconnect.adminui.ui.service.StoredFileUiService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.agentrest.service.FileUsageService;
-import ai.mindconnect.filestore.domain.FileId;
-import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.agentrest.controller.StoredFileResponse;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import ai.mindconnect.ui.model.UiToast;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,94 +21,46 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.Callable;
 
-/**
- * The files tab of the vector stores screen: the stored files the Files API
- * gives the signed-in user — their own and those stored before creators were
- * recorded. Only a file's uploader deletes it.
- */
+/** The files tab of the vector stores screen over HTTP; {@link StoredFileUiService} does the work. */
 @RestController
-@RequestMapping("/admin/vector-stores/files")
+@RequestMapping(VectorStoreRoutes.FILES)
 public class StoredFileUiController {
 
-    private final FileStore fileStore;
-    private final CurrentUsers currentUsers;
-    private final FileUsageService fileUsage;
-    private final VectorStoreOverview overview;
+    private final StoredFileUiService service;
 
-    StoredFileUiController(FileStore fileStore, CurrentUsers currentUsers, FileUsageService fileUsage,
-                           VectorStoreOverview overview) {
-        this.fileStore = fileStore;
-        this.currentUsers = currentUsers;
-        this.fileUsage = fileUsage;
-        this.overview = overview;
+    public StoredFileUiController(StoredFileUiService service) {
+        this.service = service;
     }
 
-    /** The uploads are stored as the signed-in user's files — the file store records who put them there. */
-    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public UiPage uploadFiles(@RequestParam("vs-files-upload") List<MultipartFile> uploads) {
-        UserId creator = currentUsers.require();
-        for (var upload : uploads) {
-            try (var content = upload.getInputStream()) {
-                fileStore.save(upload.getOriginalFilename(), upload.getContentType(), content, creator.value());
-            } catch (IOException e) {
-                throw new IllegalStateException("Upload failed: " + e.getMessage(), e);
-            }
-        }
-        return overview.page("files");
+    /** The multipart files go on as their names, content types and a way to open their bytes. */
+    @PostMapping(value = VectorStoreRoutes.FILE_UPLOAD, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UiPage uploadFiles(@RequestParam("vs-files-upload") List<MultipartFile> uploads,
+                              @CurrentUser UserId user) {
+        return service.upload(uploads.stream().map(MultipartFile::getOriginalFilename).toList(),
+                uploads.stream().map(MultipartFile::getContentType).toList(),
+                uploads.stream().<Callable<InputStream>>map(upload -> upload::getInputStream).toList(), user);
     }
 
-    /**
-     * The Files API takes bearer tokens only, so the browser downloads here, with
-     * its session, and gets what the Files API would give the signed-in user.
-     */
-    @GetMapping("/{id}/content")
-    public ResponseEntity<InputStreamResource> downloadStoredFile(@PathVariable String id) throws IOException {
-        UserId caller = currentUsers.require();
-        var file = fileIdOf(id).flatMap(fileStore::find)
-                .filter(f -> f.readableBy(caller.value())).orElse(null);
-        if (file == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(file.name(), file.contentType(), false)
-                .body(new InputStreamResource(fileStore.content(file.id())));
+    /** The file as an attachment, as the Files API serves it. */
+    @GetMapping(VectorStoreRoutes.FILE_CONTENT)
+    public ResponseEntity<InputStreamResource> downloadStoredFile(@PathVariable String id, @CurrentUser UserId user)
+            throws IOException {
+        FileDownload file = service.download(id, user);
+        return StoredFileResponse.ok(file.name(), file.contentType(), file.inline())
+                .body(new InputStreamResource(file.content()));
     }
 
-    /** Where the file is used, as a dialog over the files tab. */
-    @GetMapping("/{id}/usage")
-    public UiPatch fileUsage(@PathVariable String id) {
-        UserId caller = currentUsers.require();
-        var file = fileIdOf(id).flatMap(fileStore::find)
-                .filter(f -> f.readableBy(caller.value())).orElse(null);
-        if (file == null) {
-            return UiPatch.of().toast(UiToast.error("There is no file '" + id + "'."));
-        }
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(FileUsageDialogComponent.ID))
-                .patch(UiPatch.Operation.append("sui-dialogs",
-                        new FileUsageDialogComponent(file, fileUsage.of(caller)).render()));
+    @GetMapping(VectorStoreRoutes.FILE_USAGE)
+    public UiPatch fileUsage(@PathVariable String id, @CurrentUser UserId user) {
+        return service.usage(id, user);
     }
 
-    /** Only the uploader deletes a file — the Files API's rule; a file without a creator stays. */
-    @DeleteMapping("/{id}")
-    public UiPage deleteStoredFile(@PathVariable String id) throws IOException {
-        var fileId = fileIdOf(id).orElse(null);
-        if (fileId == null
-                || fileStore.find(fileId).filter(f -> f.createdBy(currentUsers.require().value())).isEmpty()) {
-            return overview.page("files").toast(UiToast.error("Only the user who uploaded a file can delete it."));
-        }
-        fileStore.delete(fileId);
-        return overview.page("files");
-    }
-
-    /** A malformed id names no file, as an unknown one does. */
-    private static Optional<FileId> fileIdOf(String id) {
-        try {
-            return Optional.of(FileId.of(id));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
+    @DeleteMapping(VectorStoreRoutes.FILE)
+    public UiPage deleteStoredFile(@PathVariable String id, @CurrentUser UserId user) throws IOException {
+        return service.delete(id, user);
     }
 }

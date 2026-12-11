@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -34,6 +34,7 @@ import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
@@ -48,7 +49,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.http.ResponseEntity;
 
 import java.lang.reflect.Proxy;
 import java.time.Clock;
@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -83,8 +84,9 @@ class SessionDialogAccessTest {
 
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private InMemoryLlmCallTraceRepository traceRepository;
-    private SessionUiController sessionUiController;
-    private SessionUsageUiController sessionUsageUiController;
+    private SessionUiService sessionUiService;
+    private SessionTraceUiService sessionTraceUiService;
+    private SessionUsageUiService sessionUsageUiService;
     private TraceId alicesCall;
     private TraceId bobsCall;
 
@@ -97,7 +99,7 @@ class SessionDialogAccessTest {
         build(namespaceService, TEAM, true);
     }
 
-    /** The controllers, with Alice's and Bob's session in {@code namespace}. */
+    /** The services, with Alice's and Bob's session in {@code namespace}. */
     private void build(NamespaceService namespaceService, Namespace namespace, boolean authEnabled) {
         ScopeSupplier scope = ScopeSupplier.fixed(namespace);
         traceRepository = new InMemoryLlmCallTraceRepository(LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), scope);
@@ -137,9 +139,11 @@ class SessionDialogAccessTest {
         var costs = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry)),
                 currentUsers());
-        sessionUiController = new SessionUiController(registry,
-                new TodoListService(new InMemoryTodoListRepository(scope)), traceRepository, costs, access);
-        sessionUsageUiController = new SessionUsageUiController(registry, costs, access);
+        InMemoryLlmCallTraceRepository traces = traceRepository;
+        sessionUiService = new SessionUiService(registry,
+                new TodoListService(new InMemoryTodoListRepository(scope)), access);
+        sessionTraceUiService = new SessionTraceUiService(registry, () -> Optional.of(traces), costs, access);
+        sessionUsageUiService = new SessionUsageUiService(registry, costs, access);
     }
 
     @Test
@@ -200,32 +204,42 @@ class SessionDialogAccessTest {
     void a_call_of_another_session_is_not_shown_under_ones_own() {
         caller.set(ALICE);
 
-        assertThat(sessionUiController.getTrace(ALICES.value(), bobsCall.value()).getStatusCode().value())
-                .isEqualTo(404);
+        assertThat(status(() -> sessionTraceUiService.trace(ALICES.value(), bobsCall.value()))).isEqualTo(404);
     }
 
     @Test
     void a_stranger_cannot_clear_the_todos_or_compress_the_memory() {
         caller.set(BOB);
 
-        assertThat(sessionUiController.clearTodos(ALICES.value()).getStatusCode().value()).isEqualTo(404);
-        assertThat(sessionUiController.compressMemory(ALICES.value()).getStatusCode().value()).isEqualTo(404);
+        assertThat(status(() -> sessionUiService.clearTodos(ALICES.value()))).isEqualTo(404);
+        assertThat(status(() -> sessionUiService.compressMemory(ALICES.value()))).isEqualTo(404);
     }
 
     /** What each dialog of the session answers the caller, in the order they are listed. */
     private List<Integer> statusesOf(SessionId sessionId, TraceId call) {
         String id = sessionId.value();
-        List<ResponseEntity<?>> answers = List.of(
-                sessionUsageUiController.sessionUsage(id, true),
-                sessionUiController.getMemory(id, null, true),
-                sessionUiController.compressMemory(id),
-                sessionUiController.getTraces(id, true),
-                sessionUiController.tracesTable(id, null, null, null, null),
-                sessionUiController.searchTraces(id, Map.of("q", "")),
-                sessionUiController.getTrace(id, call.value()),
-                sessionUiController.getTodos(id, true),
-                sessionUiController.clearTodos(id));
-        return answers.stream().map(answer -> answer.getStatusCode().value()).toList();
+        List<Supplier<Object>> answers = List.of(
+                () -> sessionUsageUiService.sessionUsage(id, true),
+                () -> sessionUiService.memory(id, null, true),
+                () -> sessionUiService.compressMemory(id),
+                () -> sessionTraceUiService.traces(id, true),
+                () -> sessionTraceUiService.tracesTable(id, null, null, null, null),
+                () -> sessionTraceUiService.searchTraces(id, Map.of("q", "")),
+                () -> sessionTraceUiService.trace(id, call.value()),
+                () -> sessionUiService.todos(id, true),
+                () -> sessionUiService.clearTodos(id));
+        return answers.stream().map(SessionDialogAccessTest::status).toList();
+    }
+
+    /** The status the screens answer with: 200, or 404 for a session not found. */
+    private static int status(Supplier<Object> answer) {
+        try {
+            answer.get();
+            return 200;
+        } catch (DomainException e) {
+            assertThat(e.code()).isEqualTo("NOT_FOUND");
+            return 404;
+        }
     }
 
     private TraceId trace(SessionId sessionId) {

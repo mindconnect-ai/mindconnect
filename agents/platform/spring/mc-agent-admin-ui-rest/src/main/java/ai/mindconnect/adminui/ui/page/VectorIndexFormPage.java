@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -9,7 +10,6 @@ import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexKind;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -28,7 +28,6 @@ public final class VectorIndexFormPage extends AdminPage {
     /** The index names a database of its own by JDBC URL. */
     public static final String OWN_DATABASE = "own";
 
-    private static final String BASE = "/admin/vector-stores";
 
     private final IndexView info;
     private final Optional<String> systemDatabase;
@@ -57,7 +56,7 @@ public final class VectorIndexFormPage extends AdminPage {
                         UiField.Option.of(IndexKind.FILE.wireName(), "Files"))).asEditable()
                         // Switching the kind swaps the fields below: a table and a database for
                         // pgvector, a directory for files.
-                        .onChange(UiTrigger.api("POST", BASE + "/indexes/kind-fields", "vs-index-form")))
+                        .onChange(VectorStoreRoutes.indexKindFields("vs-index-form")))
                 .content(pgvectorGroup(!isNew && !index.isPgvector(), isNew ? null : index.table().orElse(null),
                         isNew || index.url().isEmpty() ? SYSTEM_DATABASE : OWN_DATABASE, systemDatabase))
                 .content(ownDatabaseGroup((!isNew && !index.isPgvector()) || isNew || index.url().isEmpty(),
@@ -65,10 +64,10 @@ public final class VectorIndexFormPage extends AdminPage {
                         !isNew && index.password().isPresent()))
                 .content(fileGroup(isNew || index.isPgvector(), isNew ? null : index.directory().orElse(null)))
                 .field(UiField.text("description", "Description", isNew ? null : index.description()).asEditable());
-        form.action(UiAction.primary("save", "Save").icon("save").dispatch("POST", BASE + "/indexes", "vs-index-form"))
-                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").dispatch("GET", BASE))
-                .link(UiLink.of("back", BASE, "← Back to Vector Stores"));
-        return UiPage.of(BASE + (isNew ? "/indexes/new" : "/indexes/" + index.name() + "/edit"), form);
+        form.action(UiAction.primary("save", "Save").icon("save").onClick(VectorStoreRoutes.saveIndex("vs-index-form")))
+                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreRoutes.list()))
+                .link(UiLink.of("back", VectorStoreRoutes.PAGE, "← Back to Vector Stores"));
+        return UiPage.of(VectorStoreRoutes.INDEXES + (isNew ? VectorStoreRoutes.NEW : "/" + index.name() + "/edit"), form);
     }
 
     /**
@@ -102,7 +101,7 @@ public final class VectorIndexFormPage extends AdminPage {
                                 .orElse("The application runs without Postgres: an index on its database falls "
                                         + "back to files — give it a database of its own."))
                         // Only a database of its own asks for URL, user and password.
-                        .onChange(UiTrigger.api("POST", BASE + "/indexes/kind-fields", "vs-index-form")));
+                        .onChange(VectorStoreRoutes.indexKindFields("vs-index-form")));
         return hide ? group.hidden() : group;
     }
 

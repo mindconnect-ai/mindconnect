@@ -2,6 +2,8 @@ package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agentrest.service.FileUsageService.FileUsage;
+import ai.mindconnect.adminui.ui.route.RoutePath;
+import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
@@ -22,7 +24,6 @@ import java.util.Map;
 public final class FileUsageDialogComponent implements UiComponent {
 
     public static final String ID = "vs-file-usage-dialog";
-    private static final String BASE = "/admin/vector-stores";
 
     private final StoredFile file;
     private final FileUsage fileUsage;
@@ -71,7 +72,7 @@ public final class FileUsageDialogComponent implements UiComponent {
                 .column(UiTable.Column.text("name", "Store"))
                 .column(UiTable.Column.text("template", "Template"))
                 .column(UiTable.Column.text("scope", "Scope"))
-                .rowAction(UiAction.secondary("view", "View").icon("show").onClick(UiTrigger.go(BASE + "/stores/{id}")));
+                .rowAction(UiAction.secondary("view", "View").icon("show").onClick(UiTrigger.go(VectorStoreRoutes.PAGE + VectorStoreRoutes.STORES + "/" + RoutePath.ROW_ID)));
         for (VectorStoreDefinition definition : storesOfFile) {
             storeTable.row(Map.of(
                     "id", definition.name(),

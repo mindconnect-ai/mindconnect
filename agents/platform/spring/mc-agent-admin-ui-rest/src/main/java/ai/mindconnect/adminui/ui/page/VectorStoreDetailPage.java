@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.route.AccessRoutes;
+import ai.mindconnect.adminui.ui.route.VectorStoreRoutes;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.StoreScopeLabel;
 import ai.mindconnect.ui.model.UiAction;
@@ -26,7 +27,6 @@ import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
  */
 public final class VectorStoreDetailPage extends AdminPage {
 
-    private static final String BASE = "/admin/vector-stores";
 
     private final String name;
     private final VectorStoreDefinition definition;
@@ -79,7 +79,7 @@ public final class VectorStoreDetailPage extends AdminPage {
         UiStack page = UiStack.of("vs-detail").gap(16);
         UiList header = UiList.of("vs-detail-head", name).icon("server");
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
-                .onClick(UiTrigger.go(BASE)));
+                .onClick(UiTrigger.go(VectorStoreRoutes.PAGE)));
         header.action(UiAction.secondary("access", "Access").icon("lock")
                 .dispatch("GET", AccessRoutes.definition("vector-stores", name)));
         page.child(header);
@@ -97,7 +97,7 @@ public final class VectorStoreDetailPage extends AdminPage {
                     .accept(".docx,.pdf,.md,.txt")
                     .multiple()
                     .hint("Runs workflow '" + definition.ingestionWorkflow().get() + "' for every uploaded file")
-                    .uploadTo(BASE + "/stores/" + name + "/upload"));
+                    .uploadTo(VectorStoreRoutes.PAGE + VectorStoreRoutes.STORES + "/" + name + "/upload"));
         }
 
         UiForm search = UiForm.of("vs-search-form", null)
@@ -107,7 +107,7 @@ public final class VectorStoreDetailPage extends AdminPage {
                 .field(UiField.number("minScore", "Min Score %", 0).asEditable()
                         .hint("Hide hits below this cosine similarity (0 = show all)"));
         search.action(UiAction.primary("search", "Search").icon("search")
-                .dispatch("POST", "/admin/vector-stores/stores/" + name + "/search", "vs-search-form"));
+                .dispatch("POST", VectorStoreRoutes.PAGE + VectorStoreRoutes.STORES + "/" + name + "/search", "vs-search-form"));
         UiStack searchTab = UiStack.of("vs-search-tab").gap(16).child(search);
         if (searchResult != null) {
             searchTab.child(searchResult);
@@ -123,6 +123,6 @@ public final class VectorStoreDetailPage extends AdminPage {
         tabSection.getSections().add(UiSectionEntry.of("search", "Search", searchTab).icon("search"));
         tabSection.initialSection(tab == null || tab.isBlank() ? "entries" : tab);
         page.child(tabSection);
-        return UiPage.of(BASE + "/stores/" + name, page);
+        return UiPage.of(VectorStoreRoutes.PAGE + VectorStoreRoutes.STORES + "/" + name, page);
     }
 }
