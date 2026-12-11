@@ -2,11 +2,14 @@ package ai.mindconnect.adminui.ui.route;
 
 import ai.mindconnect.adminui.ui.controller.AgentToolPickerUiController;
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
+import ai.mindconnect.adminui.ui.controller.MemoryAdminUiController;
 import ai.mindconnect.adminui.ui.controller.SessionUiController;
 import ai.mindconnect.adminui.ui.controller.SessionUsageUiController;
 import ai.mindconnect.adminui.ui.controller.SkillUiController;
 import ai.mindconnect.adminui.ui.controller.ToolCatalogUiController;
+import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -49,6 +52,23 @@ class ControllerRoutesTest {
                 .isEqualTo(trigger(on(AgentToolUiController.class).runToolTest(id, id, null), "f"));
         assertThat(AgentToolPickerRoutes.toolPickerDialog(id))
                 .isEqualTo(trigger(on(AgentToolPickerUiController.class).toolPickerDialog(id, null)));
+    }
+
+    /** Tool and group names in the query, odd ones too: blanks, {@code &}, {@code =}, {@code +}, an arrow. */
+    @ParameterizedTest
+    @ValueSource(strings = {"web_search", "mcp__a b&c=d+e/f?g:h@i!j$k'l(m)n*o,p;q~r", "Data → Memory%"})
+    void agentToolPicker(String name) {
+        for (ToolState state : ToolState.values()) {
+            assertThat(AgentToolPickerRoutes.setTool("a b", name, state.name()))
+                    .isEqualTo(trigger(on(AgentToolPickerUiController.class).setTool("a b", name, state, null)));
+            assertThat(AgentToolPickerRoutes.setToolGroup("a1", name, state.name()))
+                    .isEqualTo(trigger(on(AgentToolPickerUiController.class).setToolGroup("a1", name, state, null)));
+        }
+    }
+
+    @Test
+    void memoryAdmin() {
+        assertThat(MemoryAdminRoutes.search("f")).isEqualTo(trigger(on(MemoryAdminUiController.class).search(null), "f"));
     }
 
     @ParameterizedTest

@@ -2,12 +2,15 @@ package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
+import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
@@ -102,6 +105,28 @@ public final class UserMemoryComponent {
         return UiStack.of("memory-entry").gap(16)
                 .child(fieldDetail)
                 .child(UiMarkdown.of("memory-entry-content", hardBreaks(entry.content())));
+    }
+
+    /** {@code body} as the entry dialog over the page, in place of one open already. */
+    public static UiPatch dialog(String title, UiNode body) {
+        UiDialog dialog = UiDialog.of(title, null, body);
+        dialog.setId(DIALOG_ID);
+        return UiPatch.of()
+                .patch(UiPatch.Operation.remove(DIALOG_ID))
+                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+    }
+
+    /** The name of an agent by its id; null where there is none, and for every id without {@code agentManagement}. */
+    public static Function<AgentId, String> agentNames(AgentManagement agentManagement) {
+        if (agentManagement == null) return id -> null;
+        return id -> {
+            try {
+                return agentManagement.findAgentById(id)
+                        .map(agent -> agent.definition().name()).orElse(null);
+            } catch (RuntimeException e) {
+                return null;   // a name is a nicety; the id stands in
+            }
+        };
     }
 
     /** Entries are written like notes, and Markdown would run single line breaks together. */

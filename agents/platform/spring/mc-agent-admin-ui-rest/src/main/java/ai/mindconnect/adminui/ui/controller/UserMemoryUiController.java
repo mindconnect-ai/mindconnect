@@ -8,7 +8,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
@@ -66,7 +65,7 @@ public class UserMemoryUiController {
     public UiPatch view(@CurrentUser UserId me, @PathVariable("row") String row) {
         return own(me, row)
                 .flatMap(r -> memory.read(r.userId(), r.agentId(), r.name()))
-                .map(entry -> dialog(entry.name(), UserMemoryComponent.detail(entry, agentNames())))
+                .map(entry -> UserMemoryComponent.dialog(entry.name(), UserMemoryComponent.detail(entry, agentNames())))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("That memory is gone.").title("Not found")));
     }
 
@@ -92,27 +91,6 @@ public class UserMemoryUiController {
     }
 
     Function<AgentId, String> agentNames() {
-        return agentNames(agentManagement);
+        return UserMemoryComponent.agentNames(agentManagement);
     }
-
-    static Function<AgentId, String> agentNames(AgentManagement agentManagement) {
-        if (agentManagement == null) return id -> null;
-        return id -> {
-            try {
-                return agentManagement.findAgentById(id)
-                        .map(agent -> agent.definition().name()).orElse(null);
-            } catch (RuntimeException e) {
-                return null;   // a name is a nicety; the id stands in
-            }
-        };
-    }
-
-    static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(UserMemoryComponent.DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(UserMemoryComponent.DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
-
 }

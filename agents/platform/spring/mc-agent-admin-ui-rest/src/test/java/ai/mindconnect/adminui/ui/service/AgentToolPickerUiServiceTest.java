@@ -1,6 +1,5 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
-import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -23,7 +22,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -37,14 +35,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * definition. On binds a tool, Search binds it deferred, Off removes it; every
  * click saves and redraws the picker and the tool table in place.
  */
-class AgentToolPickerUiControllerTest {
+class AgentToolPickerUiServiceTest {
 
     private static final UserId ALICE = UserId.of("alice");
 
     private final ObjectMapper json = new ObjectMapper();
     private AgentManagement agents;
     private ManagedAgent scout;
-    private AgentToolPickerUiController controller;
+    private AgentToolPickerUiService service;
 
     @BeforeEach
     void setUp() {
@@ -74,9 +72,8 @@ class AgentToolPickerUiControllerTest {
             }
         };
         var mappers = new JsonMapperFactory(List.of());
-        var detail = new AgentDetailView(registry, agent -> java.util.Optional.empty(), mappers, tools);
-        controller = new AgentToolPickerUiController(registry, tools, json, detail,
-                new StaticListableBeanFactory().getBeanProvider(ai.mindconnect.chatui.ui.ChatConnections.class));
+        var detail = new AgentDetailView(registry, Optional::empty, mappers, tools);
+        service = new AgentToolPickerUiService(registry, tools, json, detail, Optional::empty);
     }
 
     private String base() {
@@ -96,7 +93,7 @@ class AgentToolPickerUiControllerTest {
     void theDialogOffersEveryRegistryToolWithSwitchesOnTheAgent() throws Exception {
         bind(ToolBinding.of("read_file"));
 
-        String out = json.writeValueAsString(controller.toolPickerDialog(scout.id().value(), ALICE).getBody());
+        String out = json.writeValueAsString(service.toolPickerDialog(scout.id().value(), ALICE));
 
         assertThat(out)
                 .contains("\"id\":\"tool-picker-dialog\"", "\"id\":\"" + ToolPickerComponent.BODY_ID + "\"")
@@ -110,7 +107,7 @@ class AgentToolPickerUiControllerTest {
     @Test
     void onBindsANewToolAsTheEmptyAddFormWould_andRedrawsPickerAndTable() throws Exception {
         String out = json.writeValueAsString(
-                controller.setTool(scout.id().value(), "bash", ToolState.ON, ALICE).getBody());
+                service.setTool(scout.id().value(), "bash", ToolState.ON, ALICE));
 
         assertThat(bound()).singleElement().satisfies(t -> {
             assertThat(t.name()).isEqualTo("bash");
@@ -131,7 +128,7 @@ class AgentToolPickerUiControllerTest {
         bind(ToolBinding.of("web_search").withDescription("Search the web").withNeedsApproval(true)
                 .withOverrides(Map.of("region", "de")));
 
-        controller.setTool(scout.id().value(), "web_search", ToolState.SEARCH, ALICE);
+        service.setTool(scout.id().value(), "web_search", ToolState.SEARCH, ALICE);
 
         assertThat(bound()).singleElement().satisfies(t -> {
             assertThat(t.deferred()).isTrue();
@@ -140,7 +137,7 @@ class AgentToolPickerUiControllerTest {
             assertThat(t.overrides()).containsEntry("region", "de");
         });
 
-        controller.setTool(scout.id().value(), "web_search", ToolState.OFF, ALICE);
+        service.setTool(scout.id().value(), "web_search", ToolState.OFF, ALICE);
 
         assertThat(bound()).isEmpty();
     }
@@ -149,7 +146,7 @@ class AgentToolPickerUiControllerTest {
     void aGroupSwitchSetsEveryToolOfTheGroup() {
         bind(ToolBinding.of("web_search"));
 
-        controller.setToolGroup(scout.id().value(), "files", ToolState.SEARCH, ALICE);
+        service.setToolGroup(scout.id().value(), "files", ToolState.SEARCH, ALICE);
 
         assertThat(bound()).extracting(ToolBinding::name, ToolBinding::deferred)
                 .containsExactlyInAnyOrder(

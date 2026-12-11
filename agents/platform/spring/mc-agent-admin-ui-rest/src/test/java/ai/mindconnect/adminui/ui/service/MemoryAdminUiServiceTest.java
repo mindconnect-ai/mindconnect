@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent.Row;
@@ -12,8 +12,6 @@ import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agentrest.auth.CurrentUserResolver;
-import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.Email;
@@ -22,8 +20,7 @@ import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.util.List;
@@ -31,7 +28,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static ai.mindconnect.adminui.ui.controller.UserMemoryUiControllerTest.json;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -39,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the one user of an installation without sign-in too. In the open default namespace with
  * sign-in on, each user sees and deletes only their own.
  */
-class MemoryAdminUiControllerTest {
+class MemoryAdminUiServiceTest {
 
     private static final UserId ALICE = UserId.of("alice");
     private static final UserId BOB = UserId.of("bob");
@@ -47,7 +43,7 @@ class MemoryAdminUiControllerTest {
 
     private final UserMemoryService memory = new UserMemoryService(new InMemoryUserMemoryRepository(ScopeSupplier.local()));
     private final AtomicReference<UserId> caller = new AtomicReference<>(ALICE);
-    private final MemoryAdminUiController controller = controller(openDefault(), false);
+    private final MemoryAdminUiService service = service(openDefault(), false);
 
     @Test
     void thePageListsEveryUsersEntriesWithTheUser() throws Exception {
@@ -55,7 +51,7 @@ class MemoryAdminUiControllerTest {
                 .withContent("c"));
         memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").withContent("c"));
 
-        String page = json(controller.list(null, null));
+        String page = json(service.list(null, null));
 
         assertThat(page).contains("/admin/memories", UserMemoryComponent.ADMIN_TABLE_ID, "Memory (2)",
                 "Head of purchasing", "Java 21", "\"alice\"", "\"bob\"");
@@ -67,7 +63,7 @@ class MemoryAdminUiControllerTest {
                 .withContent("c"));
         memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").withContent("c"));
 
-        assertThat(json(controller.search(Map.of("q", "ALI")))).contains("Head of purchasing")
+        assertThat(json(service.search(Map.of("q", "ALI")))).contains("Head of purchasing")
                 .doesNotContain("Java 21");
     }
 
@@ -76,8 +72,8 @@ class MemoryAdminUiControllerTest {
         MemoryEntry bobs = memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21")
                 .withContent("c")).entry();
 
-        assertThat(json(controller.view(Row.of(bobs).id()))).contains("Java 21");
-        assertThat(json(controller.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
+        assertThat(json(service.view(Row.of(bobs).id()))).contains("Java 21");
+        assertThat(json(service.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
         assertThat(memory.list(UserId.of("bob"))).isEmpty();
     }
 
@@ -88,11 +84,11 @@ class MemoryAdminUiControllerTest {
         memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(AgentId.of("sec")).withContent("c"));
 
-        assertThat(json(controller.search(Map.of("agent", "shared")))).contains("Head of purchasing")
+        assertThat(json(service.search(Map.of("agent", "shared")))).contains("Head of purchasing")
                 .doesNotContain("Egencia");
-        assertThat(json(controller.search(Map.of("agent", "sec")))).contains("Egencia")
+        assertThat(json(service.search(Map.of("agent", "sec")))).contains("Egencia")
                 .doesNotContain("Head of purchasing");
-        assertThat(json(controller.list(null, null))).as("the filter offers the agent that keeps entries")
+        assertThat(json(service.list(null, null))).as("the filter offers the agent that keeps entries")
                 .contains("Agent: sec", "All memories");
     }
 
@@ -106,7 +102,7 @@ class MemoryAdminUiControllerTest {
         memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
                 .withContent("c"));
 
-        String tab = json(controller.agentTab(secretary.id(), secretary.tools()).orElseThrow());
+        String tab = json(service.agentTab(secretary.id(), secretary.tools()).orElseThrow());
 
         assertThat(tab).contains(UserMemoryComponent.AGENT_TABLE_ID, "Egencia", "Marriott", "\"alice\"", "\"bob\"",
                 "?agent=" + secretary.id().value()).doesNotContain("Head of purchasing");
@@ -115,12 +111,12 @@ class MemoryAdminUiControllerTest {
     @Test
     void anAgentOnTheSharedMemoryHasNoTabUnlessEntriesOfItsOwnAreLeft() throws Exception {
         Agent chat = agent("default-chat", null);
-        assertThat(controller.agentTab(chat.id(), chat.tools())).isEmpty();
-        assertThat(controller.agentTab(agent("plain", "user").id(), agent("plain", "user").tools())).isEmpty();
+        assertThat(service.agentTab(chat.id(), chat.tools())).isEmpty();
+        assertThat(service.agentTab(agent("plain", "user").id(), agent("plain", "user").tools())).isEmpty();
 
         memory.write(NewMemory.of(UserId.of("alice"), "old", MemoryType.USER, "Left from before")
                 .withAgentId(chat.id()).withContent("c"));
-        assertThat(json(controller.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before", "Left from before");
+        assertThat(json(service.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before", "Left from before");
     }
 
     @Test
@@ -129,7 +125,7 @@ class MemoryAdminUiControllerTest {
         MemoryEntry travel = memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(secretary.id()).withContent("c")).entry();
 
-        String patch = json(controller.delete(Row.of(travel).id(), secretary.id().value()));
+        String patch = json(service.delete(Row.of(travel).id(), secretary.id().value()));
 
         assertThat(patch).contains(UserMemoryComponent.AGENT_TABLE_ID, "Memory deleted")
                 .doesNotContain(UserMemoryComponent.ADMIN_TABLE_ID);
@@ -147,13 +143,13 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void withoutTheMemoryThePageSaysSo() throws Exception {
-        assertThat(json(new MemoryAdminUiController(runtimeWith(null), oversight(openDefault(), false),
-                currentUsers()).list(null, null))).contains("keeps no memory");
+        assertThat(json(new MemoryAdminUiService(Optional::empty, Optional::empty, oversight(openDefault(), false),
+                this::caller).list(null, null))).contains("keeps no memory");
     }
 
     @Test
     void inTheOpenDefaultNamespaceWithSignInEachUserSeesOnlyTheirOwnEntries() throws Exception {
-        MemoryAdminUiController signedIn = controller(openDefault(), true);
+        MemoryAdminUiService signedIn = service(openDefault(), true);
         Agent secretary = agent("secretary", "agent");
         MemoryEntry alices = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(secretary.id()).withContent("c")).entry();
@@ -177,7 +173,7 @@ class MemoryAdminUiControllerTest {
     @Test
     void onceTheDefaultNamespaceNamesItsAdminsAnAdminSeesEveryUsersEntriesAgain() throws Exception {
         Email carols = openDefault().actor(CAROL).email();
-        MemoryAdminUiController signedIn = controller(new DefaultNamespaceService(new InMemoryNamespaceRepository(),
+        MemoryAdminUiService signedIn = service(new DefaultNamespaceService(new InMemoryNamespaceRepository(),
                 Namespace.DEFAULT, Clock.systemUTC(), List.of(), id -> Optional.empty(),
                 DefaultNamespaceService.DEFAULT_EMAIL_DOMAIN, List.of(carols)), true);
         memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
@@ -189,20 +185,13 @@ class MemoryAdminUiControllerTest {
                 .doesNotContain("only your own");
     }
 
-    private MemoryAdminUiController controller(NamespaceService namespaces, boolean authEnabled) {
-        return new MemoryAdminUiController(runtimeWith(memory), oversight(namespaces, authEnabled), currentUsers());
+    private MemoryAdminUiService service(NamespaceService namespaces, boolean authEnabled) {
+        return new MemoryAdminUiService(() -> Optional.of(memory), Optional::empty, oversight(namespaces, authEnabled),
+                this::caller);
     }
 
-    /** The runtime as the controller finds it: with {@code memory}, or without any for null. */
-    private static ObjectProvider<PluginRegistry> runtimeWith(UserMemoryService memory) {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        if (memory != null) {
-            registry.provide(UserMemoryService.class, () -> memory);
-        }
-        registry.start();
-        var beans = new StaticListableBeanFactory();
-        beans.addBean("registry", registry);
-        return beans.getBeanProvider(PluginRegistry.class);
+    private Optional<UserId> caller() {
+        return Optional.ofNullable(caller.get());
     }
 
     private static DefaultNamespaceService openDefault() {
@@ -220,9 +209,7 @@ class MemoryAdminUiControllerTest {
         return new Oversight(registry);
     }
 
-    private CurrentUsers currentUsers() {
-        var beans = new StaticListableBeanFactory();
-        beans.addBean("resolver", (CurrentUserResolver) () -> Optional.ofNullable(caller.get()));
-        return new CurrentUsers(beans.getBeanProvider(CurrentUserResolver.class), true, "dev");
+    private static String json(Object node) throws Exception {
+        return new ObjectMapper().findAndRegisterModules().writeValueAsString(node);
     }
 }

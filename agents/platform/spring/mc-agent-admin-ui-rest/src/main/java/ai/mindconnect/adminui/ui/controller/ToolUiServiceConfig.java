@@ -1,0 +1,48 @@
+package ai.mindconnect.adminui.ui.controller;
+
+import ai.mindconnect.adminui.service.ToolTestService;
+import ai.mindconnect.adminui.ui.service.AgentDetailView;
+import ai.mindconnect.adminui.ui.service.AgentToolPickerUiService;
+import ai.mindconnect.adminui.ui.service.AgentToolUiService;
+import ai.mindconnect.adminui.ui.service.ToolCatalogUiService;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.chatui.ui.ChatConnections;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.plugin.PluginRegistry;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.Optional;
+
+/** Makes the UI services of the tool screens — the catalog, an agent's tools, its picker; optional beans are looked up at each use. */
+@Configuration
+public class ToolUiServiceConfig {
+
+    @Bean
+    AgentToolUiService agentToolUiService(PluginRegistry registry, ToolRegistry toolRegistry,
+                                          ToolTestService toolTestService, ObjectMapper objectMapper,
+                                          AgentDetailView detail, JsonMapperFactory json) {
+        return new AgentToolUiService(registry, toolRegistry, toolTestService, objectMapper, detail, json);
+    }
+
+    @Bean
+    AgentToolPickerUiService agentToolPickerUiService(PluginRegistry registry, ToolRegistry toolRegistry,
+                                                      ObjectMapper objectMapper, AgentDetailView detail,
+                                                      ObjectProvider<ChatConnections> connections) {
+        return new AgentToolPickerUiService(registry, toolRegistry, objectMapper, detail,
+                () -> Optional.ofNullable(connections.getIfAvailable()));
+    }
+
+    @Bean
+    ToolCatalogUiService toolCatalogUiService(ToolRegistry toolRegistry, ToolTestService toolTestService,
+                                              ObjectProvider<McpRegistryAdmin> mcpRegistryAdmin,
+                                              ObjectProvider<ToolRepository> toolRepository, JsonMapperFactory json) {
+        return new ToolCatalogUiService(toolRegistry, toolTestService,
+                () -> Optional.ofNullable(mcpRegistryAdmin.getIfAvailable()),
+                () -> Optional.ofNullable(toolRepository.getIfAvailable()), json);
+    }
+}

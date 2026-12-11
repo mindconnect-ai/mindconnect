@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.ui.service.SkillUiService;
 import ai.mindconnect.adminui.ui.service.TestAccess;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.NoSessionManagement;
@@ -51,10 +52,9 @@ class SignedOutCallerTest {
         noCaller.addBean("resolver", (CurrentUserResolver) Optional::empty);
         CurrentUsers nobody = new CurrentUsers(noCaller.getBeanProvider(CurrentUserResolver.class), true, "dev");
 
-        var skills = new StaticListableBeanFactory();
-        skills.addBean("skillRepository", new InMemorySkillRepository(ScopeSupplier.local()));
-        var skillController = new SkillUiController(skills.getBeanProvider(SkillRepository.class),
-                UserSkillDirectory.of("off"), TestAccess.none());
+        SkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
+        var skillController = new SkillUiController(new SkillUiService(() -> Optional.of(repository),
+                UserSkillDirectory.of("off"), TestAccess.none()));
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, OneAgent::new);

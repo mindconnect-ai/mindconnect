@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.ui.controller;
+package ai.mindconnect.adminui.ui.service;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.starter.namespace.NamespaceToolPaths;

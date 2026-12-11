@@ -81,7 +81,7 @@ class AgentUiServiceTest {
         service = new AgentUiService(registry,
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
                 Optional::empty,
-                new AgentDetailView(registry, agent -> Optional.empty(),
+                new AgentDetailView(registry, Optional::empty,
                         new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
                 TestAccess.definitionAccess(namespaces,
                         () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));

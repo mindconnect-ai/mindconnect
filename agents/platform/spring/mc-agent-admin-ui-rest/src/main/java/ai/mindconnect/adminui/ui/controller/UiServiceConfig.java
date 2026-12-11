@@ -5,8 +5,14 @@ import ai.mindconnect.adminui.ui.service.AccessUiService;
 import ai.mindconnect.adminui.ui.service.AgentDetailView;
 import ai.mindconnect.adminui.ui.service.AgentUiService;
 import ai.mindconnect.adminui.ui.service.DefinitionAccess;
+import ai.mindconnect.adminui.ui.service.MemoryAdminUiService;
 import ai.mindconnect.adminui.ui.service.NamespaceGroupUiService;
-import ai.mindconnect.adminui.ui.view.AgentSetting;
+import ai.mindconnect.adminui.ui.service.SkillUiService;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.session.directory.UserSkillDirectory;
+import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -36,10 +42,9 @@ public class UiServiceConfig {
     }
 
     @Bean
-    AgentDetailView agentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi,
+    AgentDetailView agentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiService> memory,
                                     JsonMapperFactory json, ToolRegistry toolRegistry) {
-        return new AgentDetailView(registry, agent -> Optional.ofNullable(memoryUi.getIfAvailable())
-                .flatMap(memory -> memory.agentTab(agent.id(), AgentSetting.tools(agent))), json, toolRegistry);
+        return new AgentDetailView(registry, () -> Optional.ofNullable(memory.getIfAvailable()), json, toolRegistry);
     }
 
     @Bean
@@ -71,5 +76,21 @@ public class UiServiceConfig {
                                   DefinitionAccess access) {
         return new AgentUiService(registry, llmConfigService, objectMapper,
                 () -> Optional.ofNullable(skillRepository.getIfAvailable()), detail, access);
+    }
+
+    @Bean
+    SkillUiService skillUiService(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory,
+                                  DefinitionAccess access) {
+        return new SkillUiService(() -> Optional.ofNullable(repository.getIfAvailable()), userSkillDirectory, access);
+    }
+
+    /** The memory and the agents are found once, in the runtime's registry if there is one. */
+    @Bean
+    MemoryAdminUiService memoryAdminUiService(ObjectProvider<PluginRegistry> registry, Oversight oversight,
+                                              CurrentUsers currentUsers) {
+        Optional<PluginRegistry> found = registry.stream().findFirst();
+        Optional<UserMemoryService> memory = found.flatMap(plugins -> plugins.find(UserMemoryService.class));
+        Optional<AgentManagement> agentManagement = found.flatMap(plugins -> plugins.find(AgentManagement.class));
+        return new MemoryAdminUiService(() -> memory, () -> agentManagement, oversight, currentUsers::current);
     }
 }

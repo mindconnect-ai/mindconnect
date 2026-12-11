@@ -19,10 +19,11 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.adminui.ui.view.AgentSetting;
 
 /**
  * Builds an agent's detail screen for the signed-in user. Saving the agent
@@ -33,21 +34,21 @@ public class AgentDetailView {
 
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
-    /** The "Memory" tab of an agent — what it keeps about its users; empty where there is no memory. */
-    private final Function<ManagedAgent, Optional<UiNode>> memoryTab;
+    /** Optional: draws the "Memory" tab of an agent — what it keeps about its users. */
+    private final Supplier<Optional<MemoryAdminUiService>> memory;
     /** The mapper the tool components write with, made once rather than on every render. */
     private final ObjectMapper json;
     private final ToolRegistry toolRegistry;
     private final PluginRegistry registry;
     private final SessionOwnership ownership;
 
-    public AgentDetailView(PluginRegistry registry, Function<ManagedAgent, Optional<UiNode>> memoryTab,
+    public AgentDetailView(PluginRegistry registry, Supplier<Optional<MemoryAdminUiService>> memory,
                            JsonMapperFactory json, ToolRegistry toolRegistry) {
         this.toolRegistry = toolRegistry;
         this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
-        this.memoryTab = memoryTab;
+        this.memory = memory;
         this.json = json.create();
         this.ownership = new SessionOwnership(registry);
     }
@@ -101,6 +102,6 @@ public class AgentDetailView {
     }
 
     private UiNode memoryTab(ManagedAgent agent) {
-        return memoryTab.apply(agent).orElse(null);
+        return memory.get().flatMap(tab -> tab.agentTab(agent.id(), AgentSetting.tools(agent))).orElse(null);
     }
 }

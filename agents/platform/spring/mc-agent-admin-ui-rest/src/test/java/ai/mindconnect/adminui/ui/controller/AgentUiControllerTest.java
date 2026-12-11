@@ -5,6 +5,7 @@ import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
 import ai.mindconnect.adminui.ui.service.AgentDetailView;
+import ai.mindconnect.adminui.ui.service.AgentToolUiService;
 import ai.mindconnect.adminui.ui.service.AgentUiService;
 import ai.mindconnect.adminui.ui.service.TestAccess;
 import ai.mindconnect.agent.SessionId;
@@ -93,7 +94,7 @@ class AgentUiControllerTest {
                 new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
                         new InMemoryLlmPriceRepository(TenantScope.local())),
                 json, Optional::empty,
-                new AgentDetailView(registry, agent -> Optional.empty(), new JsonMapperFactory(List.of()),
+                new AgentDetailView(registry, Optional::empty, new JsonMapperFactory(List.of()),
                         (binding, owner) -> Optional.empty()),
                 TestAccess.none());
         // The tools screen on an agent that is gone by the time its tools are saved: found once, then no more.
@@ -104,8 +105,9 @@ class AgentUiControllerTest {
         vanishing.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        var tools = new AgentToolUiController(vanishing, noTools, new ToolTestService(noTools, mappers), json,
-                new AgentDetailView(vanishing, agent -> Optional.empty(), mappers, noTools), mappers);
+        var tools = new AgentToolUiController(new AgentToolUiService(vanishing, noTools,
+                new ToolTestService(noTools, mappers), json, new AgentDetailView(vanishing, Optional::empty, mappers, noTools),
+                mappers));
         mvc = MockMvcBuilders.standaloneSetup(new AgentUiController(service), tools)
                 .setControllerAdvice(new UiServiceAdvice())
                 .setCustomArgumentResolvers(new CallerResolver())
