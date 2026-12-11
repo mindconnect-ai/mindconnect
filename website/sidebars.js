@@ -4,6 +4,7 @@
 const sidebars = {
   mainSidebar: [
     'intro',
+    'about-this-version',
     {
       type: 'category',
       label: 'Agents',
