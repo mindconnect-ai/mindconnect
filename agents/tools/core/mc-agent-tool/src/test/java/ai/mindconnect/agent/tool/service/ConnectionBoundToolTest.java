@@ -14,7 +14,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.agent.tool.port.out.ConnectedTool;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
@@ -131,7 +131,7 @@ class ConnectionBoundToolTest {
     void an_agent_can_bind_the_same_tool_twice_by_pinning_the_account() {
         // The mechanism that already exists (AliasTool + PinnedParamsTool),
         // now pointing at a connection: two names, two mailboxes, one tool.
-        Connections available = connections(connection("privat", true), connection("arbeit", false));
+        ConnectionResolver available = connections(connection("privat", true), connection("arbeit", false));
         RecordingTool recording = new RecordingTool();
 
         ToolBinding binding = ToolBinding.of("email_arbeit_list").withOverrides(Map.of("tool", "email_list", "fixedParameters", Map.of("account", "arbeit")));
@@ -156,7 +156,7 @@ class ConnectionBoundToolTest {
 
     // ── fixtures ────────────────────────────────────────────────────────────
 
-    private static Tool bind(Tool tool, ConnectionSpec spec, Connections available) {
+    private static Tool bind(Tool tool, ConnectionSpec spec, ConnectionResolver available) {
         return ConnectionBoundTool.wrap(tool, spec, available, Optional.of(SCOPE));
     }
 
@@ -170,9 +170,9 @@ class ConnectionBoundToolTest {
         return (Map<String, Object>) properties(tool).get(name);
     }
 
-    private static Connections connections(ToolConnection... available) {
+    private static ConnectionResolver connections(ToolConnection... available) {
         List<ToolConnection> all = List.of(available);
-        return new Connections() {
+        return new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) { return all; }
             @Override public Optional<ToolConnection> resolve(UserId userId, String provider, String key) {
                 return key == null || key.isBlank()

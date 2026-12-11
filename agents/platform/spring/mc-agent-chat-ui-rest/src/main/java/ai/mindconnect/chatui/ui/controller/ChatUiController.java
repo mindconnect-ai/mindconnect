@@ -38,7 +38,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.tools.todo.TodoListService;
-import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.chatui.ui.component.TaskCardComponent;

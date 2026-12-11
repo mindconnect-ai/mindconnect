@@ -10,10 +10,10 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore;
-import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
-import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
-import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
+import ai.mindconnect.mcp.gateway.adapter.memory.InMemoryMcpDiscoveryStore;
+import ai.mindconnect.mcp.gateway.adapter.memory.InMemoryMcpServerRepository;
+import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
+import ai.mindconnect.mcp.gateway.service.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 

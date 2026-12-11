@@ -12,8 +12,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
 import ai.mindconnect.extension.domain.Extension;
@@ -178,7 +178,7 @@ class NamespaceSeedingTest {
     }
 
     private static AgentManagement agentStore() {
-        return new ai.mindconnect.agent.management.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))));
+        return new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))));
     }
 
     private List<String> ledger(Namespace namespace) {

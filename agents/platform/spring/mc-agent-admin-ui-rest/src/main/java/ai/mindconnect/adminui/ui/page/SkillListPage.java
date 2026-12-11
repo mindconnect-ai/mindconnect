@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.page;
 
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.SkillListComponent;
-import ai.mindconnect.agent.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.ui.model.UiPage;
 
 import java.util.List;

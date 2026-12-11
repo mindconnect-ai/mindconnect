@@ -19,7 +19,7 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
-import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -67,7 +67,7 @@ public final class NamespacePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(NamespaceRepositoryFactory.class, () -> InMemoryNamespaceRepository::new);
-        registry.provideDefault(UserEmails.class, UserEmails::none);
+        registry.provideDefault(UserEmailResolver.class, UserEmailResolver::none);
         registry.provide(NamespaceRepository.class,
                 () -> encrypting(registry.get(NamespaceRepositoryFactory.class).namespaces(), registry));
         // One purge that asks for the others when a namespace is deleted: by then the host has contributed them.
@@ -80,7 +80,7 @@ public final class NamespacePlugin implements Plugin {
             String emailDomain = registry.setting(EMAIL_DOMAIN);
             return new DefaultNamespaceService(registry.get(NamespaceRepository.class),
                     new Namespace(registry.setting(SharedSetting.NAMESPACE)), Clock.systemUTC(), List.of(every),
-                    registry.get(UserEmails.class), emailDomain, admins(registry.setting(DEFAULT_ADMINS), emailDomain));
+                    registry.get(UserEmailResolver.class), emailDomain, admins(registry.setting(DEFAULT_ADMINS), emailDomain));
         });
         registry.contribute(EnvVarSource.class, new EnvVarSource(() -> new NamespaceEnvVarResolver(
                 registry.get(NamespaceRepository.class), registry.get(ScopeSupplier.class))));

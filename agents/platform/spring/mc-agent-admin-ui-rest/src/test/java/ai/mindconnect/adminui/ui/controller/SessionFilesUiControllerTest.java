@@ -14,7 +14,7 @@ import java.util.zip.ZipInputStream;
 import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.RepositorySessionManagement;
+import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedSession;

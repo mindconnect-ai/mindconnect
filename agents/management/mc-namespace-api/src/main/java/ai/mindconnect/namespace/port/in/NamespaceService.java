@@ -13,7 +13,7 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
-import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
 
 /**
  * What the installation does with namespaces: creates them, invites people
@@ -26,7 +26,7 @@ import ai.mindconnect.namespace.port.out.UserEmails;
  * <p>Who may do what follows {@link NamespaceRole}; deleting stays with the
  * creator alone. Everything here takes a {@link UserId}, because that is what
  * a request carries, and turns it into an {@link Actor} with the e-mail from
- * {@link UserEmails} — the namespaces themselves list people by {@link Email}.
+ * {@link UserEmailResolver} — the namespaces themselves list people by {@link Email}.
  *
  * <p>Deleting a namespace runs every {@link NamespacePurge} first; a purge that
  * fails keeps the record, so the deletion can be tried again.

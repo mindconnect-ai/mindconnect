@@ -24,7 +24,7 @@ import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.plugin.Plugin;

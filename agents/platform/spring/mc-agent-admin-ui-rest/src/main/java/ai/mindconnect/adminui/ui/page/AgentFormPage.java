@@ -16,7 +16,7 @@ public final class AgentFormPage extends AdminPage {
     private final String defaultModel;
     private final java.util.List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
-    private final ai.mindconnect.agent.skill.port.out.SkillRepository skillRepository;
+    private final ai.mindconnect.agent.management.skill.port.out.SkillRepository skillRepository;
 
     /**
      * @param agent        {@code null} for the new-agent form
@@ -27,7 +27,7 @@ public final class AgentFormPage extends AdminPage {
                           String defaultModel,
                           java.util.List<ManagedAgent> all,
                           com.fasterxml.jackson.databind.ObjectMapper objectMapper,
-                          ai.mindconnect.agent.skill.port.out.SkillRepository skillRepository) {
+                          ai.mindconnect.agent.management.skill.port.out.SkillRepository skillRepository) {
         this.agent = agent;
         this.llmConfigService = llmConfigService;
         this.defaultModel = defaultModel;

@@ -68,7 +68,7 @@ class SchemaToolTest {
             @Override public boolean cancelRequested() { return false; }
         });
 
-        assertThat(turn.events()).isNotNull();
+        assertThat(turn.turnEventListener()).isNotNull();
         assertThat(turn.sessionId()).isEqualTo(SessionId.of("local"));
     }
 }

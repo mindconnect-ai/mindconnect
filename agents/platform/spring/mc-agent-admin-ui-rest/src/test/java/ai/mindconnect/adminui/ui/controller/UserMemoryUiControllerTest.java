@@ -8,7 +8,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
-import ai.mindconnect.agent.management.RepositoryAgentManagement;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;

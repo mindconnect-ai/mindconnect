@@ -24,7 +24,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.management.ManagementPlugin;
+import ai.mindconnect.agent.management.plugin.ManagementPlugin;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;

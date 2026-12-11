@@ -47,7 +47,7 @@ ai.mindconnect.agent.tools.virtualenv.VirtualEnvClientException has 2 constructo
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider has 2 constructors
 ai.mindconnect.agentrest.controller.MemoryApiController has 2 constructors
 ai.mindconnect.agentrest.dto.StartSessionRequest has 3 constructors
-ai.mindconnect.office.tools.CalendarAccounts has 2 constructors
+ai.mindconnect.agent.tools.calendar.CalendarAccounts has 2 constructors
 ai.mindconnect.calendar.domain.CalendarEvent has 2 constructors
 ai.mindconnect.calendar.domain.CalendarStoreException has 2 constructors
 ai.mindconnect.calendar.domain.EventDraft has 2 constructors
@@ -83,8 +83,8 @@ ai.mindconnect.mcp.proxy.McpProxyException has 2 constructors
 ai.mindconnect.mcp.proxy.McpSessionRegistry has 2 constructors
 ai.mindconnect.mcp.proxy.SdkMcpProxy has 2 constructors
 ai.mindconnect.namespace.service.DefaultNamespaceService has 5 constructors
-ai.mindconnect.office.tools.CalendarTools has 2 constructors
-ai.mindconnect.office.tools.MailTools has 3 constructors
+ai.mindconnect.agent.tools.calendar.CalendarTools has 2 constructors
+ai.mindconnect.agent.tools.mail.MailTools has 3 constructors
 ai.mindconnect.user.adapter.tool.StoredUserToolSource has 2 constructors
 ai.mindconnect.user.domain.User has 4 constructors
 ai.mindconnect.user.service.DefaultApiTokenService has 2 constructors

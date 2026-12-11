@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.namespace;
 
-import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
+import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Bean;
  * the purge belongs to an enabled, present gateway only.
  */
 @AutoConfiguration(afterName = "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration")
-@ConditionalOnClass(name = "ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway")
+@ConditionalOnClass(name = "ai.mindconnect.mcp.gateway.service.LocalMcpGateway")
 @ConditionalOnProperty(prefix = "mindconnect.mcp", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class McpGatewayPurgeAutoConfiguration {
 

@@ -1,9 +1,9 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;

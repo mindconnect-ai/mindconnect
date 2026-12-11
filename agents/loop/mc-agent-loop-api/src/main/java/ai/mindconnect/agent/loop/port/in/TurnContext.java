@@ -16,24 +16,24 @@ import ai.mindconnect.agent.loop.port.out.TurnJournal;
  * every resume — which is what lets one loop serve every turn and keep
  * nothing of any.
  *
- * @param turnId    identifies the turn, from its start through every resume.
- *                  The caller chooses it: it must be known before the turn
- *                  runs, to cancel it and to tell a repeated start from a
- *                  new one. Every message the turn writes carries it as its
- *                  {@code turnId}
- * @param sessionId tells the model and the tools who they work for
- * @param events    where the turn's events go; {@code event -> { }} when
- *                  nobody watches
- * @param steering  what the user says while the turn runs; {@code List::of}
- *                  when the turn cannot be steered
- * @param advisors  turn-level policy around each round, in list order,
- *                  first advisor outermost
+ * @param turnId            identifies the turn, from its start through every resume.
+ *                          The caller chooses it: it must be known before the turn
+ *                          runs, to cancel it and to tell a repeated start from a
+ *                          new one. Every message the turn writes carries it as its
+ *                          {@code turnId}
+ * @param sessionId         tells the model and the tools who they work for
+ * @param turnEventListener where the turn's events go; {@code event -> { }} when
+ *                          nobody watches
+ * @param steering          what the user says while the turn runs; {@code List::of}
+ *                          when the turn cannot be steered
+ * @param advisors          turn-level policy around each round, in list order,
+ *                          first advisor outermost
  */
 public record TurnContext(
         TurnId turnId,
         SessionId sessionId,
         TurnJournal journal,
-        TurnEventListener events,
+        TurnEventListener turnEventListener,
         SteeringInbox steering,
         List<AgentRoundAdvisor> advisors
 ) {

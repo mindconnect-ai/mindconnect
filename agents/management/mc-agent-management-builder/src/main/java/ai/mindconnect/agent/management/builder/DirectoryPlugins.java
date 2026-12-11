@@ -13,8 +13,8 @@ import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 

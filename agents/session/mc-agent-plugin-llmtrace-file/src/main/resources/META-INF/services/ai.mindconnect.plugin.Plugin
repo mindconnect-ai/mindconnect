@@ -1,1 +1,1 @@
-ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRepositoryPlugin
+ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin

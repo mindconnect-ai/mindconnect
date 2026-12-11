@@ -159,7 +159,7 @@ public class PostgresPersistenceConfig {
                 JsonMapperFactory json) {
             java.nio.file.Path dataDir = java.nio.file.Path.of(baseDir);
             return new ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory(mindconnectSql, dataDir,
-                    new ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpStoreFactory(dataDir, json), json);
+                    new ai.mindconnect.mcp.gateway.adapter.file.FileMcpStoreFactory(dataDir, json), json);
         }
     }
 

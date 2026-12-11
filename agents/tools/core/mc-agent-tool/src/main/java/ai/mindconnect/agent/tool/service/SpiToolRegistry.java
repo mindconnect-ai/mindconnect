@@ -8,7 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -346,9 +346,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     private Tool bindConnection(Optional<ConnectionSpec> declared, Tool tool, Optional<ToolCallScope> caller) {
         if (declared.isEmpty() || tool == null) return tool;
         ConnectionSpec spec = declared.get();
-        Connections lookup = environment == null
-                ? Connections.none()
-                : environment.get(Connections.class).orElse(Connections.none());
+        ConnectionResolver lookup = environment == null
+                ? ConnectionResolver.none()
+                : environment.get(ConnectionResolver.class).orElse(ConnectionResolver.none());
         return ConnectionBoundTool.wrap(tool, spec, lookup, caller);
     }
 

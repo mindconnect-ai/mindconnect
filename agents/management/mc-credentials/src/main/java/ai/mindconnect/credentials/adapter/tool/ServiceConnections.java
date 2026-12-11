@@ -1,7 +1,7 @@
 package ai.mindconnect.credentials.adapter.tool;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
@@ -27,7 +27,7 @@ import java.util.function.UnaryOperator;
  * passes through, and a token is worth renewing exactly when somebody is about
  * to use it.
  */
-public class ServiceConnections implements Connections {
+public class ServiceConnections implements ConnectionResolver {
 
     private final ConnectionService connectionService;
     private final UnaryOperator<Connection> renew;

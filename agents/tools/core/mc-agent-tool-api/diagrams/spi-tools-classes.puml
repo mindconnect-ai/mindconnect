@@ -20,10 +20,10 @@ package tool {
     +set(registry: ToolRegistry): void
     +get(): ToolRegistry
   }
-  interface Connections {
+  interface ConnectionResolver {
     +getConnections(userId: UserId, provider: String): List<ToolConnection>
     +resolve(userId: UserId, provider: String, key: String): Optional<ToolConnection>
-    {static} +none(): Connections
+    {static} +none(): ConnectionResolver
   }
   class ConnectionTest {
     -ok: boolean
@@ -161,10 +161,10 @@ package tool {
   class ConnectionBoundTool {
     -delegate: ConnectedTool
     -spec: ConnectionSpec
-    -connections: Connections
+    -connectionResolver: ConnectionResolver
     -userId: UserId
-    -ConnectionBoundTool(delegate: ConnectedTool, spec: ConnectionSpec, connections: Connections, userId: UserId)
-    {static} +wrap(delegate: Tool, spec: ConnectionSpec, connections: Connections, scope: ToolCallScope): Tool
+    -ConnectionBoundTool(delegate: ConnectedTool, spec: ConnectionSpec, connectionResolver: ConnectionResolver, userId: UserId)
+    {static} +wrap(delegate: Tool, spec: ConnectionSpec, connectionResolver: ConnectionResolver, scope: ToolCallScope): Tool
     +definition(): ToolDefinition
     +execute(call: ToolCall): ToolOutput
     -available(param: ConnectionParam): List<ToolConnection>
@@ -484,7 +484,7 @@ ToolRegistry <|.. SpiToolRegistry
 Tool <|.. DescribedTool
 ConnectionTester ..> ConnectionTest
 ToolRegistryRef --> ToolRegistry : registry
-Connections ..> ToolConnection
+ConnectionResolver ..> ToolConnection
 ToolAdvisor ..> Result2
 Invocation --> ToolCallScope : scope
 Result ..> Result2
@@ -499,7 +499,7 @@ MultiToolProvider ..> ConnectionTester
 MultiToolProvider ..> Tool
 ConnectionBoundTool --> ConnectedTool : delegate
 ConnectionBoundTool --> ConnectionSpec : spec
-ConnectionBoundTool --> Connections : connections
+ConnectionBoundTool --> ConnectionResolver : connectionResolver
 ConnectionBoundTool ..> Tool
 ConnectionBoundTool ..> ToolConnection
 ConfiguredToolRegistry --> ToolRegistry : delegate
@@ -551,7 +551,7 @@ ToolBundles --> "*" Bundle : bundles
 ' ToolBindingId mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolBindingId.java#ToolBindingId
 ' ToolEnvironment mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolEnvironment.java#ToolEnvironment
 ' ToolRegistryRef mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolRegistryRef.java#ToolRegistryRef
-' Connections mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/Connections.java#Connections
+' ConnectionResolver mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectionResolver.java#ConnectionResolver
 ' ConnectionTest mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionTest.java#ConnectionTest
 ' ToolAdvisor mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#ToolAdvisor
 ' Invocation mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Invocation

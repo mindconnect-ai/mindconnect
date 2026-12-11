@@ -3,8 +3,8 @@ package ai.mindconnect.agent.starter.mcp;
 import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.mcp.gateway.port.out.McpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
-import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
-import ai.mindconnect.mcp.gateway.local.adapter.file.FileMcpServerRepository;
+import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
+import ai.mindconnect.mcp.gateway.adapter.file.FileMcpServerRepository;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;

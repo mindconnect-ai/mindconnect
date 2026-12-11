@@ -19,7 +19,7 @@
         and values: the domain (NamespaceDefinition), the inbound port
         (NamespaceService: create namespaces, invite members, answer what a user
         may work in) and the outbound ports (NamespaceRepository, NamespacePurge,
-        UserEmails). Installation-wide like the users. No implementation: the
+        UserEmailResolver). Installation-wide like the users. No implementation: the
         service and the store in memory live in mc-namespace, the stores on files
         in mc-namespace-file and on Postgres in mc-namespace-pg.
     </description>

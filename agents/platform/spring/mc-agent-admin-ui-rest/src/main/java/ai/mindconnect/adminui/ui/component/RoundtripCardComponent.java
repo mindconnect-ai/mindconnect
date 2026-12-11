@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
-import ai.mindconnect.agent.trace.domain.LlmCallTrace;
+import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.ui.ext.jsonviewer.UiJsonViewer;

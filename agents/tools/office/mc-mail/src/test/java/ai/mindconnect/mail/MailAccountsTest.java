@@ -6,7 +6,7 @@ import ai.mindconnect.mail.port.out.MailProvider;
 import ai.mindconnect.mail.port.out.MailStore;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import org.junit.jupiter.api.Test;
 
@@ -83,8 +83,8 @@ class MailAccountsTest {
         };
     }
 
-    private static Connections connections(Map<String, List<ToolConnection>> byProvider) {
-        return new Connections() {
+    private static ConnectionResolver connections(Map<String, List<ToolConnection>> byProvider) {
+        return new ConnectionResolver() {
             @Override public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return byProvider.getOrDefault(provider, List.of());
             }

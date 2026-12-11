@@ -5,7 +5,7 @@ import org.springframework.core.env.Environment;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -119,7 +119,7 @@ public class MindconnectSecurityAutoConfiguration {
 
     /**
      * The users' and credentials' services the screens and the API inject, each the runtime's.
-     * The {@link Connections} bean is not called {@code toolConnections}, because the Admin UI has
+     * The {@link ConnectionResolver} bean is not called {@code toolConnections}, because the Admin UI has
      * a {@code ToolConnections} service of its own.
      */
     static final class Exports extends RegistryExportRegistrar {
@@ -132,7 +132,7 @@ public class MindconnectSecurityAutoConfiguration {
                     RegistryExport.of("userToolService", UserToolService.class).unlessPresent(),
                     RegistryExport.of("userToolSource", UserToolSource.class).unlessPresent(),
                     RegistryExport.of("connectionService", ConnectionService.class).unlessPresent(),
-                    RegistryExport.of("connectionLookup", Connections.class).unlessPresent());
+                    RegistryExport.of("connectionLookup", ConnectionResolver.class).unlessPresent());
         }
     }
 }

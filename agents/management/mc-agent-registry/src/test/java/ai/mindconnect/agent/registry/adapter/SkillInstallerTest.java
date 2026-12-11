@@ -6,10 +6,10 @@ import ai.mindconnect.agent.registry.domain.ImportStatus;
 import ai.mindconnect.agent.registry.domain.ImportedItem;
 import ai.mindconnect.agent.registry.domain.RegistryEntry;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillId;
-import ai.mindconnect.agent.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.skill.domain.SkillSource;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

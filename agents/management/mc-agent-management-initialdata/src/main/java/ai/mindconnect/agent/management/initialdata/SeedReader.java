@@ -2,8 +2,8 @@ package ai.mindconnect.agent.management.initialdata;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.format.AgentJson;
-import ai.mindconnect.agent.skill.domain.Skill;
-import ai.mindconnect.agent.skill.domain.SkillSource;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillSource;
 import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;

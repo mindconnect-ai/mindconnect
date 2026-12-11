@@ -1,8 +1,8 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
-import ai.mindconnect.agent.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
+import ai.mindconnect.agent.management.skill.domain.Skill;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -9,7 +9,7 @@ import ai.mindconnect.mail.domain.MailDraft;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.domain.MailMessage;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
@@ -426,8 +426,8 @@ class ImapMailStoreIntegrationTest {
         return new TestConnection("privat", "Privat", MailAccount.PROVIDER, settings());
     }
 
-    private static Connections connections(ToolConnection connection) {
-        return new Connections() {
+    private static ConnectionResolver connections(ToolConnection connection) {
+        return new ConnectionResolver() {
             @Override
             public List<ToolConnection> getConnections(UserId userId, String provider) {
                 return connection.provider().equals(provider) ? List.of(connection) : List.of();

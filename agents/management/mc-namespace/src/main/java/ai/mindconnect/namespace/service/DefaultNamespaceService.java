@@ -10,7 +10,7 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
-import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -43,25 +43,25 @@ public class DefaultNamespaceService implements NamespaceService {
     @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges) {
-        this(namespaceRepository, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN);
+        this(namespaceRepository, defaultNamespace, clock, purges, UserEmailResolver.none(), DEFAULT_EMAIL_DOMAIN);
     }
 
     @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
-                            List<NamespacePurge> purges, UserEmails emails, String emailDomain) {
-        this(namespaceRepository, defaultNamespace, clock, purges, emails, emailDomain, List.of());
+                            List<NamespacePurge> purges, UserEmailResolver userEmailResolver, String emailDomain) {
+        this(namespaceRepository, defaultNamespace, clock, purges, userEmailResolver, emailDomain, List.of());
     }
 
     /**
-     * @param emails      how a user id becomes the address namespaces list people under
-     * @param emailDomain what a bare name becomes an address with — the domain of the
-     *                    installation, used for an account whose provider gives no
-     *                    address at all and for an invitation written as a name
+     * @param userEmailResolver how a user id becomes the address namespaces list people under
+     * @param emailDomain       what a bare name becomes an address with — the domain of the
+     *                          installation, used for an account whose provider gives no
+     *                          address at all and for an invitation written as a name
      */
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
-                            List<NamespacePurge> purges, UserEmails emails, String emailDomain,
+                            List<NamespacePurge> purges, UserEmailResolver userEmailResolver, String emailDomain,
                             List<Email> defaultAdmins) {
-        this.records = new NamespaceRecords(namespaceRepository, defaultNamespace, clock, emails, emailDomain,
+        this.records = new NamespaceRecords(namespaceRepository, defaultNamespace, clock, userEmailResolver, emailDomain,
                 defaultAdmins);
         this.membership = new NamespaceMembership(records);
         this.variables = new NamespaceVariables(records);

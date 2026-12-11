@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.mcp;
 
-import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
+import ai.mindconnect.mcp.gateway.service.McpStartPolicy;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.AbstractEnvironment;
 import org.springframework.core.env.Environment;

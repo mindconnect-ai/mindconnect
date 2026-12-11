@@ -16,7 +16,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.namespace.port.out.UserEmails;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -78,7 +78,7 @@ public class NamespaceAutoConfiguration {
      * deleted namespace's data. Most purges are made after the runtime, so they are asked at deletion.
      */
     @Bean
-    Plugin namespaceHost(UserEmails emails, ObjectProvider<NamespacePurge> purges) {
+    Plugin namespaceHost(UserEmailResolver userEmailResolver, ObjectProvider<NamespacePurge> purges) {
         return new Plugin() {
             @Override
             public String name() {
@@ -87,7 +87,7 @@ public class NamespaceAutoConfiguration {
 
             @Override
             public void install(PluginRegistry registry) {
-                registry.provide(UserEmails.class, () -> emails);
+                registry.provide(UserEmailResolver.class, () -> userEmailResolver);
                 registry.contribute(NamespacePurge.class,
                         namespace -> purges.orderedStream().forEach(purge -> purge.purge(namespace)));
             }
@@ -125,7 +125,7 @@ public class NamespaceAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    UserEmails userEmails(ObjectProvider<UserService> users) {
+    UserEmailResolver userEmailResolver(ObjectProvider<UserService> users) {
         return id -> Optional.ofNullable(users.getIfAvailable())
                 .flatMap(userService -> userService.findUser(id))
                 .map(User::email)
