@@ -34,6 +34,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-responses-rest</artifactId>
         </dependency>
+        <!-- Spoken conversations with an agent over a WebSocket (/api/voice). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-voice</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-session</artifactId>

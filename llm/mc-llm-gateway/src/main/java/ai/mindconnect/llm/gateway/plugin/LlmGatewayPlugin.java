@@ -2,9 +2,11 @@ package ai.mindconnect.llm.gateway.plugin;
 
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.service.DefaultLlmSpeechGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
@@ -16,8 +18,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The LLM gateways of an installation, over the configurations the {@code llm-configs} plugin keeps: a
- * chat model per provider family behind one chat that routes by the configuration's name, embeddings
- * and transcription where the model bundle has them, each config resolved by the registry's
+ * chat model per provider family behind one chat that routes by the configuration's name, embeddings,
+ * transcription and speech where the model bundle has them, each config resolved by the registry's
  * {@link SecretResolver} right before a call.
  *
  * <p>The models come from the given model bundle, such as {@code StandardLlmModelBundle.create()}: which
@@ -26,7 +28,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class LlmGatewayPlugin implements Plugin {
 
-    /** Where the chat, embedding and transcription models come from: the registry's, taken on install. */
+    /** Where the chat, embedding, transcription and speech models come from: the registry's, taken on install. */
     private LlmModelBundle modelBundle;
 
     @Override
@@ -36,7 +38,7 @@ public final class LlmGatewayPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        // Taken now: whether there are embeddings and transcription decides what is provided.
+        // Taken now: whether there are embeddings, transcription and speech decides what is provided.
         modelBundle = registry.find(LlmModelBundle.class).orElseThrow(() -> new IllegalStateException(
                 "LlmGatewayPlugin needs an LlmModelBundle provided before it is installed, such as StandardLlmModelBundle.create()"));
         registry.provide(DefaultLlmChatGateway.class, () -> new DefaultLlmChatGateway(
@@ -52,6 +54,9 @@ public final class LlmGatewayPlugin implements Plugin {
             registry.provide(LlmTranscriptionGateway.class, () -> new DefaultLlmTranscriptionGateway(
                     registry.get(LlmConfigRepository.class), transcription, registry.get(SecretResolver.class)));
         });
+        modelBundle.speech().ifPresent(speech -> registry.provide(LlmSpeechGateway.class,
+                () -> new DefaultLlmSpeechGateway(registry.get(LlmConfigRepository.class), speech,
+                        registry.get(SecretResolver.class))));
     }
 
     @Override

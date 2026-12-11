@@ -66,7 +66,8 @@ public final class LlmConfigPlugin implements Plugin {
                     "GEMINI_API_KEY", "GEMINI_MODEL", "GEMMA_MODEL",
                     "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT",
                     "LM_STUDIO_BASE_URL", "EMBEDDING_BASE_URL", "EMBEDDING_MODEL",
-                    "SPEECH_TO_TEXT_BASE_URL", "SPEECH_TO_TEXT_MODEL"));
+                    "SPEECH_TO_TEXT_BASE_URL", "SPEECH_TO_TEXT_MODEL",
+                    "TEXT_TO_SPEECH_BASE_URL", "TEXT_TO_SPEECH_MODEL"));
 
     /** In {@link #ALLOWED_VARIABLES}: every variable of the process. */
     public static final String EVERY_VARIABLE = "*";

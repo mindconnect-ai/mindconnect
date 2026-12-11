@@ -109,6 +109,7 @@ ai.mindconnect.filestore.port.out.FileStore <- files
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
+ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway <- llm-gateway
 ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
 ai.mindconnect.llm.management.port.in.LlmConfigService <- llm-configs

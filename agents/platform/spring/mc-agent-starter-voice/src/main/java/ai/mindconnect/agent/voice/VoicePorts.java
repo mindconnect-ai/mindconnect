@@ -1,0 +1,31 @@
+package ai.mindconnect.agent.voice;
+
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.agentrest.service.ChatOpening;
+import ai.mindconnect.agentrest.service.SessionTurns;
+import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * Everything a voice conversation reaches out to, handed over as one so a
+ * conversation per connection stays cheap to create. Sessions are opened,
+ * checked and driven through the same services the REST chat endpoint uses, so
+ * the access policy and the runtime's turn handling are the same for both.
+ *
+ * @param registry where the agent management is found, in the scope of the calling thread
+ */
+public record VoicePorts(PluginRegistry registry,
+                         ChatOpening chatOpening,
+                         SessionAccess sessionAccess,
+                         SessionTurns sessionTurns,
+                         TurnFrameStream frameStream,
+                         LlmTranscriptionGateway transcription,
+                         LlmSpeechGateway speech,
+                         LlmConfigRepository llmConfigRepository,
+                         ScopeSupplier scope,
+                         VoiceSettings settings) {
+}

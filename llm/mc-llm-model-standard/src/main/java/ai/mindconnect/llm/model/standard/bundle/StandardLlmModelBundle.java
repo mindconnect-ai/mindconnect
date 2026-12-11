@@ -6,6 +6,7 @@ import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import ai.mindconnect.llm.model.standard.anthropic.ClaudeChatModel;
 import ai.mindconnect.llm.model.standard.gemini.GeminiChatModel;
@@ -13,6 +14,7 @@ import ai.mindconnect.llm.model.standard.openai.AzureOpenAiChatModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiCompatibleChatModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiEmbeddingModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiResponsesChatModel;
+import ai.mindconnect.llm.model.standard.openai.OpenAiSpeechModel;
 import ai.mindconnect.llm.model.standard.openai.OpenAiTranscriptionModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.Cache;
@@ -30,7 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Our models: a chat model per provider family, embedding and transcription, so that
+ * Our models: a chat model per provider family, embedding, transcription and speech, so that
  * whoever assembles a gateway does not pick the model class for each provider. All
  * share one HTTP client and one mapper: okhttp wants one client per program, for its connection pool
  * and its dispatcher threads.
@@ -104,6 +106,12 @@ public final class StandardLlmModelBundle implements LlmModelBundle {
     @Override
     public Optional<LlmTranscriptionModel> transcription() {
         return Optional.of(new OpenAiTranscriptionModel(http, json));
+    }
+
+    /** Text to speech over the OpenAI-compatible endpoint, whatever the provider. */
+    @Override
+    public Optional<LlmSpeechModel> speech() {
+        return Optional.of(new OpenAiSpeechModel(http, json));
     }
 
     /**

@@ -9,6 +9,7 @@ import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * The "Test config" dialog: one message, text to embed or recording sent
- * through a config, and the answer shown under the form to send again.
+ * The "Test config" dialog: one message, text to embed, recording or text to
+ * speak sent through a config, and the answer shown under the form to send again.
  */
 @RestController
 @RequestMapping("/admin/api/llm-configs")
@@ -80,6 +81,31 @@ public class LlmConfigTestUiController {
                     LlmConfigTestService.Result result = testService.testTranscription(
                             c, bytes, filename, audio.getContentType());
                     return ResponseEntity.ok(testPatch(c, null, result));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * On success the answer is the audio itself — the dialog's script plays it
+     * and writes the meta line — so nothing has to be kept on the server between
+     * two requests. A failure comes back as the dialog with the error, like every
+     * other test.
+     */
+    @PostMapping("/{id}/test-speech")
+    public ResponseEntity<?> runSpeechTest(@PathVariable("id") String idValue,
+                                           @RequestBody Map<String, Object> raw) {
+        LlmConfigId id = LlmConfigId.of(idValue);
+        String text = new FormBody(raw).str("message");
+        return llmConfigService.findConfig(id)
+                .<ResponseEntity<?>>map(c -> {
+                    LlmConfigTestService.SpeechTest test = testService.testSpeech(c, text);
+                    if (!test.result().ok()) return ResponseEntity.ok(testPatch(c, text, test.result()));
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.parseMediaType(test.contentType()))
+                            // A header carries ASCII only, so no middle dots here.
+                            .header("X-Mc-Test-Meta", "OK - " + test.result().durationMs() + " ms - "
+                                    + test.contentType() + " - " + Math.max(1, test.audio().length / 1024) + " KB")
+                            .body(test.audio());
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

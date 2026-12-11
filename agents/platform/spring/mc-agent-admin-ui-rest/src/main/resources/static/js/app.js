@@ -10,6 +10,7 @@ import { installMarkdownSafety }       from "/js/markdown-safety.js";
 import { watchConnectionBudget }        from "/js/connection-budget.js";
 import { installAudioRecorder }         from "/js/audio-recorder.js";
 import { installCopyField }             from "/js/copy-field.js";
+import { installSpeechTest }            from "/js/speech-test.js";
 
 const main = document.getElementById("main");
 
@@ -65,6 +66,9 @@ watchConnectionBudget(bus);
 installAudioRecorder(bus);
 
 installCopyField(bus);
+
+// The Speak button of a text-to-speech config's test dialog.
+installSpeechTest(bus);
 
 // Console hook: the bus lives in this module's scope, so without this nothing
 // of it is reachable from DevTools.

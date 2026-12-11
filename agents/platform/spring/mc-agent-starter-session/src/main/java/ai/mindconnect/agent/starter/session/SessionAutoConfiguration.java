@@ -69,6 +69,7 @@ import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -396,6 +397,7 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
                     RegistryExport.of("llmEmbeddingModel", LlmEmbeddingModel.class),
                     RegistryExport.of("llmTranscription", LlmTranscriptionGateway.class),
+                    RegistryExport.of("llmSpeech", LlmSpeechGateway.class),
                     RegistryExport.of("llmChat", DefaultLlmChatGateway.class),
                     RegistryExport.of("taskQueue", LocalTaskQueue.class,
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),

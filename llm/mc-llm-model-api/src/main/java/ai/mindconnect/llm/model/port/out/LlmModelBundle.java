@@ -7,8 +7,8 @@ import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 
 /**
  * The models one jar contributes, such as our standard ones or one's own: the
- * chat model of each provider it serves, and an embedding and a transcription
- * model if it has them. They come as one bundle because they share what they
+ * chat model of each provider it serves, and an embedding, a transcription
+ * and a speech model if it has them. They come as one bundle because they share what they
  * hold — an HTTP client with its threads — which the bundle closes in
  * {@link #close()}; whoever it is given to closes it when done.
  */
@@ -27,6 +27,11 @@ public interface LlmModelBundle extends AutoCloseable {
 
     /** The model transcriptions go through, if this bundle has one. */
     default Optional<LlmTranscriptionModel> transcription() {
+        return Optional.empty();
+    }
+
+    /** The model text-to-speech goes through, if this bundle has one. */
+    default Optional<LlmSpeechModel> speech() {
         return Optional.empty();
     }
 

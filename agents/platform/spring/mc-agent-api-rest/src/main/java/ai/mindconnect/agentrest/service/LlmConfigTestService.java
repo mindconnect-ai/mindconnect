@@ -1,13 +1,17 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import org.springframework.beans.factory.ObjectProvider;
@@ -32,13 +36,16 @@ public class LlmConfigTestService {
     private final DefaultLlmChatGateway chatGateway;
     private final ObjectProvider<LlmEmbeddingGateway> embeddingsProvider;
     private final ObjectProvider<LlmTranscriptionGateway> transcriptionProvider;
+    private final ObjectProvider<LlmSpeechGateway> speechProvider;
 
     public LlmConfigTestService(DefaultLlmChatGateway chatGateway,
                                 ObjectProvider<LlmEmbeddingGateway> embeddingsProvider,
-                                ObjectProvider<LlmTranscriptionGateway> transcriptionProvider) {
+                                ObjectProvider<LlmTranscriptionGateway> transcriptionProvider,
+                                ObjectProvider<LlmSpeechGateway> speechProvider) {
         this.chatGateway = chatGateway;
         this.embeddingsProvider = embeddingsProvider;
         this.transcriptionProvider = transcriptionProvider;
+        this.speechProvider = speechProvider;
     }
 
     /** A provider failure comes back as an error result, so the caller can render it. */
@@ -52,6 +59,9 @@ public class LlmConfigTestService {
         if (config.isSpeechToText()) {
             // Nothing to send as text — this type is tested with a recording.
             return Result.error("A speech-to-text config is tested by uploading a recording", 0);
+        }
+        if (config.type() == LlmConfigType.TEXT_TO_SPEECH) {
+            return testSpeech(config, message).result();
         }
         long t0 = System.currentTimeMillis();
         LlmChatGatewayRequest req = LlmChatGatewayRequest.of(config.name(), List.of(LlmMessage.user(message)));
@@ -148,6 +158,41 @@ public class LlmConfigTestService {
             String detail = describeCause(e);
             log.warn("Transcription test '{}' failed after {} ms: {}", config.name(), durMs, detail, e);
             return Result.error(detail, durMs);
+        }
+    }
+
+    /**
+     * Text-to-speech configs: the text is spoken and the audio comes back with
+     * the result, so the admin hears the voice rather than reads about it.
+     * By name, like the other tests, so an alias is followed.
+     */
+    public SpeechTest testSpeech(LlmConfig config, String text) {
+        long t0 = System.currentTimeMillis();
+        LlmSpeechGateway speech = speechProvider.getIfAvailable();
+        if (speech == null) {
+            return SpeechTest.failed(Result.error("No speech gateway configured in this application", 0));
+        }
+        if (text == null || text.isBlank()) {
+            return SpeechTest.failed(Result.error("Enter a text to speak", 0));
+        }
+        try {
+            LlmSpeechResult audio = speech.synthesize(LlmSpeechGatewayRequest.of(config.name(), text));
+            long durMs = System.currentTimeMillis() - t0;
+            log.info("Speech test '{}' OK in {} ms ({} bytes)", config.name(), durMs, audio.audio().length);
+            String meta = audio.contentType() + " · " + Math.max(1, audio.audio().length / 1024) + " KB";
+            return new SpeechTest(Result.ok(text, 0, 0, durMs, meta), audio.audio(), audio.contentType());
+        } catch (Exception e) {
+            long durMs = System.currentTimeMillis() - t0;
+            String detail = describeCause(e);
+            log.warn("Speech test '{}' failed after {} ms: {}", config.name(), durMs, detail, e);
+            return SpeechTest.failed(Result.error(detail, durMs));
+        }
+    }
+
+    /** A speech test's outcome plus, when it worked, the spoken audio. */
+    public record SpeechTest(Result result, byte[] audio, String contentType) {
+        static SpeechTest failed(Result result) {
+            return new SpeechTest(result, null, null);
         }
     }
 

@@ -25,14 +25,19 @@ It is a **library** (a plain `jar`), not a server. The main ports:
   over one recording with a config's name (`LlmTranscriptionGatewayRequest`), get one
   transcript (`LlmTranscriptionResult`). Routing works as it does for chat, so
   an alias is followed.
+- **`LlmSpeechGateway`** (in-port) — text to speech, the other direction: a
+  text with a config's name (`LlmSpeechGatewayRequest`), back comes the encoded
+  audio (`LlmSpeechResult`), aliases followed. Used by
+  [voice conversations](./voice.md).
 - **`LlmChatModel`** (out-port) — the connection to one provider; an
   `LlmModelBundle` hands out one per provider it serves, by the provider's id.
   A model is called with an `LlmModelEndpoint` (base URL and key) and an
   `LlmChatModelRequest` whose values are all resolved; it never sees a config.
-- **`LlmTranscriptionModel`** and **`LlmEmbeddingModel`** (out-ports) — the
-  same for speech-to-text and embeddings. `OpenAiTranscriptionModel` calls the
-  OpenAI-compatible `/v1/audio/transcriptions` endpoint, which OpenAI, Groq
-  and a local Whisper server all speak.
+- **`LlmTranscriptionModel`**, **`LlmSpeechModel`** and **`LlmEmbeddingModel`**
+  (out-ports) — the same for speech-to-text, text-to-speech and embeddings.
+  `OpenAiTranscriptionModel` calls the OpenAI-compatible
+  `/v1/audio/transcriptions` endpoint, which OpenAI, Groq and a local Whisper
+  server all speak; `OpenAiSpeechModel` calls `/v1/audio/speech`.
 - **`LlmConfigRepository`** (out-port) — where configs are stored;
   `LlmCallListener` lets you observe every call (wire traces).
 
@@ -41,6 +46,7 @@ Between them sits the routing layer:
 ```
 caller → LlmChatGateway (DefaultLlmChatGateway) → LlmChatModel of the config's provider → provider
 caller → LlmTranscriptionGateway (DefaultLlmTranscriptionGateway) → LlmTranscriptionModel → provider
+caller → LlmSpeechGateway (DefaultLlmSpeechGateway) → LlmSpeechModel → provider
 ```
 
 `DefaultLlmChatGateway` takes the config name of the request — for an agent the

@@ -4,8 +4,10 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.LlmParameterMap;
+import ai.mindconnect.llm.model.domain.LlmSpeechModelRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 
 import java.util.HashMap;
@@ -45,6 +47,15 @@ public final class LlmModelRequestMapper {
                 request.contentType(),
                 firstNonBlank(request.language(), params.text("language")),
                 firstNonBlank(request.prompt(), params.text("prompt")),
+                params);
+    }
+
+    /** The speech request; the request's voice and format win over the config's {@code voice} and {@code response_format}. */
+    public static LlmSpeechModelRequest speechRequest(LlmConfig config, LlmSpeechGatewayRequest request) {
+        LlmParameterMap params = new LlmParameterMap(config.additionalParams());
+        return new LlmSpeechModelRequest(config.model(), request.text(),
+                firstNonBlank(request.voice(), params.text("voice")),
+                firstNonBlank(request.format(), params.text("response_format")),
                 params);
     }
 
