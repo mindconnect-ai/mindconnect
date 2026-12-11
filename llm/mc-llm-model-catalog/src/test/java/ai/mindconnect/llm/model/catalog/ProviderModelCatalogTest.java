@@ -102,6 +102,8 @@ class ProviderModelCatalogTest {
         assertThat(ProviderModelCatalog.typeOf("mistral-embed")).isEqualTo(LlmConfigType.EMBEDDING);
         assertThat(ProviderModelCatalog.typeOf("gpt-4o-transcribe"))
                 .isEqualTo(LlmConfigType.SPEECH_TO_TEXT);
+        assertThat(ProviderModelCatalog.typeOf("gpt-4o-mini-tts")).isEqualTo(LlmConfigType.TEXT_TO_SPEECH);
+        assertThat(ProviderModelCatalog.typeOf("tts-1-hd")).isEqualTo(LlmConfigType.TEXT_TO_SPEECH);
         assertThat(ProviderModelCatalog.typeOf("mistral-large-latest")).isNull();
     }
 
@@ -212,9 +214,10 @@ class ProviderModelCatalogTest {
                 """));
 
         assertThat(models).extracting(ProviderModelCatalog.Model::id)
-                .as("image, speech, moderation, realtime and legacy completion models are no config's model")
-                .containsExactly("gpt-3.5-turbo", "gpt-4o", "gpt-4o-transcribe",
-                        "meta-llama/llama-3.3-70b-instruct", "mistral-small-latest", "text-embedding-3-small");
+                .as("image, moderation, realtime and legacy completion models are no config's model")
+                .containsExactly("gpt-3.5-turbo", "gpt-4o", "gpt-4o-mini-tts", "gpt-4o-transcribe",
+                        "meta-llama/llama-3.3-70b-instruct", "mistral-small-latest", "text-embedding-3-small",
+                        "tts-1-hd");
 
         List<ProviderModelCatalog.Model> gemini = catalog.parseGemini(parse("""
                 {"models":[
@@ -223,7 +226,29 @@ class ProviderModelCatalogTest {
                   {"name":"models/imagen-4.0-generate-001","supportedGenerationMethods":["predict"]},
                   {"name":"models/veo-3.0-generate-001","supportedGenerationMethods":["predictLongRunning"]}]}
                 """));
-        assertThat(gemini).extracting(ProviderModelCatalog.Model::id).containsExactly("gemini-2.5-flash");
+        assertThat(gemini).extracting(ProviderModelCatalog.Model::id)
+                .containsExactly("gemini-2.5-flash", "gemini-2.5-flash-preview-tts");
+    }
+
+    @Test
+    void aTextToSpeechModelIsOfferedForSpeechConfigsAndNotForChat() throws Exception {
+        List<ProviderModelCatalog.Model> models = catalog.parseOpenAi(parse("""
+                {"data":[{"id":"gpt-4o"},{"id":"gpt-4o-mini-tts"},{"id":"tts-1"},{"id":"whisper-1"}]}
+                """));
+        List<ProviderModelCatalog.Model> gemini = catalog.parseGemini(parse("""
+                {"models":[
+                  {"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},
+                  {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}
+                """));
+
+        assertThat(models.stream().filter(m -> m.appliesTo(LlmConfigType.TEXT_TO_SPEECH)))
+                .as("gpt-4o says nothing about its job, so it is offered for every type")
+                .extracting(ProviderModelCatalog.Model::id).containsExactly("gpt-4o", "gpt-4o-mini-tts", "tts-1");
+        assertThat(models.stream().filter(m -> m.appliesTo(LlmConfigType.CHAT)))
+                .extracting(ProviderModelCatalog.Model::id).containsExactly("gpt-4o");
+        assertThat(gemini.stream().filter(m -> m.appliesTo(LlmConfigType.CHAT)))
+                .as("a Gemini speech model answers generateContent, yet is no chat model")
+                .extracting(ProviderModelCatalog.Model::id).containsExactly("gemini-2.5-flash");
     }
 
     @Test

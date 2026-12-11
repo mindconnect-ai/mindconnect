@@ -31,9 +31,10 @@ stays empty for you to fill in.
 The **Model** field is then a dropdown of the models that endpoint actually
 serves, read live: LM Studio through its native API, every other provider
 through its `/v1/models` listing (Anthropic and Gemini through their
-equivalents). Only the models that fit the config type are offered — image,
-text-to-speech, moderation, realtime and legacy completion models, which no
-config can call, are left out — and a model the provider no longer lists stays
+equivalents). Only the models that fit the config type are offered — a
+text-to-speech config gets the speech models (`tts-1`, `gpt-4o-mini-tts`), which
+a chat config does not; image, moderation, realtime and legacy completion
+models, which no config can call, are left out — and a model the provider no longer lists stays
 selectable so that opening the form never drops it. The listing needs the API
 key (except at OpenRouter, whose catalog is public, and at local servers), so
 entering one reloads the list — as does changing the base URL. When a provider cannot be asked, the field falls
