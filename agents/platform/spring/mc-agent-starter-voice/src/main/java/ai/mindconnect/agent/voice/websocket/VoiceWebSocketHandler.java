@@ -67,11 +67,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         // Per connection rather than on the container, so a host's mock-servlet tests still start.
         session.setBinaryMessageSizeLimit(PIECE_BYTES);
         session.setTextMessageSizeLimit(PIECE_BYTES);
-        var out = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES);
+        var out = new SessionOutput(
+                new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES));
         UserId user = (UserId) session.getAttributes().get(VoiceHandshakeInterceptor.USER);
         Scope scope = (Scope) session.getAttributes().get(VoiceHandshakeInterceptor.SCOPE);
-        connections.put(session.getId(),
-                new Connection(new VoiceConversation(context, scope, user, new SessionOutput(out))));
+        connections.put(session.getId(), new Connection(new VoiceConversation(context, scope, user, out), out));
     }
 
     @Override
@@ -80,21 +80,22 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         if (!connection.collect(message.getPayload(), message.isLast())) return;
         String command = connection.takeCommand();
         if (command == null) {
-            reply(session, new VoiceEvent.Error(Code.MESSAGE_TOO_LONG,
+            connection.output.send(new VoiceEvent.Error(Code.MESSAGE_TOO_LONG,
                     "A message may carry at most " + COMMAND_CHARS + " characters"));
             return;
         }
+        VoiceOutput reply = connection.output;
         try {
             handle(session, connection.conversation, json.readValue(command, VoiceCommand.class));
         } catch (JsonProcessingException e) {
-            reply(session, new VoiceEvent.Error(Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage()));
+            reply.send(new VoiceEvent.Error(Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage()));
         } catch (IllegalArgumentException e) {
-            reply(session, new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
+            reply.send(new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
         } catch (AccessDeniedException e) {
-            reply(session, new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
+            reply.send(new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
         } catch (ResponseStatusException e) {
             // The REST API's refusal of a session: what the caller may not see is not found, as there.
-            reply(session, new VoiceEvent.Error(
+            reply.send(new VoiceEvent.Error(
                     e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND) ? Code.NOT_FOUND : Code.FORBIDDEN,
                     e.getReason()));
         }
@@ -125,19 +126,20 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         if (connection != null) connection.conversation.close();
     }
 
-    private void reply(WebSocketSession session, VoiceEvent event) throws IOException {
-        session.sendMessage(new TextMessage(json.writeValueAsString(event)));
-    }
-
-    /** One client's conversation, and the command whose pieces are still arriving. */
+    /**
+     * One client's conversation, the command whose pieces are still arriving, and the one way frames go
+     * out: an error answered here must queue behind a turn's frames, never be written beside them.
+     */
     private static final class Connection {
 
         private final VoiceConversation conversation;
+        private final VoiceOutput output;
         private final StringBuilder command = new StringBuilder();
         private boolean tooLong;
 
-        Connection(VoiceConversation conversation) {
+        Connection(VoiceConversation conversation, VoiceOutput output) {
             this.conversation = conversation;
+            this.output = output;
         }
 
         /** Adds a piece of a command; whether it was the last. A command that grows too long is dropped. */

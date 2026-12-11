@@ -124,6 +124,20 @@ public final class ChatFormComponent implements UiComponent {
         return this;
     }
 
+    /** Where a voice conversation is opened; {@code null} on a server without one, which shows no button. */
+    private String voicePath;
+
+    /**
+     * Offers a voice conversation in this chat: a server with a voice module
+     * serves its WebSocket for the browser at {@code webSocketPath}.
+     *
+     * @param webSocketPath {@code null} or blank for none
+     */
+    public ChatFormComponent withVoice(String webSocketPath) {
+        this.voicePath = webSocketPath == null || webSocketPath.isBlank() ? null : webSocketPath;
+        return this;
+    }
+
     public ChatFormComponent withWorkingDir(String workingDir) {
         this.workingDir = workingDir == null || workingDir.isBlank() ? null : workingDir;
         return this;
@@ -191,6 +205,9 @@ public final class ChatFormComponent implements UiComponent {
                 .field(messageField(null))
                 .content(plusMenu())
                 .action(recordAction());
+        if (voicePath != null) {
+            form = form.action(voiceAction());
+        }
         var countBadge = ChatPlusMenuComponent.fileCount(sessionId, counts());
         if (countBadge != null) {
             form = form.content(countBadge);
@@ -230,17 +247,37 @@ public final class ChatFormComponent implements UiComponent {
     }
 
     /**
+     * A spoken back-and-forth with the agent in this chat; its trigger runs in
+     * {@code voice-conversation.js}, which keeps the conversation open across
+     * turns. The URL is the WebSocket and names the session the conversation
+     * talks in; the form id travels as the payload so the script finds the
+     * composer it reports in.
+     */
+    private UiAction voiceAction() {
+        var trigger = ai.mindconnect.ui.model.UiTrigger.invoke("mc-voice-conversation", id());
+        trigger.setUrl(voicePath + "?sessionId=" + sessionId.value());
+        return UiAction.icon("voice", "Voice conversation").icon("audio-lines")
+                .onClick(trigger)
+                .<UiAction>withCssClass("chat-voice-btn");
+    }
+
+    /**
      * Send is the primary action, so it is what Enter fires: a submitted form fires its primary
      * action, and without one it would pick the first action it has, Branch off. A turn that ended
      * meanwhile takes nothing: the steer endpoint then sends the message as the next turn.
      *
      * <p>The "+", the microphone, the directory and the model are left out:
-     * nothing about the chat changes while a turn runs.
+     * nothing about the chat changes while a turn runs. A voice conversation
+     * stays: it goes on across turns, and this is where it is ended.
      */
     private UiForm streamingForm() {
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
-        return UiForm.of(id(), null)
-                .field(messageField(null))
+        UiForm form = UiForm.of(id(), null)
+                .field(messageField(null));
+        if (voicePath != null) {
+            form = form.action(voiceAction());
+        }
+        return form
                 .action(branchOffAction())
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)

@@ -9,7 +9,7 @@
  * it until stopped, so every exit path releases the tracks.
  */
 
-/** Container formats a browser may hand us, and the file extension each needs. */
+/** Container formats a browser may hand us, and the file extension each needs; the voice conversation records the same. */
 const FORMATS = [
     { mime: "audio/webm;codecs=opus", ext: "webm" },
     { mime: "audio/webm",             ext: "webm" },
@@ -17,7 +17,7 @@ const FORMATS = [
     { mime: "audio/ogg;codecs=opus",  ext: "ogg"  },
 ];
 
-function pickFormat() {
+export function pickFormat() {
     if (typeof MediaRecorder === "undefined") return null;
     return FORMATS.find(f => MediaRecorder.isTypeSupported(f.mime)) || null;
 }

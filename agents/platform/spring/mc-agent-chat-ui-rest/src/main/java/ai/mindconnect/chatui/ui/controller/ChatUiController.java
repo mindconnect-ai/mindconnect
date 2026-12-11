@@ -99,6 +99,7 @@ public class ChatUiController {
     private final SessionOwnership ownership;
 
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
+    private String voicePath;
     private ai.mindconnect.chatui.ui.component.ConnectionChips connectionChips;
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -146,6 +147,16 @@ public class ChatUiController {
     @org.springframework.beans.factory.annotation.Autowired
     void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
+    }
+
+    /**
+     * Where the browser opens a voice conversation, while a voice module serves one; {@code null} hides the
+     * composer's button. Set by method for the same reason as {@link #environment}.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void voice(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint> voice) {
+        ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint endpoint = voice.getIfAvailable();
+        this.voicePath = endpoint == null ? null : endpoint.path();
     }
 
     /**
@@ -509,7 +520,8 @@ public class ChatUiController {
                 .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
                 .withAgentCounts(agent, offeredToolNames())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
-                .withDirChoice(workingDirPolicy.allowsChoice());
+                .withDirChoice(workingDirPolicy.allowsChoice())
+                .withVoice(voicePath);
         return UiPatch.Operation.replace(form.id(), form.render());
     }
 
@@ -1178,6 +1190,7 @@ public class ChatUiController {
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
         page.withDirChoice(workingDirPolicy.allowsChoice());
+        page.withVoice(voicePath);
         // Every render hands the client this session's stream, running turn or
         // not: a client with nothing to listen to cannot learn that a turn began.
         // The cursor is the current position: the page already shows what was

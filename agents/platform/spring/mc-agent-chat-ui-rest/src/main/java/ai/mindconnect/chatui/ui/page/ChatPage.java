@@ -78,6 +78,12 @@ public final class ChatPage {
         return this;
     }
 
+    /** @param webSocketPath where the browser opens a voice conversation; {@code null} for none */
+    public ChatPage withVoice(String webSocketPath) {
+        this.chatForm.withVoice(webSocketPath);
+        return this;
+    }
+
     public ChatPage withHostLinks(ai.mindconnect.chatui.ui.ChatHostLinks links) {
         this.messageListComponent.withOverflow(ai.mindconnect.chatui.ui.component.ChatOverflowMenu.of(session,
                 links == null ? ai.mindconnect.chatui.ui.ChatHostLinks.NONE : links));

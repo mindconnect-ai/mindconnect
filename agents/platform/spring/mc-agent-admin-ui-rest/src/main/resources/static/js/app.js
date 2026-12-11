@@ -9,6 +9,7 @@ import { installAll }                   from "/sui/assets.js";
 import { installMarkdownSafety }       from "/js/markdown-safety.js";
 import { watchConnectionBudget }        from "/js/connection-budget.js";
 import { installAudioRecorder }         from "/js/audio-recorder.js";
+import { installVoiceConversation }     from "/js/voice-conversation.js";
 import { installCopyField }             from "/js/copy-field.js";
 import { installSpeechTest }            from "/js/speech-test.js";
 
@@ -64,6 +65,9 @@ await installMarkdownSafety();
 watchConnectionBudget(bus);
 
 installAudioRecorder(bus);
+
+// The chat composer's hands-free voice conversation; the chat page draws its turns.
+installVoiceConversation(bus);
 
 installCopyField(bus);
 

@@ -8,6 +8,7 @@ import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;
 import ai.mindconnect.agentrest.service.SessionTurns;
 import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -16,12 +17,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
+import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
+import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
+import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * Registers the voice endpoint on a server that has the agent runtime and the
@@ -29,6 +39,15 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
  * ({@code mindconnect.voice.path}, default {@code /api/voice}) sits under the
  * API's security and scope binding, so a client authenticates its handshake
  * like any API call and names the namespace with {@code X-Mindconnect-Namespace}.
+ *
+ * <p>The same handler is served a second time for the server's own pages
+ * ({@code mindconnect.voice.browser-path}, default {@code /chat/api/voice}): a
+ * browser cannot put a bearer token on a WebSocket, so there the handshake rides
+ * the login session like every other request of the UI, in the namespace the
+ * user selected. That path is same-origin only, whatever
+ * {@code mindconnect.voice.allowed-origins} says: a cookie travels with a
+ * cross-site handshake, and only the origin check keeps a foreign page from
+ * talking as the signed-in user.
  */
 @AutoConfiguration
 @EnableWebSocket
@@ -36,8 +55,13 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @ConditionalOnProperty(prefix = "mindconnect.voice", name = "enabled", matchIfMissing = true)
 public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
+    private static final String BROWSER_PATH_SET = "!'${mindconnect.voice.browser-path:/chat/api/voice}'.isBlank()";
+
     @Value("${mindconnect.voice.path:/api/voice}")
     private String path;
+
+    @Value("${mindconnect.voice.browser-path:/chat/api/voice}")
+    private String browserPath;
 
     @Value("${mindconnect.voice.allowed-origins:}")
     private String[] allowedOrigins;
@@ -78,6 +102,33 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     @Bean
     public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentUsers currentUsers, ScopeSupplier scope) {
         return new VoiceHandshakeInterceptor(currentUsers, scope);
+    }
+
+    /** Tells a page that it may offer a voice conversation, and where it opens one. */
+    @Bean
+    @ConditionalOnExpression(BROWSER_PATH_SET)
+    public BrowserVoiceEndpoint browserVoiceEndpoint() {
+        return new BrowserVoiceEndpoint(browserPath);
+    }
+
+    /**
+     * The browser's path, mapped on its own and ahead of the controllers: a UI's catch-all route (a single
+     * page app's {@code /chat/**}) would otherwise take the handshake. Only a WebSocket upgrade is taken
+     * here; any other request on the path goes on to the rest of the application.
+     *
+     * <p>The origin check has no allowed origins on purpose: only a handshake from the server's own origin
+     * (or one without an {@code Origin} header, which no browser omits) gets through.
+     */
+    @Bean
+    @ConditionalOnExpression(BROWSER_PATH_SET)
+    public WebSocketHandlerMapping browserVoiceHandlerMapping() {
+        var handshake = new WebSocketHttpRequestHandler(handler.getObject(), new DefaultHandshakeHandler());
+        handshake.setHandshakeInterceptors(List.of(interceptor.getObject(), new OriginHandshakeInterceptor()));
+        var mapping = new WebSocketHandlerMapping();
+        mapping.setUrlMap(Map.of(browserPath, handshake));
+        mapping.setWebSocketUpgradeMatch(true);
+        mapping.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return mapping;
     }
 
     @Override

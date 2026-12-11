@@ -53,9 +53,10 @@ X-Mindconnect-Namespace: family
 Upgrade: websocket
 ```
 
-Browsers cannot set headers on a WebSocket. A web page therefore talks to
-its own server, which holds the token and opens this connection itself. The
-token then never reaches the browser.
+Browsers cannot set headers on a WebSocket. A web page of another site
+therefore talks to its own server, which holds the token and opens this
+connection itself. The token then never reaches the browser. The server's own
+admin UI has a path of its own for that, below.
 
 ## The protocol
 
@@ -123,6 +124,36 @@ finds it in `done`.
 ← …
 ```
 
+## In the chat {#in-the-chat}
+
+The chat composer of the admin UI has a **Voice conversation** button next to
+the microphone (which only dictates into the input). Press it, allow the
+microphone, and talk: each pause after speaking ends an utterance, which goes
+to the agent as a turn of the open chat. The answer is drawn in the chat as a
+typed turn's would be, and spoken sentence by sentence. Talking while the agent
+speaks interrupts it. While the agent waits for an approval or an answer, the
+conversation stops listening; answer the card in the chat and it listens again
+once the turn has gone on. What the agent says after the answer is drawn in
+the chat but not spoken. Ending the conversation while the agent waits cancels
+that turn, as a `bye` does.
+Press the button again, or open another chat, to end it. The button shows
+what it does (listening, hearing you, speaking, waiting for your answer), and
+so does the input's placeholder.
+
+The page cannot send a bearer token, so the server serves the same endpoint a
+second time for it, at `mindconnect.voice.browser-path` (`/chat/api/voice`).
+That path sits behind the UI's login session like every other request of the
+page, and runs in the namespace the user selected there. Only the page's own
+origin may open it: the login cookie travels with any site's handshake, and the
+origin check is what keeps another site from talking as the signed-in user.
+`mindconnect.voice.allowed-origins` does not apply to it. The button is shown
+only on a server that serves this path.
+
+Hands-free listening is tuned in `TUNING` at the top of
+`voice-conversation.js` (mc-agent-chat-ui-rest): how loud counts as speech,
+how long a pause ends an utterance, how long the user must talk to interrupt.
+The microphone needs a secure context, as for dictation.
+
 ## Limits and behaviour
 
 - **One turn at a time.** A new utterance or text while a turn is running
@@ -153,11 +184,12 @@ finds it in `done`.
 |---|---|---|
 | `mindconnect.voice.enabled` | `true` | Registers the endpoint |
 | `mindconnect.voice.path` | `/api/voice` | Where it is served |
+| `mindconnect.voice.browser-path` | `/chat/api/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
 | `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes |
 | `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |
 | `mindconnect.voice.max-utterance-bytes` | `10485760` | Largest utterance |
-| `mindconnect.voice.allowed-origins` | *(none)* | Origin patterns allowed to connect from a browser. Empty means same-origin only; server-side clients send no origin and are always let through. |
+| `mindconnect.voice.allowed-origins` | *(none)* | Origin patterns allowed to connect to `path` from a browser. Empty means same-origin only; server-side clients send no origin and are always let through. `browser-path` is always same-origin only. |
 
 ## In code
 
