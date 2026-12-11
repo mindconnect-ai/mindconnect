@@ -80,7 +80,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * and answered in one shape.
  */
 @Timeout(60)
-class AgentApiControllerSessionStreamTest {
+class SessionApiControllerStreamTest {
 
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
             .withDescription("Runs commands.")
@@ -138,7 +138,7 @@ class AgentApiControllerSessionStreamTest {
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
-        AgentApiController controller = new AgentApiController(
+        SessionApiController controller = new SessionApiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 new SessionTurns(registry), new TurnFrameStream(registry), registry, mock(MemoryCompaction.class),
                 mock(ChatOpening.class),
@@ -146,7 +146,7 @@ class AgentApiControllerSessionStreamTest {
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
                 mock(SessionAccess.class), new ObjectMapper().findAndRegisterModules(), null);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new ConflictAdvice()).build();
+                .setControllerAdvice(new ApiErrorAdvice()).build();
         callers.actAs("alice");
     }
 

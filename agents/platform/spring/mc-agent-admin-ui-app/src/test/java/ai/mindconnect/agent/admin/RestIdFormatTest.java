@@ -53,8 +53,8 @@ class RestIdFormatTest {
         assertThat(agents.isArray()).isTrue();
         assertThat(agents).as("the seeded agents").isNotEmpty();
         for (JsonNode agent : agents) {
-            assertThat(agent.get("id").isTextual()).as("id of %s", agent.at("/definition/name")).isTrue();
-            assertThat(agent.at("/definition/metadata/id").isTextual()).isTrue();
+            assertThat(agent.get("id").isTextual()).as("id of %s", agent.get("name")).isTrue();
+            agent.get("tools").forEach(tool -> assertThat(tool.get("id").isTextual()).isTrue());
         }
         assertThat(response.getBody()).as("no id wrapped in an object").doesNotContain("\"value\"");
     }

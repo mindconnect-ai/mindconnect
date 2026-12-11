@@ -23,6 +23,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -99,7 +100,7 @@ class AccessOverRestTest {
         carol.accessManagement().setGrants(AccessResource.Agent.of("bank_bot"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
-        AgentApiController controller = new AgentApiController(
+        SessionApiController controller = new SessionApiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 org.mockito.Mockito.mock(SessionTurns.class),
                 org.mockito.Mockito.mock(TurnFrameStream.class),
@@ -107,8 +108,9 @@ class AccessOverRestTest {
                 new FilesystemFileStore(dir.resolve("files"), ScopeSupplier.fixed(ACME),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
                 new SessionAccess(registry, new Oversight(registry)), new ObjectMapper(), null);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new RequestRefusedAdvice())
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry)))
+                .setCustomArgumentResolvers(callers.resolver())
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();
     }
 
@@ -154,7 +156,7 @@ class AccessOverRestTest {
         actAs(BOB);
 
         mvc.perform(get("/api/agents")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].definition.name", Matchers.contains("helper")));
+                .andExpect(jsonPath("$[*].name", Matchers.contains("helper")));
         mvc.perform(get("/api/agents/" + bankBot.id().value())).andExpect(status().isNotFound());
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + bankBot.id().value() + "\"}"))
@@ -166,7 +168,7 @@ class AccessOverRestTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/agents")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].definition.name", Matchers.containsInAnyOrder("helper", "bank_bot")));
+                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("helper", "bank_bot")));
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + bankBot.id().value() + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(ALICE.value()));

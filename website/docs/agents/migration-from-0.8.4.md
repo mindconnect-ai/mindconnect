@@ -274,12 +274,13 @@ config you stored yourself is not changed.
 
 ## REST and SSE
 
-- `GET /api/agents` and `GET /api/agents/{id}` answer with the agent as it is
-  stored: `{id, definition: {name, description, instructions, modelSettings,
-  tools, maxRounds, metadata}, group, icon, welcomeMessage, status, createdAt,
-  updatedAt, version}`. Read `definition.instructions` for `systemPrompt`,
-  `definition.modelSettings.model` for `llmConfigName`, `agentId` for
-  `agentDefinitionId`.
+- `GET /api/agents` and `GET /api/agents/{id}` answer with the agent flat, in the shape
+  `PUT /api/agents/{id}` takes it: `{id, version, status, createdAt, updatedAt, name,
+  description, systemPrompt, welcomeMessage, group, icon, llmConfigName, maxIterations,
+  maxToolResultChars, memory, skills: {mode, names}, subAgents, callable, responseReviewers,
+  tools}`. `callableAgents` is now `subAgents` (the old name is still read); read `agentId`
+  for `agentDefinitionId`. A refused change answers `{error, code}` with 400, 403, 404 or 409
+  (see [REST API](./rest-api.md#refusals)).
 - `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
   type, status, workingDir, additionalDirs, createdAt, turnId, turnStatus}`;
   `status` is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT`.

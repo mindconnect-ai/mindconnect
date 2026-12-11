@@ -180,7 +180,7 @@ class SubAgentSmokeTest extends RunningApplication {
     /** A lead that may call {@code sub}. */
     private String lead(String sub) {
         String lead = api.createAgent("lead");
-        api.updateAgent(lead, Map.of("callableAgents", List.of(api.agentName(sub))));
+        api.updateAgent(lead, Map.of("subAgents", List.of(api.agentName(sub))));
         return lead;
     }
 

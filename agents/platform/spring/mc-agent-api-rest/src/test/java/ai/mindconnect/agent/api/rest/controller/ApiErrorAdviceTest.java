@@ -10,9 +10,9 @@ import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.rest.service.ConflictException;
 import ai.mindconnect.common.StaleVersionException;
 
-class ConflictAdviceTest {
+class ApiErrorAdviceTest {
 
-    private final ConflictAdvice advice = new ConflictAdvice();
+    private final ApiErrorAdvice advice = new ApiErrorAdvice();
 
     @Test
     void a_stale_save_answers_409_with_both_versions() throws Exception {

@@ -42,7 +42,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
  * every session-addressed endpoint answers someone else's session exactly like
  * a missing one — before anything reaches the chat service.
  */
-class AgentApiControllerOwnershipTest {
+class SessionApiControllerOwnershipTest {
 
     @TempDir
     Path dir;
@@ -74,7 +74,7 @@ class AgentApiControllerOwnershipTest {
                         org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> sessions.openOn(call.<ai.mindconnect.agent.AgentId>getArgument(0).value(),
                         call.<UserId>getArgument(1).value()));
-        AgentApiController controller = new AgentApiController(
+        SessionApiController controller = new SessionApiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 sessionTurns, frameStream, sessions.runtime(), compaction, opener,
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),

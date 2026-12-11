@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.rest.service.ConflictException;
+import ai.mindconnect.common.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
@@ -30,33 +29,52 @@ class SkillApiControllerTest {
 
     @Test
     void anUnusableNameIsABadRequest() {
-        assertThat(controller.create(request("Weekly Report")).getStatusCode().value()).isEqualTo(400);
-        assertThat(controller.create(request(null)).getStatusCode().value()).isEqualTo(400);
+        assertRefused(() -> controller.create(request("Weekly Report")), "INVALID");
+        assertRefused(() -> controller.create(request(null)), "INVALID");
         assertThat(repository.findAll()).isEmpty();
     }
 
     @Test
     void aNameAnotherSkillHasIsAConflict_onCreateAndOnRename() {
-        assertThat(controller.create(request("release")).getStatusCode().value()).isEqualTo(200);
-        assertNameTaken(() -> controller.create(request("Release")));
+        controller.create(request("release"));
+        assertRefused(() -> controller.create(request("Release")), "NAME_TAKEN");
 
-        Skill other = (Skill) controller.create(request("hotfix")).getBody();
-        assertNameTaken(() -> controller.update(other.id().value(), request("release")));
+        Skill other = controller.create(request("hotfix"));
+        assertRefused(() -> controller.update(other.id().value(), request("release")), "NAME_TAKEN");
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
     }
 
-    private static void assertNameTaken(ThrowingCallable save) {
-        assertThatThrownBy(save).isInstanceOfSatisfying(ConflictException.class,
-                conflict -> assertThat(conflict.code()).isEqualTo(ApiError.Code.NAME_TAKEN));
+    private static void assertRefused(ThrowingCallable save, String code) {
+        assertThatThrownBy(save).isInstanceOfSatisfying(DomainException.class,
+                refusal -> assertThat(refusal.code()).isEqualTo(code));
     }
 
     @Test
     void savingASkillUnderItsOwnNameIsNoConflict() {
-        Skill saved = (Skill) controller.create(request("release")).getBody();
+        Skill saved = controller.create(request("release"));
 
         var updated = controller.update(saved.id().value(), new SkillApiController.SkillRequest(
                 null, "Use when cutting a release", null, null, null, null));
 
-        assertThat(updated.getStatusCode().value()).isEqualTo(200);
+        assertThat(updated.description()).isEqualTo("Use when cutting a release");
+    }
+
+    @Test
+    void aRefusalAnswersWithTheBodyOfEveryRefusal() throws Exception {
+        controller.create(request("release"));
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new ApiErrorAdvice()).build();
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/skills")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"release\",\"description\":\"d\",\"instructions\":\"i\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.code")
+                        .value("NAME_TAKEN"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/skills/"
+                        + ai.mindconnect.agent.EntityId.randomValue()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.code")
+                        .value("NOT_FOUND"));
     }
 }

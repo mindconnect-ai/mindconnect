@@ -33,7 +33,7 @@ class LlmConfigApiControllerKeyTest {
     private final ObjectMapper json = new ObjectMapper().registerModule(new LlmJsonModule());
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
                     mock(LlmConfigTestService.class), service))
-            .setControllerAdvice(new ConflictAdvice())
+            .setControllerAdvice(new ApiErrorAdvice())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 
     @Test

@@ -32,7 +32,7 @@ class ChatStreamSmokeTest extends RunningApplication {
     void a_question_of_a_background_sub_agent_is_drawn_in_the_chat_while_the_lead_is_idle() throws Exception {
         String sub = api.createAgent("chat-background-asker", SmokeTools.CHANGE);
         String lead = api.createAgent("chat-lead");
-        api.updateAgent(lead, Map.of("callableAgents", List.of(api.agentName(sub))));
+        api.updateAgent(lead, Map.of("subAgents", List.of(api.agentName(sub))));
         String session = api.openSession(lead);
         assertThat(api.chatPage(session)).isNotEmpty();
         try (SseStream chat = api.attachChat(session); SseStream sessionStream = api.attach(session, 0)) {
@@ -59,7 +59,7 @@ class ChatStreamSmokeTest extends RunningApplication {
             throws Exception {
         String sub = api.createAgent("chat-background-worker", SmokeTools.WAIT);
         String lead = api.createAgent("chat-lead");
-        api.updateAgent(lead, Map.of("callableAgents", List.of(api.agentName(sub))));
+        api.updateAgent(lead, Map.of("subAgents", List.of(api.agentName(sub))));
         String session = api.openSession(lead);
         try (SseStream sessionStream = api.attach(session, 0)) {
             api.chatSubmit(session, script("call run_agent {\"name\":" + quoted(api.agentName(sub))

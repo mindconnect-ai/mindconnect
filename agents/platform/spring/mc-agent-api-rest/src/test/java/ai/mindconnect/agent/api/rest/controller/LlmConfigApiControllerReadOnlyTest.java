@@ -31,7 +31,7 @@ class LlmConfigApiControllerReadOnlyTest {
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
             mock(LlmConfigTestService.class), new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local()))))
-            .setControllerAdvice(new ConflictAdvice()).build();
+            .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test
     void the_config_is_listed_and_cannot_be_deleted() throws Exception {

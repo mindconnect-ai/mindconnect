@@ -38,7 +38,7 @@ the request. In Swagger UI, **Authorize** takes the token. See
 | `POST /api/agents` | create an agent |
 | `GET /api/agents` | list them |
 | `GET /api/agents/{id}` | one agent |
-| `PUT /api/agents/{id}` | partial update — absent fields keep their value |
+| `PUT /api/agents/{id}` | partial update — absent fields keep their value, empty ones clear it |
 | `PUT /api/agents/{id}/tools` | replace the tool list |
 | `POST /api/agents/{id}/copy` | duplicate as `{name}-copy` |
 | `DELETE /api/agents/{id}` | delete |
@@ -79,42 +79,46 @@ order the calls ended.
 `sequence` is what `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` removes
 by.
 
-An agent is answered, and read from a file, in one shape — the agent as it is
-stored:
+An agent is answered flat, in the shape `PUT` takes it back — what you read you
+can send as it is, and nothing is lost:
 
 ```json
 {
-  "id": "…",
-  "definition": {
-    "name": "researcher",
-    "description": "Looks things up.",
-    "instructions": "You research …",
-    "modelSettings": { "model": "agent-default" },
-    "tools": [ { "name": "web_search", "deferred": false, "metadata": { "needsApproval": true } } ],
-    "maxRounds": 20,
-    "metadata": { "subAgents": ["url-reader"], "skills": ["weekly-report"], "memory": { "strategy": "compact" } }
-  },
-  "group": "assistants", "icon": "telescope", "welcomeMessage": "…",
-  "status": "ACTIVE", "createdAt": "…", "updatedAt": "…", "version": 3
+  "id": "…", "version": 3, "status": "ACTIVE", "createdAt": "…", "updatedAt": "…",
+  "name": "researcher",
+  "description": "Looks things up.",
+  "systemPrompt": "You research …",
+  "welcomeMessage": "…", "group": "assistants", "icon": "telescope",
+  "llmConfigName": "agent-default",
+  "maxIterations": 20,
+  "maxToolResultChars": null,
+  "memory": { "strategy": "compact" },
+  "skills": { "mode": "SPECIFIC", "names": ["weekly-report"] },
+  "subAgents": ["url-reader"],
+  "callable": true,
+  "responseReviewers": [],
+  "tools": [ { "id": "…", "name": "web_search", "description": null, "overrides": {},
+               "enabled": true, "deferred": false, "needsApproval": true, "maxResultChars": null } ]
 }
 ```
 
-`definition` is what the runtime runs; its `metadata` holds what a capability
-reads under its own key: `subAgents`, `callable` (`false`: no other
-agent may call it; absent: yes), `reviewers`, `skills` (absent:
-every skill, an empty list: none), `memory`. A seed file or a registry entry
-written before 1.0 — fields flat, `systemPrompt`, `llmConfigName`,
-`memoryConfig` — is still read, and stored in the shape above. `POST` and `PUT`
-take the flat fields they always took (`name`, `description`, `systemPrompt`,
-`welcomeMessage`, `llmConfigName`, and on `PUT` also `maxIterations`,
-`responseReviewers`, `callableAgents` — the sub-agents, stored as `subAgents` —, `skills` as
-`{mode, names}`, `version`).
+`skills.mode` is `ALL` (every skill), `NONE` or `SPECIFIC`; `callable: false` keeps other agents
+from calling it. A setting the agent has none of is `null`. A file in `agents/` or a registry
+entry keeps the stored form (`definition` with `instructions`, `modelSettings`, `metadata`);
+see [Agent files](./agent-json.md).
+
+`POST` and `PUT` take the same fields. On `PUT` a field left out (or `null`) keeps its value
+and its empty value clears it — `""`, `[]`, `{}`, and `0` for `maxToolResultChars`; `name`,
+`llmConfigName` and `maxIterations` cannot be cleared, and `skills` needs a `mode`. `tools`
+replaces the whole list, as `PUT /api/agents/{id}/tools` does; a tool without an `id` is given
+one. A new `llmConfigName` keeps the agent's other model settings (temperature, output limit,
+reasoning effort). `callableAgents`, the earlier name of `subAgents`, is still read.
 
 Every agent names its model. A `POST` without `llmConfigName` gets the installation's default
 config (`mindconnect.llm.default-config`, else the only config of `mindconnect.llm.configs`); where
-there is none, it is refused with `400` and `{"error": "Name the LLM config the agent runs on in
-llmConfigName: …"}`. A seed file or registry entry of the earlier flat form without
-`llmConfigName` is refused as well.
+there is none, it is refused with `400` (`INVALID`). Two tools of one name are refused, so is a
+path override (`baseDir`, `mountDir`) outside the namespace's own directory on a server that
+confines tools; a bare binding of a tool a plugin offers by itself is dropped.
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDir, additionalDirs, createdAt, turnId, turnStatus, agentOutdated,
@@ -166,24 +170,28 @@ versions. Read the object again and decide what to keep. Without a `version` a s
 import or a seed wants. A template saved with `"version": 0` is
 refused when one of that name exists already.
 
-### Conflicts
+### Refusals
 
-Every `409 Conflict` has the same body, whatever it is about:
+A refused change to an agent or a skill answers with one body, whatever it is about:
 
 ```json
 {"error": "Agent planner was changed meanwhile (edited version 3, stored version 5)",
  "code": "STALE_VERSION", "expectedVersion": 3, "storedVersion": 5}
 ```
 
-`expectedVersion` and `storedVersion` are `null` for every code but `STALE_VERSION`.
+`expectedVersion` and `storedVersion` are `null` for every code but `STALE_VERSION`. Every
+`409 Conflict` of the API has this body too.
 
-| `code` | |
-|---|---|
-| `STALE_VERSION` | the object was saved since you read it; nothing was written |
-| `NAME_TAKEN` | another skill has the name |
-| `READ_ONLY` | the LLM config comes from the application's configuration and is changed there |
-| `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
-| `WRONG_KIND` | the answer is of another kind than the question, which stays open |
+| status | `code` | |
+|---|---|---|
+| 400 | `INVALID` | a value the agent or skill cannot be saved with: a name, a model or a setting cleared that cannot be, a memory setting no turn could run with |
+| 403 | `FORBIDDEN` | the access policy does not let the caller do this |
+| 404 | `NOT_FOUND` | there is none, or none the caller may see |
+| 409 | `STALE_VERSION` | the object was saved since you read it; nothing was written |
+| 409 | `NAME_TAKEN` | another agent or skill has the name |
+| 409 | `READ_ONLY` | the LLM config comes from the application's configuration and is changed there |
+| 409 | `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
+| 409 | `WRONG_KIND` | the answer is of another kind than the question, which stays open |
 
 ## OpenAI Responses API
 
@@ -520,7 +528,7 @@ became of the answer:
 |---|---|---|
 | 200 | `delivered` is `true` | the call has the answer; `turns` are the turns that go on with it |
 | 404 | `delivered` is `false` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
-| 409 | a [conflict](#conflicts), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
+| 409 | a [conflict](#refusals), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
 | 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
 | 404 | the server's plain error, without `delivered` | the session is not the caller's |
 

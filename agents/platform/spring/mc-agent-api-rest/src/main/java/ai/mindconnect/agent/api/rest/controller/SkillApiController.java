@@ -4,8 +4,7 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.api.service.SkillNameRule;
-import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.rest.service.ConflictException;
+import ai.mindconnect.common.DomainException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -61,10 +60,8 @@ public class SkillApiController {
 
     @Operation(summary = "Get a skill")
     @GetMapping("/{id}")
-    public ResponseEntity<Skill> findById(@PathVariable String id) {
-        return repository.findById(SkillId.of(id))
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Skill findById(@PathVariable String id) {
+        return stored(id);
     }
 
     @Operation(summary = "Get a skill as SKILL.md",
@@ -73,48 +70,50 @@ public class SkillApiController {
                     + ".mindconnect/skills/ to carry it with the code.")
     @GetMapping(value = "/{id}/markdown", produces = MediaType.TEXT_MARKDOWN_VALUE)
     public ResponseEntity<String> markdown(@PathVariable String id) {
+        // A Markdown answer has no room for an error body: a missing skill is a bare 404.
         return repository.findById(SkillId.of(id))
                 .map(skill -> ResponseEntity.ok(skill.toMarkdown()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @Operation(summary = "Create a skill",
-            description = "Refused with 400 when the name is not lower-case letters, digits and "
-                    + "dashes, and with 409 when a stored skill already has it.")
+            description = "Refused with 400 (INVALID) when the name is not lower-case letters, digits and "
+                    + "dashes, and with 409 (NAME_TAKEN) when a stored skill already has it; the body is {error, code}.")
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody SkillRequest req) {
+    public Skill create(@RequestBody SkillRequest req) {
         log.info("POST /api/skills name={}", req.name());
         Skill skill = Skill.create(req.name(), req.description(), req.instructions(), req.tools());
         if (req.enabled() != null && !req.enabled()) {
             skill = skill.withFields(skill.name(), skill.description(), skill.instructions(),
                     skill.tools(), false);
         }
-        ResponseEntity<String> refused = refusal(skill);
-        return refused != null ? refused : ResponseEntity.ok(repository.save(skill));
+        requireUsableName(skill);
+        return repository.save(skill);
     }
 
     /**
-     * {@link SkillNameRule} as an answer: a name no model could type is the
-     * caller's mistake (400), a name another stored skill has is a conflict (409).
+     * {@link SkillNameRule} as a refusal: a name no model could type is the
+     * caller's mistake (INVALID), a name another stored skill has a conflict (NAME_TAKEN).
      */
-    private ResponseEntity<String> refusal(Skill skill) {
-        return SkillNameRule.violation(skill, repository).map(violation -> switch (violation) {
-            case UNUSABLE -> ResponseEntity.badRequest().body("Skill name '" + skill.name() + "' is not usable: "
-                    + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
-                    + "64 characters");
-            case TAKEN -> throw new ConflictException(ApiError.Code.NAME_TAKEN,
-                    "A skill named '" + skill.name() + "' already exists");
-        }).orElse(null);
+    private void requireUsableName(Skill skill) {
+        SkillNameRule.violation(skill, repository).ifPresent(violation -> {
+            throw switch (violation) {
+                case UNUSABLE -> DomainException.invalid("Skill name '" + skill.name() + "' is not usable: "
+                        + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
+                        + "64 characters");
+                case TAKEN -> DomainException.nameTaken("Skill", skill.name());
+            };
+        });
     }
 
     @Operation(summary = "Update a skill",
             description = "Absent fields keep their current value. Send the skill's `version` as "
-                    + "you read it to have the update refused with 409 when it was saved since.")
+                    + "you read it to have the update refused with 409 (STALE_VERSION) when it was saved since; "
+                    + "a name is refused as on create.")
     @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable String id, @RequestBody SkillRequest req) {
+    public Skill update(@PathVariable String id, @RequestBody SkillRequest req) {
         log.info("PUT /api/skills/{}", id);
-        Skill existing = repository.findById(SkillId.of(id)).orElse(null);
-        if (existing == null) return ResponseEntity.notFound().build();
+        Skill existing = stored(id);
         Skill updated = existing
                 .withFields(req.name() == null ? existing.name() : req.name(),
                         req.description() == null ? existing.description() : req.description(),
@@ -122,18 +121,19 @@ public class SkillApiController {
                         req.tools() == null ? existing.tools() : req.tools(),
                         req.enabled() == null ? existing.enabled() : req.enabled())
                 .withVersion(req.version());
-        ResponseEntity<String> refused = refusal(updated);
-        if (refused != null) return refused;
-        return ResponseEntity.ok(repository.save(updated));
+        requireUsableName(updated);
+        return repository.save(updated);
     }
 
     @Operation(summary = "Delete a skill")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         log.info("DELETE /api/skills/{}", id);
-        SkillId skillId = SkillId.of(id);
-        if (repository.findById(skillId).isEmpty()) return ResponseEntity.notFound().build();
-        repository.deleteById(skillId);
+        repository.deleteById(stored(id).id());
         return ResponseEntity.noContent().build();
+    }
+
+    private Skill stored(String id) {
+        return repository.findById(SkillId.of(id)).orElseThrow(() -> DomainException.notFound("Skill", id));
     }
 }

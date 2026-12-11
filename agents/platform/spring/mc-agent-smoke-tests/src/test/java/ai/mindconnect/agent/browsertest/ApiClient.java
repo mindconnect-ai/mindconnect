@@ -45,7 +45,7 @@ final class ApiClient {
     }
 
     String agentName(String agentId) {
-        return send("GET", "/api/agents/" + agentId, null).path("definition").path("name").asText();
+        return send("GET", "/api/agents/" + agentId, null).path("name").asText();
     }
 
     /** A partial update of the agent: the fields of {@code PUT /api/agents/{id}}. */
