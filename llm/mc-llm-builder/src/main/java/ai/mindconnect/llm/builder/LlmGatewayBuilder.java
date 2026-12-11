@@ -22,6 +22,7 @@ import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -75,6 +76,7 @@ public final class LlmGatewayBuilder {
     private final List<Consumer<PluginRegistry>> settingValues = new ArrayList<>();
     private LlmEmbeddingModel embedding;
     private LlmTranscriptionModel transcription;
+    private LlmSpeechModel speech;
     private LlmConfigRepository configRepository;
     private LlmPriceRepository priceRepository;
     private DataSource dataSource;
@@ -126,6 +128,11 @@ public final class LlmGatewayBuilder {
 
     public LlmGatewayBuilder transcription(LlmTranscriptionModel transcriptionModel) {
         this.transcription = transcriptionModel;
+        return this;
+    }
+
+    public LlmGatewayBuilder speech(LlmSpeechModel speechModel) {
+        this.speech = speechModel;
         return this;
     }
 
@@ -199,7 +206,7 @@ public final class LlmGatewayBuilder {
         registry.provide(SettingSource.class, () -> SettingSource.of(source));
         settingValues.forEach(value -> value.accept(registry));
         registry.install(Plugin.of("llm-gateway-builder", new GivenParts(
-                new GivenModelBundle(chatModelByProvider, embedding, transcription),
+                new GivenModelBundle(chatModelByProvider, embedding, transcription, speech),
                 scope, secretResolver, dataSource, configRepository, priceRepository, List.copyOf(configs))));
         switch (settings.get(PERSISTENCE)) {
             case "file" -> StorePlugins.file().forEach(registry::install);

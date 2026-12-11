@@ -211,6 +211,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
 | `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library: UiNode JSON under `/admin/api/**`, pages, components, SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
 | `mc-agent-chat-ui-rest` | The chat screens, embedded by the Admin UI. | Spring Web, Spring Security, OAuth2 client, Jackson |
+| `mc-agent-starter-voice` | [Voice conversations](./voice.md) over a WebSocket (`/api/voice`); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring WebSocket, Jackson |
 | `mc-agent-registry-admin-ui-rest` | The *Registry* screen. | Spring Web MVC |
 | `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
@@ -243,7 +244,7 @@ a program needs.
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-llm-model-api` | What a model implements (chat, embedding, transcription), on the JDK alone. | — |
+| `mc-llm-model-api` | What a model implements (chat, embedding, transcription, speech), on the JDK alone. | — |
 | `mc-llm-model-standard` | Our models: OpenAI, Azure OpenAI, OpenAI-compatible servers, Claude, Gemini. | OkHttp, Jackson |
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |

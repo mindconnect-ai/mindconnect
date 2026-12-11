@@ -91,7 +91,8 @@ the names the seed configs use: `OPENAI_API_KEY`, `OPENAI_MODEL`,
 `CLAUDE_HAIKU_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMMA_MODEL`,
 `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`,
 `LM_STUDIO_BASE_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`,
-`SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL`. `*` allows every variable,
+`SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL`, `TEXT_TO_SPEECH_BASE_URL`,
+`TEXT_TO_SPEECH_MODEL`. `*` allows every variable,
 as before. Any other name reads as not set.
 
 An allowed key is still the installation's: whoever may edit an LLM config can
@@ -226,6 +227,8 @@ a chat's copy.
 | `LM_STUDIO_BASE_URL` | `gemma-reader` | Where LM Studio listens (default `http://localhost:1234`) |
 | `SPEECH_TO_TEXT_MODEL` | `speech-to-text` | Override model id (default `whisper-1`) |
 | `SPEECH_TO_TEXT_BASE_URL` | `speech-to-text` | Where the transcription endpoint lives (default `https://api.openai.com`) — point it at Groq or a local Whisper server |
+| `TEXT_TO_SPEECH_MODEL` | `text-to-speech` | Override model id (default `gpt-4o-mini-tts`) |
+| `TEXT_TO_SPEECH_BASE_URL` | `text-to-speech` | Where the speech endpoint lives (default `https://api.openai.com`) |
 
 Local providers (`lm-studio-default`, `gemma-reader`, `embeddings`) need **no**
 key — they talk to LM Studio at `http://localhost:1234`.

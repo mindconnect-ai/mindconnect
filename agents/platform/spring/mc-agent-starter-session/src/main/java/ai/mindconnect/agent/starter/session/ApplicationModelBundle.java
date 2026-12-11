@@ -10,13 +10,14 @@ import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 
 /**
  * Our models together with the model bundles the application declares as beans, as the one bundle the
  * gateway takes: a provider of the application's own is served beside ours, and a later bundle wins for
- * a provider an earlier one also serves, as in {@code LlmGatewayBuilder.modelBundle}. Embeddings and
- * transcription come from the first bundle that has them. Only ours is closed here: the application's
+ * a provider an earlier one also serves, as in {@code LlmGatewayBuilder.modelBundle}. Embeddings,
+ * transcription and speech come from the first bundle that has them. Only ours is closed here: the application's
  * own are beans, and the context closes them.
  */
 record ApplicationModelBundle(LlmModelBundle standard, List<LlmModelBundle> ownBundles) implements LlmModelBundle {
@@ -36,6 +37,11 @@ record ApplicationModelBundle(LlmModelBundle standard, List<LlmModelBundle> ownB
     @Override
     public Optional<LlmTranscriptionModel> transcription() {
         return all().flatMap(bundle -> bundle.transcription().stream()).findFirst();
+    }
+
+    @Override
+    public Optional<LlmSpeechModel> speech() {
+        return all().flatMap(bundle -> bundle.speech().stream()).findFirst();
     }
 
     @Override

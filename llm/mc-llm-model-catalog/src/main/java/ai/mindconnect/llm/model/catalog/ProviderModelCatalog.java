@@ -225,7 +225,10 @@ public class ProviderModelCatalog {
                 chat |= "generateContent".equals(value) || "streamGenerateContent".equals(value);
                 embedding |= "embedContent".equals(value) || "embedText".equals(value);
             }
-            LlmConfigType type = chat ? LlmConfigType.CHAT : embedding ? LlmConfigType.EMBEDDING : null;
+            // The id first: a speech model answers generateContent too, yet is no chat model.
+            LlmConfigType byId = typeOf(id);
+            LlmConfigType type = byId != null ? byId
+                    : chat ? LlmConfigType.CHAT : embedding ? LlmConfigType.EMBEDDING : null;
             Integer context = ModelListingReader.intOrNull(m.path("inputTokenLimit"));
             models.add(new Model(id, label(id, m.path("displayName").asText(null), context),
                     type, context));
@@ -243,18 +246,21 @@ public class ProviderModelCatalog {
         String lower = id.toLowerCase(Locale.ROOT);
         if (lower.contains("embed")) return LlmConfigType.EMBEDDING;
         if (lower.contains("whisper") || lower.contains("transcribe")) return LlmConfigType.SPEECH_TO_TEXT;
+        if (TTS.matcher(lower).find()) return LlmConfigType.TEXT_TO_SPEECH;
         return null;
     }
 
+    /** {@code tts-1}, {@code gpt-4o-mini-tts}: "tts" as a word of the id, not inside one. */
+    private static final Pattern TTS = Pattern.compile("(^|[-_/.])tts([-_.]|$)");
+
     /**
-     * Ids of models no config can use: image and video generators, text-to-speech,
+     * Ids of models no config can use: image and video generators,
      * moderation, realtime and computer-use models, and the legacy completion
      * models that predate chat. Providers list them next to their chat models,
      * but a chat call to one fails, and there is no config type for what they do.
      */
     private static final Pattern NO_CONFIG_TYPE = Pattern.compile(
             "dall-e|gpt-image|chatgpt-image|imagen|(^|/)veo-|(^|/)sora"
-                    + "|(^|[-_/.])tts([-_.]|$)"
                     + "|moderation|realtime|computer-use"
                     + "|(^|/)(babbage|davinci)-\\d+$|(^|/)gpt-3\\.5-turbo-instruct");
 

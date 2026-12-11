@@ -13,6 +13,9 @@ import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -102,6 +105,26 @@ class LlmGatewayBuilderTest {
 
         assertThatThrownBy(llm::embeddingGateway).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("embedding model");
+    }
+
+    @Test
+    void speechWithoutAModelSaysSo() {
+        LlmGatewayBundle llm = new LlmGatewayBuilder().build();
+
+        assertThatThrownBy(llm::speechGateway).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("speech model");
+    }
+
+    @Test
+    void aSpeechModelGivenToTheBuilderSpeaksForATextToSpeechConfig() {
+        LlmGatewayBundle llm = new LlmGatewayBuilder()
+                .speech((endpoint, request) -> new LlmSpeechResult(request.model().getBytes(), "audio/mpeg"))
+                .config(LlmConfig.of("voice", StandardLlmModelProvider.OPENAI, "gpt-4o-mini-tts")
+                        .withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key"))
+                .build();
+
+        assertThat(llm.speechGateway().synthesize(LlmSpeechGatewayRequest.of("voice", "Hi")).audio())
+                .asString().isEqualTo("gpt-4o-mini-tts");
     }
 
     @Test

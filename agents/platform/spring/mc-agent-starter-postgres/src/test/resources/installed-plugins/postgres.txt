@@ -120,6 +120,7 @@ ai.mindconnect.jdbc.Sql <- postgres
 ai.mindconnect.jdbc.plugin.DataSourceService <- datasource-application
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
+ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway <- llm-gateway
 ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
 ai.mindconnect.llm.management.port.in.LlmConfigService <- llm-configs

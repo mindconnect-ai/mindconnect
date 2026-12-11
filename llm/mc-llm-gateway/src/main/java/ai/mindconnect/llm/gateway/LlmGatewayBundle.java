@@ -4,6 +4,7 @@ import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
@@ -14,7 +15,7 @@ import java.util.List;
 
 /**
  * The gateways and the management of their configs as one piece, over the plugin registry they were
- * installed in: chat, embedding and transcription routed by config name, the config and price
+ * installed in: chat, embedding, transcription and speech routed by config name, the config and price
  * services. Closing it closes the registry and then what the program handed it to close — the model
  * bundles, so their HTTP client's threads do not keep a finished program alive — each even when an
  * earlier one fails, and reports the first failure. It is what a program without a plugin runtime of its
@@ -51,6 +52,12 @@ public final class LlmGatewayBundle implements AutoCloseable {
     public LlmTranscriptionGateway transcriptionGateway() {
         return registry.find(LlmTranscriptionGateway.class).orElseThrow(() -> new IllegalStateException(
                 "No transcription model was given to the LLM gateway bundle"));
+    }
+
+    /** @throws IllegalStateException if the bundle was made without a speech model */
+    public LlmSpeechGateway speechGateway() {
+        return registry.find(LlmSpeechGateway.class).orElseThrow(() -> new IllegalStateException(
+                "No speech model was given to the LLM gateway bundle"));
     }
 
     /** Reading, saving and deleting configs, with their prices following their names. */

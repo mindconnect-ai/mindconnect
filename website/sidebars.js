@@ -94,6 +94,7 @@ const sidebars = {
               ],
             },
             'agents/rest-api',
+        'agents/voice',
             'agents/cli',
           ],
         },
