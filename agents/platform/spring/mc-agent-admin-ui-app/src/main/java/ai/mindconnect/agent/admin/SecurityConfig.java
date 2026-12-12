@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.security.ApiAuthentication;
-import ai.mindconnect.agent.admin.namespaces.NamespaceOnboarding;
-import ai.mindconnect.agent.admin.namespaces.NamespaceOnboardingFilter;
+import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
+import ai.mindconnect.agent.admin.namespace.NamespaceOnboardingFilter;
 import ai.mindconnect.agent.security.UserRecorder;
 import ai.mindconnect.agent.security.DevUserFilter;
 import ai.mindconnect.agent.security.UserRecordingFilter;

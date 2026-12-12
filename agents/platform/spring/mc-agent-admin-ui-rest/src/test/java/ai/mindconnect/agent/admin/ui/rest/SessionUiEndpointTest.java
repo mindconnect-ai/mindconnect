@@ -30,7 +30,7 @@ class SessionUiEndpointTest {
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.provide(ObjectMapper.class, ObjectMapper::new);
         registry.start();
-        var router = UiEndpointConfig.refusals(new UiRouter()
+        var router = AdminUiEndpointConfig.refusals(new UiRouter()
                 .add(SessionBinding.bind(new SessionUiService(registry, null, null)))
                 .add(SessionTraceBinding.bind(new SessionTraceUiService(registry, Optional::empty, null, null))));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();

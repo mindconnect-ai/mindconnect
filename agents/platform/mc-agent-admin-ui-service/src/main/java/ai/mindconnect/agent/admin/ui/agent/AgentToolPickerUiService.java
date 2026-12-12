@@ -42,7 +42,7 @@ public class AgentToolPickerUiService {
     private static final String DIALOG_ID = "tool-picker-dialog";
 
     private final ToolRegistry toolRegistry;
-    private final AgentForm form;
+    private final AgentFormReader form;
     private final AgentDetailLoader detail;
     private final AgentService agentService;
     private final ConnectionChipComponent connectionChipComponent;
@@ -50,7 +50,7 @@ public class AgentToolPickerUiService {
     public AgentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
                                     AgentDetailLoader detail, Supplier<Optional<ChatConnectionSource>> connections) {
         this.toolRegistry = toolRegistry;
-        this.form = new AgentForm(objectMapper);
+        this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
         this.agentService = agentService;
         this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,

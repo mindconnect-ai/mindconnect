@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.service;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeder;
 import ai.mindconnect.agent.management.initialdata.BundledSeedReader;
-import ai.mindconnect.agent.management.initialdata.MigrationService;
+import ai.mindconnect.agent.management.initialdata.InitialDataUpdateService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -23,16 +23,16 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Admin UI: makes the seeding from every jar's initial-data/ and the Migrations screen's services. */
+/** Admin UI: makes the seeding from every jar's initial-data/ and the initial data updates screen's services. */
 @Configuration(proxyBeanMethods = false)
 public class SeedingConfig {
 
     @Bean
-    MigrationService migrationService(LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
+    InitialDataUpdateService initialDataUpdateService(LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
                                       SkillRepository skillRepository, WorkflowDataRepository workflowDataRepository,
                                       ObjectMapper objectMapper, Optional<SecretCipher> encryption,
                                       JsonMapperFactory json) {
-        return new MigrationService(llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
+        return new InitialDataUpdateService(llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
                 objectMapper, encryption, bundledSeedReader(objectMapper, json));
     }
 

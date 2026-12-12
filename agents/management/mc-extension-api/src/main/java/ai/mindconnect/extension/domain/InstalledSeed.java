@@ -9,7 +9,7 @@ import java.util.Objects;
  * Kept so that a record an admin deleted stays deleted — the seeding installs
  * only what the namespace never had, not whatever it lacks right now.
  *
- * <p>{@code kind} is the record's type as the Migrations screen names it
+ * <p>{@code kind} is the record's type as the initial data updates screen names it
  * ({@code llm-config}, {@code agent}, {@code skill}, {@code workflow}),
  * {@code name} its identity there; {@code source} is the extension whose
  * manifest declared it, or {@link #HOST} for what the installation ships
@@ -32,7 +32,7 @@ public record InstalledSeed(String kind, String name, String source, Instant ins
         return new InstalledSeed(kind, name, source, Instant.now());
     }
 
-    /** {@code kind:name} — the same id the Migrations screen gives the record. */
+    /** {@code kind:name} — the same id the initial data updates screen gives the record. */
     public String key() {
         return key(kind, name);
     }

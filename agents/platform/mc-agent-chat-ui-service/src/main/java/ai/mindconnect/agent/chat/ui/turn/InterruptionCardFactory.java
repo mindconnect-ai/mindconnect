@@ -5,7 +5,7 @@ import ai.mindconnect.agent.chat.ui.component.InterruptionCardComponent;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.ui.shared.SessionViewTextFormatter;
+import ai.mindconnect.agent.ui.shared.SessionTextFormat;
 import ai.mindconnect.ui.model.UiList;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -41,7 +41,7 @@ final class InterruptionCardFactory {
             json = String.valueOf(shown);
         }
         return InterruptionCardComponent.card(chat, question, json,
-                SessionViewTextFormatter.DT_FMT.format(Optional.ofNullable(question.requestedAt()).orElseGet(Instant::now)),
+                SessionTextFormat.DT_FMT.format(Optional.ofNullable(question.requestedAt()).orElseGet(Instant::now)),
                 askingSessionName(chat, question.sessionId()));
     }
 

@@ -45,7 +45,7 @@ public class AgentUiService {
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
     private final Supplier<Optional<SkillRepository>> skillRepository;
-    private final AgentForm form;
+    private final AgentFormReader form;
     private final AgentDetailLoader detail;
     private final DefinitionAccess access;
 
@@ -59,7 +59,7 @@ public class AgentUiService {
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
         this.skillRepository = skillRepository;
-        this.form = new AgentForm(objectMapper);
+        this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
         this.access = access;
     }

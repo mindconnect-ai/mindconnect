@@ -4,7 +4,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
+import ai.mindconnect.agent.admin.namespace.PersonalNamespace;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.scope.Namespace;

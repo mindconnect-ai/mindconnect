@@ -108,7 +108,7 @@ class AgentUiEndpointTest {
         var mappers = new JsonMapperFactory(List.of());
         var tools = new AgentToolUiService(new AgentService(vanishing), noTools, json,
                 new AgentDetailLoader(vanishing, Optional::empty, mappers, noTools), mappers);
-        var router = UiEndpointConfig.refusals(new UiRouter()
+        var router = AdminUiEndpointConfig.refusals(new UiRouter()
                 .add(AgentBinding.bind(service))
                 .add(AgentToolBinding.bind(tools)));
         UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);

@@ -54,7 +54,7 @@ public class SessionUiService {
     }
 
     @UiGet("/memory")
-    public UiResponse memory(@UiPath("sessionId") String sessionIdValue, @UiQuery Integer seq,
+    public UiResponse workingMemory(@UiPath("sessionId") String sessionIdValue, @UiQuery Integer seq,
                              @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         ManagedSession session = ownedOrAdministeredElseNotFound(sessionId);
@@ -62,7 +62,7 @@ public class SessionUiService {
         if (memory == null) {
             throw new DomainException(UNAVAILABLE, "Working memory unavailable for this session");
         }
-        var page = new MemoryPage(session.id(), agentNameOf(session), memory, json);
+        var page = new WorkingMemoryPage(session.id(), agentNameOf(session), memory, json);
         if (seq != null) return UiResponse.patch(page.selectEntry(seq));
         if (dialog) return UiResponse.patch(sessionDialog("Working Memory", page.render()));
         return UiResponse.page(page.render());
@@ -82,7 +82,7 @@ public class SessionUiService {
         if (memory == null) {
             throw new DomainException(UNAVAILABLE, "Working memory unavailable after compression");
         }
-        return new MemoryPage(sessionId, agentNameOf(session), memory, json).render();
+        return new WorkingMemoryPage(sessionId, agentNameOf(session), memory, json).render();
     }
 
     @UiGet("/todos")

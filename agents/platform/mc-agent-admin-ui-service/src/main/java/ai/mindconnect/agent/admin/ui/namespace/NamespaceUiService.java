@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.namespace;
 import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
+import ai.mindconnect.agent.admin.namespace.PersonalNamespace;
 import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.ui.shared.FormBody;

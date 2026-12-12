@@ -21,7 +21,7 @@
         the field-by-field difference between a stored record and its seed,
         secrets masked. Shared by every program that seeds them, each with its
         own policy of when to install and overwrite. With the workflows, the
-        seeding of every namespace on its first use and the Migrations
+        seeding of every namespace on its first use and the initial data updates
         screen's comparison of stored records against their seeds.
     </description>
 

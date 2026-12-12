@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Import;
 /** Chat UI: brings the chat up wherever this jar is on the classpath, with its setup, composer and ownership check. */
 @AutoConfiguration
 @ConditionalOnWebApplication
-@Import({ChatDialogConfiguration.class, ChatConversationConfiguration.class, ChatUiEndpointConfig.class})
+@Import({ChatDialogConfig.class, ChatConversationConfig.class, ChatUiEndpointConfig.class})
 public class ChatUiAutoConfiguration {
 
     @Bean

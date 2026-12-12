@@ -37,7 +37,7 @@ public final class BundledSeedReader {
 
     private static final String WORKFLOWS = "workflows/*.json";
 
-    /** The kinds of seed, with the slug the Migrations screen and the installed-seed records use. */
+    /** The kinds of seed, with the slug the initial data updates screen and the installed-seed records use. */
     public enum Kind {
         LLM_CONFIG("llm-config"),
         AGENT("agent"),
@@ -63,7 +63,7 @@ public final class BundledSeedReader {
             Objects.requireNonNull(record, "record");
         }
 
-        /** {@code kind:name} — the Migrations screen's id for the record. */
+        /** {@code kind:name} — the initial data updates screen's id for the record. */
         public String key() {
             return kind.slug() + ":" + name;
         }

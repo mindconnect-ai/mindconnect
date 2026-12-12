@@ -234,7 +234,7 @@ class SessionDialogAccessTest {
         String id = sessionId.value();
         List<Supplier<Object>> answers = List.of(
                 () -> sessionUsageUiService.sessionUsage(id, true),
-                () -> sessionUiService.memory(id, null, true),
+                () -> sessionUiService.workingMemory(id, null, true),
                 () -> sessionUiService.compressMemory(id),
                 () -> sessionTraceUiService.list(id, true),
                 () -> sessionTraceUiService.tracesTable(id, null, null, null, null),

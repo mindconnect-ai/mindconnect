@@ -334,12 +334,12 @@
 
 /* Values are JSON (pretty-printed for objects/arrays): keep the printer's
    newlines, break long tokens instead of widening the page, monospace. */
-.migration-diff td {
+.initial-data-update-diff td {
   vertical-align: top;
 }
 
-.migration-diff td:nth-child(2),
-.migration-diff td:nth-child(3) {
+.initial-data-update-diff td:nth-child(2),
+.initial-data-update-diff td:nth-child(3) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--sui-text-sm);
   color: var(--sui-color-text);

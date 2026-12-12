@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.admin.namespaces.ExtensionRouteConfig;
+import ai.mindconnect.agent.admin.namespace.ExtensionRouteConfig;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
-import ai.mindconnect.agent.admin.namespaces.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the app chains for every request: the namespace guard (fed by
  * {@link ExtensionService#opensToUsers}, as {@code NamespaceAccessConfig}
  * does), the route guard of {@link ExtensionRouteConfig}, and
- * {@link ExtensionPageAdvice}.
+ * {@link ExtensionPageLayoutAdvice}.
  */
 class ExtensionApiRouteTest {
 
@@ -124,7 +124,7 @@ class ExtensionApiRouteTest {
 
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
-        ExtensionPageAdvice advice = new ExtensionPageAdvice(new AdminLayoutFactory(false,
+        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(new AdminLayoutFactory(false,
                 new BuildInfo(null, null, null, null), Optional.empty(), none(), none(), none(), none(),
                 new BrandingProperties(), none(), none(), none(), none()), extensions);
 
@@ -135,7 +135,7 @@ class ExtensionApiRouteTest {
         UiPage onScreen = UiPage.of("/admin/scheduler", UiStack.of("body"));
         Object wrapped = advice.beforeBodyWrite(onScreen, null, null, null, request("/admin/scheduler"), null);
         assertThat(((UiPage) wrapped).getNode().getId()).as("the screen of the same extension is")
-                .isEqualTo(AdminLayoutAdvice.LAYOUT_ID);
+                .isEqualTo(WorkflowAdminLayoutAdvice.LAYOUT_ID);
     }
 
     /** The status the two guards leave, in the order the app runs them: roles first, then on/off. */

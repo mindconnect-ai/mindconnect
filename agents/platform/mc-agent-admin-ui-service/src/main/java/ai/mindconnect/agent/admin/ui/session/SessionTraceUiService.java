@@ -107,7 +107,7 @@ public class SessionTraceUiService {
             log.warn("Failed to load history for session {}: {}", owner, e.getMessage());
             history = List.of();
         }
-        var card = new RoundtripCardComponent(trace, RoundtripCardComponent.indexToolResults(history), json);
+        var card = new LlmCallTraceCardComponent(trace, LlmCallTraceCardComponent.indexToolResults(history), json);
         return DialogPatch.openWide(TRACE_DIALOG_ID, card.title(), card.render());
     }
 

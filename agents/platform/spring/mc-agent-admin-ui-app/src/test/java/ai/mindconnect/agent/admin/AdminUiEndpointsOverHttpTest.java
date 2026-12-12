@@ -33,7 +33,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
-import ai.mindconnect.agent.admin.namespaces.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

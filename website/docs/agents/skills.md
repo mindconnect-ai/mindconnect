@@ -144,7 +144,7 @@ into every namespace, the first time the namespace is used, when no stored
 skill carries their name; see [Initial data](./initial-data.md). A stored skill
 is never overwritten by the shipped version — it is prose someone has since
 made their own. A shipped skill that was deleted stays deleted: the namespace
-remembers that it had it. **Install → Migrations** lists it as NEW and brings
+remembers that it had it. **Install → Initial data updates** lists it as NEW and brings
 it back.
 
 A skill can also come from a [registry](./registry.md): an entry of type

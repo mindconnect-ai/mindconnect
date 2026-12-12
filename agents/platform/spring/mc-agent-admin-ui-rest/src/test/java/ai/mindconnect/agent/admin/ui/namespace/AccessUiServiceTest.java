@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.namespace;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.admin.ui.rest.UiServiceConfig;
+import ai.mindconnect.agent.admin.ui.rest.AdminUiServiceConfig;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -64,7 +64,7 @@ class AccessUiServiceTest {
 
     @Test
     void theMcpServersScreenOpensThisDialog_andItsGrantIsOnTheServer() throws Exception {
-        assertThat(UiServiceConfig.mcpServerAccessDialog().path()).isEqualTo("/admin/access/mcp-servers");
+        assertThat(AdminUiServiceConfig.mcpServerAccessDialog().path()).isEqualTo("/admin/access/mcp-servers");
 
         service.save("mcp-servers", "GitHub Tools", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
 
@@ -76,7 +76,7 @@ class AccessUiServiceTest {
 
     @Test
     void theWorkflowScreensOpenThisDialog_andTheGrantsAreOnTheWorkflowAndTheLlmConfig() throws Exception {
-        assertThat(UiServiceConfig.workflowAccessDialog().path()).isEqualTo("/admin/access/workflows");
+        assertThat(AdminUiServiceConfig.workflowAccessDialog().path()).isEqualTo("/admin/access/workflows");
 
         service.save("workflows", "payroll", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
         service.save("llm-configs", "opus", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));

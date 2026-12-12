@@ -41,10 +41,10 @@ final class McpServerListPage {
         UiList list = UiList.of("mcp-server-list", "MCP Servers")
                 .icon("plug")
                 .action(UiAction.primary("create", "Register MCP Server").icon("add")
-                        .onClick(McpGatewayRoutes.newServer()));
+                        .onClick(McpServerRoutes.newServer()));
         if (hasCatalog) {
             list.action(UiAction.secondary("browse", "Browse catalog").icon("box")
-                    .onClick(McpGatewayRoutes.catalog()));
+                    .onClick(McpServerRoutes.catalog()));
         }
 
         for (McpServerRegistration registration : registrations) {
@@ -58,7 +58,7 @@ final class McpServerListPage {
             }
             list.item(item.action(UiAction.danger("delete", "Delete").icon("delete")
                     .confirm("Delete MCP server '" + registration.displayName() + "'?")
-                    .onClick(McpGatewayRoutes.delete(registration.id().value()))));
+                    .onClick(McpServerRoutes.delete(registration.id().value()))));
         }
         return list;
     }

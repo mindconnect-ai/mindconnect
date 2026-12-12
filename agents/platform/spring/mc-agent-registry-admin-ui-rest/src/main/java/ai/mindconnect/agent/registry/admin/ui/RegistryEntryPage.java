@@ -73,7 +73,7 @@ final class RegistryEntryPage {
         stack.child(foreignRepositoryWarning());
         if (entry.type() == RegistryItemType.PACKAGE) {
             UiList header = UiList.of("registry-entry-header", entry.name())
-                    .icon(RegistryBrowsePage.iconFor(entry.type()));
+                    .icon(RegistryCatalogPage.iconFor(entry.type()));
             actions.forEach(header::action);
             stack.child(header);
             stack.child(UiSection.of("registry-entry-tabs", null)
@@ -117,7 +117,7 @@ final class RegistryEntryPage {
             list.item(UiList.Item.of("contents-empty", "The package lists nothing"));
             return selection;
         }
-        RegistryBrowsePage.addGrouped(list, "registry-package-group-", packageContents.members(),
+        RegistryCatalogPage.addGrouped(list, "registry-package-group-", packageContents.members(),
                 kind -> true, member -> member(id, member), (kind, group) -> List.of());
         for (String missing : packageContents.unresolved()) {
             list.item(UiList.Item.of("unresolved-" + missing, missing)
@@ -130,7 +130,7 @@ final class RegistryEntryPage {
 
     private UiList.Item member(String id, RegistryEntry member) {
         UiList.Item item = UiList.Item.of("member-" + member.id(), member.name())
-                .icon(RegistryBrowsePage.iconFor(member.type()));
+                .icon(RegistryCatalogPage.iconFor(member.type()));
         if (index.find(member.id()).isPresent()) {
             item.onClick(RegistryCatalogRoutes.entry(id, member.id()));
         }
@@ -162,7 +162,7 @@ final class RegistryEntryPage {
                     .<UiText>withCssClass("registry-member-used-by"));
         }
         body.child(UiText.of("member-desc-" + member.id(),
-                        member.subtitle() + RegistryBrowsePage.shortDescription(member))
+                        member.subtitle() + RegistryCatalogPage.shortDescription(member))
                 .<UiText>withCssClass("registry-member-desc"));
         return item.content(body);
     }
@@ -226,7 +226,7 @@ final class RegistryEntryPage {
 
     private UiDetail details() {
         UiDetail detail = UiDetail.of("registry-entry", entry.name())
-                .icon(RegistryBrowsePage.iconFor(entry.type()));
+                .icon(RegistryCatalogPage.iconFor(entry.type()));
         detail.field(UiField.text("type", "Kind", entry.type().label()));
         if (entry.version() != null) {
             detail.field(UiField.text("version", "Version", entry.version()));

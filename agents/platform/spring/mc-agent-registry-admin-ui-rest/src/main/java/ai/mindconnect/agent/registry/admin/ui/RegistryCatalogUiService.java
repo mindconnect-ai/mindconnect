@@ -32,9 +32,9 @@ public class RegistryCatalogUiService {
     private static final Logger log = LoggerFactory.getLogger(RegistryCatalogUiService.class);
 
     private final RegistryService registry;
-    private final RegistryUiService registryScreen;
+    private final RegistrySourceUiService registryScreen;
 
-    public RegistryCatalogUiService(RegistryService registry, RegistryUiService registryScreen) {
+    public RegistryCatalogUiService(RegistryService registry, RegistrySourceUiService registryScreen) {
         this.registry = registry;
         this.registryScreen = registryScreen;
     }
@@ -73,7 +73,7 @@ public class RegistryCatalogUiService {
                     entry.map(RegistryEntry::type).orElse(null), report, null));
         } catch (RuntimeException e) {
             log.warn("Importing '{}' from registry '{}' failed: {}", entryId, id, e.getMessage());
-            return page(id, query, type, new RegistryOutcome(entryId, null, null, RegistryUiService.screenMessageOf(e)));
+            return page(id, query, type, new RegistryOutcome(entryId, null, null, RegistrySourceUiService.screenMessageOf(e)));
         }
     }
 
@@ -90,7 +90,7 @@ public class RegistryCatalogUiService {
         if (group == null) {
             return page(id, query, type);
         }
-        String what = RegistryBrowsePage.groupTitle(group);
+        String what = RegistryCatalogPage.groupTitle(group);
         try {
             List<String> missing = missingOf(found.get(), group, query, type);
             ImportReport report = registry.importEntries(found.get().id(), missing,
@@ -98,7 +98,7 @@ public class RegistryCatalogUiService {
             return page(id, query, type, new RegistryOutcome(what, group, report, null));
         } catch (RuntimeException e) {
             log.warn("Importing the {} of registry '{}' failed: {}", what, id, e.getMessage());
-            return page(id, query, type, new RegistryOutcome(what, group, null, RegistryUiService.screenMessageOf(e)));
+            return page(id, query, type, new RegistryOutcome(what, group, null, RegistrySourceUiService.screenMessageOf(e)));
         }
     }
 
@@ -129,10 +129,10 @@ public class RegistryCatalogUiService {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
             log.warn("Reading the registry {} failed: {}", source.coordinates(), e.getMessage());
-            return UiResponse.page(new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render());
+            return UiResponse.page(new RegistryUnreadablePage(source, RegistrySourceUiService.screenMessageOf(e)).render());
         }
         List<RegistryEntry> entries = index.search(query, type);
-        return UiResponse.page(new RegistryBrowsePage(source, index, entries, query, type, registry::status,
+        return UiResponse.page(new RegistryCatalogPage(source, index, entries, query, type, registry::status,
                         outcome).render());
     }
 
@@ -155,7 +155,7 @@ public class RegistryCatalogUiService {
             return entryPage(id, entryId, excluded, report, null);
         } catch (RuntimeException e) {
             log.warn("Importing '{}' from registry '{}' failed: {}", entryId, id, e.getMessage());
-            return entryPage(id, entryId, excluded, null, RegistryUiService.screenMessageOf(e));
+            return entryPage(id, entryId, excluded, null, RegistrySourceUiService.screenMessageOf(e));
         }
     }
 
@@ -172,7 +172,7 @@ public class RegistryCatalogUiService {
             return entryPage(id, entryId, kept, report, null);
         } catch (RuntimeException e) {
             log.warn("Removing '{}' of registry '{}' failed: {}", entryId, id, e.getMessage());
-            return entryPage(id, entryId, kept, null, RegistryUiService.screenMessageOf(e));
+            return entryPage(id, entryId, kept, null, RegistrySourceUiService.screenMessageOf(e));
         }
     }
 
@@ -187,7 +187,7 @@ public class RegistryCatalogUiService {
         try {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
-            return UiResponse.page(new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render());
+            return UiResponse.page(new RegistryUnreadablePage(source, RegistrySourceUiService.screenMessageOf(e)).render());
         }
         Optional<RegistryEntry> entry = index.find(entryId);
         if (entry.isEmpty()) {
@@ -200,7 +200,7 @@ public class RegistryCatalogUiService {
                 contents = registry.packageContents(source.id(), entry.get());
             } catch (RuntimeException e) {
                 log.warn("Reading package '{}' from {} failed: {}", entryId, source.coordinates(), e.getMessage());
-                contentsError = RegistryUiService.screenMessageOf(e);
+                contentsError = RegistrySourceUiService.screenMessageOf(e);
             }
         }
         return UiResponse.page(new RegistryEntryPage(source, index, entry.get(), registry::status,

@@ -21,7 +21,7 @@ working directory and shows up in the chat that works there, not here.
 - **New Skill** — create one. A name another stored skill already has is
   refused: an agent looks skills up by name.
 - **Delete** — on a stored skill's row. A skill the app ships stays deleted;
-  [Migrations](./migrations.md) brings it back.
+  [Initial data updates](./initial-data-updates.md) brings it back.
 - A row from a file says so and has no buttons: it is edited where it lies,
   and this screen has no business writing into somebody's repository or home
   directory.

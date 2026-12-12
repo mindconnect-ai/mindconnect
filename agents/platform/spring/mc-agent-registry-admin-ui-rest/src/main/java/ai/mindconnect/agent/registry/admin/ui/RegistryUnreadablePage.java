@@ -31,9 +31,9 @@ final class RegistryUnreadablePage {
                 .action(UiAction.primary("retry", "Try again").icon("refresh")
                         .onClick(RegistryCatalogRoutes.refresh(id)))
                 .action(UiAction.secondary("edit", "Edit registry").icon("edit")
-                        .onClick(RegistryRoutes.edit(id)))
+                        .onClick(RegistrySourceRoutes.edit(id)))
                 .action(UiAction.secondary("back", "All registries").icon("back")
-                        .onClick(RegistryRoutes.list()))
+                        .onClick(RegistrySourceRoutes.list()))
                 .item(UiList.Item.of("reason", "Cannot read " + source.coordinates())
                         .description(reason == null ? "No reason given." : reason));
     }

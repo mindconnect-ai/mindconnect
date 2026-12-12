@@ -40,7 +40,7 @@ class RegistryPageTest {
 
     @Test
     void the_registry_lists_its_entries_under_one_rubric_per_kind_in_a_fixed_order() throws Exception {
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, INDEX.entries(), null, null, e -> NEW, null)
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, INDEX.entries(), null, null, e -> NEW, null)
                 .render());
 
         assertThat(json).containsSubsequence("Agents  (2)", "LLM configs  (1)", "Workflows  (1)", "Packages  (1)");
@@ -50,7 +50,7 @@ class RegistryPageTest {
 
     @Test
     void a_kind_with_nothing_in_it_gets_no_rubric() throws Exception {
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, List.of(AGENT), "res", null, e -> NEW, null)
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, List.of(AGENT), "res", null, e -> NEW, null)
                 .render());
 
         assertThat(json).contains("Agents  (1)").doesNotContain("Workflows").doesNotContain("Packages");
@@ -148,7 +148,7 @@ class RegistryPageTest {
 
     @Test
     void a_registry_row_offers_import_for_what_is_new_and_overwrite_for_what_is_here() throws Exception {
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, List.of(AGENT, CONFIG), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, List.of(AGENT, CONFIG), null, null,
                 e -> e == AGENT ? HERE : NEW, null).render());
 
         assertThat(json).contains("\"overwrite-researcher\"").contains("\"Overwrite\"")
@@ -160,7 +160,7 @@ class RegistryPageTest {
         String api = "/registry/api/" + SOURCE.id().value();
         String page = "/registry/" + SOURCE.id().value();
 
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, List.of(AGENT, CONFIG), "res",
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, List.of(AGENT, CONFIG), "res",
                 RegistryItemType.AGENT, e -> e == AGENT ? HERE : NEW, null).render());
 
         // The import runs from the row, not after a detour via the entry page.
@@ -177,7 +177,7 @@ class RegistryPageTest {
     void a_row_wears_its_state_as_a_badge_beside_the_name() throws Exception {
         RegistryService.EntryStatus foreign = new RegistryService.EntryStatus(false, false);
 
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, List.of(AGENT, CONFIG, WORKFLOW), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, List.of(AGENT, CONFIG, WORKFLOW), null, null,
                 e -> e == AGENT ? HERE : e == WORKFLOW ? foreign : NEW, null).render());
 
         assertThat(json).contains("\"Already here\"").contains("registry-entry-badge--present")
@@ -192,7 +192,7 @@ class RegistryPageTest {
                 ImportedItem.imported(AGENT, "researcher"),
                 ImportedItem.failed(CONFIG, "does not parse")));
 
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, INDEX.entries(), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, INDEX.entries(), null, null,
                 e -> NEW, outcome(report)).render());
 
         assertThat(json).containsSubsequence("registry-browse-report", "registry-entries");
@@ -205,9 +205,9 @@ class RegistryPageTest {
         ImportReport report = new ImportReport(SOURCE.id().value(), "greeting",
                 List.of(ImportedItem.imported(WORKFLOW, "greeting")));
 
-        JsonNode plain = new ObjectMapper().valueToTree(new RegistryBrowsePage(SOURCE, INDEX,
+        JsonNode plain = new ObjectMapper().valueToTree(new RegistryCatalogPage(SOURCE, INDEX,
                 INDEX.entries(), null, null, e -> NEW, null).render());
-        JsonNode after = new ObjectMapper().valueToTree(new RegistryBrowsePage(SOURCE, INDEX,
+        JsonNode after = new ObjectMapper().valueToTree(new RegistryCatalogPage(SOURCE, INDEX,
                 INDEX.entries(), null, null, e -> NEW, outcome(report)).render());
 
         assertThat(node(plain, "registry-group-workflow").path("collapseOpen").asBoolean()).isFalse();
@@ -218,7 +218,7 @@ class RegistryPageTest {
 
     @Test
     void an_import_that_could_not_run_says_so_above_the_list() throws Exception {
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, INDEX.entries(), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, INDEX.entries(), null, null,
                 e -> NEW, new RegistryOutcome("kit", null, null, "404 Not Found")).render());
 
         assertThat(json).containsSubsequence("✗ 404 Not Found", "registry-entries");
@@ -227,7 +227,7 @@ class RegistryPageTest {
     @Test
     void a_rubric_offers_to_import_what_is_missing_in_it_and_says_how_many() throws Exception {
         // One agent here, one not; every LLM config here.
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, INDEX.entries(), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, INDEX.entries(), null, null,
                 e -> e == AGENT || e.type() == RegistryItemType.LLM_CONFIG ? HERE : NEW, null).render());
 
         assertThat(json).contains("\"Import missing (1)\"")
@@ -243,7 +243,7 @@ class RegistryPageTest {
     void the_rubric_button_counts_only_what_this_installation_could_install() throws Exception {
         RegistryService.EntryStatus foreign = new RegistryService.EntryStatus(false, false);
 
-        String json = json(new RegistryBrowsePage(SOURCE, INDEX, INDEX.entries(), null, null,
+        String json = json(new RegistryCatalogPage(SOURCE, INDEX, INDEX.entries(), null, null,
                 e -> e == AGENT ? foreign : NEW, null).render());
 
         // The rubric holds two agents; one of them this installation has no
@@ -258,7 +258,7 @@ class RegistryPageTest {
                 ImportedItem.imported(AGENT, "researcher"),
                 ImportedItem.imported(OTHER_AGENT, "writer")));
 
-        JsonNode tree = new ObjectMapper().valueToTree(new RegistryBrowsePage(SOURCE, INDEX,
+        JsonNode tree = new ObjectMapper().valueToTree(new RegistryCatalogPage(SOURCE, INDEX,
                 INDEX.entries(), null, null, e -> NEW,
                 new RegistryOutcome("Agents", RegistryItemType.AGENT, report, null)).render());
 

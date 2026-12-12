@@ -23,12 +23,12 @@ public class BrandingConfig {
     }
 
     @Bean
-    BrandedShell brandedShell(BrandingProperties branding, ObjectProvider<SuiAssetRegistry> assets) {
-        return new BrandedShell(branding, assets.getIfAvailable());
+    BrandedDocuments brandedDocuments(BrandingProperties branding, ObjectProvider<SuiAssetRegistry> assets) {
+        return new BrandedDocuments(branding, assets.getIfAvailable());
     }
 
     @Bean
-    UiAppShell spaShell(BrandedShell shell) {
+    UiAppShell spaShell(BrandedDocuments shell) {
         return (request, page) -> UiResponse.html(shell.index(request.host()));
     }
 }

@@ -95,7 +95,7 @@ class AdminMenuOrderTest {
                 "  nav-office-files | Files | folder",
                 "nav-install | Install | download",
                 "  nav-registry | Registry | package",
-                "  nav-migrations | Migrations | refresh",
+                "  nav-initial-data-updates | Initial data updates | refresh",
                 "  nav-extensions | Extensions | package",
                 "nav-api | API | code",
                 "nav-version | 0.8.3 | info");
@@ -123,7 +123,7 @@ class AdminMenuOrderTest {
         assertThat(menu(false, "/admin/office/setup", List.of(setup))).endsWith(
                 "nav-install | Install | download | open",
                 "  nav-registry | Registry | package",
-                "  nav-migrations | Migrations | refresh",
+                "  nav-initial-data-updates | Initial data updates | refresh",
                 "  nav-extensions | Extensions | package",
                 "  nav-office-setup | Office setup | wrench | *",
                 "nav-api | API | code",

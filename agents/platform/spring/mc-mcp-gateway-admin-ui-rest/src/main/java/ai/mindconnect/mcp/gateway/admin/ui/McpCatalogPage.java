@@ -40,12 +40,12 @@ final class McpCatalogPage {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search " + catalogName + "…")
-                .onChange(McpGatewayRoutes.searchCatalog(FORM_ID)));
+                .onChange(McpServerRoutes.searchCatalog(FORM_ID)));
 
         UiList list = UiList.of("mcp-catalog-list", "Catalog — " + catalogName).icon("box");
         list.headerExtra(search);
         list.action(UiAction.secondary("back", "Registered servers").icon("back")
-                .onClick(McpGatewayRoutes.list()));
+                .onClick(McpServerRoutes.list()));
 
         if (results.isEmpty()) {
             list.item(UiList.Item.of("none", query == null || query.isBlank()
@@ -62,7 +62,7 @@ final class McpCatalogPage {
             list.item(UiList.Item.of("cat-" + entry.id(), entry.title())
                     .description(toolCountFirstDescription(entry))
                     .action(UiAction.primary("take-" + entry.id(), "Take over").icon("add")
-                            .onClick(McpGatewayRoutes.takeOver(entry.id()))));
+                            .onClick(McpServerRoutes.takeOver(entry.id()))));
         }
         return UiStack.of(STACK_ID).child(list);
     }

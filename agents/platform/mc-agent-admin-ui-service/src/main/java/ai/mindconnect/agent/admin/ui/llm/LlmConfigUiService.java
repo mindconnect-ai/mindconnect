@@ -100,7 +100,7 @@ public class LlmConfigUiService {
 
     @UiPost
     public UiPage create(Map<String, Object> raw) {
-        LlmConfig saved = llmConfigService.save(LlmConfigForm.toConfig(null, raw));
+        LlmConfig saved = llmConfigService.save(LlmConfigFormReader.toConfig(null, raw));
         saveAccess(saved, raw);
         return list();
     }
@@ -111,7 +111,7 @@ public class LlmConfigUiService {
                 .orElseThrow(() -> DomainException.notFound("LLM config", id));
         LlmConfig changed;
         try {
-            changed = LlmConfigForm.toConfig(existing, raw);
+            changed = LlmConfigFormReader.toConfig(existing, raw);
         } catch (IllegalArgumentException e) {
             return UiResponse.patch(notSaved(e.getMessage()));
         }

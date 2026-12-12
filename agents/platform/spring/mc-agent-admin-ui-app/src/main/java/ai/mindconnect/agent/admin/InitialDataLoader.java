@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin;
 
-import ai.mindconnect.agent.management.initialdata.MigrationService;
+import ai.mindconnect.agent.management.initialdata.InitialDataUpdateService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -20,7 +20,7 @@ import java.util.List;
  * it has the content every jar ships under {@code initial-data/} before anybody
  * asks. It is the same seeding every other namespace gets on its first use
  * ({@link NamespaceSeeding}); what differs from the stored version is reviewed
- * on Install → Migrations, this only logs how many such records there are.
+ * on Install → Initial data updates, this only logs how many such records there are.
  */
 @Component
 public class InitialDataLoader implements ApplicationRunner {
@@ -28,15 +28,15 @@ public class InitialDataLoader implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(InitialDataLoader.class);
 
     private final NamespaceSeeding seeding;
-    private final MigrationService migrationService;
+    private final InitialDataUpdateService initialDataUpdateService;
     private final ScopeSupplier scope;
     private final Namespace startupNamespace;
 
-    public InitialDataLoader(NamespaceSeeding seeding, MigrationService migrationService,
+    public InitialDataLoader(NamespaceSeeding seeding, InitialDataUpdateService initialDataUpdateService,
                              ObjectProvider<ScopeSupplier> scope,
                              @Value("${mindconnect.namespace:local}") String startupNamespace) {
         this.seeding = seeding;
-        this.migrationService = migrationService;
+        this.initialDataUpdateService = initialDataUpdateService;
         this.scope = scope.getIfAvailable();
         this.startupNamespace = new Namespace(startupNamespace);
     }
@@ -51,13 +51,13 @@ public class InitialDataLoader implements ApplicationRunner {
     public void load() {
         seeding.ensure(startupNamespace);
         try {
-            List<String> changed = migrationService.pending().stream()
-                    .filter(pending -> pending.status() == MigrationService.Status.CHANGED)
-                    .map(MigrationService.PendingMigration::id)
+            List<String> changed = initialDataUpdateService.pending().stream()
+                    .filter(pending -> pending.status() == InitialDataUpdateService.Status.CHANGED)
+                    .map(InitialDataUpdateService.InitialDataUpdate::id)
                     .toList();
             if (!changed.isEmpty()) {
                 log.info("{} bundled record(s) differ from the stored version in namespace '{}' — review them "
-                        + "on Install → Migrations: {}", changed.size(), startupNamespace.value(), changed);
+                        + "on Install → Initial data updates: {}", changed.size(), startupNamespace.value(), changed);
             }
         } catch (RuntimeException e) {
             log.warn("Could not compare the bundled records with the stored ones: {}", e.getMessage());

@@ -39,7 +39,7 @@ import java.util.Set;
 public class AgentToolUiService {
 
     private final ToolRegistry toolRegistry;
-    private final AgentForm form;
+    private final AgentFormReader form;
     private final AgentDetailLoader detail;
     private final AgentService agentService;
     private final ObjectMapper json;
@@ -47,7 +47,7 @@ public class AgentToolUiService {
     public AgentToolUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
                               AgentDetailLoader detail, JsonMapperFactory json) {
         this.toolRegistry = toolRegistry;
-        this.form = new AgentForm(objectMapper);
+        this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
         this.agentService = agentService;
         this.json = json.create();

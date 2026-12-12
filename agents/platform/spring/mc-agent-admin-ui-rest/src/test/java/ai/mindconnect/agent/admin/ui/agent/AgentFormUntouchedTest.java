@@ -77,7 +77,7 @@ class AgentFormUntouchedTest {
     }
 
     private ManagedAgent saved(ManagedAgent agent, List<ManagedAgent> all, Map<String, Object> body) {
-        return new AgentForm(json).edit(form(agent, all), new FormBody(body)).apply(agent);
+        return new AgentFormReader(json).edit(form(agent, all), new FormBody(body)).apply(agent);
     }
 
     /** A change that changes nothing leaves every field of the agent as it is stored. */
@@ -107,7 +107,7 @@ class AgentFormUntouchedTest {
         Map<String, Object> body = untouched(newForm);
         body.put("name", "scout");
 
-        ManagedAgent created = new AgentForm(json).edit(newForm, new FormBody(body))
+        ManagedAgent created = new AgentFormReader(json).edit(newForm, new FormBody(body))
                 .apply(ManagedAgent.of(AgentDefinition.of("new", "default")));
 
         assertThat(created).isEqualTo(ManagedAgent.of(AgentDefinition.of("scout", "default")));
@@ -167,7 +167,7 @@ class AgentFormUntouchedTest {
         body.put("name", "renamed");
         body.put("memoryConfig", "{ not json");
 
-        assertThatThrownBy(() -> new AgentForm(json).edit(shown, new FormBody(body)))
+        assertThatThrownBy(() -> new AgentFormReader(json).edit(shown, new FormBody(body)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("memory");
     }
 
@@ -188,7 +188,7 @@ class AgentFormUntouchedTest {
         ManagedAgent agent = agent(ModelSettings.of("default"), Map.of());
         UiNode toolForm = new ToolFormPage(agent, stored, registry, Set.of(), json).render().getNode();
 
-        ToolBinding saved = new AgentForm(json).changedTool(stored, toolForm, new FormBody(untouched(toolForm)));
+        ToolBinding saved = new AgentFormReader(json).changedTool(stored, toolForm, new FormBody(untouched(toolForm)));
 
         assertThat(saved).isEqualTo(stored);
     }
@@ -202,7 +202,7 @@ class AgentFormUntouchedTest {
         Map<String, Object> body = untouched(toolForm);
         body.put("overrides", "{ not json");
 
-        assertThatThrownBy(() -> new AgentForm(json).changedTool(stored, toolForm, new FormBody(body)))
+        assertThatThrownBy(() -> new AgentFormReader(json).changedTool(stored, toolForm, new FormBody(body)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("overrides");
     }
 }

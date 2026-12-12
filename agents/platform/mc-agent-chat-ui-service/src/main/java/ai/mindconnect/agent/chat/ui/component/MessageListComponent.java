@@ -15,7 +15,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 
-import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.DT_FMT;
+import static ai.mindconnect.agent.ui.shared.SessionTextFormat.DT_FMT;
 
 /**
  * The conversation list of a chat page: the message history interleaved with

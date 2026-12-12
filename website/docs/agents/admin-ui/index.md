@@ -50,7 +50,7 @@ namespace and no admin sees **Chat** alone, plus what an
 | **[Vector Stores](./vector-stores.md)** | Manage vector-store templates and stores, upload files, run semantic searches. |
 | **Memory** | Read and delete the long-term memory agents keep about users. |
 | **[Registry](../registry.md)** | Import agents, LLM configs, workflows, skills and packages from GitHub. |
-| **[Migrations](./migrations.md)** | Review and apply changes to the bundled seed data (agents, LLM configs, workflows). |
+| **[Initial data updates](./initial-data-updates.md)** | Review and apply changes to the bundled seed data (agents, LLM configs, workflows). |
 | **[Extensions](./extensions.md)** | What the jars on the classpath declare they bring, and the switch per namespace. |
 | **API** | Embedded Swagger UI for the REST API under `/api/**`. |
 

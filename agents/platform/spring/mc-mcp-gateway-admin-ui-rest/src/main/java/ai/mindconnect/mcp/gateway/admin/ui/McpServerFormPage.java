@@ -98,11 +98,11 @@ final class McpServerFormPage {
                         a registration that uses one cannot start."""));
 
         form.action(UiAction.secondary("probe", "Test connection").icon("flash")
-                        .onClick(isNew ? McpGatewayRoutes.probe(FORM_ID) : McpGatewayRoutes.probeServer(FORM_ID, draft.id())))
+                        .onClick(isNew ? McpServerRoutes.probe(FORM_ID) : McpServerRoutes.probeServer(FORM_ID, draft.id())))
                 .action(UiAction.primary("save", "Save").icon("save")
-                        .onClick(isNew ? McpGatewayRoutes.save(FORM_ID) : McpGatewayRoutes.saveServer(FORM_ID, draft.id())))
+                        .onClick(isNew ? McpServerRoutes.save(FORM_ID) : McpServerRoutes.saveServer(FORM_ID, draft.id())))
                 .action(UiAction.secondary("back", "All MCP servers").icon("back")
-                        .onClick(McpGatewayRoutes.list()));
+                        .onClick(McpServerRoutes.list()));
 
         UiStack stack = UiStack.of(PROBE_TARGET_ID);
         if (prefilledFromCatalogEntry != null) {
@@ -176,7 +176,7 @@ final class McpServerFormPage {
         form.field(UiField.textarea("knownTools", null, text.toString())
                 .hint("Names as the agent sees them: the prefix above plus the server's own name."));
         form.action(UiAction.secondary("reread", "Re-read tools").icon("refresh")
-                .onClick(McpGatewayRoutes.refresh(draft.id())));
+                .onClick(McpServerRoutes.refresh(draft.id())));
         return form;
     }
 

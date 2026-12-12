@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import ai.mindconnect.agent.admin.branding.BrandedShell;
+import ai.mindconnect.agent.admin.branding.BrandedDocuments;
 import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -17,10 +17,10 @@ public class EntryUiService {
     public static final String CHAT = "/chat";
     public static final String LOGIN = "/login";
 
-    private final BrandedShell shell;
+    private final BrandedDocuments documents;
 
-    public EntryUiService(BrandedShell shell) {
-        this.shell = shell;
+    public EntryUiService(BrandedDocuments documents) {
+        this.documents = documents;
     }
 
     @UiGet
@@ -35,11 +35,11 @@ public class EntryUiService {
 
     @UiGet(LOGIN)
     public UiResponse login(UiRequest request) {
-        return UiResponse.html(shell.login(request.host()));
+        return UiResponse.html(documents.login(request.host()));
     }
 
     @UiGet("/auth/callback")
     public UiResponse authCallback(UiRequest request) {
-        return UiResponse.html(shell.index(request.host()));
+        return UiResponse.html(documents.index(request.host()));
     }
 }

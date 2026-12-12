@@ -42,8 +42,8 @@ it changes anything.
 
 Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
 
-The Admin UI's **Migrations** section is something else: it reconciles the bundled seed data with
-what is stored — see [Admin UI: Migrations](../admin-ui/migrations.md).
+The Admin UI's **Initial data updates** section is something else: it reconciles the bundled seed data with
+what is stored — see [Admin UI: Initial data updates](../admin-ui/initial-data-updates.md).
 
 ## Next
 

@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.admin.ui.extension.ExtensionListPage;
-import ai.mindconnect.agent.admin.ui.migration.MigrationListPage;
-import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
+import ai.mindconnect.agent.admin.ui.initialdata.InitialDataUpdateListPage;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolListPage;
 import ai.mindconnect.agent.admin.ui.skill.SkillListPage;
@@ -253,7 +253,7 @@ public final class AdminLayout {
     private static AdminMenuContribution.Entry dataGroup() {
         return AdminMenuContribution.Entry.group("nav-group-data", "Data", "database", List.of(
                 AdminMenuContribution.Entry.of("nav-vector-stores", "Vector Stores", VectorStoreUiService.PAGE, "database"),
-                AdminMenuContribution.Entry.of("nav-memories", "Memory", MemoryAdminUiService.PAGE, "brain")));
+                AdminMenuContribution.Entry.of("nav-memories", "Memory", UserMemoryAdminUiService.PAGE, "brain")));
     }
 
     private AdminMenuContribution.Entry installGroup() {
@@ -261,7 +261,7 @@ public final class AdminLayout {
         if (registry) {
             install.add(AdminMenuContribution.Entry.of("nav-registry", "Registry", "/registry", "package"));
         }
-        install.add(AdminMenuContribution.Entry.of("nav-migrations", "Migrations", MigrationListPage.NAVIGATE, "refresh"));
+        install.add(AdminMenuContribution.Entry.of("nav-initial-data-updates", "Initial data updates", InitialDataUpdateListPage.NAVIGATE, "refresh"));
         install.add(AdminMenuContribution.Entry.of("nav-extensions", "Extensions", ExtensionListPage.NAVIGATE, "package"));
         return AdminMenuContribution.Entry.group("nav-install", "Install", "download", install);
     }

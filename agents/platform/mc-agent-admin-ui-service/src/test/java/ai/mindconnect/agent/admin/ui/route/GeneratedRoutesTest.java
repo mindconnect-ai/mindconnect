@@ -120,7 +120,7 @@ class GeneratedRoutesTest {
                 .isEqualTo("/admin/sessions/" + UiRoute.ROW_ID + "/usage?dialog=true");
         assertCalls(SessionRoutes.todos(id, false), SessionRoutes.TODOS, "GET",
                 Map.of("sessionId", id));
-        assertCalls(SessionRoutes.memory(id, 3, false), SessionRoutes.MEMORY, "GET",
+        assertCalls(SessionRoutes.workingMemory(id, 3, false), SessionRoutes.WORKING_MEMORY, "GET",
                 Map.of("sessionId", id));
         assertCalls(SessionRoutes.compressMemory(id), SessionRoutes.COMPRESS_MEMORY, "POST",
                 Map.of("sessionId", id));

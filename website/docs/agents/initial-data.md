@@ -47,8 +47,8 @@ Per record:
 | Situation | What happens |
 |-----------|--------------|
 | The namespace **never had** it | **Installed.** |
-| A record with that name is **there** — identical or not | **Left alone.** A differing one is listed as CHANGED on **Install → [Migrations](./admin-ui/migrations.md)**; nothing is overwritten automatically. |
-| The namespace **had it once** and it was deleted since | **Not installed again.** Migrations lists it as NEW if you want it back. |
+| A record with that name is **there** — identical or not | **Left alone.** A differing one is listed as CHANGED on **Install → [Initial data updates](./admin-ui/initial-data-updates.md)**; nothing is overwritten automatically. |
+| The namespace **had it once** and it was deleted since | **Not installed again.** Initial data updates lists it as NEW if you want it back. |
 | An [extension's manifest](./extensions.md#content-per-namespace) declares it and the extension is **off** in the namespace | **Not installed** — it is, once the extension is switched on. |
 
 "Had it once" is remembered per namespace, in
@@ -65,13 +65,13 @@ per namespace saying what was installed, and one naming the bundled records
 that differ from the stored ones.
 
 So editing a JSON file changes the seed for namespaces that do not have the
-record yet; for the others, apply the change on the **Migrations** page (or edit
+record yet; for the others, apply the change on the **Initial data updates** page (or edit
 the record in the UI). A new version of the app or of an extension that ships
 a record under a new name brings it into every namespace on its next use.
 
 `initial-data/skills/*.md` are [skills](./skills.md); a stored skill is never
 compared with the shipped one — it is prose somebody has since rewritten for
-their own house, and the shipped wording has no claim on it. Migrations lists a
+their own house, and the shipped wording has no claim on it. Initial data updates lists a
 shipped skill only when the namespace lacks it.
 
 `initial-data/workflows/` holds the example workflows, installed into the
@@ -79,7 +79,7 @@ workflow store (with file persistence `<data.base-dir>/<namespace>/workflows`).
 
 The **CLI** loads into its one namespace on every start: a record that is
 missing is imported, a differing one is shown as a diff with
-`Overwrite stored version? [y/N]`. Like on the Migrations page, an API key's
+`Overwrite stored version? [y/N]`. Like on the Initial data updates page, an API key's
 value never appears in that diff, only whether it is a placeholder or
 encrypted.
 

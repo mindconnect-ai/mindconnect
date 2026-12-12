@@ -58,7 +58,7 @@ public class LlmConfigFormUiService {
             }
         }
         LlmConfigId id = idValue == null || idValue.isBlank() ? null : LlmConfigId.of(idValue);
-        LlmModelProvider provider = LlmConfigForm.providerFrom(new FormBody(raw));
+        LlmModelProvider provider = LlmConfigFormReader.providerFrom(new FormBody(raw));
         String swapUrl = ProviderModelCatalog.supports(provider)
                 ? LlmConfigFormComponent.swapUrl(formId, id) : null;
         return UiPatch.of().patch(UiPatch.Operation.replace("apiKey",
@@ -75,8 +75,8 @@ public class LlmConfigFormUiService {
         LlmConfig config = id == null ? null : llmConfigService.findConfig(id).orElse(null);
         boolean isAlias = body.bool("isAlias",
                 config != null && config.isAlias());
-        LlmConfigType type = LlmConfigForm.typeFrom(body, config != null ? config.type() : LlmConfigType.CHAT);
-        LlmModelProvider provider = LlmConfigForm.providerFrom(body);
+        LlmConfigType type = LlmConfigFormReader.typeFrom(body, config != null ? config.type() : LlmConfigType.CHAT);
+        LlmModelProvider provider = LlmConfigFormReader.providerFrom(body);
         if (provider == null && config != null) provider = config.provider();
         String model = or(body.str("model"), config == null ? null : config.model());
         String apiKey = or(body.str("apiKey"), config == null ? null : config.apiKey());
@@ -101,7 +101,7 @@ public class LlmConfigFormUiService {
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
             ModelListing<ProviderModelCatalog.Model> catalog = providerListing.submitted(provider, baseUrl, apiKey,
-                    LlmConfigForm.KEEP_STORED_KEY_MASK.equals(apiKey), config);
+                    LlmConfigFormReader.KEEP_STORED_KEY_MASK.equals(apiKey), config);
             modelChoice = ModelChoice.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {

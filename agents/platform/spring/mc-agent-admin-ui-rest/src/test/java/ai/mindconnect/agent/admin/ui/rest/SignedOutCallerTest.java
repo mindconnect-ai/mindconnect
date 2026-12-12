@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * A request nobody is signed in for is answered with 401 by the screens that
  * work on the caller's own things, not with a failure inside the handler: their
- * endpoints ask for the caller {@link UiEndpointConfig} puts into the request.
+ * endpoints ask for the caller {@link AdminUiEndpointConfig} puts into the request.
  * One that never asks answers as usual.
  */
 class SignedOutCallerTest {
@@ -85,10 +85,10 @@ class SignedOutCallerTest {
         var groups = new NamespaceGroupUiService(
                 TestAccess.accessService(namespaces, () -> Scope.of(Namespace.DEFAULT)), namespaces);
 
-        var router = UiEndpointConfig.refusals(new UiRouter().add(SkillBinding.bind(skills))
+        var router = AdminUiEndpointConfig.refusals(new UiRouter().add(SkillBinding.bind(skills))
                 .add(SessionUsageBinding.bind(usage)).add(NamespaceGroupBinding.bind(groups)));
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
-                List.of(new UiEndpointConfig().callerOfTheRequest(nobody)))).build();
+                List.of(new AdminUiEndpointConfig().callerOfTheRequest(nobody)))).build();
     }
 
     @Test

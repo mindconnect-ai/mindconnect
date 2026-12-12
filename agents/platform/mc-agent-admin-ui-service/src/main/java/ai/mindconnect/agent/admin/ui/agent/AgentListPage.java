@@ -70,7 +70,7 @@ public final class AgentListPage {
         if (agents.isEmpty()) {
             list.item(UiList.Item.of("empty", "No agents yet")
                     .description(query == null || query.isBlank()
-                            ? "Create one, or install the seeded agents from the Migrations page."
+                            ? "Create one, or install the seeded agents from the Initial data updates page."
                             : "Nothing matches “" + query + "”."));
             return list;
         }

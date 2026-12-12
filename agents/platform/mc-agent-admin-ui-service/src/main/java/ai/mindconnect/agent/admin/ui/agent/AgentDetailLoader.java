@@ -5,7 +5,7 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -32,12 +32,12 @@ public class AgentDetailLoader {
 
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
-    private final Supplier<Optional<MemoryAdminUiService>> memoryTabService;
+    private final Supplier<Optional<UserMemoryAdminUiService>> memoryTabService;
     private final ObjectMapper toolJson;
     private final ToolRegistry toolRegistry;
     private final PluginRegistry registry;
 
-    public AgentDetailLoader(PluginRegistry registry, Supplier<Optional<MemoryAdminUiService>> memoryTabService,
+    public AgentDetailLoader(PluginRegistry registry, Supplier<Optional<UserMemoryAdminUiService>> memoryTabService,
                              JsonMapperFactory json, ToolRegistry toolRegistry) {
         this.toolRegistry = toolRegistry;
         this.registry = registry;

@@ -88,7 +88,7 @@ public class AdminLayoutFactory {
 
     static boolean isScreen(UiPage page) {
         UiNode root = page.getNode();
-        return root != null && !AdminLayoutAdvice.LAYOUT_ID.equals(root.getId());
+        return root != null && !WorkflowAdminLayoutAdvice.LAYOUT_ID.equals(root.getId());
     }
 
     public AdminLayout current() {
