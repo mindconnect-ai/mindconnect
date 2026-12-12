@@ -9,7 +9,11 @@ import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.llm.model.catalog.ModelListingProbe;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -40,19 +44,19 @@ public class LlmConfigUiService {
     public static final String API = "/admin/api/llm-configs";
 
     private final LlmConfigService llmConfigService;
-    /** The Pricing section under a config. */
     private final LlmPriceUiService pricing;
-    private final LlmModelCatalog llmModelCatalog;
-    /** The form's "Access" field. */
+    private final LmStudioModelCatalog lmStudioCatalog;
+    private final ModelListingProbe providerListing;
     private final DefinitionAccess access;
     private final Supplier<Optional<ReadOnlyLlmConfigRepository>> configured;
 
-    /** @param configured the configs the application's configuration states, if the runtime has any */
-    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing, LlmModelCatalog llmModelCatalog,
+    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing,
+                              LmStudioModelCatalog lmStudioCatalog, ModelListingProbe providerListing,
                               DefinitionAccess access, Supplier<Optional<ReadOnlyLlmConfigRepository>> configured) {
         this.llmConfigService = llmConfigService;
         this.pricing = pricing;
-        this.llmModelCatalog = llmModelCatalog;
+        this.lmStudioCatalog = lmStudioCatalog;
+        this.providerListing = providerListing;
         this.access = access;
         this.configured = configured;
     }
@@ -77,10 +81,6 @@ public class LlmConfigUiService {
         return llmConfigService.findConfig(name).map(this::detailPage);
     }
 
-    /**
-     * The edit form; for an LM Studio config with its server's model list. A config of the
-     * application's configuration has none: its read-only detail stands in for it.
-     */
     @UiGet("/{id}/edit")
     public Optional<UiPage> editForm(String id) {
         LlmConfigId configId = LlmConfigId.of(id);
@@ -89,7 +89,16 @@ public class LlmConfigUiService {
         }
         return llmConfigService.findConfig(configId)
                 .map(c -> withAccess(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
-                        llmModelCatalog.choicesFor(c)).pricing(pricing.pricing(c)).render(), c));
+                        modelChoiceFor(c)).pricing(pricing.pricing(c)).render(), c));
+    }
+
+    private LlmConfigFormComponent.ModelChoice modelChoiceFor(LlmConfig config) {
+        if (config.isAlias()) return LlmConfigFormComponent.ModelChoice.none();
+        if (config.provider() == StandardLlmModelProvider.LM_STUDIO) {
+            return LlmConfigFormComponent.ModelChoice.ofLmStudio(lmStudioCatalog.fetch(config.baseUrl()));
+        }
+        if (!ProviderModelCatalog.supports(config.provider())) return LlmConfigFormComponent.ModelChoice.none();
+        return LlmConfigFormComponent.ModelChoice.ofRemote(providerListing.stored(config));
     }
 
     @UiPost
@@ -99,12 +108,6 @@ public class LlmConfigUiService {
         return list();
     }
 
-    /**
-     * The list, a {@link UiPage}; when the config was saved since the form was opened, or the form says
-     * something the config cannot be, a {@link UiPatch} toast that keeps the form.
-     *
-     * @throws DomainException NOT_FOUND for no such config
-     */
     @UiPut("/{id}")
     public UiResponse update(String id, Map<String, Object> raw) {
         LlmConfig existing = llmConfigService.findConfig(LlmConfigId.of(id))
@@ -125,30 +128,25 @@ public class LlmConfigUiService {
         return UiResponse.page(list());
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiDelete("/{id}")
     public UiPage delete(String id) {
         if (!llmConfigService.delete(LlmConfigId.of(id))) throw DomainException.notFound("LLM config", id);
         return list();
     }
 
-    /** The form stays open; the toast says why nothing was saved. */
     private static UiPatch notSaved(String reason) {
         return UiPatch.of().toast(UiToast.error(reason).title("LLM config not saved"));
     }
 
-    /** The page with the form's "Access" field for those who may manage the namespace. */
     private UiPage withAccess(UiPage page, LlmConfig config) {
         access.addTo(page, config == null ? null : AccessResource.LlmConfig.of(config.name()));
         return page;
     }
 
-    /** Saves what the form says about who may pick {@code config}; a rename took its grants along already. */
     private void saveAccess(LlmConfig config, Map<String, Object> raw) {
         access.save(AccessResource.LlmConfig.of(config.name()), new FormBody(raw));
     }
 
-    /** The ids of the configs the application's configuration states; none where it states none. */
     private Set<LlmConfigId> fromConfiguration() {
         return configured.get()
                 .map(given -> given.findAll().stream().map(LlmConfig::id).collect(Collectors.toSet()))

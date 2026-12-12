@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
+import ai.mindconnect.llm.model.catalog.ModelListingProbe;
+
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -42,9 +45,9 @@ class LlmPriceUiServiceTest {
     private final LlmPriceUiService controller = new LlmPriceUiService(configService, service, clock,
             EnvVarResolver.none());
     private final LlmConfigUiService configController = new LlmConfigUiService(configService, controller,
-            new LlmModelCatalog(new LmStudioModelCatalog(new OkHttpClient(), new ObjectMapper()),
-                    new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), new ObjectMapper()),
-                            EnvVarResolver.none(), SecretCipher.noEncryption())),
+            new LmStudioModelCatalog(new OkHttpClient(), new ObjectMapper()),
+            new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), new ObjectMapper()),
+                    new LlmConfigResolver(EnvVarResolver.none(), SecretCipher.noEncryption())),
             TestAccess.none(), Optional::empty);
 
     private LlmConfig claude;

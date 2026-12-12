@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
+import ai.mindconnect.llm.model.catalog.ModelListingProbe;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -53,10 +56,9 @@ class LlmConfigFromConfigurationTest {
         var pricing = new LlmPriceUiService(configService,
                 new ai.mindconnect.llm.management.service.DefaultLlmPriceService(this.prices, configs),
                 java.time.Clock.systemUTC(), EnvVarResolver.none());
-        var models = new LlmModelCatalog(new LmStudioModelCatalog(new OkHttpClient(), json),
-                new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), json), EnvVarResolver.none(),
-                        SecretCipher.noEncryption()));
-        return new LlmConfigUiService(configService, pricing, models, access,
+        return new LlmConfigUiService(configService, pricing, new LmStudioModelCatalog(new OkHttpClient(), json),
+                new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), json),
+                        new LlmConfigResolver(EnvVarResolver.none(), SecretCipher.noEncryption())), access,
                 () -> registry.find(ReadOnlyLlmConfigRepository.class));
     }
 

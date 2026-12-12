@@ -11,8 +11,10 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.model.catalog.ModelListing;
+import ai.mindconnect.llm.model.catalog.ModelListingProbe;
 import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModel;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiQuery;
@@ -29,19 +31,17 @@ public class LlmConfigFormUiService {
 
     private final LlmConfigService llmConfigService;
     private final SecretCipher encryption;
-    private final LlmModelCatalog llmModelCatalog;
+    private final LmStudioModelCatalog lmStudioCatalog;
+    private final ModelListingProbe providerListing;
 
     public LlmConfigFormUiService(LlmConfigService llmConfigService, SecretCipher encryption,
-                                  LlmModelCatalog llmModelCatalog) {
+                                  LmStudioModelCatalog lmStudioCatalog, ModelListingProbe providerListing) {
         this.llmConfigService = llmConfigService;
         this.encryption = encryption;
-        this.llmModelCatalog = llmModelCatalog;
+        this.lmStudioCatalog = lmStudioCatalog;
+        this.providerListing = providerListing;
     }
 
-    /**
-     * Backs the form's "Encrypt" helper. Already-tagged values ({@code enc:} /
-     * {@code plain:}) and {@code ${VAR}} placeholders pass through unchanged.
-     */
     @UiPost("/encrypt-key")
     public UiPatch encryptKey(@UiQuery(value = "form", required = true) String formId,
                               @UiQuery("id") String idValue, Map<String, Object> raw) {
@@ -59,19 +59,12 @@ public class LlmConfigFormUiService {
         }
         LlmConfigId id = idValue == null || idValue.isBlank() ? null : LlmConfigId.of(idValue);
         LlmModelProvider provider = LlmConfigForm.providerFrom(new FormBody(raw));
-        // The rebuilt field keeps the trigger that reloads the model list, which
-        // then says that an encrypted key is only listed once the config is saved.
         String swapUrl = ProviderModelCatalog.supports(provider)
                 ? LlmConfigFormComponent.swapUrl(formId, id) : null;
         return UiPatch.of().patch(UiPatch.Operation.replace("apiKey",
                 LlmConfigFormComponent.apiKeyField(shown, formId, id, swapUrl)));
     }
 
-    /**
-     * Re-renders every dependent group when a field the form hangs on switched.
-     * Values the admin already typed win over the stored config, so toggling
-     * never loses input; a base URL someone typed themselves is never overwritten.
-     */
     @UiPost("/field-groups")
     public UiPatch fieldGroups(@UiQuery(value = "form", required = true) String formId,
                                @UiQuery("id") String idValue, @UiQuery("reason") String reason,
@@ -97,7 +90,7 @@ public class LlmConfigFormUiService {
         boolean contextEmpty = body.numOrNull("contextWindowTokens") == null;
         String pickedId = null;
         if (!isAlias && provider == StandardLlmModelProvider.LM_STUDIO) {
-            ModelListing<LmStudioModel> catalog = llmModelCatalog.lmStudio().fetch(baseUrl);
+            ModelListing<LmStudioModel> catalog = lmStudioCatalog.fetch(baseUrl);
             modelChoice = ModelChoice.ofLmStudio(catalog);
             LmStudioModel picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {
@@ -107,8 +100,8 @@ public class LlmConfigFormUiService {
                 }
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
-            ModelListing<ProviderModelCatalog.Model> catalog = llmModelCatalog.listing().submitted(provider, baseUrl, apiKey,
-                    config);
+            ModelListing<ProviderModelCatalog.Model> catalog = providerListing.submitted(provider, baseUrl, apiKey,
+                    LlmConfigForm.MASKED_KEY.equals(apiKey), config);
             modelChoice = ModelChoice.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {
@@ -154,11 +147,6 @@ public class LlmConfigFormUiService {
         return formValue != null ? formValue : stored;
     }
 
-    /**
-     * Right after the provider select changed, another provider's default in the
-     * field is replaced — leaving it would point Mistral at OpenAI. Any other
-     * re-render keeps a non-empty URL, even one that equals a provider's default.
-     */
     static String baseUrlFor(LlmModelProvider provider, String baseUrl, boolean providerSwitched) {
         if (provider == null) return baseUrl;
         boolean empty = baseUrl == null || baseUrl.isBlank();

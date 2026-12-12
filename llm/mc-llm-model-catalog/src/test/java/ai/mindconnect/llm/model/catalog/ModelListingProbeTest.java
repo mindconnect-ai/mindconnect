@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.llm;
+package ai.mindconnect.llm.model.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,10 +12,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.model.catalog.ModelListing;
-import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 import okhttp3.OkHttpClient;
 
 /** The config form's model list never carries a server secret to a base URL the form chose. */
@@ -34,14 +33,14 @@ class ModelListingProbeTest {
     };
     private final SecretCipher encryption = new SecretCipher("0123456789abcdef");
     private final ModelListingProbe probe = new ModelListingProbe(catalog,
-            EnvVarResolver.of(Map.of("SECRET", "server-secret")), encryption);
+            new LlmConfigResolver(EnvVarResolver.of(Map.of("SECRET", "server-secret")), encryption));
     private final LlmConfig saved = LlmConfig.of("main", StandardLlmModelProvider.OPENAI, "gpt")
             .withBaseUrl(SAVED_URL).withApiKey(encryption.encryptTagged("stored-key"));
 
     @Test
     void the_saved_key_is_not_sent_to_a_new_base_url() {
         ModelListing<ProviderModelCatalog.Model> listing = probe.submitted(StandardLlmModelProvider.OPENAI, ATTACKER,
-                LlmConfigForm.MASKED_KEY, saved);
+                "••••", true, saved);
 
         assertThat(asked).isEmpty();
         assertThat(listing.error()).isEqualTo(ModelListingProbe.STORED_KEY_ELSEWHERE);
@@ -49,7 +48,7 @@ class ModelListingProbeTest {
 
     @Test
     void the_saved_key_goes_to_its_own_base_url_decrypted() {
-        probe.submitted(StandardLlmModelProvider.OPENAI, SAVED_URL, LlmConfigForm.MASKED_KEY, saved);
+        probe.submitted(StandardLlmModelProvider.OPENAI, SAVED_URL, "••••", true, saved);
 
         assertThat(asked).singleElement().satisfies(config -> {
             assertThat(config.baseUrl()).isEqualTo(SAVED_URL);
@@ -60,9 +59,9 @@ class ModelListingProbeTest {
     @Test
     void a_placeholder_or_an_encrypted_value_in_the_request_is_never_resolved() {
         ModelListing<ProviderModelCatalog.Model> variable = probe.submitted(StandardLlmModelProvider.OPENAI, ATTACKER,
-                "${SECRET}", null);
+                "${SECRET}", false, null);
         ModelListing<ProviderModelCatalog.Model> copied = probe.submitted(StandardLlmModelProvider.OPENAI, ATTACKER,
-                saved.apiKey(), null);
+                saved.apiKey(), false, null);
 
         assertThat(asked).isEmpty();
         assertThat(variable.error()).isEqualTo(ModelListingProbe.NOT_RESOLVED);
@@ -71,7 +70,7 @@ class ModelListingProbeTest {
 
     @Test
     void a_key_typed_in_the_form_is_sent_as_typed() {
-        probe.submitted(StandardLlmModelProvider.OPENAI, ATTACKER, "typed-key", null);
+        probe.submitted(StandardLlmModelProvider.OPENAI, ATTACKER, "typed-key", false, null);
 
         assertThat(asked).singleElement().extracting(LlmConfig::apiKey).isEqualTo("typed-key");
     }
