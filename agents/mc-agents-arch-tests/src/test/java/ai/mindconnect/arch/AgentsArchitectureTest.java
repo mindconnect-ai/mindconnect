@@ -168,14 +168,10 @@ class AgentsArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
             .as("Levels: the admin UI's services and routes know neither Spring nor servlets");
 
-    /**
-     * The chat UI's services, pages, components, streams and routes, as the admin UI's: the Spring controllers
-     * left in ai.mindconnect.agent.chat.ui.rest only delegate to them.
-     */
+    /** The chat UI's services, pages, components, streams and routes, as the admin UI's. */
     @ArchTest
     static final ArchRule chatUiServicesKnowNoWebFramework = noClasses()
             .that().resideInAPackage("ai.mindconnect.agent.chat.ui..")
-            .and().resideOutsideOfPackage("ai.mindconnect.agent.chat.ui.rest..")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
             .as("Levels: the chat UI's services and routes know neither Spring nor servlets");
 

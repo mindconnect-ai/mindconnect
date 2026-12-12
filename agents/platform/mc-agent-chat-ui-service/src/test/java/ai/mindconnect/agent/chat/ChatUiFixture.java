@@ -77,7 +77,7 @@ public final class ChatUiFixture {
         this.chatSession = new ChatSessionUiService(ownership, shellPage, agentEdit, sessionManagement);
         this.chatSettings = new ChatSettingsUiService(ownership, agentEdit, shellPage);
         this.turn = new TurnUiService(ownership, turnControl);
-        this.runningTurn = new RunningTurnUiService(sessionTurns, sessionStreams, ownership, drawer);
+        this.runningTurn = new RunningTurnUiService(sessionTurns, sessionStreams, ownership, drawer, turnControl);
     }
 
     public static Object body(UiResponse response) {

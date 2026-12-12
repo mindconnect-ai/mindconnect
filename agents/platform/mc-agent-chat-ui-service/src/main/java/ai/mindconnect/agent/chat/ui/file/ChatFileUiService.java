@@ -27,12 +27,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Chat UI attachments: attaches files to the caller's own chat, removes them and hands out what a tool returned
- * as a file; a chat that is not the caller's answers not found.
+ * Chat UI attachments: attaches files to the caller's own chat, removes them, shows the files it holds and hands out
+ * what a tool returned as a file; a chat or file that is not the caller's answers not found.
  */
 @UiEndpoint(name = "ChatFile", value = ChatFileUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatFileUiService {
@@ -45,13 +46,15 @@ public class ChatFileUiService {
     private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
     private final ChatComposer composer;
+    private final ChatFileAccess fileAccess;
 
-    public ChatFileUiService(SessionFileService sessionFileService,
-                             SessionManagement sessionManagement, SessionOwnership ownership, ChatComposer composer) {
+    public ChatFileUiService(SessionFileService sessionFileService, SessionManagement sessionManagement,
+                             SessionOwnership ownership, ChatComposer composer, ChatFileAccess fileAccess) {
         this.sessionFileService = sessionFileService;
         this.sessionManagement = sessionManagement;
         this.ownership = ownership;
         this.composer = composer;
+        this.fileAccess = fileAccess;
     }
 
     @UiGet("/attach-dialog")
@@ -97,6 +100,14 @@ public class ChatFileUiService {
                     .patch(composer.refresh(session.id()))
                     .toast(UiToast.success("Removed from the conversation.").title("File removed")));
         });
+    }
+
+    @UiGet(value = "/chat-files/{fileId}/content", download = true)
+    public UiResponse content(String sessionId, String fileId, @UiValue UserId user) {
+        return fileAccess.find(SessionId.of(sessionId), user, fileId)
+                .<UiResponse>map(file -> UiResponse.file(file.name(), file.contentType(), file.size(),
+                        () -> fileAccess.content(file)).inline().cacheFor(Duration.ofHours(1)))
+                .orElseGet(UiResponse::notFound);
     }
 
     @UiGet(value = "/tool-results/{messageId}", download = true)

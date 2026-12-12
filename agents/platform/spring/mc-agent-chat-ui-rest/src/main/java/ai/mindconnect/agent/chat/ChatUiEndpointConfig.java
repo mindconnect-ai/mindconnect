@@ -2,6 +2,7 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
 import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
@@ -12,8 +13,14 @@ import ai.mindconnect.agent.chat.ui.tool.SubAgentUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.chat.ui.workingdir.WorkingDirUiService;
 import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiRequest;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -21,8 +28,8 @@ import org.springframework.context.annotation.Import;
 import java.util.Set;
 
 /**
- * Chat UI: the Spring side of the chat's @UiEndpoint services, the caller of a request and the toast for a change
- * the chat refused.
+ * Chat UI: the Spring side of the chat's @UiEndpoint services, the caller of a request, the toast for a change the
+ * chat refused and the toast for an upload above the limits.
  */
 @Configuration(proxyBeanMethods = false)
 @Import(ChatUiServiceRegistrar.class)
@@ -40,5 +47,11 @@ public class ChatUiEndpointConfig {
     UiEndpointFilter chatRefusalAsToast() {
         return UiEndpointFilter.of(REFUSALS_AS_TOAST::contains,
                 UiFilter.only(route -> !route.equals(ChatSessionRoutes.BRANCH_OFF), new NotAppliedToast()));
+    }
+
+    @Bean
+    UiRouterCustomizer uploadTooLargeAsToast(MultipartProperties multipart) {
+        return router -> router.onError(UiRequest.TooLargeException.class, tooLarge -> UiResponse.patch(UiPatch.of()
+                .toast(UiToast.error(UploadLimitAdvice.message(multipart)).title("Upload failed").sticky())));
     }
 }

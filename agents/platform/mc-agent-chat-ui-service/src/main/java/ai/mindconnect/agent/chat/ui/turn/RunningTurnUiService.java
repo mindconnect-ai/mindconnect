@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Chat UI composer while a turn runs: says something into the turn, sends it for after the turn or takes back
- * what waits, redrawing what waits on the chat's stream after each change.
+ * Chat UI composer while a turn runs: says something into the turn, sends it for after the turn, takes back what
+ * waits or stops the turn, redrawing what waits on the chat's stream after each change.
  */
 @UiEndpoint(name = "RunningTurn", value = RunningTurnUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class RunningTurnUiService {
@@ -38,13 +38,21 @@ public class RunningTurnUiService {
     private final SessionStreams sessionStreams;
     private final SessionOwnership ownership;
     private final ChatDrawer drawer;
+    private final ChatTurnControl turnControl;
 
     public RunningTurnUiService(SessionTurns sessionTurns, SessionStreams sessionStreams, SessionOwnership ownership,
-                                ChatDrawer drawer) {
+                                ChatDrawer drawer, ChatTurnControl turnControl) {
         this.sessionTurns = sessionTurns;
         this.sessionStreams = sessionStreams;
         this.ownership = ownership;
         this.drawer = drawer;
+        this.turnControl = turnControl;
+    }
+
+    @UiDelete("/chat")
+    public UiResponse cancel(String sessionId, @UiValue UserId user) {
+        return OwnedChat.answer(ownership, sessionId, user, session -> turnControl.cancel(session.id())
+                ? UiResponse.noContent() : UiResponse.notFound());
     }
 
     @UiPost("/steer")

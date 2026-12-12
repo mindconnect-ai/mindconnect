@@ -9,19 +9,29 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -32,13 +42,16 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 
 /**
  * The chat's UI endpoints over HTTP in the admin app: its pages come in the admin shell, a chat of someone else is
- * not found on any of its addresses, and the live stream of one's own chat opens as an event stream with the
- * headers the client reads.
+ * not found on any of its addresses, the live stream of one's own chat opens as an event stream with the headers
+ * the client reads, a file of one's chat is shown cached, a stream is stopped with 204 and an upload above the
+ * limits comes back as a toast.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=false",
-        "server.address=127.0.0.1"
+        "server.address=127.0.0.1",
+        "spring.servlet.multipart.max-file-size=1KB",
+        "spring.servlet.multipart.max-request-size=2KB"
 })
 class ChatUiEndpointsOverHttpTest {
 
@@ -58,6 +71,8 @@ class ChatUiEndpointsOverHttpTest {
 
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
+    @Autowired SessionFileService sessionFiles;
+    @Autowired ActiveStreams activeStreams;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;
 
@@ -121,6 +136,75 @@ class ChatUiEndpointsOverHttpTest {
             assertThat(stream.headers().firstValue("Sui-Stream-Label")).contains("Agent");
             assertThat(stream.headers().firstValue("Sui-Stream-Return-Href")).contains("");
         }
+    }
+
+    @Test
+    void the_chat_home_answers_the_same_with_a_trailing_slash() {
+        ResponseEntity<String> home = rest.getForEntity("/chat/api/", String.class);
+        assertThat(home.getStatusCode().value()).isEqualTo(200);
+        assertThat(home.getBody()).contains("admin-layout", "chat-");
+    }
+
+    @Test
+    void a_file_of_ones_own_chat_is_shown_in_place_and_cached_and_nobody_elses_is() throws Exception {
+        ManagedSession own = chatOf(DEV_USER);
+        ManagedSession foreign = chatOf(SOMEONE_ELSE);
+        byte[] pixel = {(byte) 0x89, 'P', 'N', 'G'};
+        String fileId = scope.callIn(Scope.local(), () -> sessionFiles.upload(own.id(), "dot.png", "image/png",
+                new ByteArrayInputStream(pixel), DEV_USER)).file().id().value();
+
+        ResponseEntity<byte[]> content = rest.getForEntity(
+                "/chat/api/sessions/" + own.id().value() + "/chat-files/" + fileId + "/content", byte[].class);
+
+        assertThat(content.getStatusCode().value()).isEqualTo(200);
+        assertThat(content.getBody()).isEqualTo(pixel);
+        assertThat(content.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("private, max-age=3600");
+        assertThat(content.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+        assertThat(content.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
+        assertThat(rest.getForEntity("/chat/api/sessions/" + foreign.id().value() + "/chat-files/" + fileId
+                + "/content", String.class).getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void a_stream_of_ones_own_chat_is_listed_and_stopped_with_204_and_nobody_elses_is_not_found() throws Exception {
+        String own = SessionOwnership.channelOf(chatOf(DEV_USER).id());
+        String foreign = SessionOwnership.channelOf(chatOf(SOMEONE_ELSE).id());
+        AtomicBoolean stopped = new AtomicBoolean();
+        var ownHandle = new ActiveStreams.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
+        var foreignHandle = new ActiveStreams.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
+        activeStreams.register(ownHandle);
+        activeStreams.register(foreignHandle);
+        try {
+            String listed = rest.getForObject("/chat/api/streams", String.class);
+            assertThat(listed).contains(own).doesNotContain(foreign);
+            assertThat(rest.exchange("/chat/api/streams/" + foreign, HttpMethod.DELETE, null, String.class)
+                    .getStatusCode().value()).isEqualTo(404);
+            assertThat(rest.exchange("/chat/api/streams/" + own, HttpMethod.DELETE, null, String.class)
+                    .getStatusCode().value()).isEqualTo(204);
+            assertThat(stopped).isTrue();
+        } finally {
+            activeStreams.deregister(ownHandle);
+            activeStreams.deregister(foreignHandle);
+        }
+    }
+
+    @Test
+    void an_upload_above_the_limits_comes_back_as_a_toast() throws Exception {
+        String chat = "/chat/api/sessions/" + chatOf(DEV_USER).id().value() + "/chat-files";
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("chat-attach", new ByteArrayResource(new byte[4096]) {
+            @Override
+            public String getFilename() {
+                return "big.txt";
+            }
+        });
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+        ResponseEntity<String> answer = rest.postForEntity(chat, new HttpEntity<>(form, headers), String.class);
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(200);
+        assertThat(answer.getBody()).contains("Upload failed", "Upload too large", "1 KB per file");
     }
 
     /** The admin pages' live user stream is mounted like the chat's: same URL, the same headers. */

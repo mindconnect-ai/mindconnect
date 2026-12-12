@@ -4,7 +4,7 @@ import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 import ai.mindconnect.agent.chat.ui.route.ChatSettingsRoutes;
 import ai.mindconnect.agent.chat.ui.route.DictationRoutes;
 import ai.mindconnect.agent.chat.ui.route.RunningTurnRoutes;
-import ai.mindconnect.agent.chat.ui.route.StreamControllerRoutes;
+import ai.mindconnect.agent.chat.ui.route.ChatStreamRoutes;
 import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
 import ai.mindconnect.agent.chat.ui.route.WorkingDirRoutes;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
@@ -212,7 +212,7 @@ public final class ChatFormComponent implements UiComponent {
                 .action(branchOffAction())
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)
-                        .onClick(StreamControllerRoutes.cancel(channelId)))
+                        .onClick(ChatStreamRoutes.cancel(channelId)))
                 .action(UiAction.icon("queue", "Send after this turn (Alt+Enter)").icon("list-end")
                         .onClick(RunningTurnRoutes.queue(id(), sessionId.value())))
                 .action(UiAction.icon("send", "Send into this turn").icon("send")
