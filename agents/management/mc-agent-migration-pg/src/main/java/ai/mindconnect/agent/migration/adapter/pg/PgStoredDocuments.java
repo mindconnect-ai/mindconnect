@@ -29,7 +29,7 @@ public final class PgStoredDocuments implements StoredDocuments {
     }
 
     /** A row's key beside its namespace, and its document. */
-    private record Row(List<Object> key, String doc) { }
+    private record Row(List<Object> keyValues, String doc) { }
 
     /** Where documents of a kind lie: the table, its namespace column and the columns that key a row in it. */
     private record Table(String name, String namespaceColumn, List<String> keyColumns) { }
@@ -58,11 +58,11 @@ public final class PgStoredDocuments implements StoredDocuments {
         List<Row> rows = sql.query("SELECT " + keyColumns + ", doc::text AS doc FROM " + table.name() + " WHERE "
                         + table.namespaceColumn() + " = ? AND (" + String.join(" OR ", named) + ") ORDER BY " + keyColumns,
                 row -> {
-                    List<Object> key = new ArrayList<>();
+                    List<Object> keyValues = new ArrayList<>();
                     for (String column : table.keyColumns()) {
-                        key.add(row.raw().getObject(column));
+                        keyValues.add(row.raw().getObject(column));
                     }
-                    return new Row(key, row.string("doc"));
+                    return new Row(keyValues, row.string("doc"));
                 }, params.toArray());
         String keyMatch = table.keyColumns().stream().map(column -> " AND " + column + " = ?")
                 .collect(Collectors.joining());
@@ -71,7 +71,7 @@ public final class PgStoredDocuments implements StoredDocuments {
             ObjectNode document = object(row.doc());
             if (change.apply(document)) {
                 List<Object> update = new ArrayList<>(List.of(Jsonb.of(document.toString()), namespace));
-                update.addAll(row.key());
+                update.addAll(row.keyValues());
                 sql.update("UPDATE " + table.name() + " SET doc = ? WHERE " + table.namespaceColumn() + " = ?" + keyMatch,
                         update.toArray());
                 written++;
