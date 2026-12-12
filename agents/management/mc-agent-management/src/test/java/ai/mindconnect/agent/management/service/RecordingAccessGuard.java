@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.management.service;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;

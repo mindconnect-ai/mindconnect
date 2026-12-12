@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.registry.adapter;
 
+import ai.mindconnect.agent.registry.adapter.installer.LlmConfigInstaller;
+import ai.mindconnect.llm.jackson.LlmJsonModule;
+import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -36,9 +41,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Installing from a registry is shaping what the namespace uses: an agent and a skill alike are installed by
- * whoever may manage them — a manager, the system — and refused to anybody else the same way, by the stores the
- * registry hands out.
+ * Installing from a registry is shaping what the namespace uses: an agent, a skill and an LLM config alike are
+ * installed by whoever may manage them — a manager, the system — and refused to anybody else the same way, by the
+ * stores the registry hands out.
  */
 class InstallAccessTest {
 
@@ -54,6 +59,11 @@ class InstallAccessTest {
     private static final RegistryEntry SKILL = new RegistryEntry("weekly-report", RegistryItemType.SKILL,
             "weekly-report", null, "1.0", "skills/weekly-report/SKILL.md", List.of(), null, null, List.of());
     private static final String SKILL_MARKDOWN = "---\nname: weekly-report\n---\nWrite the report.\n";
+    private static final RegistryEntry LLM_CONFIG = new RegistryEntry("opus", RegistryItemType.LLM_CONFIG, "opus",
+            null, "1.0", "llm-configs/opus.json", List.of(), null, null, List.of());
+    private static final String LLM_CONFIG_JSON = """
+            {"name": "opus", "provider": "ANTHROPIC", "model": "claude-opus-5", "apiKey": "${ANTHROPIC_API_KEY}"}
+            """;
 
     private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
     private final AccessGuard managersOnly = new AccessGuard() {
@@ -77,17 +87,21 @@ class InstallAccessTest {
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final RegistryInstaller agents;
     private final RegistryInstaller skills;
+    private final RegistryInstaller llmConfigs;
 
     InstallAccessTest() {
         registry.provide(AccessGuard.class, () -> managersOnly);
         registry.provide(AgentRepository.class, () -> new InMemoryAgentRepository(scope));
         registry.provide(SkillRepository.class, () -> AccessCheckedSkillRepository.of(new InMemorySkillRepository(scope),
                 registry));
+        registry.provide(LlmConfigRepository.class, () -> new InMemoryLlmConfigRepository(TenantScope.local()));
         CheckedManagement.install(registry);
         registry.start();
         agents = new AgentDefinitionInstaller(registry.get(AgentManagement.class),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         skills = new SkillInstaller(registry.get(SkillRepository.class));
+        llmConfigs = new LlmConfigInstaller(registry.get(LlmConfigRepository.class),
+                new JsonMapperFactory(List.of(new LlmJsonModule())));
     }
 
     private <T> T as(UserId user, Callable<T> body) throws Exception {
@@ -95,17 +109,20 @@ class InstallAccessTest {
     }
 
     @Test
-    void a_user_who_may_not_manage_is_refused_a_skill_as_an_agent() {
+    void a_user_who_may_not_manage_is_refused_a_skill_and_an_llm_config_as_an_agent() {
         assertThatThrownBy(() -> as(BEN, () -> agents.install(AGENT, AGENT_JSON, ImportMode.OVERWRITE)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> as(BEN, () -> skills.install(SKILL, SKILL_MARKDOWN, ImportMode.OVERWRITE)))
                 .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(BEN, () -> llmConfigs.install(LLM_CONFIG, LLM_CONFIG_JSON, ImportMode.OVERWRITE)))
+                .isInstanceOf(AccessDeniedException.class);
         assertThat(agents.exists("web-researcher")).isFalse();
         assertThat(skills.exists("weekly-report")).isFalse();
+        assertThat(llmConfigs.exists("opus")).isFalse();
     }
 
     @Test
-    void a_manager_and_the_system_install_a_skill_as_an_agent() throws Exception {
+    void a_manager_and_the_system_install_a_skill_and_an_llm_config_as_an_agent() throws Exception {
         assertThat(as(MANAGER, () -> agents.install(AGENT, AGENT_JSON, ImportMode.OVERWRITE)).status())
                 .isEqualTo(ImportStatus.IMPORTED);
         assertThat(as(MANAGER, () -> skills.install(SKILL, SKILL_MARKDOWN, ImportMode.OVERWRITE)).status())
@@ -113,6 +130,10 @@ class InstallAccessTest {
         assertThat(skills.install(SKILL, SKILL_MARKDOWN, ImportMode.OVERWRITE).status())
                 .as("the system").isEqualTo(ImportStatus.UPDATED);
         assertThat(agents.install(AGENT, AGENT_JSON, ImportMode.OVERWRITE).status())
+                .as("the system").isEqualTo(ImportStatus.UPDATED);
+        assertThat(as(MANAGER, () -> llmConfigs.install(LLM_CONFIG, LLM_CONFIG_JSON, ImportMode.OVERWRITE)).status())
+                .isEqualTo(ImportStatus.IMPORTED);
+        assertThat(llmConfigs.install(LLM_CONFIG, LLM_CONFIG_JSON, ImportMode.OVERWRITE).status())
                 .as("the system").isEqualTo(ImportStatus.UPDATED);
     }
 }

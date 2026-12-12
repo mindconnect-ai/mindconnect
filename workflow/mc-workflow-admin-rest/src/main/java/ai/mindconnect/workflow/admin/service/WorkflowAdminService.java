@@ -66,14 +66,13 @@ public class WorkflowAdminService {
     }
 
     /**
-     * Loads a workflow and gives every step a unique, readable name, persisted, so
-     * a hand-written file's unnamed or duplicate steps become addressable.
+     * Loads a workflow and gives every step a unique, readable name, so a hand-written file's unnamed or
+     * duplicate steps become addressable. The names are given the same at every load and kept with the next
+     * edit: reading writes nothing, so whoever may only view or run a workflow can open it.
      */
     public WorkflowData require(String id) {
         WorkflowData data = store.findById(id).orElseThrow(() -> new NoSuchWorkflowException(id));
-        if (StepNames.ensureUnique(data)) {
-            store.save(id, data);
-        }
+        StepNames.ensureUnique(data);
         return data;
     }
 

@@ -20,6 +20,8 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
+import ai.mindconnect.agent.management.service.AccessCheckedLlmConfigRepository;
+import ai.mindconnect.agent.management.service.AccessCheckedWorkflowRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
@@ -90,6 +92,8 @@ class NamespaceSeedingTest {
 
     private ThreadBoundScopeSupplier scope;
     private SkillRepository skills;
+    private LlmConfigRepository llm;
+    private WorkflowDataRepository workflows;
     private NamespaceSeeding seeding;
     private final AtomicInteger runs = new AtomicInteger();
     private NamespaceService namespaces;
@@ -122,8 +126,10 @@ class NamespaceSeedingTest {
         // Guarded as the admin app guards them: "plain-user" is an admin of nothing but the open default.
         NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
         NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(() -> namespaceService, () -> scope, () -> null);
-        LlmConfigRepository llm = new GuardedRepositories.LlmConfigs(perNamespace(LlmConfigRepository.class,
-                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))), guard);
+        // LLM configs and workflows checked as the starter checks the application's beans.
+        llm = new AccessCheckedLlmConfigRepository(perNamespace(LlmConfigRepository.class,
+                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))),
+                () -> Optional.of(systemManages()));
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
                 AgentManagement.class,
                 ns -> agentStores.computeIfAbsent(ns, n -> agentStore())), guard);
@@ -131,9 +137,10 @@ class NamespaceSeedingTest {
         skills = new GuardedRepositories.Skills(new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
                 ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))),
                 () -> Optional.of(systemManages())), guard);
-        WorkflowDataRepository workflows = new GuardedRepositories.Workflows(perNamespace(
+        workflows = new AccessCheckedWorkflowRepository(perNamespace(
                 WorkflowDataRepository.class,
-                ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())), guard);
+                ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())),
+                () -> Optional.of(systemManages()));
         InstalledSeedRepository installed = perNamespace(InstalledSeedRepository.class,
                 ns -> ledgers.computeIfAbsent(ns, n -> new InMemoryInstalledSeedRepository()));
         ExtensionActivationRepository activations = perNamespace(ExtensionActivationRepository.class,
@@ -352,12 +359,19 @@ class NamespaceSeedingTest {
 
     /** The seeding runs as the system: what a plain user's request may not manage is installed all the same. */
     @Test
-    void the_seeding_writes_a_skill_the_user_whose_request_triggers_it_may_not() {
+    void the_seeding_writes_a_skill_an_llm_config_and_a_workflow_the_user_whose_request_triggers_it_may_not() {
         use(LOCAL);
 
         assertThat(skillStores.get(LOCAL).findByName("crm-notes")).isPresent();
+        assertThat(llmStores.get(LOCAL).findByName("seed-test-llm")).isPresent();
+        assertThat(workflowStores.get(LOCAL).exists("crm-flow")).isTrue();
         assertThatThrownBy(() -> in(LOCAL, () -> skills.save(Skill.create("mine", "Use when mine.", "Do it.",
                 List.of())))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> in(LOCAL, () -> {
+            llm.save(llmStores.get(LOCAL).findByName("seed-test-llm").orElseThrow().withApiKey("mine"));
+            return null;
+        })).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> in(LOCAL, () -> workflows.delete("crm-flow"))).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.management.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,13 +15,16 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.service.DefaultLlmConfigService;
 import ai.mindconnect.scope.TenantScope;
 
-/** An LLM config renamed or deleted is told to the access guard, so that the grants on its name go with it. */
-class AccessFollowingLlmConfigServiceTest {
+/**
+ * An LLM config renamed or deleted through the service made on the checked store is told to the access guard,
+ * so that the grants on its name go with it.
+ */
+class AccessCheckedLlmConfigRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
-    private final LlmConfigService configs = new AccessFollowingLlmConfigService(new DefaultLlmConfigService(
-            new InMemoryLlmConfigRepository(TenantScope.local()), new InMemoryLlmPriceRepository(TenantScope.local())),
-            () -> Optional.of(guard));
+    private final LlmConfigService configs = new DefaultLlmConfigService(new AccessCheckedLlmConfigRepository(
+            new InMemoryLlmConfigRepository(TenantScope.local()), () -> Optional.of(guard)),
+            new InMemoryLlmPriceRepository(TenantScope.local()));
 
     @Test
     void a_new_config_is_no_rename_a_changed_name_is_and_a_delete_is_told() {

@@ -117,6 +117,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The workflow endpoints a host serves beside these, for the access tests over JSON. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-rest</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- The session fixture. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

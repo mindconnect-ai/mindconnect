@@ -12,7 +12,10 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /**
  * The management services as the registry hands them out: only as the {@link AccessGuard} lets the current
@@ -20,6 +23,11 @@ import ai.mindconnect.plugin.PluginRegistry;
  * the management API, REST and the UIs alike. The services underneath are never handed out; work that must
  * see and change everything runs as the system, in a scope without a user. A session's agent calls the
  * sub-agents its user may use ({@link ManagedAgentResolver}).
+ *
+ * <p>The stores of the areas that know no access — LLM configs, their prices, workflow definitions — are
+ * decorated where the registry hands them out, whoever provides them: writing one needs {@code MANAGE} on it
+ * ({@link AccessCheckedLlmConfigRepository}, {@link AccessCheckedLlmPriceRepository},
+ * {@link AccessCheckedWorkflowRepository}). Their services are made on these stores and so checked with them.
  */
 public final class CheckedManagement {
 
@@ -37,6 +45,9 @@ public final class CheckedManagement {
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted),
                 registry.get(SessionLifecycle.class), registry.get(ScopeSupplier.class)),
                 agents.get(), guard, registry.get(ScopeSupplier.class)));
+        registry.decorate(LlmConfigRepository.class, stored -> new AccessCheckedLlmConfigRepository(stored, guard));
+        registry.decorate(LlmPriceRepository.class, stored -> new AccessCheckedLlmPriceRepository(stored, guard));
+        registry.decorate(WorkflowDataRepository.class, stored -> new AccessCheckedWorkflowRepository(stored, guard));
         // Whoever the turn runs for, the session's user is asked.
         registry.contribute(SessionAgentResolver.class,
                 session -> new ManagedAgentResolver(agents.get(), session.userId(), guard));

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.management.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -11,10 +11,10 @@ import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /** A workflow deleted is told to the access guard, so that the grants on its id go with it; a save is not. */
-class AccessFollowingWorkflowRepositoryTest {
+class AccessCheckedWorkflowRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
-    private final WorkflowDataRepository workflows = new AccessFollowingWorkflowRepository(
+    private final WorkflowDataRepository workflows = new AccessCheckedWorkflowRepository(
             new InMemoryWorkflowDataRepository(), () -> Optional.of(guard));
 
     @Test
