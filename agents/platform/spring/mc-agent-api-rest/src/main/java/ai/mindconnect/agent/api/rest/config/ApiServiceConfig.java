@@ -1,8 +1,5 @@
 package ai.mindconnect.agent.api.rest.config;
 
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.FileUsageService;
@@ -49,11 +46,6 @@ public class ApiServiceConfig {
     @Bean
     AgentService agentService(PluginRegistry registry) {
         return new AgentService(registry);
-    }
-
-    @Bean
-    AccessService accessService(ManagementRuntime runtime, ScopeSupplier scope) {
-        return new AccessService(runtime, scope::get);
     }
 
     @Bean

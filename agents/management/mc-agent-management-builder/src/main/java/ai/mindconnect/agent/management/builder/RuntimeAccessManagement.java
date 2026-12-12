@@ -57,15 +57,15 @@ final class RuntimeAccessManagement implements AccessManagement {
     @Override
     public void setMember(Email member, NamespaceRole role) {
         Email address = namespaces().address(member.value());
-        member(address + " = " + role, (namespaces, where, actor) -> {
-            NamespaceRole now = members(namespaces.findNamespace(where).orElseThrow()).get(address);
+        member(address + " = " + role, (namespaceService, where, actor) -> {
+            NamespaceRole now = members(namespaceService.findNamespace(where).orElseThrow()).get(address);
             if (now == null) {
-                namespaces.invite(where, actor, address, role);
+                namespaceService.invite(where, actor, address, role);
             } else if (now != role) {
                 if (role == NamespaceRole.ADMIN) {
-                    namespaces.promote(where, actor, address);
+                    namespaceService.promote(where, actor, address);
                 } else {
-                    namespaces.demote(where, actor, address);
+                    namespaceService.demote(where, actor, address);
                 }
             }
         });
@@ -74,9 +74,9 @@ final class RuntimeAccessManagement implements AccessManagement {
     @Override
     public void deleteMember(Email member) {
         Email address = namespaces().address(member.value());
-        member(address + " removed", (namespaces, where, actor) -> {
-            if (members(namespaces.findNamespace(where).orElseThrow()).containsKey(address)) {
-                namespaces.removeMember(where, actor, address);
+        member(address + " removed", (namespaceService, where, actor) -> {
+            if (members(namespaceService.findNamespace(where).orElseThrow()).containsKey(address)) {
+                namespaceService.removeMember(where, actor, address);
             }
         });
     }
@@ -102,7 +102,7 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     @FunctionalInterface
     private interface MemberChange {
-        void apply(NamespaceService namespaces, Namespace where, UserId actor);
+        void apply(NamespaceService namespaceService, Namespace where, UserId actor);
     }
 
     @Override
