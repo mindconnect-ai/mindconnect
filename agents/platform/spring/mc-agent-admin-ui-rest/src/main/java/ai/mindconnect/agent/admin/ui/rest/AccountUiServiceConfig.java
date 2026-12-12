@@ -1,22 +1,34 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.service.NamespaceMembers;
 import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.admin.setup.UserTools;
+import ai.mindconnect.agent.admin.ui.service.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.service.ConnectionUiService;
+import ai.mindconnect.agent.admin.ui.service.NamespaceOffer;
+import ai.mindconnect.agent.admin.ui.service.ProfileNamespaceUiService;
+import ai.mindconnect.agent.admin.ui.service.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.service.UserMemoryUiService;
 import ai.mindconnect.agent.admin.ui.service.UserToolUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.time.Clock;
 import java.util.Optional;
 
 /**
- * Makes the UI services of what the signed-in user keeps in their own account: connections and tools, and of what
- * agents remember about them.
+ * Makes the UI services of the signed-in user's profile and of what they keep in their own account: connections,
+ * tools, variables, API tokens, their namespaces, and what agents remember about them.
  */
 @Configuration
 public class AccountUiServiceConfig {
@@ -38,5 +50,37 @@ public class AccountUiServiceConfig {
         Optional<UserMemoryService> memory = found.flatMap(plugins -> plugins.find(UserMemoryService.class));
         Optional<AgentManagement> agentManagement = found.flatMap(plugins -> plugins.find(AgentManagement.class));
         return new UserMemoryUiService(() -> memory, () -> agentManagement);
+    }
+
+    /** The example request in a new token's dialog points at this installation, as the browser reached it. */
+    @Bean
+    ApiTokenUiService apiTokenUiService(ApiTokenService apiTokenService,
+                                        @Value("${mindconnect.auth.enabled:false}") boolean authEnabled) {
+        return new ApiTokenUiService(apiTokenService, Clock.systemUTC(), AccountUiServiceConfig::baseUrl, authEnabled);
+    }
+
+    /** The installation's zone until the host's zones are set, as every server's are. */
+    @Bean
+    ProfileUiService profileUiService(UserService userService, NamespaceOffer offer, ApiTokenUiService apiTokenUiService,
+                                      ConnectionUiService connectionUiService, UserToolUiService userToolUiService,
+                                      UserMemoryUiService userMemoryUiService,
+                                      ObjectProvider<UserTimeZone> userTimeZone) {
+        return new ProfileUiService(userService, offer, apiTokenUiService, connectionUiService, userToolUiService,
+                userMemoryUiService, userTimeZone.getIfAvailable(UserTimeZone::system));
+    }
+
+    @Bean
+    ProfileNamespaceUiService profileNamespaceUiService(NamespaceService namespaceService, NamespaceMembers members,
+                                                        NamespaceOffer offer, UserService userService) {
+        return new ProfileNamespaceUiService(namespaceService, members, offer, userService);
+    }
+
+    /** This installation as the browser reached it; a placeholder off a request. */
+    private static String baseUrl() {
+        try {
+            return ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
+        } catch (IllegalStateException outsideARequest) {
+            return "https://<host>";
+        }
     }
 }

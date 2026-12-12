@@ -47,6 +47,19 @@ public class ConnectionUiService {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 
+    /** The profile's cards: one per provider the installed tools ask to be connected, with this user's accounts. */
+    public List<ConnectionsComponent.Card> cards(UserId user) {
+        return connections.specs().stream()
+                .map(spec -> new ConnectionsComponent.Card(spec, connections.of(user, spec.provider()),
+                        connections.tester(spec.provider()).isPresent()))
+                .toList();
+    }
+
+    /** Whether this host keeps users' accounts at all. */
+    public boolean available() {
+        return connections.available();
+    }
+
     @UiGet("/{provider}/new")
     public UiPatch newConnection(String provider) {
         return connections.spec(provider)

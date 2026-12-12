@@ -273,7 +273,7 @@ public class NamespaceUiService {
         return UiToast.success("Namespace '" + id + "' and everything in it are gone.").title("Deleted");
     }
 
-    static UiPatch dialog(String id, String title, UiNode body) {
+    private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);
         dialog.setId(id);
         return UiPatch.of()

@@ -254,6 +254,16 @@ public class UserToolUiService {
                         UserToolsComponent.table(rows(user), !userTools.catalogue().isEmpty())));
     }
 
+    /** What users may add here, as {@link UserTools#catalogue()} answers it. */
+    public Map<String, Set<String>> catalogue() {
+        return userTools.catalogue();
+    }
+
+    /** Whether this host keeps a user's own tools at all. */
+    public boolean available() {
+        return userTools.available();
+    }
+
     public List<UserToolsComponent.Row> rows(UserId user) {
         return userTools.of(user).stream().map(tool -> {
             Optional<ConnectionSpec> spec = userTools.connectionSpecOf(tool.toolName());
