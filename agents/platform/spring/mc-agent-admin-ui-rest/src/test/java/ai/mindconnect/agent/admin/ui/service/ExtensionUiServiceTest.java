@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.adapter.memory.InMemoryBrandActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
@@ -14,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,8 +37,9 @@ class ExtensionUiServiceTest {
                     "acme.jar"))),
             new InMemoryExtensionActivationRepository(), new InMemoryBrandActivationRepository(),
             () -> Optional.of("erni"), () -> namespace, Set.of());
-    private final ExtensionUiService service = new ExtensionUiService(extensions, ExtensionAudit::clean,
-            Optional::empty, () -> List.of("Acme agent"));
+    private final ExtensionUiService service = new ExtensionUiService(extensions,
+            manifests -> new ExtensionsPage.Classpath(ExtensionAudit.clean().unmanaged(), Map.of()),
+            () -> List.of("Acme agent"));
 
     @Test
     void a_switch_in_the_namespace_takes_effect_and_names_what_was_installed() throws Exception {

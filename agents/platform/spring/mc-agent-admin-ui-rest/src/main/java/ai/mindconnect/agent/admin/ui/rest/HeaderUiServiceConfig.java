@@ -5,6 +5,7 @@ import ai.mindconnect.agent.admin.service.NamespaceSeeder;
 import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.admin.ui.BuildInfo;
+import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
 import ai.mindconnect.agent.admin.ui.service.AboutUiService;
 import ai.mindconnect.agent.admin.ui.service.ApiExplorerUiService;
 import ai.mindconnect.agent.admin.ui.service.ExtensionUiService;
@@ -21,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -60,8 +62,10 @@ public class HeaderUiServiceConfig {
     ExtensionUiService extensionUiService(ExtensionService extensionService, ObjectProvider<ExtensionAudit> audit,
                                           ObjectProvider<ContributionChecker> checker,
                                           ObjectProvider<NamespaceSeeding> seeding) {
-        return new ExtensionUiService(extensionService, () -> audit.getIfAvailable(ExtensionAudit::clean),
-                () -> Optional.ofNullable(checker.getIfAvailable()),
+        return new ExtensionUiService(extensionService,
+                manifests -> new ExtensionsPage.Classpath(audit.getIfAvailable(ExtensionAudit::clean).unmanaged(),
+                        Optional.ofNullable(checker.getIfAvailable()).map(check -> check.checkAll(manifests))
+                                .orElse(Map.of())),
                 () -> Optional.ofNullable(seeding.getIfAvailable()).flatMap(NamespaceSeeding::extensionsChanged)
                         .map(NamespaceSeeder.Report::installed).orElse(List.of()));
     }

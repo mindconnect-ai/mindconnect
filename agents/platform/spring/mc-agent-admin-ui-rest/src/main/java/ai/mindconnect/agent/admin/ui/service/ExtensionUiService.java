@@ -2,9 +2,8 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
-import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
-import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.domain.ExtensionId;
+import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -14,8 +13,7 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiToast;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -31,28 +29,24 @@ import java.util.function.Supplier;
 public class ExtensionUiService {
 
     private final ExtensionService extensionService;
-    /** What the classpath brought that no manifest claims; a clean audit where nobody looked. */
-    private final Supplier<ExtensionAudit> audit;
-    /** Empty on a host that checks no contributions. */
-    private final Supplier<Optional<ContributionChecker>> checker;
+    /** What a look at the classpath finds about these manifests: unclaimed jars, contribution checks. */
+    private final Function<List<ExtensionManifest>, ExtensionsPage.Classpath> classpath;
     /** Seeds what a switch made due in the namespace at hand, and names what it installed. */
     private final Supplier<List<String>> seedHere;
 
-    public ExtensionUiService(ExtensionService extensionService, Supplier<ExtensionAudit> audit,
-                              Supplier<Optional<ContributionChecker>> checker, Supplier<List<String>> seedHere) {
+    public ExtensionUiService(ExtensionService extensionService,
+                              Function<List<ExtensionManifest>, ExtensionsPage.Classpath> classpath,
+                              Supplier<List<String>> seedHere) {
         this.extensionService = extensionService;
-        this.audit = audit;
-        this.checker = checker;
+        this.classpath = classpath;
         this.seedHere = seedHere;
     }
 
     @UiGet
     public UiPage list() {
         List<ExtensionService.Status> statuses = extensionService.list();
-        Map<String, ContributionChecker.Report> reports = checker.get()
-                .map(check -> check.checkAll(statuses.stream().map(ExtensionService.Status::manifest).toList()))
-                .orElse(Map.of());
-        return new ExtensionsPage(statuses, extensionService.registry().problems(), audit.get().unmanaged(), reports,
+        return new ExtensionsPage(statuses, extensionService.registry().problems(),
+                classpath.apply(statuses.stream().map(ExtensionService.Status::manifest).toList()),
                 extensionService.inBrandNamespace()).render();
     }
 

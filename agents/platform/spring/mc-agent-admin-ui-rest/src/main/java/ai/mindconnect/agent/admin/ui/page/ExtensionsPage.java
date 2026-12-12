@@ -22,25 +22,30 @@ public final class ExtensionsPage extends AdminPage {
 
     private final List<ExtensionService.Status> extensions;
     private final List<ExtensionRegistry.Problem> problems;
-    private final List<ClasspathAudit.UnmanagedJar> unmanaged;
-    private final Map<String, ContributionChecker.Report> reports;
+    private final Classpath classpath;
     private final boolean inBrandNamespace;
 
-    public ExtensionsPage(List<ExtensionService.Status> extensions,
-                          List<ExtensionRegistry.Problem> problems,
-                          List<ClasspathAudit.UnmanagedJar> unmanaged,
-                          Map<String, ContributionChecker.Report> reports,
-                          boolean inBrandNamespace) {
+    /**
+     * What a look at the classpath found beside the extensions' own state.
+     *
+     * @param unmanaged jars no manifest claims
+     * @param reports   each extension's contribution check, by extension id; empty where nothing checks
+     */
+    public record Classpath(List<ClasspathAudit.UnmanagedJar> unmanaged, Map<String, ContributionChecker.Report> reports) {
+    }
+
+    public ExtensionsPage(List<ExtensionService.Status> extensions, List<ExtensionRegistry.Problem> problems,
+                          Classpath classpath, boolean inBrandNamespace) {
         this.extensions = extensions;
         this.problems = problems;
-        this.unmanaged = unmanaged;
-        this.reports = reports;
+        this.classpath = classpath;
         this.inBrandNamespace = inBrandNamespace;
     }
 
     @Override
     public UiPage render() {
         return UiPage.of(NAVIGATE,
-                new ExtensionListComponent(extensions, problems, unmanaged, reports, inBrandNamespace).render());
+                new ExtensionListComponent(extensions, problems, classpath.unmanaged(), classpath.reports(),
+                        inBrandNamespace).render());
     }
 }
