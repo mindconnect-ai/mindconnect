@@ -3,9 +3,11 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Proxy;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -13,18 +15,27 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+
+import ai.mindconnect.agent.SessionId;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskRecord;
@@ -183,6 +194,34 @@ class StoredTurnShapeTest {
                 .withMetadata("subAgents", List.of("fact-checker")));
         assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { }))
                 .isEqualTo(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
+    }
+
+    @Test
+    void a_mapper_that_writes_messages_for_an_api_writes_payload_and_state_as_the_plain_mapper_does() throws Exception {
+        // The host's mapper is the task store's too: the REST API's modules must not reach a task.
+        ObjectMapper hosts = new JsonMapperFactory(List.of(new TurnMessageJsonModule(),
+                new SimpleModule("api-paths").addSerializer(Path.class, ToStringSerializer.instance))).create();
+        TurnTaskMapper hostsTurns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
+                new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), hosts,
+                sessionStore);
+        Turn turn = new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"), AGENT, TurnStatus.QUEUED,
+                List.of(), Optional.empty(), Optional.empty());
+        TurnAcceptor.Accepted accepted = new TurnAcceptor.Accepted(turn, TurnMessage.user(List.of(
+                new ContentPart.Text("Look at this."),
+                new ContentPart.Image(new ContentPart.MediaSource.FileId("f-1"), ContentPart.Image.Detail.AUTO,
+                        "chart.png"))).inTurn(TurnId.of("t1")).stored("m-1"));
+        Map<String, Object> caller = Map.of(CallerBoundWorker.NAMESPACE, "test");
+        Map<String, Object> state = TurnTaskMapper.finishedState(TurnStatus.COMPLETED,
+                TurnOutcome.completed(Usage.of(10, 2), 3, TurnMessage.assistant("Done.").stored("m-2")));
+
+        Map<String, Object> plainPayload = turns.submission(accepted, Optional.of(TurnId.of("t0")), caller,
+                Optional.empty()).payload();
+        Map<String, Object> hostsPayload = hostsTurns.submission(accepted, Optional.of(TurnId.of("t0")), caller,
+                Optional.empty()).payload();
+
+        assertThat(hosts.readTree(hosts.writeValueAsString(hostsPayload)))
+                .isEqualTo(JSON.readTree(JSON.writeValueAsString(plainPayload)));
+        assertThat(hosts.readTree(hosts.writeValueAsString(state))).isEqualTo(JSON.readTree(JSON.writeValueAsString(state)));
     }
 
     private static TaskRecord task() {

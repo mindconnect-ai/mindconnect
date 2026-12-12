@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * How the REST API writes the runtime's types: a message and its parts as a session file keeps them
  * ({@link TurnMessageJsonModule}), a path as the plain path rather than a {@code file://} URI. Given
- * to the host's mapper only, never to the mappers of {@code JsonMapperFactory.create()}.
+ * to the host's mapper, which the stores share. They are unaffected: messages, their parts and
+ * steering are stored through {@code TurnMessageConverter} as maps, and directories as strings.
  */
 @Configuration(proxyBeanMethods = false)
 public class ApiJsonConfig {
