@@ -1,4 +1,4 @@
-package ai.mindconnect.vectorstore.service;
+package ai.mindconnect.namespace.access.check;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -16,6 +16,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.vectorstore.service.ChatStorePolicy;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -56,14 +57,14 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
     @Override
     public VectorStore getOrCreate(String name, VectorStoreSpec spec) {
         StoreScope scope = ChatStorePolicy.scopeFor(name, spec);
-        return checkedCreate(name, ChatStorePolicy.resource(name, scope, ChatStorePolicy.ownerFor(scope, spec.caller())),
+        return checkedCreate(name, VectorStoreResource.resource(name, scope, ChatStorePolicy.ownerFor(scope, spec.caller())),
                 () -> service.getOrCreate(name, spec));
     }
 
     @Override
     public VectorStore getOrCreateChatStore(SessionId chat, Optional<UserId> user) {
         String name = chatStoreName(chat);
-        return checkedCreate(name, ChatStorePolicy.resource(name, StoreScope.session(chat), user),
+        return checkedCreate(name, VectorStoreResource.resource(name, StoreScope.session(chat), user),
                 () -> service.getOrCreateChatStore(chat, user));
     }
 
@@ -200,7 +201,7 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     /** A chat's store that names no owner is its chat's user's, where the chat is known. */
     private AccessResource.VectorStore resource(String name, Optional<VectorStoreDefinition> registered) {
-        AccessResource.VectorStore store = ChatStorePolicy.resource(name, registered);
+        AccessResource.VectorStore store = VectorStoreResource.resource(name, registered);
         if (store.owner() != null || store.scope() != AccessResource.VectorStore.Scope.SESSION) {
             return store;
         }

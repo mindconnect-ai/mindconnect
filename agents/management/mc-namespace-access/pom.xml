@@ -19,8 +19,10 @@
         AccessRules (first that does not abstain decides, none means no), the default rules
         (the system, a session's owner, the namespace's admins, the shared definitions), the
         group providers over the namespace roles and the installation's admins, an audit log
-        of the decisions, and the AccessPlugin that installs them. The management builder
-        installs the plugin by default.
+        of the decisions, the checks on the stores and services the registry hands out (agents,
+        sessions, skills, vector stores, LLM configs and prices, workflow definitions), and the
+        AccessPlugin that installs them. The management builder installs the plugin by default;
+        without it nothing is checked.
     </description>
 
     <dependencies>
@@ -57,8 +59,63 @@
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+        </dependency>
+        <!-- The stores and services whose single operations are checked. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-skill</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The vector tools against stores on files, checked. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-vector</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-file</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

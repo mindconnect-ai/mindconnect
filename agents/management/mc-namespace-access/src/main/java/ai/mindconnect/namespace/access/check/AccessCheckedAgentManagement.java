@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;

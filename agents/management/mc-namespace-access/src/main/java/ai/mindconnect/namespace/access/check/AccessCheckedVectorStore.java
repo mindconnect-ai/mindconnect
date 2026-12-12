@@ -1,4 +1,4 @@
-package ai.mindconnect.vectorstore.service;
+package ai.mindconnect.namespace.access.check;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;

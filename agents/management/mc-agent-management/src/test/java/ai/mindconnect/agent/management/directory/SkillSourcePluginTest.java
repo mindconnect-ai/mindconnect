@@ -17,10 +17,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
-import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -87,23 +83,13 @@ class SkillSourcePluginTest {
     void theStoredSkillsAreReadAsTheSystem_whoeverTheTurnRunsFor() throws Exception {
         UserId ben = UserId.of("ben");
         ScopeSupplier scope = ScopeSupplier.fixed(Namespace.DEFAULT);
-        AccessGuard readsNothingButTheSystem = new AccessGuard() {
+        // A store that lists nothing but to the system, as one whose reads are checked does to ben.
+        SkillRepository checked = new InMemorySkillRepository(scope) {
             @Override
-            public boolean allows(AccessAction action, AccessResource what) {
-                return scope.get().user() == null;
-            }
-
-            @Override
-            public boolean allows(UserId user, AccessAction action, AccessResource what) {
-                return user == null;
-            }
-
-            @Override
-            public void require(AccessAction action, AccessResource what) {
+            public List<Skill> findAll() {
+                return scope.get().user() == null ? super.findAll() : List.of();
             }
         };
-        SkillRepository checked = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
-                () -> Optional.of(readsNothingButTheSystem));
         checked.save(Skill.create("report", "Use when reporting.", "Write it.", List.of()));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SkillFilePlugin.USER_SKILLS, "off");

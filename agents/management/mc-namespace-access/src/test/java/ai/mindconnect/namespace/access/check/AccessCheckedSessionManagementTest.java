@@ -1,5 +1,7 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
+import ai.mindconnect.agent.management.service.RepositorySessionManagement;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +32,8 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import org.junit.jupiter.api.Test;
 
-import static ai.mindconnect.agent.management.service.RuleGuard.OVERSEER;
-import static ai.mindconnect.agent.management.service.RuleGuard.OWNER;
+import static ai.mindconnect.namespace.access.check.RuleGuard.OVERSEER;
+import static ai.mindconnect.namespace.access.check.RuleGuard.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -58,7 +60,7 @@ class AccessCheckedSessionManagementTest {
             SessionDirectoryPolicy.unrestricted(),
             LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, List.of()),
             scope);
-    private final SessionManagement checked = new AccessCheckedSessionManagement(raw, agents,
+    private final SessionManagement checked = new AccessCheckedSessionManagement(raw, () -> agentRepository,
             () -> Optional.<AccessGuard>of(new RuleGuard(scope)), scope);
 
     private SessionId adasSession() {
@@ -171,7 +173,7 @@ class AccessCheckedSessionManagementTest {
     @Test
     void without_a_guard_nothing_is_checked() throws Exception {
         SessionId adas = adasSession();
-        SessionManagement unguarded = new AccessCheckedSessionManagement(raw, agents, Optional::empty, scope);
+        SessionManagement unguarded = new AccessCheckedSessionManagement(raw, () -> agentRepository, Optional::empty, scope);
 
         assertThat(as(BEN, () -> unguarded.findSession(adas))).isPresent();
         assertThat(as(BEN, () -> unguarded.rename(adas, "Ben's")).title()).contains("Ben's");

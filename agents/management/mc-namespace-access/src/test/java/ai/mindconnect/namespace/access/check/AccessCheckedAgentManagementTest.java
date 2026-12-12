@@ -1,5 +1,6 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 
@@ -18,7 +19,7 @@ import ai.mindconnect.common.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
-import static ai.mindconnect.agent.management.service.RuleGuard.OWNER;
+import static ai.mindconnect.namespace.access.check.RuleGuard.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

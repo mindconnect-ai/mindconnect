@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.Optional;
 
@@ -9,24 +9,27 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.service.ActiveAgentResolver;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import org.junit.jupiter.api.Test;
 
-import static ai.mindconnect.agent.management.service.RuleGuard.OWNER;
+import static ai.mindconnect.namespace.access.check.RuleGuard.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A session's agent calls only the sub-agents the session's user may use — whoever the turn itself runs for,
  * the system included: what the user may not open a session on, their session's agent may not call either.
  */
-class ManagedAgentResolverTest {
+class AccessCheckedAgentResolverTest {
 
     private final ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
     private final AgentManagement agents = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
 
     private AgentResolver forSessionOf(UserId user) {
-        return new ManagedAgentResolver(agents, user, () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
+        return new AccessCheckedAgentResolver(new ActiveAgentResolver(agents), user,
+                () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
     }
 
     private void stored(String name) {
@@ -52,6 +55,7 @@ class ManagedAgentResolverTest {
     void without_a_guard_every_active_agent_is_called() {
         stored(RuleGuard.VAULT);
 
-        assertThat(new ManagedAgentResolver(agents, UserId.of("ben"), Optional::empty).resolve(RuleGuard.VAULT)).isPresent();
+        assertThat(new AccessCheckedAgentResolver(new ActiveAgentResolver(agents), UserId.of("ben"), Optional::empty)
+                .resolve(RuleGuard.VAULT)).isPresent();
     }
 }

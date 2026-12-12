@@ -10,6 +10,7 @@ import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
+import ai.mindconnect.namespace.access.check.AccessCheck;
 import ai.mindconnect.namespace.access.service.AccessAuditLog;
 import ai.mindconnect.namespace.access.service.DefaultAccessRules;
 import ai.mindconnect.namespace.access.service.GrantAccessRule;
@@ -33,7 +34,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * providers name a namespace's managers and overseers, the installation's admins and who may create
  * namespaces; its listener logs what an audit wants; its access guard asks for the scope at hand, and its
  * tool filter takes the tools a session's user may not use from what the model is offered
- * ({@link ScopedAccessGuard#hookInto}).
+ * ({@link ScopedAccessGuard#hookInto}). The stores and services that keep definitions and sessions are handed
+ * out checked ({@link AccessCheck}); without this plugin nothing is.
  */
 public final class AccessPlugin implements Plugin {
 
@@ -99,6 +101,7 @@ public final class AccessPlugin implements Plugin {
         registry.provideDefault(PrincipalResolver.class,
                 () -> new GroupPrincipalResolver(registry.all(GroupProvider.class)));
         ScopedAccessGuard.hookInto(registry);
+        AccessCheck.install(registry);
     }
 
     /** The namespace creators as {@link #NAMESPACE_CREATORS} lists them, or every user for {@value #EVERYBODY}. */

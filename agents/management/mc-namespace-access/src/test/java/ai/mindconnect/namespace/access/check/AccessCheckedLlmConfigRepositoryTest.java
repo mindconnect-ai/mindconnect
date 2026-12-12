@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

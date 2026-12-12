@@ -1,5 +1,6 @@
-package ai.mindconnect.vectorstore.service;
+package ai.mindconnect.namespace.access.check;
 
+import ai.mindconnect.vectorstore.service.ChatStorePolicy;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -85,10 +86,11 @@ class AccessCheckedVectorStoreServiceTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
+        registry.install(new VectorStorePlugin());
         if (guard != null) {
             registry.provide(AccessGuard.class, () -> guard);
+            AccessCheck.install(registry);
         }
-        registry.install(new VectorStorePlugin());
         return registry;
     }
 

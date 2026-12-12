@@ -14,11 +14,10 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.out.AgentRepository;
-import ai.mindconnect.agent.management.service.CheckedManagement;
+import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
+import ai.mindconnect.namespace.access.check.AccessCheck;
 import ai.mindconnect.agent.registry.adapter.installer.AgentDefinitionInstaller;
 import ai.mindconnect.agent.registry.adapter.installer.SkillInstaller;
 import ai.mindconnect.agent.registry.domain.ImportMode;
@@ -91,11 +90,11 @@ class InstallAccessTest {
 
     InstallAccessTest() {
         registry.provide(AccessGuard.class, () -> managersOnly);
-        registry.provide(AgentRepository.class, () -> new InMemoryAgentRepository(scope));
-        registry.provide(SkillRepository.class, () -> AccessCheckedSkillRepository.of(new InMemorySkillRepository(scope),
-                registry));
+        registry.provide(AgentManagement.class, () -> new RepositoryAgentManagement(new InMemoryAgentRepository(scope)));
+        registry.provide(SkillRepository.class, () -> new InMemorySkillRepository(scope));
         registry.provide(LlmConfigRepository.class, () -> new InMemoryLlmConfigRepository(TenantScope.local()));
-        CheckedManagement.install(registry);
+        // The access plugin's checks, on the stores as the core registers them.
+        AccessCheck.install(registry);
         registry.start();
         agents = new AgentDefinitionInstaller(registry.get(AgentManagement.class),
                 new JsonMapperFactory(List.of(new IdJsonModule())));

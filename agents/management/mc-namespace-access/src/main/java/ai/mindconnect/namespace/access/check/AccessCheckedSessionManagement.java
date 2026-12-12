@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +16,8 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
@@ -37,20 +37,21 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 final class AccessCheckedSessionManagement implements SessionManagement {
 
     private final SessionManagement sessionManagement;
-    private final AgentManagement agentManagement;
+    private final Supplier<AgentRepository> agentRepository;
     private final Supplier<Optional<AccessGuard>> guard;
     private final ScopeSupplier scope;
 
     /**
      * @param sessionManagement the sessions themselves, unchecked
-     * @param agentManagement   the agents themselves, unchecked: where a stored agent is looked up for the check
+     * @param agentRepository   the stored agents, where a stored agent is looked up for the check, whoever may
+     *                          read it; asked for only then
      * @param guard             the installation's guard, looked up at each call; none checks nothing
      * @param scope             whose user a spec that names nobody is opened for
      */
-    AccessCheckedSessionManagement(SessionManagement sessionManagement, AgentManagement agentManagement,
+    AccessCheckedSessionManagement(SessionManagement sessionManagement, Supplier<AgentRepository> agentRepository,
                                    Supplier<Optional<AccessGuard>> guard, ScopeSupplier scope) {
         this.sessionManagement = sessionManagement;
-        this.agentManagement = agentManagement;
+        this.agentRepository = agentRepository;
         this.guard = guard;
         this.scope = scope;
     }
@@ -144,7 +145,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
-        agentManagement.findAgentById(agent).ifPresent(found -> requireUse(found.definition()));
+        agentRepository.get().findById(agent).ifPresent(found -> requireUse(found.definition()));
         return sessionManagement.useAgent(sessionId, agent);
     }
 
@@ -229,7 +230,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
 
     /** Whether the stored agent named {@code name} runs on {@code model}. */
     private boolean ownModel(String name, String model) {
-        return name != null && agentManagement.findAgentByName(name)
+        return name != null && agentRepository.get().findByName(name)
                 .map(stored -> stored.definition().modelSettings())
                 .filter(settings -> model.equals(settings.model()))
                 .isPresent();

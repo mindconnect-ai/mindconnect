@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,7 +18,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
  * refused with {@link AccessDeniedException} otherwise; the system, which seeding and start-up run as, may. A
  * rename or a delete is told to the {@link AccessGuard}, so that the grants on the config's name go with it.
  * Reading is not checked: a config's grant restricts choosing it as a model, which the sessions ask. The LLM
- * area knows no access, so the registry's store is decorated with this one ({@link CheckedManagement}); where
+ * area knows no access, so the registry's store is decorated with this one ({@link AccessCheck}); where
  * no guard is installed nothing is checked or told.
  */
 public final class AccessCheckedLlmConfigRepository implements LlmConfigRepository {

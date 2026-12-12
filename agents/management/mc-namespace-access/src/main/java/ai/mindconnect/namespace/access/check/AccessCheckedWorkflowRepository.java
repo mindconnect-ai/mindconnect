@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +19,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
  * delete is told to the installation's {@link AccessGuard}, so that the grants on the workflow's id go with it;
  * a workflow is not renamed, its id is its name. Reading is not checked: a workflow's grant restricts its chat
  * tool, which the tool hook asks, and running one reads it. The workflow area knows no access, so the registry's
- * store is decorated with this one ({@link CheckedManagement}); where no guard is installed nothing is checked or
+ * store is decorated with this one ({@link AccessCheck}); where no guard is installed nothing is checked or
  * told. Runs are kept elsewhere ({@code WorkflowInstanceRepository}) and are not checked here.
  */
 public final class AccessCheckedWorkflowRepository implements WorkflowDataRepository {

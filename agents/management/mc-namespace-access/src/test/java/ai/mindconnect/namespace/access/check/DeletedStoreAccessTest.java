@@ -1,4 +1,4 @@
-package ai.mindconnect.vectorstore.service;
+package ai.mindconnect.namespace.access.check;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -48,6 +48,7 @@ class DeletedStoreAccessTest {
             }
         });
         registry.install(new VectorStorePlugin());
+        AccessCheck.install(registry);
         VectorStoreService stores = registry.get(VectorStoreService.class);
         stores.get("docs");
 

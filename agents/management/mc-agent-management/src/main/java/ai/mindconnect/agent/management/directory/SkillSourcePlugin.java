@@ -9,7 +9,6 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
@@ -33,8 +32,7 @@ public final class SkillSourcePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provideDefault(SkillRepository.class, () -> AccessCheckedSkillRepository.of(
-                new InMemorySkillRepository(registry.get(ScopeSupplier.class)), registry));
+        registry.provideDefault(SkillRepository.class, () -> new InMemorySkillRepository(registry.get(ScopeSupplier.class)));
         // The files first: the contribution installed first wins a name.
         new SkillFilePlugin().install(registry);
         registry.contribute(SessionSkillResolver.class, stored(registry));

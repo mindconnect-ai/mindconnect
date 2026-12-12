@@ -392,7 +392,7 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    // The registry's stores are the checked ones (CheckedManagement), its services made on them.
+                    // Checked where the access plugin decorates the registry's stores: the services are made on them.
                     RegistryExport.of("llmConfigService", LlmConfigService.class),
                     RegistryExport.of("llmPriceService", LlmPriceService.class),
                     RegistryExport.of("llmCostService", LlmCostService.class),

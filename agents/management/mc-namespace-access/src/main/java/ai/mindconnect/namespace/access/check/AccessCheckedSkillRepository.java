@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.skill.service;
+package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The stored skills as whoever the current work runs for may use them — the user of the thread's scope, or the
@@ -32,11 +31,6 @@ public final class AccessCheckedSkillRepository implements SkillRepository {
     public AccessCheckedSkillRepository(SkillRepository skillRepository, Supplier<Optional<AccessGuard>> guard) {
         this.skillRepository = skillRepository;
         this.guard = guard;
-    }
-
-    /** {@code stored} as the registry offers it, checked by the registry's guard, looked up at each call. */
-    public static SkillRepository of(SkillRepository stored, PluginRegistry registry) {
-        return new AccessCheckedSkillRepository(stored, () -> registry.find(AccessGuard.class));
     }
 
     @Override
