@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import ai.mindconnect.ui.endpoint.UiEventSink;
 
 import java.io.UncheckedIOException;
 import java.util.Map;
@@ -50,7 +50,7 @@ public class UserStream {
     private final TaskMonitor taskMonitor;
     private final SessionManagement sessionManagement;
     private final ObjectMapper objectMapper;
-    private final Map<SseEmitter, Attached> attached = new ConcurrentHashMap<>();
+    private final Map<UiEventSink, Attached> attached = new ConcurrentHashMap<>();
     private final java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> lastChosenNamespaceOfViewer;
     private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "user-stream-heartbeat");
@@ -85,50 +85,40 @@ public class UserStream {
         pulse.shutdownNow();
         for (var entry : attached.entrySet()) {
             entry.getValue().close();
-            try {
-                entry.getKey().complete();
-            } catch (Exception ignore) {
-            }
+            entry.getKey().close();
         }
         attached.clear();
     }
 
     @TestOnly
-    public void attach(SseEmitter emitter, String userId) {
-        attach(emitter, userId, null);
+    public void attach(UiEventSink page, String userId) {
+        attach(page, userId, null);
     }
 
-    public void attach(SseEmitter emitter, String userId, ai.mindconnect.agent.scope.Namespace attachedIn) {
-        try {
-            emitter.send(SseEmitter.event().comment("attached"));
-        } catch (Exception e) {
-            log.debug("User stream for {} could not be opened: {}", userId, e.toString());
-            return;
-        }
+    public void attach(UiEventSink page, String userId, ai.mindconnect.agent.scope.Namespace attachedIn) {
+        page.heartbeat();
         UserId viewer = UserId.of(userId);
         Subscription taskSubscription = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
             try {
                 ai.mindconnect.agent.scope.Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer)
                         .orElse(attachedIn);
-                emitter.send(SseEmitter.event()
-                        .id(Long.toString(event.seq()))
-                        .name("patch")
-                        .data(json(TaskMonitorComponent.livePatch(taskMonitor.seenBy(event.value(), viewer, boardNamespace),
-                                userId))));
+                page.send(UiEventSink.PATCH_EVENT, event.seq(), json(TaskMonitorComponent.livePatch(
+                        taskMonitor.seenBy(event.value(), viewer, boardNamespace), userId)));
             } catch (Exception e) {
-                detach(emitter);
+                detach(page);
             }
         });
         UserId user = UserId.of(userId);
         var sessionSubscription = sessionManagement.listen(user, event -> {
             try {
-                emitter.send(SseEmitter.event().name("user").data(json(UserEventFrame.of(event))));
+                page.send("user", json(UserEventFrame.of(event)));
             } catch (Exception e) {
-                detach(emitter);
+                detach(page);
             }
         });
-        Attached previous = attached.put(emitter, new Attached(taskSubscription, sessionSubscription));
+        Attached previous = attached.put(page, new Attached(taskSubscription, sessionSubscription));
         if (previous != null) previous.close();
+        page.onClose(() -> detach(page));
         log.debug("User stream attached for {} — {} open", userId, attached.size());
     }
 
@@ -140,8 +130,8 @@ public class UserStream {
                 .filter(namespace -> namespaceService == null || namespaceService.canAccess(user, namespace));
     }
 
-    public void detach(SseEmitter emitter) {
-        Attached detached = attached.remove(emitter);
+    public void detach(UiEventSink page) {
+        Attached detached = attached.remove(page);
         if (detached != null) {
             detached.close();
             log.debug("User stream detached — {} open", attached.size());
@@ -162,11 +152,11 @@ public class UserStream {
     }
 
     private void heartbeat() {
-        for (SseEmitter emitter : attached.keySet()) {
+        for (UiEventSink page : attached.keySet()) {
             try {
-                emitter.send(SseEmitter.event().comment("hb"));
+                page.heartbeat();
             } catch (Exception e) {
-                detach(emitter);
+                detach(page);
             }
         }
     }

@@ -125,6 +125,22 @@ class ChatUiEndpointsOverHttpTest {
         }
     }
 
+    /** The admin pages' live user stream is mounted like the chat's: same URL, the same headers. */
+    @Test
+    void the_admin_user_stream_opens_with_the_headers_the_client_reads() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/api/stream"))
+                .header("Accept", "text/event-stream").GET().build();
+        HttpResponse<InputStream> stream = HttpClient.newHttpClient().send(request,
+                HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream body = stream.body()) {
+            assertThat(stream.statusCode()).isEqualTo(200);
+            assertThat(stream.headers().firstValue("Content-Type")).hasValueSatisfying(
+                    type -> assertThat(type).startsWith("text/event-stream"));
+            assertThat(stream.headers().firstValue("Sui-Stream-Channel")).contains("user-stream");
+            assertThat(stream.headers().firstValue("Sui-Stream-Label")).contains("Live updates");
+        }
+    }
+
     private ManagedSession chatOf(UserId user) throws Exception {
         return scope.callIn(Scope.local(), () -> sessions.createSession(SessionSpec.of(user,
                 AgentDefinition.of("endpoint-test", "any").withDescription("Tests.").withInstructions("You test."))));

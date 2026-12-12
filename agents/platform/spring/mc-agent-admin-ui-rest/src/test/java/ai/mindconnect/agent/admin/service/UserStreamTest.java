@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import ai.mindconnect.ui.endpoint.UiEventSink;
 
 import java.util.List;
 import java.util.Map;
@@ -44,22 +44,42 @@ class UserStreamTest {
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
 
-    /** Records every write as the SSE text it would put on the wire. */
-    private static final class CapturingEmitter extends SseEmitter {
+    /** Records every event as the SSE text it would put on the wire. */
+    private static final class CapturingEmitter implements UiEventSink {
         final List<String> frames = new CopyOnWriteArrayList<>();
         final CountDownLatch patchArrived = new CountDownLatch(1);
         final CountDownLatch userArrived = new CountDownLatch(1);
-
-        CapturingEmitter() { super(0L); }
+        final List<Runnable> whenClosed = new CopyOnWriteArrayList<>();
 
         @Override
-        public void send(SseEventBuilder builder) {
-            String frame = builder.build().stream()
-                    .map(part -> String.valueOf(part.getData()))
-                    .collect(java.util.stream.Collectors.joining());
+        public void send(String event, Object data) {
+            record(UiEventSink.frame(event, null, data));
+        }
+
+        @Override
+        public void send(String event, long id, Object data) {
+            record(UiEventSink.frame(event, id, data));
+        }
+
+        private void record(String frame) {
             frames.add(frame);
-            if (frame.contains("event:patch")) patchArrived.countDown();
-            if (frame.contains("event:user")) userArrived.countDown();
+            if (frame.contains("event: patch")) patchArrived.countDown();
+            if (frame.contains("event: user")) userArrived.countDown();
+        }
+
+        @Override
+        public void heartbeat() {
+            frames.add(UiEventSink.HEARTBEAT_FRAME);
+        }
+
+        @Override
+        public void close() {
+            whenClosed.forEach(Runnable::run);
+        }
+
+        @Override
+        public void onClose(Runnable whenClosed) {
+            this.whenClosed.add(whenClosed);
         }
     }
 
@@ -105,11 +125,11 @@ class UserStreamTest {
         stream.attach(emitter, "alice");
 
         assertThat(emitter.frames).hasSize(1);
-        assertThat(emitter.frames.get(0)).startsWith(":attached");
+        assertThat(emitter.frames.get(0)).isEqualTo(UiEventSink.HEARTBEAT_FRAME);
         assertThat(stream.subscriberCount()).isEqualTo(1);
 
-        stream.detach(emitter);
-        assertThat(stream.subscriberCount()).isZero();
+        emitter.close();
+        assertThat(stream.subscriberCount()).as("a stream that ends detaches").isZero();
     }
 
     @Test
@@ -122,7 +142,7 @@ class UserStreamTest {
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(emitter.patchArrived.await(5, TimeUnit.SECONDS)).isTrue();
 
-        String frame = emitter.frames.stream().filter(f -> f.contains("event:patch")).findFirst().orElseThrow();
+        String frame = emitter.frames.stream().filter(f -> f.contains("event: patch")).findFirst().orElseThrow();
         assertThat(frame).contains("\"targetId\":\"" + TaskMonitor.CHANNEL_ID + "\"");
         assertThat(frame).contains("task-" + id);
         // rendered for alice: her task carries its Cancel
@@ -143,7 +163,7 @@ class UserStreamTest {
                     "namespace", "acme")));
             assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
             assertThat(emitter.patchArrived.await(5, TimeUnit.SECONDS)).isTrue();
-            String frame = emitter.frames.stream().filter(f -> f.contains("event:patch")).reduce((a, b) -> b).orElseThrow();
+            String frame = emitter.frames.stream().filter(f -> f.contains("event: patch")).reduce((a, b) -> b).orElseThrow();
             assertThat(frame).as("in acme, alice sees her acme task").contains("task-" + acme);
 
             // she was removed from acme: the remembered choice no longer counts, the board is the default namespace's
@@ -153,7 +173,7 @@ class UserStreamTest {
                     "sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"),
                     "namespace", "other")));
             waitForFrames(emitter, 1);
-            String next = emitter.frames.stream().filter(f -> f.contains("event:patch")).reduce((a, b) -> b).orElseThrow();
+            String next = emitter.frames.stream().filter(f -> f.contains("event: patch")).reduce((a, b) -> b).orElseThrow();
             assertThat(next).doesNotContain("task-" + acme).doesNotContain("task-" + other);
         } finally {
             namespaced.shutdown();
@@ -162,7 +182,7 @@ class UserStreamTest {
 
     private static void waitForFrames(CapturingEmitter emitter, int count) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5000;
-        while (emitter.frames.stream().filter(f -> f.contains("event:patch")).count() < count
+        while (emitter.frames.stream().filter(f -> f.contains("event: patch")).count() < count
                 && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
         }
@@ -184,10 +204,10 @@ class UserStreamTest {
                 ai.mindconnect.agent.session.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
         assertThat(alice.userArrived.await(5, TimeUnit.SECONDS)).isTrue();
 
-        String frame = alice.frames.stream().filter(f -> f.contains("event:user")).findFirst().orElseThrow();
+        String frame = alice.frames.stream().filter(f -> f.contains("event: user")).findFirst().orElseThrow();
         assertThat(frame).contains("\"type\":\"session_started\"");
         assertThat(frame).contains("\"sessionId\":\"" + opened.value() + "\"");
         assertThat(frame).contains("\"sessionType\":\"chat\"");
-        assertThat(bob.frames).noneMatch(f -> f.contains("event:user"));
+        assertThat(bob.frames).noneMatch(f -> f.contains("event: user"));
     }
 }
