@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.service.ToolTestService;
 import ai.mindconnect.agent.admin.ui.agent.ToolTestComponent;
@@ -65,7 +66,7 @@ final class ToolCatalogTestComponent implements UiComponent {
                 .asEditable().asRequired()
                 .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
-                    .dispatch("POST", "/admin/api/tools/" + toolName + "/test", id()))
+                    .onClick(ToolCatalogRoutes.runTest(id(), toolName)))
             // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
                     .onClick(DialogPatch.close("tool-test-dialog")));

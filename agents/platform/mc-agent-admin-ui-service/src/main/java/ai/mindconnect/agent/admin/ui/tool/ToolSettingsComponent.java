@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.service.UserToolPolicy;
@@ -95,10 +96,10 @@ final class ToolSettingsComponent implements UiComponent {
         });
 
         form.action(UiAction.primary("save", "Save").icon("save")
-                        .dispatch("POST", "/admin/api/tools/" + toolName + "/settings", id()))
+                        .onClick(ToolCatalogRoutes.saveSettings(id(), toolName)))
                 .action(UiAction.danger("reset", "Reset to defaults").icon("refresh")
                         .confirm("Drop all settings for '" + toolName + "'?")
-                        .dispatch("DELETE", "/admin/api/tools/" + toolName + "/settings"))
+                        .onClick(ToolCatalogRoutes.resetSettings(toolName)))
                 .action(UiAction.secondary("close", "Close").icon("close")
                         .onClick(DialogPatch.close("tool-settings-dialog")));
 

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.extension;
 
+import ai.mindconnect.agent.admin.ui.route.ExtensionRoutes;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.extension.adapter.classpath.ClasspathAudit;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
@@ -94,15 +95,15 @@ public final class ExtensionListPage {
             if (status.enabled()) {
                 item.action(UiAction.secondary("disable", "Switch off").icon("power")
                         .confirm("Switch '" + manifest.name() + "' off for this namespace? Its tools and screens disappear here.")
-                        .dispatch("POST", NAVIGATE + "/" + id + "/disable"));
+                        .onClick(ExtensionRoutes.disable(id)));
             } else {
                 item.action(UiAction.primary("enable", "Switch on").icon("power")
-                        .dispatch("POST", NAVIGATE + "/" + id + "/enable"));
+                        .onClick(ExtensionRoutes.enable(id)));
             }
         }
         if (status.decision().isPresent()) {
             item.action(UiAction.secondary("reset", "Back to default").icon("refresh")
-                    .dispatch("POST", NAVIGATE + "/" + id + "/reset"));
+                    .onClick(ExtensionRoutes.reset(id)));
         }
         if (inBrandNamespace && status.origin() != ExtensionService.Origin.OPERATOR) {
             String brand = status.brand().orElse("brand");
@@ -111,18 +112,18 @@ public final class ExtensionListPage {
             if (brandOn) {
                 item.action(UiAction.secondary("brand-disable", "Brand " + brand + ": switch off").icon("power")
                         .confirm("Switch '" + manifest.name() + "' off for every namespace of the brand " + brand + "?")
-                        .dispatch("POST", NAVIGATE + "/" + id + "/brand/disable"));
+                        .onClick(ExtensionRoutes.disableForBrand(id)));
             } else {
                 item.action(UiAction.secondary("brand-enable", "Brand " + brand + ": switch on").icon("power")
-                        .dispatch("POST", NAVIGATE + "/" + id + "/brand/enable"));
+                        .onClick(ExtensionRoutes.enableForBrand(id)));
             }
             item.action(UiAction.secondary(locked ? "brand-unlock" : "brand-lock",
                             locked ? "Brand " + brand + ": unlock" : "Brand " + brand + ": lock")
                     .icon(locked ? "unlock" : "lock")
-                    .dispatch("POST", NAVIGATE + "/" + id + (locked ? "/brand/unlock" : "/brand/lock")));
+                    .onClick(locked ? ExtensionRoutes.unlockForBrand(id) : ExtensionRoutes.lockForBrand(id)));
             if (status.brandDecision().isPresent()) {
                 item.action(UiAction.secondary("brand-reset", "Brand " + brand + ": back to default").icon("refresh")
-                        .dispatch("POST", NAVIGATE + "/" + id + "/brand/reset"));
+                        .onClick(ExtensionRoutes.resetForBrand(id)));
             }
         }
         return item;

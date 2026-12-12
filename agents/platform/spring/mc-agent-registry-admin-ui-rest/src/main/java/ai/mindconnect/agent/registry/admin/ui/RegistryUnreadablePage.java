@@ -28,15 +28,15 @@ final class RegistryUnreadablePage {
     }
 
     private UiNode content() {
-        String base = RegistryListPage.BASE + "/api/" + source.id().value();
+        String id = source.id().value();
         return UiList.of("registry-unreadable", source.name())
                 .icon("box")
                 .action(UiAction.primary("retry", "Try again").icon("refresh")
-                        .dispatch("POST", base + "/refresh"))
+                        .onClick(RegistryCatalogRoutes.refresh(id)))
                 .action(UiAction.secondary("edit", "Edit registry").icon("edit")
-                        .dispatch("GET", base + "/edit"))
+                        .onClick(RegistryRoutes.edit(id)))
                 .action(UiAction.secondary("back", "All registries").icon("back")
-                        .dispatch("GET", RegistryListPage.BASE + "/api"))
+                        .onClick(RegistryRoutes.list()))
                 .item(UiList.Item.of("reason", "Cannot read " + source.coordinates())
                         .description(reason == null ? "No reason given." : reason));
     }

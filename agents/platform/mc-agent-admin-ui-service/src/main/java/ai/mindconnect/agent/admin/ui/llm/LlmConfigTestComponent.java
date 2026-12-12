@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.ui.route.LlmConfigTestRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -59,7 +60,7 @@ public final class LlmConfigTestComponent implements UiComponent {
                                 ? "Embedded into a vector — the result shows dimension and first values."
                                 : "Sent as a single user-turn (no system prompt, no tools)."))
                 .action(UiAction.primary("send", embedding ? "Embed" : "Send").icon("send")
-                        .dispatch("POST", "/admin/api/llm-configs/" + config.id().value() + "/test", id()))
+                        .onClick(LlmConfigTestRoutes.runTest(id(), config.id().value())))
                 // Close only removes the overlay, so the page state behind it survives.
                 .action(UiAction.secondary("close", "Close").icon("close")
                         .onClick(DialogPatch.close(LlmConfigTestUiService.DIALOG_ID)));

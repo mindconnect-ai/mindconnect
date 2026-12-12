@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
 import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
@@ -11,7 +12,6 @@ import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
-import ai.mindconnect.ui.model.UiTrigger;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,7 +60,7 @@ public final class ToolListPage {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search name or description…")
-                .onChange(UiTrigger.api("POST", "/admin/api/tools/search", formId)));
+                .onChange(ToolCatalogRoutes.search(formId)));
         return form;
     }
 
@@ -113,11 +113,11 @@ public final class ToolListPage {
         if (schemaTable != null) content.child(schemaTable);
         if (overridesTable != null) content.child(overridesTable);
         content.child(UiAction.primary("test-" + e.name(), "Test")
-                .dispatch("GET", "/admin/api/tools/" + e.name() + "/test"));
+                .onClick(ToolCatalogRoutes.testDialog(e.name())));
         content.child(UiAction.secondary("settings-" + e.name(), "Settings").icon("tools")
-                .dispatch("GET", "/admin/api/tools/" + e.name() + "/settings"));
+                .onClick(ToolCatalogRoutes.settingsDialog(e.name())));
         content.child(UiAction.secondary("access-" + e.name(), "Access").icon("lock")
-                .dispatch("GET", AccessRoutes.DIALOG.url("tools", e.name())));
+                .onClick(AccessRoutes.dialog("tools", e.name())));
         return UiList.Item.of("tool-" + e.name(), e.name())
                 .content(content)
                 // Client-controlled: the user's toggle survives any re-render.

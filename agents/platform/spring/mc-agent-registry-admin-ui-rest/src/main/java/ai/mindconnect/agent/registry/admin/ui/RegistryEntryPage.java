@@ -15,7 +15,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiSection;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.ui.model.UiTrigger;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -88,9 +87,9 @@ final class RegistryEntryPage {
     }
 
     private UiNode content() {
-        String base = RegistryListPage.BASE + "/api/" + source.id().value();
+        String id = source.id().value();
         UiDetail detail = details();
-        List<UiAction> actions = actions(base);
+        List<UiAction> actions = actions(id);
 
         UiStack stack = UiStack.of(STACK_ID);
         stack.child(warning());
@@ -103,7 +102,7 @@ final class RegistryEntryPage {
             stack.child(header);
             stack.child(UiSection.of("registry-entry-tabs", null)
                     .section("details", "Details", detail)
-                    .section("contents", contentsTitle(), contentsList(base)));
+                    .section("contents", contentsTitle(), contentsList(id)));
         } else {
             actions.forEach(detail::action);
             stack.child(detail);
@@ -127,7 +126,7 @@ final class RegistryEntryPage {
      * the payload of the Import and Remove buttons, so the checkboxes travel
      * with the click from either tab — a hidden tab stays in the page.
      */
-    private UiStack contentsList(String base) {
+    private UiStack contentsList(String id) {
         UiList list = UiList.of("registry-package-contents", "");
         UiStack selection = UiStack.of(SELECTION_ID);
         if (contents != null && !contents.members().isEmpty()) {
@@ -151,7 +150,7 @@ final class RegistryEntryPage {
         // A package is a handful of entries and this tab exists to show them,
         // so the rubrics start open.
         RegistryBrowsePage.addGrouped(list, "registry-package-group-", contents.members(),
-                kind -> true, member -> member(base, member), (kind, group) -> List.of());
+                kind -> true, member -> member(id, member), (kind, group) -> List.of());
         for (String missing : contents.unresolved()) {
             list.item(UiList.Item.of("unresolved-" + missing, missing)
                     .icon("warning")
@@ -161,12 +160,12 @@ final class RegistryEntryPage {
         return selection;
     }
 
-    private UiList.Item member(String base, RegistryEntry member) {
+    private UiList.Item member(String id, RegistryEntry member) {
         UiList.Item item = UiList.Item.of("member-" + member.id(), member.name())
                 .icon(RegistryBrowsePage.iconFor(member.type()));
         // Members written into the manifest itself have no entry page to open.
         if (index.find(member.id()).isPresent()) {
-            item.dispatch("GET", base + "/entry/" + member.id());
+            item.onClick(RegistryCatalogRoutes.entry(id, member.id()));
         }
         RegistryService.EntryStatus memberStatus = status.apply(member);
         String state;
@@ -234,7 +233,7 @@ final class RegistryEntryPage {
                 : text.equalsIgnoreCase("false") ? Boolean.FALSE : null;
     }
 
-    private List<UiAction> actions(String base) {
+    private List<UiAction> actions(String id) {
         List<UiAction> actions = new ArrayList<>();
         RegistryService.EntryStatus entryStatus = status.apply(entry);
         // A package's buttons carry the Contents tab's checkboxes along.
@@ -243,16 +242,14 @@ final class RegistryEntryPage {
             actions.add(UiAction.primary("import", entryStatus.present() ? "Import, keep mine" : "Import")
                     .icon("download")
                     .confirm(confirmation(entryStatus))
-                    .onClick(UiTrigger.api("POST",
-                            base + "/import/" + entry.id() + "?mode=SKIP_EXISTING", payload)));
+                    .onClick(RegistryCatalogRoutes.importEntry(payload, id, entry.id(), "SKIP_EXISTING")));
             actions.add(UiAction.danger("overwrite", "Import and overwrite")
                     .icon("refresh")
                     .confirm("Replace what is here with '" + entry.name() + "' from "
                             + source.coordinates() + "? Entities of the same name are "
                             + "overwritten, keeping their local ids. What it requires and is "
                             + "already here stays as it is.")
-                    .onClick(UiTrigger.api("POST",
-                            base + "/import/" + entry.id() + "?mode=OVERWRITE", payload)));
+                    .onClick(RegistryCatalogRoutes.importEntry(payload, id, entry.id(), "OVERWRITE")));
         }
         if (entry.type() == RegistryItemType.PACKAGE) {
             actions.add(UiAction.danger("remove", "Remove")
@@ -260,10 +257,10 @@ final class RegistryEntryPage {
                     .confirm("Delete the included entries of '" + entry.name() + "' from this "
                             + "installation? Entries that are not included stay. Anything else "
                             + "that uses a deleted agent, workflow or LLM config stops working.")
-                    .onClick(UiTrigger.api("POST", base + "/remove/" + entry.id(), payload)));
+                    .onClick(RegistryCatalogRoutes.removeEntry(payload, id, entry.id())));
         }
         actions.add(UiAction.secondary("back", "Back to " + source.name()).icon("back")
-                .dispatch("GET", base));
+                .onClick(RegistryCatalogRoutes.browse(id)));
         return actions;
     }
 

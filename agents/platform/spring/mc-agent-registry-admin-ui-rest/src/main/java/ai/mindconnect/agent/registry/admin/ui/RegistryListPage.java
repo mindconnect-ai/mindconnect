@@ -33,7 +33,7 @@ final class RegistryListPage {
         UiList list = UiList.of("registry-list", "Registries")
                 .icon("box")
                 .action(UiAction.primary("add", "Add registry").icon("add")
-                        .dispatch("GET", BASE + "/api/new"));
+                        .onClick(RegistryRoutes.newSource()));
 
         if (sources.isEmpty()) {
             list.item(UiList.Item.of("none", "No registry configured")
@@ -49,11 +49,11 @@ final class RegistryListPage {
                     .description(describe(source))
                     .href(BASE + "/" + source.id().value())
                     .action(UiAction.secondary("edit-" + source.id().value(), "Edit").icon("edit")
-                            .dispatch("GET", BASE + "/api/" + source.id().value() + "/edit"))
+                            .onClick(RegistryRoutes.edit(source.id().value())))
                     .action(UiAction.danger("delete-" + source.id().value(), "Remove").icon("delete")
                             .confirm("Remove the registry '" + source.name() + "'? "
                                     + "What was imported from it stays.")
-                            .dispatch("DELETE", BASE + "/api/" + source.id().value())));
+                            .onClick(RegistryRoutes.delete(source.id().value()))));
         }
         return list;
     }

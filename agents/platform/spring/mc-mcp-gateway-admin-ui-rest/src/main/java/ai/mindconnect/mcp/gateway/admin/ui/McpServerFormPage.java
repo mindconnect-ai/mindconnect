@@ -56,16 +56,6 @@ final class McpServerFormPage {
         return isNew ? "Register MCP Server" : "MCP Server " + draft.id();
     }
 
-    /**
-     * Where this form posts to. For an existing server the id travels in the
-     * URL: it is shown read-only, and a read-only field is not submitted —
-     * relying on it would lose the id on every save.
-     */
-    private String actionBase() {
-        return isNew
-                ? McpServerListPage.BASE + "/api"
-                : McpServerListPage.BASE + "/api/" + draft.id();
-    }
 
     UiPage render() {
         return UiPage.of(McpServerListPage.BASE + (isNew ? "/new" : "/" + draft.id()), content());
@@ -117,11 +107,11 @@ final class McpServerFormPage {
                         a registration that uses one cannot start."""));
 
         form.action(UiAction.secondary("probe", "Test connection").icon("flash")
-                        .dispatch("POST", actionBase() + "/probe", FORM_ID))
+                        .onClick(isNew ? McpGatewayRoutes.probe(FORM_ID) : McpGatewayRoutes.probeServer(FORM_ID, draft.id())))
                 .action(UiAction.primary("save", "Save").icon("save")
-                        .dispatch("POST", actionBase() + "/save", FORM_ID))
+                        .onClick(isNew ? McpGatewayRoutes.save(FORM_ID) : McpGatewayRoutes.saveServer(FORM_ID, draft.id())))
                 .action(UiAction.secondary("back", "All MCP servers").icon("back")
-                        .dispatch("GET", McpServerListPage.BASE + "/api"));
+                        .onClick(McpGatewayRoutes.list()));
 
         UiStack stack = UiStack.of(STACK_ID);
         if (origin != null) {
@@ -212,7 +202,7 @@ final class McpServerFormPage {
         form.field(UiField.textarea("knownTools", null, text.toString())
                 .hint("Names as the agent sees them: the prefix above plus the server's own name."));
         form.action(UiAction.secondary("reread", "Re-read tools").icon("refresh")
-                .dispatch("POST", McpServerListPage.BASE + "/api/" + draft.id() + "/refresh"));
+                .onClick(McpGatewayRoutes.refresh(draft.id())));
         return form;
     }
 

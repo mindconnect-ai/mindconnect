@@ -72,9 +72,9 @@ final class RegistrySourceFormPage {
                 .hint("A disabled registry stays configured but is not read."));
 
         form.action(UiAction.primary("save", "Save").icon("save")
-                        .dispatch("POST", RegistryListPage.BASE + "/api/save", FORM_ID))
+                        .onClick(RegistryRoutes.save(FORM_ID)))
                 .action(UiAction.secondary("back", "All registries").icon("back")
-                        .dispatch("GET", RegistryListPage.BASE + "/api"));
+                        .onClick(RegistryRoutes.list()));
 
         UiStack stack = UiStack.of(STACK_ID);
         stack.child(form);

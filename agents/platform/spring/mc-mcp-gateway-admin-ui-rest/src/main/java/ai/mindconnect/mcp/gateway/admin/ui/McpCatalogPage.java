@@ -8,7 +8,6 @@ import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
-import ai.mindconnect.ui.model.UiTrigger;
 
 import java.util.List;
 
@@ -45,12 +44,12 @@ final class McpCatalogPage {
                 .asEditable()
                 .icon("search")
                 .placeholder("Search " + catalogName + "…")
-                .onChange(UiTrigger.api("POST", McpServerListPage.BASE + "/api/catalog", FORM_ID)));
+                .onChange(McpGatewayRoutes.searchCatalog(FORM_ID)));
 
         UiList list = UiList.of("mcp-catalog-list", "Catalog — " + catalogName).icon("box");
         list.headerExtra(search);
         list.action(UiAction.secondary("back", "Registered servers").icon("back")
-                .dispatch("GET", McpServerListPage.BASE + "/api"));
+                .onClick(McpGatewayRoutes.list()));
 
         if (results.isEmpty()) {
             list.item(UiList.Item.of("none", query == null || query.isBlank()
@@ -67,7 +66,7 @@ final class McpCatalogPage {
             list.item(UiList.Item.of("cat-" + entry.id(), entry.title())
                     .description(describe(entry))
                     .action(UiAction.primary("take-" + entry.id(), "Take over").icon("add")
-                            .dispatch("GET", McpServerListPage.BASE + "/api/catalog/" + entry.id())));
+                            .onClick(McpGatewayRoutes.takeOver(entry.id()))));
         }
         return UiStack.of(STACK_ID).child(list);
     }

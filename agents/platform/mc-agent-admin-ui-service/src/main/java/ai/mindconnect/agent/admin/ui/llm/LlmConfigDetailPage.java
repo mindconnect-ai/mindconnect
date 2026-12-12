@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.ui.route.LlmConfigTestRoutes;
+import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
+import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.ui.model.UiAction;
@@ -9,8 +12,6 @@ import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Read-only detail view of a single LLM configuration with Edit and
@@ -77,18 +78,17 @@ final class LlmConfigDetailPage {
         if (fromConfiguration) {
             detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
             // No form to carry the "Access" field: who may pick it opens in a dialog.
-            detail.action(UiAction.secondary("access", "Access").icon("lock").dispatch("GET", "/admin/api/access/"
-                    + "llm-configs/" + URLEncoder.encode(config.name(), StandardCharsets.UTF_8).replace("+", "%20")));
+            detail.action(UiAction.secondary("access", "Access").icon("lock").onClick(AccessRoutes.dialog("llm-configs", config.name())));
         } else {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
-                    .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/edit"));
+                    .onClick(LlmConfigRoutes.editForm(config.id().value())));
         }
         detail.action(UiAction.secondary("test", "Test").icon("flash")
-                .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/test"));
+                .onClick(LlmConfigTestRoutes.testDialog(config.id().value())));
         if (!fromConfiguration) {
             detail.action(UiAction.danger("delete", "Delete").icon("delete")
                     .confirm("Delete config '" + config.name() + "'?")
-                    .dispatch("DELETE", "/admin/api/llm-configs/" + config.id().value()));
+                    .onClick(LlmConfigRoutes.delete(config.id().value())));
         }
         detail.link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
         if (config.provider() != null) {

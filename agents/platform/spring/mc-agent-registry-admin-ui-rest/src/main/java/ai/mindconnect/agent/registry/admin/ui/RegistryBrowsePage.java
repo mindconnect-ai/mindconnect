@@ -15,7 +15,6 @@ import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.ui.model.UiTrigger;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -78,24 +77,24 @@ final class RegistryBrowsePage {
     }
 
     private UiNode content() {
-        String base = RegistryListPage.BASE + "/api/" + source.id().value();
+        String id = source.id().value();
 
         UiForm search = UiForm.of(FORM_ID, null);
         search.field(UiField.text("q", "", query)
                 .asEditable()
                 .icon("search")
                 .placeholder("Search " + title() + "…")
-                .onChange(UiTrigger.api("POST", base + "/search", FORM_ID)));
+                .onChange(RegistryCatalogRoutes.search(FORM_ID, id)));
         search.field(UiField.select("type", "", type == null ? "" : type.wireName(), typeOptions())
                 .asEditable()
-                .onChange(UiTrigger.api("POST", base + "/search", FORM_ID)));
+                .onChange(RegistryCatalogRoutes.search(FORM_ID, id)));
 
         UiList list = UiList.of("registry-entries", title()).icon("box");
         list.headerExtra(search);
         list.action(UiAction.secondary("refresh", "Refresh").icon("refresh")
-                .dispatch("POST", base + "/refresh"));
+                .onClick(RegistryCatalogRoutes.refresh(id)));
         list.action(UiAction.secondary("back", "All registries").icon("back")
-                .dispatch("GET", RegistryListPage.BASE + "/api"));
+                .onClick(RegistryRoutes.list()));
 
         if (entries.isEmpty()) {
             list.item(UiList.Item.of("none", index.entries().isEmpty()
@@ -115,7 +114,7 @@ final class RegistryBrowsePage {
         boolean filtered = type != null || (query != null && !query.isBlank());
         Set<RegistryItemType> touched = touchedByImport();
         addGrouped(list, "registry-group-", entries, kind -> filtered || touched.contains(kind),
-                entry -> row(base, entry), (kind, group) -> rubricActions(base, kind, group));
+                entry -> row(id, entry), (kind, group) -> rubricActions(id, kind, group));
         if (index.unknownEntries() > 0) {
             list.item(UiList.Item.of("unknown-entries", unknownEntriesLine(index.unknownEntries()))
                     .icon("info")
@@ -170,12 +169,12 @@ final class RegistryBrowsePage {
                 : count + " entries of a kind this version does not know";
     }
 
-    private UiList.Item row(String base, RegistryEntry entry) {
+    private UiList.Item row(String id, RegistryEntry entry) {
         RegistryService.EntryStatus entryStatus = status.apply(entry);
         UiList.Item item = UiList.Item.of("entry-" + entry.id(), entry.name())
                 .labelNode(header(entry, entryStatus))
                 .description(describe(entry))
-                .dispatch("GET", base + "/entry/" + entry.id());
+                .onClick(RegistryCatalogRoutes.entry(id, entry.id()));
         if (!entryStatus.installable()) {
             // Nothing to offer: no installer for this kind is wired in. The
             // row still opens, and its page says so.
@@ -183,7 +182,6 @@ final class RegistryBrowsePage {
         }
         // The import runs from here. Both buttons send the search form along,
         // so the list that comes back is the one the operator was looking at.
-        String install = base + "/install/" + entry.id() + "?mode=";
         if (entryStatus.present()) {
             item.action(UiAction.danger("overwrite-" + entry.id(), "Overwrite")
                     .icon("refresh")
@@ -191,12 +189,12 @@ final class RegistryBrowsePage {
                             + source.coordinates() + "? Entities of the same name are "
                             + "overwritten, keeping their local ids. What it requires and is "
                             + "already here stays as it is.")
-                    .dispatch("POST", install + "OVERWRITE", FORM_ID));
+                    .onClick(RegistryCatalogRoutes.install(FORM_ID, id, entry.id(), "OVERWRITE")));
         } else {
             // No dialog: this mode overwrites nothing, and the report says what landed.
             item.action(UiAction.primary("import-" + entry.id(), "Import")
                     .icon("download")
-                    .dispatch("POST", install + "SKIP_EXISTING", FORM_ID));
+                    .onClick(RegistryCatalogRoutes.install(FORM_ID, id, entry.id(), "SKIP_EXISTING")));
         }
         return item;
     }
@@ -206,7 +204,7 @@ final class RegistryBrowsePage {
      * presence the installation cannot tell. Asks first, because its blast radius
      * is not the thing you are pointing at.
      */
-    private List<UiAction> rubricActions(String base, RegistryItemType kind, List<RegistryEntry> group) {
+    private List<UiAction> rubricActions(String id, RegistryItemType kind, List<RegistryEntry> group) {
         if (kind == RegistryItemType.PACKAGE) {
             return List.of();
         }
@@ -225,7 +223,7 @@ final class RegistryBrowsePage {
                 .confirm("Import " + what + " of " + groupTitle(kind) + " in "
                         + source.coordinates() + " that are not here yet? "
                         + "What is already here is left alone.")
-                .dispatch("POST", base + "/install-group/" + kind.wireName(), FORM_ID));
+                .onClick(RegistryCatalogRoutes.installGroup(FORM_ID, id, kind.wireName())));
     }
 
     /**

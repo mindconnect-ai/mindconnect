@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
@@ -36,7 +37,7 @@ final class LlmConfigListPage {
         var list = UiList.of(id(), "LLM Configurations")
                 .icon("ai")
                 .action(UiAction.primary("create", "New LLM Config").icon("add")
-                        .dispatch("GET", "/admin/api/llm-configs/new"));
+                        .onClick(LlmConfigRoutes.newForm()));
 
         for (LlmConfig c : configs) {
             String description = c.isAlias()
@@ -54,7 +55,7 @@ final class LlmConfigListPage {
                     .href("/admin/llm-configs/" + c.id().value())
                     .action(UiAction.danger("delete", "Delete").icon("delete")
                             .confirm("Delete config '" + c.name() + "'?")
-                            .dispatch("DELETE", "/admin/api/llm-configs/" + c.id().value()))
+                            .onClick(LlmConfigRoutes.delete(c.id().value())))
             );
         }
         return list;

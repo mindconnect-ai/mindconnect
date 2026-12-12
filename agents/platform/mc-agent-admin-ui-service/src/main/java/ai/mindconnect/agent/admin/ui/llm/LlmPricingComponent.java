@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.ui.route.LlmPriceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
@@ -66,7 +67,6 @@ final class LlmPricingComponent {
     }
 
     public static UiTable table(LlmConfig config, List<LlmPrice> prices, LocalDate today) {
-        String api = api(config);
         UiTable table = UiTable.of(TABLE_ID, "Pricing").stackOnMobile(true).icon("coins")
                 .column(UiTable.Column.text("model", "Model"))
                 .column(UiTable.Column.text("validFrom", "Valid from"))
@@ -77,12 +77,12 @@ final class LlmPricingComponent {
                 .column(UiTable.Column.text("output", "Output / 1M"))
                 .column(UiTable.Column.text("status", "Status"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .dispatch("GET", api + "/{id}/edit"))
+                        .onClick(LlmPriceRoutes.editRow(config.id().value())))
                 .rowAction(UiAction.danger("remove", "Remove").icon("delete")
                         .confirm("Remove this price period? Calls in it are then shown without a price.")
-                        .dispatch("DELETE", api + "/{id}"))
+                        .onClick(LlmPriceRoutes.removeRow(config.id().value())))
                 .action(UiAction.primary(ID + "-add", "Add price…").icon("add")
-                        .dispatch("GET", api + "/new"));
+                        .onClick(LlmPriceRoutes.newPrice(config.id().value())));
         for (LlmPrice price : new LlmPriceList(prices).byModel().values().stream().flatMap(List::stream).toList()) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", price.id().value());

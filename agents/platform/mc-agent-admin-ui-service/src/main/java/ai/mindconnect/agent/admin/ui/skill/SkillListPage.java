@@ -42,7 +42,7 @@ final class SkillListPage {
                 .icon("graduation-cap")
                 .headerExtra(searchForm())
                 .action(UiAction.primary("create", "New Skill").icon("add")
-                        .dispatch("GET", "/admin/api/skills/new"));
+                        .onClick(SkillRoutes.newForm()));
 
         if (skills.isEmpty()) {
             list.item(UiList.Item.of("empty", "No skills yet")
@@ -62,7 +62,7 @@ final class SkillListPage {
                 item.href("/admin/skills/" + skill.id().value())
                         .action(UiAction.danger("delete", "Delete").icon("delete")
                                 .confirm("Delete skill '" + skill.name() + "'?")
-                                .dispatch("DELETE", "/admin/api/skills/" + skill.id().value()));
+                                .onClick(SkillRoutes.delete(skill.id().value())));
             }
             list.item(item);
         }
