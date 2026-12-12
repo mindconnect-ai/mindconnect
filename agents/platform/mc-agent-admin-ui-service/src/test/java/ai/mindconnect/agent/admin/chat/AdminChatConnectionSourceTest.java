@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.chat;
 
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;

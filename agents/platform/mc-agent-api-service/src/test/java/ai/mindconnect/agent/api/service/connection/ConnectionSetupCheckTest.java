@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.user.service.DefaultNotificationService;

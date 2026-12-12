@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;

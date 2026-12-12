@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.admin.setup;
 
+import ai.mindconnect.agent.api.service.connection.ConnectionSetupCheck;
+import ai.mindconnect.agent.api.service.connection.SetupCheck;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.UserSetup;
+import ai.mindconnect.agent.api.service.connection.UserToolAccount;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
@@ -40,7 +45,6 @@ public class SetupServiceConfig {
         return new ConnectionSetupCheck(toolConnectionService);
     }
 
-    /** Every check there is, in their order. */
     @Bean
     UserSetup userSetup(ObjectProvider<SetupCheck> checks, ObjectProvider<NotificationService> notifications) {
         return new UserSetup(checks.orderedStream().toList(), () -> Optional.ofNullable(notifications.getIfAvailable()));

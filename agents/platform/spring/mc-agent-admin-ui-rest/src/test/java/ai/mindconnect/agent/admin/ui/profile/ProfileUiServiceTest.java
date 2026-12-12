@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
-import ai.mindconnect.agent.admin.setup.UserToolAccount;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;

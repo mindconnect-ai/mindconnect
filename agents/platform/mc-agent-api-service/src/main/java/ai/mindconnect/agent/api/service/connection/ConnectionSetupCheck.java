@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -20,13 +20,8 @@ import java.util.Objects;
  */
 public class ConnectionSetupCheck implements SetupCheck {
 
-    /** Every key this check raises: {@code setup.connection.email}. */
     public static final String KEY_PREFIX = "setup.connection.";
 
-    /**
-     * The profile page, where the user attaches a connection;
-     * {@code AdminLayout.PROFILE_URL} again, because the UI packages depend on this one.
-     */
     static final String PROFILE = "/admin/profile";
 
     private final ToolConnectionService toolConnectionService;
@@ -43,7 +38,7 @@ public class ConnectionSetupCheck implements SetupCheck {
     @Override
     public List<Notification.Draft> run(UserId user) {
         if (!toolConnectionService.available()) {
-            return List.of();               // nowhere to attach one; asking would be cruel
+            return List.of();
         }
         return toolConnectionService.specs().stream()
                 .filter(spec -> toolConnectionService.of(user, spec.provider()).isEmpty())

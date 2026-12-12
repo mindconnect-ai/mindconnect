@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.Notification;
@@ -22,19 +22,7 @@ import java.util.List;
  */
 public interface SetupCheck {
 
-    /**
-     * The prefix every key this check raises starts with — {@code "setup.connection."}.
-     * It is how {@link UserSetup} tells this check's entries from another's when
-     * it clears what is no longer missing, so it must be this check's alone.
-     */
     String keyPrefix();
 
-    /**
-     * What is missing for {@code user} right now; empty when they are set up.
-     * Every draft's key starts with {@link #keyPrefix()}.
-     *
-     * <p>A check may put right what it can put right by itself and report only
-     * what is genuinely left for the user to do.
-     */
     List<Notification.Draft> run(UserId user);
 }

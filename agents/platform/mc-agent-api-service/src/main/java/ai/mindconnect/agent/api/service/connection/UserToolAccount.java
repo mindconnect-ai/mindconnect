@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -33,7 +33,6 @@ public class UserToolAccount {
     private final Supplier<Optional<ToolRegistry>> tools;
     private final Supplier<Optional<UserToolService>> userTools;
     private final ToolConnectionService toolConnectionService;
-    /** Which tools users may add: the namespace's tool settings, else the read-only default. */
     private final UserToolPolicy policy;
 
     public UserToolAccount(Supplier<Optional<ToolRegistry>> tools, Supplier<Optional<UserToolService>> userTools,
@@ -44,7 +43,6 @@ public class UserToolAccount {
         this.policy = UserToolPolicy.of(toolSettings);
     }
 
-    /** True when this host can keep a user's own tools at all. */
     public boolean available() {
         return userTools.get().isPresent();
     }
@@ -53,7 +51,6 @@ public class UserToolAccount {
         return userTools.get();
     }
 
-    /** What {@code user} keeps, by the name it appears under. */
     public List<UserTool> of(UserId user) {
         return service().map(service -> service.getUserTools(user)).orElse(List.of());
     }
@@ -62,12 +59,6 @@ public class UserToolAccount {
         return service().flatMap(service -> service.findUserTool(user, id));
     }
 
-    /**
-     * What a user could add, grouped as the catalogue groups it: the tools the
-     * namespace's admins let users add ({@link UserToolPolicy}). The inline
-     * delegation tools are left out: they have no registry implementation, and
-     * offering them would produce a tool that never resolves.
-     */
     public Map<String, Set<String>> catalogue() {
         ToolRegistry registry = tools.get().orElse(null);
         if (registry == null) {
@@ -84,7 +75,6 @@ public class UserToolAccount {
         return byGroup;
     }
 
-    /** The same catalogue as things to pick whole: groups, subgroups, connections, single tools. */
     public ToolBundles bundles() {
         ToolRegistry registry = tools.get().orElse(null);
         Set<String> known = new java.util.HashSet<>();
@@ -92,23 +82,19 @@ public class UserToolAccount {
         return registry == null ? ToolBundles.none() : ToolBundles.of(registry, known::contains);
     }
 
-    /** True when the catalogue knows this name or set — a hand-typed URL must not store nonsense. */
     public boolean isKnown(String toolName) {
         if (ToolBundles.isSet(toolName)) return bundles().find(toolName).isPresent();
         return catalogue().values().stream().anyMatch(names -> names.contains(toolName));
     }
 
-    /** The tools behind a name: the set's members, or the name itself. */
     public List<String> membersOf(String toolName) {
         return ToolBundles.isSet(toolName) ? bundles().expand(List.of(toolName)) : List.of(toolName);
     }
 
-    /** The account a tool runs on, if it runs on one. */
     public Optional<ConnectionSpec> connectionSpecOf(String toolName) {
         ToolRegistry registry = tools.get().orElse(null);
         if (registry == null) return Optional.empty();
         if (!ToolBundles.isSet(toolName)) return registry.connectionSpecOf(toolName);
-        // A set runs on one kind of account only when every member does.
         Optional<ConnectionSpec> shared = Optional.empty();
         for (String member : membersOf(toolName)) {
             Optional<ConnectionSpec> spec = registry.connectionSpecOf(member);
@@ -119,7 +105,6 @@ public class UserToolAccount {
         return shared;
     }
 
-    /** The connections {@code user} could point this tool at; empty when it needs none. */
     public List<Connection> connectionsFor(UserId user, String toolName) {
         return connectionSpecOf(toolName)
                 .map(spec -> toolConnectionService.of(user, spec.provider()))

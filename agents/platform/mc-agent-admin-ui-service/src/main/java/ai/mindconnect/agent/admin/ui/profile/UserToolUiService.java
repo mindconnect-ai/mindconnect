@@ -8,7 +8,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
 import java.util.Set;
 import ai.mindconnect.agent.tool.service.ToolBundles;
-import ai.mindconnect.agent.admin.setup.UserToolAccount;
+import ai.mindconnect.agent.api.service.connection.UserToolAccount;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -58,7 +58,6 @@ public class UserToolUiService {
         return DialogPatch.open(DIALOG_ID, "Add tools", UserToolListComponent.pickForm(bundles, null));
     }
 
-    /** One single tool gets the full form; a set or several picks land as one row per pick. */
     @UiPost("/new")
     public UiPatch configure(@UiValue UserId me, Map<String, Object> raw) {
         ToolBundles bundles = userToolAccount.bundles();
@@ -78,7 +77,6 @@ public class UserToolUiService {
                 shared.isPresent() ? userToolAccount.connectionsFor(me, names.get(0)) : List.of(), null));
     }
 
-    /** Several at once, one row each; a name already in the account is left as it is. */
     @UiPost("/add-many")
     public UiPatch addMany(@UiValue UserId me, Map<String, Object> raw) {
         UserToolService service = userToolAccount.service().orElse(null);
@@ -108,18 +106,13 @@ public class UserToolUiService {
                 .title("Added"));
     }
 
-    /**
-     * The members of set {@code key} as the two checkbox groups left them: a
-     * tool not ticked under "Tools in it" is out, one ticked under "Ask me
-     * before" asks. Tools of other sets in the same form are not this set's.
-     */
     private Map<String, UserTool.Member> members(FormBody body, String key) {
         if (!ToolBundles.isSet(key)) return Map.of();
         Set<String> in = new java.util.HashSet<>(body.strList("members"));
         Set<String> asks = new java.util.HashSet<>(body.strList("asks"));
         Map<String, UserTool.Member> members = new java.util.LinkedHashMap<>();
         for (String tool : userToolAccount.membersOf(key)) {
-            boolean enabled = in.isEmpty() || in.contains(tool);   // no group rendered at all: everything in
+            boolean enabled = in.isEmpty() || in.contains(tool);
             Boolean ask = asks.contains(tool) ? Boolean.TRUE : null;
             if (!enabled || ask != null) members.put(tool, new UserTool.Member(enabled, ask));
         }
@@ -134,7 +127,6 @@ public class UserToolUiService {
         return ToolBundles.isSet(pick) ? pick : userToolAccount.bundles().expand(List.of(pick)).get(0);
     }
 
-    /** The one connection kind all of them run on — or empty, when they differ or need none. */
     private Optional<ConnectionSpec> sharedSpec(List<String> names) {
         Set<String> providers = new java.util.HashSet<>();
         Optional<ConnectionSpec> first = Optional.empty();
@@ -147,7 +139,6 @@ public class UserToolUiService {
         return providers.size() == 1 ? first : Optional.empty();
     }
 
-    /** Under {@code /add/...}: a tool name and a user-tool id are both one path segment. */
     @UiPost("/add/{toolName}")
     public UiPatch add(@UiValue UserId me, String toolName,
                        Map<String, Object> raw) {
@@ -230,12 +221,6 @@ public class UserToolUiService {
                 .title("Removed"));
     }
 
-
-    /**
-     * The account the form chose, as a pinned parameter. Empty means "follow my
-     * default", which is stored as no pin at all rather than as the default's
-     * key — so changing the default later moves this tool with it.
-     */
     private static Map<String, Object> params(FormBody body) {
         String account = body.str("account");
         return account == null || account.isBlank() ? Map.of() : Map.of("account", account.strip());
@@ -248,12 +233,10 @@ public class UserToolUiService {
                         UserToolListComponent.table(rows(user), !userToolAccount.catalogue().isEmpty())));
     }
 
-    /** What users may add here, as {@link UserToolAccount#catalogue()} answers it. */
     public Map<String, Set<String>> catalogue() {
         return userToolAccount.catalogue();
     }
 
-    /** Whether this host keeps a user's own tools at all. */
     public boolean available() {
         return userToolAccount.available();
     }
@@ -274,7 +257,6 @@ public class UserToolUiService {
             return new UserToolListComponent.Row(tool, spec, account);
         }).toList();
     }
-
 
     private static UiToast gone() {
         return UiToast.info("That tool is not in your account any more.").title("Nothing to change");

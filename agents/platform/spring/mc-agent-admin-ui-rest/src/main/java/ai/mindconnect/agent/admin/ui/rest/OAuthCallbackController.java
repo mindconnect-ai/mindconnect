@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.setup.PendingAuthorization;
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -51,7 +51,6 @@ public class OAuthCallbackController {
 
     private static final Logger log = LoggerFactory.getLogger(OAuthCallbackController.class);
 
-    /** Where the provider sends the browser back. Registered with the app, so it must not move. */
     public static final String CALLBACK = "/admin/oauth/callback";
 
     private static final String GONE = "That connection is not there any more.";
@@ -65,12 +64,6 @@ public class OAuthCallbackController {
         this.oauth = Objects.requireNonNull(oauth, "oauth");
     }
 
-    /**
-     * Away to the provider.
-     *
-     * @param connection the id of one of the caller's signed-in connections to
-     *                   sign in to again; null attaches a new one
-     */
     @GetMapping("/admin/oauth/authorize/{provider}")
     public ResponseEntity<Void> authorize(@CurrentUser UserId user, @PathVariable("provider") String provider,
                                           @RequestParam(value = "connection", required = false) String connection,
@@ -95,7 +88,6 @@ public class OAuthCallbackController {
         }
     }
 
-    /** Every way this can go wrong ends on the profile with a sentence, not a blank error page. */
     @GetMapping(CALLBACK)
     public ResponseEntity<Void> callback(@CurrentUser UserId user,
                                          @RequestParam(value = "code", required = false) String code,
@@ -105,7 +97,6 @@ public class OAuthCallbackController {
                                          HttpServletRequest request) {
         PendingAuthorization pending = PendingAuthorization.claim(request, state, clock.instant());
         if (error != null) {
-            // The user said no, or the provider refused. Their words, not ours.
             return back(detail != null ? detail : "The provider refused: " + error);
         }
         if (pending == null) {
@@ -127,7 +118,6 @@ public class OAuthCallbackController {
                             .withLabel(label(pending))
                             .withCodeVerifier(pending.codeVerifier())
                             .withRedirectUri(pending.redirectUri()));
-            // Tried out at once, and named after the account the test reports.
             ToolConnectionService.Arrival arrival = toolConnectionService.arrived(created);
             return back("\"" + arrival.connection().label() + "\" is connected."
                     + arrival.test().map(test -> " " + test.message()).orElse(""));
@@ -137,10 +127,6 @@ public class OAuthCallbackController {
         }
     }
 
-    /**
-     * The new credentials into the connection the sign-in was started for —
-     * when it is still the caller's, and the same account signed in.
-     */
     private ResponseEntity<Void> reconnect(UserId user, PendingAuthorization pending, String code,
                                            OAuthConnections service) {
         Connection stored = reconnectable(user, pending.connectionProvider(), pending.connectionId()).orElse(null);
@@ -175,7 +161,6 @@ public class OAuthCallbackController {
                         + ", and this connection is " + recorded + ". Nothing was changed.");
     }
 
-    /** One of the caller's own connections of that provider, made by signing in — nobody else's. */
     private Optional<Connection> reconnectable(UserId user, String provider, String id) {
         ConnectionId connectionId;
         try {
@@ -188,11 +173,6 @@ public class OAuthCallbackController {
                 .filter(connection -> connection.credentials() instanceof OAuth2UserCreds);
     }
 
-    /**
-     * What the new connection is called until its test has named it; asking the
-     * provider who the account belongs to is a different call per vendor.
-     * Renaming is safe: the key is fixed when it is created.
-     */
     private String label(PendingAuthorization pending) {
         return toolConnectionService.spec(pending.connectionProvider())
                 .map(ConnectionSpec::title)
@@ -205,12 +185,10 @@ public class OAuthCallbackController {
                 .findFirst();
     }
 
-    /** The exact URI the provider was told and must be registered with the app. */
     private static String callbackUri() {
         return ServletUriComponentsBuilder.fromCurrentContextPath().path(CALLBACK).toUriString();
     }
 
-    /** Back to the Connections tab, which shows {@code message} as a toast. */
     private static ResponseEntity<Void> back(String message) {
         String query = "?section=connections&connected=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(AdminLayout.PROFILE_URL + query)).build();

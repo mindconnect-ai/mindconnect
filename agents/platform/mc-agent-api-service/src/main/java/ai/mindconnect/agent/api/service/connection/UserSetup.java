@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.Notification;
@@ -33,7 +33,6 @@ public class UserSetup {
     private static final Logger log = LoggerFactory.getLogger(UserSetup.class);
 
     private final List<SetupCheck> checks;
-    /** Absent on a host that keeps no notifications — then there is nothing to raise into and the pass is skipped. */
     private final Supplier<Optional<NotificationService>> notifications;
 
     public UserSetup(List<SetupCheck> checks, Supplier<Optional<NotificationService>> notifications) {
@@ -41,11 +40,6 @@ public class UserSetup {
         this.notifications = Objects.requireNonNull(notifications, "notifications");
     }
 
-    /**
-     * One pass over every check for {@code user}.
-     *
-     * @return how many notices are new — nothing they had already counts
-     */
     public int run(UserId user) {
         Objects.requireNonNull(user, "user");
         NotificationService notificationService = this.notifications.get().orElse(null);

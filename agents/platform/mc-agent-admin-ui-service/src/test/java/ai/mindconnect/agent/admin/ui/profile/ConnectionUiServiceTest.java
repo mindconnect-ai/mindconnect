@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.credentials.service.DefaultConnectionService;
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;

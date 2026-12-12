@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.chat;
 
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.common.TestOnly;
@@ -38,16 +38,13 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
 
     private static final Logger log = LoggerFactory.getLogger(AdminChatConnectionSource.class);
 
-    /** How long a connection's test result counts before a picker tries it again. */
     static final Duration RECHECK_AFTER = Duration.ofMinutes(5);
 
-    /** How long a picker waits for the tests before it keeps what was stored. */
     static final Duration TIMEOUT = Duration.ofSeconds(5);
 
     static final String CONNECTIONS_HREF = "/admin/profile?section=connections";
 
     private final ToolConnectionService toolConnectionService;
-    /** When each connection was last tried out by a check. */
     private final Map<ConnectionId, Instant> tested = new ConcurrentHashMap<>();
     private final ExecutorService testRunner = Executors.newVirtualThreadPerTaskExecutor();
     private Clock clock = Clock.systemUTC();

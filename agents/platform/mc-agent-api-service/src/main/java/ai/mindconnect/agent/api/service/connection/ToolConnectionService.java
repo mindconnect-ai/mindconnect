@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.api.service.connection;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -39,7 +39,6 @@ public class ToolConnectionService {
     private final Supplier<Optional<ConnectionService>> connections;
     private final Supplier<Optional<OAuthConnections>> oauth;
 
-    /** @param oauth {@code null} for no OAuth side: a test then runs on the token as stored */
     public ToolConnectionService(Supplier<Optional<ToolRegistry>> tools, Supplier<Optional<ConnectionService>> connections,
                            Supplier<Optional<OAuthConnections>> oauth) {
         this.tools = Objects.requireNonNull(tools, "tools");
@@ -47,7 +46,6 @@ public class ToolConnectionService {
         this.oauth = oauth;
     }
 
-    /** What the classpath asks to be connected, one entry per provider. */
     public List<ConnectionSpec> specs() {
         ToolRegistry registry = tools.get().orElse(null);
         return registry == null ? List.of() : registry.connectionSpecs();
@@ -57,22 +55,11 @@ public class ToolConnectionService {
         return specs().stream().filter(s -> s.provider().equals(provider)).findFirst();
     }
 
-    /** How to try a connection of {@code provider} out, if its source offers a way. */
     public Optional<ConnectionTester> tester(String provider) {
         ToolRegistry registry = tools.get().orElse(null);
         return registry == null ? Optional.empty() : registry.connectionTesterOf(provider);
     }
 
-    /**
-     * Tries the connection out and records the verdict on it: a pass puts it
-     * back in service, a failure marks it with the reason, so the Status
-     * column says what the toast said after the toast is gone. Empty when the
-     * provider offers no test.
-     *
-     * <p>An OAuth token is renewed first, like on the way to a tool — a test
-     * that fails on a token that would have been refreshed anyway proves
-     * nothing. A tester that throws is a failed test, not a failed page.
-     */
     public Optional<ConnectionTest> test(Connection connection) {
         ConnectionTester tester = tester(connection.provider()).orElse(null);
         if (tester == null) return Optional.empty();
@@ -99,18 +86,8 @@ public class ToolConnectionService {
         });
     }
 
-    /**
-     * A connection that was just made by signing in somewhere else: it is
-     * tried out at once, and when the test says whose account it is, it is
-     * named after that account. Until then it only carried the card's name,
-     * and a person with two accounts of one kind could not tell them apart.
-     *
-     * @return the connection as it is now, and the test when the source
-     *         offered one
-     */
     public Arrival arrived(Connection created) {
         Optional<ConnectionTest> test = test(created);
-        // The account is recorded too, so that signing in again later can be checked against it.
         Connection named = test.flatMap(ConnectionTest::namedAccount)
                 .flatMap(account -> service().flatMap(service -> service.update(created.userId(), created.id(),
                         account, Map.of(OAuthConnections.ACCOUNT_SETTING, account), Set.of())))
@@ -118,24 +95,8 @@ public class ToolConnectionService {
         return new Arrival(named, test);
     }
 
-    /** What {@link #arrived} found: the connection, possibly renamed, and the test's verdict. */
     public record Arrival(Connection connection, Optional<ConnectionTest> test) { }
 
-    /**
-     * A connection signed in to again, for credentials that stopped working:
-     * the new ones go into the same connection, so its key, name, default and
-     * the tools bound to it stay as they are.
-     *
-     * <p>Only when it is the same account. The new credentials are tried out
-     * before anything is stored, and when the connection has recorded whose it
-     * is and the test names somebody else — or cannot name anybody — nothing
-     * is changed: the person meant to add a second account, or picked the
-     * wrong one at the provider. A connection made before accounts were
-     * recorded takes the new ones, and records the account from now on.
-     *
-     * @param stored      the connection as it is stored, already known to be the caller's
-     * @param credentials what the sign-in brought
-     */
     public Reconnection reconnect(Connection stored, UserCredentials credentials) {
         ConnectionService service = service().orElseThrow(() ->
                 new IllegalStateException("This host keeps no connections"));
@@ -155,37 +116,21 @@ public class ToolConnectionService {
         return new Reconnection(service.find(stored.userId(), stored.id()).orElse(renewed), test, true);
     }
 
-    /**
-     * What {@link #reconnect} did.
-     *
-     * @param connection the connection as it is now — untouched when it was refused
-     * @param test       what the new credentials' test said, when the source offers one
-     * @param renewed    false when the sign-in was another account, or could not be told
-     */
     public record Reconnection(Connection connection, Optional<ConnectionTest> test, boolean renewed) { }
 
-    /** True when this host can store a connection at all. */
     public boolean available() {
         return connections.get().isPresent();
     }
 
-    /** What {@code user} has attached for {@code provider}, their default first. */
     public List<Connection> of(UserId user, String provider) {
         ConnectionService service = connections.get().orElse(null);
         return service == null ? List.of() : service.getConnections(user, provider);
     }
 
-    /** Empty on a host without a store. */
     public Optional<ConnectionService> service() {
         return connections.get();
     }
 
-    /**
-     * Which fields of a form are secrets, as the schema says — everything a
-     * {@code Format.PASSWORD} marks. The split between the readable half and
-     * the encrypted half is made here and nowhere else, so a tool cannot get
-     * it wrong and a form cannot be tricked into it.
-     */
     public static Set<String> secretFields(Schema schema) {
         if (schema == null || schema.getProperties() == null) {
             return Set.of();

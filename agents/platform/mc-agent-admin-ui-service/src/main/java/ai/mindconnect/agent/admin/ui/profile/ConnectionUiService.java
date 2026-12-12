@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -45,7 +45,6 @@ public class ConnectionUiService {
         this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
     }
 
-    /** The profile's cards: one per provider the installed tools ask to be connected, with this user's accounts. */
     public List<ConnectionListComponent.Card> cards(UserId user) {
         return toolConnectionService.specs().stream()
                 .map(spec -> new ConnectionListComponent.Card(spec, toolConnectionService.of(user, spec.provider()),
@@ -53,7 +52,6 @@ public class ConnectionUiService {
                 .toList();
     }
 
-    /** Whether this host keeps users' accounts at all. */
     public boolean available() {
         return toolConnectionService.available();
     }
@@ -76,11 +74,6 @@ public class ConnectionUiService {
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
-    /**
-     * The dialog that starts signing in again. Only for the caller's own
-     * connections that were made by signing in; the sign-in itself checks
-     * that again, since its link can be typed by hand.
-     */
     @UiGet("/{id}/reconnect")
     public UiPatch reconnect(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
@@ -96,7 +89,6 @@ public class ConnectionUiService {
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
     }
 
-    // Under /add/…: a provider and a connection id are both one path segment.
     @UiPost("/add/{provider}")
     public UiPatch add(@UiValue UserId me, String provider,
                        Map<String, Object> raw) {
@@ -114,8 +106,6 @@ public class ConnectionUiService {
         }
         try {
             Connection created = service.add(me, provider, label, values, secretFields(spec));
-            // Tried out right away, while the person who typed the password
-            // is still looking: a wrong one is corrected now or never.
             return refreshed(me, spec).toast(tested(created,
                     "\"" + created.label() + "\" is connected. Tools refer to it as " + created.key() + ".",
                     spec.title() + " connected"));
@@ -124,11 +114,6 @@ public class ConnectionUiService {
         }
     }
 
-    /**
-     * Saves an edit; a blank secret keeps the stored one. A connection made
-     * by signing in is only renamed — its form has nothing else, and its
-     * token and app registration must survive the save.
-     */
     @UiPost("/{id}")
     public UiPatch update(@UiValue UserId me, String id,
                           Map<String, Object> raw) {
@@ -147,7 +132,6 @@ public class ConnectionUiService {
             return refreshed(me, spec).toast(UiToast.success("Saved.").title(saved.label()));
         }
         Map<String, String> values = values(spec, raw);
-        // A blank secret means "keep the stored one", so it is not missing here.
         List<String> missing = missing(spec, values, secretFields(spec));
         if (!missing.isEmpty()) {
             return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored, needed(missing)));
@@ -177,7 +161,6 @@ public class ConnectionUiService {
         return patch.toast(verdict(stored, result));
     }
 
-    /** Makes one the default: what a call takes when it names none. */
     @UiPost("/{id}/default")
     public UiPatch makeDefault(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
@@ -191,7 +174,6 @@ public class ConnectionUiService {
                 .title("Default set"));
     }
 
-    /** The next one takes over as default. */
     @UiDelete("/{id}")
     public UiPatch remove(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
@@ -205,7 +187,6 @@ public class ConnectionUiService {
                 .title("Removed"));
     }
 
-
     private UiPatch refreshed(UserId user, ConnectionSpec spec) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(DIALOG_ID))
@@ -216,7 +197,6 @@ public class ConnectionUiService {
                                 toolConnectionService.tester(spec.provider()).isPresent()))));
     }
 
-    /** The test's verdict when the provider offers one: a save that fails its test is worth more than "Saved." */
     private UiToast tested(Connection saved, String message, String title) {
         return toolConnectionService.test(saved)
                 .map(result -> verdict(saved, result))
@@ -233,10 +213,6 @@ public class ConnectionUiService {
         return toolConnectionService.service().flatMap(service -> service.find(user, ConnectionId.of(id)));
     }
 
-    /**
-     * The form's fields, by the schema's property names — everything else in
-     * the body (the label, a CSRF echo) is left out rather than stored.
-     */
     private static Map<String, String> values(ConnectionSpec spec, Map<String, Object> raw) {
         Schema schema = spec.form().map(Acquisition.Form::schema).orElse(null);
         if (schema == null || schema.getProperties() == null) {
@@ -250,7 +226,6 @@ public class ConnectionUiService {
         return values;
     }
 
-    /** The store does not know the schema, so this is the one place the requirement is enforced. */
     private static List<String> missing(ConnectionSpec spec, Map<String, String> values, Set<String> allowedBlank) {
         Schema schema = spec.form().map(Acquisition.Form::schema).orElse(null);
         if (schema == null || schema.getRequired() == null) return List.of();
@@ -268,7 +243,6 @@ public class ConnectionUiService {
     private static Set<String> secretFields(ConnectionSpec spec) {
         return ToolConnectionService.secretFields(spec.form().map(Acquisition.Form::schema).orElse(null));
     }
-
 
     private static UiToast unknownProvider(String provider) {
         return UiToast.error("No installed tool asks for a \"" + provider + "\" connection.")
