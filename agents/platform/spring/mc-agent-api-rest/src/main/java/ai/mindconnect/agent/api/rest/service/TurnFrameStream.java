@@ -119,7 +119,7 @@ public class TurnFrameStream {
     }
 
     /**
-     * The session's stream from after {@code afterSeq} on: what the engine
+     * The session's stream from after {@code lastSeq} on: what the engine
      * still keeps of it is replayed, then it goes on live, across turns. The
      * numbers are the engine's, so a client sees them with gaps: not every
      * event is a frame.
@@ -127,13 +127,13 @@ public class TurnFrameStream {
      * @param deltas whether the pieces of a message are framed while the model writes it; nothing
      *               else about the stream depends on it
      */
-    public StreamAttachment attach(SessionId sessionId, long afterSeq, boolean deltas,
+    public StreamAttachment attach(SessionId sessionId, long lastSeq, boolean deltas,
                                    Consumer<SessionStreamFrame> consumer) {
         SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
         long firstBuffered = sessionEventHub.earliestBufferedSeq(sessionId);
         long latest = sessionEventHub.lastSeq(sessionId);
         String liveTurnId = registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
-        Subscription attached = sessionEventHub.replay(sessionId, afterSeq,
+        Subscription attached = sessionEventHub.replay(sessionId, lastSeq,
                 numbered -> framed(numbered, mapper -> mapper.view(numbered.told()).map(TurnFrame::from), consumer),
                 numbered -> {
                     if (deltas) {

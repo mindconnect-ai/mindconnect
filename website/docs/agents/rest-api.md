@@ -378,7 +378,7 @@ The session carries a stream of its own, and a client can attach to it at any
 point, with or without a turn running:
 
 ```bash
-curl -N "http://localhost:8080/api/sessions/$SESSION/stream?afterSeq=0"
+curl -N "http://localhost:8080/api/sessions/$SESSION/stream?lastSeq=0"
 ```
 
 The first frame is always the `attached` frame:
@@ -408,13 +408,13 @@ a tool call is not on the stream without deltas; it is in the history.
 
 Three rules make a client robust:
 
-**Remember `seq`.** It is what you hand back as `afterSeq` after a
+**Remember `seq`.** It is what you hand back as `lastSeq` after a
 disconnect. Everything after it is replayed. The numbers grow but have gaps:
 they count everything that happens in the session, and not all of it is a
 frame.
 
 **Check for a gap.** The buffer is finite. If `firstBufferedSeq` is greater
-than your `afterSeq + 1`, events were evicted before you came back — reload
+than your `lastSeq + 1`, events were evicted before you came back — reload
 `GET /api/sessions/{id}/history` instead of trusting the tail.
 
 **Watch for the end of a turn.** A turn ends on the session stream with a
@@ -568,7 +568,7 @@ another `interruption_requested` whenever a call asks: a second call made in
 parallel asks beside the first, without waiting for it to be answered, and
 stays open while the first runs. Answer that one the same way. A client that
 only had the chat stream attaches to the session stream before it answers —
-`afterSeq=0`, filtered by the `turnId` of the `incomplete` frame — so it
+`lastSeq=0`, filtered by the `turnId` of the `incomplete` frame — so it
 misses nothing of the continuation.
 
 A turn that asks the user with `ask_user`, from the first frame to its end:
@@ -671,7 +671,7 @@ ignore every delta.
 
 The stream opens with the job's state as it is now, so attaching late tells
 you what you missed instead of leaving you waiting, and it closes when the
-job ends. `?afterSeq=` resumes a dropped connection from the last event seen,
+job ends. `?lastSeq=` resumes a dropped connection from the last event seen,
 without a gap — though a very long transcript can push the earliest deltas
 out of the replay buffer, which is why `completed` repeats the whole text.
 

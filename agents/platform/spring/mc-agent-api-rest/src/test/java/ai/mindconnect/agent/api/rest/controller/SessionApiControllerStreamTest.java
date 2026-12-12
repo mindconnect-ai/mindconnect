@@ -182,7 +182,7 @@ class SessionApiControllerStreamTest {
         await(stream, content -> content.contains("\"type\":\"interruption_requested\""));
 
         // A client that comes now learns that the turn waits, and for what.
-        MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("afterSeq", lastSeq(stream)))
+        MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("lastSeq", lastSeq(stream)))
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
         assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{", "\"callId\":\"c1\"")

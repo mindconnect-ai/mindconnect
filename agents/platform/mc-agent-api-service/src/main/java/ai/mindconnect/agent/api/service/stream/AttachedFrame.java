@@ -7,7 +7,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 /**
  * The first frame of every session stream: where the buffer starts and ends,
  * whether a turn is running right now and what waits for an answer. {@code firstBufferedSeq}
- * greater than the requested {@code afterSeq + 1} means the replay has a gap — the
+ * greater than the requested {@code lastSeq + 1} means the replay has a gap — the
  * client should refresh from the persisted history instead of trusting the
  * tail. {@code liveTurnId} is null when the session is idle; {@code interruptions}
  * are the questions of the session tree still open, of every kind, so a client that attaches while a turn waits

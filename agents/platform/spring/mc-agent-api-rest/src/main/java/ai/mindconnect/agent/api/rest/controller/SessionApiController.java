@@ -299,11 +299,11 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Attach to the session's event stream",
-            description = "The reconnect story: replays every buffered event after afterSeq, "
+            description = "The reconnect story: replays every buffered event after lastSeq, "
                     + "then continues live — a running turn's partial answer included. The "
                     + "first frame is {type:'attached'} with the buffer bounds, the live "
                     + "turn (null when idle) and the questions that wait (interruptions); a "
-                    + "firstBufferedSeq beyond afterSeq+1 means the replay has a gap and the client "
+                    + "firstBufferedSeq beyond lastSeq+1 means the replay has a gap and the client "
                     + "should refresh from the history. Every following frame carries seq (the "
                     + "cursor for the next reconnect), turnId and run around the usual event payload. "
                     + "The stream stays open across everything — a turn that waits for an answer, "
@@ -314,18 +314,18 @@ public class SessionApiController {
                     + "and nothing else; a turn's done frame carries its answer as text either way.")
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
-                                    @RequestParam(defaultValue = "0") long afterSeq,
+                                    @RequestParam(defaultValue = "0") long lastSeq,
                                     @RequestParam(defaultValue = "true") boolean deltas,
                                     @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.READ);
-        log.info("GET /api/sessions/{}/stream afterSeq={} deltas={}", sessionId, afterSeq, deltas);
+        log.info("GET /api/sessions/{}/stream lastSeq={} deltas={}", sessionId, lastSeq, deltas);
         // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
 
         // The replay runs on the channel's drain thread and could outrun the
         // attached frame below — the latch holds event frames until it is out.
         var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var attachment = frameStream.attach(id, afterSeq, deltas, frame -> {
+        var attachment = frameStream.attach(id, lastSeq, deltas, frame -> {
             try {
                 attachedSent.await();
                 emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame),

@@ -88,16 +88,16 @@ final class ApiClient {
                 .POST(HttpRequest.BodyPublishers.ofString(message)).build());
     }
 
-    /** Attaches to the session's stream after {@code afterSeq}. */
-    SseStream attach(String sessionId, long afterSeq) {
-        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?afterSeq="
-                + afterSeq)).header("Accept", "text/event-stream").GET().build());
+    /** Attaches to the session's stream after {@code lastSeq}. */
+    SseStream attach(String sessionId, long lastSeq) {
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?lastSeq="
+                + lastSeq)).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the session's stream from its beginning, without the pieces of a message while it is written. */
     SseStream attachWithoutDeltas(String sessionId) {
         return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId
-                + "/stream?afterSeq=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
+                + "/stream?lastSeq=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the caller's own stream: what changes about their sessions. */
