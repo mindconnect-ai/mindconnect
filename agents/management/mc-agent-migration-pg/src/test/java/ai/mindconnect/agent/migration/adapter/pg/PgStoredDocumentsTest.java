@@ -2,8 +2,10 @@ package ai.mindconnect.agent.migration.adapter.pg;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.mindconnect.agent.migration.keys.InlineMediaKeysMigration;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
 import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
+import ai.mindconnect.agent.migration.keys.TurnTaskInlineMediaMigration;
 import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
@@ -30,6 +32,7 @@ class PgStoredDocumentsTest {
         sql.execute("DROP TABLE IF EXISTS mc_workflow");
         sql.execute("DROP TABLE IF EXISTS mc_session_message");
         sql.execute("DROP TABLE IF EXISTS mc_task");
+        sql.execute("DROP TABLE IF EXISTS mc_session_steering");
     }
 
     private StoredKeysMigration migration(String namespace) {
@@ -191,6 +194,45 @@ class PgStoredDocumentsTest {
         assertThat(holdsTask("c1", "{}", call)).as("a task of another type").isTrue();
         assertThat(new TurnTaskKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))))
                 .migrate()).as("a second run").contains("of 0 turn task(s)");
+    }
+
+    @Test
+    void inline_media_of_messages_steering_and_turn_tasks_name_their_bytes_base64_data() {
+        sql.execute("CREATE TABLE mc_session_message (namespace TEXT NOT NULL, session_id TEXT NOT NULL, seq BIGINT NOT NULL, "
+                + "id TEXT NOT NULL, stored_at TIMESTAMPTZ NOT NULL DEFAULT now(), doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, session_id, seq))");
+        sql.execute("CREATE TABLE mc_session_steering (namespace TEXT NOT NULL, session_id TEXT NOT NULL, doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, session_id))");
+        sql.execute("CREATE TABLE mc_task (id TEXT PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, "
+                + "payload JSONB NOT NULL DEFAULT '{}'::jsonb, state JSONB NOT NULL DEFAULT '{}'::jsonb)");
+        String oldMessage = """
+                {"id": "m-1", "type": "USER", "toolCalls": [], "metadata": {},
+                 "content": [{"kind": "image", "detail": "AUTO", "source": {"kind": "inline", "data": "cG5n", "mediaType": "image/png"}}]}""";
+        sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('local', 's1', 1, 'm-1', ?::jsonb)", oldMessage);
+        sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('other', 's1', 1, 'm-1', ?::jsonb)", oldMessage);
+        sql.update("INSERT INTO mc_session_steering (namespace, session_id, doc) VALUES ('local', 's1', ?::jsonb)", """
+                {"sessionId": "s1", "waiting": [{"id": "w1", "content": [{"kind": "image", "detail": "AUTO",
+                 "source": {"kind": "inline", "data": "cG5n", "mediaType": "image/png"}}]}]}""");
+        sql.update("INSERT INTO mc_task (id, type, status, payload) VALUES ('t1', 'turn', 'SUSPENDED', ?::jsonb)", """
+                {"namespace": "acme", "userMessage": {"id": "m-1", "content": [{"kind": "audio",
+                 "source": {"kind": "inline", "data": "UklG", "mediaType": "audio/wav"}}]}}""");
+        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local")));
+
+        assertThat(new InlineMediaKeysMigration(local).migrate()).isEqualTo(
+                "Renamed the data of inline media to base64Data in 1 message(s) and the steering of 1 session(s)");
+        assertThat(new TurnTaskInlineMediaMigration(local).migrate()).isEqualTo(
+                "Renamed the data of inline media to base64Data in 1 turn task(s)");
+
+        assertThat(holdsMessage("local", 1, oldMessage.replace("\"data\"", "\"base64Data\""))).isTrue();
+        assertThat(holdsMessage("other", 1, oldMessage)).as("another namespace waits for its own run").isTrue();
+        assertThat(sql.scalar("SELECT doc = ?::jsonb FROM mc_session_steering WHERE namespace = 'local'", Boolean.class, """
+                {"sessionId": "s1", "waiting": [{"id": "w1", "content": [{"kind": "image", "detail": "AUTO",
+                 "source": {"kind": "inline", "base64Data": "cG5n", "mediaType": "image/png"}}]}]}""")).isTrue();
+        assertThat(holdsTask("t1", """
+                {"namespace": "acme", "userMessage": {"id": "m-1", "content": [{"kind": "audio",
+                 "source": {"kind": "inline", "base64Data": "UklG", "mediaType": "audio/wav"}}]}}""", "{}")).isTrue();
+        assertThat(new InlineMediaKeysMigration(local).migrate()).as("a second run").contains("in 0 message(s)");
+        assertThat(new TurnTaskInlineMediaMigration(local).migrate()).as("a second run").contains("in 0 turn task(s)");
     }
 
     private boolean holdsTask(String id, String payload, String state) {

@@ -19,7 +19,9 @@ import ai.mindconnect.agent.migration.namespace.NamespaceCreatorAndUsersMigratio
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.keys.InlineMediaKeysMigration;
 import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
+import ai.mindconnect.agent.migration.keys.TurnTaskInlineMediaMigration;
 import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
@@ -64,6 +66,8 @@ public final class MigrationPlugin implements Plugin {
             migrations.add(new WorkflowStepTypesMigration(stored));
             migrations.add(new FormWindowMemoryMigration(stored));
             migrations.add(new TurnTaskKeysMigration(stored));
+            migrations.add(new InlineMediaKeysMigration(stored));
+            migrations.add(new TurnTaskInlineMediaMigration(stored));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });
