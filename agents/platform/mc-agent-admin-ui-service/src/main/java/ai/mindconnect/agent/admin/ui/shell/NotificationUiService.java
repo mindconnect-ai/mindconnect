@@ -69,6 +69,7 @@ public class NotificationUiService {
     }
 
     private UiNode badge(UserId user) {
-        return NotificationComponent.badge(notificationsOrNotFound().unreadCount(user), notificationsOrNotFound().hasActionRequired(user));
+        return NotificationComponent.badge(notificationsOrNotFound().unreadCount(user),
+                notificationsOrNotFound().hasActionRequired(user));
     }
 }

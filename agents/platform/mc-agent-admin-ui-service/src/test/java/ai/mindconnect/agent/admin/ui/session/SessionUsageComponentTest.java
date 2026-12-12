@@ -63,7 +63,8 @@ class SessionUsageComponentTest {
         var sessionService = new SessionServiceStub()
                 .session(PARENT, usage(CLAUDE).plus(usage(GPT)))
                 .session(IDLE, SessionUsage.NONE);
-        service = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
+        service = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices,
+                configs));
     }
 
     @Test
@@ -133,7 +134,8 @@ class SessionUsageComponentTest {
     }
 
     private static ManagedSession managed(SessionId id) {
-        return new ManagedSession(id, UserId.of("u"), Optional.empty(), Optional.empty(), Optional.empty(), null, null, null, Instant.EPOCH, Map.of());
+        return new ManagedSession(id, UserId.of("u"), Optional.empty(), Optional.empty(), Optional.empty(), null, null, null,
+                Instant.EPOCH, Map.of());
     }
 
     private static UiStack render(SessionCost cost) {

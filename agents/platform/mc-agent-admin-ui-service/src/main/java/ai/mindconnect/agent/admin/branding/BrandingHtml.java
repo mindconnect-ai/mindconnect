@@ -12,7 +12,7 @@ public final class BrandingHtml {
     public static final String THEME_ATTRIBUTE = "data-default-theme";
     public static final String PICKER_ATTRIBUTE = "data-theme-picker";
 
-    private static final Pattern FIRST_TITLE_NON_GREEDY = Pattern.compile("<title>.*?</title>", Pattern.DOTALL);
+    private static final Pattern FIRST_TITLE = Pattern.compile("<title>.*?</title>", Pattern.DOTALL);
     private static final Pattern LOGIN_PAGE_HEADING =
             Pattern.compile("(<h1\\s+id=\"brand-title\"[^>]*>).*?(</h1>)", Pattern.DOTALL);
     private static final Pattern HTML_OPEN = Pattern.compile("<html\\b[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -26,11 +26,11 @@ public final class BrandingHtml {
     }
 
     public static String apply(String html, Branding branding, String documentTitle) {
-        String out = replaceFirst(FIRST_TITLE_NON_GREEDY, html,
-                quotedAroundLiveGroupReferences("<title>" + escapeText(documentTitle) + "</title>"));
+        String out = replaceFirst(FIRST_TITLE, html,
+                quotedOutsideGroupRefs("<title>" + escapeText(documentTitle) + "</title>"));
         out = setOnHtmlElement(out, THEME_ATTRIBUTE, branding.theme());
         out = setOnHtmlElement(out, PICKER_ATTRIBUTE, branding.pickerAttribute());
-        out = replaceFirst(LOGIN_PAGE_HEADING, out, "$1" + quotedAroundLiveGroupReferences(escapeText(branding.title())) + "$2");
+        out = replaceFirst(LOGIN_PAGE_HEADING, out, "$1" + quotedOutsideGroupRefs(escapeText(branding.title())) + "$2");
         return insertIntoHead(out, headLinks(branding));
     }
 
@@ -56,7 +56,7 @@ public final class BrandingHtml {
         Pattern existing = Pattern.compile("\\s" + Pattern.quote(name) + "=\"[^\"]*\"");
         Matcher inTag = existing.matcher(tag);
         String replaced = inTag.find()
-                ? inTag.replaceFirst(quotedAroundLiveGroupReferences(" " + attribute))
+                ? inTag.replaceFirst(quotedOutsideGroupRefs(" " + attribute))
                 : tag.substring(0, tag.length() - 1).stripTrailing() + " " + attribute + ">";
         return html.substring(0, open.start()) + replaced + html.substring(open.end());
     }
@@ -77,7 +77,7 @@ public final class BrandingHtml {
         return matcher.find() ? matcher.replaceFirst(replacement) : html;
     }
 
-    private static String quotedAroundLiveGroupReferences(String value) {
+    private static String quotedOutsideGroupRefs(String value) {
         return Matcher.quoteReplacement(value);
     }
 

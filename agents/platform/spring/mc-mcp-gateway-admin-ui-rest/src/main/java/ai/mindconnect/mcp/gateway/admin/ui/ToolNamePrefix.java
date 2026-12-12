@@ -14,11 +14,11 @@ final class ToolNamePrefix {
 
     static String suggest(String entryId, List<String> toolNames) {
         String normalisedEntryId = normalise(entryId);
-        String firstSegmentAllToolsShare = sharedFirstSegment(toolNames);
-        if (firstSegmentAllToolsShare == null || normalisedEntryId.isEmpty()) {
+        String sharedSegment = sharedFirstSegment(toolNames);
+        if (sharedSegment == null || normalisedEntryId.isEmpty()) {
             return normalisedEntryId;
         }
-        String overlapWithToolNames = "_" + firstSegmentAllToolsShare;
+        String overlapWithToolNames = "_" + sharedSegment;
         if (normalisedEntryId.endsWith(overlapWithToolNames)) {
             return normalisedEntryId.substring(0, normalisedEntryId.length() - overlapWithToolNames.length());
         }

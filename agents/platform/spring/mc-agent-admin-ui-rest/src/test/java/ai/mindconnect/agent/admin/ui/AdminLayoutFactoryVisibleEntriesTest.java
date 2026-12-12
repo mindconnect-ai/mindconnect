@@ -24,7 +24,7 @@ class AdminLayoutFactoryVisibleEntriesTest {
 
     @Test
     void a_hidden_link_goes_the_rest_stays() {
-        var kept = AdminLayoutFactory.withoutHiddenEntriesAndEmptyGroups(List.of(USAGE, ACME), Set.of("nav-acme")::contains);
+        var kept = AdminLayoutFactory.visibleEntries(List.of(USAGE, ACME), Set.of("nav-acme")::contains);
 
         assertThat(kept).containsExactly(USAGE);
     }
@@ -33,22 +33,22 @@ class AdminLayoutFactoryVisibleEntriesTest {
     void a_group_loses_hidden_members_and_goes_once_empty() {
         var reports = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE, ACME));
 
-        var partly = AdminLayoutFactory.withoutHiddenEntriesAndEmptyGroups(List.of(reports), Set.of("nav-acme")::contains);
+        var partly = AdminLayoutFactory.visibleEntries(List.of(reports), Set.of("nav-acme")::contains);
         assertThat(partly).singleElement().satisfies(group -> {
             assertThat(group.id()).isEqualTo("nav-reports");
             assertThat(group.children()).containsExactly(USAGE);
         });
 
-        var none = AdminLayoutFactory.withoutHiddenEntriesAndEmptyGroups(List.of(reports), Set.of("nav-acme", "nav-usage")::contains);
+        var none = AdminLayoutFactory.visibleEntries(List.of(reports), Set.of("nav-acme", "nav-usage")::contains);
         assertThat(none).isEmpty();
 
-        var whole = AdminLayoutFactory.withoutHiddenEntriesAndEmptyGroups(List.of(reports), Set.of("nav-reports")::contains);
+        var whole = AdminLayoutFactory.visibleEntries(List.of(reports), Set.of("nav-reports")::contains);
         assertThat(whole).isEmpty();
     }
 
     @Test
     void with_nothing_hidden_the_entries_are_as_contributed() {
-        assertThat(AdminLayoutFactory.withoutHiddenEntriesAndEmptyGroups(List.of(USAGE, ACME), id -> false)).containsExactly(USAGE, ACME);
+        assertThat(AdminLayoutFactory.visibleEntries(List.of(USAGE, ACME), id -> false)).containsExactly(USAGE, ACME);
     }
 
     @Test

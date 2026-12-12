@@ -42,7 +42,11 @@ class AgentFormReviewerOptionsTest {
 
     /** The values the picker offers, read off the rendered form. */
     private static List<String> reviewerOptions(ManagedAgent edited, ManagedAgent... all) {
-        var rendered = (UiStack) new AgentFormComponent(edited, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), null,
+        var rendered = (UiStack) new AgentFormComponent(edited,
+                new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(
+                        TenantScope.local()),
+                                new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(
+                                        TenantScope.local())), null,
                 List.of(all), new ObjectMapper(), null).render();
         UiForm form = rendered.getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();

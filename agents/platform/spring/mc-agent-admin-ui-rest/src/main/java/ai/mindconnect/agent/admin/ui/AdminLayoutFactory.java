@@ -93,7 +93,7 @@ public class AdminLayoutFactory {
 
     public AdminLayout current() {
         AdminLayout layout = new AdminLayout(currentUserName(), authEnabled, buildInfo.label(),
-                taskMonitor == null ? null : TaskMonitorComponent.badge(taskMonitor.taskCount(requestNamespaceOrNullForAll())),
+                taskMonitor == null ? null : TaskMonitorComponent.badge(taskMonitor.taskCount(requestNamespaceOrNull())),
                 UiPage.ActiveStream.of(UserStream.CHANNEL_ID, UserStream.STREAM_URL,
                         "Live updates", "/admin/agents"),
                 mcpRegistryAdmin.getIfAvailable() != null,
@@ -124,10 +124,10 @@ public class AdminLayoutFactory {
         List<AdminMenuContribution.Entry> all = new ArrayList<>(fromBeans);
         all.addAll(ExtensionMenuContribution.entries(statuses, admin));
         java.util.Set<String> hidden = ExtensionService.hiddenMenuEntries(statuses);
-        return withoutHiddenEntriesAndEmptyGroups(all, hidden::contains);
+        return visibleEntries(all, hidden::contains);
     }
 
-    static List<AdminMenuContribution.Entry> withoutHiddenEntriesAndEmptyGroups(List<AdminMenuContribution.Entry> entries, Predicate<String> hidden) {
+    static List<AdminMenuContribution.Entry> visibleEntries(List<AdminMenuContribution.Entry> entries, Predicate<String> hidden) {
         List<AdminMenuContribution.Entry> kept = new ArrayList<>();
         for (AdminMenuContribution.Entry entry : entries) {
             if (hidden.test(entry.id())) continue;
@@ -183,7 +183,7 @@ public class AdminLayoutFactory {
                 ? servlet.getRequest().getServerName() : null;
     }
 
-    private Namespace requestNamespaceOrNullForAll() {
+    private Namespace requestNamespaceOrNull() {
         ScopeSupplier current = scope.getIfAvailable();
         return current == null ? null : current.namespace();
     }

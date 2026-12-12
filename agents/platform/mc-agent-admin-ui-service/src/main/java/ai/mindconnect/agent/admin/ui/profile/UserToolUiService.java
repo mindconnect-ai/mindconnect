@@ -57,7 +57,8 @@ public class UserToolUiService {
         List<String> picks = new FormBody(raw).strList("picks").stream()
                 .filter(key -> bundles.find(key).isPresent()).toList();
         if (picks.isEmpty()) {
-            return DialogPatch.open(DIALOG_ID, "Add tools", UserToolListComponent.pickForm(bundles, "Pick something from the list."));
+            return DialogPatch.open(DIALOG_ID, "Add tools", UserToolListComponent.pickForm(bundles,
+                    "Pick something from the list."));
         }
         if (picks.size() == 1 && !ToolBundles.isSet(picks.get(0))) {
             String toolName = bundles.expand(picks).get(0);

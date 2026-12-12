@@ -70,7 +70,8 @@ final class LlmConfigDetailPage {
                                 ? String.join(" → ", config.fallbackModels()) : "None"));
         if (fromConfiguration) {
             detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
-            detail.action(UiAction.secondary("access", "Access").icon("lock").onClick(AccessRoutes.dialog("llm-configs", config.name())));
+            detail.action(UiAction.secondary("access", "Access").icon("lock").onClick(AccessRoutes.dialog("llm-configs",
+                    config.name())));
         } else {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
                     .onClick(LlmConfigRoutes.editForm(config.id().value())));

@@ -44,15 +44,15 @@ public class SessionTraceUiService {
     private static final Logger log = LoggerFactory.getLogger(SessionTraceUiService.class);
 
     private final SessionManagement sessionManagement;
-    private final Supplier<Optional<LlmCallTraceRepository>> traceRepositoryIfPersisted;
+    private final Supplier<Optional<LlmCallTraceRepository>> traceRepository;
     private final ObjectMapper json;
     private final SessionCostService sessionCostService;
     private final CallerSessionAccess sessionAccess;
 
-    public SessionTraceUiService(PluginRegistry registry, Supplier<Optional<LlmCallTraceRepository>> traceRepositoryIfPersisted,
+    public SessionTraceUiService(PluginRegistry registry, Supplier<Optional<LlmCallTraceRepository>> traceRepository,
                                  SessionCostService sessionCostService, CallerSessionAccess sessionAccess) {
         this.sessionManagement = registry.get(SessionManagement.class);
-        this.traceRepositoryIfPersisted = traceRepositoryIfPersisted;
+        this.traceRepository = traceRepository;
         this.json = registry.get(ObjectMapper.class);
         this.sessionCostService = sessionCostService;
         this.sessionAccess = sessionAccess;
@@ -61,7 +61,7 @@ public class SessionTraceUiService {
     @UiGet
     public UiResponse traces(@UiPath("sessionId") String sessionIdValue, @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        LlmCallTraceRepository repository = traceRepositoryIfPersisted();
+        LlmCallTraceRepository repository = traceRepository();
         ManagedSession session = ownedOrAdministeredElseNotFound(sessionId);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(repository, sessionId);
         String agentName = sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse("(no agent)");
@@ -73,7 +73,7 @@ public class SessionTraceUiService {
     @UiGet("/table")
     public UiPatch tracesTable(@UiPath("sessionId") String sessionIdValue, @UiQuery String q, @UiQuery Integer page,
                                @UiQuery String sort, @UiQuery String dir) {
-        LlmCallTraceRepository repository = traceRepositoryIfPersisted();
+        LlmCallTraceRepository repository = traceRepository();
         SessionId sessionId = SessionId.of(sessionIdValue);
         ownedOrAdministeredElseNotFound(sessionId);
         var query = TraceTableComponent.Query.of(q, page, sort, dir);
@@ -91,7 +91,7 @@ public class SessionTraceUiService {
 
     @UiGet("/{traceId}")
     public UiPatch trace(@UiPath("sessionId") String sessionIdValue, @UiPath("traceId") String traceIdValue) {
-        LlmCallTraceRepository repository = traceRepositoryIfPersisted();
+        LlmCallTraceRepository repository = traceRepository();
         SessionId sessionId = SessionId.of(sessionIdValue);
         ownedOrAdministeredElseNotFound(sessionId);
         var trace = repository.findById(TraceId.of(traceIdValue))
@@ -116,8 +116,8 @@ public class SessionTraceUiService {
                 .orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
     }
 
-    private LlmCallTraceRepository traceRepositoryIfPersisted() {
-        return traceRepositoryIfPersisted.get().orElseThrow(() ->
+    private LlmCallTraceRepository traceRepository() {
+        return traceRepository.get().orElseThrow(() ->
                 new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
     }
 

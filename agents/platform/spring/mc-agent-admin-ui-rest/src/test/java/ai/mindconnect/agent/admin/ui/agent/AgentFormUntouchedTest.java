@@ -64,7 +64,9 @@ class AgentFormUntouchedTest {
     }
 
     private UiNode form(ManagedAgent agent, List<ManagedAgent> all) {
-        return new AgentFormComponent(agent, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), null, all, json, null).render();
+        return new AgentFormComponent(agent, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs,
+                new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), null, all,
+                        json, null).render();
     }
 
     /** What a browser sends for the form as rendered, untouched. */
@@ -98,7 +100,10 @@ class AgentFormUntouchedTest {
     void a_new_agent_saved_as_shown_runs_on_the_default_config_and_names_nothing_it_was_not_given() {
         llmConfigs.save(LlmConfig.of("cheap", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
         llmConfigs.save(LlmConfig.of("default", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k"));
-        UiNode newForm = new AgentFormComponent(null, new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs, new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), "default", List.of(), json, null).render();
+        UiNode newForm = new AgentFormComponent(null,
+                new ai.mindconnect.llm.management.service.DefaultLlmConfigService(llmConfigs,
+                        new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())),
+                                "default", List.of(), json, null).render();
         Map<String, Object> body = untouched(newForm);
         body.put("name", "scout");
 

@@ -120,7 +120,8 @@ final class RegistryBrowsePage {
             stack.child(ImportReportComponent.note("registry-browse-error", "✗ " + lastImportOutcome.whyNotRun()));
         }
         if (lastImportOutcome.report() != null) {
-            stack.child(ImportReportComponent.report("registry-browse-report", lastImportOutcome.headline(), lastImportOutcome.report()));
+            stack.child(ImportReportComponent.report("registry-browse-report", lastImportOutcome.headline(),
+                    lastImportOutcome.report()));
         }
         return stack.child(list);
     }

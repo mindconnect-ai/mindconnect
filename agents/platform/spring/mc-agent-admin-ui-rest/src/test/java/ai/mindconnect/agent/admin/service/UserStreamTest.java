@@ -131,7 +131,8 @@ class UserStreamTest {
 
     @Test
     void theBoardFollowsTheNamespaceTheViewerMayStillWorkIn() throws Exception {
-        var remembered = new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.scope.Namespace("acme")));
+        var remembered = new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.scope.Namespace(
+                "acme")));
         var namespaced = new UserStream(Optional.of(monitor), sessions, new ObjectMapper(), user -> remembered.get());
         try {
             var emitter = new CapturingEmitter();

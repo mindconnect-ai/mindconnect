@@ -105,7 +105,8 @@ class AdminChatConnectionSourceTest {
 
     private ToolConnectionService toolConnectionService() {
         ToolRegistry registry = new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(ToolBinding binding,
+                    Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() {
                 return List.of(ConnectionSpec.form("ssh", "SSH server", Schema.object()));
             }

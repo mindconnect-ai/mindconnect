@@ -19,12 +19,12 @@ class LlmConfigFormKeysTest {
 
     @Test
     void aNewLmStudioConfigGetsThePlaceholderKey() {
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(null, StandardLlmModelProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.keyToStore(null, StandardLlmModelProvider.LM_STUDIO, null))
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(null, StandardLlmModelProvider.LM_STUDIO, "  "))
+        assertThat(LlmConfigForm.keyToStore(null, StandardLlmModelProvider.LM_STUDIO, "  "))
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(null, StandardLlmModelProvider.OPENAI, null)).isNull();
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(null, StandardLlmModelProvider.OPENAI, "sk-x")).isEqualTo("sk-x");
+        assertThat(LlmConfigForm.keyToStore(null, StandardLlmModelProvider.OPENAI, null)).isNull();
+        assertThat(LlmConfigForm.keyToStore(null, StandardLlmModelProvider.OPENAI, "sk-x")).isEqualTo("sk-x");
     }
 
     @Test
@@ -32,20 +32,20 @@ class LlmConfigFormKeysTest {
         LlmConfig lm = LlmConfig.of("lm", StandardLlmModelProvider.LM_STUDIO, "openai/gpt-oss-120b")
                 .withBaseUrl("http://localhost:1234")
                 .withApiKey("${LM_KEY}");
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(lm, StandardLlmModelProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.keyToStore(lm, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("a placeholder on an LM Studio config stays")
                 .isEqualTo("${LM_KEY}");
 
         LlmConfig claude = LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
                 .withApiKey("sk-ant-secret");
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(claude, StandardLlmModelProvider.LM_STUDIO, null))
+        assertThat(LlmConfigForm.keyToStore(claude, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("switching to LM Studio does not carry the cloud key along")
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);
 
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(claude, StandardLlmModelProvider.ANTHROPIC, "••••••••"))
+        assertThat(LlmConfigForm.keyToStore(claude, StandardLlmModelProvider.ANTHROPIC, "••••••••"))
                 .as("the mask means: keep the stored key")
                 .isEqualTo("sk-ant-secret");
-        assertThat(LlmConfigForm.storedKeyWhenMaskSent(claude, StandardLlmModelProvider.ANTHROPIC, "sk-new"))
+        assertThat(LlmConfigForm.keyToStore(claude, StandardLlmModelProvider.ANTHROPIC, "sk-new"))
                 .isEqualTo("sk-new");
     }
 
@@ -62,9 +62,9 @@ class LlmConfigFormKeysTest {
         LlmConfig saved = LlmConfig.of("main", StandardLlmModelProvider.OPENAI, "gpt")
                 .withBaseUrl("https://api.openai.com/v1").withApiKey("enc:v2:stored");
         Map<String, Object> sameHost = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
-                "baseUrl", "https://api.openai.com/v1/", "apiKey", LlmConfigForm.MASK_MEANING_KEEP_THE_KEY);
+                "baseUrl", "https://api.openai.com/v1/", "apiKey", LlmConfigForm.KEEP_STORED_KEY_MASK);
         Map<String, Object> newHost = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
-                "baseUrl", "https://attacker.example/v1", "apiKey", LlmConfigForm.MASK_MEANING_KEEP_THE_KEY);
+                "baseUrl", "https://attacker.example/v1", "apiKey", LlmConfigForm.KEEP_STORED_KEY_MASK);
         Map<String, Object> newHostNewKey = Map.of("name", "main", "provider", "OPENAI", "model", "gpt",
                 "baseUrl", "https://attacker.example/v1", "apiKey", "sk-typed");
 
@@ -75,10 +75,10 @@ class LlmConfigFormKeysTest {
 
         LlmConfig atDefault = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude").withApiKey("enc:v2:k");
         assertThat(LlmConfigForm.toConfig(atDefault, Map.of("name", "claude", "provider", "ANTHROPIC",
-                "model", "claude", "apiKey", LlmConfigForm.MASK_MEANING_KEEP_THE_KEY)).apiKey())
+                "model", "claude", "apiKey", LlmConfigForm.KEEP_STORED_KEY_MASK)).apiKey())
                 .as("a blank base URL is the provider's default, where the key went before").isEqualTo("enc:v2:k");
         assertThatThrownBy(() -> LlmConfigForm.toConfig(atDefault, Map.of("name", "claude", "provider", "OPENAI",
-                "model", "gpt", "apiKey", LlmConfigForm.MASK_MEANING_KEEP_THE_KEY)))
+                "model", "gpt", "apiKey", LlmConfigForm.KEEP_STORED_KEY_MASK)))
                 .as("another provider is another host").hasMessage(LlmConfigService.KEY_FOR_NEW_BASE_URL);
     }
 }

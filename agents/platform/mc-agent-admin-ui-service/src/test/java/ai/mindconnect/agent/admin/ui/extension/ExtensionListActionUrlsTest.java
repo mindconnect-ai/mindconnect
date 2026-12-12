@@ -27,7 +27,8 @@ class ExtensionListActionUrlsTest {
             null, null, true, List.of("tools:call"),
             new ExtensionManifest.Contributes(new ExtensionManifest.Tools(List.of("ai.acme.CrmTools"), List.of("acme_*")),
                     null, null,
-                    new ExtensionManifest.Ui(List.of(new ExtensionManifest.Ui.MenuEntry("nav-acme", "Acme", "/admin/acme", null, null, null, null)),
+                    new ExtensionManifest.Ui(List.of(new ExtensionManifest.Ui.MenuEntry("nav-acme", "Acme", "/admin/acme", null,
+                            null, null, null)),
                             null, null),
                     null, List.of("LlmCallTraceRepository"), null, new ExtensionManifest.Persistence("ext_acme", null))),
             "acme-crm-1.4.0.jar");
@@ -35,7 +36,8 @@ class ExtensionListActionUrlsTest {
     private static String json(ExtensionService.Status status, List<ExtensionRegistry.Problem> problems,
                                List<ClasspathAudit.UnmanagedJar> unmanaged) throws Exception {
         return new ObjectMapper().writeValueAsString(
-                new ExtensionListPage(List.of(status), problems, new ExtensionListPage.Classpath(unmanaged, Map.of()), false).render());
+                new ExtensionListPage(List.of(status), problems, new ExtensionListPage.Classpath(unmanaged, Map.of()), false)
+                        .render());
     }
 
     @Test

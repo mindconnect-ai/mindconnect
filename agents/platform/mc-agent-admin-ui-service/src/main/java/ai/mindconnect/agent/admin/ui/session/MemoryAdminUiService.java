@@ -144,7 +144,8 @@ public class MemoryAdminUiService {
         }
         if (agent != null && !agent.isBlank()) {
             entries = entries.stream()
-                    .filter(e -> SHARED_MEMORY_FILTER.equals(agent) ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
+                    .filter(e -> SHARED_MEMORY_FILTER.equals(agent)
+                            ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
                     .toList();
         }
         return UserMemoryComponent.table(UserMemoryComponent.ADMIN_TABLE_ID, API, entries,

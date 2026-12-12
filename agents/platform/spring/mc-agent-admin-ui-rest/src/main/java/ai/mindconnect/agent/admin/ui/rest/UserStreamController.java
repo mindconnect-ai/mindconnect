@@ -14,7 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController
 public class UserStreamController {
 
-    private static final long NO_TIMEOUT_THE_HEARTBEAT_COVERS_IDLE_TIME = 0L;
+    private static final long NO_TIMEOUT = 0L;
 
     private final UserStream userStream;
 
@@ -27,7 +27,7 @@ public class UserStreamController {
 
     @GetMapping(value = UserStream.STREAM_URL, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream(@CurrentUser UserId user) {
-        SseEmitter emitter = new SseEmitter(NO_TIMEOUT_THE_HEARTBEAT_COVERS_IDLE_TIME);
+        SseEmitter emitter = new SseEmitter(NO_TIMEOUT);
         userStream.attach(emitter, user.value(), scope.namespace());
         emitter.onCompletion(() -> userStream.detach(emitter));
         emitter.onError(t -> userStream.detach(emitter));

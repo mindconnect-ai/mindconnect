@@ -29,7 +29,8 @@ public class PersonalNamespace {
     private final UserService userService;
     private final NamespaceCreatorPolicy namespaceCreatorPolicy;
 
-    public PersonalNamespace(NamespaceService namespaceService, UserService userService, NamespaceCreatorPolicy namespaceCreatorPolicy) {
+    public PersonalNamespace(NamespaceService namespaceService, UserService userService,
+            NamespaceCreatorPolicy namespaceCreatorPolicy) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = Objects.requireNonNull(userService, "userService");
         this.namespaceCreatorPolicy = Objects.requireNonNull(namespaceCreatorPolicy, "namespaceCreatorPolicy");

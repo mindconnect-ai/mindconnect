@@ -109,13 +109,14 @@ public class McpGatewayUiService {
 
     @UiGet("/{id}")
     public UiPage edit(String id) {
-        return serverIdOrEmptyIfUnnamable(id).flatMap(admin::findById)
-                .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null, null,
+        return serverIdOf(id).flatMap(admin::findById)
+                .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null,
+                null,
                                 admin.discovery(registration.id()), mcpTargetForm).render())
                 .orElseGet(this::list);
     }
 
-    private Optional<McpServerId> serverIdOrEmptyIfUnnamable(String value) {
+    private Optional<McpServerId> serverIdOf(String value) {
         try {
             return Optional.of(McpServerId.of(value));
         } catch (IllegalArgumentException notAnId) {
@@ -187,7 +188,7 @@ public class McpGatewayUiService {
         private Optional<McpServerRegistration> stored() {
             if (storedLookedUpOnce == null) {
                 String submittedOrPathId = id();
-                storedLookedUpOnce = serverIdOrEmptyIfUnnamable(submittedOrPathId).flatMap(admin::findById);
+                storedLookedUpOnce = serverIdOf(submittedOrPathId).flatMap(admin::findById);
             }
             return storedLookedUpOnce;
         }
@@ -235,7 +236,7 @@ public class McpGatewayUiService {
 
         UiPatch formAgainWithProbeResult(McpProbeResult probe, String error) {
             McpServerDraft draft = draftAsSubmitted();
-            return UiPatch.of().patch(UiPatch.Operation.replace(McpServerFormPage.PROBE_REPLACES_IN_PLACE_ID,
+            return UiPatch.of().patch(UiPatch.Operation.replace(McpServerFormPage.PROBE_TARGET_ID,
                     new McpServerFormPage(draft, isNew(), probe, error, null, mcpTargetForm).render().getNode()));
         }
 

@@ -36,14 +36,14 @@ public class ApiTokenUiService {
 
     private final ApiTokenService apiTokenService;
     private final Clock tokenLifetimeClock;
-    private final Supplier<String> installationBaseUrlAsReached;
+    private final Supplier<String> baseUrl;
     private final boolean authEnabled;
 
-    public ApiTokenUiService(ApiTokenService apiTokenService, Clock tokenLifetimeClock, Supplier<String> installationBaseUrlAsReached,
+    public ApiTokenUiService(ApiTokenService apiTokenService, Clock tokenLifetimeClock, Supplier<String> baseUrl,
                              boolean authEnabled) {
         this.apiTokenService = apiTokenService;
         this.tokenLifetimeClock = tokenLifetimeClock;
-        this.installationBaseUrlAsReached = installationBaseUrlAsReached;
+        this.baseUrl = baseUrl;
         this.authEnabled = authEnabled;
     }
 
@@ -70,7 +70,7 @@ public class ApiTokenUiService {
             return DialogPatch.open(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(e.getMessage()));
         }
         return DialogPatch.open(SECRET_DIALOG_ID, "API token \"" + issued.token().name() + "\" created",
-                        ProfilePage.secretView(issued.secret(), installationBaseUrlAsReached.get(), authEnabled))
+                        ProfilePage.secretView(issued.secret(), baseUrl.get(), authEnabled))
                 .patch(UiPatch.Operation.remove(CREATE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.TOKENS_ID, ProfilePage.tokenTable(apiTokenService.list(me))));
     }

@@ -30,7 +30,8 @@ public final class VersionedForm {
     }
 
     public static UiPatch nameTaken(String what, String name) {
-        return UiPatch.of().toast(UiToast.error("There is already " + (what.startsWith("A") ? "an " : "a ") + what.toLowerCase(java.util.Locale.ROOT)
+        return UiPatch.of().toast(UiToast.error("There is already " + (what.startsWith("A") ? "an " : "a ")
+                + what.toLowerCase(java.util.Locale.ROOT)
                         + " named '" + name + "'. Choose another name, or edit that one.")
                 .title(what + " not saved"));
     }

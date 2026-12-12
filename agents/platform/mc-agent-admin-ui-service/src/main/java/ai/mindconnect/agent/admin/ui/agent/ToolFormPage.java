@@ -56,7 +56,8 @@ public final class ToolFormPage {
     public UiPage render() {
         return UiPage.of(tool == null
                 ? AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/new"
-                : AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value() + "/edit", content());
+                : AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value()
+                + "/edit", content());
     }
 
     private UiNode content() {

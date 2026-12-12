@@ -60,7 +60,8 @@ public final class NoSessionManagement implements SessionManagement {
     @Override public void delete(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public List<ManagedMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public int deleteMessagesFrom(SessionId sessionId, long sequence) { throw new UnsupportedOperationException(); }
-    @Override public int deleteMessagesInRange(SessionId sessionId, long from, long to) { throw new UnsupportedOperationException(); }
+    @Override public int deleteMessagesInRange(SessionId sessionId, long from,
+            long to) { throw new UnsupportedOperationException(); }
     @Override public Subscription listen(UserId user, SessionLifecycleListener listener) {
         throw new UnsupportedOperationException();
     }

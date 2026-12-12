@@ -51,11 +51,11 @@ public class BrandingProperties extends BrandingVariant {
         String title = firstNonBlank(variant == null ? null : variant.getTitle(), getTitle(), DEFAULT_TITLE);
         String documentTitle = firstNonBlank(variant == null ? null : variant.getDocumentTitle(),
                 getDocumentTitle(), title);
-        String logo = firstNonNullWithBlankMeaningNone(variant == null ? null : variant.getLogo(), getLogo(), DEFAULT_LOGO);
-        String favicon = firstNonNullWithBlankMeaningNone(variant == null ? null : variant.getFavicon(), getFavicon(), logo);
+        String logo = firstNonNullKeepingBlank(variant == null ? null : variant.getLogo(), getLogo(), DEFAULT_LOGO);
+        String favicon = firstNonNullKeepingBlank(variant == null ? null : variant.getFavicon(), getFavicon(), logo);
         return new Branding(title, documentTitle,
-                inAssetsDirIfBareFileName(logo), firstNonBlank(variant == null ? null : variant.getLogoHref(), getLogoHref(), DEFAULT_LOGO_HREF),
-                inAssetsDirIfBareFileName(favicon), firstNonBlank(variant == null ? null : variant.getTheme(), getTheme(), DEFAULT_THEME),
+                assetPath(logo), firstNonBlank(variant == null ? null : variant.getLogoHref(), getLogoHref(), DEFAULT_LOGO_HREF),
+                assetPath(favicon), firstNonBlank(variant == null ? null : variant.getTheme(), getTheme(), DEFAULT_THEME),
                 stylesheets(variant), pickerDisabled(variant), pickerThemes(variant),
                 brandNamespaceIdOrNull(key, variant), namespaceAdmins(variant));
     }
@@ -92,7 +92,7 @@ public class BrandingProperties extends BrandingVariant {
     private List<String> stylesheets(BrandingVariant variant) {
         List<String> sheets = variant == null ? List.of() : variant.stylesheetUrls();
         if (sheets.isEmpty()) sheets = stylesheetUrls();
-        return sheets.stream().map(BrandingProperties::inAssetsDirIfBareFileName).toList();
+        return sheets.stream().map(BrandingProperties::assetPath).toList();
     }
 
     private boolean pickerDisabled(BrandingVariant variant) {
@@ -107,7 +107,7 @@ public class BrandingProperties extends BrandingVariant {
         return themes.isEmpty() ? getStylePicker().themeIds() : themes;
     }
 
-    static String inAssetsDirIfBareFileName(String url) {
+    static String assetPath(String url) {
         if (!isSet(url)) return null;
         String value = url.trim();
         if (value.startsWith("/") || value.contains("://") || value.startsWith("data:")) return value;
@@ -121,7 +121,7 @@ public class BrandingProperties extends BrandingVariant {
         return null;
     }
 
-    private static String firstNonNullWithBlankMeaningNone(String... values) {
+    private static String firstNonNullKeepingBlank(String... values) {
         for (String value : values) {
             if (value == null) continue;
             return value.isBlank() ? null : value.trim();

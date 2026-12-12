@@ -31,7 +31,7 @@ public class MigrationUiService {
 
     @UiPost("/apply")
     public UiPatch apply(@UiQuery(required = true) String id) {
-        PendingMigration applied = pendingOrNullWhenStale(id);
+        PendingMigration applied = pendingOrNull(id);
         if (applied == null) return refreshed();
         migrationService.apply(id);
         return new MigrationListComponent(migrationService.pending())
@@ -40,7 +40,7 @@ public class MigrationUiService {
 
     @UiPost("/apply-field")
     public UiPatch applyField(@UiQuery(required = true) String id, @UiQuery(required = true) String field) {
-        PendingMigration applied = pendingOrNullWhenStale(id);
+        PendingMigration applied = pendingOrNull(id);
         if (applied == null) return refreshed();
         migrationService.applyField(id, field);
         return new MigrationListComponent(migrationService.pending())
@@ -53,7 +53,7 @@ public class MigrationUiService {
         return refreshed();
     }
 
-    private PendingMigration pendingOrNullWhenStale(String id) {
+    private PendingMigration pendingOrNull(String id) {
         return migrationService.pending().stream()
                 .filter(p -> p.id().equals(id))
                 .findFirst()

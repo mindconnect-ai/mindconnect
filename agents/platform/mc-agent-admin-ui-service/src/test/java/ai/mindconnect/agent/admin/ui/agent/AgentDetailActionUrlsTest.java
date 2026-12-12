@@ -46,7 +46,8 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void theDetailHeaderKeepsItsRoutes() throws Exception {
-        String out = json(new AgentDetailPage(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create()).render());
+        String out = json(new AgentDetailPage(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create())
+                .render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/edit\"");
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");

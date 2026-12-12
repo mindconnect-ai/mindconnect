@@ -96,15 +96,16 @@ public final class ConnectionChipComponent {
         var accounts = chatConnectionSource.of(user, union(providerSetsTheToolsNeed));
         var titleByProvider = providerTitles();
         var problems = new LinkedHashSet<Status>();
-        providerSetsTheToolsNeed.forEach(providers -> statusPerAccountOrNotConnected(providers, accounts, titleByProvider).stream()
+        providerSetsTheToolsNeed.forEach(providers -> statusPerAccountOrNotConnected(providers, accounts, titleByProvider)
+                .stream()
                 .filter(status -> !status.usable())
                 .forEach(problems::add));
         if (problems.isEmpty()) return Optional.empty();
-        boolean noAccountForAnyProblem = problems.stream().allMatch(Status::missing);
+        boolean noAccount = problems.stream().allMatch(Status::missing);
         return Optional.of(UiStack.of(BADGE_ID).direction(UiStack.Direction.HORIZONTAL).gap(8)
                 .child(UiText.of(BADGE_ID + "-text", "⚠ " + problems.stream().map(ConnectionChipComponent::badgeProblemText)
                         .distinct().collect(Collectors.joining(", ")) + " ·"))
-                .child(UiLink.of(BADGE_ID + "-link", connectHref, noAccountForAnyProblem ? "Connect" : "Reconnect"))
+                .child(UiLink.of(BADGE_ID + "-link", connectHref, noAccount ? "Connect" : "Reconnect"))
                 .withCssClass("chat-connection-badge"));
     }
 
@@ -126,11 +127,13 @@ public final class ConnectionChipComponent {
         var accounts = tryAccountsFirst ? chatConnectionSource.checked(user, all) : chatConnectionSource.of(user, all);
         var titleByProvider = providerTitles();
         var statuses = new LinkedHashMap<String, List<Status>>();
-        providersByGroup.forEach((group, providers) -> statuses.put(group, statusPerAccountOrNotConnected(providers, accounts, titleByProvider)));
+        providersByGroup.forEach((group, providers) ->
+                statuses.put(group, statusPerAccountOrNotConnected(providers, accounts, titleByProvider)));
         return statuses;
     }
 
-    private static List<Status> statusPerAccountOrNotConnected(Set<String> providers, List<Account> accounts, Map<String, String> titleByProvider) {
+    private static List<Status> statusPerAccountOrNotConnected(Set<String> providers, List<Account> accounts,
+                                                               Map<String, String> titleByProvider) {
         var statuses = new ArrayList<Status>();
         for (Account account : accounts) {
             if (providers.contains(account.provider())) {
@@ -140,7 +143,8 @@ public final class ConnectionChipComponent {
         }
         if (statuses.isEmpty()) {
             String theOnlyProvider = providers.size() == 1 ? providers.iterator().next() : null;
-            statuses.add(new Status(theOnlyProvider == null ? null : titleByProvider.getOrDefault(theOnlyProvider, theOnlyProvider), null, null));
+            statuses.add(new Status(theOnlyProvider == null ? null : titleByProvider.getOrDefault(theOnlyProvider,
+                    theOnlyProvider), null, null));
         }
         return statuses;
     }

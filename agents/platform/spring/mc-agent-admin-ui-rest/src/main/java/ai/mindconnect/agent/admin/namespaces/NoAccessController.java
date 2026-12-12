@@ -52,9 +52,10 @@ public class NoAccessController {
     public ResponseEntity<String> noAccess(@CurrentUser UserId me, HttpServletRequest request,
                                            HttpServletResponse response) {
         Branding brand = branding.resolve(request.getServerName());
-        response.addCookie(sendToProviderOnNextLoginCookie(request));
+        response.addCookie(reloginCookie(request));
         String page = brandingShellController.render("static/no-access.html", brand, "No access \u2014 " + brand.title());
-        String offer = me == null ? "" : personal.offer(me, brandNamespace(brand)).map(id -> personalNamespaceOfferForm(id, request)).orElse("");
+        String offer = me == null ? "" : personal.offer(me, brandNamespace(brand)).map(id -> personalNamespaceOfferForm(id,
+                request)).orElse("");
         return ResponseEntity.status(403).header("Content-Type", HTML).body(page.replace(PERSONAL_OFFER_PLACEHOLDER, offer));
     }
 
@@ -80,7 +81,7 @@ public class NoAccessController {
                 + "<button class=\"btn\" type=\"submit\">Create a namespace of your own</button></form></div>";
     }
 
-    private static Cookie sendToProviderOnNextLoginCookie(HttpServletRequest request) {
+    private static Cookie reloginCookie(HttpServletRequest request) {
         Cookie cookie = new Cookie(NamespaceOnboardingFilter.RELOGIN_COOKIE, "1");
         cookie.setPath(request.getContextPath().isEmpty() ? "/" : request.getContextPath());
         cookie.setHttpOnly(true);

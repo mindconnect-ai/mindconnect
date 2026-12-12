@@ -78,7 +78,8 @@ public class LlmPriceUiService {
     @UiGet("/{id}/prices/new")
     public UiPatch newPrice(String id) {
         LlmConfig c = config(id);
-        return DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Add price: " + c.name(), LlmPricingComponent.form(c, Draft.empty(today(), currentModel(c)),
+        return DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Add price: " + c.name(), LlmPricingComponent.form(c,
+                Draft.empty(today(), currentModel(c)),
                 LlmPriceRoutes.create(LlmPricingComponent.FORM_ID, id), true, null));
     }
 
@@ -91,7 +92,8 @@ public class LlmPriceUiService {
     public UiPatch edit(String id, String priceId) {
         LlmConfig c = config(id);
         return ownPrice(c, priceId)
-                .map(p -> DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Edit price: " + c.name(), LlmPricingComponent.form(c, Draft.of(p, currentModel(c)),
+                .map(p -> DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Edit price: " + c.name(), LlmPricingComponent.form(c,
+                Draft.of(p, currentModel(c)),
                         LlmPriceRoutes.update(LlmPricingComponent.FORM_ID, id, p.id().value()), false, null)))
                 .orElseGet(() -> refreshed(c).toast(gone()));
     }
@@ -132,7 +134,8 @@ public class LlmPriceUiService {
                     + price.period() + " of " + price.model() + " is saved.")
                     .title(isNew ? "Price added" : "Price saved"));
         } catch (IllegalArgumentException e) {
-            return DialogPatch.open(LlmPricingComponent.DIALOG_ID, title, LlmPricingComponent.form(config, draft, target, isNew, e.getMessage()));
+            return DialogPatch.open(LlmPricingComponent.DIALOG_ID, title, LlmPricingComponent.form(config, draft, target, isNew,
+                    e.getMessage()));
         }
     }
 

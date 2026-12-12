@@ -37,7 +37,8 @@ class BoundToolAvailabilityTest {
     };
 
     private final BoundToolAvailability availability =
-            BoundToolAvailability.of(ConfiguredToolRegistry.of(installed, "bash"), Set.of("fetch_tool_result", "run_agent", "summon_helper"));
+            BoundToolAvailability.of(ConfiguredToolRegistry.of(installed, "bash"), Set.of("fetch_tool_result", "run_agent",
+                    "summon_helper"));
 
     @Test
     void each_bound_tool_is_marked_by_whether_this_installation_has_it() {

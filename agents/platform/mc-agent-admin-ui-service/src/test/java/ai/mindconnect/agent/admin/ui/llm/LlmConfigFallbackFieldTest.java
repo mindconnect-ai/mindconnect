@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The "Fallback models (on rate limit)" picker in the chat settings group. */
 class LlmConfigFallbackFieldTest {
 
-    private static final LlmConfig CLAUDE = LlmConfig.of("claude-default", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+    private static final LlmConfig CLAUDE = LlmConfig.of("claude-default", StandardLlmModelProvider.ANTHROPIC,
+            "claude-sonnet-4-6")
             .withApiKey("k");
     private static final LlmConfig OPENAI = LlmConfig.of("openai-default", StandardLlmModelProvider.ANTHROPIC, "gpt-5.4-mini")
             .withApiKey("k");

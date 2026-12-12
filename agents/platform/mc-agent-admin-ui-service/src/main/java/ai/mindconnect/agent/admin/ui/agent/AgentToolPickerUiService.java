@@ -53,7 +53,8 @@ public class AgentToolPickerUiService {
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
         this.agentService = agentService;
-        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, connections.get().orElse(ChatConnectionSource.NONE));
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
+                connections.get().orElse(ChatConnectionSource.NONE));
     }
 
     @UiGet

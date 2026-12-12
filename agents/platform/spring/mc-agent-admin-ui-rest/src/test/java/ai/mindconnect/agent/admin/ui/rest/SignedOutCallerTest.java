@@ -75,7 +75,9 @@ class SignedOutCallerTest {
         registry.provide(AgentManagement.class, OneAgent::new);
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.start();
-        var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
+        var costs = new SessionCostService(new SessionServiceStub(),
+                new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
+                        TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var usage = new SessionUsageUiService(registry, costs,
                 new CallerSessionAccess(new SessionAccess(registry,
                         new Oversight(registry)), nobody));

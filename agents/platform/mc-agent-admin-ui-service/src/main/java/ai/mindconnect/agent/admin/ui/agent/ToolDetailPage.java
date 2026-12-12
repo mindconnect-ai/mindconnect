@@ -44,7 +44,8 @@ public final class ToolDetailPage {
     }
 
     public UiPage render() {
-        return UiPage.of(AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value(), content());
+        return UiPage.of(AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value(),
+                content());
     }
 
     private UiNode content() {
@@ -73,7 +74,8 @@ public final class ToolDetailPage {
                 .action(UiAction.secondary("test", "Test").icon("flash")
                         .onClick(AgentToolTestRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .link(UiLink.of("back",
-                        AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
+                        AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools&row="
+                                + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));
 
         UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);

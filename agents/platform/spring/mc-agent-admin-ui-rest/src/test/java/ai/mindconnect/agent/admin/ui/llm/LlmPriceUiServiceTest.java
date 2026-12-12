@@ -40,7 +40,8 @@ class LlmPriceUiServiceTest {
     private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
     private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
     private final LlmPriceService service = new ai.mindconnect.llm.management.service.DefaultLlmPriceService(prices, configs);
-    private final ai.mindconnect.llm.management.port.in.LlmConfigService configService = new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices);
+    private final ai.mindconnect.llm.management.port.in.LlmConfigService configService =
+            new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices);
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC);
     private final LlmPriceUiService controller = new LlmPriceUiService(configService, service, clock,
             EnvVarResolver.none());

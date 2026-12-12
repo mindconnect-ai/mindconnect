@@ -23,7 +23,8 @@ public final class ExtensionMenuContribution {
             for (ExtensionManifest.Ui.MenuEntry entry : status.manifest().contributes().ui().menu()) {
                 if (!entry.isRenderable()) continue;
                 if (!admin && !entry.forUsers()) continue;
-                AdminMenuContribution.Entry link = AdminMenuContribution.Entry.of(entry.id(), entry.label(), entry.href(), entry.icon());
+                AdminMenuContribution.Entry link = AdminMenuContribution.Entry.of(entry.id(), entry.label(), entry.href(),
+                        entry.icon());
                 if (isBlank(entry.group())) {
                     links.add(link);
                 } else {

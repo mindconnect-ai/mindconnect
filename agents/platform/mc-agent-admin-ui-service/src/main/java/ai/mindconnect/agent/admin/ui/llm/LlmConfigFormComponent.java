@@ -158,7 +158,9 @@ final class LlmConfigFormComponent implements UiComponent {
                 .field(UiField.number("maxConcurrentRequests", "Max Concurrent Requests",
                         config != null && config.rateLimit() != null
                                 ? config.rateLimit().maxConcurrentRequests() : null).asEditable()
-                        .hint("Caps in-flight LLM requests for this config (across turns, sub-agents, tool loops). Leave empty for unlimited. Use it to stay under a provider's rate limit when run_agents fans out."))
+                        .hint("Caps in-flight LLM requests for this config (across turns, sub-agents, tool loops)."
+                                + " Leave empty for unlimited."
+                                + " Use it to stay under a provider's rate limit when run_agents fans out."))
                 .field(fallbackModelsField(config, allConfigs));
         return group;
     }
@@ -251,7 +253,8 @@ final class LlmConfigFormComponent implements UiComponent {
     }
 
     public static ai.mindconnect.ui.model.UiFieldGroup aliasGroup(
-            boolean isAlias, String delegatesTo, ai.mindconnect.llm.management.domain.LlmConfigId selfId, List<LlmConfig> allConfigs) {
+            boolean isAlias, String delegatesTo, ai.mindconnect.llm.management.domain.LlmConfigId selfId,
+                    List<LlmConfig> allConfigs) {
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-alias-cfg", null);
         List<UiField.Option> delegateOptions = allConfigs.stream()
                 .filter(c -> selfId == null || !c.id().equals(selfId))

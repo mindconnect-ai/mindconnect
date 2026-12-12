@@ -117,7 +117,8 @@ class MemoryAdminUiServiceTest {
 
         memory.write(NewMemory.of(UserId.of("alice"), "old", MemoryType.USER, "Left from before")
                 .withAgentId(chat.id()).withContent("c"));
-        assertThat(json(service.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before", "Left from before");
+        assertThat(json(service.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before",
+                "Left from before");
     }
 
     @Test

@@ -17,10 +17,10 @@ import org.springframework.context.annotation.Bean;
  * administer, and the access dialog where the host serves one.
  */
 @AutoConfiguration
-@AutoConfigureAfter(name = McpGatewayAdminAutoConfiguration.IN_PROCESS_GATEWAY_CONFIGURATION_NAMED_NOT_DEPENDED_ON)
+@AutoConfigureAfter(name = McpGatewayAdminAutoConfiguration.IN_PROCESS_GATEWAY_CONFIG)
 public class McpGatewayAdminAutoConfiguration {
 
-    static final String IN_PROCESS_GATEWAY_CONFIGURATION_NAMED_NOT_DEPENDED_ON =
+    static final String IN_PROCESS_GATEWAY_CONFIG =
             "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration";
 
     @Bean

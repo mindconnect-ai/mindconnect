@@ -24,14 +24,14 @@ public class ExtensionUiService {
 
     private final ExtensionService extensionService;
     private final Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpathAudit;
-    private final Supplier<List<String>> seedWhatTheSwitchMadeDueHere;
+    private final Supplier<List<String>> installedBySwitch;
 
     public ExtensionUiService(ExtensionService extensionService,
                               Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpathAudit,
-                              Supplier<List<String>> seedWhatTheSwitchMadeDueHere) {
+                              Supplier<List<String>> installedBySwitch) {
         this.extensionService = extensionService;
         this.classpathAudit = classpathAudit;
-        this.seedWhatTheSwitchMadeDueHere = seedWhatTheSwitchMadeDueHere;
+        this.installedBySwitch = installedBySwitch;
     }
 
     @UiGet
@@ -125,7 +125,7 @@ public class ExtensionUiService {
     }
 
     private String sentenceNamingWhatWasSeeded() {
-        List<String> installed = seedWhatTheSwitchMadeDueHere.get();
+        List<String> installed = installedBySwitch.get();
         return installed.isEmpty() ? "" : " Installed here: " + String.join(", ", installed) + ".";
     }
 

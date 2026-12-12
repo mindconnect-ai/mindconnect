@@ -9,10 +9,10 @@ import org.springframework.context.annotation.Bean;
 
 /** Registry admin UI: adds the registry screens to a host that has a registry service. */
 @AutoConfiguration
-@AutoConfigureAfter(name = RegistryAdminAutoConfiguration.REGISTRY_ADAPTER_CONFIGURATION_NAMED_NOT_DEPENDED_ON)
+@AutoConfigureAfter(name = RegistryAdminAutoConfiguration.REGISTRY_ADAPTER_CONFIG)
 public class RegistryAdminAutoConfiguration {
 
-    static final String REGISTRY_ADAPTER_CONFIGURATION_NAMED_NOT_DEPENDED_ON =
+    static final String REGISTRY_ADAPTER_CONFIG =
             "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration";
 
     @Bean

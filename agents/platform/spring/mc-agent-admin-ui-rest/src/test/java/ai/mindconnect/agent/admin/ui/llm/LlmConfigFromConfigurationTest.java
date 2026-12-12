@@ -35,8 +35,10 @@ import okhttp3.OkHttpClient;
  */
 class LlmConfigFromConfigurationTest {
 
-    private final LlmConfig configured = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna").withApiKey("${OPENAI_API_KEY}");
-    private final LlmConfig stored = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6").withApiKey("${ANTHROPIC_API_KEY}");
+    private final LlmConfig configured = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+            .withApiKey("${OPENAI_API_KEY}");
+    private final LlmConfig stored = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+            .withApiKey("${ANTHROPIC_API_KEY}");
     private final ReadOnlyLlmConfigRepository given = new ReadOnlyLlmConfigRepository(List.of(configured));
     private final ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository prices =
             new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(ai.mindconnect.scope.TenantScope.local());

@@ -69,15 +69,15 @@ public class RegistryUiService {
 
     @UiDelete("/api/{id}")
     public UiPage delete(String id) {
-        sourceIdOrEmptyIfUnaddressable(id).ifPresent(registry::deleteSource);
+        sourceIdOf(id).ifPresent(registry::deleteSource);
         return list();
     }
 
     Optional<RegistrySource> source(String id) {
-        return sourceIdOrEmptyIfUnaddressable(id).flatMap(registry::findSource);
+        return sourceIdOf(id).flatMap(registry::findSource);
     }
 
-    Optional<RegistrySourceId> sourceIdOrEmptyIfUnaddressable(String value) {
+    Optional<RegistrySourceId> sourceIdOf(String value) {
         try {
             return Optional.of(RegistrySourceId.of(value));
         } catch (IllegalArgumentException notAnId) {

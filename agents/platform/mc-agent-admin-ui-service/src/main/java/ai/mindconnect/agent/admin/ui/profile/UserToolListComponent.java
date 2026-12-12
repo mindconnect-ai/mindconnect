@@ -160,7 +160,8 @@ final class UserToolListComponent {
     public static UiForm form(String toolName, Optional<ConnectionSpec> spec, List<Connection> connections,
                               UserTool editing, String error, ToolBundles bundles) {
         boolean editingExisting = editing != null;
-        UiTrigger save = editingExisting ? UserToolRoutes.update(FORM_ID, editing.id().value()) : UserToolRoutes.add(FORM_ID, toolName);
+        UiTrigger save = editingExisting ? UserToolRoutes.update(FORM_ID, editing.id().value())
+                : UserToolRoutes.add(FORM_ID, toolName);
 
         UiForm form = UiForm.of(FORM_ID, null);
         if (!ToolBundles.isSet(toolName)) {

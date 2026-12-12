@@ -81,7 +81,8 @@ public class ConnectionUiService {
                     + "the provider. Edit it to change its password.").title("Nothing to reconnect"));
         }
         return toolConnectionService.spec(stored.provider())
-                .map(spec -> DialogPatch.open(DIALOG_ID, "Reconnect " + stored.label(), ConnectionListComponent.reconnect(spec, stored)))
+                .map(spec -> DialogPatch.open(DIALOG_ID, "Reconnect " + stored.label(),
+                        ConnectionListComponent.reconnect(spec, stored)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
     }
 
@@ -98,7 +99,8 @@ public class ConnectionUiService {
         Map<String, String> values = values(spec, raw);
         List<String> missing = missing(spec, values, Set.of());
         if (!missing.isEmpty()) {
-            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null, needed(missing)));
+            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null,
+                    needed(missing)));
         }
         try {
             Connection created = service.add(me, provider, label, values, secretFields(spec));
@@ -106,7 +108,8 @@ public class ConnectionUiService {
                     "\"" + created.label() + "\" is connected. Tools refer to it as " + created.key() + ".",
                     spec.title() + " connected"));
         } catch (IllegalArgumentException e) {
-            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null, e.getMessage()));
+            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null,
+                    e.getMessage()));
         }
     }
 
@@ -130,14 +133,16 @@ public class ConnectionUiService {
         Map<String, String> values = values(spec, raw);
         List<String> missing = missing(spec, values, secretFields(spec));
         if (!missing.isEmpty()) {
-            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored, needed(missing)));
+            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored,
+                    needed(missing)));
         }
         try {
             service.update(me, stored.id(), body.str("label"), values, secretFields(spec));
             Connection saved = found(me, id).orElse(stored);
             return refreshed(me, spec).toast(tested(saved, "Saved.", saved.label()));
         } catch (IllegalArgumentException e) {
-            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored, e.getMessage()));
+            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored,
+                    e.getMessage()));
         }
     }
 

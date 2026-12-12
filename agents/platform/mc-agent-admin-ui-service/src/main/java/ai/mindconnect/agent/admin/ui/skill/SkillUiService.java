@@ -91,7 +91,7 @@ public class SkillUiService {
         var body = new FormBody(raw);
         Skill saved;
         try {
-            saved = skillService.create(editedKeepingUnsentFields(body).apply(SkillService.draft()));
+            saved = skillService.create(changesFrom(body).apply(SkillService.draft()));
         } catch (DomainException e) {
             return UiResponse.patch(refusalAsFormMessage(e, body.str("name")));
         }
@@ -105,7 +105,7 @@ public class SkillUiService {
         Skill existing = skillService.getSkill(SkillId.of(id), user);
         Skill updated;
         try {
-            updated = skillService.update(existing.id(), VersionedForm.version(body), editedKeepingUnsentFields(body), user);
+            updated = skillService.update(existing.id(), VersionedForm.version(body), changesFrom(body), user);
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForm.changedMeanwhile("Skill '" + existing.name() + "'"));
         } catch (DomainException e) {
@@ -135,7 +135,7 @@ public class SkillUiService {
         throw refused;
     }
 
-    private static UnaryOperator<Skill> editedKeepingUnsentFields(FormBody body) {
+    private static UnaryOperator<Skill> changesFrom(FormBody body) {
         String name = body.str("name");
         String description = body.str("description");
         String group = body.str("group");

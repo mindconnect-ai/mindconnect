@@ -20,7 +20,7 @@ final class McpServerFormPage {
 
     private static final String FORM_ID = "mcp-server-form";
 
-    static final String PROBE_REPLACES_IN_PLACE_ID = FORM_ID + "-stack";
+    static final String PROBE_TARGET_ID = FORM_ID + "-stack";
 
     private final McpServerDraft draft;
     private final boolean isNew;
@@ -30,7 +30,8 @@ final class McpServerFormPage {
     private final McpDiscovery discoveryOfSavedServer;
 
     McpServerFormPage(McpServerDraft draft, boolean isNew,
-                      McpProbeResult probe, String error, McpCatalogEntry prefilledFromCatalogEntry, McpTargetForm mcpTargetForm) {
+                      McpProbeResult probe, String error, McpCatalogEntry prefilledFromCatalogEntry,
+                              McpTargetForm mcpTargetForm) {
         this(draft, isNew, probe, error, prefilledFromCatalogEntry, null, mcpTargetForm);
     }
 
@@ -69,7 +70,7 @@ final class McpServerFormPage {
                 .asEditable()
                 .hint("What this server is for."));
 
-        UiField prefixFixedAfterCreation = UiField.text("toolNamePrefix", "Tool name prefix", draft.toolNamePrefix())
+        UiField prefixField = UiField.text("toolNamePrefix", "Tool name prefix", draft.toolNamePrefix())
                 .hint(isNew
                         ? "Prefix of every tool this server contributes: 'gmail' makes its "
                                 + "search_emails appear as gmail_search_emails. Letters, digits, "
@@ -77,7 +78,7 @@ final class McpServerFormPage {
                         : "Fixed after creation: agents bind the tool names it produces, and "
                                 + "renaming it would take their bindings and this server's tool "
                                 + "settings with it. Register a new server to use a different one.");
-        form.field(isNew ? prefixFixedAfterCreation.asEditable().asRequired() : prefixFixedAfterCreation);
+        form.field(isNew ? prefixField.asEditable().asRequired() : prefixField);
 
         form.field(UiField.bool("enabled", "Enabled", draft.enabled())
                 .asEditable()
@@ -103,7 +104,7 @@ final class McpServerFormPage {
                 .action(UiAction.secondary("back", "All MCP servers").icon("back")
                         .onClick(McpGatewayRoutes.list()));
 
-        UiStack stack = UiStack.of(PROBE_REPLACES_IN_PLACE_ID);
+        UiStack stack = UiStack.of(PROBE_TARGET_ID);
         if (prefilledFromCatalogEntry != null) {
             stack.child(catalogNote());
         }

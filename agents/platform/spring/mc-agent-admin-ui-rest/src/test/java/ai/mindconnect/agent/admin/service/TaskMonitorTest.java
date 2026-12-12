@@ -100,7 +100,8 @@ class TaskMonitorTest {
     /** A runtime that knows sessions, with Alice's chat "Alice asks" in the namespace current when it is made. */
     static PluginRegistry runtimeWithAlicesSession(SessionId alices, ScopeSupplier namespaces) {
         var sessions = new InMemorySessionRepository(namespaces);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")),
+                java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions), ScopeSupplier.local());

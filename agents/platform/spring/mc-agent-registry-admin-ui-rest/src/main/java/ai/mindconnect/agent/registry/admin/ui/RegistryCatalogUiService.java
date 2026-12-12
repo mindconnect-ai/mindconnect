@@ -51,12 +51,12 @@ public class RegistryCatalogUiService {
 
     @UiPost("/api/{id}/search")
     public UiPage search(String id, Map<String, Object> body) {
-        return browse(id, textOrNullIfNotSent(body.get("q")), typeOf(body.get("type")));
+        return browse(id, textOrNull(body.get("q")), typeOf(body.get("type")));
     }
 
     @UiPost("/api/{id}/refresh")
     public UiPage refresh(String id) {
-        registryScreen.sourceIdOrEmptyIfUnaddressable(id).ifPresent(registry::refresh);
+        registryScreen.sourceIdOf(id).ifPresent(registry::refresh);
         return browse(id, null, null);
     }
 
@@ -68,7 +68,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        String query = body == null ? null : textOrNullIfNotSent(body.get("q"));
+        String query = body == null ? null : textOrNull(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
         try {
             Optional<RegistryEntry> entry = registry.index(found.get().id()).find(entryId);
@@ -89,7 +89,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        String query = body == null ? null : textOrNullIfNotSent(body.get("q"));
+        String query = body == null ? null : textOrNull(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
         RegistryItemType group = typeOf(kind);
         if (group == null) {
@@ -212,7 +212,7 @@ public class RegistryCatalogUiService {
                         contents, contentsError, excluded, report, error).render();
     }
 
-    private static String textOrNullIfNotSent(Object value) {
+    private static String textOrNull(Object value) {
         return value == null ? null : value.toString();
     }
 

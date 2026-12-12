@@ -33,7 +33,7 @@ final class RegistryEntryPage {
     static final String STACK_ID = "registry-entry-stack";
     static final String CONTENTS_TAB_CHECKBOXES_ID = "registry-package-selection";
     static final String INCLUDE_CHECKBOX_NAME_PREFIX = "include-";
-    private static final int USED_BY_NAMES_BEFORE_COUNT = 3;
+    private static final int USED_BY_NAMES_SHOWN = 3;
 
     private final RegistrySource source;
     private final RegistryIndex index;
@@ -41,7 +41,7 @@ final class RegistryEntryPage {
     private final Function<RegistryEntry, RegistryService.EntryStatus> statusOfEntry;
     private final RegistryService.PackageContents packageContents;
     private final String whyContentsUnreadable;
-    private final Set<String> untickedEntryIdsOrNullBeforeAnyChoice;
+    private final Set<String> untickedEntryIds;
     private final ImportReport importReportOnceRun;
     private final String error;
 
@@ -55,7 +55,7 @@ final class RegistryEntryPage {
         this.statusOfEntry = statusOfEntry;
         this.packageContents = packageContents;
         this.whyContentsUnreadable = whyContentsUnreadable;
-        this.untickedEntryIdsOrNullBeforeAnyChoice = excluded == null ? null : Set.copyOf(excluded);
+        this.untickedEntryIds = excluded == null ? null : Set.copyOf(excluded);
         this.importReportOnceRun = importReportOnceRun;
         this.error = error;
     }
@@ -151,7 +151,7 @@ final class RegistryEntryPage {
         UiStack body = UiStack.of("member-body-" + member.id())
                 .<UiStack>withCssClass("registry-member-body");
         if (memberStatus.installable()) {
-            boolean included = untickedEntryIdsOrNullBeforeAnyChoice == null ? usedBy.isEmpty() : !untickedEntryIdsOrNullBeforeAnyChoice.contains(member.id());
+            boolean included = untickedEntryIds == null ? usedBy.isEmpty() : !untickedEntryIds.contains(member.id());
             body.child(UiStack.of("member-include-" + member.id())
                     .<UiStack>withCssClass("registry-member-include")
                     .child(UiField.bool(INCLUDE_CHECKBOX_NAME_PREFIX + member.id(), "Include", included).asEditable()));
@@ -168,7 +168,7 @@ final class RegistryEntryPage {
     }
 
     static String usedByLine(List<String> users) {
-        int shown = Math.min(users.size(), USED_BY_NAMES_BEFORE_COUNT);
+        int shown = Math.min(users.size(), USED_BY_NAMES_SHOWN);
         String line = "Used by " + String.join(", ", users.subList(0, shown));
         return users.size() > shown ? line + " and " + (users.size() - shown) + " more" : line;
     }

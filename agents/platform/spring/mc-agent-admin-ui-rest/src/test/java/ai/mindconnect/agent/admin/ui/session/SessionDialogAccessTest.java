@@ -138,7 +138,9 @@ class SessionDialogAccessTest {
         var sessionService = new SessionServiceStub()
                 .session(ALICES, SessionUsage.NONE)
                 .session(BOBS, SessionUsage.NONE);
-        var costs = new SessionCostService(sessionService, new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
+        var costs = new SessionCostService(sessionService,
+                new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
+                        TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry)),
                 currentUsers());
         InMemoryLlmCallTraceRepository traces = traceRepository;

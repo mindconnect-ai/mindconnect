@@ -25,7 +25,8 @@ final class SkillFormPage {
     }
 
     public UiPage render() {
-        return UiPage.of(skill == null ? SkillListPage.NAVIGATE + "/new" : SkillListPage.NAVIGATE + "/" + skill.id().value() + "/edit", content());
+        return UiPage.of(skill == null ? SkillListPage.NAVIGATE + "/new" : SkillListPage.NAVIGATE + "/" + skill.id().value()
+                + "/edit", content());
     }
 
     private UiNode content() {

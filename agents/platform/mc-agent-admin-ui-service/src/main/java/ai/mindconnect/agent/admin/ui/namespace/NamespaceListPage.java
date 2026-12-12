@@ -184,7 +184,8 @@ public final class NamespaceListPage {
         UiForm form = UiForm.of(CREATE_FORM_ID, null)
                 .field(UiField.text("id", "Id", null).asEditable().asRequired()
                         .placeholder("e.g. acme, research, my-sandbox")
-                        .hint("Lower-case letters, digits, '-' and '_' — it names the directory and the URL prefix, and cannot change."))
+                        .hint("Lower-case letters, digits, '-' and '_' — it names the directory and the URL prefix,"
+                                + " and cannot change."))
                 .field(UiField.text("displayName", "Name", null).asEditable()
                         .placeholder("What to show in the switcher; the id when empty"))
                 .action(UiAction.primary("create", "Create and switch").icon("add")

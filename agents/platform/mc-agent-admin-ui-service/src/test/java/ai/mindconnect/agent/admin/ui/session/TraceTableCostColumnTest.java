@@ -45,7 +45,8 @@ class TraceTableCostColumnTest {
         // From 2026-11-30 (UTC) on, so a call late on the 29th in UTC is not covered.
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-11-30"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
-        var costs = new SessionCostService(new SessionServiceStub(), new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
+        var costs = new SessionCostService(new SessionServiceStub(),
+                new ai.mindconnect.llm.management.service.DefaultLlmCostService(prices, configs));
         List<LlmCallTrace> calls = List.of(
                 // 800k at 3 + 200k cached at 0.30 + 100k out at 15 = 3.96 USD
                 call("priced", Instant.parse("2026-11-30T00:30:00Z"), "claude", "claude-sonnet-5",

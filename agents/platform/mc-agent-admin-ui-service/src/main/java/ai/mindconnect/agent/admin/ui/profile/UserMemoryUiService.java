@@ -50,7 +50,8 @@ public class UserMemoryUiService {
     public UiPatch view(@UiValue UserId me, String row) {
         return memoryIfAvailable.get().flatMap(store -> OwnRow.parse(row)
                         .flatMap(r -> store.read(me, r.agentId(), r.name())))
-                .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(), UserMemoryComponent.detail(entry, agentNames())))
+                .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(), UserMemoryComponent.detail(entry,
+                agentNames())))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("That memory is gone.").title("Not found")));
     }
 

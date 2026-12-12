@@ -30,7 +30,7 @@ public final class ToolPickerComponent {
 
     public static final String BODY_ID = "chat-tools-body";
 
-    private static final String NO_LABEL_THE_COLLAPSE_SUMMARY_IS_THE_HEADING = "";
+    private static final String NO_LABEL = "";
 
     public enum ToolState {
         OFF,
@@ -42,7 +42,8 @@ public final class ToolPickerComponent {
                               Map<String, ToolState> toolStatesByName, Map<String, String> subgroupByToolName,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick) {
-        return node(toolNamesByGroup, toolStatesByName, subgroupByToolName, toolClick, groupClick, ConnectionChipComponent.ForPicker.NONE);
+        return node(toolNamesByGroup, toolStatesByName, subgroupByToolName, toolClick, groupClick,
+                ConnectionChipComponent.ForPicker.NONE);
     }
 
     public static UiNode node(Map<String, ? extends Collection<String>> toolNamesByGroup,
@@ -64,7 +65,7 @@ public final class ToolPickerComponent {
             var sorted = new TreeSet<>(names);
             long reachable = sorted.stream().filter(toolStatesByName::containsKey).count();
             String groupNodeId = "chat-tool-group-" + slug(group);
-            var rows = UiList.of(groupNodeId + "-rows", NO_LABEL_THE_COLLAPSE_SUMMARY_IS_THE_HEADING);
+            var rows = UiList.of(groupNodeId + "-rows", NO_LABEL);
             for (String name : sorted) {
                 rows.item(row(group, name, subgroupByToolName.get(name),
                         toolStatesByName.getOrDefault(name, ToolState.OFF), toolClick));
@@ -82,7 +83,8 @@ public final class ToolPickerComponent {
             }
             var distinctStatesInGroup = sorted.stream().map(name -> toolStatesByName.getOrDefault(name, ToolState.OFF))
                     .distinct().toList();
-            segments(groupItem, "tool-group-" + slug(group), distinctStatesInGroup.size() == 1 ? distinctStatesInGroup.get(0) : null,
+            segments(groupItem, "tool-group-" + slug(group),
+                    distinctStatesInGroup.size() == 1 ? distinctStatesInGroup.get(0) : null,
                     List.of(ToolState.values()), ToolPickerComponent::label,
                     state -> groupClick.apply(group, state));
             groups.item(groupItem);
@@ -90,9 +92,9 @@ public final class ToolPickerComponent {
         body.child(groups);
 
         if (connectionChipForPicker.recheck() != null) {
-            UiText connectionCheckAutoClickedByChatUiJs = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
-            connectionCheckAutoClickedByChatUiJs.setOnClick(connectionChipForPicker.recheck());
-            body.child(connectionCheckAutoClickedByChatUiJs.hidden());
+            UiText connectionCheck = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
+            connectionCheck.setOnClick(connectionChipForPicker.recheck());
+            body.child(connectionCheck.hidden());
         }
 
         if (searchable > 0) {
@@ -111,11 +113,11 @@ public final class ToolPickerComponent {
         return states;
     }
 
-    public static TreeMap<String, Set<String>> offeredByGroup(ToolRegistry toolRegistry, Set<String> toolsThePluginsOfferThemselves) {
+    public static TreeMap<String, Set<String>> offeredByGroup(ToolRegistry toolRegistry, Set<String> derivedTools) {
         var toolNamesByGroup = new TreeMap<String, Set<String>>();
         toolRegistry.toolNamesByGroup().forEach((group, names) -> {
             var visible = new TreeSet<>(names);
-            visible.removeAll(toolsThePluginsOfferThemselves);
+            visible.removeAll(derivedTools);
             if (!visible.isEmpty()) toolNamesByGroup.put(group, visible);
         });
         return toolNamesByGroup;

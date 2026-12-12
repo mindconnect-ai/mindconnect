@@ -101,7 +101,7 @@ public class LlmConfigFormUiService {
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
             ModelListing<ProviderModelCatalog.Model> catalog = providerListing.submitted(provider, baseUrl, apiKey,
-                    LlmConfigForm.MASK_MEANING_KEEP_THE_KEY.equals(apiKey), config);
+                    LlmConfigForm.KEEP_STORED_KEY_MASK.equals(apiKey), config);
             modelChoice = ModelChoice.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {

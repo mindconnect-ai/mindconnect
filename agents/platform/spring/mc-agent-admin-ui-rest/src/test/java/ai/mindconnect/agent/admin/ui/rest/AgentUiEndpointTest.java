@@ -120,7 +120,8 @@ class AgentUiEndpointTest {
         caller = UserId.of("bob");
 
         mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
-                .andExpect(status().isNotFound()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
+                .andExpect(status().isNotFound())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
@@ -141,7 +142,8 @@ class AgentUiEndpointTest {
         String body = json.writeValueAsString(Map.of("name", "Scout", AgentFormComponent.MEMORY_CONFIG, "{not json"));
 
         mvc.perform(put("/admin/api/agents/" + scout.id().value()).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest()).andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test

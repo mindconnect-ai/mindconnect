@@ -20,7 +20,7 @@ import java.util.Map;
  */
 final class LlmConfigForm {
 
-    static final String MASK_MEANING_KEEP_THE_KEY = SecretText.MASKED;
+    static final String KEEP_STORED_KEY_MASK = SecretText.MASKED;
 
     private LlmConfigForm() {
     }
@@ -36,15 +36,15 @@ final class LlmConfigForm {
                 provider,
                 isAlias ? null : body.str("model"),
                 isAlias ? null : body.str("baseUrl"),
-                isAlias ? null : storedKeyWhenMaskSent(existing, provider, keptOnlyForItsBaseUrl(existing, provider, body)),
+                isAlias ? null : keyToStore(existing, provider, formKeyForBaseUrl(existing, provider, body)),
                 body.dbl("defaultTemperature", isNew ? 0.7 : existing.defaultTemperature()),
                 body.num("maxOutputTokens", isNew ? 4096 : existing.maxOutputTokens()),
                 additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider),
                 body.numOrNull("contextWindowTokens"),
                 isAlias,
                 isAlias ? body.str("delegatesTo") : null,
-                isNew || raw.containsKey("retryEnabled") ? retryPolicyOrNullWhenOff(body) : existing.retry(),
-                isNew || raw.containsKey("maxConcurrentRequests") ? rateLimitOrNullForNoThrottling(body) : existing.rateLimit(),
+                isNew || raw.containsKey("retryEnabled") ? retryPolicyOrNull(body) : existing.retry(),
+                isNew || raw.containsKey("maxConcurrentRequests") ? rateLimitOrNull(body) : existing.rateLimit(),
                 isNew || raw.containsKey("type")
                         ? typeFrom(body, isNew ? LlmConfigType.CHAT : existing.type()) : existing.type(),
                 isNew || raw.containsKey("capabilities") ? capabilitiesFrom(body) : existing.capabilities(),
@@ -52,19 +52,19 @@ final class LlmConfigForm {
                 null);
     }
 
-    static String storedKeyWhenMaskSent(LlmConfig existing, LlmModelProvider provider, String formKey) {
+    static String keyToStore(LlmConfig existing, LlmModelProvider provider, String formKey) {
         if (existing == null) {
-            return LlmConfigService.storedKey(null, provider, MASK_MEANING_KEEP_THE_KEY.equals(formKey) ? null : formKey);
+            return LlmConfigService.storedKey(null, provider, KEEP_STORED_KEY_MASK.equals(formKey) ? null : formKey);
         }
         if (provider == StandardLlmModelProvider.LM_STUDIO) {
             return LlmConfigService.storedKey(existing, provider, null);
         }
-        return MASK_MEANING_KEEP_THE_KEY.equals(formKey) ? existing.apiKey() : formKey;
+        return KEEP_STORED_KEY_MASK.equals(formKey) ? existing.apiKey() : formKey;
     }
 
-    static String keptOnlyForItsBaseUrl(LlmConfig existing, LlmModelProvider provider, FormBody body) {
+    static String formKeyForBaseUrl(LlmConfig existing, LlmModelProvider provider, FormBody body) {
         String formKey = body.str("apiKey");
-        if (existing != null && MASK_MEANING_KEEP_THE_KEY.equals(formKey) && existing.apiKey() != null
+        if (existing != null && KEEP_STORED_KEY_MASK.equals(formKey) && existing.apiKey() != null
                 && !existing.sendsTo(provider, body.str("baseUrl"))) {
             throw new IllegalArgumentException(LlmConfigService.KEY_FOR_NEW_BASE_URL);
         }
@@ -96,7 +96,7 @@ final class LlmConfigForm {
             return fallback;
         }
     }
-    static RetryPolicy retryPolicyOrNullWhenOff(FormBody body) {
+    static RetryPolicy retryPolicyOrNull(FormBody body) {
         if (!body.bool("retryEnabled", false)) return null;
         return new RetryPolicy(
                 true,
@@ -139,7 +139,7 @@ final class LlmConfigForm {
         }
         return capabilities;
     }
-    static RateLimit rateLimitOrNullForNoThrottling(FormBody body) {
+    static RateLimit rateLimitOrNull(FormBody body) {
         Integer max = body.numOrNull("maxConcurrentRequests");
         if (max == null || max < 1) return null;
         return RateLimit.of(max);

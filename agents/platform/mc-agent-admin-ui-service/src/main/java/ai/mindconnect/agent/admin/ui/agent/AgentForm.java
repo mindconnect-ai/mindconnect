@@ -36,7 +36,7 @@ final class AgentForm {
 
     public UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
         Set<String> changed = FormDiff.changed(shown, body);
-        Map<String, Object> memoryParsedBeforeAnyChange = changed.contains(AgentFormComponent.MEMORY_CONFIG)
+        Map<String, Object> parsedMemory = changed.contains(AgentFormComponent.MEMORY_CONFIG)
                 ? memorySettingOrNone(sentTextOrNull(body, AgentFormComponent.MEMORY_CONFIG)) : null;
         return agent -> {
             AgentDefinition definition = agent.definition();
@@ -51,8 +51,8 @@ final class AgentForm {
                 definition = definition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS,
                         toolResultPageOrDefault != null && toolResultPageOrDefault > 0 ? toolResultPageOrDefault : null);
             }
-            if (memoryParsedBeforeAnyChange != null) {
-                definition = definition.withMetadata(MemoryPlugin.MEMORY, memoryParsedBeforeAnyChange.isEmpty() ? null : memoryParsedBeforeAnyChange);
+            if (parsedMemory != null) {
+                definition = definition.withMetadata(MemoryPlugin.MEMORY, parsedMemory.isEmpty() ? null : parsedMemory);
             }
             if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
                 definition = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
@@ -137,7 +137,8 @@ final class AgentForm {
         }
         if (changed.contains("maxResultChars")) {
             Integer perToolCapOrNone = body.numOrNull("maxResultChars");
-            tool = tool.withMetadata(ToolBinding.MAX_RESULT_CHARS, perToolCapOrNone != null && perToolCapOrNone > 0 ? perToolCapOrNone : null);
+            tool = tool.withMetadata(ToolBinding.MAX_RESULT_CHARS, perToolCapOrNone != null && perToolCapOrNone > 0
+                    ? perToolCapOrNone : null);
         }
         return tool;
     }

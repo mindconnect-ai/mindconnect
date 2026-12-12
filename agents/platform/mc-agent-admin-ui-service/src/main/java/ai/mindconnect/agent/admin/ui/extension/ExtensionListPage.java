@@ -124,7 +124,8 @@ public final class ExtensionListPage {
         String id = status.id().value();
         UiStack stack = UiStack.of("extension-" + id + "-details");
         stack.child(rows("extension-" + id + "-about", "About", about(status)));
-        List<String[]> brings = contributionsWithVerdicts(status.manifest().contributes(), status.manifest().permissions(), report);
+        List<String[]> brings = contributionsWithVerdicts(status.manifest().contributes(), status.manifest().permissions(),
+                report);
         if (brings.isEmpty()) {
             stack.child(UiText.of("extension-" + id + "-brings-none", "Brings: nothing declared."));
         } else {
@@ -173,10 +174,12 @@ public final class ExtensionListPage {
             rows.add(new String[]{"Tools", declaredWithVerdicts(brings.tools().names(), report == null ? null : report.tools())});
         }
         if (!brings.tools().providers().isEmpty()) {
-            rows.add(new String[]{"Tool providers", declaredWithVerdicts(brings.tools().providers(), report == null ? null : report.providers())});
+            rows.add(new String[]{"Tool providers", declaredWithVerdicts(brings.tools().providers(),
+                    report == null ? null : report.providers())});
         }
         if (!brings.features().isEmpty()) {
-            rows.add(new String[]{"Runtime features", declaredWithVerdicts(brings.features(), report == null ? null : report.features())});
+            rows.add(new String[]{"Runtime features", declaredWithVerdicts(brings.features(),
+                    report == null ? null : report.features())});
         }
         if (!brings.content().agents().isEmpty()) rows.add(new String[]{"Agents", join(brings.content().agents())});
         if (!brings.content().skills().isEmpty()) rows.add(new String[]{"Skills", join(brings.content().skills())});
@@ -193,7 +196,8 @@ public final class ExtensionListPage {
         if (!brings.decorates().isEmpty()) rows.add(new String[]{"Decorates", join(brings.decorates())});
         if (!brings.replaces().isEmpty()) rows.add(new String[]{"Replaces", join(brings.replaces())});
         if (!brings.persistence().isEmpty()) {
-            rows.add(new String[]{"Persistence", (brings.persistence().schema() == null ? "" : "schema " + brings.persistence().schema())
+            rows.add(new String[]{"Persistence", (brings.persistence().schema() == null ? ""
+                    : "schema " + brings.persistence().schema())
                     + (brings.persistence().migrations() == null ? "" : " · migrations " + brings.persistence().migrations())});
         }
         return rows;
@@ -218,8 +222,10 @@ public final class ExtensionListPage {
     private static String state(ExtensionService.Status status) {
         String on = status.enabled() ? "on" : "off";
         return switch (status.origin()) {
-            case OPERATOR -> "off — switched off by the operator (mindconnect.extensions.disabled); nobody here can change that";
-            case BRAND_LOCKED -> on + " — decided and locked for the brand " + status.brand().orElse("") + "; this namespace cannot override";
+            case OPERATOR -> "off — switched off by the operator (mindconnect.extensions.disabled);"
+                    + " nobody here can change that";
+            case BRAND_LOCKED -> on + " — decided and locked for the brand " + status.brand().orElse("")
+                    + "; this namespace cannot override";
             case NAMESPACE -> {
                 var decision = status.decision().orElseThrow();
                 String by = decision.changedBy() == null ? "" : " by " + decision.changedBy().value();
@@ -231,7 +237,8 @@ public final class ExtensionListPage {
     }
 
     private static String brandState(ExtensionService.Status status) {
-        if (status.brandDecision().isEmpty()) return "no decision — the namespaces of the brand follow their own and the manifest";
+        if (status.brandDecision().isEmpty())
+            return "no decision — the namespaces of the brand follow their own and the manifest";
         var decision = status.brandDecision().get();
         String by = decision.changedBy() == null ? "" : " by " + decision.changedBy().value();
         return (decision.enabled() ? "on" : "off") + (decision.locked() ? ", locked" : "") + " — decided" + by

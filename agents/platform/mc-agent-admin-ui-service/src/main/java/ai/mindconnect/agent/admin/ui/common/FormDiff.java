@@ -30,7 +30,7 @@ public final class FormDiff {
         Map<String, Object> shown = shown(form);
         Set<String> changed = new LinkedHashSet<>();
         shown.forEach((id, value) -> {
-            if (submitted.data().containsKey(id) && !sameWithEmptySentAsNull(value, submitted.data().get(id))) {
+            if (submitted.data().containsKey(id) && !sameValue(value, submitted.data().get(id))) {
                 changed.add(id);
             }
         });
@@ -66,7 +66,7 @@ public final class FormDiff {
         };
     }
 
-    private static boolean sameWithEmptySentAsNull(Object shown, Object sent) {
+    private static boolean sameValue(Object shown, Object sent) {
         if (shown instanceof List<?> list) {
             return list.equals(sentList(sent));
         }

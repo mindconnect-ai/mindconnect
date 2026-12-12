@@ -7,11 +7,14 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.api.service.stream.UserEventFrame;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.user.port.in.UserService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -62,9 +65,10 @@ public class UserStream {
 
     @org.springframework.beans.factory.annotation.Autowired
     public UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
-                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.user.port.in.UserService> users,
-                      org.springframework.beans.factory.ObjectProvider<ai.mindconnect.namespace.port.in.NamespaceService> namespaces) {
-        this(taskMonitor, sessionManagement, objectMapper, activeNamespaceOf(users.getIfAvailable(), namespaces.getIfAvailable()));
+                      ObjectProvider<UserService> users,
+                      ObjectProvider<NamespaceService> namespaces) {
+        this(taskMonitor, sessionManagement, objectMapper, activeNamespaceOf(users.getIfAvailable(),
+                namespaces.getIfAvailable()));
     }
 
     UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
@@ -104,7 +108,8 @@ public class UserStream {
         UserId viewer = UserId.of(userId);
         Subscription taskSubscription = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
             try {
-                ai.mindconnect.agent.scope.Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer).orElse(attachedIn);
+                ai.mindconnect.agent.scope.Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer)
+                        .orElse(attachedIn);
                 emitter.send(SseEmitter.event()
                         .id(Long.toString(event.seq()))
                         .name("patch")
@@ -128,8 +133,8 @@ public class UserStream {
     }
 
     private static java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespaceOf(
-            ai.mindconnect.user.port.in.UserService userService,
-            ai.mindconnect.namespace.port.in.NamespaceService namespaceService) {
+            UserService userService,
+            NamespaceService namespaceService) {
         if (userService == null) return user -> Optional.empty();
         return user -> userService.activeNamespace(user)
                 .filter(namespace -> namespaceService == null || namespaceService.canAccess(user, namespace));

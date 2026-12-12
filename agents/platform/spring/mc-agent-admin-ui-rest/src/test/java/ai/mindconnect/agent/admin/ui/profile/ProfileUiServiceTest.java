@@ -144,7 +144,10 @@ class ProfileUiServiceTest {
                 .contains("Switch to").contains(NamespaceListPage.API + "/switch/{id}");
     }
 
-    /** The page had grown into one long scroll; each concern is a tab now, and a tab id never clashes with a table replaced in place. */
+    /**
+     * The page had grown into one long scroll; each concern is a tab now, and a tab id never clashes with a
+     * table replaced in place.
+     */
     @Test
     void theProfileIsSplitIntoTabs() throws Exception {
         String page = page("alice");

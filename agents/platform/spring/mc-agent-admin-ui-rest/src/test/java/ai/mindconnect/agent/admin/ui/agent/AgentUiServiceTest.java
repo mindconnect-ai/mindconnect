@@ -68,7 +68,8 @@ class AgentUiServiceTest {
         ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")),
+                java.time.Clock.systemUTC());
         var store = new DefaultSessionStore(sessionRepository, messages);
         agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
@@ -82,7 +83,10 @@ class AgentUiServiceTest {
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
         service = new AgentUiService(new AgentService(registry),
-                new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
+                new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(
+                        TenantScope.local()),
+                                new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(
+                                        TenantScope.local())), json,
                 Optional::empty,
                 new AgentDetailLoader(registry, Optional::empty,
                         new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
@@ -141,7 +145,8 @@ class AgentUiServiceTest {
         var response = service.create(Map.of("name", "Scout", "llmConfigName", "any"), user("alice"));
 
         assertThat(response).isInstanceOf(UiResponse.Patch.class);
-        assertThat(json.writeValueAsString(((UiResponse.Patch) response).patch())).contains("There is already an agent named 'Scout'");
+        assertThat(json.writeValueAsString(((UiResponse.Patch) response).patch()))
+                .contains("There is already an agent named 'Scout'");
         assertThat(agents.getAgents()).hasSize(1);
     }
 

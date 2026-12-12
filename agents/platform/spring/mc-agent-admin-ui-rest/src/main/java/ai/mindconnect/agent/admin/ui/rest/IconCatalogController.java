@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/admin/api/icons")
 public class IconCatalogController {
 
-    private static final String SPRITE_IN_SEMANTIC_UI_JAR = "META-INF/resources/sui/icons.svg";
+    private static final String ICON_SPRITE = "META-INF/resources/sui/icons.svg";
 
     private static final Pattern SYMBOL_ID = Pattern.compile("<symbol\\s+id=\"([^\"]+)\"");
 
@@ -42,13 +42,13 @@ public class IconCatalogController {
         List<String> cached = names;
         if (cached != null) return cached;
         synchronized (this) {
-            if (names == null) names = readSymbolIdsLineByLine();
+            if (names == null) names = readSymbolIds();
             return names;
         }
     }
 
-    private static List<String> readSymbolIdsLineByLine() throws IOException {
-        var resource = new ClassPathResource(SPRITE_IN_SEMANTIC_UI_JAR);
+    private static List<String> readSymbolIds() throws IOException {
+        var resource = new ClassPathResource(ICON_SPRITE);
         if (!resource.exists()) return List.of();
         List<String> ids = new ArrayList<>();
         try (var reader = new BufferedReader(

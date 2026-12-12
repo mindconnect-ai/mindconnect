@@ -46,7 +46,7 @@ public class SessionFileUiService {
 
     private static final String OCTET_STREAM = "application/octet-stream";
 
-    private static final Map<String, String> VIEW_TYPE_SAFE_IN_ADMIN_ORIGIN = viewable();
+    private static final Map<String, String> VIEW_TYPE_BY_EXTENSION = viewable();
 
     private static Map<String, String> viewable() {
         Map<String, String> viewable = new HashMap<>();
@@ -99,7 +99,7 @@ public class SessionFileUiService {
         Optional<SessionFileBrowser> directories = owned(SessionId.of(sessionId));
         SessionFileBrowser.Content file = (directories.isEmpty() ? Optional.<SessionFileBrowser.Content>empty()
                 : directories.get().open(root, path)).orElseThrow(() -> DomainException.notFound("File", path));
-        String viewAs = download ? null : VIEW_TYPE_SAFE_IN_ADMIN_ORIGIN.get(extension(file.name()));
+        String viewAs = download ? null : VIEW_TYPE_BY_EXTENSION.get(extension(file.name()));
         var answer = UiResponse.file(file.name(), viewAs == null ? OCTET_STREAM : viewAs, file.size(), file::stream);
         return viewAs == null ? answer : answer.inline();
     }
