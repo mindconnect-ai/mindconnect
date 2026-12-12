@@ -24,12 +24,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Chat UI: the one listener of a chat's stream — hears the chat's session tree and tells a {@link Drawer} each
+ * Chat UI: the one listener of a chat's stream — hears the chat's session tree and tells a {@link Publisher} each
  * turn to draw, late from the store if nobody watched it begin, and the open questions the pages must show.
  */
-public final class TurnWatch implements AutoCloseable {
+public final class ChatSessionTreeWatcher implements AutoCloseable {
 
-    public interface Drawer {
+    public interface Publisher {
 
         TurnListener draw(TurnId turn, boolean late);
 
@@ -42,21 +42,21 @@ public final class TurnWatch implements AutoCloseable {
         void redraw();
     }
 
-    private static final Logger log = LoggerFactory.getLogger(TurnWatch.class);
+    private static final Logger log = LoggerFactory.getLogger(ChatSessionTreeWatcher.class);
 
     private final SessionId chat;
     private final TurnService turnService;
-    private final Drawer drawer;
+    private final Publisher publisher;
     private final Subscription subscription;
     private final TurnId missed;
     private TurnId drawn;
     private TurnListener drawing;
     private final List<Interruption> shown = new ArrayList<>();
 
-    public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat, Drawer drawer) {
+    public ChatSessionTreeWatcher(SessionService sessionService, TurnService turnService, SessionId chat, Publisher publisher) {
         this.chat = chat;
         this.turnService = turnService;
-        this.drawer = drawer;
+        this.publisher = publisher;
         synchronized (this) {
             this.subscription = sessionService.listen(chat, new SessionListener() {
                 @Override
@@ -93,7 +93,7 @@ public final class TurnWatch implements AutoCloseable {
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
             if (event.turnId().filter(this::hasEnded).isPresent()) {
                 if (event.is(EventType.MESSAGE_WRITTEN)) {
-                    drawer.redraw();
+                    publisher.redraw();
                 }
             } else {
                 event.turnId().ifPresent(this::begin);
@@ -128,7 +128,7 @@ public final class TurnWatch implements AutoCloseable {
             drawing = null;
             ending.ended(turn);
         } else if (drawing == null) {
-            drawer.redraw();
+            publisher.redraw();
         }
     }
 
@@ -136,7 +136,7 @@ public final class TurnWatch implements AutoCloseable {
         if (drawing == null) {
             turnService.findUnfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
         }
-        drawer.attached(page, drawOpen());
+        publisher.attached(page, drawOpen());
     }
 
     private void questionsChanged() {
@@ -151,13 +151,13 @@ public final class TurnWatch implements AutoCloseable {
         List<Interruption> open = turnService.getOpenInterruptions(chat);
         for (Interruption question : List.copyOf(shown)) {
             if (!holds(open, question)) {
-                drawer.settled(question);
+                publisher.settled(question);
                 shown.remove(question);
             }
         }
         for (Interruption question : open) {
             if (!holds(shown, question)) {
-                drawer.asked(question);
+                publisher.asked(question);
                 shown.add(question);
             }
         }
@@ -174,7 +174,7 @@ public final class TurnWatch implements AutoCloseable {
 
     private void begin(TurnId turn) {
         drawn = turn;
-        drawing = drawer.draw(turn, turn.equals(missed));
+        drawing = publisher.draw(turn, turn.equals(missed));
     }
 
     @Override

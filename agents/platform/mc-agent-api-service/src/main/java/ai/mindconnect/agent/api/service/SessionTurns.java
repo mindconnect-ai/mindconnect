@@ -13,7 +13,6 @@ import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;

@@ -21,7 +21,6 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;

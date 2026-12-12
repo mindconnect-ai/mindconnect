@@ -4,11 +4,11 @@ import ai.mindconnect.agent.api.service.ChatDirectoryChange;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.ui.session.ChatAgentEdit;
+import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
-import ai.mindconnect.agent.chat.ui.workingdir.ChatDirectoryChoice;
+import ai.mindconnect.agent.chat.ui.directory.ChatDirectoryDialog;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
-import ai.mindconnect.agent.chat.ui.tool.ChatToolChoice;
+import ai.mindconnect.agent.chat.ui.tool.ChatToolDialog;
 import ai.mindconnect.agent.chat.ui.session.DefaultChat;
 import ai.mindconnect.agent.chat.ui.tool.SubAgentTest;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
@@ -30,9 +30,9 @@ class ChatDialogConfiguration {
     }
 
     @Bean
-    ChatAgentEdit chatAgentEdit(SessionManagement sessionManagement, PluginRegistry registry, ChatSetup setup,
+    ChatAgentCopyEditor chatAgentCopyEditor(SessionManagement sessionManagement, PluginRegistry registry, ChatSetup setup,
                                 DefaultChat defaultChat) {
-        return new ChatAgentEdit(sessionManagement, registry.get(AgentManagement.class), setup, defaultChat);
+        return new ChatAgentCopyEditor(sessionManagement, registry.get(AgentManagement.class), setup, defaultChat);
     }
 
     @Bean
@@ -41,16 +41,16 @@ class ChatDialogConfiguration {
     }
 
     @Bean
-    ChatToolChoice chatToolChoice(ChatAgentEdit agentEdit, ChatComposer composer, ChatSetup setup,
+    ChatToolDialog chatToolDialog(ChatAgentCopyEditor agentCopyEditor, ChatComposer composer, ChatSetup setup,
                                   PluginRegistry registry, SubAgentTest subAgentTest) {
-        return new ChatToolChoice(agentEdit, composer, setup, registry.get(AgentManagement.class), subAgentTest);
+        return new ChatToolDialog(agentCopyEditor, composer, setup, registry.get(AgentManagement.class), subAgentTest);
     }
 
     @Bean
-    ChatDirectoryChoice chatDirectoryChoice(ObjectProvider<WorkingDirBrowser> dirBrowser, ChatSetup setup,
+    ChatDirectoryDialog chatDirectoryDialog(ObjectProvider<WorkingDirBrowser> dirBrowser, ChatSetup setup,
                                             ChatDirectoryChange chatDirectoryChange, PluginRegistry registry,
                                             ChatComposer composer) {
-        return new ChatDirectoryChoice(dirBrowser.getIfAvailable(() -> new WorkingDirBrowser(setup.workingDirPolicy())),
+        return new ChatDirectoryDialog(dirBrowser.getIfAvailable(() -> new WorkingDirBrowser(setup.workingDirPolicy())),
                 chatDirectoryChange,
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted), composer);
     }

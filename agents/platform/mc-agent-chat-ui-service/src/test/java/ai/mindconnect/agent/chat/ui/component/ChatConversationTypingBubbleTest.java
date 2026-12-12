@@ -1,9 +1,6 @@
-package ai.mindconnect.agent.chat.ui.page;
+package ai.mindconnect.agent.chat.ui.component;
 
 import ai.mindconnect.agent.chat.ChatFixture;
-import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
-import ai.mindconnect.agent.chat.ui.component.MessageListComponent;
-import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -19,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * bottom of the conversation, goes while the turn waits for an answer, and
  * every way the turn can end takes it away again.
  */
-class ChatPageTypingBubbleTest {
+class ChatConversationTypingBubbleTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
@@ -30,7 +27,7 @@ class ChatPageTypingBubbleTest {
 
     private final ai.mindconnect.agent.management.domain.ManagedSession session =
             ChatFixture.session("u", AGENT, null, List.of());
-    private final ChatPage page = new ChatPage(session, AGENT, List.of(), null, false,
+    private final ChatConversationComponent page = new ChatConversationComponent(session, AGENT, List.of(), null, false,
             MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create());
 
     private List<JsonNode> ops(Object patch) {

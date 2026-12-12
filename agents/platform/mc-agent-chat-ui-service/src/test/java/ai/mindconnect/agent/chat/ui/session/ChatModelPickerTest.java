@@ -41,7 +41,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -106,7 +106,7 @@ class ChatModelPickerTest {
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
         fixture = new ChatUiFixture(registry, new SessionTurns(registry), mock(ChatOpening.class),
                 sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                new SessionStreams(), configs);
+                new ChatStreamBusRegistry(), configs);
     }
 
     @AfterEach

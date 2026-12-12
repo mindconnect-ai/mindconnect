@@ -13,7 +13,7 @@ import ai.mindconnect.agent.chat.ui.tool.SubAgentUiService;
 import ai.mindconnect.agent.chat.ui.tool.ToolConnectionUiService;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
-import ai.mindconnect.agent.chat.ui.workingdir.WorkingDirUiService;
+import ai.mindconnect.agent.chat.ui.directory.ChatDirectoryUiService;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ChatCallerTest {
 
     private static final List<Class<?>> UI_SERVICES = List.of(ChatSessionUiService.class, ChatSettingsUiService.class,
-            WorkingDirUiService.class, ChatToolUiService.class, SubAgentUiService.class, ToolConnectionUiService.class,
+            ChatDirectoryUiService.class, ChatToolUiService.class, SubAgentUiService.class, ToolConnectionUiService.class,
             ChatFileUiService.class, TurnUiService.class, RunningTurnUiService.class, DictationUiService.class,
             ChatStreamUiService.class);
 

@@ -53,7 +53,7 @@ class ChatActionUrlsTest {
 
     @Test
     void theFolderButtonIsOnlyThereWhereUsersMayChooseADirectory() throws Exception {
-        String dirsDialog = "\"url\":\"/chat/sessions/" + SESSION_VALUE + "/dirs-dialog\"";
+        String dirsDialog = "\"url\":\"/chat/sessions/" + SESSION_VALUE + "/directories-dialog\"";
 
         assertThat(json(new ChatFormComponent(SESSION, AGENT, false).render())).contains(dirsDialog);
         assertThat(json(new ChatFormComponent(SESSION, AGENT, false).withDirChoice(false).render()))

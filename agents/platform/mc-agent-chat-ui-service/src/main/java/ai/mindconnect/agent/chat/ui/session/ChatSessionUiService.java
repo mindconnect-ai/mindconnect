@@ -34,40 +34,42 @@ public class ChatSessionUiService {
 
     private final SessionOwnership ownership;
     private final ChatShellPage shellPage;
-    private final ChatAgentEdit agentEdit;
+    private final ChatSessionLifecycle lifecycle;
+    private final ChatAgentCopyEditor agentCopyEditor;
     private final SessionManagement sessionManagement;
 
-    public ChatSessionUiService(SessionOwnership ownership, ChatShellPage shellPage, ChatAgentEdit agentEdit,
-                                SessionManagement sessionManagement) {
+    public ChatSessionUiService(SessionOwnership ownership, ChatShellPage shellPage, ChatSessionLifecycle lifecycle,
+                                ChatAgentCopyEditor agentCopyEditor, SessionManagement sessionManagement) {
         this.ownership = ownership;
         this.shellPage = shellPage;
-        this.agentEdit = agentEdit;
+        this.lifecycle = lifecycle;
+        this.agentCopyEditor = agentCopyEditor;
         this.sessionManagement = sessionManagement;
     }
 
     @UiGet
     public UiPage home(@UiValue UserId user, UiSession uiSession) {
-        var sessions = shellPage.chats(user);
-        var latest = ChatLanding.pick(sessions, ShownChat.last(uiSession), shellPage::written)
+        var sessions = lifecycle.chats(user);
+        var latest = ChatLanding.pick(sessions, ChatVisitTracker.last(uiSession), lifecycle::written)
                 .flatMap(id -> ownership.owned(id, user));
         return latest.isEmpty() ? shellPage.emptyPage() : shell(latest.get(), sessions, uiSession);
     }
 
     @UiPost("/sessions")
     public UiPage createSession(@UiValue UserId user, UiSession uiSession) {
-        return shell(shellPage.create(user), shellPage.chats(user), uiSession);
+        return shell(lifecycle.create(user), lifecycle.chats(user), uiSession);
     }
 
     @UiGet("/sessions/{sessionId}")
     public UiResponse getSession(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user,
-                session -> shell(session, shellPage.historyOf(user, session), uiSession));
+                session -> shell(session, lifecycle.historyOf(user, session), uiSession));
     }
 
     @UiPost("/agents/{agentId}/sessions")
     public UiResponse startSession(String agentId, @UiValue UserId user, UiSession uiSession) {
-        return UiResponse.page(shellPage.start(AgentId.of(agentId), user, ManagedSession.CHAT)
-                .map(session -> shell(session, shellPage.historyOf(user, session), uiSession)));
+        return UiResponse.page(lifecycle.start(AgentId.of(agentId), user, ManagedSession.CHAT)
+                .map(session -> shell(session, lifecycle.historyOf(user, session), uiSession)));
     }
 
     @UiGet("/sessions/{sessionId}/rename")
@@ -79,20 +81,20 @@ public class ChatSessionUiService {
     @UiPost("/sessions/{sessionId}/rename")
     public UiResponse rename(String sessionId, Map<String, Object> raw, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, session -> shell(
-                shellPage.rename(session.id(), new FormBody(raw).str("title")), shellPage.chats(user), uiSession));
+                lifecycle.rename(session.id(), new FormBody(raw).str("title")), lifecycle.chats(user), uiSession));
     }
 
     @UiPost("/sessions/{sessionId}/delete")
     public UiResponse deleteSession(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, session -> shell(
-                shellPage.deleteToNewest(session.id(), user), shellPage.chats(user), uiSession));
+                lifecycle.deleteToNewest(session.id(), user), lifecycle.chats(user), uiSession));
     }
 
     @UiPost("/sessions/{sessionId}/fork-on-current-agent")
     public UiResponse forkOnCurrentAgent(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.answer(ownership, sessionId, user, session -> UiResponse.page(
-                agentEdit.forkOnCurrentAgent(session)
-                        .map(forked -> shell(forked, shellPage.historyOf(user, forked), uiSession))));
+                agentCopyEditor.forkOnCurrentAgent(session)
+                        .map(forked -> shell(forked, lifecycle.historyOf(user, forked), uiSession))));
     }
 
     @UiPost("/sessions/{sessionId}/fork-as-child")
@@ -100,12 +102,12 @@ public class ChatSessionUiService {
         return OwnedChat.page(ownership, sessionId, user, parent -> {
             ManagedSession child = sessionManagement.forkAsChild(parent.id());
             log.info("Chat {} branched off into {}", sessionId, child.id().value());
-            return shell(child, shellPage.historyOf(user, child), uiSession);
+            return shell(child, lifecycle.historyOf(user, child), uiSession);
         });
     }
 
     UiPage shell(ManagedSession session, List<ManagedSession> sessions, UiSession uiSession) {
         return shellPage.page(session, sessions, ChatShellComponent.History.CHAT,
-                ShownChat.remember(uiSession, session.id()));
+                ChatVisitTracker.remember(uiSession, session.id()));
     }
 }

@@ -74,7 +74,7 @@ public final class DefaultChat {
     }
 
     private AgentDefinition fallbackAgent() {
-        var known = setup.toolOffer().registered();
+        var known = setup.toolCatalog().registered();
         String model = defaultLlmConfigName();
         if (model == null) {
             throw DomainException.invalid("There is no LLM config to chat with");

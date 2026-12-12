@@ -31,7 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -72,7 +72,7 @@ class ChatUiEndpointsOverHttpTest {
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
     @Autowired SessionFileService sessionFiles;
-    @Autowired ActiveStreams activeStreams;
+    @Autowired RunningTurnStreamRegistry runningTurnStreams;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;
 
@@ -110,8 +110,8 @@ class ChatUiEndpointsOverHttpTest {
                 java.util.Map.entry("POST", "/steer"), java.util.Map.entry("POST", "/queue"),
                 java.util.Map.entry("DELETE", "/waiting-messages/m1"),
                 java.util.Map.entry("GET", "/attach-dialog"), java.util.Map.entry("DELETE", "/chat-files?name=a.txt"),
-                java.util.Map.entry("GET", "/tool-results/m1"), java.util.Map.entry("GET", "/dirs-dialog"),
-                java.util.Map.entry("POST", "/dirs/use"), java.util.Map.entry("POST", "/dirs/remove?path=/tmp"),
+                java.util.Map.entry("GET", "/tool-results/m1"), java.util.Map.entry("GET", "/directories-dialog"),
+                java.util.Map.entry("POST", "/directories/use"), java.util.Map.entry("POST", "/directories/remove?path=/tmp"),
                 java.util.Map.entry("GET", "/tools-dialog"), java.util.Map.entry("GET", "/subagents-dialog"),
                 java.util.Map.entry("GET", "/subagents/test-dialog?agent=a"),
                 java.util.Map.entry("POST", "/subagents/test?agent=a"), java.util.Map.entry("GET", "/settings"));
@@ -170,10 +170,10 @@ class ChatUiEndpointsOverHttpTest {
         String own = SessionOwnership.channelOf(chatOf(DEV_USER).id());
         String foreign = SessionOwnership.channelOf(chatOf(SOMEONE_ELSE).id());
         AtomicBoolean stopped = new AtomicBoolean();
-        var ownHandle = new ActiveStreams.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
-        var foreignHandle = new ActiveStreams.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
-        activeStreams.register(ownHandle);
-        activeStreams.register(foreignHandle);
+        var ownHandle = new RunningTurnStreamRegistry.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
+        var foreignHandle = new RunningTurnStreamRegistry.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
+        runningTurnStreams.register(ownHandle);
+        runningTurnStreams.register(foreignHandle);
         try {
             String listed = rest.getForObject("/chat/streams", String.class);
             assertThat(listed).contains(own).doesNotContain(foreign);
@@ -183,8 +183,8 @@ class ChatUiEndpointsOverHttpTest {
                     .getStatusCode().value()).isEqualTo(204);
             assertThat(stopped).isTrue();
         } finally {
-            activeStreams.deregister(ownHandle);
-            activeStreams.deregister(foreignHandle);
+            runningTurnStreams.deregister(ownHandle);
+            runningTurnStreams.deregister(foreignHandle);
         }
     }
 

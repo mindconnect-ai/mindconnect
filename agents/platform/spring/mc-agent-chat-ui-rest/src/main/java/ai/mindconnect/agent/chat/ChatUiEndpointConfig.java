@@ -11,7 +11,7 @@ import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
 import ai.mindconnect.agent.chat.ui.tool.ChatToolUiService;
 import ai.mindconnect.agent.chat.ui.tool.SubAgentUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
-import ai.mindconnect.agent.chat.ui.workingdir.WorkingDirUiService;
+import ai.mindconnect.agent.chat.ui.directory.ChatDirectoryUiService;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRequest;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -36,7 +36,7 @@ import java.util.Set;
 public class ChatUiEndpointConfig {
 
     static final Set<Class<?>> REFUSALS_AS_TOAST = Set.of(ChatSessionUiService.class, ChatSettingsUiService.class,
-            WorkingDirUiService.class, ChatToolUiService.class, SubAgentUiService.class, TurnUiService.class);
+            ChatDirectoryUiService.class, ChatToolUiService.class, SubAgentUiService.class, TurnUiService.class);
 
     @Bean
     UiRequestCustomizer chatCallerOfTheRequest(CurrentUsers currentUsers) {

@@ -30,9 +30,9 @@ import java.util.stream.Collectors;
  * Chat UI: changes the chat's own copy of its agent — agent, model and prompt in the settings, tools and
  * sub-agents in the pickers — and leaves the stored agent as it is.
  */
-public final class ChatAgentEdit {
+public final class ChatAgentCopyEditor {
 
-    private static final Logger log = LoggerFactory.getLogger(ChatAgentEdit.class);
+    private static final Logger log = LoggerFactory.getLogger(ChatAgentCopyEditor.class);
     private static final String CHAT_GROUP = "assistants";
 
     private final SessionManagement sessionManagement;
@@ -40,7 +40,7 @@ public final class ChatAgentEdit {
     private final ChatSetup setup;
     private final DefaultChat defaultChat;
 
-    public ChatAgentEdit(SessionManagement sessionManagement, AgentManagement agentManagement, ChatSetup setup,
+    public ChatAgentCopyEditor(SessionManagement sessionManagement, AgentManagement agentManagement, ChatSetup setup,
                          DefaultChat defaultChat) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
@@ -137,7 +137,7 @@ public final class ChatAgentEdit {
     private List<ToolBinding> pickTools(ManagedAgent def, Map<String, Boolean> chosen) {
         var byName = def.definition().tools().stream().collect(Collectors.toMap(
                 ToolBinding::name, t -> t, (a, b) -> a));
-        var known = setup.toolOffer().registered();
+        var known = setup.toolCatalog().registered();
         var picked = new LinkedHashMap<String, ToolBinding>();
         for (var t : def.definition().tools()) {
             if (!known.contains(t.name())) {

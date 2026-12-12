@@ -23,19 +23,19 @@ public class ChatStreamUiService {
 
     public static final String API = "/chat/streams";
 
-    private final ActiveStreams activeStreams;
-    private final SessionStreams sessionStreams;
+    private final RunningTurnStreamRegistry runningTurnStreams;
+    private final ChatStreamBusRegistry streamBuses;
     private final SessionOwnership ownership;
 
-    public ChatStreamUiService(ActiveStreams activeStreams, SessionStreams sessionStreams, SessionOwnership ownership) {
-        this.activeStreams = activeStreams;
-        this.sessionStreams = sessionStreams;
+    public ChatStreamUiService(RunningTurnStreamRegistry runningTurnStreams, ChatStreamBusRegistry streamBuses, SessionOwnership ownership) {
+        this.runningTurnStreams = runningTurnStreams;
+        this.streamBuses = streamBuses;
         this.ownership = ownership;
     }
 
     @UiGet
     public UiResponse list(@UiValue UserId user) {
-        return UiResponse.json(activeStreams.snapshot().stream()
+        return UiResponse.json(runningTurnStreams.snapshot().stream()
                 .filter(handle -> owned(handle.channelId(), user))
                 .map(handle -> Map.of("channelId", handle.channelId(), "label", handle.label(),
                         "returnHref", handle.returnHref(), "startedAt", handle.startedAt().toString()))
@@ -44,7 +44,7 @@ public class ChatStreamUiService {
 
     @UiDelete("/{channelId}")
     public UiResponse cancel(String channelId, @UiValue UserId user) {
-        return owned(channelId, user) && activeStreams.cancel(channelId) ? UiResponse.done()
+        return owned(channelId, user) && runningTurnStreams.cancel(channelId) ? UiResponse.done()
                 : UiResponse.notFound();
     }
 
@@ -53,9 +53,9 @@ public class ChatStreamUiService {
         if (!owned(channelId, user)) {
             return UiResponse.notFound();
         }
-        var handle = activeStreams.findHandle(channelId);
-        return UiResponse.stream(channelId, handle.map(ActiveStreams.Handle::label).orElse("Agent"),
-                handle.map(ActiveStreams.Handle::returnHref).orElse(""), page -> attach(channelId, lastSeq, page));
+        var handle = runningTurnStreams.findHandle(channelId);
+        return UiResponse.stream(channelId, handle.map(RunningTurnStreamRegistry.Handle::label).orElse("Agent"),
+                handle.map(RunningTurnStreamRegistry.Handle::returnHref).orElse(""), page -> attach(channelId, lastSeq, page));
     }
 
     private boolean owned(String channelId, UserId user) {
@@ -63,10 +63,10 @@ public class ChatStreamUiService {
     }
 
     private void attach(String channelId, long cursor, UiEventSink page) {
-        var bus = sessionStreams.bus(channelId);
+        var bus = streamBuses.bus(channelId);
         try {
             bus.attach(page, cursor, catchUp(channelId));
-            sessionStreams.pageAttached(channelId, page);
+            streamBuses.pageAttached(channelId, page);
         } catch (RuntimeException e) {
             bus.detach(page);
             page.close();
@@ -76,7 +76,7 @@ public class ChatStreamUiService {
 
     private List<StreamBus.Event> catchUp(String channelId) {
         var prelude = new ArrayList<StreamBus.Event>();
-        sessionStreams.catchUp(channelId).ifPresent(c -> {
+        streamBuses.catchUp(channelId).ifPresent(c -> {
             for (String card : c.cardPatches()) {
                 prelude.add(new StreamBus.Event(0, "patch", card));
             }

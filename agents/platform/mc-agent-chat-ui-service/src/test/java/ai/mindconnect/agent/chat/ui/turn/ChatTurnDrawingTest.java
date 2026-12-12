@@ -50,7 +50,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -119,7 +119,7 @@ class ChatTurnDrawingTest {
     private final CountDownLatch holdMayFinish = new CountDownLatch(1);
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
-    private final SessionStreams sessionStreams = new SessionStreams();
+    private final ChatStreamBusRegistry streamBuses = new ChatStreamBusRegistry();
     private ManagementRuntime runtime;
     private final UiSession uiSession = UiSession.inMemory();
     private ChatUiFixture fixture;
@@ -165,7 +165,7 @@ class ChatTurnDrawingTest {
         var sessionTurns = new SessionTurns(registry);
         var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
         fixture = new ChatUiFixture(registry, sessionTurns, mock(ChatOpening.class),
-                runtime.in(Scope.local()).sessionManagement(), json, sessionStreams,
+                runtime.in(Scope.local()).sessionManagement(), json, streamBuses,
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
         turn = fixture.turn;
         turnActions = fixture.runningTurn;
@@ -242,7 +242,7 @@ class ChatTurnDrawingTest {
 
         assertThat(reloaded).contains(runningCard()).contains("slow — running").contains("chat-form--streaming")
                 .doesNotContain("interruption-c1");
-        assertThat(sessionStreams.catchUp(SessionOwnership.channelOf(chat)).orElseThrow().bubblePatch())
+        assertThat(streamBuses.catchUp(SessionOwnership.channelOf(chat)).orElseThrow().bubblePatch())
                 .as("a page joining now gets the typing bubble").contains("chat-typing");
     }
 
@@ -257,7 +257,7 @@ class ChatTurnDrawingTest {
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
         Page page = attach();
-        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), page.sink);
+        streamBuses.pageAttached(SessionOwnership.channelOf(chat), page.sink);
 
         page.waitFor(frame -> frame.contains("chat-form--streaming"));
         page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
@@ -574,7 +574,7 @@ class ChatTurnDrawingTest {
         int secondAt = page.frames.size();
 
         Page second = attach();
-        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), second.sink);
+        streamBuses.pageAttached(SessionOwnership.channelOf(chat), second.sink);
         second.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
 
         turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
@@ -844,7 +844,7 @@ class ChatTurnDrawingTest {
 
     private Page attach() {
         Page page = new Page();
-        sessionStreams.bus(SessionOwnership.channelOf(chat)).attach(page.sink, 0);
+        streamBuses.bus(SessionOwnership.channelOf(chat)).attach(page.sink, 0);
         return page;
     }
 

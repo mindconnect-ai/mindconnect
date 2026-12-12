@@ -2,24 +2,25 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
-import ai.mindconnect.agent.chat.ui.common.ToolOffer;
-import ai.mindconnect.agent.chat.ui.session.ChatAgentEdit;
+import ai.mindconnect.agent.chat.ui.common.ChatToolCatalog;
+import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
+import ai.mindconnect.agent.chat.ui.session.ChatSessionLifecycle;
 import ai.mindconnect.agent.chat.ui.session.ChatShellPage;
 import ai.mindconnect.agent.chat.ui.session.DefaultChat;
-import ai.mindconnect.agent.chat.ui.tool.ChatToolChoice;
+import ai.mindconnect.agent.chat.ui.tool.ChatToolDialog;
 import ai.mindconnect.agent.chat.ui.tool.SubAgentTest;
-import ai.mindconnect.agent.chat.ui.turn.ChatDrawer;
+import ai.mindconnect.agent.chat.ui.turn.ChatStreamPublisher;
 import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
-import ai.mindconnect.agent.chat.ui.turn.ConversationFactory;
+import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -47,37 +48,38 @@ public final class ChatUiFixture {
     public final SessionOwnership ownership;
 
     public ChatUiFixture(PluginRegistry registry, SessionTurns sessionTurns, ChatOpening chatOpener,
-                  SessionManagement sessionManagement, ObjectMapper json, SessionStreams sessionStreams,
+                  SessionManagement sessionManagement, ObjectMapper json, ChatStreamBusRegistry streamBuses,
                   LlmConfigService llmConfigService) {
         ToolRegistry toolRegistry = mock(ToolRegistry.class);
-        ActiveStreams activeStreams = new ActiveStreams();
+        RunningTurnStreamRegistry runningTurnStreams = new RunningTurnStreamRegistry();
         SessionFileService files = mock(SessionFileService.class);
         AgentManagement agentManagement = registry.get(AgentManagement.class);
         SessionOwnership ownership = new SessionOwnership(registry);
         ChatSetup setup = new ChatSetup(llmConfigService, EnvVarResolver.system(), null,
                 WorkingDirPolicy.unrestricted(), ChatHost.NONE,
                 new ConnectionChipComponent(toolRegistry, ChatConnectionSource.NONE),
-                new ToolOffer(toolRegistry, registry));
-        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, files, activeStreams, setup);
+                new ChatToolCatalog(toolRegistry, registry));
+        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, files, runningTurnStreams, setup);
         DefaultChat defaultChat = new DefaultChat(agentManagement, sessionManagement, chatOpener, registry, setup);
-        ChatAgentEdit agentEdit = new ChatAgentEdit(sessionManagement, agentManagement, setup, defaultChat);
-        ChatToolChoice toolChoice = new ChatToolChoice(agentEdit, composer, setup, agentManagement,
+        ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup, defaultChat);
+        ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement,
                 new SubAgentTest(sessionManagement, sessionTurns, registry));
-        ConversationFactory conversationFactory = new ConversationFactory(sessionManagement, registry, json,
-                activeStreams, sessionStreams, files, setup);
-        ChatShellPage shellPage = new ChatShellPage(sessionManagement, agentManagement, conversationFactory,
-                sessionStreams, sessionTurns, setup, defaultChat);
-        ChatDrawer drawer = new ChatDrawer(registry, sessionManagement, activeStreams, sessionStreams, sessionTurns,
-                conversationFactory, json);
-        drawer.watchSessions();
-        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurns, sessionStreams,
-                conversationFactory, drawer);
+        ChatConversationLoader conversationLoader = new ChatConversationLoader(sessionManagement, registry, json,
+                runningTurnStreams, streamBuses, files, setup);
+        ChatShellPage shellPage = new ChatShellPage(sessionManagement, agentManagement, conversationLoader,
+                streamBuses, sessionTurns, setup);
+        ChatSessionLifecycle lifecycle = new ChatSessionLifecycle(sessionManagement, defaultChat);
+        ChatStreamPublisher streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses, sessionTurns,
+                conversationLoader, json);
+        streamPublisher.watchSessions();
+        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurns, streamBuses,
+                conversationLoader, streamPublisher);
         this.ownership = ownership;
         this.turnControl = turnControl;
-        this.chatSession = new ChatSessionUiService(ownership, shellPage, agentEdit, sessionManagement);
-        this.chatSettings = new ChatSettingsUiService(ownership, agentEdit, shellPage);
+        this.chatSession = new ChatSessionUiService(ownership, shellPage, lifecycle, agentCopyEditor, sessionManagement);
+        this.chatSettings = new ChatSettingsUiService(ownership, agentCopyEditor, shellPage, lifecycle);
         this.turn = new TurnUiService(ownership, turnControl);
-        this.runningTurn = new RunningTurnUiService(sessionTurns, sessionStreams, ownership, drawer, turnControl);
+        this.runningTurn = new RunningTurnUiService(sessionTurns, streamBuses, ownership, streamPublisher, turnControl);
     }
 
     public static Object body(UiResponse response) {

@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SessionStreamsCatchUpTest {
 
-    private final SessionStreams streams = new SessionStreams();
+    private final ChatStreamBusRegistry streams = new ChatStreamBusRegistry();
 
     @Test
     void aCardIsReplacedInPlaceAndKeepsItsOrder() {

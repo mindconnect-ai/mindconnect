@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.chat.ui.workingdir;
+package ai.mindconnect.agent.chat.ui.directory;
 
 import ai.mindconnect.agent.api.service.ChatDirectoryChange;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
@@ -19,14 +19,14 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /** Chat UI: the dialog that browses the server's folders and sets the chat's working and additional directories. */
-public final class ChatDirectoryChoice {
+public final class ChatDirectoryDialog {
 
     private final WorkingDirBrowser dirBrowser;
     private final ChatDirectoryChange chatDirectoryChange;
     private final SessionDirectoryPolicy directoryPolicy;
     private final ChatComposer composer;
 
-    public ChatDirectoryChoice(WorkingDirBrowser dirBrowser, ChatDirectoryChange chatDirectoryChange,
+    public ChatDirectoryDialog(WorkingDirBrowser dirBrowser, ChatDirectoryChange chatDirectoryChange,
                                SessionDirectoryPolicy directoryPolicy, ChatComposer composer) {
         this.dirBrowser = dirBrowser;
         this.chatDirectoryChange = chatDirectoryChange;

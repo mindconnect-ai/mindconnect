@@ -6,7 +6,7 @@ import ai.mindconnect.agent.chat.ui.route.DictationRoutes;
 import ai.mindconnect.agent.chat.ui.route.RunningTurnRoutes;
 import ai.mindconnect.agent.chat.ui.route.ChatStreamRoutes;
 import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
-import ai.mindconnect.agent.chat.ui.route.WorkingDirRoutes;
+import ai.mindconnect.agent.chat.ui.route.ChatDirectoryRoutes;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -24,7 +24,7 @@ import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.SessionId;
 
 /**
- * The chat composer at the bottom of a {@code ChatPage}: a textarea that stays
+ * The chat composer at the bottom of a {@code ChatConversationComponent}: a textarea that stays
  * editable while a turn streams, with Send in the idle state. While a turn runs
  * Send (and Enter) says the message into the turn, which takes it up before the
  * model is asked again; "Send after this turn" (and Alt+Enter, in
@@ -118,7 +118,7 @@ public final class ChatFormComponent implements UiComponent {
     private UiAction dirAction() {
         String label = workingDir == null ? "Directory" : DirectoryLabel.label(workingDir, sessionId);
         return UiAction.secondary("dir", label).icon("folder")
-                .onClick(WorkingDirRoutes.dirDialog(sessionId.value()))
+                .onClick(ChatDirectoryRoutes.dialog(sessionId.value()))
                 .<UiAction>withCssClass("chat-model-btn");
     }
 

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui.common;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatAttachmentsComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
@@ -24,15 +24,15 @@ public final class ChatComposer {
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final SessionFileService sessionFileService;
-    private final ActiveStreams activeStreams;
+    private final RunningTurnStreamRegistry runningTurnStreams;
     private final ChatSetup setup;
 
     public ChatComposer(SessionManagement sessionManagement, AgentManagement agentManagement,
-                        SessionFileService sessionFileService, ActiveStreams activeStreams, ChatSetup setup) {
+                        SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreams, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
         this.sessionFileService = sessionFileService;
-        this.activeStreams = activeStreams;
+        this.runningTurnStreams = runningTurnStreams;
         this.setup = setup;
     }
 
@@ -42,11 +42,11 @@ public final class ChatComposer {
 
     public UiPatch.Operation refresh(ManagedSession session) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
-        boolean streaming = activeStreams.findHandle(SessionOwnership.channelOf(session.id())).isPresent();
+        boolean streaming = runningTurnStreams.findHandle(SessionOwnership.channelOf(session.id())).isPresent();
         var form = new ChatFormComponent(session.id(), ChatAgent.id(agent), streaming)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(session.id()))
-                .withAgentCounts(agent, setup.toolOffer().names())
+                .withAgentCounts(agent, setup.toolCatalog().names())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
                 .withDirChoice(setup.dirChoice())
                 .withVoice(setup.voicePath());

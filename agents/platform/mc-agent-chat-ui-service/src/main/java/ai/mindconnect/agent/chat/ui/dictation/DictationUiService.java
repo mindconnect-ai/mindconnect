@@ -5,7 +5,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
@@ -42,13 +42,13 @@ public class DictationUiService {
 
     private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
     private final SessionOwnership ownership;
-    private final ActiveStreams activeStreams;
+    private final RunningTurnStreamRegistry runningTurnStreams;
 
     public DictationUiService(Supplier<Optional<LlmTranscriptionGateway>> transcription, SessionOwnership ownership,
-                              ActiveStreams activeStreams) {
+                              RunningTurnStreamRegistry runningTurnStreams) {
         this.transcription = transcription;
         this.ownership = ownership;
-        this.activeStreams = activeStreams;
+        this.runningTurnStreams = runningTurnStreams;
     }
 
     @UiPost("/transcribe")
@@ -79,7 +79,7 @@ public class DictationUiService {
             return toast(UiToast.error("The model heard nothing in the recording.").title("Nothing recognised"));
         }
         log.info("Dictated {} characters into session {}", spoken.length(), chat);
-        if (activeStreams.findHandle(SessionOwnership.channelOf(chat)).isPresent()) {
+        if (runningTurnStreams.findHandle(SessionOwnership.channelOf(chat)).isPresent()) {
             return toast(UiToast.info(spoken).title("Heard while the agent was answering").sticky());
         }
         return UiResponse.patch(UiPatch.of().patch(UiPatch.Operation.replace(

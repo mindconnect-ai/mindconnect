@@ -1,0 +1,77 @@
+package ai.mindconnect.agent.chat.ui.session;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Chat UI: the user's chats, listed, opened, renamed and deleted on the way to the shell page. */
+public final class ChatSessionLifecycle {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatSessionLifecycle.class);
+
+    private final SessionManagement sessionManagement;
+    private final DefaultChat defaultChat;
+
+    public ChatSessionLifecycle(SessionManagement sessionManagement, DefaultChat defaultChat) {
+        this.sessionManagement = sessionManagement;
+        this.defaultChat = defaultChat;
+    }
+
+    public List<ManagedSession> chats(UserId user) {
+        return sessionManagement.getSessions(user).stream()
+                .filter(session -> ManagedSession.CHAT.equals(session.type()))
+                .toList();
+    }
+
+    public List<ManagedSession> historyOf(UserId user, ManagedSession session) {
+        if (ManagedSession.CHAT.equals(session.type())) {
+            return chats(user);
+        }
+        String agentId = session.agentId().map(AgentId::value).orElse(null);
+        return sessionManagement.getSessions(user).stream()
+                .filter(listed -> session.type().equals(listed.type())
+                        && Objects.equals(listed.agentId().map(AgentId::value).orElse(null), agentId))
+                .toList();
+    }
+
+    public boolean written(ManagedSession chat) {
+        try {
+            return !sessionManagement.getMessages(chat.id()).isEmpty();
+        } catch (RuntimeException e) {
+            log.debug("Could not tell whether chat {} is empty: {}", chat.id(), e.toString());
+            return true;
+        }
+    }
+
+    public ManagedSession create(UserId user) {
+        var session = defaultChat.open(user);
+        log.info("New chat {}", session.id());
+        return session;
+    }
+
+    public Optional<ManagedSession> start(AgentId agentId, UserId user, String type) {
+        return defaultChat.open(agentId, user, type);
+    }
+
+    public ManagedSession rename(SessionId sessionId, String title) {
+        if (title != null && !title.isBlank()) {
+            sessionManagement.rename(sessionId, title.trim());
+        }
+        return sessionManagement.getSession(sessionId);
+    }
+
+    public ManagedSession deleteToNewest(SessionId sessionId, UserId user) {
+        sessionManagement.delete(sessionId);
+        log.info("Chat {} deleted", sessionId);
+        var sessions = chats(user);
+        return sessions.isEmpty() ? defaultChat.open(user) : sessions.get(0);
+    }
+}

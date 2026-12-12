@@ -41,7 +41,7 @@ import static org.mockito.Mockito.mock;
  * Chat UI tests: the watch draws every turn of the chat once, a turn begun unwatched late from the store, and
  * keeps the pages' questions in step with the turn service.
  */
-class TurnWatchTest {
+class ChatSessionTreeWatcherTest {
 
     private static final SessionId CHAT = SessionId.of("chat");
     private static final SessionId SUB = SessionId.of("sub");
@@ -56,8 +56,8 @@ class TurnWatchTest {
     private final Map<TurnId, List<TurnMessage>> written = new java.util.HashMap<>();
     private final Map<TurnId, Turn> told = new java.util.HashMap<>();
 
-    private final SessionService sessionService = mock(SessionService.class, TurnWatchTest::unexpected);
-    private final TurnService turnService = mock(TurnService.class, TurnWatchTest::unexpected);
+    private final SessionService sessionService = mock(SessionService.class, ChatSessionTreeWatcherTest::unexpected);
+    private final TurnService turnService = mock(TurnService.class, ChatSessionTreeWatcherTest::unexpected);
 
     private static Object unexpected(InvocationOnMock call) {
         throw new UnsupportedOperationException(call.getMethod().getName());
@@ -103,8 +103,8 @@ class TurnWatchTest {
     private final List<Drawing> drawings = new ArrayList<>();
     private final List<String> drawn = new ArrayList<>();
 
-    private TurnWatch watch() {
-        return new TurnWatch(sessionService, turnService, CHAT, new TurnWatch.Drawer() {
+    private ChatSessionTreeWatcher watch() {
+        return new ChatSessionTreeWatcher(sessionService, turnService, CHAT, new ChatSessionTreeWatcher.Publisher() {
             @Override
             public TurnListener draw(TurnId turn, boolean late) {
                 Drawing drawing = new Drawing(turn, late, new ArrayList<>());
@@ -244,7 +244,7 @@ class TurnWatchTest {
     void a_question_asked_before_anybody_heard_the_chat_is_drawn_when_a_page_attaches() {
         unfinished = turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question("c1", CHAT, FIRST));
         open = List.of(question("c1", CHAT, FIRST));
-        TurnWatch watch = watch();
+        ChatSessionTreeWatcher watch = watch();
 
         watch.pageAttached(PAGE);
         assertThat(drawn).containsExactly("asked c1", "attached [c1]");
@@ -317,7 +317,7 @@ class TurnWatchTest {
 
     @Test
     void a_page_rendered_is_given_the_list_and_the_attached_pages_are_brought_to_it() {
-        TurnWatch watch = watch();
+        ChatSessionTreeWatcher watch = watch();
         tellAsked(question("c1", CHAT, FIRST));
         open = List.of(question("c2", SUB, SUB_TURN));
 
@@ -448,7 +448,7 @@ class TurnWatchTest {
     @Test
     void a_turn_under_way_before_the_watch_heard_the_chat_is_drawn_late_as_a_page_attaches() {
         unfinished = turn(FIRST);
-        TurnWatch watch = watch();
+        ChatSessionTreeWatcher watch = watch();
         assertThat(drawings).as("nobody attached yet").isEmpty();
 
         watch.pageAttached(PAGE);
@@ -472,7 +472,7 @@ class TurnWatchTest {
 
     @Test
     void a_turn_that_begins_after_the_watch_heard_the_chat_is_not_late_even_when_a_page_attaches_first() {
-        TurnWatch watch = watch();
+        ChatSessionTreeWatcher watch = watch();
         watch.pageAttached(PAGE);
         assertThat(drawings).as("nothing runs").isEmpty();
 
@@ -488,7 +488,7 @@ class TurnWatchTest {
 
     @Test
     void a_session_stream_opens_its_watch_once_and_hands_it_each_page_that_attaches() {
-        SessionStreams streams = new SessionStreams();
+        ChatStreamBusRegistry streams = new ChatStreamBusRegistry();
         AtomicInteger opened = new AtomicInteger();
         unfinished = turn(FIRST);
         streams.watchWith(channelId -> {

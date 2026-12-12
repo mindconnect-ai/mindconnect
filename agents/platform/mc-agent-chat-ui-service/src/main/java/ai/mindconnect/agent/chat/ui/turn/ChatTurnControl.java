@@ -3,7 +3,7 @@ package ai.mindconnect.agent.chat.ui.turn;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -30,18 +30,18 @@ public final class ChatTurnControl {
 
     private final SessionManagement sessionManagement;
     private final SessionTurns sessionTurns;
-    private final SessionStreams sessionStreams;
-    private final ConversationFactory conversationFactory;
-    private final ChatDrawer drawer;
+    private final ChatStreamBusRegistry streamBuses;
+    private final ChatConversationLoader conversationLoader;
+    private final ChatStreamPublisher streamPublisher;
 
     public ChatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
-                           SessionStreams sessionStreams, ConversationFactory conversationFactory,
-                           ChatDrawer drawer) {
+                           ChatStreamBusRegistry streamBuses, ChatConversationLoader conversationLoader,
+                           ChatStreamPublisher streamPublisher) {
         this.sessionManagement = sessionManagement;
         this.sessionTurns = sessionTurns;
-        this.sessionStreams = sessionStreams;
-        this.conversationFactory = conversationFactory;
-        this.drawer = drawer;
+        this.streamBuses = streamBuses;
+        this.conversationLoader = conversationLoader;
+        this.streamPublisher = streamPublisher;
     }
 
     public void submit(SessionId sessionId, String text) {
@@ -83,7 +83,7 @@ public final class ChatTurnControl {
         }
         sessionManagement.deleteMessagesFrom(sessionId, seq);
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
-        drawer.publish(sessionId, conversationFactory.chatPage(session).headerOnly());
+        streamPublisher.publish(sessionId, conversationLoader.load(session).headerOnly());
         submit(sessionId, parts);
         return true;
     }
@@ -94,7 +94,7 @@ public final class ChatTurnControl {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
         sessionManagement.deleteMessagesFrom(session.id(), fromSeq);
-        return conversationFactory.chatPage(session).headerOnly();
+        return conversationLoader.load(session).headerOnly();
     }
 
     public boolean cancel(SessionId sessionId) {
@@ -104,7 +104,7 @@ public final class ChatTurnControl {
     }
 
     private void submit(SessionId sessionId, List<ContentPart> input) {
-        sessionStreams.bus(SessionOwnership.channelOf(sessionId));
+        streamBuses.bus(SessionOwnership.channelOf(sessionId));
         sessionTurns.submit(sessionId, input, TurnListener.NOBODY);
     }
 }

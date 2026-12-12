@@ -12,12 +12,12 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Chat UI: the tools the chat offers to switch on, by group, and every tool the registry knows. */
-public final class ToolOffer {
+public final class ChatToolCatalog {
 
     private final ToolRegistry toolRegistry;
     private final PluginRegistry registry;
 
-    public ToolOffer(ToolRegistry toolRegistry, PluginRegistry registry) {
+    public ChatToolCatalog(ToolRegistry toolRegistry, PluginRegistry registry) {
         this.toolRegistry = toolRegistry;
         this.registry = registry;
     }

@@ -13,13 +13,13 @@ import java.util.Optional;
  * beside it; a tool-call message without it has readable text only inside
  * its thinking blocks, which are read as the fallback.
  */
-final class Thinking {
+final class StoredThinking {
 
     private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
 
     record Thought(String text, Long durationMs) { }
 
-    private Thinking() {
+    private StoredThinking() {
     }
 
     static Optional<Thought> of(ManagedMessage m) {

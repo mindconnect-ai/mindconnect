@@ -1,7 +1,6 @@
-package ai.mindconnect.agent.chat.ui.page;
+package ai.mindconnect.agent.chat.ui.component;
 
 import ai.mindconnect.agent.chat.ChatFixture;
-import ai.mindconnect.agent.chat.ui.component.MessageListComponent;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiText;
@@ -13,14 +12,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The badge about the agent's accounts sits right above the composer, and only when there is one. */
-class ChatPageConnectionBadgeTest {
+class ChatConversationConnectionBadgeTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ChatFixture.agent("coder", "", "", "cfg");
 
-    private ChatPage page() {
-        return new ChatPage(ChatFixture.session("u", AGENT, null, List.of()), AGENT, List.of(), null, false,
+    private ChatConversationComponent page() {
+        return new ChatConversationComponent(ChatFixture.session("u", AGENT, null, List.of()), AGENT, List.of(), null, false,
                 MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create());
     }
 

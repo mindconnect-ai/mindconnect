@@ -39,7 +39,7 @@ final class LiveThinking {
     }
 
     String start() {
-        nodeId = "task-think-" + scopeKey + "-" + TurnDrawing.liveNodeKey();
+        nodeId = "task-think-" + scopeKey + "-" + TurnPatchPublisher.liveNodeKey();
         startedAt = System.currentTimeMillis();
         lastPublishedAt = startedAt;
         text.setLength(0);

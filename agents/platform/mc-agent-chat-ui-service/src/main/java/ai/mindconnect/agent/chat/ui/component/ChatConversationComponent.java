@@ -1,7 +1,6 @@
-package ai.mindconnect.agent.chat.ui.page;
+package ai.mindconnect.agent.chat.ui.component;
 
 import ai.mindconnect.agent.ui.shared.ChatHost;
-import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -22,7 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * {@link ChatFormComponent} composer — and one {@code UiPatch} method per
  * event of a streaming turn.
  */
-public final class ChatPage {
+public final class ChatConversationComponent {
 
     private static UiPatch patch(UiPatch.Operation... ops) {
         var p = UiPatch.of();
@@ -38,7 +37,7 @@ public final class ChatPage {
     private final ChatFormComponent    chatForm;
     private final ObjectMapper json;
 
-    public ChatPage(ManagedSession session, ManagedAgent agent,
+    public ChatConversationComponent(ManagedSession session, ManagedAgent agent,
                     List<ManagedMessage> history, WorkingMemory memory,
                     boolean streaming,
                     MessageListComponent.StoredCallReader callReader, ObjectMapper json) {
@@ -56,22 +55,22 @@ public final class ChatPage {
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null));
     }
 
-    public ChatPage withOfferedTools(java.util.Collection<String> offeredTools) {
+    public ChatConversationComponent withOfferedTools(java.util.Collection<String> offeredTools) {
         this.chatForm.withAgentCounts(agent, offeredTools);
         return this;
     }
 
-    public ChatPage withDirChoice(boolean allowed) {
+    public ChatConversationComponent withDirChoice(boolean allowed) {
         this.chatForm.withDirChoice(allowed);
         return this;
     }
 
-    public ChatPage withVoice(String webSocketPath) {
+    public ChatConversationComponent withVoice(String webSocketPath) {
         this.chatForm.withVoice(webSocketPath);
         return this;
     }
 
-    public ChatPage withChatHost(ChatHost chatHost) {
+    public ChatConversationComponent withChatHost(ChatHost chatHost) {
         this.messageListComponent.withOverflow(ChatOverflowMenu.of(session,
                 chatHost == null ? ChatHost.NONE : chatHost));
         return this;
@@ -79,17 +78,17 @@ public final class ChatPage {
 
     private java.util.List<UiPage.ActiveStream> activeStreams;
 
-    public ChatPage withActiveStreams(java.util.List<UiPage.ActiveStream> streams) {
+    public ChatConversationComponent withActiveStreams(java.util.List<UiPage.ActiveStream> streams) {
         this.activeStreams = streams;
         return this;
     }
 
-    public ChatPage withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
+    public ChatConversationComponent withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
         this.chatForm.withAttachments(attachments);
         return this;
     }
 
-    public ChatPage withModelLabel(String label) {
+    public ChatConversationComponent withModelLabel(String label) {
         chatForm.withModelLabel(label);
         return this;
     }

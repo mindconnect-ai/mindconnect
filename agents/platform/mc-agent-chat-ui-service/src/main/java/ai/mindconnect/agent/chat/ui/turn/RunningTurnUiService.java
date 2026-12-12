@@ -5,7 +5,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.chat.ui.component.WaitingMessagesComponent;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -35,17 +35,17 @@ public class RunningTurnUiService {
     private static final Logger log = LoggerFactory.getLogger(RunningTurnUiService.class);
 
     private final SessionTurns sessionTurns;
-    private final SessionStreams sessionStreams;
+    private final ChatStreamBusRegistry streamBuses;
     private final SessionOwnership ownership;
-    private final ChatDrawer drawer;
+    private final ChatStreamPublisher streamPublisher;
     private final ChatTurnControl turnControl;
 
-    public RunningTurnUiService(SessionTurns sessionTurns, SessionStreams sessionStreams, SessionOwnership ownership,
-                                ChatDrawer drawer, ChatTurnControl turnControl) {
+    public RunningTurnUiService(SessionTurns sessionTurns, ChatStreamBusRegistry streamBuses, SessionOwnership ownership,
+                                ChatStreamPublisher streamPublisher, ChatTurnControl turnControl) {
         this.sessionTurns = sessionTurns;
-        this.sessionStreams = sessionStreams;
+        this.streamBuses = streamBuses;
         this.ownership = ownership;
-        this.drawer = drawer;
+        this.streamPublisher = streamPublisher;
         this.turnControl = turnControl;
     }
 
@@ -85,7 +85,7 @@ public class RunningTurnUiService {
         List<ContentPart> content = List.of(new ContentPart.Text(text));
         boolean steered = steer && sessionTurns.steer(chat, content) == Steering.ACCEPTED;
         if (!steered) {
-            sessionStreams.bus(SessionOwnership.channelOf(chat));
+            streamBuses.bus(SessionOwnership.channelOf(chat));
             sessionTurns.submit(chat, content, TurnListener.NOBODY);
         }
         log.info("Chat {}: message {}", chat.value(), steered ? "said into the running turn" : "sent as a turn of its own");
@@ -94,6 +94,6 @@ public class RunningTurnUiService {
     }
 
     private void showWaiting(SessionId chat) {
-        drawer.publish(chat, WaitingMessagesComponent.replace(chat, sessionTurns.getWaitingMessages(chat)));
+        streamPublisher.publish(chat, WaitingMessagesComponent.replace(chat, sessionTurns.getWaitingMessages(chat)));
     }
 }

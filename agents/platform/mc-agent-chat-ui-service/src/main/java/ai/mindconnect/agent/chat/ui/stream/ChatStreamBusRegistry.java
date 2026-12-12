@@ -22,9 +22,9 @@ import java.util.function.Function;
  * Chat UI: one live {@link StreamBus} per chat session, outliving its turns, with the catch-up of the running
  * turn; a 25 s heartbeat keeps pages alive and drops a bus nobody listens to.
  */
-public class SessionStreams implements AutoCloseable {
+public class ChatStreamBusRegistry implements AutoCloseable {
 
-    private static final Logger log = LoggerFactory.getLogger(SessionStreams.class);
+    private static final Logger log = LoggerFactory.getLogger(ChatStreamBusRegistry.class);
 
     static final Duration HEARTBEAT = Duration.ofSeconds(25);
 
@@ -38,15 +38,15 @@ public class SessionStreams implements AutoCloseable {
         return t;
     });
 
-    public SessionStreams() {
+    public ChatStreamBusRegistry() {
         pulse.scheduleWithFixedDelay(this::beat,
                 HEARTBEAT.toSeconds(), HEARTBEAT.toSeconds(), TimeUnit.SECONDS);
     }
 
-    private final Map<String, TurnWatch> watches = new ConcurrentHashMap<>();
-    private volatile Function<String, TurnWatch> watcher = channelId -> null;
+    private final Map<String, ChatSessionTreeWatcher> watches = new ConcurrentHashMap<>();
+    private volatile Function<String, ChatSessionTreeWatcher> watcher = channelId -> null;
 
-    public void watchWith(Function<String, TurnWatch> watcher) {
+    public void watchWith(Function<String, ChatSessionTreeWatcher> watcher) {
         this.watcher = watcher;
     }
 
@@ -63,7 +63,7 @@ public class SessionStreams implements AutoCloseable {
         watch(channelId).ifPresent(watch -> watch.pageAttached(page));
     }
 
-    public Optional<TurnWatch> watch(String channelId) {
+    public Optional<ChatSessionTreeWatcher> watch(String channelId) {
         return Optional.ofNullable(watches.get(channelId));
     }
 
@@ -149,7 +149,7 @@ public class SessionStreams implements AutoCloseable {
     }
 
     private void closeWatch(String channelId) {
-        TurnWatch watch = watches.remove(channelId);
+        ChatSessionTreeWatcher watch = watches.remove(channelId);
         if (watch == null) return;
         try {
             watch.close();

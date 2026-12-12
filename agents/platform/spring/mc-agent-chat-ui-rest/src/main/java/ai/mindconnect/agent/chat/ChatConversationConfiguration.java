@@ -2,13 +2,14 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
-import ai.mindconnect.agent.chat.ui.turn.ChatDrawer;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
+import ai.mindconnect.agent.chat.ui.turn.ChatStreamPublisher;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
+import ai.mindconnect.agent.chat.ui.session.ChatSessionLifecycle;
 import ai.mindconnect.agent.chat.ui.session.ChatShellPage;
 import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
-import ai.mindconnect.agent.chat.ui.turn.ConversationFactory;
+import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
 import ai.mindconnect.agent.chat.ui.session.DefaultChat;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -22,37 +23,43 @@ import org.springframework.context.annotation.Configuration;
 class ChatConversationConfiguration {
 
     @Bean
-    ConversationFactory conversationFactory(SessionManagement sessionManagement, PluginRegistry registry,
-                                            ObjectMapper objectMapper, ActiveStreams activeStreams,
-                                            SessionStreams sessionStreams, SessionFileService sessionFileService,
+    ChatConversationLoader conversationLoader(SessionManagement sessionManagement, PluginRegistry registry,
+                                            ObjectMapper objectMapper, RunningTurnStreamRegistry runningTurnStreams,
+                                            ChatStreamBusRegistry streamBuses, SessionFileService sessionFileService,
                                             ChatSetup setup) {
-        return new ConversationFactory(sessionManagement, registry, objectMapper, activeStreams, sessionStreams,
+        return new ChatConversationLoader(sessionManagement, registry, objectMapper, runningTurnStreams, streamBuses,
                 sessionFileService, setup);
     }
 
     @Bean
     ChatShellPage chatShellPage(SessionManagement sessionManagement, PluginRegistry registry,
-                                ConversationFactory conversationFactory, SessionStreams sessionStreams,
-                                SessionTurns sessionTurns, ChatSetup setup, DefaultChat defaultChat) {
-        return new ChatShellPage(sessionManagement, registry.get(AgentManagement.class), conversationFactory,
-                sessionStreams, sessionTurns, setup, defaultChat);
+                                ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBuses,
+                                SessionTurns sessionTurns, ChatSetup setup) {
+        return new ChatShellPage(sessionManagement, registry.get(AgentManagement.class), conversationLoader,
+                streamBuses, sessionTurns, setup);
     }
 
     @Bean
-    ChatDrawer chatDrawer(PluginRegistry registry, SessionManagement sessionManagement, ActiveStreams activeStreams,
-                          SessionStreams sessionStreams, SessionTurns sessionTurns,
-                          ConversationFactory conversationFactory, ObjectMapper objectMapper) {
-        var drawer = new ChatDrawer(registry, sessionManagement, activeStreams, sessionStreams, sessionTurns,
-                conversationFactory, objectMapper);
-        drawer.watchSessions();
-        return drawer;
+    ChatSessionLifecycle chatSessionLifecycle(SessionManagement sessionManagement, DefaultChat defaultChat) {
+        return new ChatSessionLifecycle(sessionManagement, defaultChat);
+    }
+
+    @Bean
+    ChatStreamPublisher chatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement,
+                                            RunningTurnStreamRegistry runningTurnStreams,
+                                            ChatStreamBusRegistry streamBuses, SessionTurns sessionTurns,
+                                            ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
+        var streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses,
+                sessionTurns, conversationLoader, objectMapper);
+        streamPublisher.watchSessions();
+        return streamPublisher;
     }
 
     @Bean
     ChatTurnControl chatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
-                                    SessionStreams sessionStreams,
-                                    ConversationFactory conversationFactory, ChatDrawer drawer) {
-        return new ChatTurnControl(sessionManagement, sessionTurns, sessionStreams, conversationFactory,
-                drawer);
+                                    ChatStreamBusRegistry streamBuses,
+                                    ChatConversationLoader conversationLoader, ChatStreamPublisher streamPublisher) {
+        return new ChatTurnControl(sessionManagement, sessionTurns, streamBuses, conversationLoader,
+                streamPublisher);
     }
 }

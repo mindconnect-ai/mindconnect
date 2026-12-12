@@ -160,10 +160,10 @@ class AdminUiEndpointsOverHttpTest {
             "POST /chat/sessions/{sessionId}/queue", "DELETE /chat/sessions/{sessionId}/waiting-messages/{messageId}",
             "POST /chat/sessions/{sessionId}/messages", "POST /chat/sessions/{sessionId}/interruptions/answer",
             "POST /chat/sessions/{sessionId}/messages/{seq}/regenerate", "DELETE /chat/sessions/{sessionId}/messages",
-            "GET /chat/sessions/{sessionId}/dirs-dialog", "GET /chat/sessions/{sessionId}/dirs",
-            "POST /chat/sessions/{sessionId}/dirs/go", "POST /chat/sessions/{sessionId}/dirs/use",
-            "POST /chat/sessions/{sessionId}/dirs/create", "POST /chat/sessions/{sessionId}/dirs/add",
-            "POST /chat/sessions/{sessionId}/dirs/remove");
+            "GET /chat/sessions/{sessionId}/directories-dialog", "GET /chat/sessions/{sessionId}/directories",
+            "POST /chat/sessions/{sessionId}/directories/go", "POST /chat/sessions/{sessionId}/directories/use",
+            "POST /chat/sessions/{sessionId}/directories/create", "POST /chat/sessions/{sessionId}/directories/add",
+            "POST /chat/sessions/{sessionId}/directories/remove");
     private static final AtomicReference<Path> DATA = new AtomicReference<>();
 
     @DynamicPropertySource

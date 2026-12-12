@@ -21,33 +21,36 @@ public class ChatSettingsUiService {
     public static final String API = "/chat/sessions/{sessionId}/settings";
 
     private final SessionOwnership ownership;
-    private final ChatAgentEdit agentEdit;
+    private final ChatAgentCopyEditor agentCopyEditor;
     private final ChatShellPage shellPage;
+    private final ChatSessionLifecycle lifecycle;
 
-    public ChatSettingsUiService(SessionOwnership ownership, ChatAgentEdit agentEdit, ChatShellPage shellPage) {
+    public ChatSettingsUiService(SessionOwnership ownership, ChatAgentCopyEditor agentCopyEditor, ChatShellPage shellPage,
+                                 ChatSessionLifecycle lifecycle) {
         this.ownership = ownership;
-        this.agentEdit = agentEdit;
+        this.agentCopyEditor = agentCopyEditor;
         this.shellPage = shellPage;
+        this.lifecycle = lifecycle;
     }
 
     @UiGet
     public UiResponse settingsDialog(String sessionId, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, agentEdit::settingsDialog);
+        return OwnedChat.patch(ownership, sessionId, user, agentCopyEditor::settingsDialog);
     }
 
     @UiPost("/agent")
     public UiResponse settingsAgentPicked(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
         return OwnedChat.patch(ownership, sessionId, user,
-                session -> agentEdit.settingsAgentPicked(session, new FormBody(raw == null ? Map.of() : raw)));
+                session -> agentCopyEditor.settingsAgentPicked(session, new FormBody(raw == null ? Map.of() : raw)));
     }
 
     @UiPost
     public UiResponse applySettings(String sessionId, Map<String, Object> raw, @UiValue UserId user,
                                     UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, session -> {
-            var applied = agentEdit.applySettings(session, new FormBody(raw));
-            return shellPage.page(applied, shellPage.chats(user), ChatShellComponent.History.CHAT,
-                    ShownChat.remember(uiSession, applied.id()));
+            var applied = agentCopyEditor.applySettings(session, new FormBody(raw));
+            return shellPage.page(applied, lifecycle.chats(user), ChatShellComponent.History.CHAT,
+                    ChatVisitTracker.remember(uiSession, applied.id()));
         });
     }
 }

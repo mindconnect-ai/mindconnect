@@ -18,27 +18,27 @@ public class ChatToolUiService {
     public static final String API = "/chat/sessions/{sessionId}";
 
     private final SessionOwnership ownership;
-    private final ChatToolChoice toolChoice;
+    private final ChatToolDialog toolDialog;
 
-    public ChatToolUiService(SessionOwnership ownership, ChatToolChoice toolChoice) {
+    public ChatToolUiService(SessionOwnership ownership, ChatToolDialog toolDialog) {
         this.ownership = ownership;
-        this.toolChoice = toolChoice;
+        this.toolDialog = toolDialog;
     }
 
     @UiGet("/tools-dialog")
     public UiResponse toolsDialog(String sessionId, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, toolChoice::toolsDialog);
+        return OwnedChat.patch(ownership, sessionId, user, toolDialog::toolsDialog);
     }
 
     @UiPost("/tools")
     public UiResponse setTool(String sessionId, @UiQuery(required = true) String tool,
                               @UiQuery(required = true) ToolState state, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> toolChoice.setTool(session, tool, state));
+        return OwnedChat.patch(ownership, sessionId, user, session -> toolDialog.setTool(session, tool, state));
     }
 
     @UiPost("/tools/group")
     public UiResponse setToolGroup(String sessionId, @UiQuery(required = true) String group,
                                    @UiQuery(required = true) ToolState state, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> toolChoice.setToolGroup(session, group, state));
+        return OwnedChat.patch(ownership, sessionId, user, session -> toolDialog.setToolGroup(session, group, state));
     }
 }

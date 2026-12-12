@@ -3,10 +3,10 @@ package ai.mindconnect.agent.chat.ui.turn;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
-import ai.mindconnect.agent.chat.ui.page.ChatPage;
+import ai.mindconnect.agent.chat.ui.component.ChatConversationComponent;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -31,29 +31,29 @@ import java.util.Set;
  * Chat UI: the conversation of a chat as stored now — messages, the cards of the sub-agents they called and
  * the questions still open — with the stream a page of it listens to and the agent it runs on.
  */
-public final class ConversationFactory {
+public final class ChatConversationLoader {
 
-    private static final Logger log = LoggerFactory.getLogger(ConversationFactory.class);
+    private static final Logger log = LoggerFactory.getLogger(ChatConversationLoader.class);
 
     private final SessionManagement sessionManagement;
     private final PluginRegistry registry;
     private final ObjectMapper objectMapper;
-    private final ActiveStreams activeStreams;
-    private final SessionStreams sessionStreams;
+    private final RunningTurnStreamRegistry runningTurnStreams;
+    private final ChatStreamBusRegistry streamBuses;
     private final SessionFileService sessionFileService;
     private final ChatSetup setup;
     private final AgentManagement agentManagement;
     private final SubAgentCardFactory subAgentCardFactory;
     private final InterruptionCardFactory interruptionCardFactory;
 
-    public ConversationFactory(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper,
-                               ActiveStreams activeStreams, SessionStreams sessionStreams,
+    public ChatConversationLoader(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper,
+                               RunningTurnStreamRegistry runningTurnStreams, ChatStreamBusRegistry streamBuses,
                                SessionFileService sessionFileService, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.registry = registry;
         this.objectMapper = objectMapper;
-        this.activeStreams = activeStreams;
-        this.sessionStreams = sessionStreams;
+        this.runningTurnStreams = runningTurnStreams;
+        this.streamBuses = streamBuses;
         this.sessionFileService = sessionFileService;
         this.setup = setup;
         this.agentManagement = registry.get(AgentManagement.class);
@@ -61,34 +61,34 @@ public final class ConversationFactory {
         this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, registry.get(SessionService.class));
     }
 
-    public ChatPage storedChatPage(SessionId chat) {
-        return chatPage(sessionManagement.getSession(chat));
+    public ChatConversationComponent load(SessionId chat) {
+        return load(sessionManagement.getSession(chat));
     }
 
-    public ChatPage chatPage(ManagedSession session) {
-        return chatPage(session, agentOf(session));
+    public ChatConversationComponent load(ManagedSession session) {
+        return load(session, agentOf(session));
     }
 
-    public ChatPage chatPage(ManagedSession session, ManagedAgent agent) {
+    public ChatConversationComponent load(ManagedSession session, ManagedAgent agent) {
         var history = sessionManagement.getMessages(session.id());
         var memory = safeMemorySnapshot(session.id());
         String channelId = SessionOwnership.channelOf(session.id());
-        var handleOpt = activeStreams.findHandle(channelId);
-        var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
-                subAgentCardFactory.reader(session.id(), handleOpt.map(ActiveStreams.Handle::turn).orElse(null)), objectMapper)
+        var handleOpt = runningTurnStreams.findHandle(channelId);
+        var page = new ChatConversationComponent(session, agent, history, memory, handleOpt.isPresent(),
+                subAgentCardFactory.reader(session.id(), handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withChatHost(setup.chatHost())
-                .withOfferedTools(setup.toolOffer().names());
+                .withOfferedTools(setup.toolCatalog().names());
         page.withAttachments(sessionFileService.attachments(session.id()));
         page.withDirChoice(setup.dirChoice());
         page.withVoice(setup.voicePath());
-        long lastSeq = sessionStreams.lastSeq(channelId);
+        long lastSeq = streamBuses.lastSeq(channelId);
         String agentLabel = agentLabel(agent);
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(List.of(UiPage.ActiveStream.of(
                 channelId,
                 "/chat/streams/" + channelId + "/sse?lastSeq=" + lastSeq,
-                handleOpt.map(ActiveStreams.Handle::label).orElse(agentLabel),
+                handleOpt.map(RunningTurnStreamRegistry.Handle::label).orElse(agentLabel),
                 "/chat/sessions/" + session.id().value(),
                 returnLabel)));
         return page;
@@ -98,7 +98,7 @@ public final class ConversationFactory {
         Set<SessionId> running = new HashSet<>();
         for (var s : sessions) {
             SessionId id = s.id();
-            if (activeStreams.findHandle(SessionOwnership.channelOf(id)).isPresent()) running.add(id);
+            if (runningTurnStreams.findHandle(SessionOwnership.channelOf(id)).isPresent()) running.add(id);
         }
         return running;
     }

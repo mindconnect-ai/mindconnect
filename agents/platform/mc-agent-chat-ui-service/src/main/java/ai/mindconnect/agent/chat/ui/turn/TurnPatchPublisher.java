@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.StreamBus;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
-import ai.mindconnect.agent.chat.ui.page.ChatPage;
+import ai.mindconnect.agent.chat.ui.component.ChatConversationComponent;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
@@ -40,20 +40,20 @@ import java.util.concurrent.atomic.AtomicLong;
  * Chat UI: one turn of a chat drawn on the session's stream while it runs, from its beginning through every
  * wait for an answer to its end, with the open cards, the reply so far and the catch-up frames a late page needs.
  */
-final class TurnDrawing implements TurnListener {
+final class TurnPatchPublisher implements TurnListener {
 
-    private static final Logger log = LoggerFactory.getLogger(TurnDrawing.class);
+    private static final Logger log = LoggerFactory.getLogger(TurnPatchPublisher.class);
     private static final AtomicLong LIVE_NODE_SEQ = new AtomicLong(System.currentTimeMillis());
 
-    private final ChatDrawer drawer;
-    private final SessionStreams sessionStreams;
+    private final ChatStreamPublisher streamPublisher;
+    private final ChatStreamBusRegistry streamBuses;
     private final ObjectMapper objectMapper;
     private final SessionId chat;
     private final TurnId turn;
     private final String channelId;
     private final StreamBus bus;
-    private final ActiveStreams.Handle handle;
-    private final ChatPage view;
+    private final RunningTurnStreamRegistry.Handle handle;
+    private final ChatConversationComponent view;
     private final String turnKey = liveNodeKey();
     private final String typingId;
     private final String pendingId;
@@ -66,10 +66,10 @@ final class TurnDrawing implements TurnListener {
     private boolean waiting;
     private boolean heardStretch = true;
 
-    TurnDrawing(ChatDrawer drawer, SessionStreams sessionStreams, ObjectMapper objectMapper, SessionId chat,
-                TurnId turn, ActiveStreams.Handle handle, ChatPage view) {
-        this.drawer = drawer;
-        this.sessionStreams = sessionStreams;
+    TurnPatchPublisher(ChatStreamPublisher streamPublisher, ChatStreamBusRegistry streamBuses, ObjectMapper objectMapper, SessionId chat,
+                TurnId turn, RunningTurnStreamRegistry.Handle handle, ChatConversationComponent view) {
+        this.streamPublisher = streamPublisher;
+        this.streamBuses = streamBuses;
         this.objectMapper = objectMapper;
         this.chat = chat;
         this.turn = turn;
@@ -78,7 +78,7 @@ final class TurnDrawing implements TurnListener {
         this.channelId = handle.channelId();
         this.typingId = "bot-typing-" + chat.value() + "-" + turnKey;
         this.pendingId = "bot-pending-" + chat.value() + "-" + turnKey;
-        this.bus = sessionStreams.bus(channelId);
+        this.bus = streamBuses.bus(channelId);
     }
 
     static String liveNodeKey() {
@@ -106,8 +106,8 @@ final class TurnDrawing implements TurnListener {
 
     void begin() {
         publish(view.streamStart(typingId));
-        publish(drawer.waitingList(chat));
-        sessionStreams.rememberBubble(channelId, drawer.json(view.streamTyping(typingId)));
+        publish(streamPublisher.waitingList(chat));
+        streamBuses.rememberBubble(channelId, streamPublisher.json(view.streamTyping(typingId)));
     }
 
     void join(List<TurnMessage> written) {
@@ -155,10 +155,10 @@ final class TurnDrawing implements TurnListener {
                 }
                 reply.append(delta.text());
                 if (!replying) {
-                    sessionStreams.rememberBubble(channelId, publish(view.streamFirstToken(pendingId, typingId)));
+                    streamBuses.rememberBubble(channelId, publish(view.streamFirstToken(pendingId, typingId)));
                     replying = true;
                 }
-                sessionStreams.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
+                streamBuses.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
             }
         }
     }
@@ -166,15 +166,15 @@ final class TurnDrawing implements TurnListener {
     private void ownEvent(StreamEvent event) {
         closeThinking(thinkingFor(null), false);
         if (event instanceof SessionStreamEvent.Steered) {
-            publish(drawer.waitingList(chat));
+            publish(streamPublisher.waitingList(chat));
         }
         if (event instanceof TurnStreamEvent.MessageWritten written) {
             heardStretch = true;
             TurnMessage message = written.message();
             if (message.type() == TurnMessage.Type.USER) {
-                publish(ChatDrawer.userSaid(view, chat, message));
+                publish(ChatStreamPublisher.userSaid(view, chat, message));
             } else if (message.type() == TurnMessage.Type.TOOL_CALL) {
-                sessionStreams.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
+                streamBuses.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
             }
             drawToolMessage(message, null);
         }
@@ -185,7 +185,7 @@ final class TurnDrawing implements TurnListener {
         waiting = true;
         if (!replying) {
             publish(view.streamWaiting(typingId));
-            sessionStreams.rememberBubble(channelId, null);
+            streamBuses.rememberBubble(channelId, null);
         }
     }
 
@@ -193,7 +193,7 @@ final class TurnDrawing implements TurnListener {
         if (!waiting) return;
         waiting = false;
         if (!replying) {
-            sessionStreams.rememberBubble(channelId, publish(view.streamTyping(typingId)));
+            streamBuses.rememberBubble(channelId, publish(view.streamTyping(typingId)));
         }
     }
 
@@ -203,7 +203,7 @@ final class TurnDrawing implements TurnListener {
             return;
         }
         log.info("sub-agent started: {}", agentName);
-        UUID caller = drawer.callerOf(subSession);
+        UUID caller = streamPublisher.callerOf(subSession);
         startSubAgentCard(tasks.containsKey("sub-" + caller) ? caller : null, subSession, agentName);
     }
 
@@ -253,14 +253,14 @@ final class TurnDrawing implements TurnListener {
 
     @Override
     public void ended(Turn ended) {
-        drawer.release(handle);
+        streamPublisher.release(handle);
         try {
             for (LiveThinking open : thinkings.values()) closeThinking(open, false);
-            publish(drawer.waitingList(chat));
+            publish(streamPublisher.waitingList(chat));
             switch (ended.status()) {
                 case CANCELLED -> {
                     log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
-                    publish(drawer.callsClosed(chat, turn) ? drawer.storedPage(chat).streamDone(typingId)
+                    publish(streamPublisher.callsClosed(chat, turn) ? streamPublisher.storedConversation(chat).streamDone(typingId)
                             : view.streamCancelled(typingId, ToolCallHistory.cancelledNotice(turn)));
                 }
                 case FAILED -> {
@@ -270,7 +270,7 @@ final class TurnDrawing implements TurnListener {
                     bus.publish("error", failure);
                 }
                 default -> {
-                    ChatPage done = drawer.storedPage(chat);
+                    ChatConversationComponent done = streamPublisher.storedConversation(chat);
                     publish(done.streamDone(typingId));
                     reviewerVerdicts.forEach(verdict -> publish(done.streamTaskStart(verdict)));
                 }
@@ -279,7 +279,7 @@ final class TurnDrawing implements TurnListener {
             log.error("Drawing the end of turn {} failed", turn.value(), e);
         } finally {
             bus.publish("done", "");
-            sessionStreams.turnEnded(channelId);
+            streamBuses.turnEnded(channelId);
         }
     }
 
@@ -371,13 +371,13 @@ final class TurnDrawing implements TurnListener {
         if (!thinking.open()) {
             thinking.start();
             thinking.append(text);
-            sessionStreams.rememberCard(channelId, thinking.nodeId(), publish(appendCard(thinking.scope(),
+            streamBuses.rememberCard(channelId, thinking.nodeId(), publish(appendCard(thinking.scope(),
                     TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
             return;
         }
         if (thinking.append(text)) {
             publish(view.streamThinking(thinking.nodeId(), thinking.text()));
-            sessionStreams.rememberCard(channelId, thinking.nodeId(), drawer.json(appendCard(thinking.scope(),
+            streamBuses.rememberCard(channelId, thinking.nodeId(), streamPublisher.json(appendCard(thinking.scope(),
                     TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
         }
     }
@@ -388,13 +388,13 @@ final class TurnDrawing implements TurnListener {
         TaskCardComponent done = thinking.close();
         publish(view.streamTaskUpdate(done));
         if (keepForJoiners) {
-            sessionStreams.rememberCard(channelId, nodeId, drawer.json(appendCard(thinking.scope(), done)));
+            streamBuses.rememberCard(channelId, nodeId, streamPublisher.json(appendCard(thinking.scope(), done)));
         } else {
-            sessionStreams.forgetCard(channelId, nodeId);
+            streamBuses.forgetCard(channelId, nodeId);
         }
     }
 
     private String publish(UiPatch patch) {
-        return drawer.publish(bus, patch);
+        return streamPublisher.publish(bus, patch);
     }
 }

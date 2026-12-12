@@ -2,11 +2,11 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
-import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
-import ai.mindconnect.agent.chat.ui.common.ToolOffer;
+import ai.mindconnect.agent.chat.ui.common.ChatToolCatalog;
 import ai.mindconnect.agent.chat.ui.file.ChatFileAccess;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -33,13 +33,13 @@ import org.springframework.context.annotation.Import;
 public class ChatUiAutoConfiguration {
 
     @Bean
-    SessionStreams sessionStreams() {
-        return new SessionStreams();
+    ChatStreamBusRegistry streamBuses() {
+        return new ChatStreamBusRegistry();
     }
 
     @Bean
-    ActiveStreams activeStreams() {
-        return new ActiveStreams();
+    RunningTurnStreamRegistry runningTurnStreams() {
+        return new RunningTurnStreamRegistry();
     }
 
     @Bean
@@ -57,7 +57,7 @@ public class ChatUiAutoConfiguration {
                 endpoint == null ? null : endpoint.path(), workingDirPolicy,
                 chatHost.getIfAvailable(() -> ChatHost.NONE),
                 new ConnectionChipComponent(toolRegistry, connections.getIfAvailable(() -> ChatConnectionSource.NONE)),
-                new ToolOffer(toolRegistry, registry));
+                new ChatToolCatalog(toolRegistry, registry));
     }
 
     @Bean
@@ -67,8 +67,8 @@ public class ChatUiAutoConfiguration {
 
     @Bean
     ChatComposer chatComposer(SessionManagement sessionManagement, PluginRegistry registry,
-                              SessionFileService sessionFileService, ActiveStreams activeStreams, ChatSetup setup) {
+                              SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreams, ChatSetup setup) {
         return new ChatComposer(sessionManagement, registry.get(AgentManagement.class), sessionFileService,
-                activeStreams, setup);
+                runningTurnStreams, setup);
     }
 }

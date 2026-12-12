@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * for an answer included — keyed by the {@code Sui-Stream-Channel} id, so a
  * reload can find and cancel its turn. Process-local on purpose.
  */
-public class ActiveStreams {
+public class RunningTurnStreamRegistry {
 
     public record Handle(String channelId, TurnId turn, String label, String returnHref,
                          Instant startedAt, Runnable cancel) { }

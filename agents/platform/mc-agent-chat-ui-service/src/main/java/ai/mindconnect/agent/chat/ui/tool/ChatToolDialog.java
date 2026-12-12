@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui.tool;
 
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
-import ai.mindconnect.agent.chat.ui.session.ChatAgentEdit;
+import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
@@ -28,17 +28,17 @@ import java.util.Set;
  * Chat UI: the pickers that switch the chat's tools and sub-agents, redrawing the composer's counts, and
  * the dialog that tests a sub-agent.
  */
-public final class ChatToolChoice {
+public final class ChatToolDialog {
 
-    private final ChatAgentEdit agentEdit;
+    private final ChatAgentCopyEditor agentCopyEditor;
     private final ChatComposer composer;
     private final ChatSetup setup;
     private final AgentManagement agentManagement;
     private final SubAgentTest subAgentTest;
 
-    public ChatToolChoice(ChatAgentEdit agentEdit, ChatComposer composer, ChatSetup setup,
+    public ChatToolDialog(ChatAgentCopyEditor agentCopyEditor, ChatComposer composer, ChatSetup setup,
                           AgentManagement agentManagement, SubAgentTest subAgentTest) {
-        this.agentEdit = agentEdit;
+        this.agentCopyEditor = agentCopyEditor;
         this.composer = composer;
         this.setup = setup;
         this.agentManagement = agentManagement;
@@ -50,17 +50,17 @@ public final class ChatToolChoice {
     }
 
     public UiPatch setTool(ManagedSession session, String tool, ToolState state) {
-        var chosen = ChatAgentEdit.selection(agentEdit.effective(session));
-        ChatAgentEdit.apply(chosen, tool, state);
-        var saved = agentEdit.replaceTools(session, chosen, null);
+        var chosen = ChatAgentCopyEditor.selection(agentCopyEditor.effective(session));
+        ChatAgentCopyEditor.apply(chosen, tool, state);
+        var saved = agentCopyEditor.replaceTools(session, chosen, null);
         return afterChange(saved, ToolPickerComponent.BODY_ID, toolsPicker(saved));
     }
 
     public UiPatch setToolGroup(ManagedSession session, String group, ToolState state) {
-        var chosen = ChatAgentEdit.selection(agentEdit.effective(session));
-        setup.toolOffer().byGroup().getOrDefault(group, Set.of())
-                .forEach(tool -> ChatAgentEdit.apply(chosen, tool, state));
-        var saved = agentEdit.replaceTools(session, chosen, null);
+        var chosen = ChatAgentCopyEditor.selection(agentCopyEditor.effective(session));
+        setup.toolCatalog().byGroup().getOrDefault(group, Set.of())
+                .forEach(tool -> ChatAgentCopyEditor.apply(chosen, tool, state));
+        var saved = agentCopyEditor.replaceTools(session, chosen, null);
         return afterChange(saved, ToolPickerComponent.BODY_ID, toolsPicker(saved));
     }
 
@@ -69,14 +69,14 @@ public final class ChatToolChoice {
     }
 
     public UiPatch setSubAgent(ManagedSession session, String agent, boolean on) {
-        var effective = agentEdit.effective(session);
+        var effective = agentCopyEditor.effective(session);
         var subAgents = new LinkedHashSet<>(ChatAgent.subAgents(effective));
         if (on) {
             subAgents.add(agent);
         } else {
             subAgents.removeIf(agent::equalsIgnoreCase);
         }
-        var saved = agentEdit.replaceTools(session, ChatAgentEdit.selection(effective), List.copyOf(subAgents));
+        var saved = agentCopyEditor.replaceTools(session, ChatAgentCopyEditor.selection(effective), List.copyOf(subAgents));
         return afterChange(saved, ChatSubAgentsComponent.BODY_ID, subAgentsPicker(saved));
     }
 
@@ -96,17 +96,17 @@ public final class ChatToolChoice {
     }
 
     private UiNode toolsPicker(ManagedSession session) {
-        var byGroup = setup.toolOffer().byGroup();
+        var byGroup = setup.toolCatalog().byGroup();
         String id = session.id().value();
-        return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agentEdit.effective(session)),
-                setup.toolOffer().subgroups(byGroup),
+        return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agentCopyEditor.effective(session)),
+                setup.toolCatalog().subgroups(byGroup),
                 (tool, state) -> ChatToolRoutes.setTool(id, tool, state),
                 (group, state) -> ChatToolRoutes.setToolGroup(id, group, state),
                 setup.connectionChipComponent().forPicker(session.userId(), byGroup));
     }
 
     private UiNode subAgentsPicker(ManagedSession session) {
-        var effective = agentEdit.effective(session);
+        var effective = agentCopyEditor.effective(session);
         return ChatSubAgentsComponent.node(session.id(), delegatableAgents(effective),
                 Set.copyOf(ChatAgent.subAgents(effective)));
     }

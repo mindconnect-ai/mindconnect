@@ -10,7 +10,7 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 /** Chat UI: what the host sets the chat up with, from its models and voice to the tools it offers. */
 public record ChatSetup(LlmConfigService llmConfigService, EnvVarResolver environment, String voicePath,
                         WorkingDirPolicy workingDirPolicy, ChatHost chatHost,
-                        ConnectionChipComponent connectionChipComponent, ToolOffer toolOffer) {
+                        ConnectionChipComponent connectionChipComponent, ChatToolCatalog toolCatalog) {
 
     public String modelLabel(String model) {
         return ModelLabel.of(llmConfigService, environment, model);
