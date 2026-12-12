@@ -74,7 +74,7 @@ public final class ChatUiFixture {
         ChatDrawer drawer = new ChatDrawer(registry, sessionManagement, activeStreams, sessionStreams, sessionTurns,
                 conversationFactory, json);
         drawer.watchSessions();
-        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurns, registry, sessionStreams,
+        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurns, sessionStreams,
                 conversationFactory, drawer);
         this.ownership = ownership;
         this.turnControl = turnControl;

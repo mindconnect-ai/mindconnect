@@ -8,6 +8,7 @@ import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -529,22 +530,23 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Answer an interruption",
-            description = "The body is a decision on a tool approval — {approved, remember, note}: "
-                    + "allow once, allow the tool for the rest of the session, or reject with a note "
-                    + "for the model — or a reply in words to every other kind — {text}, which becomes "
-                    + "the call's result. No stream: the turn goes on the moment the answer arrives, "
-                    + "seen on the session's event stream. The response says what became of the answer "
-                    + "({delivered, turns}): 200 when it was delivered; 404 "
-                    + "when nothing waits under that id — somebody answered first, the approval time "
-                    + "limit rejected the call, its turn has ended, or no such call asked; 409 with "
-                    + "the code WRONG_KIND when the question is of the other kind and stays open; 400 "
-                    + "for a body that is neither a decision nor a reply, or both.")
+            description = "The body is a decision on a tool approval — {approved, remember?, text?}: allow "
+                    + "once, allow the tool for the rest of the session (remember, only with true), or reject "
+                    + "with a note for the model (text, only with false) — or a reply in words to every other "
+                    + "kind — {text}, which becomes the call's result. No stream: the turn goes on the moment "
+                    + "the answer arrives, seen on the session's event stream. The response says what became "
+                    + "of the answer ({turns, notDelivered}): 200 when it was delivered; 404 with the answer "
+                    + "under notDelivered when nothing waits under that id — somebody answered first, the "
+                    + "approval time limit rejected the call, its turn has ended, or no such call asked; 409 "
+                    + "with the code WRONG_KIND when the question is of the other kind and stays open; 400 "
+                    + "for a body that is neither a decision nor a reply, mixes both, or has other keys.")
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,
                                                              @PathVariable String interruptionId,
-                                                             @RequestBody InterruptionAnswerJson answer,
+                                                             @RequestBody Map<String, Object> answer,
                                                              @CurrentUser UserId caller) {
-        AnswerDelivery delivery = sessionTurns.submitResume(accessible(sessionId, caller, AccessAction.WRITE), answer.answerTo(interruptionId));
+        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
+        AnswerDelivery delivery = sessionTurns.submitResume(id, InterruptionAnswer.of(interruptionId, answer));
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);
         return ResponseEntity.status(delivered ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);

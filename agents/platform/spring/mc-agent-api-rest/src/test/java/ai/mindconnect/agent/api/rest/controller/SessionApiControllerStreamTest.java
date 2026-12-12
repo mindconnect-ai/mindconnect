@@ -348,7 +348,7 @@ class SessionApiControllerStreamTest {
                 .andExpect(jsonPath("$.notDelivered[0].answer.answer.text").value("Paris"))
                 .andExpect(jsonPath("$.notDelivered[0].reason").value("NOT_WAITING"));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "never")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"no\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"text\":\"no\"}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -356,7 +356,7 @@ class SessionApiControllerStreamTest {
     void a_body_that_is_neither_a_decision_nor_a_reply_or_both_is_a_bad_request() throws Exception {
         Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
 
-        for (String body : List.of("{}", "{\"approved\":true,\"text\":\"Berlin\"}", "{\"note\":\"no\"}")) {
+        for (String body : List.of("{}", "{\"approved\":true,\"text\":\"Berlin\"}", "{\"note\":\"no\"}", "{\"approved\":false,\"note\":\"no\"}")) {
             mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", session.id().value(), "c1")
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
@@ -376,7 +376,7 @@ class SessionApiControllerStreamTest {
         awaitClosed(turn);
 
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"Not on Fridays\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"text\":\"Not on Fridays\"}"))
                 .andExpect(status().isOk());
 
         await(stream, content -> content.contains("\"type\":\"done\""));

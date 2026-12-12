@@ -7,13 +7,12 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.responses.wire.ResponseDto;
-import ai.mindconnect.agent.api.service.dto.InterruptionAnswerJson;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.api.service.dto.InterruptionJson;
-import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -96,16 +95,16 @@ public final class ResponsesMapper {
      * the interruptions resource takes it.
      */
     private ConversationItem interruptionResponse(JsonNode node) {
-        InterruptionAnswerJson answer;
-        try {
-            answer = json.readerFor(InterruptionAnswerJson.class)
-                    .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(node);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("An 'interruption_response' carries 'id' and either 'approved' "
-                    + "(with 'remember' or 'note') or 'text'", e);
+        Map<String, Object> given = json.convertValue(node, new TypeReference<Map<String, Object>>() { });
+        given.remove("type");
+        given.remove("id");
+        String id = text(node, "id");
+        InterruptionAnswer answer = InterruptionAnswer.of(id, given);
+        if (!answer.decidesApproval()) {
+            return ConversationItem.InterruptionResponse.reply(id, answer.text().orElse(""));
         }
-        return new ConversationItem.InterruptionResponse(text(node, "id"), answer.approved(),
-                Boolean.TRUE.equals(answer.remember()), answer.note(), answer.text());
+        return new ConversationItem.InterruptionResponse(id, answer.approved(), answer.remember(),
+                answer.approved() ? null : answer.text().orElse(null), null);
     }
 
     // ── Response ────────────────────────────────────────────────────────────

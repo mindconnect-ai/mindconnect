@@ -50,9 +50,9 @@ class ChatConversationConfiguration {
 
     @Bean
     ChatTurnControl chatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
-                                    PluginRegistry registry, SessionStreams sessionStreams,
+                                    SessionStreams sessionStreams,
                                     ConversationFactory conversationFactory, ChatDrawer drawer) {
-        return new ChatTurnControl(sessionManagement, sessionTurns, registry, sessionStreams, conversationFactory,
+        return new ChatTurnControl(sessionManagement, sessionTurns, sessionStreams, conversationFactory,
                 drawer);
     }
 }

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
@@ -34,6 +35,9 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     private static final String REMEMBER = "remember";
     /** What was said — a rejection's note, the user's reply, a colleague's answer. Stored under this key. */
     private static final String TEXT = "text";
+    /** What {@link #of} takes. */
+    private static final String SHAPE = "An answer is a decision on an approval (approved; remember with true, "
+            + "text as the note with false) or a reply in words (text)";
 
     public InterruptionAnswer {
         // A key without a value — a refusal without a note, a client's "text": null — is left out.
@@ -82,6 +86,44 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
             return reject(interruptionId, "");
         }
         return remember ? approveForSession(interruptionId) : approve(interruptionId);
+    }
+
+    /**
+     * The answer as a client sends it, checked: a decision — {@code approved}, with {@code remember}
+     * only when it is {@code true}, with {@code text} as its note only when it is {@code false} — or,
+     * without {@code approved}, a reply in words: {@code text}. A key without a value counts as absent.
+     *
+     * @throws IllegalArgumentException if the answer is neither, has a key of the other, or one besides these
+     */
+    public static InterruptionAnswer of(String interruptionId, Map<String, Object> given) {
+        Map<String, Object> answer = new LinkedHashMap<>();
+        given.forEach((key, value) -> {
+            if (value != null) {
+                answer.put(key, value);
+            }
+        });
+        Object approved = answer.get(APPROVED);
+        Object remember = answer.get(REMEMBER);
+        Object text = answer.get(TEXT);
+        if (!Set.of(APPROVED, REMEMBER, TEXT).containsAll(answer.keySet())
+                || (approved != null && !(approved instanceof Boolean))
+                || (remember != null && !(remember instanceof Boolean))
+                || (text != null && !(text instanceof String))) {
+            throw new IllegalArgumentException(SHAPE + " — not " + answer.keySet());
+        }
+        if (approved == null) {
+            if (text == null || remember != null) {
+                throw new IllegalArgumentException(SHAPE);
+            }
+            return text(interruptionId, (String) text);
+        }
+        if (Boolean.TRUE.equals(approved) ? text != null : Boolean.TRUE.equals(remember)) {
+            throw new IllegalArgumentException(SHAPE);
+        }
+        if (!(Boolean) approved) {
+            return reject(interruptionId, (String) text);
+        }
+        return Boolean.TRUE.equals(remember) ? approveForSession(interruptionId) : approve(interruptionId);
     }
 
     /** A reply in words — to a question, a hand-off — which becomes the call's result. No answer to a tool approval. */

@@ -1,22 +1,23 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.api.service.dto.InterruptionAnswerJson;
 import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiPatch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -29,17 +30,15 @@ public final class ChatTurnControl {
 
     private final SessionManagement sessionManagement;
     private final SessionTurns sessionTurns;
-    private final PluginRegistry registry;
     private final SessionStreams sessionStreams;
     private final ConversationFactory conversationFactory;
     private final ChatDrawer drawer;
 
-    public ChatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns, PluginRegistry registry,
+    public ChatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
                            SessionStreams sessionStreams, ConversationFactory conversationFactory,
                            ChatDrawer drawer) {
         this.sessionManagement = sessionManagement;
         this.sessionTurns = sessionTurns;
-        this.registry = registry;
         this.sessionStreams = sessionStreams;
         this.conversationFactory = conversationFactory;
         this.drawer = drawer;
@@ -53,10 +52,17 @@ public final class ChatTurnControl {
         if (approved == null && (text == null || text.isBlank())) {
             return;
         }
-        var answer = new InterruptionAnswerJson(approved, remember, null, approved == null ? text : null)
-                .answerTo(interruptionId);
-        boolean delivered = registry.get(TurnService.class).submitResume(sessionId, List.of(answer))
-                .notDelivered().isEmpty();
+        Map<String, Object> given = new HashMap<>();
+        given.put("approved", approved);
+        given.put("remember", Boolean.TRUE.equals(approved) ? remember : null);
+        given.put("text", approved == null ? text : null);
+        boolean delivered;
+        try {
+            delivered = sessionTurns.submitResume(sessionId, InterruptionAnswer.of(interruptionId, given))
+                    .notDelivered().isEmpty();
+        } catch (ConflictException otherKind) {
+            delivered = false;
+        }
         log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
                 sessionId.value(), interruptionId, approved, remember, delivered);
     }
