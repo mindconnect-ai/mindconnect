@@ -16,14 +16,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.ui.shared.ChatHost;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +48,6 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.service.ActiveStreams;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
@@ -171,15 +167,13 @@ class ChatTurnDrawingTest {
                 .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        var beans = new StaticListableBeanFactory();
         var sessionTurns = new SessionTurns(registry);
         var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
-        controller = ChatUiFixture.controller(registry, sessionTurns, mock(ChatOpening.class),
+        var fixture = new ChatUiFixture(registry, sessionTurns, mock(ChatOpening.class),
                 runtime.in(Scope.local()).sessionManagement(), json, sessionStreams,
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
-        controller.watchSessions();
-        turnActions = new RunningTurnUiController(runtime.in(Scope.local()).sessionManagement(), sessionTurns, sessionStreams, json,
-                controller);
+        controller = fixture.controller;
+        turnActions = fixture.runningTurn;
         chat = runtime.in(Scope.local()).sessionManagement().createSession(SessionSpec.of(ALICE, OPERATOR)).id();
     }
 

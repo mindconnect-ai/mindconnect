@@ -9,14 +9,11 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.ui.shared.ChatHost;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -42,7 +39,6 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.chat.service.ActiveStreams;
 import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -107,10 +103,9 @@ class ChatModelPickerTest {
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
-        var beans = new StaticListableBeanFactory();
-        controller = ChatUiFixture.controller(registry, new SessionTurns(registry), mock(ChatOpening.class),
+        controller = new ChatUiFixture(registry, new SessionTurns(registry), mock(ChatOpening.class),
                 sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                new SessionStreams(), configs);
+                new SessionStreams(), configs).controller;
     }
 
     @AfterEach

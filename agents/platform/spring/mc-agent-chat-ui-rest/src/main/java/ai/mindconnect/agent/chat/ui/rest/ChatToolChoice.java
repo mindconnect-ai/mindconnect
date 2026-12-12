@@ -1,0 +1,121 @@
+package ai.mindconnect.agent.chat.ui.rest;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.chat.ui.component.ChatAgent;
+import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSubAgentTestComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSubAgentsComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatToolPickerComponent;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.session.domain.AgentMetadata;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiPatch;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Chat UI: the pickers that switch the chat's tools and sub-agents, redrawing the composer's counts, and
+ * the dialog that tests a sub-agent.
+ */
+public final class ChatToolChoice {
+
+    private final ChatAgentEdit agentEdit;
+    private final ChatComposer composer;
+    private final ChatSetup setup;
+    private final AgentManagement agentManagement;
+    private final SubAgentTest subAgentTest;
+
+    public ChatToolChoice(ChatAgentEdit agentEdit, ChatComposer composer, ChatSetup setup,
+                          AgentManagement agentManagement, SubAgentTest subAgentTest) {
+        this.agentEdit = agentEdit;
+        this.composer = composer;
+        this.setup = setup;
+        this.agentManagement = agentManagement;
+        this.subAgentTest = subAgentTest;
+    }
+
+    public UiPatch toolsDialog(ManagedSession session) {
+        return DialogPatch.open(ChatShellComponent.DIALOG_ID, "Tools", toolsPicker(session));
+    }
+
+    public UiPatch setTool(ManagedSession session, String tool, ToolState state) {
+        var chosen = ChatAgentEdit.selection(agentEdit.effective(session));
+        ChatAgentEdit.apply(chosen, tool, state);
+        var saved = agentEdit.replaceTools(session, chosen, null);
+        return afterChange(saved, ToolPickerComponent.BODY_ID, toolsPicker(saved));
+    }
+
+    public UiPatch setToolGroup(ManagedSession session, String group, ToolState state) {
+        var chosen = ChatAgentEdit.selection(agentEdit.effective(session));
+        setup.toolOffer().byGroup().getOrDefault(group, Set.of())
+                .forEach(tool -> ChatAgentEdit.apply(chosen, tool, state));
+        var saved = agentEdit.replaceTools(session, chosen, null);
+        return afterChange(saved, ToolPickerComponent.BODY_ID, toolsPicker(saved));
+    }
+
+    public UiPatch subAgentsDialog(ManagedSession session) {
+        return DialogPatch.open(ChatShellComponent.DIALOG_ID, "Sub-agents", subAgentsPicker(session));
+    }
+
+    public UiPatch setSubAgent(ManagedSession session, String agent, boolean on) {
+        var effective = agentEdit.effective(session);
+        var subAgents = new LinkedHashSet<>(ChatAgent.subAgents(effective));
+        if (on) {
+            subAgents.add(agent);
+        } else {
+            subAgents.removeIf(agent::equalsIgnoreCase);
+        }
+        var saved = agentEdit.replaceTools(session, ChatAgentEdit.selection(effective), List.copyOf(subAgents));
+        return afterChange(saved, ChatSubAgentsComponent.BODY_ID, subAgentsPicker(saved));
+    }
+
+    public Optional<UiPatch> subAgentTestDialog(SessionId sessionId, String agent) {
+        return agentManagement.findAgentByName(agent).map(def -> DialogPatch.open(ChatShellComponent.DIALOG_ID,
+                "Test " + def.definition().name(), ChatSubAgentTestComponent.node(sessionId, def, null, null)));
+    }
+
+    public Optional<UiPatch> testSubAgent(ManagedSession session, String agent, String message) {
+        return agentManagement.findAgentByName(agent).map(def -> {
+            var result = message == null || message.isBlank()
+                    ? ChatSubAgentTestComponent.Result.failed("Type a message first.", 0)
+                    : subAgentTest.run(session, def, message.strip());
+            return UiPatch.of().patch(UiPatch.Operation.replace(ChatSubAgentTestComponent.BODY_ID,
+                    ChatSubAgentTestComponent.node(session.id(), def, message, result)));
+        });
+    }
+
+    private UiNode toolsPicker(ManagedSession session) {
+        var byGroup = setup.toolOffer().byGroup();
+        return ChatToolPickerComponent.node(session.id(), byGroup,
+                ToolPickerComponent.states(agentEdit.effective(session)), setup.toolOffer().subgroups(byGroup),
+                setup.connectionChipComponent().forPicker(session.userId(), byGroup));
+    }
+
+    private UiNode subAgentsPicker(ManagedSession session) {
+        var effective = agentEdit.effective(session);
+        return ChatSubAgentsComponent.node(session.id(), delegatableAgents(effective),
+                Set.copyOf(ChatAgent.subAgents(effective)));
+    }
+
+    private List<ManagedAgent> delegatableAgents(ManagedAgent effective) {
+        return agentManagement.getAgents().stream()
+                .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
+                .filter(a -> AgentMetadata.callable(a.definition()))
+                .filter(a -> !a.id().equals(effective.id()))
+                .toList();
+    }
+
+    private UiPatch afterChange(ManagedSession saved, String bodyId, UiNode body) {
+        return UiPatch.of()
+                .patch(UiPatch.Operation.replace(bodyId, body))
+                .patch(composer.refresh(saved));
+    }
+}

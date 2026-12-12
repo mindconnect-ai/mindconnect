@@ -1,0 +1,130 @@
+package ai.mindconnect.agent.chat.ui.rest;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.chat.service.ActiveStreams;
+import ai.mindconnect.agent.chat.service.SessionStreams;
+import ai.mindconnect.agent.chat.service.StreamBus;
+import ai.mindconnect.agent.chat.ui.component.ChatAgent;
+import ai.mindconnect.agent.chat.ui.page.ChatPage;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.model.UiList;
+import ai.mindconnect.ui.model.UiPage;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Chat UI: the conversation of a chat as stored now — messages, the cards of the sub-agents they called and
+ * the questions still open — with the stream a page of it listens to and the agent it runs on.
+ */
+public final class ConversationFactory {
+
+    private static final Logger log = LoggerFactory.getLogger(ConversationFactory.class);
+
+    private final SessionManagement sessionManagement;
+    private final PluginRegistry registry;
+    private final ObjectMapper objectMapper;
+    private final ActiveStreams activeStreams;
+    private final SessionStreams sessionStreams;
+    private final SessionFileService sessionFileService;
+    private final ChatSetup setup;
+    private final AgentManagement agentManagement;
+    private final SubAgentCardFactory subAgentCardFactory;
+    private final InterruptionCardFactory interruptionCardFactory;
+
+    public ConversationFactory(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper,
+                               ActiveStreams activeStreams, SessionStreams sessionStreams,
+                               SessionFileService sessionFileService, ChatSetup setup) {
+        this.sessionManagement = sessionManagement;
+        this.registry = registry;
+        this.objectMapper = objectMapper;
+        this.activeStreams = activeStreams;
+        this.sessionStreams = sessionStreams;
+        this.sessionFileService = sessionFileService;
+        this.setup = setup;
+        this.agentManagement = registry.get(AgentManagement.class);
+        this.subAgentCardFactory = new SubAgentCardFactory(sessionManagement, registry, objectMapper);
+        this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, registry.get(SessionService.class));
+    }
+
+    public ChatPage storedChatPage(SessionId chat) {
+        return chatPage(sessionManagement.getSession(chat));
+    }
+
+    public ChatPage chatPage(ManagedSession session) {
+        return chatPage(session, agentOf(session));
+    }
+
+    public ChatPage chatPage(ManagedSession session, ManagedAgent agent) {
+        var history = sessionManagement.getMessages(session.id());
+        var memory = safeMemorySnapshot(session.id());
+        String channelId = SessionOwnership.channelOf(session.id());
+        var handleOpt = activeStreams.findHandle(channelId);
+        var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
+                subAgentCardFactory.reader(session.id(), handleOpt.map(ActiveStreams.Handle::turn).orElse(null)), objectMapper)
+                .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
+                .withChatHost(setup.chatHost())
+                .withOfferedTools(setup.toolOffer().names());
+        page.withAttachments(sessionFileService.attachments(session.id()));
+        page.withDirChoice(setup.dirChoice());
+        page.withVoice(setup.voicePath());
+        long from = sessionStreams.find(channelId).map(StreamBus::lastSeq).orElse(0L);
+        String agentLabel = agentLabel(agent);
+        String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
+        page.withActiveStreams(List.of(UiPage.ActiveStream.of(
+                channelId,
+                "/chat/api/streams/" + channelId + "/sse?from=" + from,
+                handleOpt.map(ActiveStreams.Handle::label).orElse(agentLabel),
+                "/chat/sessions/" + session.id().value(),
+                returnLabel)));
+        return page;
+    }
+
+    public Set<SessionId> runningSessions(List<ManagedSession> sessions) {
+        Set<SessionId> running = new HashSet<>();
+        for (var s : sessions) {
+            SessionId id = s.id();
+            if (activeStreams.findHandle(SessionOwnership.channelOf(id)).isPresent()) running.add(id);
+        }
+        return running;
+    }
+
+    public List<UiList.Item> interruptionCards(SessionId chat, List<Interruption> open) {
+        return interruptionCardFactory.cards(chat, open);
+    }
+
+    public UiList.Item interruptionCard(SessionId chat, Interruption question) {
+        return interruptionCardFactory.card(chat, question);
+    }
+
+    public ManagedAgent agentOf(ManagedSession session) {
+        return ChatAgent.effective(sessionManagement, agentManagement, session);
+    }
+
+    public static String agentLabel(ManagedAgent agent) {
+        return agent.definition().name() != null ? agent.definition().name() : "Agent";
+    }
+
+    private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
+        try {
+            return registry.get(MemoryInspection.class).inspect(sessionId);
+        } catch (Exception e) {
+            log.warn("Failed to load working memory for session {}: {}", sessionId, e.getMessage());
+            return null;
+        }
+    }
+}

@@ -17,24 +17,11 @@ import ai.mindconnect.ui.model.UiText;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
-/**
- * The chat's directory dialog, a folder chooser. The path field is the one
- * state: a folder clicked below lands in it, and <i>Use this folder</i> takes
- * whatever it says, empty for the server's default directory.
- *
- * <p>The tree is the {@link WorkingDirBrowser}'s: what the working-dir
- * policy allows and nothing beyond.
- */
+/** Chat UI: the working-directory dialog, a folder chooser over what the working-dir policy allows. */
 public final class DirectoryPickerComponent {
 
-    /** Browsing redraws the form under it. */
     public static final String ID = "chat-dir-picker";
 
-    /**
-     * Not {@code path}: the client sends a form's fields along with every
-     * action in it, and Spring would join the field with Up's own {@code path}
-     * query parameter by a comma.
-     */
     public static final String PATH_FIELD = "dir";
 
     public static final String NEW_FOLDER_FIELD = "newFolder";
@@ -90,7 +77,6 @@ public final class DirectoryPickerComponent {
         return stack;
     }
 
-    /** The add button names the folder, so "this folder" is never in doubt. */
     private static UiNode additional(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + DirectoryLabel.label(listing.current(), sessionId)).icon("add")
@@ -109,7 +95,6 @@ public final class DirectoryPickerComponent {
         return list;
     }
 
-    /** A path as a DOM id: URL-encoded, so it is unique and free of slashes and spaces. */
     private static String itemId(String dir) {
         return java.net.URLEncoder.encode(dir, java.nio.charset.StandardCharsets.UTF_8);
     }

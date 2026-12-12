@@ -19,20 +19,24 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 
 /**
- * The chat's own app shell, nested inside whatever shell the host provides:
- * the conversation history down the left, the agent and the session title
- * across the top, the conversation in the middle.
- *
- * <p>History entries are plain links to {@code /chat/sessions/{id}} rather
- * than dispatches. A conversation is a place you navigate to — the back
- * button, a bookmark and a middle-click all have to work, and a dispatch
- * that swaps the content without moving the URL breaks all three.
+ * Chat UI: the chat's app shell — the history drawer of linked chats, the agent and title across the top,
+ * the conversation in the middle.
  */
 public final class ChatShellComponent implements UiComponent {
 
     public static final String ID = "chat-app-shell";
 
     public static final String DIALOG_ID = "chat-dialog";
+
+    public static UiAppShell empty() {
+        var invitation = ai.mindconnect.ui.model.UiList.of("chat-empty", null);
+        invitation.item(ai.mindconnect.ui.model.UiList.Item
+                .of("chat-empty-hint", "No conversations yet")
+                .description("Start one and pick a model and tools from the composer."));
+        invitation.action(ai.mindconnect.ui.model.UiAction.primary("start-first", "New chat").icon("add")
+                .onClick(trigger(on(ChatUiController.class).createSession(null))));
+        return new ChatShellComponent(List.of(), null, "Chat", invitation).render();
+    }
 
     private static final String MENU_ID = "chat-menu";
 
@@ -46,16 +50,6 @@ public final class ChatShellComponent implements UiComponent {
     private History history = History.CHAT;
     private java.util.Map<SessionId, List<ManagedSession>> branches = java.util.Map.of();
 
-    /**
-     * Where the history drawer leads. A feature that hosts its own type of
-     * conversation in this page hands in its own, so the drawer never leads
-     * out of the feature.
-     *
-     * @param title    the drawer's heading
-     * @param newLabel the first entry's label
-     * @param newChat  what the first entry does
-     * @param href     the link of a conversation's row, by session id
-     */
     public record History(String title, String newLabel, ai.mindconnect.ui.model.UiTrigger newChat,
                           java.util.function.Function<SessionId, String> href) {
         public static final History CHAT = new History("Chats", "New chat",
@@ -80,10 +74,6 @@ public final class ChatShellComponent implements UiComponent {
         this(sessions, active, agentName, content, java.util.Map.of());
     }
 
-    /**
-     * @param agentIcons icon name per agent id; a session whose agent is
-     *                   missing from the map gets the generic one
-     */
     public ChatShellComponent(List<ManagedSession> sessions, ManagedSession active,
                               String agentName, UiNode content,
                               java.util.Map<AgentId, String> agentIcons) {
@@ -94,31 +84,21 @@ public final class ChatShellComponent implements UiComponent {
         this.agentIcons = agentIcons == null ? java.util.Map.of() : agentIcons;
     }
 
-    /**
-     * Conversations with a turn in flight on this server right now; the user
-     * stream keeps the rows current after the render (see chat-ui.js).
-     */
     public ChatShellComponent withActivity(java.util.Set<SessionId> running) {
         this.running = running == null ? java.util.Set.of() : running;
         return this;
     }
 
-    /**
-     * The chats branched off in the tree of the chat shown, by the chat each was branched off:
-     * one "↳" row each, right after the row of that chat.
-     */
     public ChatShellComponent withBranches(java.util.Map<SessionId, List<ManagedSession>> branches) {
         this.branches = branches == null ? java.util.Map.of() : branches;
         return this;
     }
 
-    /** Row badges; chat-ui.js keys off the same words. */
     public static final String BADGE_NEEDS_APPROVAL = "needs approval";
     public static final String BADGE_NEEDS_INPUT = "needs input";
     public static final String BADGE_RUNNING = "running";
     public static final String BADGE_NEW = "new";
 
-    /** Conversations started elsewhere that this browser has not opened yet. */
     public ChatShellComponent withUnseen(java.util.Set<SessionId> unseen) {
         this.unseen = unseen == null ? java.util.Set.of() : unseen;
         return this;
@@ -131,9 +111,6 @@ public final class ChatShellComponent implements UiComponent {
 
     @Override
     public UiAppShell render() {
-        // Not fillViewport (min-height:100vh): below the host's header it would
-        // push the composer off screen; the stylesheet stretches it instead.
-        // No header: the conversation's own header names the chat.
         return UiAppShell.of(ID)
                 .menu(menu())
                 .content(content);
@@ -142,7 +119,6 @@ public final class ChatShellComponent implements UiComponent {
     private UiMenu menu() {
         var menu = UiMenu.of(MENU_ID, history.title());
         menu.side(UiMenu.Side.LEFT);
-        // A closed drawer: out of the flow, the chat is laid out like every other page.
         menu.mode(UiMenu.Mode.OVERLAY);
         menu.state(UiMenu.State.HIDDEN);
         menu.toggle(true);
@@ -157,7 +133,6 @@ public final class ChatShellComponent implements UiComponent {
         return menu;
     }
 
-    /** The row of a chat, then the rows of the chats branched off it, each a step further in. */
     private void row(UiMenu menu, ManagedSession s, String indent, SessionId activeId,
                      java.util.Set<SessionId> shown) {
         SessionId id = s.id();
@@ -172,7 +147,6 @@ public final class ChatShellComponent implements UiComponent {
         }
     }
 
-    /** What a row says in place of its age, most urgent first. */
     static String badge(ManagedSession s, java.util.Set<SessionId> running, java.util.Set<SessionId> unseen) {
         SessionId id = s.id();
         if (s.status() == SessionStatus.NEEDS_APPROVAL) return BADGE_NEEDS_APPROVAL;
