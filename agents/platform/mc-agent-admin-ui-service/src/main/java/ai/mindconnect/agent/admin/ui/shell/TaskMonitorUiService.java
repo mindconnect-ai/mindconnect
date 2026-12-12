@@ -27,7 +27,7 @@ public class TaskMonitorUiService {
     }
 
     @UiGet
-    public UiPatch open(@UiValue UserId user) {
+    public UiPatch dialog(@UiValue UserId user) {
         return DialogPatch.open(TaskMonitorComponent.DIALOG_ID, "Task queue",
                 TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, scope.namespace()), user.value()));
     }

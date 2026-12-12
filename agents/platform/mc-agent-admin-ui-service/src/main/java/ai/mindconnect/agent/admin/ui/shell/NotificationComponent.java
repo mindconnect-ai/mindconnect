@@ -30,12 +30,12 @@ public final class NotificationComponent {
     public static UiStack badge(long unread, boolean actionRequired) {
         UiAction open = UiAction.link(BADGE_ID + "-link", "Notifications").icon("bell")
                 .appearance(UiAction.Appearance.ICON)
-                .onClick(NotificationRoutes.open());
+                .onClick(NotificationRoutes.dialog());
         UiStack badge = UiStack.of(BADGE_ID).direction(UiStack.Direction.HORIZONTAL).gap(4).child(open);
         if (unread > 0) {
             badge.child(count(unread));
         }
-        badge.setOnClick(NotificationRoutes.open());
+        badge.setOnClick(NotificationRoutes.dialog());
         badge.setTitle(unread == 0
                 ? "Notifications — nothing new"
                 : unread + (unread == 1 ? " notification" : " notifications") + " you have not read");

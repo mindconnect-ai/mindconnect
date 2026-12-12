@@ -52,12 +52,12 @@ class GeneratedRoutesTest {
                 Map.of("id", id));
         assertCalls(AgentToolRoutes.updateTool("f", id, id), AgentToolRoutes.UPDATE_TOOL, "PUT",
                 Map.of("id", id, "toolId", id));
-        assertCalls(AgentToolTestRoutes.runToolTest("f", id, id), AgentToolTestRoutes.RUN_TOOL_TEST,
+        assertCalls(AgentToolTestRoutes.runTest("f", id, id), AgentToolTestRoutes.RUN_TEST,
                 "POST", Map.of("id", id, "toolId", id));
-        assertCalls(AgentToolTestRoutes.testToolDialog(id, id), AgentToolTestRoutes.TEST_TOOL_DIALOG,
+        assertCalls(AgentToolTestRoutes.testDialog(id, id), AgentToolTestRoutes.TEST_DIALOG,
                 "GET", Map.of("id", id, "toolId", id));
         assertThat(AgentToolRoutes.deleteToolRow(id).getUrl()).endsWith("/tools/" + UiRoute.ROW_ID);
-        assertThat(AgentToolRoutes.viewToolRow(id).getMethod()).isEqualTo("GET");
+        assertThat(AgentToolRoutes.toolDetailRow(id).getMethod()).isEqualTo("GET");
         assertCalls(AgentToolPickerRoutes.toolPickerDialog(id),
                 AgentToolPickerRoutes.TOOL_PICKER_DIALOG, "GET", Map.of("id", id));
     }
@@ -124,11 +124,11 @@ class GeneratedRoutesTest {
                 Map.of("sessionId", id));
         assertCalls(SessionRoutes.compressMemory(id), SessionRoutes.COMPRESS_MEMORY, "POST",
                 Map.of("sessionId", id));
-        assertCalls(SessionTraceRoutes.trace(id, id), SessionTraceRoutes.TRACE, "GET",
+        assertCalls(SessionTraceRoutes.detail(id, id), SessionTraceRoutes.DETAIL, "GET",
                 Map.of("sessionId", id, "traceId", id));
         assertCalls(SessionTraceRoutes.searchTraces("f", id), SessionTraceRoutes.SEARCH_TRACES, "POST",
                 Map.of("sessionId", id));
-        assertThat(SessionTraceRoutes.traceRow("s1").getUrl())
+        assertThat(SessionTraceRoutes.detailRow("s1").getUrl())
                 .isEqualTo("/admin/sessions/s1/traces/" + UiRoute.ROW_ID);
         assertThat(SessionTraceRoutes.TRACES_TABLE.path()).isEqualTo("/admin/sessions/{sessionId}/traces/table");
     }

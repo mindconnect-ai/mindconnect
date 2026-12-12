@@ -43,14 +43,14 @@ public class AgentToolTestUiService {
     }
 
     @UiGet("/{toolId}/test")
-    public UiPatch testToolDialog(String id, String toolId) {
+    public UiPatch testDialog(String id, String toolId) {
         ToolBindingId binding = ToolBindingId.of(toolId);
         ManagedAgent agent = agent(id);
         return toolTestDialog(agent, AgentToolUiService.tool(agent, binding), null, null);
     }
 
     @UiPost("/{toolId}/test")
-    public UiPatch runToolTest(String id, String toolId, Map<String, Object> raw) {
+    public UiPatch runTest(String id, String toolId, Map<String, Object> raw) {
         ToolBindingId binding = ToolBindingId.of(toolId);
         ManagedAgent agent = agent(id);
         ToolBinding tool = AgentToolUiService.tool(agent, binding);
@@ -64,7 +64,7 @@ public class AgentToolTestUiService {
         String toolId = ToolBindingId.ofOrRandom(tool).value();
         String formId = "tool-test-" + toolId;
         String shownJson = previousJson == null || previousJson.isBlank() ? "{}\n" : previousJson;
-        return new ToolTestComponent(formId, tool, AgentToolTestRoutes.runToolTest(formId, agent.id().value(), toolId),
+        return new ToolTestComponent(formId, tool, AgentToolTestRoutes.runTest(formId, agent.id().value(), toolId),
                 toolRegistry, shownJson, result, json).dialog();
     }
 

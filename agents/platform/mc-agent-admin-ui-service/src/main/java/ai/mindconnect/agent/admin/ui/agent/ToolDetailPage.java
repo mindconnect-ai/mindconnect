@@ -72,7 +72,7 @@ public final class ToolDetailPage {
                 .action(UiAction.primary("edit", "Edit").icon("edit")
                         .onClick(AgentToolRoutes.editToolForm(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .action(UiAction.secondary("test", "Test").icon("flash")
-                        .onClick(AgentToolTestRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
+                        .onClick(AgentToolTestRoutes.testDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .link(UiLink.of("back",
                         AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools&row="
                                 + ToolBindingId.ofOrRandom(tool).value(),

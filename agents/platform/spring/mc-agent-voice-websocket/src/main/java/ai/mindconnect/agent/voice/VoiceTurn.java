@@ -140,7 +140,7 @@ final class VoiceTurn implements Runnable {
      */
     private void tellIfQueued() {
         TurnId submitted = turnId;
-        if (context.sessionTurns().unfinished(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
+        if (context.sessionTurns().findUnfinishedTurn(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
             output.send(new VoiceEvent.Queued(submitted.value()));
         }
     }
@@ -191,7 +191,7 @@ final class VoiceTurn implements Runnable {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<Interruption> open = context.sessionTurns().open(sessionId);
+            List<Interruption> open = context.sessionTurns().getOpenInterruptions(sessionId);
             output.send(new VoiceEvent.Incomplete(turnId.value(), open));
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));

@@ -49,7 +49,7 @@ class SessionDirectoryApiControllerTest {
         ManagedSession session = sessions.open("alice", null);
         callers.actAs("alice");
 
-        mvc(WorkingDirPolicy.unrestricted()).perform(put("/api/sessions/" + session.id().value() + "/working-dir")
+        mvc(WorkingDirPolicy.unrestricted()).perform(put("/api/sessions/" + session.id().value() + "/directories")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"workingDirectory\":\"" + work + "\",\"additionalDirectories\":[\"" + lib + "\"]}"))
                 .andExpect(status().isOk())
@@ -64,7 +64,7 @@ class SessionDirectoryApiControllerTest {
         callers.actAs("alice");
 
         mvc(WorkingDirPolicy.unrestricted().withChoice(false))
-                .perform(put("/api/sessions/" + session.id().value() + "/working-dir")
+                .perform(put("/api/sessions/" + session.id().value() + "/directories")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"workingDirectory\":\"" + work + "\"}"))
                 .andExpect(status().isBadRequest());
         assertThat(sessions.management().getSession(session.id()).directories().workingDirectory()).isEmpty();
@@ -75,7 +75,7 @@ class SessionDirectoryApiControllerTest {
         ManagedSession session = sessions.open("bob", null);
         callers.actAs("alice");
 
-        mvc(WorkingDirPolicy.unrestricted()).perform(put("/api/sessions/" + session.id().value() + "/working-dir")
+        mvc(WorkingDirPolicy.unrestricted()).perform(put("/api/sessions/" + session.id().value() + "/directories")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"workingDirectory\":null}"))
                 .andExpect(status().isNotFound());
     }

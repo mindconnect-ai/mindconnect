@@ -40,19 +40,19 @@ public class RegistryCatalogUiService {
     }
 
     @UiGet("/{id}")
-    public UiResponse browse(String id) {
-        return browse(id, null, null);
+    public UiResponse page(String id) {
+        return page(id, null, null);
     }
 
     @UiPost("/api/{id}/search")
     public UiResponse search(String id, Map<String, Object> body) {
-        return browse(id, textOrNull(body.get("q")), typeOf(body.get("type")));
+        return page(id, textOrNull(body.get("q")), typeOf(body.get("type")));
     }
 
     @UiPost("/api/{id}/refresh")
     public UiResponse refresh(String id) {
         registryScreen.sourceIdOf(id).ifPresent(registry::refresh);
-        return browse(id, null, null);
+        return page(id, null, null);
     }
 
     @UiPost("/api/{id}/install/{entryId}")
@@ -68,12 +68,12 @@ public class RegistryCatalogUiService {
         try {
             Optional<RegistryEntry> entry = registry.index(found.get().id()).find(entryId);
             ImportReport report = registry.importEntry(found.get().id(), entryId, modeOf(mode), Set.of());
-            return browse(id, query, type, new RegistryOutcome(
+            return page(id, query, type, new RegistryOutcome(
                     entry.map(RegistryEntry::name).orElse(entryId),
                     entry.map(RegistryEntry::type).orElse(null), report, null));
         } catch (RuntimeException e) {
             log.warn("Importing '{}' from registry '{}' failed: {}", entryId, id, e.getMessage());
-            return browse(id, query, type, new RegistryOutcome(entryId, null, null, RegistryUiService.screenMessageOf(e)));
+            return page(id, query, type, new RegistryOutcome(entryId, null, null, RegistryUiService.screenMessageOf(e)));
         }
     }
 
@@ -88,17 +88,17 @@ public class RegistryCatalogUiService {
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
         RegistryItemType group = typeOf(kind);
         if (group == null) {
-            return browse(id, query, type);
+            return page(id, query, type);
         }
         String what = RegistryBrowsePage.groupTitle(group);
         try {
             List<String> missing = missingOf(found.get(), group, query, type);
             ImportReport report = registry.importEntries(found.get().id(), missing,
                     ImportMode.SKIP_EXISTING);
-            return browse(id, query, type, new RegistryOutcome(what, group, report, null));
+            return page(id, query, type, new RegistryOutcome(what, group, report, null));
         } catch (RuntimeException e) {
             log.warn("Importing the {} of registry '{}' failed: {}", what, id, e.getMessage());
-            return browse(id, query, type, new RegistryOutcome(what, group, null, RegistryUiService.screenMessageOf(e)));
+            return page(id, query, type, new RegistryOutcome(what, group, null, RegistryUiService.screenMessageOf(e)));
         }
     }
 
@@ -114,11 +114,11 @@ public class RegistryCatalogUiService {
                 .toList();
     }
 
-    private UiResponse browse(String id, String query, RegistryItemType type) {
-        return browse(id, query, type, null);
+    private UiResponse page(String id, String query, RegistryItemType type) {
+        return page(id, query, type, null);
     }
 
-    private UiResponse browse(String id, String query, RegistryItemType type, RegistryOutcome outcome) {
+    private UiResponse page(String id, String query, RegistryItemType type, RegistryOutcome outcome) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
             return UiResponse.notFound();

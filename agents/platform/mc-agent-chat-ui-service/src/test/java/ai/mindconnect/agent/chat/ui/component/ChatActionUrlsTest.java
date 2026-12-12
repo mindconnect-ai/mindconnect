@@ -48,7 +48,7 @@ class ChatActionUrlsTest {
         assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/tools-dialog\"");
         assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/subagents-dialog\"");
         assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/settings\"");
-        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat/stream\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/messages\"");
     }
 
     @Test
@@ -59,7 +59,7 @@ class ChatActionUrlsTest {
         assertThat(json(new ChatFormComponent(SESSION, AGENT, false).withDirChoice(false).render()))
                 .as("a shared server: every chat works in its own directory")
                 .doesNotContain(dirsDialog)
-                .contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat/stream\"");
+                .contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/messages\"");
     }
 
     /**

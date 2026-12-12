@@ -59,7 +59,7 @@ public class SessionTraceUiService {
     }
 
     @UiGet
-    public UiResponse traces(@UiPath("sessionId") String sessionIdValue, @UiQuery boolean dialog) {
+    public UiResponse list(@UiPath("sessionId") String sessionIdValue, @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         LlmCallTraceRepository repository = traceRepository();
         ManagedSession session = ownedOrAdministeredElseNotFound(sessionId);
@@ -90,7 +90,7 @@ public class SessionTraceUiService {
     }
 
     @UiGet("/{traceId}")
-    public UiPatch trace(@UiPath("sessionId") String sessionIdValue, @UiPath("traceId") String traceIdValue) {
+    public UiPatch detail(@UiPath("sessionId") String sessionIdValue, @UiPath("traceId") String traceIdValue) {
         LlmCallTraceRepository repository = traceRepository();
         SessionId sessionId = SessionId.of(sessionIdValue);
         ownedOrAdministeredElseNotFound(sessionId);

@@ -127,7 +127,7 @@ class SessionSmokeTest extends RunningApplication {
         api.updateAgent(agent, Map.of("instructions", "You are a changed smoke test agent."));
 
         assertThat(api.session(session).path("agentOutdated").asText()).isEqualTo("AGENT_CHANGED");
-        assertThat(api.startOnCurrentAgent(session)).isEqualTo(200);
+        assertThat(api.forkOnCurrentAgent(session)).isEqualTo(200);
         JsonNode continued = api.sessions(agent).stream()
                 .filter(each -> !each.path("id").asText().equals(session)).findFirst().orElseThrow();
         assertThat(continued.path("agentOutdated").isNull()).isTrue();

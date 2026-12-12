@@ -64,7 +64,7 @@ class UserMemoryUiServiceTest {
         MemoryEntry entry = memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
                 .withContent("Leads **purchasing**.")).entry();
 
-        String patch = json(service.view(user("alice"), OwnRow.of(entry).id()));
+        String patch = json(service.detail(user("alice"), OwnRow.of(entry).id()));
 
         assertThat(patch).contains(UserMemoryComponent.DIALOG_ID, "Leads **purchasing**.");
     }
@@ -86,7 +86,7 @@ class UserMemoryUiServiceTest {
         MemoryEntry bobs = memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Bob's own")
                 .withContent("c")).entry();
 
-        assertThat(json(service.view(user("alice"), OwnRow.of(bobs).id()))).contains("Not found")
+        assertThat(json(service.detail(user("alice"), OwnRow.of(bobs).id()))).contains("Not found")
                 .doesNotContain("Bob's own");
         assertThat(json(service.delete(user("alice"), OwnRow.of(bobs).id()))).contains("Not found");
         assertThat(memory.read(BOB, "role")).as("Bob's entry is untouched").isPresent();

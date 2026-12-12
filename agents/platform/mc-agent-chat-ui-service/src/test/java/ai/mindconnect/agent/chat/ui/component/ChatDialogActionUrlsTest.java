@@ -138,7 +138,7 @@ class ChatDialogActionUrlsTest {
         String images = json(ChatAttachmentsComponent.node(SESSION,
                 ChatAttachmentsComponent.Kind.IMAGES, FILES, Map.of("f-1", 3L)));
 
-        assertThat(documents).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat-files?file={id}\"");
+        assertThat(documents).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat-files?name={id}\"");
         assertThat(documents).doesNotContain("%7Bid%7D");
         assertThat(documents).contains("document with the next message · 3 searchable chunks");
         assertThat(images).contains("image with the next message");

@@ -69,7 +69,7 @@ final class ToolTableComponent implements UiComponent {
                 .column(UiTable.Column.text("deferred", "Deferred"))
                 .column(UiTable.Column.text("needsApproval", "Approval"))
                 .rowAction(UiAction.secondary("view", "View").icon("show")
-                        .onClick(AgentToolRoutes.viewToolRow(agent.id().value())))
+                        .onClick(AgentToolRoutes.toolDetailRow(agent.id().value())))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
                         .onClick(AgentToolRoutes.editToolFormRow(agent.id().value())))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")

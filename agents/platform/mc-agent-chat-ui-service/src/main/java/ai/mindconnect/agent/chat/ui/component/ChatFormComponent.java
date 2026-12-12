@@ -170,19 +170,19 @@ public final class ChatFormComponent implements UiComponent {
             form = form.action(dirAction());
         }
         form = form
-                .action(branchOffAction())
+                .action(forkAsChildAction())
                 .action(UiAction.secondary("model", modelLabel).icon("ai")
                         .onClick(ChatSettingsRoutes.settingsDialog(sessionId.value()))
                         .<UiAction>withCssClass("chat-model-btn"))
                 .action(UiAction.icon("send", "Send").icon("send")
                         .style(UiAction.Style.PRIMARY)
-                        .onClick(TurnRoutes.chatStream(id(), sessionId.value())));
+                        .onClick(TurnRoutes.submit(id(), sessionId.value())));
         return form.<UiForm>withCssClass("chat-form");
     }
 
-    private UiAction branchOffAction() {
+    private UiAction forkAsChildAction() {
         return UiAction.icon("branch-off", "Branch off").icon("git-branch")
-                .onClick(ChatSessionRoutes.branchOff(sessionId.value()));
+                .onClick(ChatSessionRoutes.forkAsChild(sessionId.value()));
     }
 
     private UiAction recordAction() {
@@ -209,7 +209,7 @@ public final class ChatFormComponent implements UiComponent {
             form = form.action(voiceAction());
         }
         return form
-                .action(branchOffAction())
+                .action(forkAsChildAction())
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)
                         .onClick(ChatStreamRoutes.cancel(channelId)))

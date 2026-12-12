@@ -36,7 +36,7 @@ public final class InterruptionCardComponent {
     }
 
     private static UiTrigger decision(SessionId sessionId, String interruptionId, boolean approved, boolean remember) {
-        return TurnRoutes.INTERRUPTION_ANSWERED.to(sessionId.value()).query("interruptionId", interruptionId)
+        return TurnRoutes.ANSWER_INTERRUPTION.to(sessionId.value()).query("interruptionId", interruptionId)
                 .query("approved", approved).query("remember", remember).trigger();
     }
 
@@ -68,7 +68,7 @@ public final class InterruptionCardComponent {
         var form = UiForm.of(formId, null)
                 .field(UiField.textarea("text", "Your answer", "").asEditable().asRequired())
                 .action(UiAction.primary("interruption-answer-" + id, "Answer").icon("send")
-                        .onClick(TurnRoutes.interruptionAnswered(formId, sessionId.value(), question.id(), null, null)));
+                        .onClick(TurnRoutes.answerInterruption(formId, sessionId.value(), question.id(), null, null)));
         if (question.question().isPresent()) {
             var asked = UiMarkdown.of("interruption-intro-" + id,
                     asker + " asks:\n\n" + MarkdownText.safe(question.question().get()));

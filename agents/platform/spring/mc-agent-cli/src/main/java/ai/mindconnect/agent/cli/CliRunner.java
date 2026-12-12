@@ -194,7 +194,7 @@ public class CliRunner implements CommandLineRunner {
                         List<String> dirs = new ArrayList<>(
                                 session.directories().additionalDirectories().stream().map(String::valueOf).toList());
                         dirs.add(client.directory(session, dir));
-                        session = client.changeWorkingDir(session.id(),
+                        session = client.changeDirectories(session.id(),
                                 session.directories().workingDirectory().map(String::valueOf).orElse(null), dirs);
                         printDirectories(session);
                         continue;
@@ -207,7 +207,7 @@ public class CliRunner implements CommandLineRunner {
 
                     if (input.equals("/cd") || input.startsWith("/cd ")) {
                         String dir = input.length() > 3 ? input.substring(3).trim() : "";
-                        session = client.changeWorkingDir(session.id(),
+                        session = client.changeDirectories(session.id(),
                                 dir.isEmpty() ? null : client.directory(session, dir));
                         System.out.println(session.directories().workingDirectory().isPresent()
                                 ? "[Working directory: " + session.directories().workingDirectory().get() + "]"

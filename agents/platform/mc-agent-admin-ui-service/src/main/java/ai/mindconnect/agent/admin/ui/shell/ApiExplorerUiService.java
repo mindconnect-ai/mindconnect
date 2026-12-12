@@ -15,7 +15,7 @@ public class ApiExplorerUiService {
     public static final String API = "/admin/api-explorer";
 
     @UiGet
-    public UiPage view() {
+    public UiPage page() {
         UiIFrame frame = UiIFrame.of("api-explorer", "/swagger-ui/index.html")
                 .title("REST API explorer");
         frame.withCssClass("app-fill-frame");

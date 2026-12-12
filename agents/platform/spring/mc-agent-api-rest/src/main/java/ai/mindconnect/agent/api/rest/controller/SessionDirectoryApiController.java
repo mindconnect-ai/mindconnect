@@ -82,10 +82,10 @@ public class SessionDirectoryApiController {
                     + "absent additionalDirectories keeps the current ones, an empty list clears them. 400 when a "
                     + "directory does not exist or lies outside `mindconnect.tools.working-dir-root`; "
                     + "404 when the session is not the caller's.")
-    @PutMapping("/sessions/{sessionId}/working-dir")
-    public SessionSummary changeWorkingDir(@PathVariable String sessionId,
-                                         @RequestBody Map<String, Object> body,
-                                      @CurrentUser UserId caller) {
+    @PutMapping("/sessions/{sessionId}/directories")
+    public SessionSummary changeDirectories(@PathVariable String sessionId,
+                                          @RequestBody Map<String, Object> body,
+                                          @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         Object dir = body == null ? null : body.get("workingDirectory");
         String workingDir = dir == null ? null : dir.toString();
@@ -93,7 +93,7 @@ public class SessionDirectoryApiController {
         if (body != null && body.get("additionalDirectories") instanceof List<?> raw) {
             additionalDirs = raw.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList();
         }
-        log.info("PUT /api/sessions/{}/working-dir workingDirectory={} additionalDirectories={}", id, workingDir,
+        log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", id, workingDir,
                 additionalDirs);
         ManagedSession current = registry.get(SessionManagement.class).getSession(id);
         return answered(chatDirectoryChange.changeDirectories(current.id(), new SessionDirectories(

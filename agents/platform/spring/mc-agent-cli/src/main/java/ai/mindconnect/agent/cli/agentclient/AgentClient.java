@@ -80,12 +80,12 @@ public class AgentClient {
         return sessions().createSession(workingDir == null ? spec : spec.inDirectory(Path.of(workingDir)));
     }
 
-    public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir) {
-        return changeWorkingDir(sessionId, workingDir, null);
+    public ManagedSession changeDirectories(SessionId sessionId, String workingDir) {
+        return changeDirectories(sessionId, workingDir, null);
     }
 
     /** @param additionalDirs the further directories the session may reach; {@code null} keeps the current ones */
-    public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir, List<String> additionalDirs) {
+    public ManagedSession changeDirectories(SessionId sessionId, String workingDir, List<String> additionalDirs) {
         ManagedSession current = sessions().getSession(sessionId);
         return sessions().changeDirectories(sessionId, new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),

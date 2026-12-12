@@ -213,7 +213,7 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.compressedMessages").value(0));
         mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
 
-        org.mockito.Mockito.verify(sessionTurns).open(SessionId.of(alices));
+        org.mockito.Mockito.verify(sessionTurns).getOpenInterruptions(SessionId.of(alices));
         org.mockito.Mockito.verify(compaction).compact(SessionId.of(alices));
         assertThat(sessionsOf("alice")).isEmpty();
     }
@@ -295,5 +295,22 @@ class SessionApiControllerOwnershipTest {
                 new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
                 java.util.Optional::empty, registry, java.util.Optional::empty, dir.toString(),
                 java.util.Optional::empty, java.util.Optional::empty);
+    }
+
+    @Test
+    void a_session_forks_as_its_child_for_its_owner_alone() throws Exception {
+        SessionId alices = sessions.openOn(AGENT, "alice").id();
+        callers.actAs("alice");
+        String child = com.jayway.jsonpath.JsonPath.read(
+                mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.userId").value("alice"))
+                        .andReturn().getResponse().getContentAsString(), "$.id");
+        assertThat(management.getChildSessions(alices)).extracting(session -> session.id().value())
+                .containsExactly(child);
+
+        callers.actAs("mallory");
+        mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child")).andExpect(status().isNotFound());
+        assertThat(sessionsOf("mallory")).isEmpty();
     }
 }

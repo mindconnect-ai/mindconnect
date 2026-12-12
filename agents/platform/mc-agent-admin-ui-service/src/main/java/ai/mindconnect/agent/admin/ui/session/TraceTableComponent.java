@@ -86,7 +86,7 @@ final class TraceTableComponent implements UiComponent {
 
     @Override
     public UiTable render() {
-        var open = SessionTraceRoutes.traceRow(sessionId.value());
+        var open = SessionTraceRoutes.detailRow(sessionId.value());
 
         var table = UiTable.of(id(), null).stackOnMobile(true)
                 .headerExtra(searchForm())

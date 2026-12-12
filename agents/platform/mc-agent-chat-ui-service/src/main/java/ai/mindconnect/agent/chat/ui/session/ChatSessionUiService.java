@@ -88,15 +88,15 @@ public class ChatSessionUiService {
                 shellPage.deleteToNewest(session.id(), user), shellPage.chats(user), uiSession));
     }
 
-    @UiPost("/sessions/{sessionId}/start-on-current-agent")
-    public UiResponse startOnCurrentAgent(String sessionId, @UiValue UserId user, UiSession uiSession) {
+    @UiPost("/sessions/{sessionId}/fork-on-current-agent")
+    public UiResponse forkOnCurrentAgent(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.answer(ownership, sessionId, user, session -> UiResponse.page(
-                agentEdit.continueOnCurrentAgent(session)
+                agentEdit.forkOnCurrentAgent(session)
                         .map(forked -> shell(forked, shellPage.historyOf(user, forked), uiSession))));
     }
 
     @UiPost("/sessions/{sessionId}/fork-as-child")
-    public UiResponse branchOff(String sessionId, @UiValue UserId user, UiSession uiSession) {
+    public UiResponse forkAsChild(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, parent -> {
             ManagedSession child = sessionManagement.forkAsChild(parent.id());
             log.info("Chat {} branched off into {}", sessionId, child.id().value());

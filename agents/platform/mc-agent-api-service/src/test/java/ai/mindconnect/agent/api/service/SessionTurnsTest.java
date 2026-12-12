@@ -83,7 +83,7 @@ class SessionTurnsTest {
         Interruption background = asked(SUB_TURN, SUB_SESSION, "b1");
         when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(background));
 
-        assertThat(sessionTurns.open(SESSION)).containsExactly(background);
+        assertThat(sessionTurns.getOpenInterruptions(SESSION)).containsExactly(background);
     }
 
     @Test
@@ -91,7 +91,7 @@ class SessionTurnsTest {
         when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
         assertThat(sessionTurns.cancel(SESSION)).isFalse();
-        assertThat(sessionTurns.open(SESSION)).isEmpty();
+        assertThat(sessionTurns.getOpenInterruptions(SESSION)).isEmpty();
     }
 
     @Test

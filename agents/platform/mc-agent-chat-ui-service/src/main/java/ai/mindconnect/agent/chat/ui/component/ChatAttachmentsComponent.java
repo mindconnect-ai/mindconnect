@@ -61,7 +61,7 @@ public final class ChatAttachmentsComponent {
                 .column(UiTable.Column.text("reach", "Reaches the model as"))
                 .rowAction(UiAction.danger("remove", "Remove").icon("remove")
                         .confirm("Remove this file from the conversation?")
-                        .onClick(ChatFileRoutes.remove(sessionId.value(), UiRoute.ROW_ID)));
+                        .onClick(ChatFileRoutes.detach(sessionId.value(), UiRoute.ROW_ID)));
         for (SessionAttachment f : files) {
             table.row(Map.of(
                     "id", java.net.URLEncoder.encode(f.name(), java.nio.charset.StandardCharsets.UTF_8),

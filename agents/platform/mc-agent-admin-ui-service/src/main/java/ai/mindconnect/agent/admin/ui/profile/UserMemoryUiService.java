@@ -47,7 +47,7 @@ public class UserMemoryUiService {
     }
 
     @UiGet("/{row}")
-    public UiPatch view(@UiValue UserId me, String row) {
+    public UiPatch detail(@UiValue UserId me, String row) {
         return memoryIfAvailable.get().flatMap(store -> OwnRow.parse(row)
                         .flatMap(r -> store.read(me, r.agentId(), r.name())))
                 .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(), UserMemoryComponent.detail(entry,

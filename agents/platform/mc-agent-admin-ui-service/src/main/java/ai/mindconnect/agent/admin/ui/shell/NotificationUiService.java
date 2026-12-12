@@ -36,7 +36,7 @@ public class NotificationUiService {
     }
 
     @UiGet
-    public UiPatch open(@UiValue UserId id) {
+    public UiPatch dialog(@UiValue UserId id) {
         var list = notificationsOrNotFound().open(id);
         notificationsOrNotFound().markAllRead(id);
         return DialogPatch.open(NotificationComponent.DIALOG_ID, "Notifications",

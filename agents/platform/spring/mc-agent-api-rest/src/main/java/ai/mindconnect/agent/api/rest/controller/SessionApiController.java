@@ -44,6 +44,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -292,7 +293,7 @@ public class SessionApiController {
                     + "running. The SSE stream still ends with its normal Done event once the "
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
-    public ResponseEntity<Void> cancelChat(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public ResponseEntity<Void> cancel(@PathVariable String sessionId, @CurrentUser UserId caller) {
         boolean cancelled = sessionTurns.cancel(accessible(sessionId, caller, AccessAction.WRITE));
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
@@ -383,6 +384,17 @@ public class SessionApiController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(tags = "Sessions", summary = "Fork a session as its child",
+            description = "A new session under this one with everything said so far, among its children; "
+                    + "a running turn goes along with its message and the steps it has finished, and runs "
+                    + "on only in this session.")
+    @PostMapping("/sessions/{sessionId}/fork-as-child")
+    public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
+        ManagedSession forked = management.forkAsChild(accessible(sessionId, caller, AccessAction.WRITE));
+        log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
+        return SessionSummary.of(forked, Optional.empty());
+    }
+
     @Operation(tags = "Sessions", summary = "Delete a range of messages",
             description = "Removes messages with sequence numbers in [fromSeq, toSeq] from the "
                     + "session history and returns how many were deleted. Refused with 409 while the "
@@ -469,7 +481,7 @@ public class SessionApiController {
 
     /** What the session tree waits for, as a client draws it. */
     private List<Interruption> openInterruptions(SessionId sessionId) {
-        return sessionTurns.open(sessionId);
+        return sessionTurns.getOpenInterruptions(sessionId);
     }
 
     @jakarta.annotation.PreDestroy

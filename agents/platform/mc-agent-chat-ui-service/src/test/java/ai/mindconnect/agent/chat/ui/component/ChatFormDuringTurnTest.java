@@ -111,7 +111,7 @@ class ChatFormDuringTurnTest {
         assertThat(idle.path("cssClass").asText()).isEqualTo("chat-form");
         assertThat(idle.path("content")).isNotEmpty();
         assertThat(action(idle.path("actions"), "send").path("onClick").path("url").asText())
-                .isEqualTo("/chat/sessions/" + SESSION.value() + "/chat/stream");
+                .isEqualTo("/chat/sessions/" + SESSION.value() + "/messages");
         assertThat(action(idle.path("actions"), "stop")).isNull();
     }
 }

@@ -88,7 +88,7 @@ The file tools resolve paths against the session's **working directory** —
 the directory the user is in. The CLI sets it to the directory it was
 launched in and changes it with `/cd`; the chat has a folder button on its
 composer that names the directory and opens a chooser; the REST API takes `workingDirectory` on
-`POST /api/sessions` and `PUT /api/sessions/{id}/working-dir`. The model is
+`POST /api/sessions` and `PUT /api/sessions/{id}/directories`. The model is
 told where it is in the system prompt, `bash` runs there, `glob` searches it
 from `.`, and a sub-agent called from the session inherits it.
 

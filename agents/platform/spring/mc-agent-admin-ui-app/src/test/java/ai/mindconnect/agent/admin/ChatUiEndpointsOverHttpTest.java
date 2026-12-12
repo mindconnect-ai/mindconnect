@@ -102,14 +102,14 @@ class ChatUiEndpointsOverHttpTest {
         java.util.Map<String, Object> said = java.util.Map.of("message", "hi");
         java.util.List<java.util.Map.Entry<String, String>> calls = java.util.List.of(
                 java.util.Map.entry("GET", "/rename"), java.util.Map.entry("POST", "/rename"),
-                java.util.Map.entry("POST", "/delete"), java.util.Map.entry("POST", "/start-on-current-agent"),
-                java.util.Map.entry("POST", "/fork-as-child"), java.util.Map.entry("POST", "/chat/stream"),
+                java.util.Map.entry("POST", "/delete"), java.util.Map.entry("POST", "/fork-on-current-agent"),
+                java.util.Map.entry("POST", "/fork-as-child"), java.util.Map.entry("POST", "/messages"),
                 java.util.Map.entry("POST", "/interruptions/answer?interruptionId=call_1"),
                 java.util.Map.entry("POST", "/messages/1/regenerate"),
                 java.util.Map.entry("DELETE", "/messages?fromSeq=1&toSeq=2"),
                 java.util.Map.entry("POST", "/steer"), java.util.Map.entry("POST", "/queue"),
                 java.util.Map.entry("DELETE", "/waiting-messages/m1"),
-                java.util.Map.entry("GET", "/attach-dialog"), java.util.Map.entry("DELETE", "/chat-files?file=a.txt"),
+                java.util.Map.entry("GET", "/attach-dialog"), java.util.Map.entry("DELETE", "/chat-files?name=a.txt"),
                 java.util.Map.entry("GET", "/tool-results/m1"), java.util.Map.entry("GET", "/dirs-dialog"),
                 java.util.Map.entry("POST", "/dirs/use"), java.util.Map.entry("POST", "/dirs/remove?path=/tmp"),
                 java.util.Map.entry("GET", "/tools-dialog"), java.util.Map.entry("GET", "/subagents-dialog"),

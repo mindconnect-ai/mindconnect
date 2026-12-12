@@ -34,8 +34,8 @@ public class TurnUiService {
         this.turnControl = turnControl;
     }
 
-    @UiPost("/chat/stream")
-    public UiResponse chatStream(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
+    @UiPost("/messages")
+    public UiResponse submit(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
         String text = new FormBody(raw).str("message");
         return OwnedChat.answer(ownership, sessionId, user, session -> {
             if (text == null || text.isBlank()) {
@@ -47,7 +47,7 @@ public class TurnUiService {
     }
 
     @UiPost("/interruptions/answer")
-    public UiResponse interruptionAnswered(String sessionId, @UiQuery(required = true) String interruptionId,
+    public UiResponse answerInterruption(String sessionId, @UiQuery(required = true) String interruptionId,
                                            @UiQuery Boolean approved, @UiQuery Boolean remember,
                                            @UiBody(required = false) Map<String, Object> raw, @UiValue UserId user) {
         String text = raw == null ? null : new FormBody(raw).str("text");

@@ -29,7 +29,7 @@ public class AboutUiService {
     }
 
     @UiGet
-    public UiPatch open() {
+    public UiPatch dialog() {
         return DialogPatch.open(DIALOG_ID, info.isKnown() ? "Version " + info.version() : "About", body());
     }
 

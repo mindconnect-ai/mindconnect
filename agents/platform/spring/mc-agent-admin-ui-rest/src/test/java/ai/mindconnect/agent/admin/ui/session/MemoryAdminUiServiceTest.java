@@ -73,7 +73,7 @@ class MemoryAdminUiServiceTest {
         MemoryEntry bobs = memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21")
                 .withContent("c")).entry();
 
-        assertThat(json(service.view(Row.of(bobs).id()))).contains("Java 21");
+        assertThat(json(service.detail(Row.of(bobs).id()))).contains("Java 21");
         assertThat(json(service.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
         assertThat(memory.list(UserId.of("bob"))).isEmpty();
     }
@@ -162,7 +162,7 @@ class MemoryAdminUiServiceTest {
         assertThat(json(signedIn.list(null, null))).contains("Egencia", "only your own").doesNotContain("Marriott");
         assertThat(json(signedIn.agentTab(secretary.id(), secretary.tools()).orElseThrow()))
                 .contains("Egencia").doesNotContain("Marriott");
-        assertThat(json(signedIn.view(Row.of(bobs).id()))).contains("Not found").doesNotContain("Marriott");
+        assertThat(json(signedIn.detail(Row.of(bobs).id()))).contains("Not found").doesNotContain("Marriott");
         assertThat(json(signedIn.delete(Row.of(bobs).id(), null))).contains("Not found");
         assertThat(memory.list(BOB)).as("Bob's entry is untouched").hasSize(1);
 

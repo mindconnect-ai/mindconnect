@@ -90,7 +90,7 @@ public class ChatFileUiService {
     }
 
     @UiDelete("/chat-files")
-    public UiResponse remove(String sessionId, @UiQuery(value = "file", required = true) String fileName,
+    public UiResponse detach(String sessionId, @UiQuery(value = "name", required = true) String fileName,
                              @UiValue UserId user) {
         return OwnedChat.answer(ownership, sessionId, user, session -> {
             sessionFileService.deleteAttachment(session.id(), fileName);

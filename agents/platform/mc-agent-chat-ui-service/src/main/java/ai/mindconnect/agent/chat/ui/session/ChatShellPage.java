@@ -63,7 +63,7 @@ public final class ChatShellPage {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
         List<Interruption> open = sessionStreams.watch(SessionOwnership.channelOf(chatId))
-                .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.open(chatId));
+                .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.getOpenInterruptions(chatId));
         var chat = conversationFactory.chatPage(session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);

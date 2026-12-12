@@ -52,7 +52,7 @@ public class RunningTurnUiService {
     @UiDelete("/chat")
     public UiResponse cancel(String sessionId, @UiValue UserId user) {
         return OwnedChat.answer(ownership, sessionId, user, session -> turnControl.cancel(session.id())
-                ? UiResponse.noContent() : UiResponse.notFound());
+                ? UiResponse.done() : UiResponse.notFound());
     }
 
     @UiPost("/steer")

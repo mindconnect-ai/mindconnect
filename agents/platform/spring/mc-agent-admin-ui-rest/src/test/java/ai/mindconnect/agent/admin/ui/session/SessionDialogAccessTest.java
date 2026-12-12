@@ -218,7 +218,7 @@ class SessionDialogAccessTest {
     void a_call_of_another_session_is_not_shown_under_ones_own() {
         caller.set(ALICE);
 
-        assertThat(status(() -> sessionTraceUiService.trace(ALICES.value(), bobsCall.value()))).isEqualTo(404);
+        assertThat(status(() -> sessionTraceUiService.detail(ALICES.value(), bobsCall.value()))).isEqualTo(404);
     }
 
     @Test
@@ -236,10 +236,10 @@ class SessionDialogAccessTest {
                 () -> sessionUsageUiService.sessionUsage(id, true),
                 () -> sessionUiService.memory(id, null, true),
                 () -> sessionUiService.compressMemory(id),
-                () -> sessionTraceUiService.traces(id, true),
+                () -> sessionTraceUiService.list(id, true),
                 () -> sessionTraceUiService.tracesTable(id, null, null, null, null),
                 () -> sessionTraceUiService.searchTraces(id, Map.of("q", "")),
-                () -> sessionTraceUiService.trace(id, call.value()),
+                () -> sessionTraceUiService.detail(id, call.value()),
                 () -> sessionUiService.todos(id, true),
                 () -> sessionUiService.clearTodos(id));
         return answers.stream().map(SessionDialogAccessTest::status).toList();

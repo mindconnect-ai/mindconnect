@@ -42,7 +42,7 @@ public class SessionTurns {
     }
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */
-    public Optional<TurnId> unfinished(SessionId sessionId) {
+    public Optional<TurnId> findUnfinishedTurn(SessionId sessionId) {
         return registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(Turn::id);
     }
 
@@ -79,7 +79,7 @@ public class SessionTurns {
      * What waits for an answer in the session and in the sessions beneath it — also a sub-agent's
      * that runs in the background, after the turn that started it has ended.
      */
-    public List<Interruption> open(SessionId sessionId) {
+    public List<Interruption> getOpenInterruptions(SessionId sessionId) {
         return registry.get(TurnService.class).getOpenInterruptions(sessionId);
     }
 

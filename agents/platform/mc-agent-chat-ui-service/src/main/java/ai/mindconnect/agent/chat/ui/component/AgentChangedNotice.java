@@ -46,7 +46,7 @@ public final class AgentChangedNotice {
         List<UiNode> buttons = new ArrayList<>();
         if (!deleted) {
             buttons.add(UiAction.primary(ID + "-start", "Start a new session with this history").icon("refresh")
-                    .onClick(ChatSessionRoutes.startOnCurrentAgent(session.id().value())));
+                    .onClick(ChatSessionRoutes.forkOnCurrentAgent(session.id().value())));
         }
         buttons.add(UiAction.secondary(ID + "-dismiss", "Dismiss")
                 .onClick(UiTrigger.patch(UiPatch.Operation.remove(ID))));

@@ -148,7 +148,7 @@ class AdminUiEndpointsOverHttpTest {
             "GET /chat/sessions/{sessionId}/tool-results/{messageId}", "GET /chat", "POST /chat/sessions",
             "GET /chat/sessions/{sessionId}", "POST /chat/agents/{agentId}/sessions",
             "GET /chat/sessions/{sessionId}/rename", "POST /chat/sessions/{sessionId}/rename",
-            "POST /chat/sessions/{sessionId}/delete", "POST /chat/sessions/{sessionId}/start-on-current-agent",
+            "POST /chat/sessions/{sessionId}/delete", "POST /chat/sessions/{sessionId}/fork-on-current-agent",
             "POST /chat/sessions/{sessionId}/fork-as-child", "GET /chat/sessions/{sessionId}/settings",
             "POST /chat/sessions/{sessionId}/settings/agent", "POST /chat/sessions/{sessionId}/settings",
             "GET /chat/streams", "DELETE /chat/streams/{channelId}", "GET /chat/streams/{channelId}/sse",
@@ -158,7 +158,7 @@ class AdminUiEndpointsOverHttpTest {
             "POST /chat/sessions/{sessionId}/subagents/test", "GET /chat/tool-connections/check",
             "DELETE /chat/sessions/{sessionId}/chat", "POST /chat/sessions/{sessionId}/steer",
             "POST /chat/sessions/{sessionId}/queue", "DELETE /chat/sessions/{sessionId}/waiting-messages/{messageId}",
-            "POST /chat/sessions/{sessionId}/chat/stream", "POST /chat/sessions/{sessionId}/interruptions/answer",
+            "POST /chat/sessions/{sessionId}/messages", "POST /chat/sessions/{sessionId}/interruptions/answer",
             "POST /chat/sessions/{sessionId}/messages/{seq}/regenerate", "DELETE /chat/sessions/{sessionId}/messages",
             "GET /chat/sessions/{sessionId}/dirs-dialog", "GET /chat/sessions/{sessionId}/dirs",
             "POST /chat/sessions/{sessionId}/dirs/go", "POST /chat/sessions/{sessionId}/dirs/use",
@@ -419,7 +419,7 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void whatCannotBeShownNowIs503WithTheReason() throws Exception {
-        when(traces.traces("s1", false)).thenThrow(
+        when(traces.list("s1", false)).thenThrow(
                 new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
 
         mvc.perform(inAcme(get("/admin/sessions/s1/traces")).session(signedIn("ann"))

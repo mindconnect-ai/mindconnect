@@ -93,7 +93,7 @@ public final class ChatAgentEdit {
         return sessionManagement.getSession(session.id());
     }
 
-    public Optional<ManagedSession> continueOnCurrentAgent(ManagedSession session) {
+    public Optional<ManagedSession> forkOnCurrentAgent(ManagedSession session) {
         AgentId bound = boundAgentId(session);
         if (bound == null) {
             return Optional.empty();

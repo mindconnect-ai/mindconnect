@@ -187,10 +187,10 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
 
         page.waitFor(frame -> frame.contains("chat-typing"), answeredAt);
         assertThat(page.since(0)).as("the card stands from the call on, as running")
@@ -213,7 +213,7 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
         registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1"))).turns().stream().findFirst();
@@ -231,10 +231,10 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(frame -> frame.contains("chat-typing"), answeredAt);
 
         String reloaded = new ObjectMapper().writeValueAsString(
@@ -265,7 +265,7 @@ class ChatTurnDrawingTest {
                 .anyMatch(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(runningCard())
                         && !frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         assertThat(page.since(answeredAt)).anyMatch(frame -> frame.contains(runningCard()) && frame.contains("slow done"))
@@ -276,9 +276,9 @@ class ChatTurnDrawingTest {
     void a_turn_stopped_while_its_tool_runs_shows_the_cancelled_call_the_same_live_and_reloaded() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).isTrue();
         TimeUnit.MILLISECONDS.sleep(120);
 
@@ -329,7 +329,7 @@ class ChatTurnDrawingTest {
                 ToolCall.of("h1", "hold", Map.of()), ToolCall.of("e1", "echo", Map.of("say", "never")))));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run both."), ALICE);
 
         String reason = "The turn failed before the tool finished: the queue is gone";
         java.util.regex.Pattern card = java.util.regex.Pattern.compile("✗ hold  \\((\\d+) ms\\)");
@@ -368,7 +368,7 @@ class ChatTurnDrawingTest {
             throw new IllegalStateException("connection closed");
         }));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Tell me a long story."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Tell me a long story."), ALICE);
         assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
         page.waitFor(frame -> frame.contains("Once upon a time"));
 
@@ -386,7 +386,7 @@ class ChatTurnDrawingTest {
     void a_turn_stopped_while_it_waits_for_an_approval_takes_the_question_away() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
 
         int stoppedAt = page.frames.size();
@@ -415,7 +415,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Both ran."));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run both."), ALICE);
 
         assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
         page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
@@ -425,7 +425,7 @@ class ChatTurnDrawingTest {
 
         int answeredAt = page.frames.size();
         slowMayFinish.countDown();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
         assertThat(rendered()).as("answered, the question is gone from a page rendered while the other call runs on")
                 .doesNotContain("interruption-c1").contains("slow done").contains(runningCard("h1"));
@@ -443,7 +443,7 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run both."), ALICE);
 
         page.waitFor(frame -> frame.contains("interruption-c1"));
         page.waitFor(frame -> frame.contains("echo early") && frame.contains("-e1-summary"));
@@ -452,7 +452,7 @@ class ChatTurnDrawingTest {
         assertThat(rendered()).as("a page rendered now shows the result, the other call running and its question")
                 .contains("echo early").contains(runningCard("c1")).contains("interruption-c1");
 
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone);
     }
 
@@ -463,13 +463,13 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Both ran."));
         slowMayFinish.countDown();
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run both."), ALICE);
         page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
         page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c2"));
         assertThat(rendered()).contains("interruption-c1").contains("interruption-c2");
 
         int answeredAt = page.frames.size();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
 
         page.waitFor(frame -> takesAway(frame, "interruption-c1"), answeredAt);
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
@@ -478,7 +478,7 @@ class ChatTurnDrawingTest {
                 .noneMatch(ChatTurnDrawingTest::isDone);
         assertThat(rendered()).as("and on a page rendered now").contains("interruption-c2").doesNotContain("interruption-c1");
 
-        turn.interruptionAnswered(chat.value(), "c2", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c2", true, false, null, ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         assertThat(rendered()).doesNotContain("interruption-c2");
     }
@@ -488,11 +488,11 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1")));
 
-        turn.interruptionAnswered(chat.value(), "c1", false, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", false, false, null, ALICE);
 
         page.waitFor(frame -> takesAway(frame, "interruption-c1"));
         assertThat(page.since(0)).filteredOn(frame -> takesAway(frame, "interruption-c1")).hasSize(1);
@@ -504,13 +504,13 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
         script.add(TurnMessage.assistant("Staging it is."));
         attach();
-        turn.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Deploy."), ALICE);
         eventually(() -> !registry.get(TurnService.class).getOpenInterruptions(chat).isEmpty());
 
         String decided = new ObjectMapper().writeValueAsString(
-                ChatUiFixture.body(turn.interruptionAnswered(chat.value(), "q1", true, false, null, ALICE)));
+                ChatUiFixture.body(turn.answerInterruption(chat.value(), "q1", true, false, null, ALICE)));
         String wordless = new ObjectMapper().writeValueAsString(
-                ChatUiFixture.body(turn.interruptionAnswered(chat.value(), "q1", null, null, Map.of("text", "  "), ALICE)));
+                ChatUiFixture.body(turn.answerInterruption(chat.value(), "q1", null, null, Map.of("text", "  "), ALICE)));
 
         assertThat(registry.get(TurnService.class).getOpenInterruptions(chat)).as("neither answers a question in words")
                 .extracting(ai.mindconnect.agent.loop.domain.Interruption::id).containsExactly("q1");
@@ -525,7 +525,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
         script.add(TurnMessage.assistant("Staging it is."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Deploy."), ALICE);
 
         page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-q1")
                 && frame.contains("Which stage?") && frame.contains("interruption-reply-q1"));
@@ -534,7 +534,7 @@ class ChatTurnDrawingTest {
                 .contains(runningCard("q1"));
 
         int answeredAt = page.frames.size();
-        turn.interruptionAnswered(chat.value(), "q1", null, null, Map.of("text", "On staging"), ALICE);
+        turn.answerInterruption(chat.value(), "q1", null, null, Map.of("text", "On staging"), ALICE);
 
         page.waitFor(frame -> takesAway(frame, "interruption-q1"), answeredAt);
         page.waitFor(frame -> frame.contains(runningCard("q1")) && frame.contains("On staging"), answeredAt);
@@ -548,7 +548,7 @@ class ChatTurnDrawingTest {
     void a_question_told_at_every_standstill_is_one_card_and_its_answer_leaves_none() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()), ToolCall.of("h1", "hold", Map.of()))));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run both."), ALICE);
         page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
         holdMayFinish.countDown();
         eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
@@ -556,7 +556,7 @@ class ChatTurnDrawingTest {
 
         int answeredAt = page.frames.size();
         slowMayFinish.countDown();
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
 
         assertThat(page.since(0)).as("one card comes").filteredOn(frame -> frame.contains("\"op\":\"APPEND\"")
@@ -569,7 +569,7 @@ class ChatTurnDrawingTest {
     void a_second_page_is_sent_the_open_cards_and_a_redrawn_conversation_leaves_them_alone() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         int secondAt = page.frames.size();
 
@@ -577,7 +577,7 @@ class ChatTurnDrawingTest {
         sessionStreams.pageAttached(SessionOwnership.channelOf(chat), second.sink);
         second.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
 
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(frame -> takesAway(frame, "interruption-c1"), secondAt);
         assertThat(page.since(secondAt)).as("the first page's card is touched by its answer only")
                 .filteredOn(frame -> frame.contains("interruption-c1")).hasSize(1);
@@ -591,12 +591,12 @@ class ChatTurnDrawingTest {
         start(new ManagementRuntimeBuilder().modelGateway(model).permissionRule(PermissionRule.ask("ask_user")));
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Deploy."), ALICE);
         page.waitFor(frame -> frame.contains("Approval required"));
         String approval = cardOf(page, "Approval required");
 
         String answered = new ObjectMapper().writeValueAsString(
-                ChatUiFixture.body(turn.interruptionAnswered(chat.value(), "q1", true, false, null, ALICE)));
+                ChatUiFixture.body(turn.answerInterruption(chat.value(), "q1", true, false, null, ALICE)));
         page.waitFor(frame -> frame.contains("The agent asks:"));
         String question = cardOf(page, "The agent asks:");
 
@@ -613,7 +613,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
         script.add(TurnMessage.assistant("Staging it is."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Deploy."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-q1"));
 
         int answeredAt = page.frames.size();
@@ -634,7 +634,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Nobody said yes."));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         page.waitFor(ChatTurnDrawingTest::isDone);
 
@@ -658,7 +658,7 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Have it run."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Have it run."), ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone);
         int idleAt = page.frames.size();
 
@@ -674,7 +674,7 @@ class ChatTurnDrawingTest {
         assertThat(page.since(idleAt)).as("no turn of the chat began for it").noneMatch(frame -> frame.contains("chat-form--streaming"));
         assertThat(rendered()).as("a page rendered now shows the same card").contains("interruption-h1");
 
-        turn.interruptionAnswered(chat.value(), "h1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "h1", true, false, null, ALICE);
 
         eventually(() -> registry.get(TurnService.class).getSessionStatus(chat)
                 == ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
@@ -689,7 +689,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Both said."));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "Echo twice."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Echo twice."), ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone);
         List<String> frames = page.since(0);
@@ -705,10 +705,10 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Second answer."));
         Page page = attach();
 
-        turn.chatStream(chat.value(), Map.of("message", "First question."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "First question."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         turnActions.queue(chat.value(), Map.of("message", "Second question."), ALICE);
-        turn.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
         slowMayFinish.countDown();
 
         eventually(() -> page.since(0).stream().filter(ChatTurnDrawingTest::isDone).count() == 2);
@@ -731,7 +731,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
         script.add(TurnMessage.assistant("Shorter it is."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Write it up."), ALICE);
         assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
 
         turnActions.steer(chat.value(), Map.of("message", "Shorter, please."), ALICE);
@@ -765,7 +765,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
         script.add(TurnMessage.assistant("Written up."));
         Page page = attach();
-        turn.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Write it up."), ALICE);
         assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
 
         turnActions.queue(chat.value(), Map.of("message", "Then mail it."), ALICE);
@@ -785,10 +785,10 @@ class ChatTurnDrawingTest {
     @Test
     void branching_off_a_running_chat_opens_its_child_listed_under_it_while_the_turn_runs_on() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
-        turn.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        turn.submit(chat.value(), Map.of("message", "Write it up."), ALICE);
         assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
 
-        var page = ChatUiFixture.body(fixture.chatSession.branchOff(chat.value(), ALICE, uiSession));
+        var page = ChatUiFixture.body(fixture.chatSession.forkAsChild(chat.value(), ALICE, uiSession));
 
         var children = runtime.in(Scope.local()).sessionManagement().getChildSessions(chat);
         assertThat(children).hasSize(1);

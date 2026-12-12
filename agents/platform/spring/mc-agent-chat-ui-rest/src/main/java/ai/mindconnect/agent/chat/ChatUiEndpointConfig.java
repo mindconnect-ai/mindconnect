@@ -46,7 +46,7 @@ public class ChatUiEndpointConfig {
     @Bean
     UiEndpointFilter chatRefusalAsToast() {
         return UiEndpointFilter.of(REFUSALS_AS_TOAST::contains,
-                UiFilter.only(route -> !route.equals(ChatSessionRoutes.BRANCH_OFF), new NotAppliedToast()));
+                UiFilter.only(route -> !route.equals(ChatSessionRoutes.FORK_AS_CHILD), new NotAppliedToast()));
     }
 
     @Bean

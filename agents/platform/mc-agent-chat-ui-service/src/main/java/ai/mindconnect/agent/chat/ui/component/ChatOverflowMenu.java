@@ -39,7 +39,7 @@ public final class ChatOverflowMenu {
                     .onClick(UiTrigger.api("GET", tool.url())));
         }
         items.add(UiMenuItem.of("chat-branch-off", "Branch off").icon("git-branch")
-                .onClick(ChatSessionRoutes.branchOff(sessionId.value())));
+                .onClick(ChatSessionRoutes.forkAsChild(sessionId.value())));
         UiMenuButton button = UiMenuButton.of("chat-overflow");
         button.icon("more");
         items.forEach(button::item);

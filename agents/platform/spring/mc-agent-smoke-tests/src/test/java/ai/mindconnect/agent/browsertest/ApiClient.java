@@ -146,12 +146,12 @@ final class ApiClient {
 
     /** What the chat page's form sends; the turn is drawn on the chat page's stream. */
     void chatSubmit(String sessionId, String message) {
-        send("POST", "/chat/sessions/" + sessionId + "/chat/stream", Map.of("message", message));
+        send("POST", "/chat/sessions/" + sessionId + "/messages", Map.of("message", message));
     }
 
     /** The chat page's "new session with this history"; the chat page answers with the new page. */
-    int startOnCurrentAgent(String sessionId) {
-        return status("POST", "/chat/sessions/" + sessionId + "/start-on-current-agent");
+    int forkOnCurrentAgent(String sessionId) {
+        return status("POST", "/chat/sessions/" + sessionId + "/fork-on-current-agent");
     }
 
     /** Polls a state the server offers no stream for, such as a session's status, until it holds. */

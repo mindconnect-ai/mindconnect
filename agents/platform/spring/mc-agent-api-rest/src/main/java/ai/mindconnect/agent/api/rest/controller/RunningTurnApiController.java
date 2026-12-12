@@ -2,21 +2,16 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import java.util.List;
-import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.dto.SessionSummary;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.plugin.PluginRegistry;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What a client does with a session while a turn runs in it, beside sending the next message
  * ({@code POST …/chat}, which waits as a follow-up) and cancelling: say something into the running
- * turn, see and take back what waits to be taken up, branch off. The turn verbs are the turn
- * service's, by the session ({@link SessionTurns}); branching off is the session management's.
+ * turn, see and take back what waits to be taken up. The turn verbs are the turn service's, by the
+ * session ({@link SessionTurns}).
  *
  * <p>Every endpoint answers only the session's owner and the namespace's admins — anyone else's
  * session is a 404, like a missing one ({@link SessionAccess}).
@@ -46,12 +41,10 @@ public class RunningTurnApiController {
     private static final Logger log = LoggerFactory.getLogger(RunningTurnApiController.class);
 
     private final SessionTurns sessionTurns;
-    private final SessionManagement management;
     private final SessionAccess sessionAccess;
 
-    public RunningTurnApiController(SessionTurns sessionTurns, PluginRegistry registry, SessionAccess sessionAccess) {
+    public RunningTurnApiController(SessionTurns sessionTurns, SessionAccess sessionAccess) {
         this.sessionTurns = sessionTurns;
-        this.management = registry.get(SessionManagement.class);
         this.sessionAccess = sessionAccess;
     }
 
@@ -89,17 +82,6 @@ public class RunningTurnApiController {
         boolean withdrawn = sessionTurns.withdrawMessage(accessible(sessionId, caller, AccessAction.WRITE), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
-    }
-
-    @Operation(tags = "Sessions", summary = "Branch off a session as its child",
-            description = "A new session under this one with everything said so far, among its children; "
-                    + "a running turn goes along with its message and the steps it has finished, and runs "
-                    + "on only in this session.")
-    @PostMapping("/fork-as-child")
-    public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        ManagedSession forked = management.forkAsChild(accessible(sessionId, caller, AccessAction.WRITE));
-        log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
-        return SessionSummary.of(forked, Optional.empty());
     }
 
     /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */

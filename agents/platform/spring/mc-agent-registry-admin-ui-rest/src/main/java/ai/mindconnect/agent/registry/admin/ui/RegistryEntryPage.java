@@ -220,7 +220,7 @@ final class RegistryEntryPage {
                     .onClick(RegistryCatalogRoutes.removeEntry(payload, id, entry.id())));
         }
         actions.add(UiAction.secondary("back", "Back to " + source.name()).icon("back")
-                .onClick(RegistryCatalogRoutes.browse(id)));
+                .onClick(RegistryCatalogRoutes.page(id)));
         return actions;
     }
 

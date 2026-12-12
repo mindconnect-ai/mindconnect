@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Steering;
@@ -35,8 +34,8 @@ import ai.mindconnect.agent.api.service.SessionTurns;
 
 /**
  * A running turn over REST: what a message said into it became is the caller's to read, what waits
- * is listed and taken back, and a session branches off as its child — each for the session's owner
- * alone, anyone else's session a 404 before anything reaches the turns.
+ * is listed and taken back — each for the session's owner alone, anyone else's session a 404 before
+ * anything reaches the turns.
  */
 class RunningTurnApiControllerTest {
 
@@ -48,7 +47,7 @@ class RunningTurnApiControllerTest {
 
     @BeforeEach
     void setUp() {
-        var controller = new RunningTurnApiController(sessionTurns, sessions.runtime(),
+        var controller = new RunningTurnApiController(sessionTurns,
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
@@ -96,18 +95,6 @@ class RunningTurnApiControllerTest {
     }
 
     @Test
-    void a_session_branches_off_as_its_child() throws Exception {
-        String child = com.jayway.jsonpath.JsonPath.read(
-                mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.userId").value("alice"))
-                        .andReturn().getResponse().getContentAsString(), "$.id");
-
-        assertThat(sessions.management().getChildSessions(alices)).extracting(session -> session.id().value())
-                .containsExactly(child);
-    }
-
-    @Test
     void someone_elses_session_is_not_found_and_reaches_no_turn() throws Exception {
         callers.actAs("mallory");
 
@@ -115,10 +102,7 @@ class RunningTurnApiControllerTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/sessions/" + alices.value() + "/waiting-messages")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/" + alices.value() + "/waiting-messages/m1")).andExpect(status().isNotFound());
-        mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child")).andExpect(status().isNotFound());
 
         verifyNoInteractions(sessionTurns);
-        assertThat(sessions.management().getChildSessions(alices)).isEmpty();
-        assertThat(sessions.management().getSessions(UserId.of("mallory"))).isEmpty();
     }
 }

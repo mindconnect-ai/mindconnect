@@ -40,7 +40,7 @@ class NotificationUiServiceTest {
         notifications.raise(ALICE, new Notification.Draft("setup.mail", NotificationLevel.INFO,
                 "Mail", "Set it up.", "Set it up", "/admin/profile"));
 
-        service.open(ALICE);
+        service.dialog(ALICE);
 
         assertThat(notifications.unreadCount(ALICE)).isZero();
     }

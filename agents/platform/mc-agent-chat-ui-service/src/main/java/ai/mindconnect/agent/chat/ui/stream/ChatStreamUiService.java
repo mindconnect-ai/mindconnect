@@ -44,7 +44,7 @@ public class ChatStreamUiService {
 
     @UiDelete("/{channelId}")
     public UiResponse cancel(String channelId, @UiValue UserId user) {
-        return owned(channelId, user) && activeStreams.cancel(channelId) ? UiResponse.noContent()
+        return owned(channelId, user) && activeStreams.cancel(channelId) ? UiResponse.done()
                 : UiResponse.notFound();
     }
 

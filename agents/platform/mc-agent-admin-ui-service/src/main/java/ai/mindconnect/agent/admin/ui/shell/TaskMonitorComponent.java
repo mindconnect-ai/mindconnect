@@ -44,11 +44,11 @@ public final class TaskMonitorComponent {
                 : taskCount.running() + " running · " + taskCount.waiting() + " waiting";
         UiAction open = UiAction.link(BADGE_ID + "-link", "Task queue").icon("activity")
                 .appearance(UiAction.Appearance.ICON)
-                .onClick(TaskMonitorRoutes.open());
+                .onClick(TaskMonitorRoutes.dialog());
         UiStack badge = UiStack.of(BADGE_ID).direction(UiStack.Direction.HORIZONTAL).gap(4)
                 .child(open)
                 .child(text(BADGE_ID + "-count", label, "task-monitor-count"));
-        badge.setOnClick(TaskMonitorRoutes.open());
+        badge.setOnClick(TaskMonitorRoutes.dialog());
         badge.setTitle("Task queue — click to open the task manager");
         badge.withCssClass("task-monitor-badge" + (taskCount.busy() ? " is-busy" : ""));
         return badge;

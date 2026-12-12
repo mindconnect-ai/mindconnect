@@ -93,7 +93,7 @@ public class MemoryAdminUiService {
     }
 
     @UiGet("/{row}")
-    public UiPatch view(String row) {
+    public UiPatch detail(String row) {
         Optional<UserMemoryService> store = memoryIfAvailable.get();
         if (store.isEmpty()) return notFound();
         return Row.parse(row)

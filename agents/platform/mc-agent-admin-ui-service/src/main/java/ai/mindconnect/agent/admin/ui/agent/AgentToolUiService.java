@@ -89,7 +89,7 @@ public class AgentToolUiService {
     }
 
     @UiGet("/{toolId}")
-    public UiPage viewTool(String id, String toolId) {
+    public UiPage toolDetail(String id, String toolId) {
         ToolBindingId binding = ToolBindingId.of(toolId);
         ManagedAgent agent = agent(id);
         return new ToolDetailPage(agent, tool(agent, binding), toolRegistry, json).render();

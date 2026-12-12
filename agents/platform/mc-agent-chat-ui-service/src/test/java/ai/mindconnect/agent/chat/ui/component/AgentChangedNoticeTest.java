@@ -41,7 +41,7 @@ class AgentChangedNoticeTest {
         String hint = rendered(chat(false, Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
 
         assertThat(hint).contains("The agent “coder” has changed since this session began",
-                "Start a new session with this history", "/start-on-current-agent", "Dismiss")
+                "Start a new session with this history", "/fork-on-current-agent", "Dismiss")
                 .doesNotContain("not carried over");
     }
 
@@ -54,6 +54,6 @@ class AgentChangedNoticeTest {
     void a_chat_whose_agent_is_gone_says_so_and_offers_nothing_to_start() throws Exception {
         assertThat(rendered(chat(false, Optional.of(SessionAgent.Outdated.AGENT_DELETED))))
                 .contains("was deleted after this session began", "Dismiss")
-                .doesNotContain("/start-on-current-agent");
+                .doesNotContain("/fork-on-current-agent");
     }
 }

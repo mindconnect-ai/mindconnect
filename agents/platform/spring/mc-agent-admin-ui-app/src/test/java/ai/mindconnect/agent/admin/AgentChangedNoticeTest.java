@@ -77,10 +77,10 @@ class AgentChangedNoticeTest {
             agents.update(agent.id(), agent.version(), stored -> stored.withDefinition(
                     stored.definition().withInstructions("Second instructions.")));
             assertThat(page(chat)).contains("chat-agent-notice", "has changed since this session began",
-                    "/start-on-current-agent");
+                    "/fork-on-current-agent");
 
             ResponseEntity<String> started = rest.postForEntity(
-                    "/chat/sessions/" + chat.id().value() + "/start-on-current-agent", null, String.class);
+                    "/chat/sessions/" + chat.id().value() + "/fork-on-current-agent", null, String.class);
 
             assertThat(started.getStatusCode().is2xxSuccessful()).isTrue();
             ManagedSession fork = sessions.getSessions(DEV_USER, agent.id()).stream()

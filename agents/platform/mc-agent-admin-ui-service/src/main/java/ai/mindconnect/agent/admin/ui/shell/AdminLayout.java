@@ -229,7 +229,7 @@ public final class AdminLayout {
     private void version(UiMenu menu) {
         if (versionLabel != null) {
             menu.item(UiMenuItem.of("nav-version", versionLabel).icon("info")
-                    .onClick(AboutRoutes.open()));
+                    .onClick(AboutRoutes.dialog()));
         }
     }
 

@@ -29,7 +29,7 @@ public class AdminChatHost implements ChatHost {
         String id = sessionId.value();
         return List.of(
                 new ToolLink("memory", "Working Memory", "chart", inDialog(SessionRoutes.MEMORY, id)),
-                new ToolLink("traces", "Traces", "list", inDialog(SessionTraceRoutes.TRACES, id)),
+                new ToolLink("traces", "Traces", "list", inDialog(SessionTraceRoutes.LIST, id)),
                 new ToolLink("todos", "Todos", "check", inDialog(SessionRoutes.TODOS, id)),
                 new ToolLink("files", "Files", "folder", inDialog(SessionFileRoutes.BROWSE, id)),
                 new ToolLink("usage", "Usage and cost", "coins", inDialog(SessionUsageRoutes.SESSION_USAGE, id)));
