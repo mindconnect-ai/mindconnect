@@ -24,7 +24,7 @@ import java.util.Map;
 @UiEndpoint(name = "Turn", value = TurnUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class TurnUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private final SessionOwnership ownership;
     private final ChatTurnControl turnControl;

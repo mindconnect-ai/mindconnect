@@ -42,24 +42,24 @@ class ChatActionUrlsTest {
 
         // The "+" is a menu now, so the composer carries all four of its
         // routes rather than the attach dialog alone.
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/attach-dialog\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/attach-dialog\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE
                 + "/attach-dialog?kind=images\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/tools-dialog\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/subagents-dialog\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/settings\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/chat/stream\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/tools-dialog\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/subagents-dialog\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/settings\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat/stream\"");
     }
 
     @Test
     void theFolderButtonIsOnlyThereWhereUsersMayChooseADirectory() throws Exception {
-        String dirsDialog = "\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/dirs-dialog\"";
+        String dirsDialog = "\"url\":\"/chat/sessions/" + SESSION_VALUE + "/dirs-dialog\"";
 
         assertThat(json(new ChatFormComponent(SESSION, AGENT, false).render())).contains(dirsDialog);
         assertThat(json(new ChatFormComponent(SESSION, AGENT, false).withDirChoice(false).render()))
                 .as("a shared server: every chat works in its own directory")
                 .doesNotContain(dirsDialog)
-                .contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/chat/stream\"");
+                .contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat/stream\"");
     }
 
     /**
@@ -81,7 +81,7 @@ class ChatActionUrlsTest {
     void stopCancelsTheSessionsStream() throws Exception {
         String out = json(new ChatFormComponent(SESSION, AGENT, true).render());
 
-        assertThat(out).contains("\"url\":\"/chat/api/streams/msg-list-" + SESSION_VALUE + "\"");
+        assertThat(out).contains("\"url\":\"/chat/streams/msg-list-" + SESSION_VALUE + "\"");
         assertThat(out).contains("\"method\":\"DELETE\"");
     }
 
@@ -96,8 +96,8 @@ class ChatActionUrlsTest {
 
         String out = json(item);
 
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/messages/7/regenerate\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/messages/7/regenerate\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE
                 + "/messages?fromSeq=7&toSeq=" + Integer.MAX_VALUE + "\"");
     }
 }

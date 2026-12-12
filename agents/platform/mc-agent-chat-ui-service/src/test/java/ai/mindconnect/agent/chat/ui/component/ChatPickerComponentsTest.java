@@ -37,7 +37,7 @@ class ChatPickerComponentsTest {
     }
 
     private static String base() {
-        return "/chat/api/sessions/" + SESSION_VALUE;
+        return "/chat/sessions/" + SESSION_VALUE;
     }
 
     private static String toolsPicker(Map<String, ToolState> states) throws Exception {

@@ -30,7 +30,7 @@ import java.util.Map;
 @UiEndpoint(name = "RunningTurn", value = RunningTurnUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class RunningTurnUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private static final Logger log = LoggerFactory.getLogger(RunningTurnUiService.class);
 

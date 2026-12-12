@@ -126,8 +126,8 @@ class AgentDetailActionUrlsTest {
     void theSessionTableReachesBothControllers() throws Exception {
         String out = json(new SessionTableComponent(AGENT_ID, "u", NO_SESSIONS).render());
 
-        assertThat(out).contains("\"url\":\"/chat/api/agents/" + AGENT_ID.value() + "/sessions\"");
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/{id}\"");
+        assertThat(out).contains("\"url\":\"/chat/agents/" + AGENT_ID.value() + "/sessions\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/{id}\"");
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/sessions/{id}\"");
         assertThat(out).doesNotContain("%7Bid%7D");
     }

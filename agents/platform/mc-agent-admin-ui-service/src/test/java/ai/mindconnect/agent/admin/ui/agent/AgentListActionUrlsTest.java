@@ -44,7 +44,7 @@ class AgentListActionUrlsTest {
 
         assertThat(json).contains("\"url\":\"/admin/api/agents/search\"");
         assertThat(json).contains("\"url\":\"/admin/api/agents/new\"");
-        assertThat(json).contains("\"url\":\"/chat/api/agents/" + AGENT_ID.value() + "/sessions\"");
+        assertThat(json).contains("\"url\":\"/chat/agents/" + AGENT_ID.value() + "/sessions\"");
         assertThat(json).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/copy\"");
         assertThat(json).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
     }

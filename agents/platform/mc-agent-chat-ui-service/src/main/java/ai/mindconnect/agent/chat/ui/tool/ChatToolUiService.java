@@ -15,7 +15,7 @@ import ai.mindconnect.ui.endpoint.UiValue;
 @UiEndpoint(name = "ChatTool", value = ChatToolUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatToolUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private final SessionOwnership ownership;
     private final ChatToolChoice toolChoice;

@@ -41,7 +41,7 @@ class ChatFormVoiceTest {
 
     @Test
     void the_button_opens_the_websocket_for_this_chat_in_the_browser() {
-        JsonNode voice = action(actions(new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/api/voice")),
+        JsonNode voice = action(actions(new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/voice")),
                 "voice");
 
         assertThat(voice).isNotNull();
@@ -49,29 +49,29 @@ class ChatFormVoiceTest {
         JsonNode trigger = voice.path("onClick");
         assertThat(trigger.path("behavior").asText()).isEqualTo("INVOKE");
         assertThat(trigger.path("handler").asText()).isEqualTo("mc-voice-conversation");
-        assertThat(trigger.path("url").asText()).isEqualTo("/chat/api/voice?sessionId=" + SESSION.value());
+        assertThat(trigger.path("url").asText()).isEqualTo("/chat/voice?sessionId=" + SESSION.value());
         assertThat(trigger.path("payload").asText()).isEqualTo(ChatFormComponent.formId(SESSION));
     }
 
     /** Dictate stays as it is, beside it. */
     @Test
     void dictation_stays_beside_it() {
-        JsonNode actions = actions(new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/api/voice"));
+        JsonNode actions = actions(new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/voice"));
 
         assertThat(action(actions, "record").path("onClick").path("handler").asText()).isEqualTo("mc-record-audio");
     }
 
     @Test
     void the_button_survives_both_switches_of_the_composer() {
-        var form = new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/api/voice");
+        var form = new ChatFormComponent(SESSION, AGENT, false).withVoice("/chat/voice");
 
-        assertThat(action(actions(new ChatFormComponent(SESSION, AGENT, true).withVoice("/chat/api/voice")), "voice"))
+        assertThat(action(actions(new ChatFormComponent(SESSION, AGENT, true).withVoice("/chat/voice")), "voice"))
                 .as("a page rendered during a turn").isNotNull();
         for (var op : List.of(form.toStreaming(JSON), form.toIdle(JSON))) {
             JsonNode voice = action(JSON.valueToTree(op).path("attributes").path("actions"), "voice");
             assertThat(voice).isNotNull();
             assertThat(voice.path("type").asText()).as("a node the client can render").isNotEmpty();
-            assertThat(voice.path("onClick").path("url").asText()).startsWith("/chat/api/voice?sessionId=");
+            assertThat(voice.path("onClick").path("url").asText()).startsWith("/chat/voice?sessionId=");
         }
     }
 }

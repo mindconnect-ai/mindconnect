@@ -78,7 +78,7 @@ class ChatUiEndpointsOverHttpTest {
 
     @Test
     void the_chat_home_comes_in_the_admin_shell() {
-        ResponseEntity<String> home = rest.getForEntity("/chat/api", String.class);
+        ResponseEntity<String> home = rest.getForEntity("/chat", String.class);
         assertThat(home.getStatusCode().value()).isEqualTo(200);
         assertThat(home.getBody()).contains("admin-layout", "chat-");
     }
@@ -88,17 +88,17 @@ class ChatUiEndpointsOverHttpTest {
         ManagedSession foreign = chatOf(SOMEONE_ELSE);
         String id = foreign.id().value();
 
-        assertThat(rest.getForEntity("/chat/api/sessions/" + id, String.class).getStatusCode().value()).isEqualTo(404);
-        assertThat(rest.postForEntity("/chat/api/sessions/" + id + "/tools?tool=bash&state=ON", null, String.class)
+        assertThat(rest.getForEntity("/chat/sessions/" + id, String.class).getStatusCode().value()).isEqualTo(404);
+        assertThat(rest.postForEntity("/chat/sessions/" + id + "/tools?tool=bash&state=ON", null, String.class)
                 .getStatusCode().value()).isEqualTo(404);
-        assertThat(rest.exchange("/chat/api/sessions/" + id + "/chat", HttpMethod.DELETE, null, String.class)
+        assertThat(rest.exchange("/chat/sessions/" + id + "/chat", HttpMethod.DELETE, null, String.class)
                 .getStatusCode().value()).isEqualTo(404);
         assertThat(open(SessionOwnership.channelOf(foreign.id())).statusCode()).isEqualTo(404);
     }
 
     @Test
     void every_action_on_someone_elses_chat_is_not_found() throws Exception {
-        String chat = "/chat/api/sessions/" + chatOf(SOMEONE_ELSE).id().value();
+        String chat = "/chat/sessions/" + chatOf(SOMEONE_ELSE).id().value();
         java.util.Map<String, Object> said = java.util.Map.of("message", "hi");
         java.util.List<java.util.Map.Entry<String, String>> calls = java.util.List.of(
                 java.util.Map.entry("GET", "/rename"), java.util.Map.entry("POST", "/rename"),
@@ -140,7 +140,7 @@ class ChatUiEndpointsOverHttpTest {
 
     @Test
     void the_chat_home_answers_the_same_with_a_trailing_slash() {
-        ResponseEntity<String> home = rest.getForEntity("/chat/api/", String.class);
+        ResponseEntity<String> home = rest.getForEntity("/chat/", String.class);
         assertThat(home.getStatusCode().value()).isEqualTo(200);
         assertThat(home.getBody()).contains("admin-layout", "chat-");
     }
@@ -154,14 +154,14 @@ class ChatUiEndpointsOverHttpTest {
                 new ByteArrayInputStream(pixel), DEV_USER)).file().id().value();
 
         ResponseEntity<byte[]> content = rest.getForEntity(
-                "/chat/api/sessions/" + own.id().value() + "/chat-files/" + fileId + "/content", byte[].class);
+                "/chat/sessions/" + own.id().value() + "/chat-files/" + fileId + "/content", byte[].class);
 
         assertThat(content.getStatusCode().value()).isEqualTo(200);
         assertThat(content.getBody()).isEqualTo(pixel);
         assertThat(content.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("private, max-age=3600");
         assertThat(content.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
         assertThat(content.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
-        assertThat(rest.getForEntity("/chat/api/sessions/" + foreign.id().value() + "/chat-files/" + fileId
+        assertThat(rest.getForEntity("/chat/sessions/" + foreign.id().value() + "/chat-files/" + fileId
                 + "/content", String.class).getStatusCode().value()).isEqualTo(404);
     }
 
@@ -175,11 +175,11 @@ class ChatUiEndpointsOverHttpTest {
         activeStreams.register(ownHandle);
         activeStreams.register(foreignHandle);
         try {
-            String listed = rest.getForObject("/chat/api/streams", String.class);
+            String listed = rest.getForObject("/chat/streams", String.class);
             assertThat(listed).contains(own).doesNotContain(foreign);
-            assertThat(rest.exchange("/chat/api/streams/" + foreign, HttpMethod.DELETE, null, String.class)
+            assertThat(rest.exchange("/chat/streams/" + foreign, HttpMethod.DELETE, null, String.class)
                     .getStatusCode().value()).isEqualTo(404);
-            assertThat(rest.exchange("/chat/api/streams/" + own, HttpMethod.DELETE, null, String.class)
+            assertThat(rest.exchange("/chat/streams/" + own, HttpMethod.DELETE, null, String.class)
                     .getStatusCode().value()).isEqualTo(204);
             assertThat(stopped).isTrue();
         } finally {
@@ -190,7 +190,7 @@ class ChatUiEndpointsOverHttpTest {
 
     @Test
     void an_upload_above_the_limits_comes_back_as_a_toast() throws Exception {
-        String chat = "/chat/api/sessions/" + chatOf(DEV_USER).id().value() + "/chat-files";
+        String chat = "/chat/sessions/" + chatOf(DEV_USER).id().value() + "/chat-files";
         var form = new LinkedMultiValueMap<String, Object>();
         form.add("chat-attach", new ByteArrayResource(new byte[4096]) {
             @Override
@@ -230,7 +230,7 @@ class ChatUiEndpointsOverHttpTest {
 
     private HttpResponse<InputStream> open(String channel) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
-                        URI.create("http://127.0.0.1:" + port + "/chat/api/streams/" + channel + "/sse?lastSeq=0"))
+                        URI.create("http://127.0.0.1:" + port + "/chat/streams/" + channel + "/sse?lastSeq=0"))
                 .header("Accept", "text/event-stream").GET().build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofInputStream());
     }

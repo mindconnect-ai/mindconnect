@@ -16,7 +16,7 @@ import java.util.Map;
 @UiEndpoint(name = "WorkingDir", value = WorkingDirUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class WorkingDirUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private final SessionOwnership ownership;
     private final ChatDirectoryChoice directoryChoice;

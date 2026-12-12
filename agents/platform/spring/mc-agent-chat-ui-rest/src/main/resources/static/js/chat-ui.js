@@ -45,10 +45,10 @@
             '<span class="sui-menu-button-glyph">' + MORE_SVG + "</span></summary>" +
             '<div class="sui-menu-button-popover" role="menu">' +
             '<button type="button" class="sui-menu-button-item" role="menuitem"' +
-            " data-trigger='" + trigger("GET", "/chat/api/sessions/" + sessionId + "/rename") + "'>" +
+            " data-trigger='" + trigger("GET", "/chat/sessions/" + sessionId + "/rename") + "'>" +
             '<span class="sui-menu-button-item-label">Rename</span></button>' +
             '<button type="button" class="sui-menu-button-item is-danger" role="menuitem"' +
-            " data-trigger='" + trigger("POST", "/chat/api/sessions/" + sessionId + "/delete") + "'" +
+            " data-trigger='" + trigger("POST", "/chat/sessions/" + sessionId + "/delete") + "'" +
             ' data-confirm="Delete this chat and its whole conversation?">' +
             '<span class="sui-menu-button-item-label">Delete</span></button>' +
             "</div>";

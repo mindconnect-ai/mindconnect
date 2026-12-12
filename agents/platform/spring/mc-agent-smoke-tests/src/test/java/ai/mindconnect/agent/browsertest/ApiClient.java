@@ -135,23 +135,23 @@ final class ApiClient {
 
     /** The chat page of the session as a browser loads it, as JSON text. */
     String chatPage(String sessionId) {
-        return send("GET", "/chat/api/sessions/" + sessionId, null).toString();
+        return send("GET", "/chat/sessions/" + sessionId, null).toString();
     }
 
     /** The chat page's stream of the session: the patches that draw it. */
     SseStream attachChat(String sessionId) {
-        return SseStream.open(client, HttpRequest.newBuilder(uri("/chat/api/streams/msg-list-" + sessionId + "/sse"))
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/chat/streams/msg-list-" + sessionId + "/sse"))
                 .header("Accept", "text/event-stream").GET().build());
     }
 
     /** What the chat page's form sends; the turn is drawn on the chat page's stream. */
     void chatSubmit(String sessionId, String message) {
-        send("POST", "/chat/api/sessions/" + sessionId + "/chat/stream", Map.of("message", message));
+        send("POST", "/chat/sessions/" + sessionId + "/chat/stream", Map.of("message", message));
     }
 
     /** The chat page's "new session with this history"; the chat page answers with the new page. */
     int startOnCurrentAgent(String sessionId) {
-        return status("POST", "/chat/api/sessions/" + sessionId + "/start-on-current-agent");
+        return status("POST", "/chat/sessions/" + sessionId + "/start-on-current-agent");
     }
 
     /** Polls a state the server offers no stream for, such as a session's status, until it holds. */

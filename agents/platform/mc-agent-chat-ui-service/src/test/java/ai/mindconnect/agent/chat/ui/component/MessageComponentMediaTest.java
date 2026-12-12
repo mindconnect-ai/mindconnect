@@ -43,7 +43,7 @@ class MessageComponentMediaTest {
 
         assertThat(body).startsWith("what is this?");
         // The URL carries the bare session id value, never namespace/value.
-        String url = "/chat/api/sessions/" + SESSION_VALUE + "/chat-files/f-1/content";
+        String url = "/chat/sessions/" + SESSION_VALUE + "/chat-files/f-1/content";
         assertThat(body).contains("[![my photo.png](" + url + ")](" + url + ")");
         assertThat(body).contains("icons.svg#file-text").contains("*spec.pdf*");
         assertThat(body).doesNotContain("📄");

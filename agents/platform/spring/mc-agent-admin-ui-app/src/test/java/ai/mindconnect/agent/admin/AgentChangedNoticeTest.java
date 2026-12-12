@@ -80,7 +80,7 @@ class AgentChangedNoticeTest {
                     "/start-on-current-agent");
 
             ResponseEntity<String> started = rest.postForEntity(
-                    "/chat/api/sessions/" + chat.id().value() + "/start-on-current-agent", null, String.class);
+                    "/chat/sessions/" + chat.id().value() + "/start-on-current-agent", null, String.class);
 
             assertThat(started.getStatusCode().is2xxSuccessful()).isTrue();
             ManagedSession fork = sessions.getSessions(DEV_USER, agent.id()).stream()
@@ -98,7 +98,7 @@ class AgentChangedNoticeTest {
     }
 
     private String page(ManagedSession chat) {
-        ResponseEntity<String> response = rest.getForEntity("/chat/api/sessions/" + chat.id().value(), String.class);
+        ResponseEntity<String> response = rest.getForEntity("/chat/sessions/" + chat.id().value(), String.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).as("%s", response.getBody()).isTrue();
         return response.getBody();
     }

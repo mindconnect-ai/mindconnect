@@ -58,22 +58,22 @@ class ChatFormDuringTurnTest {
         assertThat(send.path("style").asText()).isEqualTo("PRIMARY");
         assertThat(send.path("enabled").asBoolean(true)).isTrue();
         assertThat(send.path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/steer");
+                .isEqualTo("/chat/sessions/" + SESSION.value() + "/steer");
         assertThat(send.path("onClick").path("payload").asText()).isEqualTo(ChatFormComponent.formId(SESSION));
 
         JsonNode queue = action(actions, "queue");
         assertThat(queue.path("style").asText()).isNotEqualTo("PRIMARY");
         assertThat(queue.path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/queue");
+                .isEqualTo("/chat/sessions/" + SESSION.value() + "/queue");
         assertThat(queue.path("onClick").path("payload").asText()).isEqualTo(ChatFormComponent.formId(SESSION));
 
         JsonNode stop = action(actions, "stop");
         assertThat(stop.path("style").asText()).isNotEqualTo("PRIMARY");
         assertThat(stop.path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/streams/msg-list-" + SESSION.value());
+                .isEqualTo("/chat/streams/msg-list-" + SESSION.value());
 
         assertThat(action(actions, "branch-off").path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/fork-as-child");
+                .isEqualTo("/chat/sessions/" + SESSION.value() + "/fork-as-child");
     }
 
     /**
@@ -111,7 +111,7 @@ class ChatFormDuringTurnTest {
         assertThat(idle.path("cssClass").asText()).isEqualTo("chat-form");
         assertThat(idle.path("content")).isNotEmpty();
         assertThat(action(idle.path("actions"), "send").path("onClick").path("url").asText())
-                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/chat/stream");
+                .isEqualTo("/chat/sessions/" + SESSION.value() + "/chat/stream");
         assertThat(action(idle.path("actions"), "stop")).isNull();
     }
 }

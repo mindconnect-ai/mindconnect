@@ -31,7 +31,7 @@ class ChatDialogActionUrlsTest {
     void theThreeApprovalButtonsDifferOnlyInTheirAnswer() throws Exception {
         String out = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", true), "{}", "12:00", null));
 
-        String base = "/chat/api/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=call-1";
+        String base = "/chat/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=call-1";
         assertThat(out).contains("\"url\":\"" + base + "&approved=false&remember=false\"");
         assertThat(out).contains("\"url\":\"" + base + "&approved=true&remember=false\"");
         assertThat(out).contains("\"url\":\"" + base + "&approved=true&remember=true\"");
@@ -75,7 +75,7 @@ class ChatDialogActionUrlsTest {
         assertThat(own).contains("\"id\":\"interruption-q-1-m-1\"").contains("Question  [12:00]")
                 .contains("The agent asks:").contains("Which stage?")
                 .contains("\"id\":\"text\",\"label\":\"Your answer\",\"fieldType\":\"TEXTAREA\"").contains("Answer")
-                .contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=q-1\"")
+                .contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=q-1\"")
                 .contains("interruption-reply-q-1-m-1")
                 .doesNotContain("Reject").doesNotContain("Allow once");
         assertThat(sub).contains("The sub-agent session **`operator-1`** asks:");
@@ -103,7 +103,7 @@ class ChatDialogActionUrlsTest {
 
         String out = json(settings.render());
 
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/settings\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/settings\"");
         assertThat(out).doesNotContain("close-dialog")
                 .contains("\"op\":\"REMOVE\",\"targetId\":\"" + ChatShellComponent.DIALOG_ID + "\"");
     }
@@ -138,7 +138,7 @@ class ChatDialogActionUrlsTest {
         String images = json(ChatAttachmentsComponent.node(SESSION,
                 ChatAttachmentsComponent.Kind.IMAGES, FILES, Map.of("f-1", 3L)));
 
-        assertThat(documents).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/chat-files?file={id}\"");
+        assertThat(documents).contains("\"url\":\"/chat/sessions/" + SESSION_VALUE + "/chat-files?file={id}\"");
         assertThat(documents).doesNotContain("%7Bid%7D");
         assertThat(documents).contains("document with the next message · 3 searchable chunks");
         assertThat(images).contains("image with the next message");

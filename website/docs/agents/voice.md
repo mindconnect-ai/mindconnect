@@ -183,7 +183,7 @@ is the working example:
    queue and send `cancel`.
 
 Which path the page opens depends on where it comes from. The server's own
-pages use `/chat/api/voice`, which rides the login session (see below). A page
+pages use `/chat/voice`, which rides the login session (see below). A page
 of another site cannot put a bearer token on a WebSocket. Its own server opens
 `/api/voice` with the token and relays the frames.
 
@@ -204,7 +204,7 @@ what it does (listening, hearing you, speaking, waiting for your answer), and
 so does the input's placeholder.
 
 The page cannot send a bearer token, so the server serves the same endpoint a
-second time for it, at `mindconnect.voice.browser-path` (`/chat/api/voice`).
+second time for it, at `mindconnect.voice.browser-path` (`/chat/voice`).
 That path sits behind the UI's login session like every other request of the
 page, and runs in the namespace the user selected there. Only the page's own
 origin may open it: the login cookie travels with any site's handshake, and the
@@ -247,7 +247,7 @@ The microphone needs a secure context, as for dictation.
 |---|---|---|
 | `mindconnect.voice.enabled` | `true` | Registers the endpoint |
 | `mindconnect.voice.path` | `/api/voice` | Where it is served |
-| `mindconnect.voice.browser-path` | `/chat/api/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
+| `mindconnect.voice.browser-path` | `/chat/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
 | `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes |
 | `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |

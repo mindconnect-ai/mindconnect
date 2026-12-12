@@ -69,10 +69,10 @@ class VoiceInTheBrowserTest {
     void the_composer_offers_a_voice_conversation_on_the_browser_path() throws Exception {
         ManagedSession session = devUsersChat();
 
-        String page = rest.getForObject("/chat/api/sessions/" + session.id().value(), String.class);
+        String page = rest.getForObject("/chat/sessions/" + session.id().value(), String.class);
 
         assertThat(page).contains("mc-voice-conversation")
-                .contains("/chat/api/voice?sessionId=" + session.id().value());
+                .contains("/chat/voice?sessionId=" + session.id().value());
     }
 
     @Test
@@ -102,7 +102,7 @@ class VoiceInTheBrowserTest {
     private CompletableFuture<WebSocket> connect(String origin, LinkedBlockingQueue<String> frames) {
         return HttpClient.newHttpClient().newWebSocketBuilder()
                 .header("Origin", origin)
-                .buildAsync(URI.create("ws://127.0.0.1:" + port + "/chat/api/voice"), new WebSocket.Listener() {
+                .buildAsync(URI.create("ws://127.0.0.1:" + port + "/chat/voice"), new WebSocket.Listener() {
                     private final StringBuilder text = new StringBuilder();
 
                     @Override

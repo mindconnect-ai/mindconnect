@@ -87,7 +87,7 @@ public final class ConversationFactory {
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(List.of(UiPage.ActiveStream.of(
                 channelId,
-                "/chat/api/streams/" + channelId + "/sse?lastSeq=" + lastSeq,
+                "/chat/streams/" + channelId + "/sse?lastSeq=" + lastSeq,
                 handleOpt.map(ActiveStreams.Handle::label).orElse(agentLabel),
                 "/chat/sessions/" + session.id().value(),
                 returnLabel)));

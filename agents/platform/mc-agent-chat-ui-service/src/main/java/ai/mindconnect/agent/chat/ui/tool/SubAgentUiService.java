@@ -19,7 +19,7 @@ import java.util.Map;
 @UiEndpoint(name = "SubAgent", value = SubAgentUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class SubAgentUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private final SessionOwnership ownership;
     private final ChatToolChoice toolChoice;

@@ -62,6 +62,6 @@ class ChatCallerTest {
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
                 List.of(new ChatUiEndpointConfig().chatCallerOfTheRequest(nobody)))).build();
 
-        mvc.perform(get("/chat/api/streams")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/chat/streams")).andExpect(status().isUnauthorized());
     }
 }

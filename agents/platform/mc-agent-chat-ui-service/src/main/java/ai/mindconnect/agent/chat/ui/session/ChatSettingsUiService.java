@@ -18,7 +18,7 @@ import java.util.Map;
 @UiEndpoint(name = "ChatSettings", value = ChatSettingsUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatSettingsUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}/settings";
+    public static final String API = "/chat/sessions/{sessionId}/settings";
 
     private final SessionOwnership ownership;
     private final ChatAgentEdit agentEdit;

@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Cross-origin calls to the REST endpoints — a browser app on another
- * origin talking to {@code /api}, {@code /chat/api} or {@code /v1}. Every
+ * origin talking to {@code /api}, {@code /chat} or {@code /v1}. Every
  * origin may call by default ({@code mindconnect.cors.allowed-origins: *});
  * an operator narrows it to a list of origins, and then the browser may
  * also send the session cookie along, which it never does for {@code *}.

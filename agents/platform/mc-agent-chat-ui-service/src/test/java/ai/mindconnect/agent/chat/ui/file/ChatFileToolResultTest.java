@@ -92,7 +92,7 @@ class ChatFileToolResultTest {
     @Test
     void theAddressNamesSessionAndMessage_andThereIsNoneWithoutAnId() {
         assertThat(ToolCallHistory.resultUrl(SessionId.of("s1"), "m7"))
-                .isEqualTo("/chat/api/sessions/s1/tool-results/m7");
+                .isEqualTo("/chat/sessions/s1/tool-results/m7");
         assertThat(ToolCallHistory.resultUrl(SessionId.of("s1"), null)).isNull();
     }
 

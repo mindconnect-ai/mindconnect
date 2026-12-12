@@ -21,7 +21,7 @@ import java.util.Map;
 @UiEndpoint(name = "ChatStream", value = ChatStreamUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatStreamUiService {
 
-    public static final String API = "/chat/api/streams";
+    public static final String API = "/chat/streams";
 
     private final ActiveStreams activeStreams;
     private final SessionStreams sessionStreams;

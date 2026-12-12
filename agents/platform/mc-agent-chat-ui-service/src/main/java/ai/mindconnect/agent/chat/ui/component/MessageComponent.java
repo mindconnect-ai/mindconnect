@@ -86,7 +86,7 @@ public final class MessageComponent {
     }
 
     private static String contentUrl(SessionId sessionId, String fileId) {
-        return "/chat/api/sessions/" + sessionId.value() + "/chat-files/"
+        return "/chat/sessions/" + sessionId.value() + "/chat-files/"
                 + java.net.URLEncoder.encode(fileId, java.nio.charset.StandardCharsets.UTF_8) + "/content";
     }
 

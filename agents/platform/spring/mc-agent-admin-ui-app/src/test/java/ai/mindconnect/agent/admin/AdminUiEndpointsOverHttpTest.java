@@ -192,7 +192,7 @@ class AdminUiEndpointsOverHttpTest {
     @Test
     void aBrowserLoadingAScreenGetsTheBrandedShell_theAppGetsThePage() throws Exception {
         MockHttpSession session = signedIn("ann");
-        for (String screen : List.of("/admin/api/agents", "/chat/api", "/mcp-gateway", CONTROLLER_SCREEN)) {
+        for (String screen : List.of("/admin/api/agents", "/chat", "/mcp-gateway", CONTROLLER_SCREEN)) {
             mvc.perform(inAcme(get(screen)).session(session).header(HttpHeaders.ACCEPT, BROWSER))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))

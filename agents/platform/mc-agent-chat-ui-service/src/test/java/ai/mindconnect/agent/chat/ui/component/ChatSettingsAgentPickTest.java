@@ -51,7 +51,7 @@ class ChatSettingsAgentPickTest {
                 new ChatSettingsComponent(session, List.of(), List.of(DEFAULT_CHAT, SECRETARY),
                         "agent-default", ChatAgent.id(DEFAULT_CHAT), "p").render());
 
-        assertThat(out).contains("\"url\":\"/chat/api/sessions/s-1/settings/agent\"");
+        assertThat(out).contains("\"url\":\"/chat/sessions/s-1/settings/agent\"");
     }
 
     /** Agent and model changed in one go: the picked agent with the picked model, not the agent's own. */

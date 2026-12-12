@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  */
 public final class ConnectionChipComponent {
 
-    public static final String CHECK_URL = "/chat/api/tool-connections/check";
+    public static final String CHECK_URL = "/chat/tool-connections/check";
 
     public static final String BADGE_ID = "chat-connection-banner";
 

@@ -34,7 +34,7 @@ import java.util.function.Supplier;
 @UiEndpoint(name = "Dictation", value = DictationUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class DictationUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}/voice";
+    public static final String API = "/chat/sessions/{sessionId}/voice";
 
     public static final String CONFIG_NAME = TranscriptionJobService.DEFAULT_CONFIG_NAME;
 

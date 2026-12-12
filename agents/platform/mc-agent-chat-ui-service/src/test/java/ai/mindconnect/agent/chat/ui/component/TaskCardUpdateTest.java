@@ -38,10 +38,10 @@ class TaskCardUpdateTest {
     @Test
     void aLongOutputIsDrawnAsItsBeginningWithALinkToTheWholeOfIt() {
         String body = TaskCardComponent.taskCardBody(null, "x".repeat(10_000) + "y".repeat(2_500),
-                "/chat/api/sessions/s1/tool-results/m7");
+                "/chat/sessions/s1/tool-results/m7");
 
         assertThat(body).contains("x".repeat(10_000)).doesNotContain("y")
-                .contains("… 2,500 more characters. [Download the full result](/chat/api/sessions/s1/tool-results/m7)");
+                .contains("… 2,500 more characters. [Download the full result](/chat/sessions/s1/tool-results/m7)");
         assertThat(TaskCardComponent.taskCardBody(null, "short", "/anywhere")).doesNotContain("Download");
     }
 

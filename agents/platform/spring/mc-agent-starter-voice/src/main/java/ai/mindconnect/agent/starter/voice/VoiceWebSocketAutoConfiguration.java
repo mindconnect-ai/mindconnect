@@ -43,7 +43,7 @@ import java.util.Map;
  * like any API call and names the namespace with {@code X-Mindconnect-Namespace}.
  *
  * <p>The same handler is served a second time for the server's own pages
- * ({@code mindconnect.voice.browser-path}, default {@code /chat/api/voice}): a
+ * ({@code mindconnect.voice.browser-path}, default {@code /chat/voice}): a
  * browser cannot put a bearer token on a WebSocket, so there the handshake rides
  * the login session like every other request of the UI, in the namespace the
  * user selected. That path is same-origin only, whatever
@@ -57,12 +57,12 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "mindconnect.voice", name = "enabled", matchIfMissing = true)
 public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
-    private static final String BROWSER_PATH_SET = "!'${mindconnect.voice.browser-path:/chat/api/voice}'.isBlank()";
+    private static final String BROWSER_PATH_SET = "!'${mindconnect.voice.browser-path:/chat/voice}'.isBlank()";
 
     @Value("${mindconnect.voice.path:/api/voice}")
     private String path;
 
-    @Value("${mindconnect.voice.browser-path:/chat/api/voice}")
+    @Value("${mindconnect.voice.browser-path:/chat/voice}")
     private String browserPath;
 
     @Value("${mindconnect.voice.allowed-origins:}")

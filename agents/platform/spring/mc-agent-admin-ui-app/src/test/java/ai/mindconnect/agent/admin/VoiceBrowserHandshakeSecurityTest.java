@@ -67,19 +67,19 @@ class VoiceBrowserHandshakeSecurityTest {
 
     @Test
     void the_login_session_opens_the_browser_path() throws Exception {
-        mvc.perform(handshake("/chat/api/voice", "http://localhost").session(signedIn()))
+        mvc.perform(handshake("/chat/voice", "http://localhost").session(signedIn()))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void without_a_session_the_browser_path_is_refused() throws Exception {
-        mvc.perform(handshake("/chat/api/voice", "http://localhost"))
+        mvc.perform(handshake("/chat/voice", "http://localhost"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void a_foreign_page_riding_the_session_is_refused() throws Exception {
-        mvc.perform(handshake("/chat/api/voice", "https://evil.example").session(signedIn()))
+        mvc.perform(handshake("/chat/voice", "https://evil.example").session(signedIn()))
                 .andExpect(status().isForbidden());
     }
 

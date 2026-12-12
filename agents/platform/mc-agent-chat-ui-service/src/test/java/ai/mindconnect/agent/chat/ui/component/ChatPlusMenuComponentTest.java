@@ -25,7 +25,7 @@ class ChatPlusMenuComponentTest {
     }
 
     private static String base() {
-        return "/chat/api/sessions/" + SESSION_VALUE;
+        return "/chat/sessions/" + SESSION_VALUE;
     }
 
     @Test

@@ -6,8 +6,8 @@ import ai.mindconnect.ui.model.UiTrigger;
 /** The chat's routes another UI opens a chat with, without the chat UI: kept in step with the chat by a test. */
 public final class ChatRoutes {
 
-    public static final UiRoute START_SESSION = UiRoute.post("/chat/api/agents/{agentId}/sessions");
-    public static final UiRoute GET_SESSION = UiRoute.get("/chat/api/sessions/{sessionId}");
+    public static final UiRoute START_SESSION = UiRoute.post("/chat/agents/{agentId}/sessions");
+    public static final UiRoute GET_SESSION = UiRoute.get("/chat/sessions/{sessionId}");
 
     private ChatRoutes() {
     }

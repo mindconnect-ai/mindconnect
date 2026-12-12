@@ -215,9 +215,9 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-api-rest` | The [REST API](./rest-api.md) as a library. | Spring Web, springdoc, Jackson, OkHttp |
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
 | `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library on Spring: the configurations, controllers, filters and interceptors serving `mc-agent-admin-ui-service` under `/admin/api/**`, and the SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
-| `mc-agent-chat-ui-rest` | The chat screens on Spring, embedded by the Admin UI: the configuration serving `mc-agent-chat-ui-service` under `/chat/api/**` and the chat's scripts and styles. | Spring Web, Spring Security, OAuth2 client, Jackson |
+| `mc-agent-chat-ui-rest` | The chat screens on Spring, embedded by the Admin UI: the configuration serving `mc-agent-chat-ui-service` under `/chat/**` and the chat's scripts and styles. | Spring Web, Spring Security, OAuth2 client, Jackson |
 | `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
-| `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/api/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
+| `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
 | `mc-agent-registry-admin-ui-rest` | The *Registry* screen. | Spring Web MVC |
 | `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |

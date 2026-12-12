@@ -38,7 +38,7 @@ import java.util.List;
 @UiEndpoint(name = "ChatFile", value = ChatFileUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatFileUiService {
 
-    public static final String API = "/chat/api/sessions/{sessionId}";
+    public static final String API = "/chat/sessions/{sessionId}";
 
     private static final String TEXT = "text/plain;charset=UTF-8";
 

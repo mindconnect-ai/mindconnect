@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DirectoryPickerComponentTest {
 
     private static final SessionId SESSION = SessionId.of("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-    private static final String BASE = "/chat/api/sessions/" + SESSION + "/dirs";
+    private static final String BASE = "/chat/sessions/" + SESSION + "/dirs";
 
     private static String json(Object node) throws Exception {
         return new ObjectMapper().writeValueAsString(node);

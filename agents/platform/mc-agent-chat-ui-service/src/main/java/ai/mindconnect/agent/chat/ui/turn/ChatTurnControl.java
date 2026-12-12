@@ -63,7 +63,7 @@ public final class ChatTurnControl {
         } catch (ConflictException otherKind) {
             delivered = false;
         }
-        log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
+        log.info("POST /chat/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
                 sessionId.value(), interruptionId, approved, remember, delivered);
     }
 
@@ -89,7 +89,7 @@ public final class ChatTurnControl {
     }
 
     public UiPatch deleteMessages(ManagedSession session, long fromSeq, long toSeq) {
-        log.info("DELETE /chat/api/sessions/{}/messages fromSeq={} toSeq={}", session.id().value(), fromSeq, toSeq);
+        log.info("DELETE /chat/sessions/{}/messages fromSeq={} toSeq={}", session.id().value(), fromSeq, toSeq);
         if (toSeq != Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
@@ -99,7 +99,7 @@ public final class ChatTurnControl {
 
     public boolean cancel(SessionId sessionId) {
         boolean cancelled = sessionTurns.cancel(sessionId);
-        log.info("DELETE /chat/api/sessions/{}/chat → cancelled={}", sessionId.value(), cancelled);
+        log.info("DELETE /chat/sessions/{}/chat → cancelled={}", sessionId.value(), cancelled);
         return cancelled;
     }
 

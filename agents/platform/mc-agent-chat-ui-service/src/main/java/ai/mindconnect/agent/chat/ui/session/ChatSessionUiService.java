@@ -28,7 +28,7 @@ import java.util.Map;
 @UiEndpoint(name = "ChatSession", value = ChatSessionUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatSessionUiService {
 
-    public static final String API = "/chat/api";
+    public static final String API = "/chat";
 
     private static final Logger log = LoggerFactory.getLogger(ChatSessionUiService.class);
 
