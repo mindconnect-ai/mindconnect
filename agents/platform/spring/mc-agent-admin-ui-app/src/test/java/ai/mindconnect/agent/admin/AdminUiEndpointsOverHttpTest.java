@@ -409,6 +409,30 @@ class AdminUiEndpointsOverHttpTest {
                         .isEqualTo("Only an admin of 'acme' may do that"));
     }
 
+    /** The NamespaceAccessInterceptor runs on the router's routes: a member who is no admin chats, but administers nothing. */
+    @Test
+    void aMemberWhoIsNoAdminChatsButIsStoppedOnTheAdminRoutes_readingAndWriting() throws Exception {
+        MockHttpSession bob = signedIn("bob");
+        String refusal = "Only an admin of 'acme' may do that";
+
+        mvc.perform(inAcme(get("/admin/agents")).session(bob).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertThat(result.getResponse().getErrorMessage()).isEqualTo(refusal));
+        mvc.perform(inAcme(get("/admin/agents")).session(bob).header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertThat(result.getResponse().getErrorMessage()).isEqualTo(refusal));
+        mvc.perform(withCsrf(inAcme(post("/admin/agents"))).session(bob)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"bobs\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertThat(result.getResponse().getErrorMessage()).isEqualTo(refusal));
+        mvc.perform(inAcme(get("/chat")).session(bob).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("page"));
+        mvc.perform(inAcme(get("/chat")).session(bob).header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/js/app.js")));
+    }
+
     @Test
     void refusalsAnswerAsTheControllersDid() throws Exception {
         mvc.perform(inAcme(get("/admin/agents/nobody/edit")).session(signedIn("ann")))
