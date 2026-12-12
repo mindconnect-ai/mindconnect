@@ -146,7 +146,7 @@ class ChatUiEndpointsOverHttpTest {
 
     private HttpResponse<InputStream> open(String channel) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
-                        URI.create("http://127.0.0.1:" + port + "/chat/api/streams/" + channel + "/sse?from=0"))
+                        URI.create("http://127.0.0.1:" + port + "/chat/api/streams/" + channel + "/sse?lastSeq=0"))
                 .header("Accept", "text/event-stream").GET().build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofInputStream());
     }

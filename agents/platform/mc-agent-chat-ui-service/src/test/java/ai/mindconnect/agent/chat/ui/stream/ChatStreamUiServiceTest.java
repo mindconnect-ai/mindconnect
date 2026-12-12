@@ -30,7 +30,7 @@ class ChatStreamUiServiceTest {
         SessionStreams streams = new SessionStreams();
         streams.watchWith(channel -> watch);
         ChatStreamUiService service = new ChatStreamUiService(mock(ActiveStreams.class), streams, ownership);
-        var stream = (UiResponse.Stream) service.resume("chat", 0, null, ADA);
+        var stream = (UiResponse.Stream) service.resume("chat", 0, ADA);
 
         assertThatThrownBy(() -> stream.open().accept(new RecordingSink())).hasMessage("The store hiccups");
 

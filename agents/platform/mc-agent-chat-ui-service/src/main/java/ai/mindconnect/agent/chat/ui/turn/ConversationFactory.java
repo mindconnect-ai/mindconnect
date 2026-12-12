@@ -82,12 +82,12 @@ public final class ConversationFactory {
         page.withAttachments(sessionFileService.attachments(session.id()));
         page.withDirChoice(setup.dirChoice());
         page.withVoice(setup.voicePath());
-        long from = sessionStreams.lastSeq(channelId);
+        long lastSeq = sessionStreams.lastSeq(channelId);
         String agentLabel = agentLabel(agent);
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(List.of(UiPage.ActiveStream.of(
                 channelId,
-                "/chat/api/streams/" + channelId + "/sse?from=" + from,
+                "/chat/api/streams/" + channelId + "/sse?lastSeq=" + lastSeq,
                 handleOpt.map(ActiveStreams.Handle::label).orElse(agentLabel),
                 "/chat/sessions/" + session.id().value(),
                 returnLabel)));

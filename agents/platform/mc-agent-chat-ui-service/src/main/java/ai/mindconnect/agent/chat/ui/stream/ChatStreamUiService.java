@@ -32,15 +32,13 @@ public class ChatStreamUiService {
     }
 
     @UiGet(value = "/{channelId}/sse", stream = true)
-    public UiResponse resume(String channelId, @UiQuery(fallback = "0") long lastSeq, @UiQuery Long from,
-                             @UiValue UserId user) {
+    public UiResponse resume(String channelId, @UiQuery(fallback = "0") long lastSeq, @UiValue UserId user) {
         if (ownership.ownedByChannel(channelId, user).isEmpty()) {
             return UiResponse.notFound();
         }
-        long cursor = from != null ? from : lastSeq;
         var handle = activeStreams.findHandle(channelId);
         return UiResponse.stream(channelId, handle.map(ActiveStreams.Handle::label).orElse("Agent"),
-                handle.map(ActiveStreams.Handle::returnHref).orElse(""), page -> attach(channelId, cursor, page));
+                handle.map(ActiveStreams.Handle::returnHref).orElse(""), page -> attach(channelId, lastSeq, page));
     }
 
     private void attach(String channelId, long cursor, UiEventSink page) {
