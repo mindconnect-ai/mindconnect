@@ -25,7 +25,7 @@ public final class TurnMessageConverter {
         json.put("toolCalls", message.toolCalls().stream().map(call -> {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("callId", call.callId());
-            entry.put("name", call.toolName());
+            entry.put("toolName", call.toolName());
             entry.put("arguments", call.arguments());
             entry.put("tool", call.tool());
             return entry;
@@ -43,7 +43,7 @@ public final class TurnMessageConverter {
                 contentFromJson((List<Map<String, Object>>) json.get("content")),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()
                         // A call stored before calls carried their tool stands for its own name.
-                        .map(call -> new ToolCall((String) call.get("callId"), (String) call.get("name"),
+                        .map(call -> new ToolCall((String) call.get("callId"), (String) call.get("toolName"),
                                 (Map<String, Object>) call.get("arguments"), (String) call.get("tool")))
                         .toList(),
                 (Map<String, Object>) json.get("metadata"));

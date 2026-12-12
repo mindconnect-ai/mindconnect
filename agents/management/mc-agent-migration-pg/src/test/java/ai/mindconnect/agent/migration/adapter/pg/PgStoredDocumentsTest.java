@@ -3,6 +3,7 @@ package ai.mindconnect.agent.migration.adapter.pg;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.scope.Namespace;
@@ -14,7 +15,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The key migration on {@code mc_session} and {@code mc_managed_agent}, and the step type migration on
  * {@code mc_workflow}, and the removal of the memory setting the agent form wrote, rows as the versions
- * before wrote them.
+ * before wrote them, and the rename of the calls' name on {@code mc_session_message}.
  */
 class PgStoredDocumentsTest {
 
@@ -26,6 +27,7 @@ class PgStoredDocumentsTest {
         sql.execute("DROP TABLE IF EXISTS mc_session");
         sql.execute("DROP TABLE IF EXISTS mc_managed_agent");
         sql.execute("DROP TABLE IF EXISTS mc_workflow");
+        sql.execute("DROP TABLE IF EXISTS mc_session_message");
     }
 
     private StoredKeysMigration migration(String namespace) {
@@ -131,6 +133,40 @@ class PgStoredDocumentsTest {
         assertThat(holds("mc_session", "local", "s1", """
                 {"id": "s1", "parentId": "s0", "metadata": {}, "agent": {"name": "owl", "metadata": {}}}""")).isTrue();
         assertThat(local.migrate()).as("a second run").contains("from 0 session(s) and 0 managed");
+    }
+
+    @Test
+    void the_calls_of_the_messages_of_the_namespace_name_their_tool_name() {
+        sql.execute("CREATE TABLE mc_session_message (namespace TEXT NOT NULL, session_id TEXT NOT NULL, seq BIGINT NOT NULL, "
+                + "id TEXT NOT NULL, stored_at TIMESTAMPTZ NOT NULL DEFAULT now(), doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, session_id, seq))");
+        String old = """
+                {"id": "m-2", "turnId": "t1", "type": "TOOL_CALL", "content": [],
+                 "toolCalls": [{"callId": "c1", "name": "read_file", "arguments": {"path": "notes.md"}, "tool": "read_file"}],
+                 "metadata": {"callIds": ["c1"]}}""";
+        String user = """
+                {"id": "m-1", "turnId": "t1", "type": "USER", "content": [{"kind": "text", "text": "Notes?"}],
+                 "toolCalls": [], "metadata": {}}""";
+        sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('local', 's1', 1, 'm-1', ?::jsonb)", user);
+        sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('local', 's1', 2, 'm-2', ?::jsonb)", old);
+        sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('other', 's1', 2, 'm-2', ?::jsonb)", old);
+        ToolCallKeysMigration local = new ToolCallKeysMigration(
+                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+
+        assertThat(local.migrate()).isEqualTo("Renamed the name of tool calls to toolName in 1 message(s)");
+
+        assertThat(holdsMessage("local", 2, """
+                {"id": "m-2", "turnId": "t1", "type": "TOOL_CALL", "content": [],
+                 "toolCalls": [{"callId": "c1", "toolName": "read_file", "arguments": {"path": "notes.md"}, "tool": "read_file"}],
+                 "metadata": {"callIds": ["c1"]}}""")).isTrue();
+        assertThat(holdsMessage("local", 1, user)).isTrue();
+        assertThat(holdsMessage("other", 2, old)).as("another namespace waits for its own run").isTrue();
+        assertThat(local.migrate()).as("a second run").endsWith("in 0 message(s)");
+    }
+
+    private boolean holdsMessage(String namespace, long seq, String document) {
+        return sql.scalar("SELECT doc = ?::jsonb FROM mc_session_message WHERE namespace = ? AND session_id = 's1' AND seq = ?",
+                Boolean.class, document, namespace, seq);
     }
 
     private boolean holdsWorkflow(String partition, String document) {

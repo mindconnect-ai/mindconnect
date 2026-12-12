@@ -43,7 +43,7 @@ class ToolCallTest {
         assertThat(converter.fromJson(converter.toJson(said)).toolCalls().getFirst().tool()).isEqualTo("skill");
 
         Map<String, Object> before = Map.of("type", "TOOL_CALL", "content", List.of(), "metadata", Map.of(),
-                "toolCalls", List.of(Map.of("callId", "c1", "name", "read_howto", "arguments", Map.of())));
+                "toolCalls", List.of(Map.of("callId", "c1", "toolName", "read_howto", "arguments", Map.of())));
         assertThat(converter.fromJson(before).toolCalls().getFirst().tool()).isEqualTo("read_howto");
     }
 }

@@ -13,24 +13,33 @@ import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.file.AtomicFiles;
 import ai.mindconnect.filerepo.FileRepo;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, managed agents and workflows on files, in the namespace's folder under the
- * data directory: {@code sessions/{id}/runtime-session.json}, {@code managed-agents/{id}.json} and
- * {@code workflows/{id}.json}, written as their stores write them: compact, a workflow indented.
+ * The stored sessions, messages, managed agents and workflows on files, in the namespace's folder
+ * under the data directory: {@code sessions/{id}/runtime-session.json},
+ * {@code sessions/{id}/messages/*.json} (the message under the file's {@code message}),
+ * {@code managed-agents/{id}.json} and {@code workflows/{id}.json}, written as their stores write
+ * them: compact, a workflow indented.
  */
 public final class FileStoredDocuments implements StoredDocuments {
 
     private final Path base;
     private final ObjectMapper json;
+    /** Reads a number such as a time stamp in seconds as it stands, so it is written back unchanged. */
+    private final ObjectReader exact;
     private final ScopeSupplier scope;
 
     public FileStoredDocuments(Path base, ObjectMapper json, ScopeSupplier scope) {
         this.base = base;
         this.json = json;
+        this.exact = json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .with(JsonNodeFactory.withExactBigDecimals(true));
         this.scope = scope;
     }
 
@@ -43,11 +52,12 @@ public final class FileStoredDocuments implements StoredDocuments {
                 if (keys.stream().noneMatch(key -> text.contains("\"" + key + "\""))) {
                     continue;
                 }
-                JsonNode document = json.readTree(text);
-                if (document instanceof ObjectNode object && change.apply(object)) {
+                JsonNode document = exact.readTree(text);
+                JsonNode changed = kind == Kind.MESSAGE ? document.get("message") : document;
+                if (changed instanceof ObjectNode object && change.apply(object)) {
                     AtomicFiles.writeString(file, kind == Kind.WORKFLOW
-                            ? json.writerWithDefaultPrettyPrinter().writeValueAsString(object)
-                            : json.writeValueAsString(object));
+                            ? json.writerWithDefaultPrettyPrinter().writeValueAsString(document)
+                            : json.writeValueAsString(document));
                     written++;
                 }
             } catch (IOException e) {
@@ -65,6 +75,13 @@ public final class FileStoredDocuments implements StoredDocuments {
                 for (Path session : list(namespace.resolve("sessions"))) {
                     Path file = session.resolve("runtime-session.json");
                     if (Files.isRegularFile(file)) found.add(file);
+                }
+                yield found;
+            }
+            case MESSAGE -> {
+                List<Path> found = new ArrayList<>();
+                for (Path session : list(namespace.resolve("sessions"))) {
+                    list(session.resolve("messages")).stream().filter(FileStoredDocuments::isDocument).forEach(found::add);
                 }
                 yield found;
             }

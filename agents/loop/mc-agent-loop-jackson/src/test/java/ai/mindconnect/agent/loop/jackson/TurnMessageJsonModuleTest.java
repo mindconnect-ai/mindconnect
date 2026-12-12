@@ -32,7 +32,7 @@ class TurnMessageJsonModuleTest {
         assertThat(json.readTree(json.writeValueAsString(MESSAGE))).isEqualTo(json.readTree("{\"id\":\"m1\",\"turnId\":\"t1\",\"type\":\"USER\","
                 + "\"content\":[{\"kind\":\"text\",\"text\":\"Look at this\"},{\"kind\":\"image\",\"source\":"
                 + "{\"kind\":\"file\",\"fileId\":\"f1\"},\"detail\":\"AUTO\",\"name\":\"photo.png\"}],"
-                + "\"toolCalls\":[{\"callId\":\"c1\",\"name\":\"bash\",\"arguments\":{\"command\":\"ls\"},"
+                + "\"toolCalls\":[{\"callId\":\"c1\",\"toolName\":\"bash\",\"arguments\":{\"command\":\"ls\"},"
                 + "\"tool\":\"bash\"}],\"metadata\":{\"durationMs\":12}}"));
     }
 

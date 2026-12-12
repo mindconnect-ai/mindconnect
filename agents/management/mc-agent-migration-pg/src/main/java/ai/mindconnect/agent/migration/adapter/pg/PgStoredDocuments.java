@@ -3,6 +3,7 @@ package ai.mindconnect.agent.migration.adapter.pg;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -13,9 +14,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, managed agents and workflows in Postgres: the {@code doc} of the rows of
- * {@code mc_session}, {@code mc_managed_agent} and {@code mc_workflow} in the namespace of the
- * current call (the workflow table's partition). A table that is not there holds nothing.
+ * The stored sessions, messages, managed agents and workflows in Postgres: the {@code doc} of the rows
+ * of {@code mc_session}, {@code mc_session_message}, {@code mc_managed_agent} and {@code mc_workflow}
+ * in the namespace of the current call (the workflow table's partition). A table that is not there holds nothing.
  */
 public final class PgStoredDocuments implements StoredDocuments {
 
@@ -27,18 +28,22 @@ public final class PgStoredDocuments implements StoredDocuments {
         this.scope = scope;
     }
 
-    private record Row(String id, String doc) { }
+    /** A row's key beside its namespace, and its document. */
+    private record Row(List<Object> key, String doc) { }
+
+    /** Where documents of a kind lie: the table, its namespace column and the columns that key a row in it. */
+    private record Table(String name, String namespaceColumn, List<String> keyColumns) { }
 
     @Override
     public int rewrite(Kind kind, Set<String> keys, Change change) {
-        String table = switch (kind) {
-            case SESSION -> "mc_session";
-            case MANAGED_AGENT -> "mc_managed_agent";
-            case WORKFLOW -> "mc_workflow";
+        Table table = switch (kind) {
+            case SESSION -> new Table("mc_session", "namespace", List.of("id"));
+            case MESSAGE -> new Table("mc_session_message", "namespace", List.of("session_id", "seq"));
+            case MANAGED_AGENT -> new Table("mc_managed_agent", "namespace", List.of("id"));
+            case WORKFLOW -> new Table("mc_workflow", "partition_key", List.of("id"));
         };
-        String namespaceColumn = kind == Kind.WORKFLOW ? "partition_key" : "namespace";
         if (keys.isEmpty() || !Boolean.TRUE.equals(
-                sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table))) {
+                sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table.name()))) {
             return 0;
         }
         String namespace = scope.namespace().value();
@@ -49,15 +54,26 @@ public final class PgStoredDocuments implements StoredDocuments {
             named.add("doc::text LIKE ?");
             params.add("%\"" + key + "\"%");
         }
-        List<Row> rows = sql.query("SELECT id, doc::text AS doc FROM " + table + " WHERE " + namespaceColumn + " = ? AND ("
-                        + String.join(" OR ", named) + ") ORDER BY id",
-                row -> new Row(row.string("id"), row.string("doc")), params.toArray());
+        String keyColumns = String.join(", ", table.keyColumns());
+        List<Row> rows = sql.query("SELECT " + keyColumns + ", doc::text AS doc FROM " + table.name() + " WHERE "
+                        + table.namespaceColumn() + " = ? AND (" + String.join(" OR ", named) + ") ORDER BY " + keyColumns,
+                row -> {
+                    List<Object> key = new ArrayList<>();
+                    for (String column : table.keyColumns()) {
+                        key.add(row.raw().getObject(column));
+                    }
+                    return new Row(key, row.string("doc"));
+                }, params.toArray());
+        String keyMatch = table.keyColumns().stream().map(column -> " AND " + column + " = ?")
+                .collect(Collectors.joining());
         int written = 0;
         for (Row row : rows) {
             ObjectNode document = object(row.doc());
             if (change.apply(document)) {
-                sql.update("UPDATE " + table + " SET doc = ? WHERE " + namespaceColumn + " = ? AND id = ?",
-                        Jsonb.of(document.toString()), namespace, row.id());
+                List<Object> update = new ArrayList<>(List.of(Jsonb.of(document.toString()), namespace));
+                update.addAll(row.key());
+                sql.update("UPDATE " + table.name() + " SET doc = ? WHERE " + table.namespaceColumn() + " = ?" + keyMatch,
+                        update.toArray());
                 written++;
             }
         }

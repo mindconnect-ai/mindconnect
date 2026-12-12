@@ -59,7 +59,7 @@ place in the session and the message as the turn wrote it:
     "message": {
       "id": "f4e1…", "turnId": "t1", "type": "TOOL_CALL",
       "content": [],
-      "toolCalls": [ { "callId": "call_1", "name": "get_current_datetime", "arguments": {}, "tool": "get_current_datetime" } ],
+      "toolCalls": [ { "callId": "call_1", "toolName": "get_current_datetime", "arguments": {}, "tool": "get_current_datetime" } ],
       "metadata": { "callIds": ["call_1"] }
     },
     "durationMillis": null, "tokens": null

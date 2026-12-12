@@ -238,7 +238,7 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$[0].message.content[0].text").value("What time is it?"))
                 .andExpect(jsonPath("$[1].message.type").value("TOOL_CALL"))
                 .andExpect(jsonPath("$[1].message.toolCalls[0].callId").value("call_1"))
-                .andExpect(jsonPath("$[1].message.toolCalls[0].name").value("clock"));
+                .andExpect(jsonPath("$[1].message.toolCalls[0].toolName").value("clock"));
         mvc.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));
