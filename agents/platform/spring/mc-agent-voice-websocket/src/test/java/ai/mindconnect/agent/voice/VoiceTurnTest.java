@@ -54,6 +54,8 @@ class VoiceTurnTest {
     private final List<String> events = new CopyOnWriteArrayList<>();
     private final List<TurnRequest> submitted = new ArrayList<>();
     private final List<LlmSpeechGatewayRequest> spoken = new CopyOnWriteArrayList<>();
+    /** How sure the transcription says it is; {@code null} for a model that says nothing. */
+    private volatile Double confidence;
     private final List<LlmTranscriptionGatewayRequest> transcribed = new ArrayList<>();
     private final List<TurnId> cancelledTurns = new CopyOnWriteArrayList<>();
     /** The session's turn that has not ended, as the runtime tells it; the voice turn's own by default. */
@@ -362,6 +364,32 @@ class VoiceTurnTest {
     }
 
     @Test
+    void a_recording_the_transcription_is_unsure_of_is_nothing_heard_and_starts_no_turn() {
+        confidence = 0.1;
+        VoiceTurn turn = turn(VoiceInput.ofAudio("noise".getBytes(StandardCharsets.UTF_8), "wav"), false,
+                listener -> listener.ended(stood(TurnStatus.COMPLETED)));
+
+        turn.run();
+
+        assertThat(submitted).isEmpty();
+        assertThat(events).containsExactly("error: NOTHING_HEARD Nothing was heard in the recording", "turn_done: ");
+    }
+
+    @Test
+    void a_recording_the_transcription_is_sure_enough_of_is_submitted() {
+        confidence = VoiceConfig.MIN_CONFIDENCE;
+        VoiceTurn turn = turn(VoiceInput.ofAudio("audio".getBytes(StandardCharsets.UTF_8), "wav"), false,
+                listener -> {
+                    listener.event(done("Schön."));
+                    listener.ended(stood(TurnStatus.COMPLETED));
+                });
+
+        turn.run();
+
+        assertThat(submitted).hasSize(1);
+    }
+
+    @Test
     void the_submitted_request_says_the_turn_came_by_voice_and_in_which_language() {
         VoiceTurn turn = turn(VoiceInput.ofText("Hallo"), false, listener -> {
             listener.event(done("Hallo!"));
@@ -390,7 +418,7 @@ class VoiceTurnTest {
         registry.provide(TurnService.class, () -> turnService(script));
         LlmTranscriptionGateway transcription = request -> {
             transcribed.add(request);
-            return LlmTranscriptionResult.of("Ich war im Park.");
+            return LlmTranscriptionResult.of("Ich war im Park.").withConfidence(confidence);
         };
         LlmSpeechGateway speech = request -> {
             beforeSpeech.accept(request.text());
@@ -400,7 +428,7 @@ class VoiceTurnTest {
         };
         VoiceContext context = new VoiceContext(registry, null, null, new SessionTurns(registry),
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
-                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024));
+                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceTurn(context, SESSION, input, "de", null, speak, output);
     }
 

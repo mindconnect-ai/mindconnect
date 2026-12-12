@@ -7,8 +7,12 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * What the caller said to a voice turn: recorded audio, typed text, or {@code text} as the answer to what
@@ -16,6 +20,8 @@ import java.util.List;
  */
 record VoiceInput(byte[] audio, String filename, String contentType, String text, TurnId waitingTurn,
                   InterruptionAnswer answer) {
+
+    private static final Logger log = LoggerFactory.getLogger(VoiceInput.class);
 
     static VoiceInput ofAudio(byte[] audio, String format) {
         String extension = format == null || format.isBlank() ? "webm" : format;
@@ -30,12 +36,24 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
         return new VoiceInput(null, null, null, said, waitingTurn, answer);
     }
 
-    /** What was said: the typed text, or the recording transcribed with the speech-to-text config. */
-    String transcribed(VoiceContext context, String language) {
+    /**
+     * What was said: the typed text, or the recording transcribed with the speech-to-text config. A
+     * transcript the model is less sure of than {@link VoiceConfig#minConfidence()} — words it made up out
+     * of noise — is nothing heard: empty.
+     */
+    String transcribed(VoiceContext context, SessionId sessionId, String language) {
         if (text != null) return text;
         var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), audio, filename,
                 contentType, language, null);
-        return context.transcription().transcribe(request).text();
+        LlmTranscriptionResult result = context.transcription().transcribe(request);
+        Double confidence = result.confidence();
+        if (confidence != null && confidence < context.config().minConfidence()) {
+            log.info("Voice conversation in session {}: transcript discarded, confidence {} below {} ({} characters)",
+                    sessionId, String.format(Locale.ROOT, "%.2f", confidence), context.config().minConfidence(),
+                    result.text() == null ? 0 : result.text().length());
+            return "";
+        }
+        return result.text();
     }
 
     /**

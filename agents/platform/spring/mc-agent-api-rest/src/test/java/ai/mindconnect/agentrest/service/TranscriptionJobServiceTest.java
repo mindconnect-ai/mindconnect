@@ -57,7 +57,7 @@ class TranscriptionJobServiceTest {
         channels = new TranscriptionChannels();
         gateway = request -> {
             usedConfig.set(request.configName());
-            return new LlmTranscriptionResult("what was said", "english", 1.5, 3, 4);
+            return new LlmTranscriptionResult("what was said", "english", 1.5, 3, 4, null);
         };
         service = new TranscriptionJobService(queue, files, provider(() -> gateway),
                 channels, new ObjectMapper());
@@ -171,7 +171,7 @@ class TranscriptionJobServiceTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            return new LlmTranscriptionResult("eventually", null, null, 0, 0);
+            return new LlmTranscriptionResult("eventually", null, null, 0, 0, null);
         };
         String taskId = service.submit(TranscriptionJobService.Submission.of(AUDIO, "speech.webm")
                 .withContentType("audio/webm")).taskId();

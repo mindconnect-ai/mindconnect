@@ -200,7 +200,8 @@ the microphone (which only dictates into the input). Press it, allow the
 microphone, and talk: each pause after speaking ends an utterance, which goes
 to the agent as a turn of the open chat. The answer is drawn in the chat as a
 typed turn's would be, and spoken sentence by sentence. Talking while the agent
-speaks silences it, and what you say goes into its turn, as a message typed into
+speaks — louder and longer than for a new utterance (`playbackThreshold`,
+`bargeInMs` in the page's `TUNING`) — silences it, and what you say goes into its turn, as a message typed into
 a running turn does; the turn is not cancelled. While the agent waits for an approval or an answer, the
 conversation asks it aloud and keeps listening when the agent [answers by
 voice](#answering-by-voice); the card in the chat stays, and whichever answer
@@ -234,6 +235,19 @@ so a hook of the runtime can tell a voice turn wherever it runs;
 
 ## Limits and behaviour
 
+- **Unsure transcripts are nothing heard.** Speech-to-text models make up
+  sentences out of noise ("Untertitel der Amara.org-Community"). Where the
+  model says how sure it is, a transcript below
+  `mindconnect.voice.min-confidence` (0.3) counts as nothing heard
+  (`NOTHING_HEARD`): no turn starts, a running turn is not steered and its
+  voice goes on, a question asked aloud stays open. The server logs each
+  discarded transcript at INFO with its confidence. A Whisper model (OpenAI's
+  `whisper-1`, Groq's, a local faster-whisper) is asked for `verbose_json`,
+  and the confidence is the mean over its segments of
+  `(1 - no_speech_prob) × exp(avg_logprob)`; a `gpt-4o…-transcribe` model is
+  asked for its token log probabilities, and the confidence is `exp` of their
+  mean. A speech-to-text config that sets its own `response_format`, or
+  another model, gives no confidence, and every transcript counts.
 - **One turn at a time.** A new utterance or text while the conversation's
   turn runs goes into that turn, as the typed chat steers one. The words the
   agent wrote between `hush` and taking up the utterance are not spoken. An
@@ -320,6 +334,7 @@ from the agent as the session took it.
 | `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |
 | `mindconnect.voice.max-utterance-bytes` | `10485760` | Largest utterance |
+| `mindconnect.voice.min-confidence` | `0.3` | How sure the transcription must be (0 to 1) for an utterance to count; raise it when noise still gets through, lower it when short answers are lost. `0` takes every transcript |
 | `mindconnect.voice.allowed-origins` | *(none)* | Origin patterns allowed to connect to `path` from a browser. Empty means same-origin only; server-side clients send no origin and are always let through. `browser-path` is always same-origin only. |
 
 ## In code

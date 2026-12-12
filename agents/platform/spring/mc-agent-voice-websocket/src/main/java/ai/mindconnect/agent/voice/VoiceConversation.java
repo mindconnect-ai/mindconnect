@@ -209,7 +209,7 @@ public final class VoiceConversation {
     private String heard(VoiceInput input) {
         String text;
         try {
-            text = input.transcribed(context, language());
+            text = input.transcribed(context, sessionId, language());
         } catch (RuntimeException e) {
             log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
             output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));

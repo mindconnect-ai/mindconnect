@@ -24,12 +24,14 @@ export const TUNING = {
     tickMs: 50,
     // Louder than this is the user speaking, at least; a quiet room's own level raises it (floorFactor).
     threshold: 0.015,
-    // While the agent speaks: what echo cancellation leaves of its voice must not count as the user.
-    playbackThreshold: 0.05,
+    // While the agent speaks: what echo cancellation leaves of its voice, and noise around, must not
+    // count as the user talking over it.
+    playbackThreshold: 0.08,
     floorFactor: 3,
-    // Voiced this long before an utterance starts; while the agent speaks, this long before it is interrupted.
+    // Voiced this long before an utterance starts; while the agent speaks, this long before it is
+    // interrupted — longer, so a cough or a door does not silence it.
     onsetMs: 150,
-    bargeInMs: 300,
+    bargeInMs: 600,
     // Quiet this long ends an utterance; less voiced time than minSpeechMs in it was noise.
     silenceMs: 900,
     minSpeechMs: 400,

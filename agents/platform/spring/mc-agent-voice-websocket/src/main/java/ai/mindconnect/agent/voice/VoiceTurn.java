@@ -228,7 +228,7 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        String text = input.transcribed(context, language);
+        String text = input.transcribed(context, sessionId, language);
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }

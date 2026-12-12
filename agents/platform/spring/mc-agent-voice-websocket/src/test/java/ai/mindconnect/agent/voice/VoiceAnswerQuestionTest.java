@@ -79,6 +79,7 @@ class VoiceAnswerQuestionTest {
     private volatile Map<String, Object> setting = Map.of("enabled", true);
     /** What the next recording transcribes to. */
     private volatile String heard = "Ja";
+    private volatile Double confidence;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -146,6 +147,21 @@ class VoiceAnswerQuestionTest {
         await(() -> events.contains("done"));
         assertThat(answers).containsExactly(InterruptionAnswer.approve("c1"));
         assertThat(cancelled).isEmpty();
+    }
+
+    @Test
+    void a_yes_the_transcription_is_unsure_of_is_nothing_heard_and_the_question_stays_open() throws Exception {
+        VoiceConversation conversation = waitingConversation();
+        confidence = 0.1;
+
+        say(conversation, "Ja");
+
+        await(() -> events.contains("NOTHING_HEARD"));
+        assertThat(answers).isEmpty();
+        confidence = 0.9;
+        say(conversation, "Ja");
+        await(() -> events.contains("done"));
+        assertThat(answers).containsExactly(InterruptionAnswer.approve("c1"));
     }
 
     @Test
@@ -241,7 +257,7 @@ class VoiceAnswerQuestionTest {
         registry.provide(TurnService.class, () -> turns);
         SessionManagement sessions = sessionManagement();
         registry.provide(SessionManagement.class, () -> sessions);
-        LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard);
+        LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard).withConfidence(confidence);
         LlmSpeechGateway speech = request ->
                 new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -249,7 +265,7 @@ class VoiceAnswerQuestionTest {
                         method.getName().equals("findResolvedByName") ? Optional.of("text-to-speech") : Optional.empty());
         VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), new SessionTurns(registry),
                 new TurnFrameStream(registry), transcription, speech, configs, ScopeSupplier.local(),
-                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024));
+                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
     }
 
