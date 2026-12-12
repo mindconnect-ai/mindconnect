@@ -35,7 +35,9 @@ public final class FormDiff {
      * the shown one; a field the body does not carry is not changed.
      */
     public static Set<String> changed(UiNode rendered, FormBody submitted) {
-        Map<String, Object> shown = shown(formIn(rendered));
+        UiForm form = formIn(rendered);
+        if (form == null) throw new IllegalArgumentException("No form in " + rendered.getClass().getSimpleName());
+        Map<String, Object> shown = shown(form);
         Set<String> changed = new LinkedHashSet<>();
         shown.forEach((id, value) -> {
             if (submitted.data().containsKey(id) && !same(value, submitted.data().get(id))) {
@@ -110,20 +112,16 @@ public final class FormDiff {
         return Objects.toString(value, "");
     }
 
-    private static UiForm formIn(UiNode rendered) {
-        if (rendered instanceof UiForm form) {
-            return form;
-        }
-        if (rendered instanceof UiPage page) {
-            return formIn(page.getNode());
-        }
-        if (rendered instanceof UiStack stack) {
+    /** The first form in {@code node}, itself or inside its page or stacks; null for none. */
+    static UiForm formIn(UiNode node) {
+        if (node instanceof UiForm form) return form;
+        if (node instanceof UiPage page) return formIn(page.getNode());
+        if (node instanceof UiStack stack) {
             for (UiNode child : stack.getChildren()) {
-                if (child instanceof UiForm form) {
-                    return form;
-                }
+                UiForm found = formIn(child);
+                if (found != null) return found;
             }
         }
-        throw new IllegalArgumentException("No form in " + rendered.getClass().getSimpleName());
+        return null;
     }
 }

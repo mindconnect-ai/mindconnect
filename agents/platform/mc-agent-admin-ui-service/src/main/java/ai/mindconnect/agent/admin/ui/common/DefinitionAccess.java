@@ -13,9 +13,7 @@ import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
-import ai.mindconnect.ui.model.UiStack;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -68,7 +66,7 @@ public class DefinitionAccess {
      * @return whether the fields were added
      */
     public boolean addTo(UiPage page, AccessResource what) {
-        UiForm form = formIn(page.getNode());
+        UiForm form = FormDiff.formIn(page);
         if (form == null) return false;
         List<UiField> fields = fields(what, form.getId());
         fields.forEach(form::field);
@@ -176,16 +174,5 @@ public class DefinitionAccess {
                 .asEditable()
                 .hint("Groups are kept on the namespaces screen; none ticked leaves it to the managers alone.");
         return SELECTED.equals(mode) ? field : field.<UiField>hidden();
-    }
-
-    private static UiForm formIn(UiNode node) {
-        if (node instanceof UiForm form) return form;
-        if (node instanceof UiStack stack) {
-            for (UiNode child : stack.getChildren()) {
-                UiForm found = formIn(child);
-                if (found != null) return found;
-            }
-        }
-        return null;
     }
 }

@@ -135,12 +135,6 @@ public class BrandingProperties extends BrandingVariant {
                 namespaceId(key, variant), namespaceAdmins(variant));
     }
 
-    /** The first entry whose pattern matches, or null for the top-level branding. */
-    BrandingVariant variantFor(String host) {
-        Map.Entry<String, BrandingVariant> match = entryFor(host);
-        return match == null ? null : match.getValue();
-    }
-
     private Map.Entry<String, BrandingVariant> entryFor(String host) {
         String name = normalizeHost(host);
         if (name == null) return null;

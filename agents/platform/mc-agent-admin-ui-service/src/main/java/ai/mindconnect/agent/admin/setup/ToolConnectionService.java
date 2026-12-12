@@ -196,9 +196,4 @@ public class ToolConnectionService {
         });
         return secrets;
     }
-
-    /** Whether any installed tool asks for a connection this host could store. */
-    public boolean anythingToConnect() {
-        return available() && !specs().isEmpty();
-    }
 }
