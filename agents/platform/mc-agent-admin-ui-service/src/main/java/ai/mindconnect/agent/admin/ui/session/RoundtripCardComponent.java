@@ -18,12 +18,11 @@ import java.util.OptionalLong;
 import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.codeBlock;
 
 /**
- * One LLM-call roundtrip as Request / Response / Raw SSE tabs, each tool call
- * shown together with its own persisted result.
+ * Session traces dialog: one LLM-call roundtrip as Request, Response and Raw SSE tabs, each tool
+ * call with its result.
  */
 final class RoundtripCardComponent implements UiComponent {
 
-    /** Keeps the dialog scrollable; a longer result is trimmed with a marker. */
     private static final int TOOL_RESULT_MAX_CHARS = 5_000;
 
     private final LlmCallTrace trace;
@@ -41,7 +40,6 @@ final class RoundtripCardComponent implements UiComponent {
         return "trace-r-" + (trace.id() == null ? "" : trace.id().value());
     }
 
-    /** One line saying who called what, when, how long, how many tokens and how it ended. */
     public String title() {
         int depth = trace.context() != null ? trace.context().depth() : 0;
         String agentLabel = trace.context() != null && trace.context().agentName() != null
@@ -77,7 +75,6 @@ final class RoundtripCardComponent implements UiComponent {
                 .section(id() + "-body", null, tabs);
     }
 
-    /** The ids that place the call, in full, for matching against log lines and files on disk. */
     String contextLine() {
         var ctx = trace.context();
         var sb = new StringBuilder();
@@ -92,7 +89,6 @@ final class RoundtripCardComponent implements UiComponent {
         return sb.toString().replaceAll(" · $", "");
     }
 
-    /** A session's tool results by the call they answer. */
     public static Map<String, ManagedMessage> indexToolResults(List<ManagedMessage> history) {
         Map<String, ManagedMessage> out = new HashMap<>();
         if (history == null) return out;
@@ -147,7 +143,6 @@ final class RoundtripCardComponent implements UiComponent {
         return stack;
     }
 
-    /** Collapsed: someone scanning a call does not need every result body open at once. */
     private void appendToolResult(UiSection stack, String tcId, ManagedMessage resultMsg) {
         if (resultMsg == null) {
             stack.section(tcId + "-result-missing", null,
@@ -168,7 +163,6 @@ final class RoundtripCardComponent implements UiComponent {
                 + (durationMs.isPresent() ? " · " + durationMs.getAsLong() + "ms" : "")
                 + (trimmed ? " · " + originalLength + " chars total" : "");
 
-        // A trimmed document is no JSON any more: the viewer gets only what parses.
         UiNode body;
         if (!trimmed && isJson(resultText)) {
             body = UiJsonViewer.of(tcId + "-result-json", resultText)

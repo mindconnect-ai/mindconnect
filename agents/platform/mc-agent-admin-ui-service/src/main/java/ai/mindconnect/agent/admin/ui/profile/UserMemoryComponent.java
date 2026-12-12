@@ -25,8 +25,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * What agents remember about users across chats, shared by the profile's
- * Memory tab, the admin's page and an agent's page.
+ * Profile Memory tab, memories screen and an agent's Memory tab: the table and detail of what
+ * agents remember about users.
  */
 public final class UserMemoryComponent {
 
@@ -35,26 +35,18 @@ public final class UserMemoryComponent {
     public static final String AGENT_TABLE_ID = "agent-memory-table";
     public static final String DIALOG_ID = "memory-entry-dialog";
 
-    /** How the memory column names the user's own memory, which every agent shares. */
-    static final String SHARED = "Shared by all agents";
+    static final String SHARED_MEMORY_LABEL = "Shared by all agents";
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
     private UserMemoryComponent() {}
 
-    /**
-     * {@code GET <api>/{id}} opens an entry, {@code DELETE} removes it;
-     * {@code withUser} adds the user column the admin's page needs, and with it
-     * the user to the row id ({@link Row}); without it the table is one user's
-     * own and its rows name only agent and entry ({@link OwnRow}).
-     */
     public static UiTable table(String id, String api, List<MemoryEntry> entries,
                                 Function<AgentId, String> agentName, boolean withUser) {
         return table(id, api, entries, agentName, withUser, "");
     }
 
-    /** {@code actionQuery} tells the controller which table a delete redraws. */
     public static UiTable table(String id, String api, List<MemoryEntry> entries,
                                 Function<AgentId, String> agentName, boolean withUser, String actionQuery) {
         String query = actionQuery == null ? "" : actionQuery;
@@ -91,7 +83,6 @@ public final class UserMemoryComponent {
                 + "entry that is wrong or that you do not want kept; you can also ask an agent to forget it.");
     }
 
-    /** One entry in full, for the dialog. */
     public static UiNode detail(MemoryEntry entry, Function<AgentId, String> agentName) {
         UiDetail fieldDetail = UiDetail.of("memory-entry-fields", entry.name()).icon("brain")
                 .field(UiField.text("user", "User", entry.userId().value()))
@@ -104,11 +95,9 @@ public final class UserMemoryComponent {
                         entry.sourceSessionId() == null ? "—" : entry.sourceSessionId().value()));
         return UiStack.of("memory-entry").gap(16)
                 .child(fieldDetail)
-                .child(UiMarkdown.of("memory-entry-content", hardBreaks(entry.content())));
+                .child(UiMarkdown.of("memory-entry-content", markdownHardLineBreaks(entry.content())));
     }
 
-
-    /** The name of an agent by its id; null where there is none, and for every id without {@code agentManagement}. */
     public static Function<AgentId, String> agentNames(AgentManagement agentManagement) {
         if (agentManagement == null) return id -> null;
         return id -> {
@@ -116,18 +105,17 @@ public final class UserMemoryComponent {
                 return agentManagement.findAgentById(id)
                         .map(agent -> agent.definition().name()).orElse(null);
             } catch (RuntimeException e) {
-                return null;   // a name is a nicety; the id stands in
+                return null;
             }
         };
     }
 
-    /** Entries are written like notes, and Markdown would run single line breaks together. */
-    static String hardBreaks(String text) {
+    static String markdownHardLineBreaks(String text) {
         return text == null ? "" : text.replaceAll("(?<!\n)\n(?!\n)", "  \n");
     }
 
     static String memoryLabel(MemoryEntry entry, Function<AgentId, String> agentName) {
-        if (entry.shared()) return SHARED;
+        if (entry.shared()) return SHARED_MEMORY_LABEL;
         String name = agentName == null ? null : agentName.apply(entry.agentId());
         return "Agent: " + (name == null || name.isBlank() ? entry.agentId().value() : name);
     }
@@ -136,11 +124,6 @@ public final class UserMemoryComponent {
         return instant == null ? "—" : TIME.format(instant);
     }
 
-    /**
-     * An entry of the signed-in user's own memory as one URL-safe row id
-     * ({@code agentId} null for the shared memory): whose entry it is, is who
-     * asks, so the user is not part of it.
-     */
     public record OwnRow(AgentId agentId, String name) {
 
         public static OwnRow of(MemoryEntry entry) {
@@ -148,23 +131,20 @@ public final class UserMemoryComponent {
         }
 
         public String id() {
-            return encode((agentId == null ? "" : agentId.value()) + "\n" + name);
+            return base64UrlRowId((agentId == null ? "" : agentId.value()) + "\n" + name);
         }
 
-        /** Empty for a token that is not one of ours. */
         public static Optional<OwnRow> parse(String id) {
-            return decode(id, 2).filter(parts -> !parts[1].isBlank())
+            return rowIdLines(id, 2).filter(parts -> !parts[1].isBlank())
                     .map(parts -> new OwnRow(parts[0].isEmpty() ? null : AgentId.of(parts[0]), parts[1]));
         }
     }
 
-    /** No separator character is safe in the parts of a row id, Base64url is. */
-    private static String encode(String raw) {
+    private static String base64UrlRowId(String raw) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** The {@code count} lines of a row id; empty for one that is not ours. */
-    private static Optional<String[]> decode(String id, int count) {
+    private static Optional<String[]> rowIdLines(String id, int count) {
         try {
             String[] parts = new String(Base64.getUrlDecoder().decode(id), StandardCharsets.UTF_8).split("\n", -1);
             return parts.length == count ? Optional.of(parts) : Optional.empty();
@@ -173,10 +153,6 @@ public final class UserMemoryComponent {
         }
     }
 
-    /**
-     * An entry's address, the user included, as one URL-safe row id ({@code agentId} null for the
-     * shared memory): no separator character is safe in the parts, Base64url is.
-     */
     public record Row(UserId userId, AgentId agentId, String name) {
 
         public static Row of(MemoryEntry entry) {
@@ -184,12 +160,11 @@ public final class UserMemoryComponent {
         }
 
         public String id() {
-            return encode(userId.value() + "\n" + (agentId == null ? "" : agentId.value()) + "\n" + name);
+            return base64UrlRowId(userId.value() + "\n" + (agentId == null ? "" : agentId.value()) + "\n" + name);
         }
 
-        /** Empty for a token that is not one of ours. */
         public static Optional<Row> parse(String id) {
-            return decode(id, 3).filter(parts -> !parts[0].isBlank() && !parts[2].isBlank())
+            return rowIdLines(id, 3).filter(parts -> !parts[0].isBlank() && !parts[2].isBlank())
                     .map(parts -> new Row(UserId.of(parts[0]),
                             parts[1].isEmpty() ? null : AgentId.of(parts[1]), parts[2]));
         }

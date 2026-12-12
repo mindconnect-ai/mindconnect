@@ -11,8 +11,8 @@ import ai.mindconnect.ui.model.UiSection;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Working-memory inspector: the system prompt and every windowed message as a
- * master list, the selected entry in a detail pane that row clicks replace.
+ * Session working-memory inspector: the page with the master list and the detail pane that row
+ * clicks replace.
  */
 final class MemoryPage {
 

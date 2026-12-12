@@ -32,8 +32,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Profile page, namespaces tab: inviting into, leaving and deleting a namespace through the namespaces screen's
- * {@link NamespaceUiService}, answered as patches of the tab.
+ * Profile page, Namespaces tab: inviting into, leaving and deleting a namespace, answered as
+ * patches of the tab.
  */
 @UiEndpoint(name = "ProfileNamespace", value = ProfileNamespaceUiService.API,
         routes = "ai.mindconnect.agent.admin.ui.route")

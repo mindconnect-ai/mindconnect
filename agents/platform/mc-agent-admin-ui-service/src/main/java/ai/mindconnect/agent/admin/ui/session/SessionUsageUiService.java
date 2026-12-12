@@ -23,11 +23,7 @@ import ai.mindconnect.ui.model.UiPatch;
 
 import java.util.List;
 
-/**
- * What a session used and cost, and what all of a user's sessions of one agent cost together,
- * each in a dialog opened on a click. Counting reads every message of the sessions and of the
- * sessions under them, which is why the list of sessions shows no cost per row and asks here.
- */
+/** Session usage dialog: what one session, or all of a user's sessions of an agent, used and cost. */
 @UiEndpoint(name = "SessionUsage", value = "/admin/api", routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionUsageUiService {
 
@@ -36,7 +32,6 @@ public class SessionUsageUiService {
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final SessionCostService sessionCostService;
-    /** Whether the caller may look into a session: its owner or an admin of its namespace. */
     private final CallerSessionAccess sessionAccess;
 
     public SessionUsageUiService(PluginRegistry registry, SessionCostService sessionCostService,
@@ -47,11 +42,9 @@ public class SessionUsageUiService {
         this.sessionAccess = sessionAccess;
     }
 
-    /** The session's usage and cost, those of its child sessions included, as a page or a dialog. Page or patch. */
     @UiGet("/sessions/{sessionId}/usage")
     public UiResponse sessionUsage(String sessionId, @UiQuery boolean dialog) {
         SessionId id = SessionId.of(sessionId);
-        // Someone else's session in a namespace the caller does not administer is not found.
         if (sessionAccess.ownedOrAdministered(id).isEmpty()) {
             throw DomainException.notFound("Session", sessionId);
         }
@@ -64,7 +57,6 @@ public class SessionUsageUiService {
         return UiResponse.page(page);
     }
 
-    /** All of {@code user}'s sessions of the agent, as the agent's Sessions tab lists them, counted together. */
     @UiGet("/agents/{id}/usage")
     public UiPatch agentUsage(String id, @UiValue UserId user) {
         AgentId agentId = AgentId.of(id);

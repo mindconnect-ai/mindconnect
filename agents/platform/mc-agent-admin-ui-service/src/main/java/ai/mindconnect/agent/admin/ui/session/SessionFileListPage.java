@@ -32,14 +32,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The files in a session's directories, for picking up what the agent produced
- * with {@code bash} or {@code code_execute}.
- *
- * <p>Folders are filled up front only while the tree stays small
- * ({@link #EAGER_ENTRIES}, {@link #EAGER_DEPTH}); past that a folder loads when
- * opened, so a checkout with thousands of files neither slows nor floods the
- * dialog. A file opens in a viewer that takes the tree's place, so the tree
- * keeps its open folders.
+ * Session Files dialog: the tree of a session's directories, folders filled up front only while
+ * the tree stays small.
  */
 class SessionFileListPage {
 

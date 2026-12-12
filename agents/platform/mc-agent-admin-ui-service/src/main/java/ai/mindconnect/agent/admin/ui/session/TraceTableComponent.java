@@ -27,13 +27,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The LLM calls of a session (sub-agents' included) as one table, one row per
- * provider roundtrip.
- *
- * <p>Search, sort and paging happen on the server and replace only the table,
- * so the dialog around it stays. The numbers are chronological over all calls
- * and survive any filter or sort, so "call 17" means the same on every page.
- * Built from headers only: payloads are loaded per detail dialog.
+ * Session traces inspector: the table of a session's LLM calls, one row per provider roundtrip,
+ * searched, sorted and paged on the server.
  */
 final class TraceTableComponent implements UiComponent {
 

@@ -20,10 +20,7 @@ import java.util.List;
 import java.util.Map;
 import ai.mindconnect.agent.SessionId;
 
-/**
- * An agent's chat sessions as a table, read at render time so it stays
- * current after deletes.
- */
+/** Agent detail page, Sessions tab: the agent's chat sessions as a table, read at render time. */
 public final class SessionTableComponent implements UiComponent {
 
     private static final DateTimeFormatter DT_FMT =
@@ -58,7 +55,6 @@ public final class SessionTableComponent implements UiComponent {
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")
                         .onClick(ChatRoutes.startSession(agent.value())))
-                // Usage and cost on a click, never per row: counting reads every message of a session.
                 .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
                         .onClick(SessionUsageRoutes.agentUsage(agent.value())))
                 .column(UiTable.Column.text("title", "Title").asSortable())
@@ -77,7 +73,7 @@ public final class SessionTableComponent implements UiComponent {
             table.row(Map.of(
                 "id",        session.id().value(),
                 "title",     session.title().orElse("(untitled)"),
-                "status",    status(session.status()),
+                "status",    statusColumnText(session.status()),
                 "userId",    session.userId() != null ? session.userId().value() : "",
                 "startedAt", session.createdAt() != null ? DT_FMT.format(session.createdAt()) : ""
             ));
@@ -86,8 +82,7 @@ public final class SessionTableComponent implements UiComponent {
         return table;
     }
 
-    /** What the status column says: plainly that the session waits for someone, else the status as it is named. */
-    static String status(SessionStatus status) {
+    static String statusColumnText(SessionStatus status) {
         if (status == null) {
             return "";
         }

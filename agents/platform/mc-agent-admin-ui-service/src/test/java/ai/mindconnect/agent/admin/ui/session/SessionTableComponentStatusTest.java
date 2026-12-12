@@ -11,9 +11,9 @@ class SessionTableComponentStatusTest {
 
     @Test
     void a_session_that_waits_for_an_approval_or_an_answer_says_so() {
-        assertThat(SessionTableComponent.status(SessionStatus.NEEDS_APPROVAL)).isEqualTo("Needs approval");
-        assertThat(SessionTableComponent.status(SessionStatus.NEEDS_INPUT)).isEqualTo("Needs input");
-        assertThat(SessionTableComponent.status(SessionStatus.BUSY)).isEqualTo("BUSY");
-        assertThat(SessionTableComponent.status(null)).isEmpty();
+        assertThat(SessionTableComponent.statusColumnText(SessionStatus.NEEDS_APPROVAL)).isEqualTo("Needs approval");
+        assertThat(SessionTableComponent.statusColumnText(SessionStatus.NEEDS_INPUT)).isEqualTo("Needs input");
+        assertThat(SessionTableComponent.statusColumnText(SessionStatus.BUSY)).isEqualTo("BUSY");
+        assertThat(SessionTableComponent.statusColumnText(null)).isEmpty();
     }
 }

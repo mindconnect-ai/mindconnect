@@ -25,12 +25,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The accounts a user has attached, one card per thing the installed tools
- * ask to be connected.
- *
- * <p>Rendered from the tool source's {@link ConnectionSpec} and its
- * {@link Schema}, so a tool needs no dependency on the UI and a new provider
- * costs no work here.
+ * Profile page, Connections tab: one card per kind of account the installed tools ask for, built
+ * from each provider's connection spec.
  */
 final class ConnectionListComponent {
 

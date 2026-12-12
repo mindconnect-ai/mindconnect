@@ -11,15 +11,9 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiSection;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-
 /**
- * Detail pane of the working-memory inspector: the raw record, and what the
- * model actually sees (the compressed stub once compression has run).
- *
- * <p>{@code seq}: {@link MemoryMasterListComponent#SYS_PROMPT_SEQ} is the system
- * prompt, {@link MemoryMasterListComponent#SUMMARY_SEQ} the summary, any other
- * value the message at that place, counted from one. DOM ids stay stable so the
- * JS tab handler survives detail-pane swaps.
+ * Session working-memory inspector: the detail pane with the raw record and what the model
+ * actually sees.
  */
 final class MemoryDetailSectionComponent implements UiComponent {
 
@@ -45,8 +39,8 @@ final class MemoryDetailSectionComponent implements UiComponent {
     @Override
     public UiSection render() {
         String rawJson;
-        String llmText;          // null if the LLM-view should be JSON instead
-        String llmJsonContent;   // non-null when the LLM-view content is JSON
+        String llmText;
+        String llmJsonContent;
         String title;
 
         if (seq == MemoryMasterListComponent.SYS_PROMPT_SEQ) {
@@ -71,7 +65,6 @@ final class MemoryDetailSectionComponent implements UiComponent {
             String content = !entry.sent() ? "(not sent to the model)"
                     : entry.sentAs() != null ? entry.sentAs() : message.text();
             boolean ofATool = message.type() == TurnMessage.Type.TOOL_CALL;
-            // A tool call has no text of its own: the model reads the calls.
             llmJsonContent = entry.sent() && ofATool ? json(message.toolCalls()) : null;
             llmText = llmJsonContent == null ? content : null;
             title = MemoryMasterListComponent.label(seq, entry);
@@ -96,7 +89,6 @@ final class MemoryDetailSectionComponent implements UiComponent {
         try {
             return json.writerWithDefaultPrettyPrinter().writeValueAsString(value);
         } catch (Exception e) {
-            // Built as a tree: the message may hold quotes or line breaks.
             return json.createObjectNode().put("error", String.valueOf(e.getMessage())).toString();
         }
     }

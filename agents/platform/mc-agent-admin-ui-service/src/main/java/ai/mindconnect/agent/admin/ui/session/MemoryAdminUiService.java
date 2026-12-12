@@ -37,40 +37,33 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The admin's view of the memory of every user in the current namespace, and
- * the "Memory" tab of an agent's page. For admins of the namespace only; one
- * who does not oversee others there ({@link Oversight}) sees only their own.
+ * Memories screen and an agent's Memory tab: the memory of every user in the current namespace,
+ * for its admins.
  */
 @UiEndpoint(name = "MemoryAdmin", value = MemoryAdminUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class MemoryAdminUiService {
 
-    /** The screen's address in the browser. */
     public static final String PAGE = "/admin/memories";
     public static final String API = "/admin/api/memories";
 
     static final String SEARCH_FORM_ID = "memory-search";
 
-    /** The memory filter's value for the memory every agent of a user shares. */
-    static final String SHARED = "shared";
+    static final String SHARED_MEMORY_FILTER = "shared";
 
-    /** Empty on a runtime without the memory. */
-    private final Supplier<Optional<UserMemoryService>> memory;
-    /** For the agents' names; empty leaves their ids. */
+    private final Supplier<Optional<UserMemoryService>> memoryIfAvailable;
     private final Supplier<Optional<AgentManagement>> agentManagement;
     private final Oversight oversight;
-    /** Who is asking; empty when nobody is signed in. */
-    private final Supplier<Optional<UserId>> caller;
+    private final Supplier<Optional<UserId>> signedInCaller;
 
-    public MemoryAdminUiService(Supplier<Optional<UserMemoryService>> memory,
+    public MemoryAdminUiService(Supplier<Optional<UserMemoryService>> memoryIfAvailable,
                                 Supplier<Optional<AgentManagement>> agentManagement,
-                                Oversight oversight, Supplier<Optional<UserId>> caller) {
-        this.memory = memory;
+                                Oversight oversight, Supplier<Optional<UserId>> signedInCaller) {
+        this.memoryIfAvailable = memoryIfAvailable;
         this.agentManagement = agentManagement;
         this.oversight = oversight;
-        this.caller = caller;
+        this.signedInCaller = signedInCaller;
     }
 
-    /** The page, filtered by the text in the user ids and by {@code agent}: all, {@value #SHARED} or an agent's id. */
     @UiGet
     public UiPage list(@UiQuery String user, @UiQuery String agent) {
         UiStack body = UiStack.of("admin-memory").gap(16)
@@ -80,12 +73,12 @@ public class MemoryAdminUiService {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
-        if (!caller.get().map(oversight::overseesOthers).orElse(false)) {
+        if (!signedInCaller.get().map(oversight::overseesOthers).orElse(false)) {
             body.child(UiText.of("admin-memory-own",
                     "You see only your own entries: until this namespace names its admins, nobody sees "
                     + "what agents remember about other users."));
         }
-        if (memory.get().isEmpty()) {
+        if (memoryIfAvailable.get().isEmpty()) {
             body.child(UiText.of("admin-memory-off", "This runtime keeps no memory."));
         } else {
             body.child(adminTable(user, agent));
@@ -98,10 +91,9 @@ public class MemoryAdminUiService {
         return list(string(raw, "q"), string(raw, "agent"));
     }
 
-    /** The entry of the table row as a dialog; a toast for one that is gone or not the caller's to see. */
     @UiGet("/{row}")
     public UiPatch view(String row) {
-        Optional<UserMemoryService> store = memory.get();
+        Optional<UserMemoryService> store = memoryIfAvailable.get();
         if (store.isEmpty()) return notFound();
         return Row.parse(row)
                 .filter(r -> visible(r.userId()))
@@ -111,10 +103,9 @@ public class MemoryAdminUiService {
                 .orElseGet(MemoryAdminUiService::notFound);
     }
 
-    /** Redraws the table the entry was deleted from: an agent's tab when {@code agent} names one. */
     @UiDelete("/{row}")
     public UiPatch delete(String row, @UiQuery String agent) {
-        Optional<UserMemoryService> store = memory.get();
+        Optional<UserMemoryService> store = memoryIfAvailable.get();
         if (store.isEmpty()) return notFound();
         boolean deleted = Row.parse(row).filter(r -> visible(r.userId()))
                 .map(r -> store.get().delete(r.userId(), r.agentId(), r.name())).orElse(false);
@@ -127,15 +118,10 @@ public class MemoryAdminUiService {
                 : patch.toast(UiToast.error("That memory is gone.").title("Not found"));
     }
 
-    /**
-     * Shown when the agent's memory tools reach an own memory — or when entries
-     * of it are left, so they can still be seen and deleted. The shared memory
-     * is not here: it belongs to no agent.
-     */
     public Optional<UiNode> agentTab(AgentId agentId, List<ToolBinding> tools) {
-        if (memory.get().isEmpty()) return Optional.empty();
+        if (memoryIfAvailable.get().isEmpty()) return Optional.empty();
         List<MemoryEntry> entries = ownEntries(agentId);
-        boolean keepsOwn = reach(tools).map(MemoryReach::includesAgent).orElse(false);
+        boolean keepsOwn = memoryReachOfWriteTool(tools).map(MemoryReach::includesAgent).orElse(false);
         if (!keepsOwn && entries.isEmpty()) return Optional.empty();
         String help = keepsOwn
                 ? "What this agent keeps about each of its users in a memory of its own, across chats. No "
@@ -148,7 +134,7 @@ public class MemoryAdminUiService {
     }
 
     private UiNode adminTable(String user, String agent) {
-        List<MemoryEntry> entries = memory.get().isEmpty() ? List.of() : visibleEntries();
+        List<MemoryEntry> entries = memoryIfAvailable.get().isEmpty() ? List.of() : visibleEntries();
         if (user != null && !user.isBlank()) {
             String needle = user.strip().toLowerCase(Locale.ROOT);
             entries = entries.stream()
@@ -157,7 +143,7 @@ public class MemoryAdminUiService {
         }
         if (agent != null && !agent.isBlank()) {
             entries = entries.stream()
-                    .filter(e -> SHARED.equals(agent) ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
+                    .filter(e -> SHARED_MEMORY_FILTER.equals(agent) ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
                     .toList();
         }
         return UserMemoryComponent.table(UserMemoryComponent.ADMIN_TABLE_ID, API, entries,
@@ -177,20 +163,18 @@ public class MemoryAdminUiService {
         return visibleEntries().stream().filter(e -> agentId.equals(e.agentId())).toList();
     }
 
-    /** Every entry the caller may see: all of them, or their own while they oversee nobody else. */
     private List<MemoryEntry> visibleEntries() {
-        Optional<UserId> asking = caller.get();
-        List<MemoryEntry> all = memory.get().orElseThrow().listAll();
+        Optional<UserId> asking = signedInCaller.get();
+        List<MemoryEntry> all = memoryIfAvailable.get().orElseThrow().listAll();
         if (asking.isPresent() && oversight.overseesOthers(asking.get())) return all;
         return all.stream().filter(e -> asking.map(e.userId()::equals).orElse(false)).toList();
     }
 
     private boolean visible(UserId owner) {
-        return caller.get().map(asking -> oversight.sees(asking, owner)).orElse(false);
+        return signedInCaller.get().map(asking -> oversight.sees(asking, owner)).orElse(false);
     }
 
-    /** The reach of the agent's memory tools — the write tool's binding decides, as in the prompt. */
-    private static Optional<MemoryReach> reach(List<ToolBinding> tools) {
+    private static Optional<MemoryReach> memoryReachOfWriteTool(List<ToolBinding> tools) {
         Optional<ToolBinding> write = binding(tools, MemoryWriteTool.NAME);
         return write.or(() -> binding(tools, MemoryReadTool.NAME)).map(MemoryReach::of);
     }
@@ -199,7 +183,6 @@ public class MemoryAdminUiService {
         return tools.stream().filter(t -> name.equals(t.name())).findFirst();
     }
 
-    /** The memory filter: all, the shared memory, or one agent's — every agent that keeps entries. */
     private UiForm searchForm(String user, String agent) {
         UiForm form = UiForm.of(SEARCH_FORM_ID, null);
         form.field(UiField.text("q", "", user == null ? "" : user)
@@ -209,9 +192,9 @@ public class MemoryAdminUiService {
                 .onChange(MemoryAdminRoutes.search(SEARCH_FORM_ID)));
         Map<String, String> options = new LinkedHashMap<>();
         options.put("", "All memories");
-        options.put(SHARED, "Shared by all agents");
+        options.put(SHARED_MEMORY_FILTER, "Shared by all agents");
         Function<AgentId, String> names = agentNames();
-        if (memory.get().isPresent()) {
+        if (memoryIfAvailable.get().isPresent()) {
             visibleEntries().stream().filter(e -> !e.shared()).map(MemoryEntry::agentId).distinct()
                     .forEach(owner -> {
                         String name = names.apply(owner);

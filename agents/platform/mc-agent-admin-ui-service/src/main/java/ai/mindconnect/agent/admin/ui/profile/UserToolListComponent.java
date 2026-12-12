@@ -22,12 +22,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The tools a user keeps in their own account: what they added, and the way to
- * add another.
- *
- * <p>A tool can appear once per account, and the table says which account
- * each row runs on: what an operator could otherwise only do by hand in a
- * shared agent definition.
+ * Profile page, Tools tab: the tools a user keeps in their own account, each with the account it
+ * runs on.
  */
 final class UserToolListComponent {
 

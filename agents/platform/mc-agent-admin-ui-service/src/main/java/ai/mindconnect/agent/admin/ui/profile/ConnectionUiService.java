@@ -27,12 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Attaching and detaching the signed-in user's own accounts.
- *
- * <p>Everything here acts on the caller's own connections: a connection id
- * that is not theirs is answered like one that does not exist. Nothing is
- * rendered by a tool — the dialog is built from the provider's
- * {@link Schema}, so a new provider costs no work here.
+ * Profile page, Connections tab: attaches, signs in again, tests and detaches the user's own
+ * accounts.
  */
 @UiEndpoint(name = "Connection", value = ConnectionListComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ConnectionUiService {

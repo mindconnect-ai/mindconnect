@@ -32,12 +32,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The signed-in user's own page at {@code /admin/profile}: account, API
- * tokens, namespaces, variables and tool setup.
- *
- * <p>A token's secret is shown once, in {@link #secretView}; the list knows
- * only its start. Without authentication the page says so, because a token
- * that seems to work there proves nothing about the installation it is meant for.
+ * Profile page at /admin/profile: the signed-in user's account, API tokens, namespaces, variables
+ * and tool setup.
  */
 class ProfilePage {
 

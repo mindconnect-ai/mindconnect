@@ -11,10 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * LLM-call-trace inspector page: the session's calls (including those of
- * its sub-agents) as one searchable, sortable, paged table, each row
- * opening a detail dialog with the request, the response and the raw
- * event stream of that call.
+ * Session traces inspector: the session's LLM calls as one searchable, sortable, paged table
+ * opening a detail dialog per call.
  */
 final class TraceListPage {
 
@@ -23,10 +21,6 @@ final class TraceListPage {
     private final List<? extends LlmCallTraceHeader> traces;
     private final Map<TraceId, LlmCost> costs;
 
-    /**
-     * @param agentName the agent the session runs as, for the heading
-     * @param costs     what each call cost, by trace id
-     */
     public TraceListPage(SessionId session, String agentName, List<? extends LlmCallTraceHeader> traces,
                       Map<TraceId, LlmCost> costs) {
         this.session = session;

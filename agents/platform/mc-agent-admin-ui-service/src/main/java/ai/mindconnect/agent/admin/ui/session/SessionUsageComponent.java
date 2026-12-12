@@ -17,18 +17,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * What a session — or all sessions of an agent — used and cost: the tokens and the cost in all,
- * and below, folded away, one row per config, model and day with its tokens and cost. The rows
- * are where a price is looked up, so they are also where an "unknown" cost is explained.
- */
+/** Session usage dialog: tokens and cost in all, and folded away one row per config, model and day. */
 final class SessionUsageComponent implements UiComponent {
 
     private final String id;
     private final String title;
     private final SessionCost cost;
 
-    /** @param title what was counted, for the heading */
     public SessionUsageComponent(String id, String title, SessionCost cost) {
         this.id = id;
         this.title = title;

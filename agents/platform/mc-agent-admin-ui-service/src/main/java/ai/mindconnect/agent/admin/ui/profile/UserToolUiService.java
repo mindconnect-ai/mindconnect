@@ -27,15 +27,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The tools the signed-in user keeps in their own account: adding one,
- * changing it, switching it off, taking it away.
- *
- * <p>Adding is two steps on purpose — which tool, then how — because the
- * second question depends on the first: the accounts to choose from are the
- * ones that fit <em>that</em> tool's provider.
- *
- * <p>Everything acts on the caller's own bindings; an id that is not theirs is
- * answered like one that does not exist.
+ * Profile page, Tools tab: adds, changes, switches off and removes the user's own tools, adding in
+ * two steps (which tool, then how).
  */
 @UiEndpoint(name = "UserTool", value = UserToolListComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class UserToolUiService {

@@ -23,10 +23,8 @@ import java.time.ZoneId;
 import java.util.Map;
 
 /**
- * The signed-in user's profile page — account, namespaces, variables, connections, tools, memory, API tokens — and
- * what the user sets on it for themselves: their time zone and their own variables. Each tab is drawn by the UI
- * service of its part; the tokens are {@link ApiTokenUiService}'s, the namespaces
- * {@link ProfileNamespaceUiService}'s.
+ * Profile page: the endpoints of the page and of what the user sets for themselves, their time
+ * zone and their own variables.
  */
 @UiEndpoint(name = "Profile", value = ProfileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ProfileUiService {

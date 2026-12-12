@@ -22,8 +22,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The profile's API tokens: a token's secret is shown exactly once, never listed, and a user revokes only their own
- * tokens — a token id of somebody else is answered like a missing one, as the token service answers it.
+ * Profile page, API tokens tab: creates, lists and revokes the user's own tokens, showing a
+ * token's secret exactly once.
  */
 @UiEndpoint(name = "ApiToken", value = ApiTokenUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ApiTokenUiService {
@@ -35,26 +35,22 @@ public class ApiTokenUiService {
     private static final Duration DEFAULT_LIFETIME = Duration.ofDays(90);
 
     private final ApiTokenService apiTokenService;
-    /** What a token's lifetime is counted from. */
-    private final Clock clock;
-    /** Where the example request in the secret dialog points: this installation, as the browser reached it. */
-    private final Supplier<String> baseUrl;
+    private final Clock tokenLifetimeClock;
+    private final Supplier<String> installationBaseUrlAsReached;
     private final boolean authEnabled;
 
-    public ApiTokenUiService(ApiTokenService apiTokenService, Clock clock, Supplier<String> baseUrl,
+    public ApiTokenUiService(ApiTokenService apiTokenService, Clock tokenLifetimeClock, Supplier<String> installationBaseUrlAsReached,
                              boolean authEnabled) {
         this.apiTokenService = apiTokenService;
-        this.clock = clock;
-        this.baseUrl = baseUrl;
+        this.tokenLifetimeClock = tokenLifetimeClock;
+        this.installationBaseUrlAsReached = installationBaseUrlAsReached;
         this.authEnabled = authEnabled;
     }
 
-    /** The user's tokens, as the profile lists them. */
     public List<ApiToken> list(UserId user) {
         return apiTokenService.list(user);
     }
 
-    /** Whether a token protects anything here: without authentication the API answers everybody. */
     public boolean authEnabled() {
         return authEnabled;
     }
@@ -64,22 +60,20 @@ public class ApiTokenUiService {
         return DialogPatch.open(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(null));
     }
 
-    /** Swaps the form dialog for the one that shows the secret; a refused name or expiry keeps the form open. */
     @UiPost
     public UiPatch create(@UiValue UserId me, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         ApiTokenService.Issued issued;
         try {
-            issued = apiTokenService.issue(me, body.str("name"), expiry(body.str("expiresIn")));
+            issued = apiTokenService.issue(me, body.str("name"), expiryOfChoice(body.str("expiresIn")));
         } catch (IllegalArgumentException e) {
             return DialogPatch.open(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(e.getMessage()));
         }
         return DialogPatch.open(SECRET_DIALOG_ID, "API token \"" + issued.token().name() + "\" created",
-                        ProfilePage.secretView(issued.secret(), baseUrl.get(), authEnabled))
+                        ProfilePage.secretView(issued.secret(), installationBaseUrlAsReached.get(), authEnabled))
                 .patch(UiPatch.Operation.remove(CREATE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.TOKENS_ID, ProfilePage.tokenTable(apiTokenService.list(me))));
     }
-
 
     @UiDelete("/{id}")
     public UiPatch revoke(@UiValue UserId me, String id) {
@@ -96,8 +90,7 @@ public class ApiTokenUiService {
                         : UiToast.error("There is no such token of yours.").title("Nothing revoked"));
     }
 
-    /** {@code never} → no expiry; a number of days; anything else → the default lifetime. */
-    Instant expiry(String choice) {
+    Instant expiryOfChoice(String choice) {
         if ("never".equals(choice)) {
             return null;
         }
@@ -109,7 +102,7 @@ public class ApiTokenUiService {
             }
         } catch (NumberFormatException ignored) {
         }
-        return clock.instant().plus(lifetime);
+        return tokenLifetimeClock.instant().plus(lifetime);
     }
 
 }

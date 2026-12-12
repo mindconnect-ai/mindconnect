@@ -6,6 +6,6 @@ public final class UserMemoryComponentAccess {
     private UserMemoryComponentAccess() {}
 
     public static String hardBreaks(String text) {
-        return UserMemoryComponent.hardBreaks(text);
+        return UserMemoryComponent.markdownHardLineBreaks(text);
     }
 }

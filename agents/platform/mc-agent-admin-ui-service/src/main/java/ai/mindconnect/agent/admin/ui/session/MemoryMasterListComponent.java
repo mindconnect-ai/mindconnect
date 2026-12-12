@@ -10,9 +10,8 @@ import ai.mindconnect.agent.SessionId;
 import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.previewOf;
 
 /**
- * Master list of the working-memory inspector: instructions, summary and every
- * message with whether it goes to the model. A message is addressed by its
- * place in the session, counted from one.
+ * Session working-memory inspector: the master list of instructions, summary and messages, each
+ * marked whether it goes to the model.
  */
 final class MemoryMasterListComponent implements UiComponent {
 

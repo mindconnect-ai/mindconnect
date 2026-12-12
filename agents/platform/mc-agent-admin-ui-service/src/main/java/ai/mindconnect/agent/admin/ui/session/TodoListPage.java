@@ -14,8 +14,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Todo-list inspector of a session: the agent's checklist, the items the LLM
- * sees as {@code {{ todo_list_md }}}, with a summary and a Clear action.
+ * Session todos inspector: the agent's checklist as the model sees it, with a summary and a Clear
+ * action.
  */
 final class TodoListPage {
 
@@ -27,7 +27,6 @@ final class TodoListPage {
     private final String agentName;
     private final TodoList list;
 
-    /** @param agentName the agent the session runs as, for the heading */
     public TodoListPage(SessionId session, String agentName, TodoList list) {
         this.session = session;
         this.agentName = agentName;

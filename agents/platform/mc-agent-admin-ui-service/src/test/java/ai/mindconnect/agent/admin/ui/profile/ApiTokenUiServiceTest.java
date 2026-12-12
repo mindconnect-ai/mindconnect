@@ -65,9 +65,9 @@ class ApiTokenUiServiceTest {
 
     @Test
     void neverMeansNoExpiryAndAnUnknownChoiceTheDefault() {
-        assertThat(service.expiry("never")).isNull();
-        assertThat(service.expiry("365")).isEqualTo(NOW.plus(Duration.ofDays(365)));
-        assertThat(service.expiry("soon")).isEqualTo(NOW.plus(Duration.ofDays(90)));
+        assertThat(service.expiryOfChoice("never")).isNull();
+        assertThat(service.expiryOfChoice("365")).isEqualTo(NOW.plus(Duration.ofDays(365)));
+        assertThat(service.expiryOfChoice("soon")).isEqualTo(NOW.plus(Duration.ofDays(90)));
     }
 
     @Test
