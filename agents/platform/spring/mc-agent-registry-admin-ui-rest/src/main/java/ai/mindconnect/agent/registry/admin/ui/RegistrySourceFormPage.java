@@ -9,7 +9,7 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
-/** The form for adding or editing a registry. */
+/** Registry admin UI: the form for adding or editing a registry. */
 final class RegistrySourceFormPage {
 
     private static final String FORM_ID = "registry-source-form";

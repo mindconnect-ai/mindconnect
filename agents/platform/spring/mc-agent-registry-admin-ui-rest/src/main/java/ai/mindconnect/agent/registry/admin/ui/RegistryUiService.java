@@ -14,15 +14,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * The registry screen: the registries this installation knows, and adding,
- * changing and removing one. What each of them offers, and the import, is
- * {@link RegistryCatalogUiService}.
- *
- * <p>Pages live under {@code /registry}, the actions behind them under
- * {@code /registry/api} — the split the MCP gateway and the workflow admin
- * use, so a host's layout advice can wrap the pages and leave the rest alone.
- */
+/** Registry admin UI: the endpoints that list, add, change and remove registries. */
 @UiEndpoint(name = "Registry", value = RegistryListPage.BASE)
 public class RegistryUiService {
 
@@ -49,7 +41,6 @@ public class RegistryUiService {
         return new RegistrySourceFormPage(RegistrySourceDraft.empty(), true, null).render();
     }
 
-    /** The form of a new registry at its own address. */
     @UiGet("/new")
     public UiPage newSourceScreen() {
         return newSource();
@@ -71,29 +62,22 @@ public class RegistryUiService {
             registry.saveSource(draft.toSource(existing));
         } catch (RuntimeException e) {
             log.warn("Saving the registry '{}' failed: {}", draft.repository(), e.getMessage());
-            return new RegistrySourceFormPage(draft, existing == null, message(e)).render();
+            return new RegistrySourceFormPage(draft, existing == null, screenMessageOf(e)).render();
         }
         return list();
     }
 
     @UiDelete("/api/{id}")
     public UiPage delete(String id) {
-        sourceId(id).ifPresent(registry::deleteSource);
+        sourceIdOrEmptyIfUnaddressable(id).ifPresent(registry::deleteSource);
         return list();
     }
 
-    /** The registry under {@code id}, or empty when there is none or the text could not name one. */
     Optional<RegistrySource> source(String id) {
-        return sourceId(id).flatMap(registry::findSource);
+        return sourceIdOrEmptyIfUnaddressable(id).flatMap(registry::findSource);
     }
 
-    /**
-     * The id from a URL, or empty when the text could not address a registry at
-     * all. Empty rather than thrown: an address nobody could have configured is
-     * simply not found, and a form being re-rendered must not fail again on the
-     * same text.
-     */
-    Optional<RegistrySourceId> sourceId(String value) {
+    Optional<RegistrySourceId> sourceIdOrEmptyIfUnaddressable(String value) {
         try {
             return Optional.of(RegistrySourceId.of(value));
         } catch (IllegalArgumentException notAnId) {
@@ -101,8 +85,7 @@ public class RegistryUiService {
         }
     }
 
-    /** What to put on screen for a failure — the exception's words, or its name. */
-    static String message(RuntimeException e) {
+    static String screenMessageOf(RuntimeException e) {
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 }

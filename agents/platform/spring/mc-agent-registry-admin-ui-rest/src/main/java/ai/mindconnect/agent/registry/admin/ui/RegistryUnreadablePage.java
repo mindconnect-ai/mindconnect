@@ -7,11 +7,8 @@ import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
 
 /**
- * A registry that could not be read — the wrong ref, a moved index, a private
- * repository whose token is not set, no outbound access at all.
- *
- * <p>Its own screen rather than a toast: the reason is the whole message, and
- * the two useful next steps (edit the registry, try again) belong next to it.
+ * Registry admin UI: the page for a registry that could not be read, with its reason and the edit
+ * and retry actions.
  */
 final class RegistryUnreadablePage {
 

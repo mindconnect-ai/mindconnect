@@ -23,11 +23,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * What one registry offers, searched and refreshed, and the import and the
- * removal of its entries; the registries themselves are {@link RegistryUiService}'s.
- *
- * <p>Pages live under {@code /registry}, the actions behind them under
- * {@code /registry/api}, as on the registries' screen.
+ * Registry admin UI: the endpoints that browse one registry's catalog, open an entry, and import
+ * or remove its entries.
  */
 @UiEndpoint(name = "RegistryCatalog", value = RegistryListPage.BASE)
 public class RegistryCatalogUiService {
@@ -35,7 +32,6 @@ public class RegistryCatalogUiService {
     private static final Logger log = LoggerFactory.getLogger(RegistryCatalogUiService.class);
 
     private final RegistryService registry;
-    /** The list a missing registry falls back to, and the lookups both screens share. */
     private final RegistryUiService registryScreen;
 
     public RegistryCatalogUiService(RegistryService registry, RegistryUiService registryScreen) {
@@ -55,24 +51,15 @@ public class RegistryCatalogUiService {
 
     @UiPost("/api/{id}/search")
     public UiPage search(String id, Map<String, Object> body) {
-        return browse(id, text(body.get("q")), typeOf(body.get("type")));
+        return browse(id, textOrNullIfNotSent(body.get("q")), typeOf(body.get("type")));
     }
 
     @UiPost("/api/{id}/refresh")
     public UiPage refresh(String id) {
-        registryScreen.sourceId(id).ifPresent(registry::refresh);
+        registryScreen.sourceIdOrEmptyIfUnaddressable(id).ifPresent(registry::refresh);
         return browse(id, null, null);
     }
 
-    /**
-     * Imports an entry straight from the catalog and answers with the catalog
-     * again — the report above the list, the row now marked as here.
-     *
-     * <p>The body is the browse screen's search form, so the list that comes
-     * back is the one the button was pressed in and not the unfiltered top of
-     * the registry. A package imported from here brings everything it lists
-     * that is new; leaving members out is what its Contents tab is for.
-     */
     @UiPost("/api/{id}/install/{entryId}")
     public UiPage install(String id, String entryId,
                           @UiQuery(fallback = "SKIP_EXISTING") String mode,
@@ -81,7 +68,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        String query = body == null ? null : text(body.get("q"));
+        String query = body == null ? null : textOrNullIfNotSent(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
         try {
             Optional<RegistryEntry> entry = registry.index(found.get().id()).find(entryId);
@@ -91,19 +78,10 @@ public class RegistryCatalogUiService {
                     entry.map(RegistryEntry::type).orElse(null), report, null));
         } catch (RuntimeException e) {
             log.warn("Importing '{}' from registry '{}' failed: {}", entryId, id, e.getMessage());
-            return browse(id, query, type, new RegistryOutcome(entryId, null, null, RegistryUiService.message(e)));
+            return browse(id, query, type, new RegistryOutcome(entryId, null, null, RegistryUiService.screenMessageOf(e)));
         }
     }
 
-    /**
-     * Imports everything of one kind the catalog is showing that is not here
-     * yet — the rubric's own button — and answers with the catalog again.
-     *
-     * <p>The set is recomputed here from the search the body carries, not taken
-     * from the page: what the button counted is what the screen showed when it
-     * was drawn, and the store may have moved since. Recomputing means the
-     * import does what the label promises at the moment it is pressed.
-     */
     @UiPost("/api/{id}/install-group/{kind}")
     public UiPage installGroup(String id, String kind,
                                @UiBody(required = false) Map<String, Object> body) {
@@ -111,7 +89,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        String query = body == null ? null : text(body.get("q"));
+        String query = body == null ? null : textOrNullIfNotSent(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
         RegistryItemType group = typeOf(kind);
         if (group == null) {
@@ -125,14 +103,10 @@ public class RegistryCatalogUiService {
             return browse(id, query, type, new RegistryOutcome(what, group, report, null));
         } catch (RuntimeException e) {
             log.warn("Importing the {} of registry '{}' failed: {}", what, id, e.getMessage());
-            return browse(id, query, type, new RegistryOutcome(what, group, null, RegistryUiService.message(e)));
+            return browse(id, query, type, new RegistryOutcome(what, group, null, RegistryUiService.screenMessageOf(e)));
         }
     }
 
-    /**
-     * The entries of one kind that the catalog is showing and this installation
-     * could install but has not — the rubric's button, in ids.
-     */
     private List<String> missingOf(RegistrySource source, RegistryItemType group,
                                    String query, RegistryItemType filter) {
         return registry.index(source.id()).search(query, filter).stream()
@@ -160,7 +134,7 @@ public class RegistryCatalogUiService {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
             log.warn("Reading the registry {} failed: {}", source.coordinates(), e.getMessage());
-            return new RegistryUnreadablePage(source, RegistryUiService.message(e)).render();
+            return new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render();
         }
         List<RegistryEntry> entries = index.search(query, type);
         return new RegistryBrowsePage(source, index, entries, query, type, registry::status,
@@ -169,19 +143,9 @@ public class RegistryCatalogUiService {
 
     @UiGet("/api/{id}/entry/{entryId}")
     public UiPage entry(String id, String entryId) {
-        // Nobody has chosen yet: the view unticks what something else still uses.
         return entryPage(id, entryId, null, null, null);
     }
 
-    /**
-     * Imports the entry and shows what happened. A page rather than a patch:
-     * an import changes the agents, workflows and configs of this installation,
-     * and the report is the record of it — it should survive a click, not
-     * vanish with the next one.
-     *
-     * <p>For a package the body is its Contents tab: an unticked Import box
-     * leaves that entry out.
-     */
     @UiPost("/api/{id}/import/{entryId}")
     public UiPage importEntry(String id, String entryId,
                               @UiQuery(fallback = "SKIP_EXISTING") String mode,
@@ -196,14 +160,10 @@ public class RegistryCatalogUiService {
             return entryPage(id, entryId, excluded, report, null);
         } catch (RuntimeException e) {
             log.warn("Importing '{}' from registry '{}' failed: {}", entryId, id, e.getMessage());
-            return entryPage(id, entryId, excluded, null, RegistryUiService.message(e));
+            return entryPage(id, entryId, excluded, null, RegistryUiService.screenMessageOf(e));
         }
     }
 
-    /**
-     * Removes a package: deletes the entries included on its Contents tab that
-     * are here, and shows what happened on the same page.
-     */
     @UiPost("/api/{id}/remove/{entryId}")
     public UiPage removeEntry(String id, String entryId,
                               @UiBody(required = false) Map<String, Object> body) {
@@ -217,7 +177,7 @@ public class RegistryCatalogUiService {
             return entryPage(id, entryId, kept, report, null);
         } catch (RuntimeException e) {
             log.warn("Removing '{}' of registry '{}' failed: {}", entryId, id, e.getMessage());
-            return entryPage(id, entryId, kept, null, RegistryUiService.message(e));
+            return entryPage(id, entryId, kept, null, RegistryUiService.screenMessageOf(e));
         }
     }
 
@@ -232,7 +192,7 @@ public class RegistryCatalogUiService {
         try {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
-            return new RegistryUnreadablePage(source, RegistryUiService.message(e)).render();
+            return new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render();
         }
         Optional<RegistryEntry> entry = index.find(entryId);
         if (entry.isEmpty()) {
@@ -244,17 +204,15 @@ public class RegistryCatalogUiService {
             try {
                 contents = registry.packageContents(source.id(), entry.get());
             } catch (RuntimeException e) {
-                // The details and the import still work; only the list tab says why it is empty.
                 log.warn("Reading package '{}' from {} failed: {}", entryId, source.coordinates(), e.getMessage());
-                contentsError = RegistryUiService.message(e);
+                contentsError = RegistryUiService.screenMessageOf(e);
             }
         }
         return new RegistryEntryPage(source, index, entry.get(), registry::status,
                         contents, contentsError, excluded, report, error).render();
     }
 
-    /** A form value as text, or null when it was not sent at all. */
-    private static String text(Object value) {
+    private static String textOrNullIfNotSent(Object value) {
         return value == null ? null : value.toString();
     }
 

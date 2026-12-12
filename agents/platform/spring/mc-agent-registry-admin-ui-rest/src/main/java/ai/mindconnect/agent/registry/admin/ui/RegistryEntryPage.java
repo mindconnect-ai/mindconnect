@@ -25,60 +25,38 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * One entry, and the decision: what it is, what it drags in, what it would do
- * to what is already here — and, after an import, what it actually did.
- *
- * <p>The warning above the buttons is the point of the screen. An imported
- * agent is a system prompt and a tool list that somebody else wrote, and it
- * runs on this installation's models with this installation's tools. That is
- * worth one sentence before the click, not a line in a log after it.
- *
- * <p>A package is two tabs, like an agent's detail page: its details, and the
- * entries it installs, filed under their kinds the way the registry lists
- * them. The import buttons then sit in the bar above the tabs, so they are
- * there whichever tab is open.
+ * Registry admin UI: one registry entry with what importing it would do, its package contents to
+ * tick, and the report after an import.
  */
 final class RegistryEntryPage {
 
     static final String STACK_ID = "registry-entry-stack";
-    /** The Contents tab's container — its checkboxes are what the import buttons send. */
-    static final String SELECTION_ID = "registry-package-selection";
-    /** Checkbox name prefix; the rest of the name is the entry id. */
-    static final String INCLUDE_PREFIX = "include-";
-    /** How many users a "used by" line names before it counts the rest. */
-    private static final int USED_BY_SHOWN = 3;
+    static final String CONTENTS_TAB_CHECKBOXES_ID = "registry-package-selection";
+    static final String INCLUDE_CHECKBOX_NAME_PREFIX = "include-";
+    private static final int USED_BY_NAMES_BEFORE_COUNT = 3;
 
     private final RegistrySource source;
     private final RegistryIndex index;
     private final RegistryEntry entry;
-    /** What the installation would do with an entry — this one, or a package's member. */
-    private final Function<RegistryEntry, RegistryService.EntryStatus> status;
-    /** What a package's import installs; null for any other kind, or when it could not be read. */
-    private final RegistryService.PackageContents contents;
-    /** Why a package's contents could not be read. */
-    private final String contentsError;
-    /**
-     * Entry ids unticked in the last import or removal, so a re-rendered tab
-     * keeps the choice; {@code null} when nobody has chosen yet, and then what
-     * something outside the package uses starts unticked.
-     */
-    private final Set<String> excluded;
-    /** Set once an import has run — what happened, member by member. */
-    private final ImportReport report;
+    private final Function<RegistryEntry, RegistryService.EntryStatus> statusOfEntry;
+    private final RegistryService.PackageContents packageContents;
+    private final String whyContentsUnreadable;
+    private final Set<String> untickedEntryIdsOrNullBeforeAnyChoice;
+    private final ImportReport importReportOnceRun;
     private final String error;
 
     RegistryEntryPage(RegistrySource source, RegistryIndex index, RegistryEntry entry,
-                      Function<RegistryEntry, RegistryService.EntryStatus> status,
-                      RegistryService.PackageContents contents, String contentsError,
-                      Set<String> excluded, ImportReport report, String error) {
+                      Function<RegistryEntry, RegistryService.EntryStatus> statusOfEntry,
+                      RegistryService.PackageContents packageContents, String whyContentsUnreadable,
+                      Set<String> excluded, ImportReport importReportOnceRun, String error) {
         this.source = source;
         this.index = index;
         this.entry = entry;
-        this.status = status;
-        this.contents = contents;
-        this.contentsError = contentsError;
-        this.excluded = excluded == null ? null : Set.copyOf(excluded);
-        this.report = report;
+        this.statusOfEntry = statusOfEntry;
+        this.packageContents = packageContents;
+        this.whyContentsUnreadable = whyContentsUnreadable;
+        this.untickedEntryIdsOrNullBeforeAnyChoice = excluded == null ? null : Set.copyOf(excluded);
+        this.importReportOnceRun = importReportOnceRun;
         this.error = error;
     }
 
@@ -92,10 +70,8 @@ final class RegistryEntryPage {
         List<UiAction> actions = actions(id);
 
         UiStack stack = UiStack.of(STACK_ID);
-        stack.child(warning());
+        stack.child(foreignRepositoryWarning());
         if (entry.type() == RegistryItemType.PACKAGE) {
-            // The section's own title is escaped text and cannot carry an icon;
-            // a header-only list draws the bar with one, as on the agent page.
             UiList header = UiList.of("registry-entry-header", entry.name())
                     .icon(RegistryBrowsePage.iconFor(entry.type()));
             actions.forEach(header::action);
@@ -110,26 +86,20 @@ final class RegistryEntryPage {
         if (error != null) {
             stack.child(ImportReportComponent.note("registry-entry-error", "✗ " + error));
         }
-        if (report != null) {
+        if (importReportOnceRun != null) {
             stack.child(reportNode());
         }
         return stack;
     }
 
     private String contentsTitle() {
-        return contents == null ? "Contents" : "Contents (" + contents.members().size() + ")";
+        return packageContents == null ? "Contents" : "Contents (" + packageContents.members().size() + ")";
     }
 
-    /**
-     * Everything the package's import would install, by kind, each with
-     * whether it is already here and an Include checkbox. The container's id is
-     * the payload of the Import and Remove buttons, so the checkboxes travel
-     * with the click from either tab — a hidden tab stays in the page.
-     */
     private UiStack contentsList(String id) {
         UiList list = UiList.of("registry-package-contents", "");
-        UiStack selection = UiStack.of(SELECTION_ID);
-        if (contents != null && !contents.members().isEmpty()) {
+        UiStack selection = UiStack.of(CONTENTS_TAB_CHECKBOXES_ID);
+        if (packageContents != null && !packageContents.members().isEmpty()) {
             selection.child(UiText.of("registry-package-legend",
                             "Import installs the included entries that are new; Import and overwrite "
                                     + "also replaces those already here; Remove deletes the included "
@@ -138,20 +108,18 @@ final class RegistryEntryPage {
                     .<UiText>withCssClass("registry-package-legend"));
         }
         selection.child(list);
-        if (contents == null) {
+        if (packageContents == null) {
             list.item(UiList.Item.of("contents-unreadable", "The package manifest could not be read")
-                    .description(contentsError != null ? contentsError : entry.path()));
+                    .description(whyContentsUnreadable != null ? whyContentsUnreadable : entry.path()));
             return selection;
         }
-        if (contents.members().isEmpty() && contents.unresolved().isEmpty()) {
+        if (packageContents.members().isEmpty() && packageContents.unresolved().isEmpty()) {
             list.item(UiList.Item.of("contents-empty", "The package lists nothing"));
             return selection;
         }
-        // A package is a handful of entries and this tab exists to show them,
-        // so the rubrics start open.
-        RegistryBrowsePage.addGrouped(list, "registry-package-group-", contents.members(),
+        RegistryBrowsePage.addGrouped(list, "registry-package-group-", packageContents.members(),
                 kind -> true, member -> member(id, member), (kind, group) -> List.of());
-        for (String missing : contents.unresolved()) {
+        for (String missing : packageContents.unresolved()) {
             list.item(UiList.Item.of("unresolved-" + missing, missing)
                     .icon("warning")
                     .description("Named by the package, but not in this registry's index — "
@@ -163,11 +131,10 @@ final class RegistryEntryPage {
     private UiList.Item member(String id, RegistryEntry member) {
         UiList.Item item = UiList.Item.of("member-" + member.id(), member.name())
                 .icon(RegistryBrowsePage.iconFor(member.type()));
-        // Members written into the manifest itself have no entry page to open.
         if (index.find(member.id()).isPresent()) {
             item.onClick(RegistryCatalogRoutes.entry(id, member.id()));
         }
-        RegistryService.EntryStatus memberStatus = status.apply(member);
+        RegistryService.EntryStatus memberStatus = statusOfEntry.apply(member);
         String state;
         String stateClass;
         if (!memberStatus.installable()) {
@@ -180,17 +147,14 @@ final class RegistryEntryPage {
             state = "New";
             stateClass = "registry-member-state registry-member-state--new";
         }
-        List<String> usedBy = contents.usedBy(member.id());
+        List<String> usedBy = packageContents.usedBy(member.id());
         UiStack body = UiStack.of("member-body-" + member.id())
                 .<UiStack>withCssClass("registry-member-body");
         if (memberStatus.installable()) {
-            // Not inside the label: that is the link to the entry, and a click
-            // on the box would follow it. The stylesheet lifts the wrapper into
-            // the row's top right corner, beside the name.
-            boolean included = excluded == null ? usedBy.isEmpty() : !excluded.contains(member.id());
+            boolean included = untickedEntryIdsOrNullBeforeAnyChoice == null ? usedBy.isEmpty() : !untickedEntryIdsOrNullBeforeAnyChoice.contains(member.id());
             body.child(UiStack.of("member-include-" + member.id())
                     .<UiStack>withCssClass("registry-member-include")
-                    .child(UiField.bool(INCLUDE_PREFIX + member.id(), "Include", included).asEditable()));
+                    .child(UiField.bool(INCLUDE_CHECKBOX_NAME_PREFIX + member.id(), "Include", included).asEditable()));
         }
         body.child(UiText.of("member-state-" + member.id(), state).<UiText>withCssClass(stateClass));
         if (!usedBy.isEmpty()) {
@@ -203,28 +167,25 @@ final class RegistryEntryPage {
         return item.content(body);
     }
 
-    /** "Used by Agent 'a', Agent 'b' and 14 more" — the first few, then a count. */
     static String usedByLine(List<String> users) {
-        int shown = Math.min(users.size(), USED_BY_SHOWN);
+        int shown = Math.min(users.size(), USED_BY_NAMES_BEFORE_COUNT);
         String line = "Used by " + String.join(", ", users.subList(0, shown));
         return users.size() > shown ? line + " and " + (users.size() - shown) + " more" : line;
     }
 
-    /** The entry ids left unticked in a submitted Contents tab. */
     static Set<String> excludedFrom(Map<String, Object> body) {
         Set<String> excluded = new LinkedHashSet<>();
         if (body == null) {
             return excluded;
         }
         body.forEach((key, value) -> {
-            if (key.startsWith(INCLUDE_PREFIX) && Boolean.FALSE.equals(asBoolean(value))) {
-                excluded.add(key.substring(INCLUDE_PREFIX.length()));
+            if (key.startsWith(INCLUDE_CHECKBOX_NAME_PREFIX) && Boolean.FALSE.equals(asBoolean(value))) {
+                excluded.add(key.substring(INCLUDE_CHECKBOX_NAME_PREFIX.length()));
             }
         });
         return excluded;
     }
 
-    /** A checkbox arrives as a boolean from the page and as text from a plain form post. */
     private static Boolean asBoolean(Object value) {
         if (value instanceof Boolean b) return b;
         if (value == null) return null;
@@ -235,9 +196,8 @@ final class RegistryEntryPage {
 
     private List<UiAction> actions(String id) {
         List<UiAction> actions = new ArrayList<>();
-        RegistryService.EntryStatus entryStatus = status.apply(entry);
-        // A package's buttons carry the Contents tab's checkboxes along.
-        String payload = entry.type() == RegistryItemType.PACKAGE ? SELECTION_ID : null;
+        RegistryService.EntryStatus entryStatus = statusOfEntry.apply(entry);
+        String payload = entry.type() == RegistryItemType.PACKAGE ? CONTENTS_TAB_CHECKBOXES_ID : null;
         if (entryStatus.installable()) {
             actions.add(UiAction.primary("import", entryStatus.present() ? "Import, keep mine" : "Import")
                     .icon("download")
@@ -291,7 +251,7 @@ final class RegistryEntryPage {
             detail.field(UiField.text("homepage", "Homepage", entry.homepage()));
         }
 
-        if (!status.apply(entry).installable()) {
+        if (!statusOfEntry.apply(entry).installable()) {
             detail.field(UiField.text("state", "State",
                             "This installation cannot import " + entry.type().label().toLowerCase(Locale.ROOT) + "s")
                     .hint("No installer for this kind is wired in — the module that owns the "
@@ -307,8 +267,7 @@ final class RegistryEntryPage {
                 : "Import '" + entry.name() + "' from " + source.coordinates() + "?";
     }
 
-    /** What importing somebody else's repository means, above the buttons. */
-    private UiNode warning() {
+    private UiNode foreignRepositoryWarning() {
         String text = switch (entry.type()) {
             case AGENT -> "An agent is a system prompt and a tool list somebody else wrote. "
                     + "Imported, it runs on this installation's models with this installation's "
@@ -332,6 +291,6 @@ final class RegistryEntryPage {
     }
 
     private UiNode reportNode() {
-        return ImportReportComponent.report("registry-entry-report", null, report);
+        return ImportReportComponent.report("registry-entry-report", null, importReportOnceRun);
     }
 }

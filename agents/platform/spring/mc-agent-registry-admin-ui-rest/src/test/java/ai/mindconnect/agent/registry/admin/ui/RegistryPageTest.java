@@ -86,7 +86,7 @@ class RegistryPageTest {
         assertThat(node(tree, "include-researcher").path("value").asBoolean()).isFalse();
         // Import, overwrite and remove all send the Contents tab along.
         assertThat(tree.toString()).contains("/remove/kit")
-                .contains("\"payload\":\"" + RegistryEntryPage.SELECTION_ID + "\"");
+                .contains("\"payload\":\"" + RegistryEntryPage.CONTENTS_TAB_CHECKBOXES_ID + "\"");
     }
 
     @Test
@@ -141,7 +141,7 @@ class RegistryPageTest {
         String json = json(new RegistryEntryPage(SOURCE, INDEX, AGENT, e -> NEW, null, null, Set.of(), null, null)
                 .render());
 
-        assertThat(json).doesNotContain("registry-entry-tabs").doesNotContain(RegistryEntryPage.SELECTION_ID)
+        assertThat(json).doesNotContain("registry-entry-tabs").doesNotContain(RegistryEntryPage.CONTENTS_TAB_CHECKBOXES_ID)
                 .doesNotContain("/remove/")
                 .contains("?mode=SKIP_EXISTING");
     }

@@ -8,12 +8,8 @@ import ai.mindconnect.ui.model.UiList;
 import java.util.List;
 
 /**
- * The registries this installation knows, one row each: what it is called,
- * which repository and ref it reads, and whether it is switched on.
- *
- * <p>An installation starts with none. That is the honest default — a registry
- * is somebody's repository of agents and prompts, and which ones to trust is
- * not a decision this software can make on an operator's behalf.
+ * Registry admin UI: the list of registries this installation knows, with repository, ref and
+ * whether each is switched on.
  */
 final class RegistryListPage {
 
@@ -46,7 +42,7 @@ final class RegistryListPage {
         for (RegistrySource source : sources) {
             list.item(UiList.Item.of(source.id().value(), source.name())
                     .icon("box")
-                    .description(describe(source))
+                    .description(repositoryIndexAndAccess(source))
                     .href(BASE + "/" + source.id().value())
                     .action(UiAction.secondary("edit-" + source.id().value(), "Edit").icon("edit")
                             .onClick(RegistryRoutes.edit(source.id().value())))
@@ -58,8 +54,7 @@ final class RegistryListPage {
         return list;
     }
 
-    /** "owner/repo@main · registry.json · private (GH_TOKEN)" — or why it is not read. */
-    private static String describe(RegistrySource source) {
+    private static String repositoryIndexAndAccess(RegistrySource source) {
         StringBuilder text = new StringBuilder(source.coordinates());
         if (!RegistrySource.DEFAULT_INDEX_PATH.equals(source.indexPath())) {
             text.append(" · ").append(source.indexPath());

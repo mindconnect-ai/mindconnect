@@ -28,15 +28,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * What one registry offers: search, filter by kind, and import, with the
- * entries filed under their kind the way the agent list files agents under
- * their group.
- *
- * <p>Each row says what this installation would do with it — already here, or
- * a kind this installation cannot install at all — because the alternative is
- * an operator pressing Import and reading the answer afterwards. The row's
- * button imports there and then; opening an entry is for reading it, not a
- * station every install has to pass through.
+ * Registry admin UI: the catalog of one registry, searched, filtered by kind and filed in rubrics,
+ * with import buttons per row and per rubric.
  */
 final class RegistryBrowsePage {
 
@@ -44,7 +37,6 @@ final class RegistryBrowsePage {
     private static final String FORM_ID = "registry-browse-search";
     static final String CATALOG_CSS_CLASS = "registry-catalog";
 
-    /** The rubrics in the order they earn attention: what you chat with, what it runs on, then the rest. */
     static final List<RegistryItemType> GROUP_ORDER = List.of(
             RegistryItemType.AGENT, RegistryItemType.LLM_CONFIG,
             RegistryItemType.WORKFLOW, RegistryItemType.SKILL, RegistryItemType.PACKAGE);
@@ -54,22 +46,20 @@ final class RegistryBrowsePage {
     private final List<RegistryEntry> entries;
     private final String query;
     private final RegistryItemType type;
-    /** What the installation would do with an entry — the service answers, the view draws. */
-    private final Function<RegistryEntry, RegistryService.EntryStatus> status;
-    /** What an import started from this screen did; null when none has run. */
-    private final RegistryOutcome outcome;
+    private final Function<RegistryEntry, RegistryService.EntryStatus> statusOfEntry;
+    private final RegistryOutcome lastImportOutcome;
 
     RegistryBrowsePage(RegistrySource source, RegistryIndex index, List<RegistryEntry> entries,
                        String query, RegistryItemType type,
-                       Function<RegistryEntry, RegistryService.EntryStatus> status,
-                       RegistryOutcome outcome) {
+                       Function<RegistryEntry, RegistryService.EntryStatus> statusOfEntry,
+                       RegistryOutcome lastImportOutcome) {
         this.source = source;
         this.index = index;
         this.entries = entries;
         this.query = query;
         this.type = type;
-        this.status = status;
-        this.outcome = outcome;
+        this.statusOfEntry = statusOfEntry;
+        this.lastImportOutcome = lastImportOutcome;
     }
 
     UiPage render() {
@@ -105,15 +95,12 @@ final class RegistryBrowsePage {
                                     + (source.repositoryUrl() != null
                                             ? source.repositoryUrl() : source.coordinates())
                             : "Try a shorter search term, or another kind."));
-            return stack(list);
+            return lastImportReportAboveCatalog(list);
         }
 
-        // A search or a kind filter opens the matching rubrics; unfiltered they
-        // start closed. An import opens only the kinds it touched, so the place
-        // the button was pressed in is not lost.
-        boolean filtered = type != null || (query != null && !query.isBlank());
+        boolean searchOrKindFilterActive = type != null || (query != null && !query.isBlank());
         Set<RegistryItemType> touched = touchedByImport();
-        addGrouped(list, "registry-group-", entries, kind -> filtered || touched.contains(kind),
+        addGrouped(list, "registry-group-", entries, kind -> searchOrKindFilterActive || touched.contains(kind),
                 entry -> row(id, entry), (kind, group) -> rubricActions(id, kind, group));
         if (index.unknownEntries() > 0) {
             list.item(UiList.Item.of("unknown-entries", unknownEntriesLine(index.unknownEntries()))
@@ -121,44 +108,33 @@ final class RegistryBrowsePage {
                     .description("The registry lists them for a newer Mindconnect than this one; "
                             + "they are not shown."));
         }
-        return stack(list);
+        return lastImportReportAboveCatalog(list);
     }
 
-    /**
-     * The page: what the last import did, then the catalog. The report goes
-     * above the list because that is where the eye is after a click, and it
-     * stays there until the next one — a toast would be gone before the line
-     * that failed has been read.
-     */
-    private UiNode stack(UiList list) {
+    private UiNode lastImportReportAboveCatalog(UiList list) {
         UiStack stack = UiStack.of(STACK_ID);
-        if (outcome == null) {
+        if (lastImportOutcome == null) {
             return stack.child(list);
         }
-        if (outcome.error() != null) {
-            stack.child(ImportReportComponent.note("registry-browse-error", "✗ " + outcome.error()));
+        if (lastImportOutcome.whyNotRun() != null) {
+            stack.child(ImportReportComponent.note("registry-browse-error", "✗ " + lastImportOutcome.whyNotRun()));
         }
-        if (outcome.report() != null) {
-            stack.child(ImportReportComponent.report("registry-browse-report", outcome.what(), outcome.report()));
+        if (lastImportOutcome.report() != null) {
+            stack.child(ImportReportComponent.report("registry-browse-report", lastImportOutcome.headline(), lastImportOutcome.report()));
         }
         return stack.child(list);
     }
 
-    /**
-     * The kinds the last import has a line about — what was asked for and, for
-     * a package or a whole rubric, everything the walk reached. Empty when no
-     * import has run.
-     */
     private Set<RegistryItemType> touchedByImport() {
-        if (outcome == null) {
+        if (lastImportOutcome == null) {
             return Set.of();
         }
         Set<RegistryItemType> kinds = EnumSet.noneOf(RegistryItemType.class);
-        if (outcome.rubric() != null) {
-            kinds.add(outcome.rubric());
+        if (lastImportOutcome.rubricToUnfold() != null) {
+            kinds.add(lastImportOutcome.rubricToUnfold());
         }
-        if (outcome.report() != null) {
-            outcome.report().items().stream().map(ImportedItem::type)
+        if (lastImportOutcome.report() != null) {
+            lastImportOutcome.report().items().stream().map(ImportedItem::type)
                     .filter(Objects::nonNull).forEach(kinds::add);
         }
         return kinds;
@@ -170,18 +146,14 @@ final class RegistryBrowsePage {
     }
 
     private UiList.Item row(String id, RegistryEntry entry) {
-        RegistryService.EntryStatus entryStatus = status.apply(entry);
+        RegistryService.EntryStatus entryStatus = statusOfEntry.apply(entry);
         UiList.Item item = UiList.Item.of("entry-" + entry.id(), entry.name())
                 .labelNode(header(entry, entryStatus))
-                .description(describe(entry))
+                .description(kindVersionAuthorDescription(entry))
                 .onClick(RegistryCatalogRoutes.entry(id, entry.id()));
         if (!entryStatus.installable()) {
-            // Nothing to offer: no installer for this kind is wired in. The
-            // row still opens, and its page says so.
             return item;
         }
-        // The import runs from here. Both buttons send the search form along,
-        // so the list that comes back is the one the operator was looking at.
         if (entryStatus.present()) {
             item.action(UiAction.danger("overwrite-" + entry.id(), "Overwrite")
                     .icon("refresh")
@@ -191,7 +163,6 @@ final class RegistryBrowsePage {
                             + "already here stays as it is.")
                     .onClick(RegistryCatalogRoutes.install(FORM_ID, id, entry.id(), "OVERWRITE")));
         } else {
-            // No dialog: this mode overwrites nothing, and the report says what landed.
             item.action(UiAction.primary("import-" + entry.id(), "Import")
                     .icon("download")
                     .onClick(RegistryCatalogRoutes.install(FORM_ID, id, entry.id(), "SKIP_EXISTING")));
@@ -199,41 +170,27 @@ final class RegistryBrowsePage {
         return item;
     }
 
-    /**
-     * Imports every missing entry of a kind in one walk; not for packages, whose
-     * presence the installation cannot tell. Asks first, because its blast radius
-     * is not the thing you are pointing at.
-     */
     private List<UiAction> rubricActions(String id, RegistryItemType kind, List<RegistryEntry> group) {
         if (kind == RegistryItemType.PACKAGE) {
             return List.of();
         }
         List<RegistryEntry> missing = group.stream().filter(entry -> {
-            RegistryService.EntryStatus entryStatus = status.apply(entry);
+            RegistryService.EntryStatus entryStatus = statusOfEntry.apply(entry);
             return entryStatus.installable() && !entryStatus.present();
         }).toList();
         if (missing.isEmpty()) {
             return List.of();
         }
-        // "the 4 entries of Skills": lower-casing a heading would turn LLM configs into llm configs.
-        String what = missing.size() == 1 ? "the 1 entry" : "the " + missing.size() + " entries";
+        String entriesToImportPhrase = missing.size() == 1 ? "the 1 entry" : "the " + missing.size() + " entries";
         return List.of(UiAction.secondary("import-missing-" + kind.wireName(),
                         "Import missing (" + missing.size() + ")")
                 .icon("download")
-                .confirm("Import " + what + " of " + groupTitle(kind) + " in "
+                .confirm("Import " + entriesToImportPhrase + " of " + groupTitle(kind) + " in "
                         + source.coordinates() + " that are not here yet? "
                         + "What is already here is left alone.")
                 .onClick(RegistryCatalogRoutes.installGroup(FORM_ID, id, kind.wireName())));
     }
 
-    /**
-     * The row's title: the kind's icon, the name, and — for what is already
-     * installed — the badge that says so, so the state is read at a glance
-     * instead of at the end of the description line.
-     *
-     * <p>A {@code labelNode} takes the item's own icon slot with it, so the
-     * icon rides along in the node.
-     */
     private static UiNode header(RegistryEntry entry, RegistryService.EntryStatus entryStatus) {
         UiStack head = UiStack.of("entry-head-" + entry.id())
                 .direction(UiStack.Direction.HORIZONTAL)
@@ -254,20 +211,10 @@ final class RegistryBrowsePage {
                 .withCssClass("registry-entry-badge registry-entry-badge--" + state);
     }
 
-    /**
-     * Files {@code entries} into {@code list} as one collapsible rubric per kind,
-     * in {@link #GROUP_ORDER}; within a kind they keep the order they came in.
-     * A kind with no entries gets no rubric, {@code open} decides per kind
-     * whether its rubric starts unfolded, and {@code rubricActions} gives the
-     * rubric's own row its buttons — they sit beside the heading, so they are
-     * there whether it is folded or not.
-     */
     static void addGrouped(UiList list, String idPrefix, List<RegistryEntry> entries,
                            Predicate<RegistryItemType> open,
                            Function<RegistryEntry, UiList.Item> row,
                            BiFunction<RegistryItemType, List<RegistryEntry>, List<UiAction>> rubricActions) {
-        // The admin UI's stylesheet gives grouped catalogs readable rubric
-        // headings; the framework's summary style is a quiet detail toggle.
         list.withCssClass(CATALOG_CSS_CLASS);
         Map<RegistryItemType, List<RegistryEntry>> byType = new LinkedHashMap<>();
         for (RegistryItemType kind : GROUP_ORDER) {
@@ -277,15 +224,13 @@ final class RegistryBrowsePage {
             }
         }
         for (Map.Entry<RegistryItemType, List<RegistryEntry>> group : byType.entrySet()) {
-            String gid = idPrefix + group.getKey().wireName();
-            UiList groupList = UiList.of(gid + "-list", "");
+            String rubricId = idPrefix + group.getKey().wireName();
+            UiList groupList = UiList.of(rubricId + "-list", "");
             group.getValue().forEach(entry -> groupList.item(row.apply(entry)));
-            // The empty label keeps the kind from being repeated inside the
-            // rubric it already titles.
-            UiList.Item rubric = UiList.Item.of(gid, "")
+            UiList.Item rubric = UiList.Item.of(rubricId, "")
                     .content(groupList)
                     .collapsible(groupTitle(group.getKey()) + "  (" + group.getValue().size() + ")",
-                            open.test(group.getKey()), gid + "-sum");
+                            open.test(group.getKey()), rubricId + "-sum");
             rubricActions.apply(group.getKey(), group.getValue()).forEach(rubric::action);
             list.item(rubric);
         }
@@ -307,12 +252,10 @@ final class RegistryBrowsePage {
         return registryName + " — " + source.coordinates();
     }
 
-    /** Kind, version, author, description — the state is the row's badge. */
-    private static String describe(RegistryEntry entry) {
+    private static String kindVersionAuthorDescription(RegistryEntry entry) {
         return entry.subtitle() + shortDescription(entry);
     }
 
-    /** {@code " · "} and the description cut to a line or two, or nothing without one. */
     static String shortDescription(RegistryEntry entry) {
         if (entry.description() == null || entry.description().isBlank()) {
             return "";
@@ -333,7 +276,6 @@ final class RegistryBrowsePage {
         return options;
     }
 
-    /** A kind reads faster as a symbol than as a word repeated down a column. */
     static String iconFor(RegistryItemType type) {
         return switch (type) {
             case LLM_CONFIG -> "ai";
