@@ -4,7 +4,6 @@ ai.mindconnect.agent.admin.ui.component.SessionTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.component.ToolTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.component.TraceTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.component.UserToolsComponent$Row has 2 constructors
-ai.mindconnect.agent.admin.ui.rest.LlmPriceUiController has 2 constructors
 ai.mindconnect.agent.admin.ui.rest.UserMemoryUiController has 2 constructors
 ai.mindconnect.agent.admin.ui.page.AgentDetailPage has 2 constructors
 ai.mindconnect.agent.admin.ui.page.AgentListPage has 2 constructors

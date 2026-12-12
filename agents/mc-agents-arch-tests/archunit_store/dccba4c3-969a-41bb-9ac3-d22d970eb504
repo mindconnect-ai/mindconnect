@@ -1,4 +1,3 @@
-ai.mindconnect.agent.admin.ui.rest.LlmConfigUiController depends on more than 25 other classes of the project
 ai.mindconnect.agent.admin.ui.rest.ProfileUiController depends on more than 25 other classes of the project
 ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend$2 depends on more than 25 other classes of the project
 ai.mindconnect.agent.plugin.memory.MemoryPlugin depends on more than 25 other classes of the project
