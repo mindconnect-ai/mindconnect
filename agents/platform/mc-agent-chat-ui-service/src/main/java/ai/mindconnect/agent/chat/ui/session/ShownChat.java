@@ -22,13 +22,8 @@ final class ShownChat {
     static SeenChats remember(UiSession session, SessionId sessionId) {
         Object stored = session.get(SEEN_CHATS, () -> null);
         SeenChats seen = (stored instanceof SeenChats known ? known : SeenChats.from(Instant.now())).withShown(sessionId);
-        replace(session, LAST_SHOWN_CHAT, sessionId.value());
-        replace(session, SEEN_CHATS, seen);
+        session.put(LAST_SHOWN_CHAT, sessionId.value());
+        session.put(SEEN_CHATS, seen);
         return seen;
-    }
-
-    private static void replace(UiSession session, String key, Object value) {
-        session.remove(key);
-        session.get(key, () -> value);
     }
 }
