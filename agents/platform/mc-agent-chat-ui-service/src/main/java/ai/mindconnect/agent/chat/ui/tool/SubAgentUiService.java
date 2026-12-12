@@ -43,19 +43,15 @@ public class SubAgentUiService {
     @UiGet("/subagents/test-dialog")
     public UiResponse subAgentTestDialog(String sessionId, @UiQuery(required = true) String agent,
                                          @UiValue UserId user) {
-        return ownership.owned(SessionId.of(sessionId), user)
-                .flatMap(session -> toolChoice.subAgentTestDialog(session.id(), agent))
-                .map(UiResponse::patch)
-                .orElseGet(UiResponse::notFound);
+        return OwnedChat.answer(ownership, sessionId, user, session -> toolChoice.subAgentTestDialog(session.id(), agent)
+                .map(UiResponse::patch).orElseGet(UiResponse::notFound));
     }
 
     @UiPost("/subagents/test")
     public UiResponse testSubAgent(String sessionId, @UiQuery(required = true) String agent,
                                    @UiBody(required = false) Map<String, Object> raw, @UiValue UserId user) {
         String message = raw == null ? null : new FormBody(raw).str("message");
-        return ownership.owned(SessionId.of(sessionId), user)
-                .flatMap(session -> toolChoice.testSubAgent(session, agent, message))
-                .map(UiResponse::patch)
-                .orElseGet(UiResponse::notFound);
+        return OwnedChat.answer(ownership, sessionId, user, session -> toolChoice.testSubAgent(session, agent, message)
+                .map(UiResponse::patch).orElseGet(UiResponse::notFound));
     }
 }

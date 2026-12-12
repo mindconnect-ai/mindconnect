@@ -24,6 +24,7 @@ import ai.mindconnect.ui.model.UiToast;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -62,48 +63,45 @@ public class ChatFileUiService {
 
     @UiPost("/chat-files")
     public UiResponse attach(String sessionId, @UiUploaded(value = "chat-attach", required = true)
-                             List<UiUploadedFile> files, @UiValue UserId user) throws IOException {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        UiPatch patch = UiPatch.of();
-        for (UiUploadedFile file : files) {
-            SessionFileService.AttachResult result;
-            try (InputStream content = file.content().open()) {
-                result = sessionFileService.upload(chat, file.name(), file.contentType(), content, user);
+                             List<UiUploadedFile> files, @UiValue UserId user) {
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            UiPatch patch = UiPatch.of();
+            for (UiUploadedFile file : files) {
+                SessionFileService.AttachResult result = upload(session.id(), file, user);
+                patch.toast(result.success()
+                        ? UiToast.success(result.message()).title("File attached")
+                        : UiToast.error(result.message()).title("Attach failed"));
             }
-            patch.toast(result.success()
-                    ? UiToast.success(result.message()).title("File attached")
-                    : UiToast.error(result.message()).title("Attach failed"));
+            attachmentsPanels(session.id()).forEach(patch::patch);
+            patch.patch(composer.refresh(session.id()));
+            return UiResponse.patch(patch);
+        });
+    }
+
+    private SessionFileService.AttachResult upload(SessionId chat, UiUploadedFile file, UserId user) {
+        try (InputStream content = file.content().open()) {
+            return sessionFileService.upload(chat, file.name(), file.contentType(), content, user);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        attachmentsPanels(chat).forEach(patch::patch);
-        patch.patch(composer.refresh(chat));
-        return UiResponse.patch(patch);
     }
 
     @UiDelete("/chat-files")
     public UiResponse remove(String sessionId, @UiQuery(value = "file", required = true) String fileName,
                              @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        sessionFileService.deleteAttachment(chat, fileName);
-        UiPatch patch = UiPatch.of();
-        attachmentsPanels(chat).forEach(patch::patch);
-        return UiResponse.patch(patch
-                .patch(composer.refresh(chat))
-                .toast(UiToast.success("Removed from the conversation.").title("File removed")));
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            sessionFileService.deleteAttachment(session.id(), fileName);
+            UiPatch patch = UiPatch.of();
+            attachmentsPanels(session.id()).forEach(patch::patch);
+            return UiResponse.patch(patch
+                    .patch(composer.refresh(session.id()))
+                    .toast(UiToast.success("Removed from the conversation.").title("File removed")));
+        });
     }
 
     @UiGet(value = "/tool-results/{messageId}", download = true)
     public UiResponse toolResult(String sessionId, String messageId, @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        return sessionManagement.getMessages(chat).stream()
+        return OwnedChat.answer(ownership, sessionId, user, session -> sessionManagement.getMessages(session.id()).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .map(ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
@@ -112,7 +110,7 @@ public class ChatFileUiService {
                     byte[] text = result.text().getBytes(StandardCharsets.UTF_8);
                     return UiResponse.file(fileName(result), TEXT, text.length, () -> new ByteArrayInputStream(text));
                 })
-                .orElseGet(UiResponse::notFound);
+                .orElseGet(UiResponse::notFound));
     }
 
     private List<UiPatch.Operation> attachmentsPanels(SessionId sessionId) {

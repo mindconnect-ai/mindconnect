@@ -16,6 +16,11 @@ public final class OwnedChat {
     private OwnedChat() {
     }
 
+    public static UiResponse answer(SessionOwnership ownership, String sessionId, UserId user,
+                                    Function<ManagedSession, UiResponse> answer) {
+        return ownership.owned(SessionId.of(sessionId), user).map(answer).orElseGet(UiResponse::notFound);
+    }
+
     public static UiResponse patch(SessionOwnership ownership, String sessionId, UserId user,
                                    Function<ManagedSession, UiPatch> answer) {
         return ownership.owned(SessionId.of(sessionId), user)

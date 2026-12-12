@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.dictation;
 
+import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
@@ -53,10 +54,10 @@ public class DictationUiService {
     @UiPost("/transcribe")
     public UiResponse transcribe(String sessionId, @UiUploaded(value = "audio", required = true) UiUploadedFile audio,
                                  @UiQuery("message") String typed, @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
+        return OwnedChat.answer(ownership, sessionId, user, session -> transcribe(session.id(), audio, typed));
+    }
+
+    private UiResponse transcribe(SessionId chat, UiUploadedFile audio, String typed) {
         LlmTranscriptionGateway speech = transcription.get().orElse(null);
         if (speech == null) {
             return toast(UiToast.error("This server has no speech-to-text gateway.").title("Dictation unavailable"));

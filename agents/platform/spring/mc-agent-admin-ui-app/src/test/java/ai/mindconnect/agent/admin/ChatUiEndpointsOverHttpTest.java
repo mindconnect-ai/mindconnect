@@ -84,6 +84,32 @@ class ChatUiEndpointsOverHttpTest {
     }
 
     @Test
+    void every_action_on_someone_elses_chat_is_not_found() throws Exception {
+        String chat = "/chat/api/sessions/" + chatOf(SOMEONE_ELSE).id().value();
+        java.util.Map<String, Object> said = java.util.Map.of("message", "hi");
+        java.util.List<java.util.Map.Entry<String, String>> calls = java.util.List.of(
+                java.util.Map.entry("GET", "/rename"), java.util.Map.entry("POST", "/rename"),
+                java.util.Map.entry("POST", "/delete"), java.util.Map.entry("POST", "/start-on-current-agent"),
+                java.util.Map.entry("POST", "/fork-as-child"), java.util.Map.entry("POST", "/chat/stream"),
+                java.util.Map.entry("POST", "/interruptions/answer?interruptionId=call_1"),
+                java.util.Map.entry("POST", "/messages/1/regenerate"),
+                java.util.Map.entry("DELETE", "/messages?fromSeq=1&toSeq=2"),
+                java.util.Map.entry("POST", "/steer"), java.util.Map.entry("POST", "/queue"),
+                java.util.Map.entry("DELETE", "/waiting-messages/m1"),
+                java.util.Map.entry("GET", "/attach-dialog"), java.util.Map.entry("DELETE", "/chat-files?file=a.txt"),
+                java.util.Map.entry("GET", "/tool-results/m1"), java.util.Map.entry("GET", "/dirs-dialog"),
+                java.util.Map.entry("POST", "/dirs/use"), java.util.Map.entry("POST", "/dirs/remove?path=/tmp"),
+                java.util.Map.entry("GET", "/tools-dialog"), java.util.Map.entry("GET", "/subagents-dialog"),
+                java.util.Map.entry("GET", "/subagents/test-dialog?agent=a"),
+                java.util.Map.entry("POST", "/subagents/test?agent=a"), java.util.Map.entry("GET", "/settings"));
+        for (var call : calls) {
+            var request = new org.springframework.http.HttpEntity<>(said);
+            assertThat(rest.exchange(chat + call.getValue(), HttpMethod.valueOf(call.getKey()), request, String.class)
+                    .getStatusCode().value()).as(call.getKey() + " " + call.getValue()).isEqualTo(404);
+        }
+    }
+
+    @Test
     void the_stream_of_ones_own_chat_opens_with_the_headers_the_client_reads() throws Exception {
         ManagedSession own = chatOf(DEV_USER);
         String channel = SessionOwnership.channelOf(own.id());

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
@@ -35,55 +36,47 @@ public class TurnUiService {
 
     @UiPost("/chat/stream")
     public UiResponse chatStream(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
         String text = new FormBody(raw).str("message");
-        if (text == null || text.isBlank()) {
-            return UiResponse.invalid(null);
-        }
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        turnControl.submit(chat, text);
-        return UiResponse.patch(UiPatch.of());
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            if (text == null || text.isBlank()) {
+                return UiResponse.invalid(null);
+            }
+            turnControl.submit(session.id(), text);
+            return UiResponse.patch(UiPatch.of());
+        });
     }
 
     @UiPost("/interruptions/answer")
     public UiResponse interruptionAnswered(String sessionId, @UiQuery(required = true) String interruptionId,
                                            @UiQuery Boolean approved, @UiQuery Boolean remember,
                                            @UiBody(required = false) Map<String, Object> raw, @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
         String text = raw == null ? null : new FormBody(raw).str("text");
-        turnControl.answer(chat, interruptionId, approved, remember, text);
-        return UiResponse.patch(UiPatch.of());
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            turnControl.answer(session.id(), interruptionId, approved, remember, text);
+            return UiResponse.patch(UiPatch.of());
+        });
     }
 
     @UiPost("/messages/{seq}/regenerate")
     public UiResponse regenerate(String sessionId, long seq, @UiValue UserId user) {
-        var session = ownership.owned(SessionId.of(sessionId), user);
-        if (session.isEmpty()) {
-            return UiResponse.notFound();
-        }
-        try {
-            return turnControl.regenerate(session.get(), seq) ? UiResponse.patch(UiPatch.of()) : UiResponse.invalid(null);
-        } catch (IllegalStateException turnUnderWay) {
-            return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
-        }
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            try {
+                return turnControl.regenerate(session, seq) ? UiResponse.patch(UiPatch.of()) : UiResponse.invalid(null);
+            } catch (IllegalStateException turnUnderWay) {
+                return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
+            }
+        });
     }
 
     @UiDelete("/messages")
     public UiResponse deleteMessages(String sessionId, @UiQuery(required = true) long fromSeq,
                                      @UiQuery(required = true) long toSeq, @UiValue UserId user) {
-        var session = ownership.owned(SessionId.of(sessionId), user);
-        if (session.isEmpty()) {
-            return UiResponse.notFound();
-        }
-        try {
-            return UiResponse.patch(turnControl.deleteMessages(session.get(), fromSeq, toSeq));
-        } catch (IllegalStateException turnUnderWay) {
-            return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
-        }
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            try {
+                return UiResponse.patch(turnControl.deleteMessages(session, fromSeq, toSeq));
+            } catch (IllegalStateException turnUnderWay) {
+                return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
+            }
+        });
     }
 }

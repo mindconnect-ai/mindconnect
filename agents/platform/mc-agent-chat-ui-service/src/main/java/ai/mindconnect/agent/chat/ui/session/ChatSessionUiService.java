@@ -90,21 +90,18 @@ public class ChatSessionUiService {
 
     @UiPost("/sessions/{sessionId}/start-on-current-agent")
     public UiResponse startOnCurrentAgent(String sessionId, @UiValue UserId user, UiSession uiSession) {
-        return UiResponse.page(ownership.owned(SessionId.of(sessionId), user)
-                .flatMap(agentEdit::continueOnCurrentAgent)
-                .map(forked -> shell(forked, shellPage.historyOf(user, forked), uiSession)));
+        return OwnedChat.answer(ownership, sessionId, user, session -> UiResponse.page(
+                agentEdit.continueOnCurrentAgent(session)
+                        .map(forked -> shell(forked, shellPage.historyOf(user, forked), uiSession))));
     }
 
     @UiPost("/sessions/{sessionId}/fork-as-child")
     public UiResponse branchOff(String sessionId, @UiValue UserId user, UiSession uiSession) {
-        SessionId parent = SessionId.of(sessionId);
-        if (ownership.owned(parent, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        ManagedSession child = sessionManagement.forkAsChild(parent);
-        log.info("Chat {} branched off into {}", parent.value(), child.id().value());
-        return UiResponse.page(ownership.owned(child.id(), user)
-                .map(owned -> shell(owned, shellPage.historyOf(user, owned), uiSession)));
+        return OwnedChat.page(ownership, sessionId, user, parent -> {
+            ManagedSession child = sessionManagement.forkAsChild(parent.id());
+            log.info("Chat {} branched off into {}", sessionId, child.id().value());
+            return shell(child, shellPage.historyOf(user, child), uiSession);
+        });
     }
 
     UiPage shell(ManagedSession session, List<ManagedSession> sessions, UiSession uiSession) {

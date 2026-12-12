@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.SessionTurns;
@@ -58,25 +59,21 @@ public class RunningTurnUiService {
 
     @UiDelete("/waiting-messages/{messageId}")
     public UiResponse withdrawMessage(String sessionId, String messageId, @UiValue UserId user) {
-        SessionId chat = SessionId.of(sessionId);
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
-        boolean withdrawn = sessionTurns.withdrawMessage(chat, messageId);
-        log.info("Chat {}: waiting message {} withdrawn={}", chat.value(), messageId, withdrawn);
-        showWaiting(chat);
-        return UiResponse.patch(UiPatch.of());
+        return OwnedChat.answer(ownership, sessionId, user, session -> {
+            boolean withdrawn = sessionTurns.withdrawMessage(session.id(), messageId);
+            log.info("Chat {}: waiting message {} withdrawn={}", sessionId, messageId, withdrawn);
+            showWaiting(session.id());
+            return UiResponse.patch(UiPatch.of());
+        });
     }
 
     private UiResponse said(String sessionId, Map<String, Object> raw, UserId user, boolean steer) {
-        SessionId chat = SessionId.of(sessionId);
         String text = new FormBody(raw).str("message");
-        if (text == null || text.isBlank()) {
-            return UiResponse.invalid(null);
-        }
-        if (ownership.owned(chat, user).isEmpty()) {
-            return UiResponse.notFound();
-        }
+        return OwnedChat.answer(ownership, sessionId, user, session -> text == null || text.isBlank()
+                ? UiResponse.invalid(null) : said(session.id(), text, steer));
+    }
+
+    private UiResponse said(SessionId chat, String text, boolean steer) {
         List<ContentPart> content = List.of(new ContentPart.Text(text));
         boolean steered = steer && sessionTurns.steer(chat, content) == Steering.ACCEPTED;
         if (!steered) {
