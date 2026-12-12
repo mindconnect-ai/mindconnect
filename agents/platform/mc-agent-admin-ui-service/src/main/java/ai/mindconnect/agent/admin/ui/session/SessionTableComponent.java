@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.session;
 
 import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
-import ai.mindconnect.agent.admin.ui.route.RoutePath;
+import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.route.ChatRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -62,7 +62,7 @@ public final class SessionTableComponent implements UiComponent {
                 .column(UiTable.Column.text("userId", "User"))
                 .column(UiTable.Column.date("startedAt", "Started").asSortable())
                 .rowAction(UiAction.secondary("open", "Open").icon("show")
-                        .onClick(ChatRoutes.session(RoutePath.ROW_ID)))
+                        .onClick(ChatRoutes.session(UiRoute.ROW_ID)))
                 .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
                         .onClick(SessionUsageRoutes.sessionUsageRow(true)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")

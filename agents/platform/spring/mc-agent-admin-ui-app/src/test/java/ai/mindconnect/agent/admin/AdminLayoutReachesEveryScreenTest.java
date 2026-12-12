@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutAdvice;
+import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.rest.UiEndpointConfig;
 import ai.mindconnect.agent.registry.admin.ui.RegistryUiService;
@@ -42,5 +43,6 @@ class AdminLayoutReachesEveryScreenTest {
         assertThat(UiEndpointConfig.isScreen(ProfileUiService.class)).as("admin UI").isTrue();
         assertThat(WRAPPED.test(WorkflowAdminUiController.class)).as("workflow admin").isTrue();
         assertThat(UiEndpointConfig.isScreen(RegistryUiService.class)).as("registry").isTrue();
+        assertThat(UiEndpointConfig.isScreen(ChatSessionUiService.class)).as("chat").isTrue();
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,10 +11,7 @@ import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTrigger;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiList;
 
 import ai.mindconnect.agent.SessionId;
@@ -59,8 +57,8 @@ public final class InterruptionCardComponent {
      * arguments also hands the encoding of the id to the URI builder.
      */
     private static UiTrigger decision(SessionId sessionId, String interruptionId, boolean approved, boolean remember) {
-        return trigger(on(ChatUiController.class)
-                .interruptionAnswered(sessionId.value(), interruptionId, approved, remember, null, null));
+        return TurnRoutes.INTERRUPTION_ANSWERED.to(sessionId.value()).query("interruptionId", interruptionId)
+                .query("approved", approved).query("remember", remember).trigger();
     }
 
     private static UiList.Item approval(SessionId sessionId, Interruption question, String argsJson, String time,
@@ -96,8 +94,7 @@ public final class InterruptionCardComponent {
         var form = UiForm.of(formId, null)
                 .field(UiField.textarea("text", "Your answer", "").asEditable().asRequired())
                 .action(UiAction.primary("interruption-answer-" + id, "Answer").icon("send")
-                        .onClick(trigger(on(ChatUiController.class)
-                                .interruptionAnswered(sessionId.value(), question.id(), null, null, null, null), formId)));
+                        .onClick(TurnRoutes.interruptionAnswered(formId, sessionId.value(), question.id(), null, null)));
         if (question.question().isPresent()) {
             var asked = UiMarkdown.of("interruption-intro-" + id,
                     asker + " asks:\n\n" + MarkdownText.safe(question.question().get()));

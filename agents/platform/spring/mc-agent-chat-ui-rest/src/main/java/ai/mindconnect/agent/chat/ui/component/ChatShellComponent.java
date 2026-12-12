@@ -1,15 +1,13 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiMenu;
 import ai.mindconnect.ui.model.UiMenuItem;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiNode;
 
 import java.time.Duration;
@@ -34,7 +32,7 @@ public final class ChatShellComponent implements UiComponent {
                 .of("chat-empty-hint", "No conversations yet")
                 .description("Start one and pick a model and tools from the composer."));
         invitation.action(ai.mindconnect.ui.model.UiAction.primary("start-first", "New chat").icon("add")
-                .onClick(trigger(on(ChatUiController.class).createSession(null))));
+                .onClick(ChatSessionRoutes.createSession()));
         return new ChatShellComponent(List.of(), null, "Chat", invitation).render();
     }
 
@@ -53,7 +51,7 @@ public final class ChatShellComponent implements UiComponent {
     public record History(String title, String newLabel, ai.mindconnect.ui.model.UiTrigger newChat,
                           java.util.function.Function<SessionId, String> href) {
         public static final History CHAT = new History("Chats", "New chat",
-                trigger(on(ChatUiController.class).createSession(null)),
+                ChatSessionRoutes.createSession(),
                 id -> "/chat/sessions/" + id.value());
 
         public History {

@@ -81,6 +81,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-endpoint</artifactId>
         </dependency>
+        <!-- Mounts the chat's @UiEndpoint services on Spring MVC. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
+        </dependency>
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -116,5 +121,24 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Writes the routes and the router bindings of the chat's @UiEndpoint services at compile time. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+                    <annotationProcessorPaths combine.children="append">
+                        <path>
+                            <groupId>ai.mindconnect</groupId>
+                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

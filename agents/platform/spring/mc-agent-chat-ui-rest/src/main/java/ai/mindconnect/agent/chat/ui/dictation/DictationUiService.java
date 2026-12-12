@@ -1,0 +1,105 @@
+package ai.mindconnect.agent.chat.ui.dictation;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.TranscriptionJobService;
+import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
+import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.common.DomainException;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiUploaded;
+import ai.mindconnect.ui.endpoint.UiUploadedFile;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+/**
+ * Chat UI dictation: turns a recording into text in the composer of the caller's own chat, after what was typed,
+ * with the speech-to-text config named like the transcription API's default; nothing is sent on the speaker's behalf.
+ */
+@UiEndpoint(name = "Dictation", value = DictationUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
+public class DictationUiService {
+
+    public static final String API = "/chat/api/sessions/{sessionId}/voice";
+
+    public static final String CONFIG_NAME = TranscriptionJobService.DEFAULT_CONFIG_NAME;
+
+    private static final Logger log = LoggerFactory.getLogger(DictationUiService.class);
+
+    private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
+    private final SessionOwnership ownership;
+    private final ActiveStreams activeStreams;
+
+    public DictationUiService(Supplier<Optional<LlmTranscriptionGateway>> transcription, SessionOwnership ownership,
+                              ActiveStreams activeStreams) {
+        this.transcription = transcription;
+        this.ownership = ownership;
+        this.activeStreams = activeStreams;
+    }
+
+    @UiPost("/transcribe")
+    public UiResponse transcribe(String sessionId, @UiUploaded(value = "audio", required = true) UiUploadedFile audio,
+                                 @UiQuery("message") String typed, @UiValue UserId user) {
+        SessionId chat = SessionId.of(sessionId);
+        if (ownership.owned(chat, user).isEmpty()) {
+            return UiResponse.notFound();
+        }
+        LlmTranscriptionGateway speech = transcription.get().orElse(null);
+        if (speech == null) {
+            return toast(UiToast.error("This server has no speech-to-text gateway.").title("Dictation unavailable"));
+        }
+        if (audio.size() == 0) {
+            return toast(UiToast.error("The recording was empty.").title("Nothing to transcribe"));
+        }
+        String filename = audio.name() == null ? "recording.webm" : audio.name();
+        LlmTranscriptionResult result;
+        try (InputStream recording = audio.content().open()) {
+            result = speech.transcribe(LlmTranscriptionGatewayRequest.of(CONFIG_NAME,
+                    recording.readAllBytes(), filename, audio.contentType()));
+        } catch (Exception e) {
+            log.warn("Dictation in session {} failed: {}", chat, e.toString());
+            return toast(UiToast.error(reason(e)).title("Dictation failed"));
+        }
+        String spoken = result.text() == null ? "" : result.text().strip();
+        if (spoken.isEmpty()) {
+            return toast(UiToast.error("The model heard nothing in the recording.").title("Nothing recognised"));
+        }
+        log.info("Dictated {} characters into session {}", spoken.length(), chat);
+        if (activeStreams.findHandle(SessionOwnership.channelOf(chat)).isPresent()) {
+            return toast(UiToast.info(spoken).title("Heard while the agent was answering").sticky());
+        }
+        return UiResponse.patch(UiPatch.of().patch(UiPatch.Operation.replace(
+                "message", ChatFormComponent.messageField(join(typed, spoken)))));
+    }
+
+    private static String join(String typed, String spoken) {
+        if (typed == null || typed.isBlank()) return spoken;
+        String head = typed.stripTrailing();
+        return head.isEmpty() ? spoken : head + " " + spoken;
+    }
+
+    private static String reason(Exception e) {
+        if (e instanceof DomainException) {
+            return "No LLM config named '" + CONFIG_NAME + "'. Create one of type "
+                    + "Speech to text in the admin UI, or point an alias of that name at one.";
+        }
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
+    private static UiResponse toast(UiToast toast) {
+        return UiResponse.patch(UiPatch.of().toast(toast));
+    }
+}

@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.SubAgentRoutes;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -15,8 +15,6 @@ import ai.mindconnect.ui.model.UiText;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * Body of the "Test &lt;agent&gt;" dialog behind a sub-agent's Test button: a
@@ -74,12 +72,9 @@ public class ChatSubAgentTestComponent {
                         .hint("Sent to " + agent.definition().name() + " as a task of its own — its prompt, its "
                                 + "model, its tools. This chat does not see it."))
                 .action(UiAction.primary("send", "Send").icon("send")
-                        .onClick(trigger(on(ChatUiController.class)
-                                        .testSubAgent(sessionId.value(), agent.definition().name(), null, null),
-                                formId(sessionId))))
+                        .onClick(SubAgentRoutes.testSubAgent(formId(sessionId), sessionId.value(), agent.definition().name())))
                 .action(UiAction.secondary("back", "Back").icon("arrow-left")
-                        .onClick(trigger(on(ChatUiController.class)
-                                .subAgentsDialog(sessionId.value(), null))));
+                        .onClick(SubAgentRoutes.subAgentsDialog(sessionId.value())));
 
         var body = UiStack.of(BODY_ID).gap(12).child(form);
         if (result != null) {

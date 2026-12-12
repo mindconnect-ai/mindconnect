@@ -1,14 +1,13 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.ChatFileRoutes;
+import ai.mindconnect.agent.chat.ui.route.ChatToolRoutes;
+import ai.mindconnect.agent.chat.ui.route.SubAgentRoutes;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.rest.ChatComposer;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.model.UiMenuButton;
 import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiText;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /** Chat UI: the composer's "+" menu for files, images, tools and sub-agents, with their counts as badges. */
 public final class ChatPlusMenuComponent {
@@ -50,21 +49,17 @@ public final class ChatPlusMenuComponent {
 
         menu.item(UiMenuItem.of("plus-files", "Upload files").icon("paperclip")
                 .badge(count(counts.documents()))
-                .onClick(trigger(on(ChatUiController.class)
-                        .attachDialog(sessionId.value(), null, null))));
+                .onClick(ChatFileRoutes.attachDialog(sessionId.value(), null)));
         menu.item(UiMenuItem.of("plus-images", "Add images").icon("image")
                 .badge(count(counts.images()))
-                .onClick(trigger(on(ChatUiController.class)
-                        .attachDialog(sessionId.value(), ChatComposer.ATTACH_IMAGES, null))));
+                .onClick(ChatFileRoutes.attachDialog(sessionId.value(), ChatAttachmentsComponent.ATTACH_IMAGES)));
         menu.item(UiMenuItem.divider());
         menu.item(UiMenuItem.of("plus-tools", "Tools").icon("wrench")
                 .badge(count(counts.tools()))
-                .onClick(trigger(on(ChatUiController.class)
-                        .toolsDialog(sessionId.value(), null))));
+                .onClick(ChatToolRoutes.toolsDialog(sessionId.value())));
         menu.item(UiMenuItem.of("plus-agents", "Sub-agents").icon("bot")
                 .badge(count(counts.subAgents()))
-                .onClick(trigger(on(ChatUiController.class)
-                        .subAgentsDialog(sessionId.value(), null))));
+                .onClick(SubAgentRoutes.subAgentsDialog(sessionId.value())));
         return menu;
     }
 

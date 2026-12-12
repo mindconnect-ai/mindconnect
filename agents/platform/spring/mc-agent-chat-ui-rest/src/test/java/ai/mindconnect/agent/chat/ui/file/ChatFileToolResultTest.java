@@ -1,0 +1,102 @@
+package ai.mindconnect.agent.chat.ui.file;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.service.RepositorySessionManagement;
+import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.agent.chat.ChatFixture;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
+import ai.mindconnect.ui.endpoint.UiResponse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The whole of a tool result is downloaded by the chat's owner, and by
+ * nobody else; what is no tool result is not handed out this way.
+ */
+class ChatFileToolResultTest {
+
+    private static final SessionId ALICES = SessionId.of("s1");
+    private static final String LONG = "line\n".repeat(50_000);
+
+    private ChatFileUiService service;
+    private String question;
+    private String result;
+
+    @BeforeEach
+    void setUp() {
+        var stored = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var store = new DefaultSessionStore(stored, messages);
+        SessionManagement management = new RepositorySessionManagement(stored, store,
+                new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
+                ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
+        store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5),
+                Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
+        store.append(ALICES, List.of(TurnMessage.user(List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("list them"))),
+                TurnMessage.toolResult("c1", "bash", LONG, false)));
+        List<ManagedMessage> kept = management.getMessages(ALICES);
+        question = kept.get(0).id();
+        result = kept.get(1).id();
+
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(SessionManagement.class, () -> management);
+        registry.start();
+        service = new ChatFileUiService(null, null, management, new SessionOwnership(registry), null);
+    }
+
+    @Test
+    void theOwnerDownloadsTheWholeResultAsAFileNamedAfterTheTool() throws Exception {
+        var response = (UiResponse.File) service.toolResult(ALICES.value(), result, user("alice"));
+
+        try (var in = response.content().open()) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo(LONG);
+        }
+        assertThat(response.attachment()).isTrue();
+        assertThat(response.name()).startsWith("bash-result-").endsWith(".txt");
+    }
+
+    @Test
+    void someoneElsesResultAndWhatIsNoResultAreNotFound() {
+        assertThat(service.toolResult(ALICES.value(), result, user("bob"))).isInstanceOf(UiResponse.NotFound.class);
+        assertThat(service.toolResult(ALICES.value(), question, user("alice"))).isInstanceOf(UiResponse.NotFound.class);
+        assertThat(service.toolResult(ALICES.value(), "nowhere", user("alice"))).isInstanceOf(UiResponse.NotFound.class);
+    }
+
+    @Test
+    void theAddressNamesSessionAndMessage_andThereIsNoneWithoutAnId() {
+        assertThat(ToolCallHistory.resultUrl(SessionId.of("s1"), "m7"))
+                .isEqualTo("/chat/api/sessions/s1/tool-results/m7");
+        assertThat(ToolCallHistory.resultUrl(SessionId.of("s1"), null)).isNull();
+    }
+
+    private static ai.mindconnect.agent.UserId user(String name) {
+        return ai.mindconnect.agent.UserId.of(name);
+    }
+}

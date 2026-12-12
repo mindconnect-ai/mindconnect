@@ -1,0 +1,104 @@
+package ai.mindconnect.agent.chat.ui.turn;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.dto.InterruptionAnswerJson;
+import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.model.UiPatch;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Chat UI: starts, answers, regenerates and cancels the turns of a chat and deletes its messages; the
+ * chat's stream draws what follows.
+ */
+public final class ChatTurnControl {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatTurnControl.class);
+
+    private final SessionManagement sessionManagement;
+    private final SessionTurns sessionTurns;
+    private final PluginRegistry registry;
+    private final SessionStreams sessionStreams;
+    private final ConversationFactory conversationFactory;
+    private final ChatDrawer drawer;
+
+    public ChatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns, PluginRegistry registry,
+                           SessionStreams sessionStreams, ConversationFactory conversationFactory,
+                           ChatDrawer drawer) {
+        this.sessionManagement = sessionManagement;
+        this.sessionTurns = sessionTurns;
+        this.registry = registry;
+        this.sessionStreams = sessionStreams;
+        this.conversationFactory = conversationFactory;
+        this.drawer = drawer;
+    }
+
+    public void submit(SessionId sessionId, String text) {
+        submit(sessionId, List.of(new ContentPart.Text(text)));
+    }
+
+    public void answer(SessionId sessionId, String interruptionId, Boolean approved, Boolean remember, String text) {
+        if (approved == null && (text == null || text.isBlank())) {
+            return;
+        }
+        var answer = new InterruptionAnswerJson(approved, remember, null, approved == null ? text : null)
+                .answerTo(interruptionId);
+        boolean delivered = registry.get(TurnService.class).submitResume(sessionId, List.of(answer))
+                .notDelivered().isEmpty();
+        log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
+                sessionId.value(), interruptionId, approved, remember, delivered);
+    }
+
+    public boolean regenerate(ManagedSession session, long seq) {
+        SessionId sessionId = session.id();
+        List<ContentPart> parts = sessionManagement.getMessages(sessionId).stream()
+                .filter(m -> m.sequence() == seq)
+                .filter(m -> m.message().type() == TurnMessage.Type.USER)
+                .map(m -> m.message().content())
+                .findFirst()
+                .orElse(null);
+        String text = parts == null ? null : parts.stream()
+                .filter(ContentPart.Text.class::isInstance).map(part -> ((ContentPart.Text) part).text())
+                .collect(Collectors.joining("\n"));
+        if (parts == null || (text.isBlank() && parts.size() == 1)) {
+            return false;
+        }
+        sessionManagement.deleteMessagesFrom(sessionId, seq);
+        log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
+        drawer.publish(sessionId, conversationFactory.chatPage(session).headerOnly());
+        submit(sessionId, parts);
+        return true;
+    }
+
+    public UiPatch deleteMessages(ManagedSession session, long fromSeq, long toSeq) {
+        log.info("DELETE /chat/api/sessions/{}/messages fromSeq={} toSeq={}", session.id().value(), fromSeq, toSeq);
+        if (toSeq != Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
+        }
+        sessionManagement.deleteMessagesFrom(session.id(), fromSeq);
+        return conversationFactory.chatPage(session).headerOnly();
+    }
+
+    public boolean cancel(SessionId sessionId) {
+        boolean cancelled = sessionTurns.cancel(sessionId);
+        log.info("DELETE /chat/api/sessions/{}/chat → cancelled={}", sessionId.value(), cancelled);
+        return cancelled;
+    }
+
+    private void submit(SessionId sessionId, List<ContentPart> input) {
+        sessionStreams.bus(SessionOwnership.channelOf(sessionId));
+        sessionTurns.submit(sessionId, input, TurnListener.NOBODY);
+    }
+}

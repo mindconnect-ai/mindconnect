@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.ChatFileRoutes;
+import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.agent.chat.ui.rest.ChatFilesUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
@@ -20,6 +18,9 @@ import ai.mindconnect.agent.SessionId;
  * reaches the model, and a Remove action per attachment.
  */
 public final class ChatAttachmentsComponent {
+
+    public static final String ATTACH_IMAGES = "images";
+    public static final String ATTACH_FILES = "files";
 
     private ChatAttachmentsComponent() {}
 
@@ -69,8 +70,7 @@ public final class ChatAttachmentsComponent {
                 .column(UiTable.Column.text("reach", "Reaches the model as"))
                 .rowAction(UiAction.danger("remove", "Remove").icon("remove")
                         .confirm("Remove this file from the conversation?")
-                        .onClick(trigger(on(ChatFilesUiController.class)
-                                .remove(sessionId.value(), ROW_ID.toString(), null))));
+                        .onClick(ChatFileRoutes.remove(sessionId.value(), UiRoute.ROW_ID)));
         for (SessionAttachment f : files) {
             table.row(Map.of(
                     "id", java.net.URLEncoder.encode(f.name(), java.nio.charset.StandardCharsets.UTF_8),
@@ -95,7 +95,7 @@ public final class ChatAttachmentsComponent {
     }
 
     /**
-     * The attach drop-zone of the "+" dialog ({@code ChatUiController#attachDialog}).
+     * The attach drop-zone of the "+" dialog ({@code ChatFileUiService#attachDialog}).
      *
      * @param imagesOnly narrows the file chooser to pictures; a courtesy to the
      *                   file dialog, not a rule, since the pipeline tells an image
@@ -110,7 +110,7 @@ public final class ChatAttachmentsComponent {
                         ? "Drop images here — they travel with your next message"
                         : "Attach files (searchable by the agent)")
                 .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
-                .uploadTo("/chat/api/sessions/" + sessionId.value() + "/chat-files");
+                .uploadTo(ChatFileRoutes.ATTACH.url(sessionId.value()));
         return imagesOnly ? zone.accept("image/*") : zone;
     }
 }

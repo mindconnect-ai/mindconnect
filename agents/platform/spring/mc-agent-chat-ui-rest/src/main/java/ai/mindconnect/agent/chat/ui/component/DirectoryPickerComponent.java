@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.WorkingDirRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -14,8 +14,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /** Chat UI: the working-directory dialog, a folder chooser over what the working-dir policy allows. */
 public final class DirectoryPickerComponent {
@@ -37,12 +35,12 @@ public final class DirectoryPickerComponent {
                                 + "and the model's sense of where it is all mean this directory; "
                                 + "empty means the server's default.")
                         .trailing(UiAction.secondary("go", "Open").icon("folder-open")
-                                .onClick(trigger(on(ChatUiController.class).goDir(sessionId, null, null), ID))))
+                                .onClick(WorkingDirRoutes.goDir(ID, sessionId.value()))))
                 .content(UiStack.of(ID + "-lists").gap(12)
                         .child(folders(sessionId, listing))
                         .child(additional(sessionId, session, listing)))
                 .action(UiAction.primary("use", "Use this folder").icon("check")
-                        .onClick(trigger(on(ChatUiController.class).useDir(sessionId, null, null), ID)))
+                        .onClick(WorkingDirRoutes.useDir(ID, sessionId.value())))
                 .action(UiAction.secondary("cancel", "Cancel")
                         .onClick(DialogPatch.close(ChatShellComponent.DIALOG_ID)));
         return form;
@@ -52,11 +50,11 @@ public final class DirectoryPickerComponent {
         var list = UiList.of(ID + "-folders", "Folders in " + DirectoryLabel.label(listing.current(), sessionId)).icon("folder");
         if (listing.parent() != null) {
             list.action(UiAction.secondary("up", "Up").icon("corner-left-up")
-                    .onClick(trigger(on(ChatUiController.class).browseDirs(sessionId, listing.parent(), null))));
+                    .onClick(WorkingDirRoutes.browseDirs(sessionId.value(), listing.parent())));
         }
         for (String dir : listing.subdirs()) {
             list.item(UiList.Item.of(ID + "-f-" + itemId(dir), DirectoryLabel.label(dir, sessionId)).icon("folder")
-                    .onClick(trigger(on(ChatUiController.class).browseDirs(sessionId, dir, null))));
+                    .onClick(WorkingDirRoutes.browseDirs(sessionId.value(), dir)));
         }
         if (listing.subdirs().isEmpty()) {
             list.item(UiList.Item.of(ID + "-f-none", "No folders inside"));
@@ -66,7 +64,7 @@ public final class DirectoryPickerComponent {
                 .asEditable()
                 .placeholder("Name of a folder to create in " + DirectoryLabel.label(listing.current(), sessionId))
                 .trailing(UiAction.secondary("create", "Create").icon("folder-plus")
-                        .onClick(trigger(on(ChatUiController.class).createDir(sessionId, null, null), ID))));
+                        .onClick(WorkingDirRoutes.createDir(ID, sessionId.value()))));
         if (listing.truncated()) {
             stack.child(UiText.of(ID + "-more", "Only the first " + WorkingDirBrowser.MAX_ENTRIES
                     + " folders are shown — type the path instead."));
@@ -80,11 +78,11 @@ public final class DirectoryPickerComponent {
     private static UiNode additional(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + DirectoryLabel.label(listing.current(), sessionId)).icon("add")
-                        .onClick(trigger(on(ChatUiController.class).addDir(sessionId, null, null), ID)));
+                        .onClick(WorkingDirRoutes.addDir(ID, sessionId.value())));
         for (String dir : session.directories().additionalDirectories().stream().map(String::valueOf).toList()) {
             list.item(UiList.Item.of(ID + "-x-" + itemId(dir), dir).icon("folder")
                     .action(UiAction.danger("remove", "Remove").icon("remove")
-                            .onClick(trigger(on(ChatUiController.class).removeDir(sessionId, dir, null)))));
+                            .onClick(WorkingDirRoutes.removeDir(sessionId.value(), dir))));
         }
         if (session.directories().additionalDirectories().isEmpty()) {
             list.item(UiList.Item.of(ID + "-x-none", "None yet. Step into a folder above — a library next to "

@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.SubAgentRoutes;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
@@ -14,8 +14,6 @@ import ai.mindconnect.ui.model.UiText;
 import java.util.List;
 import java.util.Set;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * The agents this chat can hand work to, as the picker behind the composer's
@@ -59,8 +57,7 @@ public final class ChatSubAgentsComponent {
                     isOn(selected, agent) ? ToolState.ON : ToolState.OFF,
                     List.of(ToolState.OFF, ToolState.ON),
                     s -> s == ToolState.ON ? "On" : "Off",
-                    s -> trigger(on(ChatUiController.class)
-                            .setSubAgent(sessionId.value(), agent.definition().name(), s == ToolState.ON, null)));
+                    s -> SubAgentRoutes.setSubAgent(sessionId.value(), agent.definition().name(), s == ToolState.ON));
             list.item(item);
         }
         body.child(list);
@@ -89,7 +86,6 @@ public final class ChatSubAgentsComponent {
     private static UiAction test(SessionId sessionId, ManagedAgent agent) {
         return UiAction.secondary("test-" + ToolPickerComponent.slug(agent.definition().name()), "Test")
                 .icon("flash")
-                .onClick(trigger(on(ChatUiController.class)
-                        .subAgentTestDialog(sessionId.value(), agent.definition().name(), null)));
+                .onClick(SubAgentRoutes.subAgentTestDialog(sessionId.value(), agent.definition().name()));
     }
 }

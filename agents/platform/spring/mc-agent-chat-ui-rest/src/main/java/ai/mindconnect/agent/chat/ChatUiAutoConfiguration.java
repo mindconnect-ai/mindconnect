@@ -2,12 +2,14 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.service.ActiveStreams;
-import ai.mindconnect.agent.chat.service.SessionStreams;
-import ai.mindconnect.agent.chat.ui.rest.ChatComposer;
-import ai.mindconnect.agent.chat.ui.rest.ChatSetup;
-import ai.mindconnect.agent.chat.ui.rest.ToolOffer;
+import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
+import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
+import ai.mindconnect.agent.chat.ui.common.ChatComposer;
+import ai.mindconnect.agent.chat.ui.common.ChatSetup;
+import ai.mindconnect.agent.chat.ui.common.ToolOffer;
+import ai.mindconnect.agent.chat.ui.file.ChatFileAccess;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -28,7 +30,7 @@ import org.springframework.context.annotation.Import;
 /** Chat UI: brings the chat up wherever this jar is on the classpath, with its setup, composer and ownership check. */
 @AutoConfiguration
 @ConditionalOnWebApplication
-@Import({ChatDialogConfiguration.class, ChatConversationConfiguration.class})
+@Import({ChatDialogConfiguration.class, ChatConversationConfiguration.class, ChatUiEndpointConfig.class})
 @ComponentScan(basePackages = "ai.mindconnect.agent.chat.ui.rest")
 public class ChatUiAutoConfiguration {
 
@@ -58,6 +60,11 @@ public class ChatUiAutoConfiguration {
                 chatHost.getIfAvailable(() -> ChatHost.NONE),
                 new ConnectionChipComponent(toolRegistry, connections.getIfAvailable(() -> ChatConnectionSource.NONE)),
                 new ToolOffer(toolRegistry, registry));
+    }
+
+    @Bean
+    ChatFileAccess chatFileAccess(FileStore fileStore, SessionManagement sessionManagement, SessionOwnership ownership) {
+        return new ChatFileAccess(fileStore, sessionManagement, ownership);
     }
 
     @Bean

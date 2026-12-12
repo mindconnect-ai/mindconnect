@@ -1,16 +1,18 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
+import ai.mindconnect.agent.chat.ui.route.ChatSettingsRoutes;
+import ai.mindconnect.agent.chat.ui.route.DictationRoutes;
+import ai.mindconnect.agent.chat.ui.route.RunningTurnRoutes;
+import ai.mindconnect.agent.chat.ui.route.StreamControllerRoutes;
+import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
+import ai.mindconnect.agent.chat.ui.route.WorkingDirRoutes;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
-import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
-import ai.mindconnect.agent.chat.ui.rest.StreamController;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiPatch;
@@ -149,7 +151,7 @@ public final class ChatFormComponent implements UiComponent {
     private UiAction dirAction() {
         String label = workingDir == null ? "Directory" : DirectoryLabel.label(workingDir, sessionId);
         return UiAction.secondary("dir", label).icon("folder")
-                .onClick(trigger(on(ChatUiController.class).dirDialog(sessionId, null)))
+                .onClick(WorkingDirRoutes.dirDialog(sessionId.value()))
                 .<UiAction>withCssClass("chat-model-btn");
     }
 
@@ -220,19 +222,19 @@ public final class ChatFormComponent implements UiComponent {
         form = form
                 .action(branchOffAction())
                 .action(UiAction.secondary("model", modelLabel).icon("ai")
-                        .onClick(trigger(on(ChatUiController.class).settingsDialog(sessionId.value(), null)))
+                        .onClick(ChatSettingsRoutes.settingsDialog(sessionId.value()))
                         .<UiAction>withCssClass("chat-model-btn"))
                 .action(UiAction.icon("send", "Send").icon("send")
                         .style(UiAction.Style.PRIMARY)
                         // A plain dispatch: the output comes back on the session stream every client reads.
-                        .onClick(trigger(on(ChatUiController.class).chatStream(sessionId.value(), null, null), id())));
+                        .onClick(TurnRoutes.chatStream(id(), sessionId.value())));
         return form.<UiForm>withCssClass("chat-form");
     }
 
     /** In both states: a chat branches off whether or not a turn runs in it. */
     private UiAction branchOffAction() {
         return UiAction.icon("branch-off", "Branch off").icon("git-branch")
-                .onClick(trigger(on(RunningTurnUiController.class).branchOff(sessionId.value(), null)));
+                .onClick(ChatSessionRoutes.branchOff(sessionId.value()));
     }
 
     /**
@@ -242,7 +244,7 @@ public final class ChatFormComponent implements UiComponent {
      */
     private UiAction recordAction() {
         var trigger = ai.mindconnect.ui.model.UiTrigger.invoke("mc-record-audio", id());
-        trigger.setUrl("/chat/api/sessions/" + sessionId.value() + "/voice/transcribe");
+        trigger.setUrl(DictationRoutes.TRANSCRIBE.url(sessionId.value()));
         return UiAction.icon("record", "Dictate").icon("mic")
                 .onClick(trigger)
                 .<UiAction>withCssClass("chat-record-btn");
@@ -283,12 +285,12 @@ public final class ChatFormComponent implements UiComponent {
                 .action(branchOffAction())
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)
-                        .onClick(trigger(on(StreamController.class).cancel(channelId, null))))
+                        .onClick(StreamControllerRoutes.cancel(channelId)))
                 .action(UiAction.icon("queue", "Send after this turn (Alt+Enter)").icon("list-end")
-                        .onClick(trigger(on(RunningTurnUiController.class).queue(sessionId.value(), null, null), id())))
+                        .onClick(RunningTurnRoutes.queue(id(), sessionId.value())))
                 .action(UiAction.icon("send", "Send into this turn").icon("send")
                         .style(UiAction.Style.PRIMARY)
-                        .onClick(trigger(on(RunningTurnUiController.class).steer(sessionId.value(), null, null), id())))
+                        .onClick(RunningTurnRoutes.steer(id(), sessionId.value())))
                 .<UiForm>withCssClass("chat-form chat-form--streaming");
     }
 }

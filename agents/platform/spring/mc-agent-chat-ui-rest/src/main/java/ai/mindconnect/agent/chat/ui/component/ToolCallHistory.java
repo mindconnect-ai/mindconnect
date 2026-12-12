@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import ai.mindconnect.agent.chat.ui.rest.ToolResultDownloadController;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.chat.ui.route.ChatFileRoutes;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -143,7 +144,7 @@ public final class ToolCallHistory {
                 }
 
                 String body = TaskCardComponent.taskCardBody(argsByCallId.get(callId), result,
-                        ToolResultDownloadController.url(sessionId, m.id()));
+                        resultUrl(sessionId, m.id()));
                 String nodeId = "task-hist-" + m.id();
                 byCallId.put(key, List.of(TaskCardComponent.historic(nodeId, header, body)));
             } catch (Exception ignored) {}
@@ -186,5 +187,9 @@ public final class ToolCallHistory {
     /** Whether a call of this tool runs a sub-agent, whose card is the sub-agent's, not the call's. */
     public static boolean isSubAgent(String tool) {
         return "run_agent".equals(tool) || "run_agents".equals(tool);
+    }
+
+    public static String resultUrl(SessionId sessionId, String messageId) {
+        return sessionId == null || messageId == null ? null : ChatFileRoutes.TOOL_RESULT.url(sessionId.value(), messageId);
     }
 }

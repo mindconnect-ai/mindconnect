@@ -56,7 +56,7 @@ class EveryUiServiceIsBuiltTest {
                 missing.add(binding.type().getName() + ": " + e.getMessage());
             }
         }
-        assertThat(bound).isGreaterThanOrEqualTo(34);
+        assertThat(bound).isGreaterThanOrEqualTo(45);
         assertThat(missing).as("UI services that could not be built").isEmpty();
     }
 }

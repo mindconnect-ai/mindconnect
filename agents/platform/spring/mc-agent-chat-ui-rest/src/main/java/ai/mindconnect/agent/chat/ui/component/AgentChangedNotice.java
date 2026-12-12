@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
+import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +8,6 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
@@ -49,7 +47,7 @@ public final class AgentChangedNotice {
         List<UiNode> buttons = new ArrayList<>();
         if (!deleted) {
             buttons.add(UiAction.primary(ID + "-start", "Start a new session with this history").icon("refresh")
-                    .onClick(trigger(on(ChatUiController.class).startOnCurrentAgent(session.id().value(), null))));
+                    .onClick(ChatSessionRoutes.startOnCurrentAgent(session.id().value())));
         }
         buttons.add(UiAction.secondary(ID + "-dismiss", "Dismiss")
                 .onClick(UiTrigger.patch(UiPatch.Operation.remove(ID))));

@@ -8,7 +8,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.chat.ChatFixture;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
+import ai.mindconnect.agent.chat.ui.route.ChatToolRoutes;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -17,9 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * The two pickers behind the "+": tools and sub-agents.
@@ -47,12 +45,12 @@ class ChatPickerComponentsTest {
                 states, Map.of("web_search", "brave"));
     }
 
-    /** With the chat's switches, as {@code ChatUiController} hands them in. */
+    /** With the chat's switches, as {@code ChatToolUiService} hands them in. */
     private static String toolsPicker(Map<String, List<String>> byGroup, Map<String, ToolState> states,
                                       Map<String, String> subgroups) throws Exception {
         return json(ToolPickerComponent.node(byGroup, states, subgroups,
-                (tool, state) -> trigger(on(ChatUiController.class).setTool(SESSION_VALUE, tool, state, null)),
-                (group, state) -> trigger(on(ChatUiController.class).setToolGroup(SESSION_VALUE, group, state, null))));
+                (tool, state) -> ChatToolRoutes.setTool(SESSION_VALUE, tool, state),
+                (group, state) -> ChatToolRoutes.setToolGroup(SESSION_VALUE, group, state)));
     }
 
     /** Every choice but the current one is a click away; the current one has nothing to do. */

@@ -45,9 +45,9 @@ class DirectoryPickerComponentTest {
                 .contains("\"payload\":\"" + DirectoryPickerComponent.ID + "\"");
         assertThat(out).as("folders are steps, by their own name; up leads to the parent")
                 .contains("\"label\":\"my docs\"")
-                .contains("\"url\":\"" + BASE + "?path=/srv/users/u/app/my%20docs\"")
+                .contains("\"url\":\"" + BASE + "?path=%2Fsrv%2Fusers%2Fu%2Fapp%2Fmy%20docs\"")
                 .contains("\"label\":\"Up\"")
-                .contains("\"url\":\"" + BASE + "?path=/srv/users/u\"");
+                .contains("\"url\":\"" + BASE + "?path=%2Fsrv%2Fusers%2Fu\"");
         assertThat(out).contains("Folders in app").contains("Anything under /srv/users/u goes.")
                 .as("the add button names the folder shown").contains("\"label\":\"Add app\"");
         assertThat(out).as("a new folder: named in its own field, created by a form action")
@@ -63,7 +63,7 @@ class DirectoryPickerComponentTest {
         String out = json(DirectoryPickerComponent.form(SESSION, session(), listing));
 
         assertThat(out).contains("\"label\":\"/srv/users/u/lib\"")
-                .contains("\"url\":\"" + BASE + "/remove?path=/srv/users/u/lib\"")
+                .contains("\"url\":\"" + BASE + "/remove?path=%2Fsrv%2Fusers%2Fu%2Flib\"")
                 .contains("No folders inside")
                 .doesNotContain("\"label\":\"Up\"");
     }

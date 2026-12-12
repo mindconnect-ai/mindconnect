@@ -39,7 +39,7 @@ public class UiEndpointConfig {
             VectorStoreUiService.class.getPackageName(), SessionUiService.class.getPackageName(),
             AccessUiService.class.getPackageName(), ProfileUiService.class.getPackageName(),
             ExtensionUiService.class.getPackageName(), MigrationUiService.class.getPackageName(),
-            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui");
+            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
 
     @Bean
     UiRequestCustomizer callerOfTheRequest(CurrentUsers currentUsers) {

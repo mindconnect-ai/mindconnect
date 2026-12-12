@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
+import ai.mindconnect.agent.chat.ui.route.RunningTurnRoutes;
 
 import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPatch;
@@ -43,8 +41,7 @@ public final class WaitingMessagesComponent {
                 ? "↪ Waiting for the next step: " : "⏭ After this turn: ";
         return UiList.Item.of(id(chat) + "-" + message.id(), when + shortened(message.text()))
                 .action(UiAction.icon("withdraw-" + message.id(), "Take back").icon("x")
-                        .onClick(trigger(on(RunningTurnUiController.class)
-                                .withdrawMessage(chat.value(), message.id(), null))));
+                        .onClick(RunningTurnRoutes.withdrawMessage(chat.value(), message.id())));
     }
 
     private static String shortened(String text) {

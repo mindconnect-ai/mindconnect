@@ -50,7 +50,7 @@ class ChatDialogActionUrlsTest {
                 "12:00", null));
 
         assertThat(out).doesNotContain("interruptionId=call/with space");
-        assertThat(out).contains("interruptionId=call/with%20space&approved=");
+        assertThat(out).contains("interruptionId=call%2Fwith%20space&approved=");
     }
 
     @Test

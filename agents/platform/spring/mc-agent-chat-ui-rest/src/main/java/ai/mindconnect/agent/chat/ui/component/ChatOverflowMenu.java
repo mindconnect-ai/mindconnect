@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
+import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +9,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.ui.shared.ChatHost;
-import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;
 import ai.mindconnect.ui.model.UiMenuButton;
 import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiTrigger;
@@ -43,7 +41,7 @@ public final class ChatOverflowMenu {
         }
         // Always: a chat branches off whether or not a turn runs in it.
         items.add(UiMenuItem.of("chat-branch-off", "Branch off").icon("git-branch")
-                .onClick(trigger(on(RunningTurnUiController.class).branchOff(sessionId.value(), null))));
+                .onClick(ChatSessionRoutes.branchOff(sessionId.value())));
         UiMenuButton button = UiMenuButton.of("chat-overflow");
         button.icon("more");
         items.forEach(button::item);

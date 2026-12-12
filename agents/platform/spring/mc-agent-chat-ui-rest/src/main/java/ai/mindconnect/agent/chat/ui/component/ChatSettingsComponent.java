@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.ChatSettingsRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiText;
@@ -81,8 +79,7 @@ public final class ChatSettingsComponent implements UiComponent {
                                 "Tools and sub-agents are switched in the composer's “+” menu.")
                         .withCssClass("chat-settings-elsewhere"))
                 .action(UiAction.primary("apply", "Apply").icon("save")
-                        .onClick(trigger(on(ChatUiController.class)
-                                .applySettings(sessionId.value(), null, null), id())))
+                        .onClick(ChatSettingsRoutes.applySettings(id(), sessionId.value())))
                 .action(UiAction.secondary("cancel", "Cancel")
                         .onClick(DialogPatch.close(ChatShellComponent.DIALOG_ID)))
                 .<UiForm>withCssClass("chat-settings-form");
@@ -95,8 +92,7 @@ public final class ChatSettingsComponent implements UiComponent {
         return UiField.select("agentId", "Agent",
                         currentAgentId == null ? "" : currentAgentId.value(), options)
                 .asEditable()
-                .onChange(trigger(on(ChatUiController.class)
-                        .settingsAgentPicked(sessionId.value(), null, null), id()))
+                .onChange(ChatSettingsRoutes.settingsAgentPicked(id(), sessionId.value()))
                 .hint("An agent brings its own prompt, model and tools. Switch to a different "
                         + "one and it takes over, as it is now. The model and the prompt below change "
                         + "this chat alone; the agent stays as it is, and so does this chat when the "

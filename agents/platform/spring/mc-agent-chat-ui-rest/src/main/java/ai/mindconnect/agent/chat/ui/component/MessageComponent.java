@@ -1,15 +1,13 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.ui.model.UiList;
 
 import java.time.format.DateTimeFormatter;
@@ -100,7 +98,7 @@ public final class MessageComponent {
         out.append("\n\n").append(icon("file-text")).append(" *").append(MarkdownText.safe(markdownSafe(name))).append("*");
     }
 
-    /** Where the chat serves a file it holds, inline — see {@code ChatFilesUiController#content}. */
+    /** Where the chat serves a file it holds, inline — see {@code ChatFileContentController}. */
     private static String contentUrl(SessionId sessionId, String fileId) {
         return "/chat/api/sessions/" + sessionId.value() + "/chat-files/"
                 + java.net.URLEncoder.encode(fileId, java.nio.charset.StandardCharsets.UTF_8) + "/content";
@@ -137,7 +135,7 @@ public final class MessageComponent {
             item.action(UiAction.icon("regen-" + m.id(), "Regenerate").icon("refresh-cw")
                     .confirm("Delete the response(s) after this message and generate a new one?")
                     // Plain dispatch: the regenerated turn streams on the session's stream.
-                    .onClick(trigger(on(ChatUiController.class).regenerate(sessionId.value(), seq, null))));
+                    .onClick(TurnRoutes.regenerate(sessionId.value(), seq)));
         }
 
         return item.action(deleteFromHere(m));
@@ -157,8 +155,7 @@ public final class MessageComponent {
         return UiAction.icon("delete-" + m.id(), "Delete from here").icon("trash-2")
                 .style(UiAction.Style.DANGER)
                 .confirm("Delete this message and all following messages?")
-                .onClick(trigger(on(ChatUiController.class)
-                        .deleteMessages(sessionId.value(), m.sequence(), Integer.MAX_VALUE, null)));
+                .onClick(TurnRoutes.deleteMessages(sessionId.value(), (long) m.sequence(), (long) Integer.MAX_VALUE));
     }
     /**
      * An attachment shown to the assistant again is not the user's message,
