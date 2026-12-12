@@ -55,15 +55,6 @@ public class StreamController {
         return ResponseEntity.ok(streams);
     }
 
-    @GetMapping("/{channelId}")
-    public ResponseEntity<Map<String, Object>> get(@PathVariable String channelId,
-                                                   @CurrentUser UserId user) {
-        if (!owned(channelId, user)) return ResponseEntity.notFound().build();
-        return activeStreams.findHandle(channelId)
-                .map(h -> ResponseEntity.ok(serialize(h)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
     /** Cooperative: 204 once the cancel is dispatched, 404 if no such stream is registered. */
     @DeleteMapping("/{channelId}")
     public ResponseEntity<Void> cancel(@PathVariable String channelId,

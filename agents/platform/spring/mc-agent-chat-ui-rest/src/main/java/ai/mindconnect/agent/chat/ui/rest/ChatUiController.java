@@ -3,6 +3,7 @@ package ai.mindconnect.agent.chat.ui.rest;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import java.util.Optional;
 
 import ai.mindconnect.agent.api.service.dto.InterruptionAnswerJson;
@@ -49,8 +50,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
-import ai.mindconnect.agent.tools.todo.TodoListService;
-import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.chat.ui.page.ChatPage;
 import ai.mindconnect.ui.model.UiAction;
 
@@ -82,51 +81,34 @@ public class ChatUiController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatUiController.class);
 
-    private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
-    /** Starts, cancels and answers turns of a chat. */
     private final SessionTurns sessionTurns;
     private final SessionService sessionService;
     private final ChatOpening chatOpener;
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
     private final PluginRegistry registry;
-    private final TodoListService todoListService;
     private final ObjectMapper objectMapper;
-    private final LlmCallTraceRepository traceRepository;
     private final ActiveStreams activeStreams;
     private final SessionStreams sessionStreams;
-
     private final SessionFileService sessionFileService;
-    /** {@link ChatHost#NONE} in a standalone chat app. */
-    private final ChatHost chatHost;
-    private final ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService;
-    private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
+    private final ChatComposer composer;
+    private final ChatSetup setup;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
-
     private final SessionOwnership ownership;
 
-    private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
-    private String voicePath;
-    private ConnectionChipComponent connectionChipComponent;
-
-    public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
-                             SessionTurns sessionTurns,
+    public ChatUiController(SessionTurns sessionTurns,
                              PluginRegistry registry,
                              ChatOpening chatOpener,
                              SessionManagement sessionManagement,
-                             TodoListService todoListService,
                              ObjectMapper objectMapper,
-                             LlmCallTraceRepository traceRepository,
                              ActiveStreams activeStreams,
                              SessionStreams sessionStreams,
                              SessionFileService sessionFileService,
-                             org.springframework.beans.factory.ObjectProvider<ChatHost> chatHost,
-                             ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService,
-                             ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
+                             ChatComposer composer,
+                             ChatSetup setup,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser) {
         this.dirBrowser = dirBrowser.getIfAvailable(() ->
-                new ai.mindconnect.agent.management.directory.WorkingDirBrowser(workingDirPolicy));
-        this.workingDirPolicy = workingDirPolicy;
+                new ai.mindconnect.agent.management.directory.WorkingDirBrowser(setup.workingDirPolicy()));
         this.sessionFileService = sessionFileService;
         this.sessionTurns = sessionTurns;
         this.registry = registry;
@@ -135,45 +117,11 @@ public class ChatUiController {
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = sessionManagement;
         this.ownership = new SessionOwnership(registry);
-        this.todoListService = todoListService;
         this.objectMapper = objectMapper;
-        this.traceRepository = traceRepository;
         this.activeStreams = activeStreams;
         this.sessionStreams = sessionStreams;
-        this.chatHost = chatHost.getIfAvailable(() -> ChatHost.NONE);
-        this.llmConfigService = llmConfigService;
-        this.toolRegistry = toolRegistry;
-        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
-                ChatConnectionSource.NONE);
-    }
-
-    /**
-     * Resolves the placeholders in a model the composer's chip shows. Set by method, not by constructor:
-     * the constructor's parameter list is frozen by the architecture rules.
-     */
-    @org.springframework.beans.factory.annotation.Autowired
-    void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
-        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
-    }
-
-    /**
-     * Where the browser opens a voice conversation, while a voice module serves one; {@code null} hides the
-     * composer's button. Set by method for the same reason as {@link #environment}.
-     */
-    @org.springframework.beans.factory.annotation.Autowired
-    void voice(org.springframework.beans.factory.ObjectProvider<BrowserVoiceEndpoint> voice) {
-        BrowserVoiceEndpoint endpoint = voice.getIfAvailable();
-        this.voicePath = endpoint == null ? null : endpoint.path();
-    }
-
-    /**
-     * The accounts the tools run on, as the host keeps them: chips in the Tools picker, the badge over
-     * the composer. Set by method for the same reason; none on a host that keeps no accounts.
-     */
-    @org.springframework.beans.factory.annotation.Autowired
-    void connections(org.springframework.beans.factory.ObjectProvider<ChatConnectionSource> connections) {
-        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
-                connections.getIfAvailable(() -> ChatConnectionSource.NONE));
+        this.composer = composer;
+        this.setup = setup;
     }
 
     /**
@@ -234,7 +182,7 @@ public class ChatUiController {
      */
     @GetMapping({"", "/"})
     public ResponseEntity<UiPage> home(@CurrentUser UserId user) {
-        var sessions = chats(userId(user));
+        var sessions = chats(user.value());
         var latest = ChatLanding.pick(sessions, lastShownChat(), this::written)
                 .flatMap(id -> ownedSession(id, user));
         if (latest.isEmpty()) {
@@ -269,9 +217,9 @@ public class ChatUiController {
 
     @PostMapping("/sessions")
     public ResponseEntity<UiPage> createSession(@CurrentUser UserId user) {
-        String userId = userId(user);
+        String userId = user.value();
         var session = openDefaultChat(userId);
-        log.info("New chat {}", SessionOwnership.idOf(session));
+        log.info("New chat {}", session.id());
         return ResponseEntity.ok(
                 shell(session, chats(userId)));
     }
@@ -290,7 +238,7 @@ public class ChatUiController {
                 sessionId, pickableConfigs(ChatAgent.model(effective)), selectableAgents(agentId),
                 ChatAgent.model(effective), agentId, effective.definition().instructions()).render();
 
-        return ResponseEntity.ok(openDialog(
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, 
                 ChatSettingsComponent.TITLE, form));
     }
 
@@ -354,7 +302,7 @@ public class ChatUiController {
             change(session, applied.changed(), applied.changed().definition());
         }
         var saved = sessionManagement.getSession(sessionId);
-        return ResponseEntity.ok(shell(saved, chats(userId(user))));
+        return ResponseEntity.ok(shell(saved, chats(user.value())));
     }
 
     /**
@@ -369,7 +317,7 @@ public class ChatUiController {
         if (sessionOpt.isEmpty() || boundAgentId(sessionOpt.get()) == null) return ResponseEntity.notFound().build();
         var forked = sessionManagement.useAgent(sessionManagement.fork(sessionId).id(), boundAgentId(sessionOpt.get()));
         log.info("Chat {} continued as {} on the current agent", sessionId, forked.id());
-        return ResponseEntity.ok(shell(forked, historyOf(UserId.of(userId(user)), forked)));
+        return ResponseEntity.ok(shell(forked, historyOf(UserId.of(user.value()), forked)));
     }
 
     private ManagedAgent effective(ManagedSession chat) {
@@ -394,8 +342,7 @@ public class ChatUiController {
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var session = sessionOpt.get();
-        return ResponseEntity.ok(openDialog("Working directory",
-                session.directories().workingDirectory().map(String::valueOf).orElse("The server's default directory"),
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, "Working directory",
                 pickerForm(session, session.directories().workingDirectory().map(String::valueOf).orElse(null))));
     }
 
@@ -407,7 +354,7 @@ public class ChatUiController {
         } catch (RuntimeException e) {
             listing = dirBrowser.list(session.userId().value(), null);
         }
-        return DirectoryPickerComponent.form(SessionOwnership.idOf(session), session, listing);
+        return DirectoryPickerComponent.form(session.id(), session, listing);
     }
 
     @GetMapping("/sessions/{sessionId}/dirs")
@@ -438,8 +385,8 @@ public class ChatUiController {
                 sessionOpt.get().directories().withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
         var saved = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(UiPatch.of()
-                .patch(UiPatch.Operation.remove("chat-dialog"))
-                .patch(composerRefresh(saved))
+                .patch(UiPatch.Operation.remove(ChatShellComponent.DIALOG_ID))
+                .patch(composer.refresh(saved))
                 .toast(ai.mindconnect.ui.model.UiToast.success(saved.directories().workingDirectory().isPresent()
                         ? "Working directory: " + saved.directories().workingDirectory().get()
                         : "Working in the server's default directory.").title("Working directory")));
@@ -501,7 +448,7 @@ public class ChatUiController {
                                   ai.mindconnect.agent.management.directory.WorkingDirBrowser.Listing listing) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 DirectoryPickerComponent.ID,
-                DirectoryPickerComponent.form(SessionOwnership.idOf(session), session, listing)));
+                DirectoryPickerComponent.form(session.id(), session, listing)));
     }
 
     /** {@code null} when empty. */
@@ -509,27 +456,6 @@ public class ChatUiController {
         String path = raw == null ? null
                 : new FormBody(raw).str(DirectoryPickerComponent.PATH_FIELD);
         return path == null || path.isBlank() ? null : path.trim();
-    }
-
-    /**
-     * Rebuilt whole rather than patched in pieces, so directory, file and tool
-     * counts never disagree. Keeps the composer's state: a tool switched on
-     * mid-turn must not swap Stop for Send.
-     */
-    private UiPatch.Operation composerRefresh(ManagedSession session) {
-        var agent = effective(session);
-        boolean streaming = activeStreams.findHandle(
-                SessionOwnership.channelOf(SessionOwnership.idOf(session))).isPresent();
-        var form = new ChatFormComponent(
-                        SessionOwnership.idOf(session), ChatAgent.id(agent), streaming)
-                .withModelLabel(ModelLabel.of(
-                        llmConfigService, environment, ChatAgent.model(agent)))
-                .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
-                .withAgentCounts(agent, offeredToolNames())
-                .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
-                .withDirChoice(workingDirPolicy.allowsChoice())
-                .withVoice(voicePath);
-        return UiPatch.Operation.replace(form.id(), form.render());
     }
 
     @GetMapping("/sessions/{sessionId}/rename")
@@ -547,9 +473,9 @@ public class ChatUiController {
                         .onClick(trigger(on(ChatUiController.class).rename(sessionId.value(), null, null),
                                 "chat-rename-" + sessionId.value())))
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .onClick(trigger(on(ChatUiController.class).closeDialog())));
+                        .onClick(DialogPatch.close(ChatShellComponent.DIALOG_ID)));
 
-        return ResponseEntity.ok(openDialog("Rename chat", form));
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, "Rename chat", form));
     }
 
     /** Redraws the whole shell: the sidebar entry changes with it. */
@@ -564,7 +490,7 @@ public class ChatUiController {
         if (title != null && !title.isBlank()) {
             sessionManagement.rename(sessionId, title.trim());
         }
-        String userId = userId(user);
+        String userId = user.value();
         var sessions = chats(userId);
         var current = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(shell(current, sessions));
@@ -575,7 +501,7 @@ public class ChatUiController {
     public ResponseEntity<UiPage> deleteSession(@PathVariable("sessionId") String sessionIdValue,
                                                 @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        String userId = userId(user);
+        String userId = user.value();
         if (ownedSession(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
@@ -599,12 +525,6 @@ public class ChatUiController {
      */
     java.util.Optional<ManagedSession> ownedSession(SessionId sessionId, UserId user) {
         return ownership.owned(sessionId, user);
-    }
-
-    /** Closes the open chat dialog without touching anything. */
-    @PostMapping("/close-dialog")
-    public ResponseEntity<UiPatch> closeDialog() {
-        return ResponseEntity.ok(UiPatch.of().patch(UiPatch.Operation.remove("chat-dialog")));
     }
 
     static final String LAST_SHOWN_CHAT = "mc.chat.lastShown";
@@ -653,14 +573,14 @@ public class ChatUiController {
     private UiPage shell(ManagedSession session,
                          List<ManagedSession> sessions,
                          ChatShellComponent.History history) {
-        var seen = rememberShown(SessionOwnership.idOf(session));
+        var seen = rememberShown(session.id());
         var agent = effective(session);
-        SessionId chatId = SessionOwnership.idOf(session);
+        SessionId chatId = session.id();
         // Where pages listen, the watch brings them to the list this page is rendered with.
         List<Interruption> open = sessionStreams.watch(SessionOwnership.channelOf(chatId))
                 .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.open(chatId));
         var chat = buildChatPage(session, agent);
-        var connectionBadge = connectionChipComponent.badge(session.userId(), agent.definition().tools().stream()
+        var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools().stream()
                 .map(ai.mindconnect.agent.loop.domain.ToolBinding::toolName).toList()).orElse(null);
         var branches = ChatForks.around(sessionManagement, session);
         List<ManagedSession> listed = new ArrayList<>(sessions);
@@ -676,7 +596,7 @@ public class ChatUiController {
                 .withUnseen(seen.unseen(sessions))
                 .withHistory(history)
                 .render();
-        var page = UiPage.of("/chat/sessions/" + SessionOwnership.idOf(session).value(), appShell);
+        var page = UiPage.of("/chat/sessions/" + session.id().value(), appShell);
         // A reload during a live turn reattaches instead of showing a dead form.
         if (!chat.activeStreams().isEmpty()) {
             page.setActiveStreams(chat.activeStreams());
@@ -714,7 +634,7 @@ public class ChatUiController {
      * @throws DomainException where there is no LLM config to chat with
      */
     private ai.mindconnect.agent.loop.domain.AgentDefinition fallbackChatAgent() {
-        var known = allToolNames();
+        var known = setup.toolOffer().registered();
         String model = defaultLlmConfigName();
         if (model == null) {
             throw DomainException.invalid("There is no LLM config to chat with");
@@ -746,7 +666,7 @@ public class ChatUiController {
     private List<ToolBinding> pickTools(ManagedAgent def, java.util.Map<String, Boolean> chosen) {
         var byName = def.definition().tools().stream().collect(java.util.stream.Collectors.toMap(
                 ToolBinding::name, t -> t, (a, b) -> a));
-        var known = allToolNames();
+        var known = setup.toolOffer().registered();
         var picked = new java.util.LinkedHashMap<String, ToolBinding>();
         // A binding the registry cannot show here stays: it was never asked about.
         for (var t : def.definition().tools()) {
@@ -803,18 +723,12 @@ public class ChatUiController {
 
     private static final String CHAT_GROUP = "assistants";
 
-    private List<String> allToolNames() {
-        var names = new java.util.TreeSet<String>();
-        toolRegistry.toolNamesByGroup().values().forEach(names::addAll);
-        return List.copyOf(names);
-    }
-
     /**
      * The models the settings offer: the ones the user may use, and the one the chat runs on now — a stored
      * agent's own model is the user's with the agent, and Apply must not change what the form did not.
      */
     private List<ai.mindconnect.llm.management.domain.LlmConfig> pickableConfigs(String current) {
-        return llmConfigService.getConfigs().stream()
+        return setup.llmConfigService().getConfigs().stream()
                 .filter(config -> config.name().equals(current) || usable(config.name()))
                 .toList();
     }
@@ -832,17 +746,13 @@ public class ChatUiController {
      * ones the user may use.
      */
     private String defaultLlmConfigName() {
-        var names = llmConfigService.getConfigs().stream()
+        var names = setup.llmConfigService().getConfigs().stream()
                 .map(ai.mindconnect.llm.management.domain.LlmConfig::name)
                 .filter(this::usable)
                 .toList();
         return names.stream().filter("agent-default"::equals).findFirst()
                 .or(() -> names.stream().findFirst())
                 .orElse(null);
-    }
-
-    private static String userId(UserId user) {
-        return user.value();
     }
 
     @PostMapping("/agents/{agentId}/sessions")
@@ -913,7 +823,7 @@ public class ChatUiController {
         body.child(ChatAttachmentsComponent
                 .node(sessionId, listed, sessionFileService.attachments(sessionId), sessionFileService.listAttachments(sessionId)));
         body.child(ChatAttachmentsComponent.attachZone(sessionId, imagesOnly));
-        return ResponseEntity.ok(openDialog(imagesOnly ? "Add images" : "Attached files", body));
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, imagesOnly ? "Add images" : "Attached files", body));
     }
 
     /**
@@ -927,26 +837,18 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(openDialog("Tools", toolsPicker(sessionOpt.get())));
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, "Tools", toolsPicker(sessionOpt.get())));
     }
 
     private ai.mindconnect.ui.model.UiNode toolsPicker(ManagedSession session) {
         var effective = effective(session);
-        var byGroup = offeredToolsByGroup();
-        String sessionId = SessionOwnership.idOf(session).value();
+        var byGroup = setup.toolOffer().byGroup();
+        String sessionId = session.id().value();
         return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(effective),
-                ToolPickerComponent.subgroups(toolRegistry, byGroup),
+                setup.toolOffer().subgroups(byGroup),
                 (tool, state) -> trigger(on(ChatUiController.class).setTool(sessionId, tool, state, null)),
                 (group, state) -> trigger(on(ChatUiController.class).setToolGroup(sessionId, group, state, null)),
-                connectionChipComponent.forPicker(session.userId(), byGroup));
-    }
-
-    private java.util.Set<String> offeredToolNames() {
-        return ToolPickerComponent.offered(offeredToolsByGroup());
-    }
-
-    private java.util.TreeMap<String, java.util.Set<String>> offeredToolsByGroup() {
-        return ToolPickerComponent.offeredByGroup(toolRegistry, PluginTool.offeredNames(registry));
+                setup.connectionChipComponent().forPicker(session.userId(), byGroup));
     }
 
     @PostMapping("/sessions/{sessionId}/tools")
@@ -977,7 +879,7 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var effective = effective(sessionOpt.get());
         var chosen = selection(effective);
-        offeredToolsByGroup().getOrDefault(group, java.util.Set.of())
+        setup.toolOffer().byGroup().getOrDefault(group, java.util.Set.of())
                 .forEach(tool -> apply(chosen, tool, state));
         var saved = replaceTools(sessionOpt.get(), chosen, null);
         return ResponseEntity.ok(afterToolChange(saved,
@@ -999,13 +901,13 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(openDialog("Sub-agents", subAgentsPicker(sessionOpt.get())));
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, "Sub-agents", subAgentsPicker(sessionOpt.get())));
     }
 
     private ai.mindconnect.ui.model.UiNode subAgentsPicker(ManagedSession session) {
         var effective = effective(session);
         return ChatSubAgentsComponent.node(
-                SessionOwnership.idOf(session), delegatableAgents(effective),
+                session.id(), delegatableAgents(effective),
                 java.util.Set.copyOf(ChatAgent.subAgents(effective)));
     }
 
@@ -1051,7 +953,7 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         var def = agentManagement.findAgentByName(agent);
         if (def.isEmpty()) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(openDialog("Test " + def.get().definition().name(),
+        return ResponseEntity.ok(DialogPatch.open(ChatShellComponent.DIALOG_ID, "Test " + def.get().definition().name(),
                 ChatSubAgentTestComponent.node(
                         sessionId, def.get(), null, null)));
     }
@@ -1097,7 +999,7 @@ public class ChatUiController {
             test = sessionManagement.createSession(spec);
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
-            TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
+            TurnId turn = sessionTurns.submit(test.id(),
                     List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)), TurnListener.NOBODY);
             Turn stood = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)
                     .awaitStandstill(turn, SUBAGENT_TEST_TIMEOUT);
@@ -1125,7 +1027,7 @@ public class ChatUiController {
                     e.getMessage(), System.currentTimeMillis() - start);
         } finally {
             if (test != null) {
-                deleteWithSubSessions(SessionOwnership.idOf(test));
+                deleteWithSubSessions(test.id());
             }
         }
     }
@@ -1133,7 +1035,7 @@ public class ChatUiController {
     /** Deepest first; best effort. */
     private void deleteWithSubSessions(SessionId sessionId) {
         for (ManagedSession child : sessionManagement.getChildSessions(sessionId)) {
-            deleteWithSubSessions(SessionOwnership.idOf(child));
+            deleteWithSubSessions(child.id());
         }
         try {
             sessionManagement.delete(sessionId);
@@ -1147,7 +1049,7 @@ public class ChatUiController {
                                     ai.mindconnect.ui.model.UiNode body) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(bodyId, body))
-                .patch(composerRefresh(saved));
+                .patch(composer.refresh(saved));
     }
 
     /**
@@ -1170,21 +1072,6 @@ public class ChatUiController {
         return sessionManagement.getSession(session.id());
     }
 
-    /** One dialog id, so a second picker replaces the first instead of stacking modals. */
-    private static UiPatch openDialog(String title, ai.mindconnect.ui.model.UiNode body) {
-        return openDialog(title, null, body);
-    }
-
-    /** @param closeHref where closing the dialog navigates in SSR mode; null stays put */
-    private static UiPatch openDialog(String title, String closeHref,
-                                      ai.mindconnect.ui.model.UiNode body) {
-        var dlg = ai.mindconnect.ui.model.UiDialog.of(title, closeHref, body);
-        dlg.setId("chat-dialog");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("chat-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dlg));
-    }
-
     @GetMapping("/sessions/{sessionId}")
     public ResponseEntity<UiPage> getSession(@PathVariable("sessionId") String sessionIdValue,
                                              @CurrentUser UserId user) {
@@ -1197,7 +1084,7 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         return ownedSession(sessionId, user)
                 .map(session -> ResponseEntity.ok(shell(session,
-                        historyOf(UserId.of(userId(user)), session), history)))
+                        historyOf(UserId.of(user.value()), session), history)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -1205,21 +1092,20 @@ public class ChatUiController {
     private ChatPage buildChatPage(ManagedSession session,
                                    ManagedAgent agent) {
         var history = sessionManagement.getMessages(session.id());
-        var memory  = safeMemorySnapshot(SessionOwnership.idOf(session));
+        var memory  = safeMemorySnapshot(session.id());
         // The registry decides whether a turn streams, so a page rendered mid-turn shows Stop.
-        String channelId = SessionOwnership.channelOf(SessionOwnership.idOf(session));
+        String channelId = SessionOwnership.channelOf(session.id());
         var handleOpt = activeStreams.findHandle(channelId);
         var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
-                callReader(SessionOwnership.idOf(session),
+                callReader(session.id(),
                         handleOpt.map(ActiveStreams.Handle::turn).orElse(null)),
                 objectMapper)
-                .withModelLabel(ModelLabel.of(
-                        llmConfigService, environment, ChatAgent.model(agent)))
-                .withChatHost(chatHost)
-                .withOfferedTools(offeredToolNames());
-        page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
-        page.withDirChoice(workingDirPolicy.allowsChoice());
-        page.withVoice(voicePath);
+                .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
+                .withChatHost(setup.chatHost())
+                .withOfferedTools(setup.toolOffer().names());
+        page.withAttachments(sessionFileService.attachments(session.id()));
+        page.withDirChoice(setup.dirChoice());
+        page.withVoice(setup.voicePath());
         // Every render hands the client this session's stream, running turn or
         // not: a client with nothing to listen to cannot learn that a turn began.
         // The cursor is the current position: the page already shows what was
@@ -1235,7 +1121,7 @@ public class ChatUiController {
                         "/chat/api/streams/" + channelId + "/sse?from=" + from,
                         handleOpt.map(ActiveStreams.Handle::label)
                                 .orElse(agentLabel),
-                        "/chat/sessions/" + SessionOwnership.idOf(session).value(),
+                        "/chat/sessions/" + session.id().value(),
                         returnLabel)));
         return page;
     }
@@ -1344,10 +1230,10 @@ public class ChatUiController {
 
                 // A throwaway component reuses the historic-card grouping, recursing for this child.
                 var childComp = new MessageListComponent(
-                        SessionOwnership.idOf(child), childAgent, childHistory, null,
-                        callReader(SessionOwnership.idOf(child), running ? turn.get().id() : null), objectMapper);
+                        child.id(), childAgent, childHistory, null,
+                        callReader(child.id(), running ? turn.get().id() : null), objectMapper);
 
-                var childList = TaskCardComponent.subAgentChildList(SessionOwnership.idOf(child).value());
+                var childList = TaskCardComponent.subAgentChildList(child.id().value());
                 for (TaskCardComponent t : childComp.allHistoricTaskCards()) {
                     childList.item(((UiList) t.render()).getItems().get(0));
                 }
@@ -1369,15 +1255,15 @@ public class ChatUiController {
                         || last.status() == TurnStatus.CANCELLED).orElse(!answered);
                 String answer = answered ? lastText : resultText;
                 // Must match the live stream's id, so a reload mid-run keeps receiving its patches.
-                String nodeId = "task-sub-" + SessionOwnership.idOf(child).value();
+                String nodeId = "task-sub-" + child.id().value();
                 cards.add(TaskCardComponent.historicSubAgent(
                         new TaskCardComponent.SubAgentCall(nodeId, agentName,
-                                SessionOwnership.idOf(child).value(), childInput),
+                                child.id().value(), childInput),
                         childList,
                         running ? null : new TaskCardComponent.ToolOutcome(answer, 0L, failed, null, false)));
             } catch (Exception e) {
                 log.warn("Failed to build sub-agent card for session {}: {}",
-                        SessionOwnership.idOf(child), e.getMessage());
+                        child.id(), e.getMessage());
             }
         }
         return cards;
@@ -1426,8 +1312,6 @@ public class ChatUiController {
         log.info("DELETE /chat/api/sessions/{}/messages fromSeq={} toSeq={}", sessionId.value(), fromSeq, toSeq);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var agentOpt = java.util.Optional.of(effective(sessionOpt.get()));
-        if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
 
         if (toSeq != Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
@@ -1439,7 +1323,7 @@ public class ChatUiController {
         }
 
         return ResponseEntity.ok(
-                buildChatPage(sessionOpt.get(), agentOpt.get()).headerOnly());
+                buildChatPage(sessionOpt.get(), effective(sessionOpt.get())).headerOnly());
     }
 
     @PostMapping("/sessions/{sessionId}/chat/stream")
@@ -1636,25 +1520,19 @@ public class ChatUiController {
 
         private final String scopeKey;
         private final String scope;
-        private final String channelId;
         private final StringBuilder text = new StringBuilder();
         private String nodeId;
         private long startedAt;
         private long lastPublishedAt;
 
-        LiveThinking(String scopeKey, String scope, String channelId) {
+        LiveThinking(String scopeKey, String scope) {
             this.scopeKey = scopeKey;
             this.scope = scope;
-            this.channelId = channelId;
         }
 
         /** {@code null} for the top-level agent, else the sub-session id. */
         String scope() {
             return scope;
-        }
-
-        String channelId() {
-            return channelId;
         }
 
         boolean open() {
@@ -2090,7 +1968,7 @@ public class ChatUiController {
         /** @param scope {@code null} for the top-level agent, else the sub-session id */
         private LiveThinking thinkingFor(String scope) {
             String key = scope == null ? chat.value() : scope;
-            return thinkings.computeIfAbsent(key, k -> new LiveThinking(k, scope, channelId));
+            return thinkings.computeIfAbsent(key, k -> new LiveThinking(k, scope));
         }
 
         /**

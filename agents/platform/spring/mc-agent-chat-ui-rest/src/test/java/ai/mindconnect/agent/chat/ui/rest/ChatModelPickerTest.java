@@ -108,17 +108,9 @@ class ChatModelPickerTest {
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
         var beans = new StaticListableBeanFactory();
-        controller = new ChatUiController(
-                ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
-                new SessionTurns(registry), registry, mock(ChatOpening.class),
-                sessionManagement, mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
-                new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                mock(ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository.class),
-                new ActiveStreams(), new SessionStreams(),
-                mock(SessionFileService.class),
-                beans.getBeanProvider(ChatHost.class), configs,
-                mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
-                beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
+        controller = ChatUiFixture.controller(registry, new SessionTurns(registry), mock(ChatOpening.class),
+                sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
+                new SessionStreams(), configs);
     }
 
     @AfterEach

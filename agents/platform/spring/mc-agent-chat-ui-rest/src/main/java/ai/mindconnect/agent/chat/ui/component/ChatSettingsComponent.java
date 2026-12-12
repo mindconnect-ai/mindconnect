@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -125,7 +126,7 @@ public final class ChatSettingsComponent implements UiComponent {
                         .onClick(trigger(on(ChatUiController.class)
                                 .applySettings(sessionId.value(), null, null), id())))
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .onClick(trigger(on(ChatUiController.class).closeDialog())))
+                        .onClick(DialogPatch.close(ChatShellComponent.DIALOG_ID)))
                 .<UiForm>withCssClass("chat-settings-form");
     }
 

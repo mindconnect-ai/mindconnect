@@ -174,18 +174,9 @@ class ChatTurnDrawingTest {
         var beans = new StaticListableBeanFactory();
         var sessionTurns = new SessionTurns(registry);
         var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
-        controller = new ChatUiController(
-                ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
-                sessionTurns, registry, mock(ChatOpening.class),
-                runtime.in(Scope.local()).sessionManagement(), mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
-                json,
-                mock(ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository.class),
-                new ActiveStreams(), sessionStreams,
-                mock(SessionFileService.class),
-                beans.getBeanProvider(ChatHost.class),
-                mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class),
-                mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
-                beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
+        controller = ChatUiFixture.controller(registry, sessionTurns, mock(ChatOpening.class),
+                runtime.in(Scope.local()).sessionManagement(), json, sessionStreams,
+                mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
         controller.watchSessions();
         turnActions = new RunningTurnUiController(runtime.in(Scope.local()).sessionManagement(), sessionTurns, sessionStreams, json,
                 controller);

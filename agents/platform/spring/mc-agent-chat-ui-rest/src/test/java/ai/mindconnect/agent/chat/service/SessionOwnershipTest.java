@@ -61,7 +61,7 @@ class SessionOwnershipTest {
     }
 
     private static SessionId id(ManagedSession session) {
-        return SessionOwnership.idOf(session);
+        return session.id();
     }
 
     @Test

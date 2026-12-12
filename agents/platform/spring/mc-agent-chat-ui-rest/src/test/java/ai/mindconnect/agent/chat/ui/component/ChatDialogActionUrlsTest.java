@@ -115,7 +115,8 @@ class ChatDialogActionUrlsTest {
         String out = json(settings.render());
 
         assertThat(out).contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/settings\"");
-        assertThat(out).contains("\"url\":\"/chat/api/close-dialog\"");
+        assertThat(out).doesNotContain("close-dialog")
+                .contains("\"op\":\"REMOVE\",\"targetId\":\"" + ChatShellComponent.DIALOG_ID + "\"");
     }
 
     /**

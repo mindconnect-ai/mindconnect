@@ -32,6 +32,8 @@ public final class ChatShellComponent implements UiComponent {
 
     public static final String ID = "chat-app-shell";
 
+    public static final String DIALOG_ID = "chat-dialog";
+
     private static final String MENU_ID = "chat-menu";
 
     private final List<ManagedSession> sessions;

@@ -31,10 +31,6 @@ public class SessionOwnership {
         return sessionIdOf(channelId).flatMap(id -> owned(id, user));
     }
 
-    public static SessionId idOf(ManagedSession session) {
-        return session.id();
-    }
-
     public static String channelOf(SessionId sessionId) {
         return CHANNEL_PREFIX + sessionId.value();
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -56,7 +57,7 @@ public final class DirectoryPickerComponent {
                 .action(UiAction.primary("use", "Use this folder").icon("check")
                         .onClick(trigger(on(ChatUiController.class).useDir(sessionId, null, null), ID)))
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .onClick(trigger(on(ChatUiController.class).closeDialog())));
+                        .onClick(DialogPatch.close(ChatShellComponent.DIALOG_ID)));
         return form;
     }
 
