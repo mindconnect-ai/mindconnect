@@ -239,19 +239,18 @@ public class SessionFileService {
     }
 
     /**
-     * The chunks of a stored file stay in the index for the other chats and
-     * stores that list it; the original in the file store is untouched.
+     * Detaches the file of that name, the one a session holds under it; a file only named has no id. The
+     * chunks of a stored file stay in the index for the other chats and stores that list it; the original
+     * in the file store is untouched.
      */
-    public void deleteAttachment(SessionId sessionId, String fileIdOrName) {
+    public void deleteAttachment(SessionId sessionId, String name) {
         List<SessionAttachment> attached = attachments(sessionId);
-        String fileName = attached.stream().filter(f -> f.id().filter(fileIdOrName::equals).isPresent()).map(SessionAttachment::name)
-                .findFirst().orElse(Path.of(fileIdOrName).getFileName().toString());
+        String fileName = Path.of(name).getFileName().toString();
         VectorStoreService vectorStoreService = storesProvider.get().orElse(null);
         if (vectorStoreService != null && vectorStoreService.findDefinition(vectorStoreService.chatStoreName(sessionId)).isPresent()) {
             VectorStore store = vectorStoreService.get(vectorStoreService.chatStoreName(sessionId));
             for (EntityRef ref : store.members()) {
-                boolean match = ref.id().equals(fileIdOrName)
-                        || attachedFileOf(ref, attached).map(f -> f.name().equals(fileName)).orElse(false);
+                boolean match = attachedFileOf(ref, attached).map(f -> f.name().equals(fileName)).orElse(false);
                 if (!match) continue;
                 store.removeMember(ref);
                 // An older copy spooled under the tools base dir carries its

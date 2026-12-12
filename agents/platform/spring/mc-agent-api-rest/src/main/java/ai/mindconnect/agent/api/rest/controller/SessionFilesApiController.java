@@ -114,13 +114,13 @@ public class SessionFilesApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Detach a file from the chat",
-            description = "Removes the file's chunks from the session's vector store and the "
-                    + "spooled copy. The file itself stays in the file store.")
+            description = "Removes the file of that name, as the list gives it, with its chunks in the "
+                    + "session's vector store and the spooled copy. The file itself stays in the file store.")
     @DeleteMapping
     public ResponseEntity<Void> detach(@PathVariable String sessionId,
-                                       @RequestParam("file") String fileIdOrName,
+                                       @RequestParam("name") String name,
                                        @CurrentUser UserId caller) {
-        sessionFileService.deleteAttachment(accessible(sessionId, caller, AccessAction.WRITE), fileIdOrName);
+        sessionFileService.deleteAttachment(accessible(sessionId, caller, AccessAction.WRITE), name);
         return ResponseEntity.noContent().build();
     }
 

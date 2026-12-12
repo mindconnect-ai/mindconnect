@@ -704,8 +704,8 @@ CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
 `GET /api/sessions/{id}/files` lists the attached files with `fileId`,
 `name`, `mediaType`, `sizeBytes` and `chunks` — the searchable chunks an
 ingested file produced, 0 for an image, which goes to the model with the
-next message instead. `DELETE …/files?file=` takes the file's id or its
-name.
+next message instead. `DELETE …/files?name=` detaches the file of that
+`name`.
 
 A vector store lists entries — stored files and documents of its own — whose
 chunks live once in the namespace's embedding index.

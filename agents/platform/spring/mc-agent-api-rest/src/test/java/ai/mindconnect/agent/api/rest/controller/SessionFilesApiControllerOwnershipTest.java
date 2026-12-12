@@ -60,7 +60,7 @@ class SessionFilesApiControllerOwnershipTest {
         callers.actAs("alice");
 
         mvc.perform(get("/api/sessions/{id}/files", bobs)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/sessions/{id}/files", bobs).param("file", "a.txt"))
+        mvc.perform(delete("/api/sessions/{id}/files", bobs).param("name", "a.txt"))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/sessions/{id}/files", bobs).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + alicesFile.id().value() + "\"}"))
