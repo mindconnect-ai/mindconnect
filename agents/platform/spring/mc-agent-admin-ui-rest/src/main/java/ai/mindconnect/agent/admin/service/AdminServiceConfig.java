@@ -46,9 +46,9 @@ public class AdminServiceConfig {
     }
 
     @Bean
-    NamespaceMembers namespaceMembers(NamespaceService namespaceService, UserService userService,
+    NamespaceMemberService namespaceMemberService(NamespaceService namespaceService, UserService userService,
                                       ManagementRuntime runtime, ObjectProvider<NamespaceSeeding> seeding) {
-        return new NamespaceMembers(namespaceService, userService, runtime,
+        return new NamespaceMemberService(namespaceService, userService, runtime,
                 () -> Optional.ofNullable(seeding.getIfAvailable()));
     }
 }

@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.admin.service.TaskMonitor.CancelResult;
 import ai.mindconnect.agent.admin.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.admin.service.TaskMonitor.TaskView;
+import ai.mindconnect.agent.admin.service.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
@@ -127,14 +127,14 @@ class TaskMonitorTest {
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
         Snapshot snapshot = monitor.snapshot();
-        assertThat(snapshot.active()).extracting(TaskView::id).containsExactly(id);
-        TaskView view = snapshot.active().get(0);
+        assertThat(snapshot.active()).extracting(TaskEntry::id).containsExactly(id);
+        TaskEntry view = snapshot.active().get(0);
         assertThat(view.status()).isEqualTo(TaskStatus.RUNNING);
         assertThat(view.label()).isEqualTo("Scout");
         assertThat(view.owner()).isEqualTo("alice");
         assertThat(view.detail()).contains("turn").contains("Alice asks");
-        assertThat(monitor.counts().running()).isEqualTo(1);
-        assertThat(monitor.counts().busy()).isTrue();
+        assertThat(monitor.taskCount().running()).isEqualTo(1);
+        assertThat(monitor.taskCount().busy()).isTrue();
     }
 
     @Test
@@ -153,8 +153,8 @@ class TaskMonitorTest {
         // As an approval's time limit is: queued, and due only once the limit has passed.
         queue.submit(TaskSubmission.of("approval-time-limit", Map.of()).after(Duration.ofHours(1)));
 
-        assertThat(monitor.counts().waiting()).isZero();
-        assertThat(monitor.snapshot().counts().waiting()).isZero();
+        assertThat(monitor.taskCount().waiting()).isZero();
+        assertThat(monitor.snapshot().taskCount().waiting()).isZero();
         assertThat(monitor.snapshot().active()).as("still listed on the board").hasSize(1);
     }
 
@@ -171,8 +171,8 @@ class TaskMonitorTest {
 
         assertThat(monitor.cancel(id, "alice")).isEqualTo(CancelResult.ALREADY_FINISHED);
         assertThat(monitor.cancel("no-such-task", "alice")).isEqualTo(CancelResult.UNKNOWN);
-        assertThat(monitor.snapshot().recent()).extracting(TaskView::id).containsExactly(id);
-        assertThat(monitor.counts().busy()).isFalse();
+        assertThat(monitor.snapshot().recent()).extracting(TaskEntry::id).containsExactly(id);
+        assertThat(monitor.taskCount().busy()).isFalse();
     }
 
     @Test
@@ -190,7 +190,7 @@ class TaskMonitorTest {
                 .as("the submit/start burst is debounced into a snapshot")
                 .isTrue();
 
-        assertThat(snapshots.get(0).active()).extracting(TaskView::id).containsExactly(id);
+        assertThat(snapshots.get(0).active()).extracting(TaskEntry::id).containsExactly(id);
         subscription.close();
     }
 
@@ -230,10 +230,10 @@ class TaskMonitorTest {
             Snapshot snapshot = board.snapshot();
 
             assertThat(asked).as("no store is asked in a namespace that is not there").doesNotContain("gone");
-            TaskView orphanView = snapshot.recent().stream().filter(v -> v.id().equals(orphan)).findFirst().orElseThrow();
+            TaskEntry orphanView = snapshot.recent().stream().filter(v -> v.id().equals(orphan)).findFirst().orElseThrow();
             assertThat(orphanView.label()).isEqualTo("Agent turn");
             assertThat(orphanView.owner()).isNull();
-            TaskView liveView = snapshot.recent().stream().filter(v -> v.id().equals(live)).findFirst().orElseThrow();
+            TaskEntry liveView = snapshot.recent().stream().filter(v -> v.id().equals(live)).findFirst().orElseThrow();
             assertThat(liveView.label()).isEqualTo("Scout");
             assertThat(liveView.owner()).isEqualTo("alice");
         } finally {
@@ -260,10 +260,10 @@ class TaskMonitorTest {
         assertThat(queue.byStatus(TaskStatus.RUNNING, 10)).as("all three tasks run").hasSize(3);
         Snapshot board = monitor.snapshot().in(ns);
 
-        assertThat(board.active()).extracting(TaskView::id).containsExactlyInAnyOrder(acme, unstamped);
-        assertThat(monitor.snapshot().active()).extracting(TaskView::id).contains(other);
-        assertThat(monitor.counts(ns).running() + monitor.counts(ns).waiting()).isEqualTo(2);
-        assertThat(monitor.counts().running() + monitor.counts().waiting()).isEqualTo(3);
+        assertThat(board.active()).extracting(TaskEntry::id).containsExactlyInAnyOrder(acme, unstamped);
+        assertThat(monitor.snapshot().active()).extracting(TaskEntry::id).contains(other);
+        assertThat(monitor.taskCount(ns).running() + monitor.taskCount(ns).waiting()).isEqualTo(2);
+        assertThat(monitor.taskCount().running() + monitor.taskCount().waiting()).isEqualTo(3);
         assertThat(board.active().stream().filter(v -> v.id().equals(acme)).findFirst().orElseThrow().namespace())
                 .contains(ns);
     }
@@ -289,13 +289,13 @@ class TaskMonitorTest {
             Snapshot all = board.snapshot();
 
             assertThat(board.seenBy(all, UserId.of("bob"), acme).active()).isEmpty();
-            assertThat(board.counts(acme).busy()).as("bob's badge").isFalse();
-            assertThat(board.seenBy(all, UserId.of("alice"), acme).active()).extracting(TaskView::id).containsExactly(alices);
-            assertThat(board.seenBy(all, UserId.of("root"), acme).active()).extracting(TaskView::id).containsExactly(alices);
+            assertThat(board.taskCount(acme).busy()).as("bob's badge").isFalse();
+            assertThat(board.seenBy(all, UserId.of("alice"), acme).active()).extracting(TaskEntry::id).containsExactly(alices);
+            assertThat(board.seenBy(all, UserId.of("root"), acme).active()).extracting(TaskEntry::id).containsExactly(alices);
             asking.set(UserId.of("alice"));
-            assertThat(board.counts(acme).running()).as("alice's badge").isEqualTo(1);
+            assertThat(board.taskCount(acme).running()).as("alice's badge").isEqualTo(1);
             asking.set(UserId.of("root"));
-            assertThat(board.counts(acme).running()).as("the badge of who oversees the namespace").isEqualTo(1);
+            assertThat(board.taskCount(acme).running()).as("the badge of who oversees the namespace").isEqualTo(1);
         } finally {
             board.shutdown();
         }

@@ -2,7 +2,7 @@ ai.mindconnect.agent.admin.service.UserStream has 3 constructors
 ai.mindconnect.agent.admin.ui.component.SessionTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.component.ToolTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.component.TraceTableComponent has 2 constructors
-ai.mindconnect.agent.admin.ui.component.UserToolsComponent$Row has 2 constructors
+ai.mindconnect.agent.admin.ui.component.UserToolListComponent$Row has 2 constructors
 ai.mindconnect.agent.admin.ui.page.AgentDetailPage has 2 constructors
 ai.mindconnect.agent.admin.ui.page.AgentListPage has 2 constructors
 ai.mindconnect.agent.admin.ui.page.LlmConfigFormPage has 2 constructors
@@ -75,7 +75,7 @@ ai.mindconnect.mail.view.FolderView has 2 constructors
 ai.mindconnect.mail.view.FolderView$Factory has 2 constructors
 ai.mindconnect.mail.view.PgViewStore has 2 constructors
 ai.mindconnect.mcp.gateway.domain.McpGatewayException has 2 constructors
-ai.mindconnect.mcp.gateway.admin.ui.McpServerFormView has 2 constructors
+ai.mindconnect.mcp.gateway.admin.ui.McpServerFormPage has 2 constructors
 ai.mindconnect.mcp.proxy.McpProxyException has 2 constructors
 ai.mindconnect.mcp.proxy.McpSessionRegistry has 2 constructors
 ai.mindconnect.mcp.proxy.SdkMcpProxy has 2 constructors

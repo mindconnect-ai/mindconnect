@@ -17,7 +17,7 @@ import java.util.function.Predicate;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.ui.shared.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -182,7 +182,7 @@ class ChatTurnDrawingTest {
                 mock(ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository.class),
                 new ActiveStreams(), sessionStreams,
                 mock(SessionFileService.class),
-                beans.getBeanProvider(ChatHostLinks.class),
+                beans.getBeanProvider(ChatHost.class),
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class),
                 mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
                 beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));

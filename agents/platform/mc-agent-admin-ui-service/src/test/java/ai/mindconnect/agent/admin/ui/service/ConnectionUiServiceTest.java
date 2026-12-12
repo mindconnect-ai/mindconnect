@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.credentials.service.DefaultConnectionService;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -13,7 +13,7 @@ import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
-import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
+import ai.mindconnect.agent.admin.ui.component.ConnectionListComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
@@ -50,7 +50,7 @@ class ConnectionUiServiceTest {
 
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final ConnectionUiService ui = new ConnectionUiService(
-            new ToolConnections(provider(registry(EMAIL)), provider(service), null));
+            new ToolConnectionService(provider(registry(EMAIL)), provider(service), null));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {
@@ -120,16 +120,16 @@ class ConnectionUiServiceTest {
         Connection signedIn = signedIn();
         ConnectionSpec typedOnly = ConnectionSpec.form("imap", "Mailbox", MAILBOX);
 
-        assertThat(rowAction(new ConnectionsComponent.Card(typedOnly, List.of(), false), "reconnect")).isEmpty();
-        assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(signedIn), false), "reconnect"))
+        assertThat(rowAction(new ConnectionListComponent.Card(typedOnly, List.of(), false), "reconnect")).isEmpty();
+        assertThat(rowAction(new ConnectionListComponent.Card(EMAIL, List.of(signedIn), false), "reconnect"))
                 .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.SECONDARY);
         Connection broken = signedIn.withState(ConnectionState.EXPIRED, "revoked");
-        assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(broken), false), "reconnect"))
+        assertThat(rowAction(new ConnectionListComponent.Card(EMAIL, List.of(broken), false), "reconnect"))
                 .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.PRIMARY);
     }
 
-    private static Optional<UiAction> rowAction(ConnectionsComponent.Card card, String id) {
-        return ConnectionsComponent.table(card).getRowActions().stream()
+    private static Optional<UiAction> rowAction(ConnectionListComponent.Card card, String id) {
+        return ConnectionListComponent.table(card).getRowActions().stream()
                 .filter(action -> id.equals(action.getId())).findFirst();
     }
 

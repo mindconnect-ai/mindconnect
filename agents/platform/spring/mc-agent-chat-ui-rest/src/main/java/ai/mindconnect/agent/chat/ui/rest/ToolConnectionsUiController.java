@@ -3,8 +3,8 @@ package ai.mindconnect.agent.chat.ui.rest;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.ui.shared.ChatConnections;
-import ai.mindconnect.agent.ui.shared.ConnectionChips;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
@@ -23,15 +23,15 @@ import java.util.List;
 @RestController
 public class ToolConnectionsUiController {
 
-    private final ConnectionChips chips;
+    private final ConnectionChipComponent connectionChipComponent;
 
-    public ToolConnectionsUiController(ToolRegistry toolRegistry, ObjectProvider<ChatConnections> connections) {
-        this.chips = new ConnectionChips(toolRegistry, connections.getIfAvailable(() -> ChatConnections.NONE));
+    public ToolConnectionsUiController(ToolRegistry toolRegistry, ObjectProvider<ChatConnectionSource> connections) {
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, connections.getIfAvailable(() -> ChatConnectionSource.NONE));
     }
 
-    @GetMapping(ConnectionChips.CHECK_URL)
+    @GetMapping(ConnectionChipComponent.CHECK_URL)
     public ResponseEntity<UiPatch> check(@RequestParam(name = "group", required = false) List<String> groups,
                                          @CurrentUser UserId user) {
-        return ResponseEntity.ok(chips.checked(user, groups == null ? List.of() : groups));
+        return ResponseEntity.ok(connectionChipComponent.checked(user, groups == null ? List.of() : groups));
     }
 }

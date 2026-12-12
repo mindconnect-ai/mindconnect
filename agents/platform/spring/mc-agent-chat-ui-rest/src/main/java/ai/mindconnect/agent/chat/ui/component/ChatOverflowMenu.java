@@ -9,7 +9,7 @@ import java.util.List;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.ui.shared.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;
 import ai.mindconnect.ui.model.UiMenuButton;
 import ai.mindconnect.ui.model.UiMenuItem;
@@ -21,7 +21,7 @@ public final class ChatOverflowMenu {
     private ChatOverflowMenu() {
     }
 
-    public static UiMenuButton of(ManagedSession session, ChatHostLinks links) {
+    public static UiMenuButton of(ManagedSession session, ChatHost chatHost) {
         SessionId sessionId = session.id();
         List<UiMenuItem> items = new ArrayList<>();
         if (session.parentId().isPresent()) {
@@ -32,12 +32,12 @@ public final class ChatOverflowMenu {
         boolean deleted = session.agent().flatMap(SessionAgent::outdated)
                 .filter(SessionAgent.Outdated.AGENT_DELETED::equals).isPresent();
         if (!deleted && session.agentId().isPresent()) {
-            String back = links.backHref(session.agentId().get(), sessionId);
+            String back = chatHost.backHref(session.agentId().get(), sessionId);
             if (back != null) {
                 items.add(UiMenuItem.link("back", "Back to agent", back).icon("back"));
             }
         }
-        for (var tool : links.sessionTools(sessionId)) {
+        for (var tool : chatHost.sessionTools(sessionId)) {
             items.add(UiMenuItem.of(tool.id(), tool.label()).icon(tool.icon())
                     .onClick(UiTrigger.api("GET", tool.url())));
         }

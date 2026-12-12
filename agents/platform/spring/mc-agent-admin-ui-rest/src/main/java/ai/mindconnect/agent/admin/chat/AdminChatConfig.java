@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.chat;
 
-import ai.mindconnect.agent.admin.setup.ToolConnections;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -9,12 +9,12 @@ import org.springframework.context.annotation.Configuration;
 public class AdminChatConfig {
 
     @Bean
-    AdminChatConnections adminChatConnections(ToolConnections toolConnections) {
-        return new AdminChatConnections(toolConnections);
+    AdminChatConnectionSource adminChatConnectionSource(ToolConnectionService toolConnectionService) {
+        return new AdminChatConnectionSource(toolConnectionService);
     }
 
     @Bean
-    AdminChatHostLinks adminChatHostLinks() {
-        return new AdminChatHostLinks();
+    AdminChatHost adminChatHost() {
+        return new AdminChatHost();
     }
 }

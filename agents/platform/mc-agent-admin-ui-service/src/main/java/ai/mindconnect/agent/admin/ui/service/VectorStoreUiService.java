@@ -7,9 +7,9 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.ui.component.VectorStoreChunksComponent;
-import ai.mindconnect.agent.admin.ui.component.VectorStoreEntriesComponent;
-import ai.mindconnect.agent.admin.ui.component.VectorStoreHitsComponent;
+import ai.mindconnect.agent.admin.ui.component.VectorStoreChunkTableComponent;
+import ai.mindconnect.agent.admin.ui.component.VectorStoreEntryTableComponent;
+import ai.mindconnect.agent.admin.ui.component.VectorStoreHitTableComponent;
 import ai.mindconnect.agent.admin.ui.page.VectorStoreDetailPage;
 import ai.mindconnect.agent.admin.ui.page.VectorStoreFormPage;
 import ai.mindconnect.agent.admin.ui.page.VectorStoreOverviewPage;
@@ -108,7 +108,7 @@ public class VectorStoreUiService {
     @UiGet("/stores/{name}/entries/table")
     public UiPatch entriesPage(String name, @UiQuery String q, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
-                VectorStoreEntriesComponent.ID, entriesTable(name, q, shownPage(page))));
+                VectorStoreEntryTableComponent.ID, entriesTable(name, q, shownPage(page))));
     }
 
     /** The search field: a new search starts on page 1. */
@@ -121,7 +121,7 @@ public class VectorStoreUiService {
     @UiGet("/stores/{name}/chunks/table")
     public UiPatch chunksPage(String name, @UiQuery String q, @UiQuery String entry, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
-                VectorStoreChunksComponent.ID, chunksTable(name, q, entry, shownPage(page))));
+                VectorStoreChunkTableComponent.ID, chunksTable(name, q, entry, shownPage(page))));
     }
 
     /** The search field and the entry choice: a new search starts on page 1. */
@@ -183,9 +183,9 @@ public class VectorStoreUiService {
         double minScore = Math.max(0, Math.min(body.num("minScore", 0), 100)) / 100.0;
         UiNode result;
         try {
-            result = new VectorStoreHitsComponent(vectorStoreService.search(name, query, topK, minScore)).render();
+            result = new VectorStoreHitTableComponent(vectorStoreService.search(name, query, topK, minScore)).render();
         } catch (RuntimeException e) {
-            result = VectorStoreHitsComponent.failed(e.getMessage());
+            result = VectorStoreHitTableComponent.failed(e.getMessage());
         }
         return detailPage(name, null).opening("search").searched(query, result).render();
     }
@@ -202,19 +202,19 @@ public class VectorStoreUiService {
 
     private UiNode entriesTable(String name, String q, int page) {
         try {
-            return new VectorStoreEntriesComponent(name, q, contents.entries(name, q, page, PAGE_SIZE)).render();
+            return new VectorStoreEntryTableComponent(name, q, contents.entries(name, q, page, PAGE_SIZE)).render();
         } catch (RuntimeException e) {
-            return VectorStoreEntriesComponent.unavailable(e.getMessage());
+            return VectorStoreEntryTableComponent.unavailable(e.getMessage());
         }
     }
 
     private UiNode chunksTable(String name, String q, String entry, int page) {
         String selected = entry == null || entry.isBlank() ? null : entry;
         try {
-            return new VectorStoreChunksComponent(name, q, selected, contents.entryNames(name),
+            return new VectorStoreChunkTableComponent(name, q, selected, contents.entryNames(name),
                     contents.chunks(name, selected, q, page, PAGE_SIZE)).render();
         } catch (RuntimeException e) {
-            return VectorStoreChunksComponent.unavailable(e.getMessage());
+            return VectorStoreChunkTableComponent.unavailable(e.getMessage());
         }
     }
 

@@ -43,17 +43,17 @@ public class LlmConfigUiService {
     private final LlmConfigService llmConfigService;
     /** The Pricing section under a config. */
     private final LlmPriceUiService pricing;
-    private final LlmModelCatalogs models;
+    private final LlmModelCatalog llmModelCatalog;
     /** The form's "Access" field. */
     private final DefinitionAccess access;
     private final Supplier<Optional<ReadOnlyLlmConfigRepository>> configured;
 
     /** @param configured the configs the application's configuration states, if the runtime has any */
-    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing, LlmModelCatalogs models,
+    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing, LlmModelCatalog llmModelCatalog,
                               DefinitionAccess access, Supplier<Optional<ReadOnlyLlmConfigRepository>> configured) {
         this.llmConfigService = llmConfigService;
         this.pricing = pricing;
-        this.models = models;
+        this.llmModelCatalog = llmModelCatalog;
         this.access = access;
         this.configured = configured;
     }
@@ -90,7 +90,7 @@ public class LlmConfigUiService {
         }
         return llmConfigService.findConfig(configId)
                 .map(c -> withAccess(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
-                        models.choicesFor(c)).pricing(pricing.pricing(c)).render(), c));
+                        llmModelCatalog.choicesFor(c)).pricing(pricing.pricing(c)).render(), c));
     }
 
     @UiPost
@@ -118,9 +118,9 @@ public class LlmConfigUiService {
         }
         LlmConfig saved;
         try {
-            saved = llmConfigService.save(changed.withVersion(VersionedForms.version(new FormBody(raw))));
+            saved = llmConfigService.save(changed.withVersion(VersionedForm.version(new FormBody(raw))));
         } catch (StaleVersionException e) {
-            return UiResponse.patch(VersionedForms.changedMeanwhile("LLM config '" + existing.name() + "'"));
+            return UiResponse.patch(VersionedForm.changedMeanwhile("LLM config '" + existing.name() + "'"));
         }
         saveAccess(saved, raw);
         return UiResponse.page(list());

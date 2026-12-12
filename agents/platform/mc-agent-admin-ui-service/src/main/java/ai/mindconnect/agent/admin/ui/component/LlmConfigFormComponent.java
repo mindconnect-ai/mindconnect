@@ -30,17 +30,17 @@ public final class LlmConfigFormComponent implements UiComponent {
 
     private final LlmConfig config;
     private final List<LlmConfig> allConfigs;
-    private final ModelChoices models;
+    private final ModelChoice modelChoice;
 
     /**
      * @param config     {@code null} for the "new config" form
      * @param allConfigs the choices for delegation and fallbacks
-     * @param models     {@link ModelChoices#none()} when the Model field stays text
+     * @param modelChoice     {@link ModelChoice#none()} when the Model field stays text
      */
-    public LlmConfigFormComponent(LlmConfig config, List<LlmConfig> allConfigs, ModelChoices models) {
+    public LlmConfigFormComponent(LlmConfig config, List<LlmConfig> allConfigs, ModelChoice modelChoice) {
         this.config = config;
         this.allConfigs = allConfigs;
-        this.models = models == null ? ModelChoices.none() : models;
+        this.modelChoice = modelChoice == null ? ModelChoice.none() : modelChoice;
     }
 
     /**
@@ -49,19 +49,19 @@ public final class LlmConfigFormComponent implements UiComponent {
      * {@code /v1/models} listing, at most one. {@link #none()} for a provider
      * nobody can ask, for alias mode, and before a provider is picked.
      */
-    public record ModelChoices(ModelListing<LmStudioModel> lmStudio,
+    public record ModelChoice(ModelListing<LmStudioModel> lmStudio,
                                ModelListing<ProviderModelCatalog.Model> remote) {
 
-        public static ModelChoices none() {
-            return new ModelChoices(null, null);
+        public static ModelChoice none() {
+            return new ModelChoice(null, null);
         }
 
-        public static ModelChoices ofLmStudio(ModelListing<LmStudioModel> lmStudio) {
-            return new ModelChoices(lmStudio, null);
+        public static ModelChoice ofLmStudio(ModelListing<LmStudioModel> lmStudio) {
+            return new ModelChoice(lmStudio, null);
         }
 
-        public static ModelChoices ofRemote(ModelListing<ProviderModelCatalog.Model> remote) {
-            return new ModelChoices(null, remote);
+        public static ModelChoice ofRemote(ModelListing<ProviderModelCatalog.Model> remote) {
+            return new ModelChoice(null, remote);
         }
 
         /** Is there a catalog at all — answering or not? A null one means "do not even try". */
@@ -74,7 +74,7 @@ public final class LlmConfigFormComponent implements UiComponent {
      * The values the base group shows: from the submitted form on a swap (so
      * typed input survives), from the stored config on first render. Each may be {@code null}.
      */
-    public record BaseValues(String type, String provider, String model, String baseUrl, String apiKey) {
+    public record BaseSetting(String type, String provider, String model, String baseUrl, String apiKey) {
     }
 
     /**
@@ -329,13 +329,13 @@ public final class LlmConfigFormComponent implements UiComponent {
      * local server takes no key.
      */
     public static ai.mindconnect.ui.model.UiFieldGroup baseGroup(
-            BaseValues values, String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId,
-            ModelChoices models) {
-        String type = values.type();
-        String provider = values.provider();
-        String model = values.model();
-        String baseUrl = values.baseUrl();
-        String apiKey = values.apiKey();
+            BaseSetting baseSetting, String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId,
+            ModelChoice modelChoice) {
+        String type = baseSetting.type();
+        String provider = baseSetting.provider();
+        String model = baseSetting.model();
+        String baseUrl = baseSetting.baseUrl();
+        String apiKey = baseSetting.apiKey();
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-base-cfg", null);
         LlmModelProvider picked = parseProvider(provider);
         boolean isLmStudio = picked == StandardLlmModelProvider.LM_STUDIO;
@@ -363,7 +363,7 @@ public final class LlmConfigFormComponent implements UiComponent {
                         .asEditable().asRequired()
                         // reason=provider lets the swap replace the old provider's endpoint.
                         .onChange(UiTrigger.api("POST", swapUrl + "&reason=provider", formId)))
-                .field(modelField(model, models, configType, swapUrl, formId));
+                .field(modelField(model, modelChoice, configType, swapUrl, formId));
         if (isLmStudio) {
             group.field(UiField.text("baseUrl", "Base URL", baseUrl)
                     .asEditable()
@@ -402,15 +402,15 @@ public final class LlmConfigFormComponent implements UiComponent {
      * when nobody can be asked. A stored model no longer listed stays selectable,
      * and a failed listing's reason goes into the hint rather than an empty dropdown.
      */
-    static UiField modelField(String model, ModelChoices models, LlmConfigType type,
+    static UiField modelField(String model, ModelChoice modelChoice, LlmConfigType type,
                               String swapUrl, String formId) {
-        if (models == null || models.isEmpty()) {
+        if (modelChoice == null || modelChoice.isEmpty()) {
             return plainModelField(model, type);
         }
-        if (models.lmStudio() != null) {
-            return lmStudioModelField(model, models.lmStudio(), type, swapUrl, formId);
+        if (modelChoice.lmStudio() != null) {
+            return lmStudioModelField(model, modelChoice.lmStudio(), type, swapUrl, formId);
         }
-        return remoteModelField(model, models.remote(), type, swapUrl, formId);
+        return remoteModelField(model, modelChoice.remote(), type, swapUrl, formId);
     }
 
     /** No catalog to offer: the id is typed, with an example for the config type. */
@@ -548,13 +548,13 @@ public final class LlmConfigFormComponent implements UiComponent {
                         .hint("If set, this config just points at another config by name — handy for a swappable 'default'")
                         .onChange(UiTrigger.api("POST", swapUrl(id(), configId), id())))
                 .content(aliasGroup(isAlias, isNew ? null : config.delegatesTo(), configId, allConfigs))
-                .content(withHiddenIf(isAlias, baseGroup(new BaseValues(
+                .content(withHiddenIf(isAlias, baseGroup(new BaseSetting(
                         isNew ? null : config.type().name(),
                         isNew || config.provider() == null ? null : config.provider().id(),
                         isNew ? null : config.model(),
                         isNew ? null : config.baseUrl(),
                         isNew ? null : config.apiKey()),
-                        id(), configId, models)))
+                        id(), configId, modelChoice)))
                 .content(withHiddenIf(isAlias,
                         typeGroup(isNew ? LlmConfigType.CHAT : config.type(), config, null, allConfigs)))
                 .content(withHiddenIf(isAlias, providerParamsGroup(

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.service.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.service.LlmConfigFormUiService;
 import ai.mindconnect.agent.admin.ui.service.LlmConfigTestUiService;
 import ai.mindconnect.agent.admin.ui.service.LlmConfigUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmModelCatalogs;
+import ai.mindconnect.agent.admin.ui.service.LlmModelCatalog;
 import ai.mindconnect.agent.admin.ui.service.LlmPriceUiService;
 import ai.mindconnect.agent.admin.ui.service.ModelListingProbe;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
@@ -33,9 +33,9 @@ public class LlmUiServiceConfig {
 
     /** The model lists the form offers, asked over the application's HTTP client. */
     @Bean
-    LlmModelCatalogs llmModelCatalogs(OkHttpClient httpClient, ObjectMapper objectMapper, SecretCipher encryption,
+    LlmModelCatalog llmModelCatalog(OkHttpClient httpClient, ObjectMapper objectMapper, SecretCipher encryption,
                                       ObjectProvider<EnvVarResolver> environment) {
-        return new LlmModelCatalogs(new LmStudioModelCatalog(httpClient, objectMapper),
+        return new LlmModelCatalog(new LmStudioModelCatalog(httpClient, objectMapper),
                 new ModelListingProbe(new ProviderModelCatalog(httpClient, objectMapper),
                         environment.getIfAvailable(EnvVarResolver::system), encryption));
     }
@@ -50,16 +50,16 @@ public class LlmUiServiceConfig {
     /** The configs the application's configuration states are found in the runtime's registry, if there is one. */
     @Bean
     LlmConfigUiService llmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing,
-                                          LlmModelCatalogs models, DefinitionAccess access,
+                                          LlmModelCatalog llmModelCatalog, DefinitionAccess access,
                                           ObjectProvider<PluginRegistry> registry) {
-        return new LlmConfigUiService(llmConfigService, pricing, models, access,
+        return new LlmConfigUiService(llmConfigService, pricing, llmModelCatalog, access,
                 () -> registry.stream().findFirst().flatMap(found -> found.find(ReadOnlyLlmConfigRepository.class)));
     }
 
     @Bean
     LlmConfigFormUiService llmConfigFormUiService(LlmConfigService llmConfigService, SecretCipher encryption,
-                                                  LlmModelCatalogs models) {
-        return new LlmConfigFormUiService(llmConfigService, encryption, models);
+                                                  LlmModelCatalog llmModelCatalog) {
+        return new LlmConfigFormUiService(llmConfigService, encryption, llmModelCatalog);
     }
 
     @Bean

@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
-import ai.mindconnect.agent.admin.setup.UserTools;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.admin.setup.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.service.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.service.ConnectionUiService;
 import ai.mindconnect.agent.admin.ui.service.NamespaceOffer;
@@ -14,7 +14,7 @@ import ai.mindconnect.agent.admin.ui.service.UserMemoryUiService;
 import ai.mindconnect.agent.admin.ui.service.UserToolUiService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -61,19 +61,19 @@ class ProfileUiControllerTest {
             Namespace.DEFAULT);
 
     private ProfileUiController controller(Namespace current) {
-        ToolConnections connections = new ToolConnections(Optional::empty,
+        ToolConnectionService connections = new ToolConnectionService(Optional::empty,
                 Optional::empty, null);
-        UserTools userTools = new UserTools(Optional::empty,
+        UserToolAccount userToolAccount = new UserToolAccount(Optional::empty,
                 Optional::empty, connections, Optional::empty);
-        NamespaceOffer offer = new NamespaceOffer(namespaces, HostNamespaces.none(), ScopeSupplier.fixed(current),
+        NamespaceOffer offer = new NamespaceOffer(namespaces, HostNamespaceResolver.none(), ScopeSupplier.fixed(current),
                 () -> null);
         ProfileUiService profile = new ProfileUiService(users, offer,
                 new ApiTokenUiService(new DefaultApiTokenService(new InMemoryApiTokenRepository(),
                         Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://<host>", true),
-                new ConnectionUiService(connections), new UserToolUiService(userTools),
+                new ConnectionUiService(connections), new UserToolUiService(userToolAccount),
                 new UserMemoryUiService(Optional::empty, Optional::empty), UserTimeZone.system());
         ProfileNamespaceUiService profileNamespaces = new ProfileNamespaceUiService(namespaces,
-                new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
+                new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
                         Optional::empty), offer, users);
         return new ProfileUiController(profile, profileNamespaces);
     }

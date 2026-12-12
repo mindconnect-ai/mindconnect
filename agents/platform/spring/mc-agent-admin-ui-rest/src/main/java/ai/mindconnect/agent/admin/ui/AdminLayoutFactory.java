@@ -7,13 +7,13 @@ import ai.mindconnect.agent.admin.service.UserStream;
 import ai.mindconnect.agent.admin.ui.component.TaskMonitorComponent;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.agent.admin.ui.component.NotificationsComponent;
+import ai.mindconnect.agent.admin.ui.component.NotificationComponent;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -58,7 +58,7 @@ public class AdminLayoutFactory {
      */
     private final BrandingProperties branding;
     /** Which host stands for which namespace; absent on a host that does not bind any. */
-    private final ObjectProvider<HostNamespaces> hostNamespaces;
+    private final ObjectProvider<HostNamespaceResolver> hostNamespaceResolver;
     /** Present when this host keeps notifications — then the header carries the bell. */
     private final ObjectProvider<NotificationService> notifications;
     private final ObjectProvider<AdminMenuContribution> contributions;
@@ -73,7 +73,7 @@ public class AdminLayoutFactory {
                               ObjectProvider<NamespaceService> namespaceService,
                               ObjectProvider<ScopeSupplier> scope,
                               BrandingProperties branding,
-                              ObjectProvider<HostNamespaces> hostNamespaces,
+                              ObjectProvider<HostNamespaceResolver> hostNamespaceResolver,
                               ObjectProvider<NotificationService> notifications,
                               ObjectProvider<AdminMenuContribution> contributions,
                               ObjectProvider<ExtensionService> extensions) {
@@ -81,7 +81,7 @@ public class AdminLayoutFactory {
         this.extensions = extensions;
         this.notifications = notifications;
         this.branding = branding;
-        this.hostNamespaces = hostNamespaces;
+        this.hostNamespaceResolver = hostNamespaceResolver;
         this.authEnabled = authEnabled;
         this.buildInfo = buildInfo;
         this.taskMonitor = taskMonitor.orElse(null);
@@ -112,7 +112,7 @@ public class AdminLayoutFactory {
      */
     public AdminLayout current() {
         AdminLayout layout = new AdminLayout(currentUserName(), authEnabled, buildInfo.label(),
-                taskMonitor == null ? null : TaskMonitorComponent.badge(taskMonitor.counts(currentNamespace())),
+                taskMonitor == null ? null : TaskMonitorComponent.badge(taskMonitor.taskCount(currentNamespace())),
                 UiPage.ActiveStream.of(UserStream.CHANNEL_ID, UserStream.STREAM_URL,
                         "Live updates", "/admin/agents"),
                 mcpRegistryAdmin.getIfAvailable() != null,
@@ -174,7 +174,7 @@ public class AdminLayoutFactory {
         NotificationService service = notifications.getIfAvailable();
         if (service == null) return Optional.empty();
         return currentUserId().map(user ->
-                NotificationsComponent.badge(service.unreadCount(user), service.hasActionRequired(user)));
+                NotificationComponent.badge(service.unreadCount(user), service.hasActionRequired(user)));
     }
 
     /** Without a namespace service everybody counts as admin. */
@@ -194,7 +194,7 @@ public class AdminLayoutFactory {
         if (user == null) return Optional.empty();
         Namespace active = current.namespace();
         // Only the namespaces this address serves: an alternative the switch would refuse is worse than none.
-        HostNamespaces byHost = hostNamespaces.getIfAvailable(HostNamespaces::none);
+        HostNamespaceResolver byHost = hostNamespaceResolver.getIfAvailable(HostNamespaceResolver::none);
         List<NamespaceDefinition> mine = byHost.servedOf(currentHost(), service.forUser(user), service);
         String activeLabel = mine.stream().filter(ns -> ns.id().equals(active)).map(NamespaceDefinition::label)
                 .findFirst().orElse(active.value());

@@ -1381,7 +1381,7 @@
 
 /* ── Connection chips ─────────────────────────────────────────────────────
    Whether the account behind a group still works, under the group's name
-   (ConnectionChips) — the group's switch takes the name's line. Small and
+   (ConnectionChipComponent) — the group's switch takes the name's line. Small and
    quiet like the agent badge; only a problem takes the warning colours. */
 .chat-conn-heading {
     display: inline-flex;

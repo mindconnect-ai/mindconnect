@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
-import ai.mindconnect.agent.admin.setup.UserTools;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.admin.setup.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.service.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.service.ConnectionUiService;
 import ai.mindconnect.agent.admin.ui.service.NamespaceOffer;
@@ -34,13 +34,13 @@ import java.util.Optional;
 public class AccountUiServiceConfig {
 
     @Bean
-    ConnectionUiService connectionUiService(ToolConnections connections) {
-        return new ConnectionUiService(connections);
+    ConnectionUiService connectionUiService(ToolConnectionService toolConnectionService) {
+        return new ConnectionUiService(toolConnectionService);
     }
 
     @Bean
-    UserToolUiService userToolUiService(UserTools userTools) {
-        return new UserToolUiService(userTools);
+    UserToolUiService userToolUiService(UserToolAccount userToolAccount) {
+        return new UserToolUiService(userToolAccount);
     }
 
     /** The memory and the agents are found once, in the runtime's registry if there is one. */
@@ -70,9 +70,9 @@ public class AccountUiServiceConfig {
     }
 
     @Bean
-    ProfileNamespaceUiService profileNamespaceUiService(NamespaceService namespaceService, NamespaceMembers members,
+    ProfileNamespaceUiService profileNamespaceUiService(NamespaceService namespaceService, NamespaceMemberService namespaceMemberService,
                                                         NamespaceOffer offer, UserService userService) {
-        return new ProfileNamespaceUiService(namespaceService, members, offer, userService);
+        return new ProfileNamespaceUiService(namespaceService, namespaceMemberService, offer, userService);
     }
 
     /** This installation as the browser reached it; a placeholder off a request. */

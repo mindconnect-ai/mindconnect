@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.admin.service.TaskMonitor;
-import ai.mindconnect.agent.admin.service.TaskMonitor.Counts;
+import ai.mindconnect.agent.admin.service.TaskMonitor.TaskCount;
 import ai.mindconnect.agent.admin.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.admin.service.TaskMonitor.TaskView;
+import ai.mindconnect.agent.admin.service.TaskMonitor.TaskEntry;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.ui.model.UiAction;
@@ -45,10 +45,10 @@ public final class TaskMonitorComponent {
      * focus after opening the dialog, and the morpher leaves a focused
      * element's children alone, so a count inside would freeze.
      */
-    public static UiStack badge(Counts counts) {
-        String label = !counts.busy() ? "idle"
-                : counts.waiting() == 0 ? counts.running() + " running"
-                : counts.running() + " running · " + counts.waiting() + " waiting";
+    public static UiStack badge(TaskCount taskCount) {
+        String label = !taskCount.busy() ? "idle"
+                : taskCount.waiting() == 0 ? taskCount.running() + " running"
+                : taskCount.running() + " running · " + taskCount.waiting() + " waiting";
         UiAction open = UiAction.link(BADGE_ID + "-link", "Task queue").icon("activity")
                 .appearance(UiAction.Appearance.ICON)
                 .dispatch("GET", OPEN_URL);
@@ -57,12 +57,12 @@ public final class TaskMonitorComponent {
                 .child(text(BADGE_ID + "-count", label, "task-monitor-count"));
         badge.setOnClick(UiTrigger.api("GET", OPEN_URL));
         badge.setTitle("Task queue — click to open the task manager");
-        badge.withCssClass("task-monitor-badge" + (counts.busy() ? " is-busy" : ""));
+        badge.withCssClass("task-monitor-badge" + (taskCount.busy() ? " is-busy" : ""));
         return badge;
     }
 
     public static UiStack badge(Snapshot snapshot) {
-        return badge(snapshot.counts());
+        return badge(snapshot.taskCount());
     }
 
     public static UiStack body(Snapshot snapshot, String userId) {
@@ -101,10 +101,10 @@ public final class TaskMonitorComponent {
             return tree;
         }
         Map<String, UiTreeNode> nodes = new LinkedHashMap<>();
-        for (TaskView view : snapshot.active()) {
+        for (TaskEntry view : snapshot.active()) {
             nodes.put(view.id(), node(view, userId, snapshot.at()));
         }
-        for (TaskView view : snapshot.active()) {
+        for (TaskEntry view : snapshot.active()) {
             UiTreeNode node = nodes.get(view.id());
             String parent = view.task().parentTaskId();
             if (parent != null && nodes.containsKey(parent)) {
@@ -116,7 +116,7 @@ public final class TaskMonitorComponent {
         return tree;
     }
 
-    private static UiTreeNode node(TaskView view, String userId, Instant now) {
+    private static UiTreeNode node(TaskEntry view, String userId, Instant now) {
         UiTreeNode node = UiTreeNode.of("task-" + view.id(), view.label())
                 .icon(icon(view.task()))
                 .open(true);
@@ -125,7 +125,7 @@ public final class TaskMonitorComponent {
         return node;
     }
 
-    private static UiStack row(TaskView view, String userId, Instant now) {
+    private static UiStack row(TaskEntry view, String userId, Instant now) {
         UiStack row = UiStack.of("task-row-" + view.id())
                 .direction(UiStack.Direction.HORIZONTAL).gap(8);
         row.withCssClass("task-monitor-row");
@@ -145,7 +145,7 @@ public final class TaskMonitorComponent {
         return row;
     }
 
-    private static UiText statusPill(TaskView view) {
+    private static UiText statusPill(TaskEntry view) {
         TaskRecord task = view.task();
         String label = task.cancelRequested() && !task.status().terminal()
                 ? "cancelling"
@@ -163,7 +163,7 @@ public final class TaskMonitorComponent {
             list.node(UiTreeNode.of("task-monitor-recent-none", "Nothing has finished yet."));
             return list;
         }
-        for (TaskView view : snapshot.recent()) {
+        for (TaskEntry view : snapshot.recent()) {
             UiTreeNode node = UiTreeNode.of("task-" + view.id(), view.label()).icon(icon(view.task()));
             node.labelNode(row(view, null, snapshot.at()));
             node.withCssClass("task-monitor-node task-monitor-node--" + view.status().name().toLowerCase(Locale.ROOT));
@@ -210,7 +210,7 @@ public final class TaskMonitorComponent {
 
     static List<String> order(Snapshot snapshot) {
         List<String> ids = new ArrayList<>();
-        for (TaskView v : snapshot.active()) ids.add(v.id());
+        for (TaskEntry v : snapshot.active()) ids.add(v.id());
         return ids;
     }
 }

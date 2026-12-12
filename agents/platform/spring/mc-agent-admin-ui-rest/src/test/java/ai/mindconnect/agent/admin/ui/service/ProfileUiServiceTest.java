@@ -1,14 +1,14 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
-import ai.mindconnect.agent.admin.setup.UserTools;
-import ai.mindconnect.agent.admin.ui.component.EnvironmentVariables;
-import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.admin.setup.UserToolAccount;
+import ai.mindconnect.agent.admin.ui.component.EnvironmentVariableComponent;
+import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.credentials.port.in.ConnectionService;
@@ -57,16 +57,16 @@ class ProfileUiServiceTest {
     private final ProfileUiService service = service(true, UserTimeZone.system());
 
     private ProfileUiService service(boolean authEnabled, UserTimeZone userTimeZone) {
-        ToolConnections connections = new ToolConnections(Optional::empty,
+        ToolConnectionService connections = new ToolConnectionService(Optional::empty,
                 Optional::empty, null);
-        UserTools userTools = new UserTools(Optional::empty,
+        UserToolAccount userToolAccount = new UserToolAccount(Optional::empty,
                 Optional::empty, connections,
                 Optional::empty);
         return new ProfileUiService(users,
-                new NamespaceOffer(namespaces, HostNamespaces.none(), ScopeSupplier.fixed(Namespace.DEFAULT), () -> null),
+                new NamespaceOffer(namespaces, HostNamespaceResolver.none(), ScopeSupplier.fixed(Namespace.DEFAULT), () -> null),
                 new ApiTokenUiService(tokens, Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://mc.example.test",
                         authEnabled),
-                new ConnectionUiService(connections), new UserToolUiService(userTools),
+                new ConnectionUiService(connections), new UserToolUiService(userToolAccount),
                 new UserMemoryUiService(Optional::empty, Optional::empty), userTimeZone);
     }
 
@@ -141,7 +141,7 @@ class ProfileUiServiceTest {
         namespaces.create("gamma", null, UserId.of("bob"));
 
         assertThat(page("alice")).contains("ACME Corp").contains("\"beta\"").doesNotContain("gamma")
-                .contains("Switch to").contains(NamespacesPage.API + "/switch/{id}");
+                .contains("Switch to").contains(NamespaceListPage.API + "/switch/{id}");
     }
 
     /** The page had grown into one long scroll; each concern is a tab now, and a tab id never clashes with a table replaced in place. */
@@ -169,12 +169,12 @@ class ProfileUiServiceTest {
 
         String page = page("alice");
 
-        assertThat(page).contains("\"" + EnvironmentVariables.namespaceTableId(new Namespace("acme")) + "\"")
+        assertThat(page).contains("\"" + EnvironmentVariableComponent.namespaceTableId(new Namespace("acme")) + "\"")
                 .contains("Variables of ACME Corp")
                 .contains("OPENAI_API_KEY")
-                .contains(NamespacesPage.API + "/acme/environment")
+                .contains(NamespaceListPage.API + "/acme/environment")
                 .doesNotContain("Variables of Beta Team")
-                .doesNotContain(EnvironmentVariables.namespaceTableId(Namespace.DEFAULT))
+                .doesNotContain(EnvironmentVariableComponent.namespaceTableId(Namespace.DEFAULT))
                 .doesNotContain("sk-acme");
 
         assertThat(page("carol")).contains("You are not an admin of any namespace");

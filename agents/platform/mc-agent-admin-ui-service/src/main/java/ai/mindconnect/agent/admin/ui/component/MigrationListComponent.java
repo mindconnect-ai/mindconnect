@@ -61,7 +61,7 @@ public final class MigrationListComponent implements UiComponent {
             for (PendingMigration p : typePending) {
                 groupList.item(migrationItem(p));
             }
-            list.item(CollapsibleGroups.item(gid, type.label(), typePending.size(), groupList));
+            list.item(CollapsibleGroup.item(gid, type.label(), typePending.size(), groupList));
         });
         return list;
     }
@@ -87,9 +87,9 @@ public final class MigrationListComponent implements UiComponent {
                 patch.patch(UiPatch.Operation.remove(gid));
             } else {
                 patch.patch(UiPatch.Operation.remove(applied.id()));
-                String summaryId = CollapsibleGroups.summaryId(gid);
+                String summaryId = CollapsibleGroup.summaryId(gid);
                 patch.patch(UiPatch.Operation.replace(summaryId,
-                        UiText.of(summaryId, CollapsibleGroups.summary(applied.entityType().label(), (int) left))));
+                        UiText.of(summaryId, CollapsibleGroup.summary(applied.entityType().label(), (int) left))));
             }
         }
         // Replaced whole: header actions are not in the renderer's model

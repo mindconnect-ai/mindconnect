@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.admin.ui.page;
 
-import ai.mindconnect.agent.admin.ui.component.EnvironmentVariables;
-import ai.mindconnect.agent.admin.ui.component.InviteForm;
+import ai.mindconnect.agent.admin.ui.component.EnvironmentVariableComponent;
+import ai.mindconnect.agent.admin.ui.component.InviteFormComponent;
 import ai.mindconnect.agent.admin.ui.AdminLayout;
 import ai.mindconnect.agent.admin.ui.AdminPage;
-import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
-import ai.mindconnect.agent.admin.ui.component.UserToolsComponent;
+import ai.mindconnect.agent.admin.ui.component.ConnectionListComponent;
+import ai.mindconnect.agent.admin.ui.component.UserToolListComponent;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.Actor;
@@ -78,9 +78,9 @@ public class ProfilePage extends AdminPage {
     private final Namespace defaultNamespace;
     private final boolean defaultOpen;
     private final Namespace active;
-    private final List<ConnectionsComponent.Card> connections;
+    private final List<ConnectionListComponent.Card> connections;
     private final boolean connectionStore;
-    private final List<UserToolsComponent.Row> userTools;
+    private final List<UserToolListComponent.Row> userTools;
     private final Map<String, java.util.Set<String>> toolCatalogue;
     private final boolean userToolStore;
     /** Null leaves the time zone form out. */
@@ -118,8 +118,8 @@ public class ProfilePage extends AdminPage {
      * @param connectionStore false on a host that keeps no connections; the tab says so
      * @param userToolStore   false on a host that keeps no per-user tools; the tab says so
      */
-    public record ToolSetup(List<ConnectionsComponent.Card> connections,
-                            boolean connectionStore, List<UserToolsComponent.Row> userTools,
+    public record ToolSetup(List<ConnectionListComponent.Card> connections,
+                            boolean connectionStore, List<UserToolListComponent.Row> userTools,
                             Map<String, java.util.Set<String>> catalogue, boolean userToolStore) { }
 
     public ProfilePage(Account account, NamespaceChoice namespaceChoice, ToolSetup toolSetup) {
@@ -188,9 +188,9 @@ public class ProfilePage extends AdminPage {
                 .section("profile-tab-namespaces", "Namespaces",
                         namespaces(me, namespaces, defaultNamespace, defaultOpen, active))
                 .section("profile-tab-my-tools", "My tools",
-                        UserToolsComponent.render(userTools, toolCatalogue, userToolStore))
+                        UserToolListComponent.render(userTools, toolCatalogue, userToolStore))
                 .section("profile-tab-connections", "Connections",
-                        ConnectionsComponent.render(connections, connectionStore))
+                        ConnectionListComponent.render(connections, connectionStore))
                 .section("profile-tab-variables", "Your variables",
                         UiStack.of("profile-variables").gap(20)
                                 .child(environment(user == null ? Map.of() : user.environment())))
@@ -229,7 +229,7 @@ public class ProfilePage extends AdminPage {
             return stack;
         }
         for (NamespaceDefinition ns : created) {
-            stack.child(EnvironmentVariables.namespaceTable(ns, NamespacesPage.API));
+            stack.child(EnvironmentVariableComponent.namespaceTable(ns, NamespaceListPage.API));
         }
         return stack;
     }
@@ -276,7 +276,7 @@ public class ProfilePage extends AdminPage {
                 .column(UiTable.Column.text("members", "Members"))
                 .column(UiTable.Column.text("created", "Created"))
                 .rowAction(UiAction.secondary("switch", "Switch to").icon("arrow-right")
-                        .dispatch("POST", NamespacesPage.API + "/switch/{id}"))
+                        .dispatch("POST", NamespaceListPage.API + "/switch/{id}"))
                 .rowAction(UiAction.secondary("leave", "Leave").icon("log-out")
                         .confirm("Leave this namespace? You will need a new invitation to come back.")
                         .dispatch("POST", API + "/namespaces/{id}/leave"))
@@ -314,14 +314,14 @@ public class ProfilePage extends AdminPage {
      * namespace's and the server's values. Names only: a value is never shown again.
      */
     public static UiNode environment(Map<String, String> environment) {
-        return EnvironmentVariables.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
+        return EnvironmentVariableComponent.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
                 API + "/environment",
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
     }
 
     /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
     public static UiForm environmentForm(String error) {
-        return EnvironmentVariables.form(ENVIRONMENT_FORM_ID, error, API + "/environment",
+        return EnvironmentVariableComponent.form(ENVIRONMENT_FORM_ID, error, API + "/environment",
                 API + "/environment/dialog/close");
     }
 
@@ -363,7 +363,7 @@ public class ProfilePage extends AdminPage {
     /** The body of the invite dialog for {@code ns}; {@code error} keeps it open with the reason. */
     public static UiForm inviteForm(NamespaceDefinition ns, String error) {
         String id = ns.id().value();
-        return InviteForm.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
+        return InviteFormComponent.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
                 .action(UiAction.secondary("cancel", "Cancel")
                         .dispatch("POST", API + "/namespaces/dialog/close"));
     }

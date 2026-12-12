@@ -13,8 +13,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.ui.shared.ChatConnections;
-import ai.mindconnect.agent.ui.shared.ConnectionChips;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -47,16 +47,16 @@ public class AgentToolPickerUiService {
     private final AgentDetailView detail;
     private final AgentService agentService;
     /** Whether the accounts behind each group still work, for whoever opens the picker. */
-    private final ConnectionChips connectionChips;
+    private final ConnectionChipComponent connectionChipComponent;
 
     /** @param connections optional: without them no group shows whether its accounts work */
     public AgentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
-                                    AgentDetailView detail, Supplier<Optional<ChatConnections>> connections) {
+                                    AgentDetailView detail, Supplier<Optional<ChatConnectionSource>> connections) {
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
         this.agentService = agentService;
-        this.connectionChips = new ConnectionChips(toolRegistry, connections.get().orElse(ChatConnections.NONE));
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, connections.get().orElse(ChatConnectionSource.NONE));
     }
 
     /** A patch over the page, so the tool table behind it stays. */
@@ -118,7 +118,7 @@ public class AgentToolPickerUiService {
                 ToolPickerComponent.subgroups(toolRegistry, byGroup),
                 (tool, state) -> AgentToolPickerRoutes.setTool(agentId, tool, state),
                 (group, state) -> AgentToolPickerRoutes.setToolGroup(agentId, group, state),
-                connectionChips.forPicker(user, byGroup));
+                connectionChipComponent.forPicker(user, byGroup));
     }
 
     private Map<String, Set<String>> offeredByGroup() {

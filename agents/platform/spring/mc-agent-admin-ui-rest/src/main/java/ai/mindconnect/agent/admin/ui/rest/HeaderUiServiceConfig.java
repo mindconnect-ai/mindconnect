@@ -5,7 +5,7 @@ import ai.mindconnect.agent.admin.service.NamespaceSeeder;
 import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.admin.ui.BuildInfo;
-import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
+import ai.mindconnect.agent.admin.ui.page.ExtensionListPage;
 import ai.mindconnect.agent.admin.ui.service.AboutUiService;
 import ai.mindconnect.agent.admin.ui.service.ApiExplorerUiService;
 import ai.mindconnect.agent.admin.ui.service.ExtensionUiService;
@@ -63,7 +63,7 @@ public class HeaderUiServiceConfig {
                                           ObjectProvider<ContributionChecker> checker,
                                           ObjectProvider<NamespaceSeeding> seeding) {
         return new ExtensionUiService(extensionService,
-                manifests -> new ExtensionsPage.Classpath(audit.getIfAvailable(ExtensionAudit::clean).unmanaged(),
+                manifests -> new ExtensionListPage.Classpath(audit.getIfAvailable(ExtensionAudit::clean).unmanaged(),
                         Optional.ofNullable(checker.getIfAvailable()).map(check -> check.checkAll(manifests))
                                 .orElse(Map.of())),
                 () -> Optional.ofNullable(seeding.getIfAvailable()).flatMap(NamespaceSeeding::extensionsChanged)

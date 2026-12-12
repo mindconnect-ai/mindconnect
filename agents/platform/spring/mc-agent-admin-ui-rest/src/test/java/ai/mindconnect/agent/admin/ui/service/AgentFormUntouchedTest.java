@@ -72,7 +72,7 @@ class AgentFormUntouchedTest {
     private static Map<String, Object> untouched(UiNode rendered) {
         UiForm form = rendered instanceof UiForm f ? f : ((UiStack) rendered).getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();
-        return new HashMap<>(FormChanges.shown(form));
+        return new HashMap<>(FormDiff.shown(form));
     }
 
     private ManagedAgent saved(ManagedAgent agent, List<ManagedAgent> all, Map<String, Object> body) {

@@ -53,7 +53,7 @@ class MigrationServiceApplyFieldTest {
                 new InMemorySkillRepository(ScopeSupplier.local()),
                 new InMemoryWorkflowDataRepository(),
                 mapper,
-                Optional.empty(), new BundledSeeds(mapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+                Optional.empty(), new BundledSeedReader(mapper, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve,
                         new JsonMapperFactory(List.of(new LlmJsonModule()))));
     }
 

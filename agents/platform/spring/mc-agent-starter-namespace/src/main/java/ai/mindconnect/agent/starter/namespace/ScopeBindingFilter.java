@@ -57,16 +57,16 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     /** Where a user's last choice is kept; null when the host has no user records. */
     private final UserService userService;
     /** Which host stands for which namespace; never null, empty for an installation without brands. */
-    private final HostNamespaces hosts;
+    private final HostNamespaceResolver hostNamespaceResolver;
     /** The claim of the caller's token that lists their groups; null where none is configured. */
     private final TokenGroupClaim tokenGroupClaim;
 
     public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService,
-                              HostNamespaces hosts, TokenGroupClaim tokenGroupClaim) {
+                              HostNamespaceResolver hostNamespaceResolver, TokenGroupClaim tokenGroupClaim) {
         this.scope = Objects.requireNonNull(scope, "scope");
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = userService;
-        this.hosts = hosts == null ? HostNamespaces.none() : hosts;
+        this.hostNamespaceResolver = hostNamespaceResolver == null ? HostNamespaceResolver.none() : hostNamespaceResolver;
         this.tokenGroupClaim = tokenGroupClaim;
     }
 
@@ -158,14 +158,14 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
             return;
         }
-        Namespace brand = hosts.namespaceOf(request.getServerName()).orElse(null);
+        Namespace brand = hostNamespaceResolver.namespaceOf(request.getServerName()).orElse(null);
         Namespace fallback = brand != null ? brand : namespaceService.defaultNamespace();
         Namespace namespace;
         if (user == null) {
             namespace = fallback;
         } else if (named.isPresent()) {
             namespace = named.get();
-            if (!hosts.serves(request.getServerName(), namespace, namespaceService)) {
+            if (!hostNamespaceResolver.serves(request.getServerName(), namespace, namespaceService)) {
                 log.debug("{} asked for namespace '{}', which this address does not serve",
                         user.value(), namespace.value());
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
@@ -238,7 +238,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
      * address does not carry over to this one.
      */
     private boolean reachableHere(HttpServletRequest request, UserId user, Namespace namespace) {
-        return hosts.serves(request.getServerName(), namespace, namespaceService)
+        return hostNamespaceResolver.serves(request.getServerName(), namespace, namespaceService)
                 && namespaceService.canAccess(user, namespace);
     }
 

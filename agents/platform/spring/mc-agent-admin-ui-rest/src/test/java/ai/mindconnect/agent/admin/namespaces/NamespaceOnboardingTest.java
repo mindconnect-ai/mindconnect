@@ -49,8 +49,8 @@ class NamespaceOnboardingTest {
             "erni.example", List.of(Email.of("chief@erni.example")));
 
     /** What the Admin UI answers on this installation: the brand erni owns the namespace erni. */
-    private final ai.mindconnect.agent.starter.namespace.HostNamespaces hosts =
-            new BrandHostNamespaces(branding());
+    private final ai.mindconnect.agent.starter.namespace.HostNamespaceResolver hosts =
+            new BrandHostNamespaceResolver(branding());
 
     private final NamespaceOnboarding onboarding = new NamespaceOnboarding(namespaces, users, branding(), hosts);
 

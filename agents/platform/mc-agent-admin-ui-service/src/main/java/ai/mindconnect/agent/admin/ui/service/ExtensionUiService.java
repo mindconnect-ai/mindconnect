@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
+import ai.mindconnect.agent.admin.ui.page.ExtensionListPage;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.port.in.ExtensionService;
@@ -25,17 +25,17 @@ import java.util.function.Supplier;
  * to. After a switch the namespace at hand gets the content now due right
  * away, every other namespace on its next use.
  */
-@UiEndpoint(name = "Extension", value = ExtensionsPage.NAVIGATE, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Extension", value = ExtensionListPage.NAVIGATE, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ExtensionUiService {
 
     private final ExtensionService extensionService;
     /** What a look at the classpath finds about these manifests: unclaimed jars, contribution checks. */
-    private final Function<List<ExtensionManifest>, ExtensionsPage.Classpath> classpath;
+    private final Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpath;
     /** Seeds what a switch made due in the namespace at hand, and names what it installed. */
     private final Supplier<List<String>> seedHere;
 
     public ExtensionUiService(ExtensionService extensionService,
-                              Function<List<ExtensionManifest>, ExtensionsPage.Classpath> classpath,
+                              Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpath,
                               Supplier<List<String>> seedHere) {
         this.extensionService = extensionService;
         this.classpath = classpath;
@@ -45,7 +45,7 @@ public class ExtensionUiService {
     @UiGet
     public UiPage list() {
         List<ExtensionService.Status> statuses = extensionService.list();
-        return new ExtensionsPage(statuses, extensionService.registry().problems(),
+        return new ExtensionListPage(statuses, extensionService.registry().problems(),
                 classpath.apply(statuses.stream().map(ExtensionService.Status::manifest).toList()),
                 extensionService.inBrandNamespace()).render();
     }

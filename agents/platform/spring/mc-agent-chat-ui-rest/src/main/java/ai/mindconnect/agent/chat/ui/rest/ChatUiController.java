@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat.ui.rest;
 
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
-import ai.mindconnect.agent.ui.shared.ConnectionChips;
+import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import java.util.Optional;
 
@@ -11,9 +11,9 @@ import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.service.*;
-import ai.mindconnect.agent.ui.shared.ChatConnections;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.agent.ui.shared.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.common.DomainException;
 import java.nio.file.Path;
@@ -97,8 +97,8 @@ public class ChatUiController {
     private final SessionStreams sessionStreams;
 
     private final SessionFileService sessionFileService;
-    /** {@link ChatHostLinks#NONE} in a standalone chat app. */
-    private final ChatHostLinks hostLinks;
+    /** {@link ChatHost#NONE} in a standalone chat app. */
+    private final ChatHost chatHost;
     private final ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService;
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
@@ -107,7 +107,7 @@ public class ChatUiController {
 
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
     private String voicePath;
-    private ConnectionChips connectionChips;
+    private ConnectionChipComponent connectionChipComponent;
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                              SessionTurns sessionTurns,
@@ -120,7 +120,7 @@ public class ChatUiController {
                              ActiveStreams activeStreams,
                              SessionStreams sessionStreams,
                              SessionFileService sessionFileService,
-                             org.springframework.beans.factory.ObjectProvider<ChatHostLinks> hostLinks,
+                             org.springframework.beans.factory.ObjectProvider<ChatHost> chatHost,
                              ai.mindconnect.llm.management.port.in.LlmConfigService llmConfigService,
                              ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry,
                              org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.management.directory.WorkingDirBrowser> dirBrowser) {
@@ -140,11 +140,11 @@ public class ChatUiController {
         this.traceRepository = traceRepository;
         this.activeStreams = activeStreams;
         this.sessionStreams = sessionStreams;
-        this.hostLinks = hostLinks.getIfAvailable(() -> ChatHostLinks.NONE);
+        this.chatHost = chatHost.getIfAvailable(() -> ChatHost.NONE);
         this.llmConfigService = llmConfigService;
         this.toolRegistry = toolRegistry;
-        this.connectionChips = new ConnectionChips(toolRegistry,
-                ChatConnections.NONE);
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
+                ChatConnectionSource.NONE);
     }
 
     /**
@@ -171,9 +171,9 @@ public class ChatUiController {
      * the composer. Set by method for the same reason; none on a host that keeps no accounts.
      */
     @org.springframework.beans.factory.annotation.Autowired
-    void connections(org.springframework.beans.factory.ObjectProvider<ChatConnections> connections) {
-        this.connectionChips = new ConnectionChips(toolRegistry,
-                connections.getIfAvailable(() -> ChatConnections.NONE));
+    void connections(org.springframework.beans.factory.ObjectProvider<ChatConnectionSource> connections) {
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
+                connections.getIfAvailable(() -> ChatConnectionSource.NONE));
     }
 
     /**
@@ -660,7 +660,7 @@ public class ChatUiController {
         List<Interruption> open = sessionStreams.watch(SessionOwnership.channelOf(chatId))
                 .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.open(chatId));
         var chat = buildChatPage(session, agent);
-        var connectionBadge = connectionChips.badge(session.userId(), agent.definition().tools().stream()
+        var connectionBadge = connectionChipComponent.badge(session.userId(), agent.definition().tools().stream()
                 .map(ai.mindconnect.agent.loop.domain.ToolBinding::toolName).toList()).orElse(null);
         var branches = ChatForks.around(sessionManagement, session);
         List<ManagedSession> listed = new ArrayList<>(sessions);
@@ -938,7 +938,7 @@ public class ChatUiController {
                 ToolPickerComponent.subgroups(toolRegistry, byGroup),
                 (tool, state) -> trigger(on(ChatUiController.class).setTool(sessionId, tool, state, null)),
                 (group, state) -> trigger(on(ChatUiController.class).setToolGroup(sessionId, group, state, null)),
-                connectionChips.forPicker(session.userId(), byGroup));
+                connectionChipComponent.forPicker(session.userId(), byGroup));
     }
 
     private java.util.Set<String> offeredToolNames() {
@@ -1215,7 +1215,7 @@ public class ChatUiController {
                 objectMapper)
                 .withModelLabel(ModelLabel.of(
                         llmConfigService, environment, ChatAgent.model(agent)))
-                .withHostLinks(hostLinks)
+                .withChatHost(chatHost)
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
         page.withDirChoice(workingDirPolicy.allowsChoice());

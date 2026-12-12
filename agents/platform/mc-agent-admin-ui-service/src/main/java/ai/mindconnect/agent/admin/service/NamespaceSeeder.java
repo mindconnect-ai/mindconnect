@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.admin.service.BundledSeeds.Kind;
-import ai.mindconnect.agent.admin.service.BundledSeeds.Seed;
+import ai.mindconnect.agent.admin.service.BundledSeedReader.Kind;
+import ai.mindconnect.agent.admin.service.BundledSeedReader.Seed;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -29,7 +29,7 @@ import java.util.Set;
 
 /**
  * Installs into the namespace at hand the bundled records ({@code initial-data/**}
- * of every jar, see {@link BundledSeeds}) that the namespace <em>never had</em>.
+ * of every jar, see {@link BundledSeedReader}) that the namespace <em>never had</em>.
  *
  * <p>Per seed, in this order:
  * <ol>
@@ -84,7 +84,7 @@ public class NamespaceSeeder {
         }
     }
 
-    private final BundledSeeds seeds;
+    private final BundledSeedReader bundledSeedReader;
     private final LlmConfigRepository llmConfigRepository;
     private final AgentManagement agentManagement;
     private final SkillRepository skillRepository;
@@ -92,10 +92,10 @@ public class NamespaceSeeder {
     private final InstalledSeedRepository installedSeedRepository;
     private final ExtensionService extensionService;
 
-    public NamespaceSeeder(BundledSeeds seeds, LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
+    public NamespaceSeeder(BundledSeedReader bundledSeedReader, LlmConfigRepository llmConfigRepository, AgentManagement agentManagement,
                            SkillRepository skillRepository, WorkflowDataRepository workflowDataRepository,
                            InstalledSeedRepository installedSeedRepository, ExtensionService extensionService) {
-        this.seeds = Objects.requireNonNull(seeds, "seeds");
+        this.bundledSeedReader = Objects.requireNonNull(bundledSeedReader, "bundledSeedReader");
         this.llmConfigRepository = Objects.requireNonNull(llmConfigRepository, "llmConfigRepository");
         this.agentManagement = Objects.requireNonNull(agentManagement, "agentManagement");
         this.skillRepository = Objects.requireNonNull(skillRepository, "skillRepository");
@@ -119,7 +119,7 @@ public class NamespaceSeeder {
         int present = 0;
         int installedBefore = 0;
 
-        for (Seed<?> seed : seeds.all()) {
+        for (Seed<?> seed : bundledSeedReader.all()) {
             String key = seed.key();
             if (!seen.add(key)) continue; // two jars ship one name: the first one found counts
             List<ExtensionService.Status> owners = claims.getOrDefault(key, List.of());

@@ -76,7 +76,7 @@ public class VectorStoreTemplateUiService {
                 .withIngestionWorkflow(body.str("ingestionWorkflow"))
                 .withMetadata(metadata)
                 .withIndex(body.str("index"));
-        Long version = VersionedForms.version(body);
+        Long version = VersionedForm.version(body);
         if (version != null) {
             template = template.withVersion(version);
         }
@@ -89,7 +89,7 @@ public class VectorStoreTemplateUiService {
                         + "another name.").title("Not saved")));
             }
             if (e.storedVersion() != 0) {
-                return UiResponse.patch(VersionedForms.changedMeanwhile("Template '" + templateName + "'"));
+                return UiResponse.patch(VersionedForm.changedMeanwhile("Template '" + templateName + "'"));
             }
             // Nothing stored under this name: the edit renamed the template — a new one.
             vectorStoreService.saveTemplate(template.withVersion(0L));

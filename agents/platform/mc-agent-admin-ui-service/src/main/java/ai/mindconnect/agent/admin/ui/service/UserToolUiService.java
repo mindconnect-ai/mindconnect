@@ -7,8 +7,8 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
 import java.util.Set;
 import ai.mindconnect.agent.tool.service.ToolBundles;
-import ai.mindconnect.agent.admin.setup.UserTools;
-import ai.mindconnect.agent.admin.ui.component.UserToolsComponent;
+import ai.mindconnect.agent.admin.setup.UserToolAccount;
+import ai.mindconnect.agent.admin.ui.component.UserToolListComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -39,61 +39,61 @@ import java.util.Optional;
  * <p>Everything acts on the caller's own bindings; an id that is not theirs is
  * answered like one that does not exist.
  */
-@UiEndpoint(name = "UserTool", value = UserToolsComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "UserTool", value = UserToolListComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class UserToolUiService {
 
     static final String DIALOG_ID = "user-tool-dialog";
 
-    private final UserTools userTools;
+    private final UserToolAccount userToolAccount;
 
-    public UserToolUiService(UserTools userTools) {
-        this.userTools = Objects.requireNonNull(userTools, "userTools");
+    public UserToolUiService(UserToolAccount userToolAccount) {
+        this.userToolAccount = Objects.requireNonNull(userToolAccount, "userToolAccount");
     }
 
     @UiGet("/new")
     public UiPatch pick() {
-        ToolBundles bundles = userTools.bundles();
+        ToolBundles bundles = userToolAccount.bundles();
         if (bundles.isEmpty()) {
             return UiPatch.of().toast(UiToast.info("This installation offers no tools to add.")
                     .title("Nothing to add"));
         }
-        return dialog("Add tools", UserToolsComponent.pickForm(bundles, null));
+        return dialog("Add tools", UserToolListComponent.pickForm(bundles, null));
     }
 
     /** One single tool gets the full form; a set or several picks land as one row per pick. */
     @UiPost("/new")
     public UiPatch configure(@UiValue UserId me, Map<String, Object> raw) {
-        ToolBundles bundles = userTools.bundles();
+        ToolBundles bundles = userToolAccount.bundles();
         List<String> picks = new FormBody(raw).strList("picks").stream()
                 .filter(key -> bundles.find(key).isPresent()).toList();
         if (picks.isEmpty()) {
-            return dialog("Add tools", UserToolsComponent.pickForm(bundles, "Pick something from the list."));
+            return dialog("Add tools", UserToolListComponent.pickForm(bundles, "Pick something from the list."));
         }
         if (picks.size() == 1 && !ToolBundles.isSet(picks.get(0))) {
             String toolName = bundles.expand(picks).get(0);
-            return dialog("Add " + toolName, UserToolsComponent.form(toolName,
-                    userTools.connectionSpecOf(toolName), userTools.connectionsFor(me, toolName), null, null));
+            return dialog("Add " + toolName, UserToolListComponent.form(toolName,
+                    userToolAccount.connectionSpecOf(toolName), userToolAccount.connectionsFor(me, toolName), null, null));
         }
         List<String> names = picks.stream().map(this::nameOf).toList();
         Optional<ConnectionSpec> shared = sharedSpec(names);
-        return dialog("Add to your account", UserToolsComponent.bundleForm(names, bundles, shared,
-                shared.isPresent() ? userTools.connectionsFor(me, names.get(0)) : List.of(), null));
+        return dialog("Add to your account", UserToolListComponent.bundleForm(names, bundles, shared,
+                shared.isPresent() ? userToolAccount.connectionsFor(me, names.get(0)) : List.of(), null));
     }
 
     /** Several at once, one row each; a name already in the account is left as it is. */
     @UiPost("/add-many")
     public UiPatch addMany(@UiValue UserId me, Map<String, Object> raw) {
-        UserToolService service = userTools.service().orElse(null);
+        UserToolService service = userToolAccount.service().orElse(null);
         FormBody body = new FormBody(raw);
         String picked = body.str("picks");
         List<String> names = picked == null ? List.of()
                 : java.util.Arrays.stream(picked.split(",")).map(String::strip)
-                        .filter(userTools::isKnown).toList();
+                        .filter(userToolAccount::isKnown).toList();
         if (service == null || names.isEmpty()) {
             return UiPatch.of().toast(UiToast.error("Nothing to add.").title("Nothing added"));
         }
         Set<String> present = new java.util.HashSet<>();
-        userTools.of(me).forEach(tool -> present.add(tool.effectiveName()));
+        userToolAccount.of(me).forEach(tool -> present.add(tool.effectiveName()));
         int added = 0;
         for (String name : names) {
             if (!present.add(name)) continue;
@@ -120,7 +120,7 @@ public class UserToolUiService {
         Set<String> in = new java.util.HashSet<>(body.strList("members"));
         Set<String> asks = new java.util.HashSet<>(body.strList("asks"));
         Map<String, UserTool.Member> members = new java.util.LinkedHashMap<>();
-        for (String tool : userTools.membersOf(key)) {
+        for (String tool : userToolAccount.membersOf(key)) {
             boolean enabled = in.isEmpty() || in.contains(tool);   // no group rendered at all: everything in
             Boolean ask = asks.contains(tool) ? Boolean.TRUE : null;
             if (!enabled || ask != null) members.put(tool, new UserTool.Member(enabled, ask));
@@ -129,11 +129,11 @@ public class UserToolUiService {
     }
 
     private String rowName(UserTool tool) {
-        return ToolBundles.isSet(tool.toolName()) ? userTools.bundles().label(tool.toolName()) : tool.effectiveName();
+        return ToolBundles.isSet(tool.toolName()) ? userToolAccount.bundles().label(tool.toolName()) : tool.effectiveName();
     }
 
     private String nameOf(String pick) {
-        return ToolBundles.isSet(pick) ? pick : userTools.bundles().expand(List.of(pick)).get(0);
+        return ToolBundles.isSet(pick) ? pick : userToolAccount.bundles().expand(List.of(pick)).get(0);
     }
 
     /** The one connection kind all of them run on — or empty, when they differ or need none. */
@@ -141,7 +141,7 @@ public class UserToolUiService {
         Set<String> providers = new java.util.HashSet<>();
         Optional<ConnectionSpec> first = Optional.empty();
         for (String name : names) {
-            Optional<ConnectionSpec> spec = userTools.connectionSpecOf(name);
+            Optional<ConnectionSpec> spec = userToolAccount.connectionSpecOf(name);
             if (spec.isEmpty()) return Optional.empty();
             providers.add(spec.get().provider());
             if (first.isEmpty()) first = spec;
@@ -153,8 +153,8 @@ public class UserToolUiService {
     @UiPost("/add/{toolName}")
     public UiPatch add(@UiValue UserId me, String toolName,
                        Map<String, Object> raw) {
-        UserToolService service = userTools.service().orElse(null);
-        if (service == null || !userTools.isKnown(toolName)) {
+        UserToolService service = userToolAccount.service().orElse(null);
+        if (service == null || !userToolAccount.isKnown(toolName)) {
             return UiPatch.of().toast(UiToast.error("No such tool: " + toolName).title("Nothing added"));
         }
         FormBody body = new FormBody(raw);
@@ -168,26 +168,26 @@ public class UserToolUiService {
                             "\"" + created.effectiveName() + "\" is in your chats from the next message on.")
                     .title("Tool added"));
         } catch (IllegalArgumentException e) {
-            return dialog("Add " + toolName, UserToolsComponent.form(toolName,
-                    userTools.connectionSpecOf(toolName), userTools.connectionsFor(me, toolName),
+            return dialog("Add " + toolName, UserToolListComponent.form(toolName,
+                    userToolAccount.connectionSpecOf(toolName), userToolAccount.connectionsFor(me, toolName),
                     null, e.getMessage()));
         }
     }
 
     @UiGet("/{id}/edit")
     public UiPatch edit(@UiValue UserId me, String id) {
-        return userTools.find(me, UserToolId.of(id))
-                .map(tool -> dialog("Edit " + rowName(tool), UserToolsComponent.form(
-                        tool.toolName(), userTools.connectionSpecOf(tool.toolName()),
-                        userTools.connectionsFor(me, tool.toolName()), tool, null, userTools.bundles())))
+        return userToolAccount.find(me, UserToolId.of(id))
+                .map(tool -> dialog("Edit " + rowName(tool), UserToolListComponent.form(
+                        tool.toolName(), userToolAccount.connectionSpecOf(tool.toolName()),
+                        userToolAccount.connectionsFor(me, tool.toolName()), tool, null, userToolAccount.bundles())))
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
     @UiPost("/{id}")
     public UiPatch update(@UiValue UserId me, String id,
                           Map<String, Object> raw) {
-        UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
-        UserToolService service = userTools.service().orElse(null);
+        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
+        UserToolService service = userToolAccount.service().orElse(null);
         if (stored == null || service == null) {
             return UiPatch.of().toast(gone());
         }
@@ -203,31 +203,31 @@ public class UserToolUiService {
             }
             return refreshed(me).toast(UiToast.success("Saved.").title(stored.effectiveName()));
         } catch (IllegalArgumentException e) {
-            return dialog("Edit " + stored.effectiveName(), UserToolsComponent.form(
-                    stored.toolName(), userTools.connectionSpecOf(stored.toolName()),
-                    userTools.connectionsFor(me, stored.toolName()), stored, e.getMessage()));
+            return dialog("Edit " + stored.effectiveName(), UserToolListComponent.form(
+                    stored.toolName(), userToolAccount.connectionSpecOf(stored.toolName()),
+                    userToolAccount.connectionsFor(me, stored.toolName()), stored, e.getMessage()));
         }
     }
 
     @UiPost("/{id}/toggle")
     public UiPatch toggle(@UiValue UserId me, String id) {
-        UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
+        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
         boolean nowOn = !stored.offered();
-        userTools.service().ifPresent(service -> service.setEnabled(me, stored.id(), nowOn));
+        userToolAccount.service().ifPresent(service -> service.setEnabled(me, stored.id(), nowOn));
         return refreshed(me).toast(UiToast.success("\"" + stored.effectiveName() + "\" is now "
                 + (nowOn ? "offered in your chats." : "out of your chats.")).title("Changed"));
     }
 
     @UiDelete("/{id}")
     public UiPatch remove(@UiValue UserId me, String id) {
-        UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
+        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        userTools.service().ifPresent(service -> service.delete(me, stored.id()));
+        userToolAccount.service().ifPresent(service -> service.delete(me, stored.id()));
         return refreshed(me).toast(UiToast.success("\"" + stored.effectiveName() + "\" is gone from your chats.")
                 .title("Removed"));
     }
@@ -250,34 +250,34 @@ public class UserToolUiService {
     private UiPatch refreshed(UserId user) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.replace(UserToolsComponent.TABLE_ID,
-                        UserToolsComponent.table(rows(user), !userTools.catalogue().isEmpty())));
+                .patch(UiPatch.Operation.replace(UserToolListComponent.TABLE_ID,
+                        UserToolListComponent.table(rows(user), !userToolAccount.catalogue().isEmpty())));
     }
 
-    /** What users may add here, as {@link UserTools#catalogue()} answers it. */
+    /** What users may add here, as {@link UserToolAccount#catalogue()} answers it. */
     public Map<String, Set<String>> catalogue() {
-        return userTools.catalogue();
+        return userToolAccount.catalogue();
     }
 
     /** Whether this host keeps a user's own tools at all. */
     public boolean available() {
-        return userTools.available();
+        return userToolAccount.available();
     }
 
-    public List<UserToolsComponent.Row> rows(UserId user) {
-        return userTools.of(user).stream().map(tool -> {
-            Optional<ConnectionSpec> spec = userTools.connectionSpecOf(tool.toolName());
-            List<Connection> available = userTools.connectionsFor(user, tool.toolName());
-            String pinned = UserToolsComponent.pinnedAccount(tool);
+    public List<UserToolListComponent.Row> rows(UserId user) {
+        return userToolAccount.of(user).stream().map(tool -> {
+            Optional<ConnectionSpec> spec = userToolAccount.connectionSpecOf(tool.toolName());
+            List<Connection> available = userToolAccount.connectionsFor(user, tool.toolName());
+            String pinned = UserToolListComponent.pinnedAccount(tool);
             Optional<Connection> account = pinned == null
                     ? available.stream().filter(Connection::isDefault).findFirst()
                     : available.stream().filter(c -> c.key().equals(pinned)).findFirst();
             if (ToolBundles.isSet(tool.toolName())) {
-                List<String> members = userTools.membersOf(tool.toolName());
-                return new UserToolsComponent.Row(tool, spec, account, userTools.bundles().label(tool.toolName()),
+                List<String> members = userToolAccount.membersOf(tool.toolName());
+                return new UserToolListComponent.Row(tool, spec, account, userToolAccount.bundles().label(tool.toolName()),
                         members.size() + " tools");
             }
-            return new UserToolsComponent.Row(tool, spec, account);
+            return new UserToolListComponent.Row(tool, spec, account);
         }).toList();
     }
 

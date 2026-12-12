@@ -10,7 +10,7 @@ import ai.mindconnect.agent.admin.service.CallerSessionAccess;
 import ai.mindconnect.agent.admin.service.SessionCostService;
 import ai.mindconnect.agent.admin.ui.component.RoundtripCardComponent;
 import ai.mindconnect.agent.admin.ui.component.TraceTableComponent;
-import ai.mindconnect.agent.admin.ui.page.TracesPage;
+import ai.mindconnect.agent.admin.ui.page.TraceListPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -73,7 +73,7 @@ public class SessionTraceUiService {
         ManagedSession session = accessible(sessionId);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(repository, sessionId);
         String agentName = sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse("(no agent)");
-        var page = new TracesPage(sessionId, agentName, traces, sessionCostService.costOfCalls(traces));
+        var page = new TraceListPage(sessionId, agentName, traces, sessionCostService.costOfCalls(traces));
         if (dialog) return UiResponse.patch(SessionUiService.sessionDialog("Traces", page.render()));
         return UiResponse.page(page.render());
     }

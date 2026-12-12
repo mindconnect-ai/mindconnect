@@ -248,7 +248,7 @@ class ScopeBindingFilterTest {
     }
 
     /** A host that stands for the namespace "erni", as the Admin UI's branding answers it. */
-    private static final HostNamespaces ERNI_HOST = new HostNamespaces() {
+    private static final HostNamespaceResolver ERNI_HOST = new HostNamespaceResolver() {
         @Override public java.util.Optional<Namespace> namespaceOf(String host) {
             return "erni.example.com".equals(host) ? java.util.Optional.of(new Namespace("erni"))
                     : java.util.Optional.empty();

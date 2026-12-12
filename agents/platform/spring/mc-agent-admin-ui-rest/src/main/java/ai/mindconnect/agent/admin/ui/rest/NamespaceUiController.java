@@ -2,10 +2,10 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
-import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
+import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.service.NamespaceLanding;
 import ai.mindconnect.agent.admin.ui.service.NamespaceUiService;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -35,10 +35,10 @@ import java.util.Map;
  * new namespace, and the SPA follows the redirect to a fresh page. The rest of the screen is the UI service's.
  *
  * <p>Creating a namespace stays here whole: whether the user may create one is asked only here
- * ({@code NamespaceCreators}), not by {@link NamespaceService#create}.
+ * ({@code NamespaceCreatorPolicy}), not by {@link NamespaceService#create}.
  */
 @RestController
-@RequestMapping(NamespacesPage.API)
+@RequestMapping(NamespaceListPage.API)
 public class NamespaceUiController {
 
     /** Where a switch lands: the agents of the namespace just entered. */
@@ -47,15 +47,15 @@ public class NamespaceUiController {
     private final NamespaceUiService namespaceUiService;
     private final NamespaceService namespaceService;
     private final UserService userService;
-    private final HostNamespaces hosts;
+    private final HostNamespaceResolver hostNamespaceResolver;
     private final PersonalNamespace personal;
 
     public NamespaceUiController(NamespaceUiService namespaceUiService, NamespaceService namespaceService,
-                                 UserService userService, HostNamespaces hosts, PersonalNamespace personal) {
+                                 UserService userService, HostNamespaceResolver hostNamespaceResolver, PersonalNamespace personal) {
         this.namespaceUiService = namespaceUiService;
         this.namespaceService = namespaceService;
         this.userService = userService;
-        this.hosts = hosts;
+        this.hostNamespaceResolver = hostNamespaceResolver;
         this.personal = personal;
     }
 
@@ -74,16 +74,16 @@ public class NamespaceUiController {
                                          HttpServletRequest request) {
         if (!personal.mayCreate(user)) {
             return ResponseEntity.ok(dialog(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
-                    NamespacesPage.createForm(NamespaceUiService.NOT_A_CREATOR)));
+                    NamespaceListPage.createForm(NamespaceUiService.NOT_A_CREATOR)));
         }
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
             created = namespaceService.create(body.str("id"), body.str("displayName"), user,
-                    hosts.namespaceOf(request.getServerName()).orElse(null));
+                    hostNamespaceResolver.namespaceOf(request.getServerName()).orElse(null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(dialog(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
-                    NamespacesPage.createForm(e.getMessage())));
+                    NamespaceListPage.createForm(e.getMessage())));
         }
         NamespaceSelection.select(request, created.id());
         userService.selectNamespace(user, created.id());

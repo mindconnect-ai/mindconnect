@@ -79,7 +79,7 @@ class ConnectionSetupCheckTest {
     @Test
     void a_host_that_keeps_no_connections_asks_for_none() {
         // Nowhere to attach one: a notice would be a request nobody can fulfil.
-        ToolConnections without = new ToolConnections(provider(registry(EMAIL)), provider((ConnectionService) null), null);
+        ToolConnectionService without = new ToolConnectionService(provider(registry(EMAIL)), provider((ConnectionService) null), null);
         UserSetup setup = new UserSetup(List.of(new ConnectionSetupCheck(without)),
                 provider(notifications));
 
@@ -89,14 +89,14 @@ class ConnectionSetupCheckTest {
 
     @Test
     void the_schema_says_which_fields_are_secret() {
-        assertThat(ToolConnections.secretFields(MAILBOX)).containsExactly("password");
-        assertThat(ToolConnections.secretFields(null)).isEmpty();
+        assertThat(ToolConnectionService.secretFields(MAILBOX)).containsExactly("password");
+        assertThat(ToolConnectionService.secretFields(null)).isEmpty();
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private UserSetup setup(ConnectionSpec... specs) {
-        ToolConnections connections = new ToolConnections(provider(registry(specs)), provider(service), null);
+        ToolConnectionService connections = new ToolConnectionService(provider(registry(specs)), provider(service), null);
         return new UserSetup(List.of(new ConnectionSetupCheck(connections)), provider(notifications));
     }
 

@@ -29,7 +29,7 @@ import java.util.Set;
  * <p>Pages live under {@code /registry}, the actions behind them under
  * {@code /registry/api}, as on the registries' screen.
  */
-@UiEndpoint(name = "RegistryCatalog", value = RegistryListView.BASE)
+@UiEndpoint(name = "RegistryCatalog", value = RegistryListPage.BASE)
 public class RegistryCatalogUiService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistryCatalogUiService.class);
@@ -117,7 +117,7 @@ public class RegistryCatalogUiService {
         if (group == null) {
             return browse(id, query, type);
         }
-        String what = RegistryBrowseView.groupTitle(group);
+        String what = RegistryBrowsePage.groupTitle(group);
         try {
             List<String> missing = missingOf(found.get(), group, query, type);
             ImportReport report = registry.importEntries(found.get().id(), missing,
@@ -160,12 +160,12 @@ public class RegistryCatalogUiService {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
             log.warn("Reading the registry {} failed: {}", source.coordinates(), e.getMessage());
-            return UiPage.of(RegistryListView.BASE + "/" + id,
-                    new RegistryUnreadableView(source, RegistryUiService.message(e)).render());
+            return UiPage.of(RegistryListPage.BASE + "/" + id,
+                    new RegistryUnreadablePage(source, RegistryUiService.message(e)).render());
         }
         List<RegistryEntry> entries = index.search(query, type);
-        return UiPage.of(RegistryListView.BASE + "/" + id,
-                new RegistryBrowseView(source, index, entries, query, type, registry::status,
+        return UiPage.of(RegistryListPage.BASE + "/" + id,
+                new RegistryBrowsePage(source, index, entries, query, type, registry::status,
                         outcome).render());
     }
 
@@ -192,7 +192,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        Set<String> excluded = RegistryEntryView.excludedFrom(body);
+        Set<String> excluded = RegistryEntryPage.excludedFrom(body);
         try {
             ImportReport report = registry.importEntry(found.get().id(), entryId, modeOf(mode), excluded);
             return entryPage(id, entryId, excluded, report, null);
@@ -213,7 +213,7 @@ public class RegistryCatalogUiService {
         if (found.isEmpty()) {
             return registryScreen.list();
         }
-        Set<String> kept = RegistryEntryView.excludedFrom(body);
+        Set<String> kept = RegistryEntryPage.excludedFrom(body);
         try {
             ImportReport report = registry.removeEntry(found.get().id(), entryId, kept);
             return entryPage(id, entryId, kept, report, null);
@@ -234,8 +234,8 @@ public class RegistryCatalogUiService {
         try {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
-            return UiPage.of(RegistryListView.BASE + "/" + id,
-                    new RegistryUnreadableView(source, RegistryUiService.message(e)).render());
+            return UiPage.of(RegistryListPage.BASE + "/" + id,
+                    new RegistryUnreadablePage(source, RegistryUiService.message(e)).render());
         }
         Optional<RegistryEntry> entry = index.find(entryId);
         if (entry.isEmpty()) {
@@ -252,8 +252,8 @@ public class RegistryCatalogUiService {
                 contentsError = RegistryUiService.message(e);
             }
         }
-        return UiPage.of(RegistryListView.BASE + "/" + id + "/entry/" + entryId,
-                new RegistryEntryView(source, index, entry.get(), registry::status,
+        return UiPage.of(RegistryListPage.BASE + "/" + id + "/entry/" + entryId,
+                new RegistryEntryPage(source, index, entry.get(), registry::status,
                         contents, contentsError, excluded, report, error).render());
     }
 

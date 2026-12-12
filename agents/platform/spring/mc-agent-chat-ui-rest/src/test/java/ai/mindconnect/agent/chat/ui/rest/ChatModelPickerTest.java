@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.ui.shared.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,7 +116,7 @@ class ChatModelPickerTest {
                 mock(ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository.class),
                 new ActiveStreams(), new SessionStreams(),
                 mock(SessionFileService.class),
-                beans.getBeanProvider(ChatHostLinks.class), configs,
+                beans.getBeanProvider(ChatHost.class), configs,
                 mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
                 beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
     }

@@ -19,7 +19,7 @@ import java.util.Optional;
  * per brand and created only when they ask for it.
  *
  * <p>Offered only to somebody the installation lets create namespaces
- * ({@link NamespaceCreators}), and of them to somebody listed in at least one namespace — the open
+ * ({@link NamespaceCreatorPolicy}), and of them to somebody listed in at least one namespace — the open
  * default namespace is not a listing — who has none of their own under this brand yet.
  * Somebody in no namespace is offered nothing: their own would be a membership
  * nobody granted. A name that is taken, by a brand or by anybody else's
@@ -31,17 +31,17 @@ public class PersonalNamespace {
 
     private final NamespaceService namespaceService;
     private final UserService userService;
-    private final NamespaceCreators creators;
+    private final NamespaceCreatorPolicy namespaceCreatorPolicy;
 
-    public PersonalNamespace(NamespaceService namespaceService, UserService userService, NamespaceCreators creators) {
+    public PersonalNamespace(NamespaceService namespaceService, UserService userService, NamespaceCreatorPolicy namespaceCreatorPolicy) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = Objects.requireNonNull(userService, "userService");
-        this.creators = Objects.requireNonNull(creators, "creators");
+        this.namespaceCreatorPolicy = Objects.requireNonNull(namespaceCreatorPolicy, "namespaceCreatorPolicy");
     }
 
-    /** Whether {@code user} may create namespaces at all, their own or any other: see {@link NamespaceCreators}. */
+    /** Whether {@code user} may create namespaces at all, their own or any other: see {@link NamespaceCreatorPolicy}. */
     public boolean mayCreate(UserId user) {
-        return creators.includes(user);
+        return namespaceCreatorPolicy.includes(user);
     }
 
     /** The id {@code user} may create as their own under {@code brand} ({@code null}: no brand), or empty. */

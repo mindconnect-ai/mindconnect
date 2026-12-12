@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat.ui.page;
 
-import ai.mindconnect.agent.ui.shared.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -81,9 +81,9 @@ public final class ChatPage {
         return this;
     }
 
-    public ChatPage withHostLinks(ChatHostLinks links) {
+    public ChatPage withChatHost(ChatHost chatHost) {
         this.messageListComponent.withOverflow(ChatOverflowMenu.of(session,
-                links == null ? ChatHostLinks.NONE : links));
+                chatHost == null ? ChatHost.NONE : chatHost));
         return this;
     }
 
@@ -116,7 +116,7 @@ public final class ChatPage {
      * @param waitingMessages what the user said that no turn has taken up yet, above the composer
      *                        ({@code WaitingMessagesComponent})
      * @param connectionBadge over the composer: what stands between the agent's tools and
-     *                        their accounts ({@code ConnectionChips#badge}); null for nothing
+     *                        their accounts ({@code ConnectionChipComponent#badge}); null for nothing
      */
     public UiSection renderContent(UiList questions, UiList waitingMessages,
                                    ai.mindconnect.ui.model.UiNode connectionBadge) {

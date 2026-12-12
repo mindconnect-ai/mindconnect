@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
@@ -36,14 +36,14 @@ public class ProfileNamespaceUiService {
     static final String INVITE_DIALOG_ID = "namespace-invite-dialog";
 
     private final NamespaceService namespaceService;
-    private final NamespaceMembers members;
+    private final NamespaceMemberService namespaceMemberService;
     private final NamespaceOffer offer;
     private final UserService userService;
 
-    public ProfileNamespaceUiService(NamespaceService namespaceService, NamespaceMembers members, NamespaceOffer offer,
+    public ProfileNamespaceUiService(NamespaceService namespaceService, NamespaceMemberService namespaceMemberService, NamespaceOffer offer,
                                      UserService userService) {
         this.namespaceService = namespaceService;
-        this.members = members;
+        this.namespaceMemberService = namespaceMemberService;
         this.offer = offer;
         this.userService = userService;
     }
@@ -75,7 +75,7 @@ public class ProfileNamespaceUiService {
         NamespaceRole role;
         try {
             role = NamespaceRole.of(body.str("role"));
-            invitee = members.invite(namespace, me, body.str("email"), role);
+            invitee = namespaceMemberService.invite(namespace, me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
             return namespaceService.findNamespace(namespace)
                     .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
@@ -100,7 +100,7 @@ public class ProfileNamespaceUiService {
     public NamespaceLanding leave(UserId me, String id) {
         Namespace namespace = new Namespace(id);
         try {
-            members.leave(namespace, me);
+            namespaceMemberService.leave(namespace, me);
         } catch (IllegalArgumentException e) {
             return NamespaceLanding.show(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not left")));
         }
@@ -111,7 +111,7 @@ public class ProfileNamespaceUiService {
     public NamespaceLanding delete(UserId me, String id) {
         Namespace namespace = new Namespace(id);
         try {
-            members.delete(namespace, me);
+            namespaceMemberService.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
             return NamespaceLanding.show(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not deleted")));
         }

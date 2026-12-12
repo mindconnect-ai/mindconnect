@@ -51,7 +51,7 @@ class LlmConfigFromConfigurationTest {
         var pricing = new LlmPriceUiService(configService,
                 new ai.mindconnect.llm.management.service.DefaultLlmPriceService(this.prices, configs),
                 java.time.Clock.systemUTC(), EnvVarResolver.none());
-        var models = new LlmModelCatalogs(new LmStudioModelCatalog(new OkHttpClient(), json),
+        var models = new LlmModelCatalog(new LmStudioModelCatalog(new OkHttpClient(), json),
                 new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), json), EnvVarResolver.none(),
                         SecretCipher.noEncryption()));
         return new LlmConfigUiService(configService, pricing, models, access,

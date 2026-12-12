@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.ui.component.NotificationsComponent;
+import ai.mindconnect.agent.admin.ui.component.NotificationComponent;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -31,7 +31,7 @@ import java.util.function.Supplier;
  * <p>The service is looked up per call: a host may define it after this one.
  * Without it the panel is not found.
  */
-@UiEndpoint(name = "Notification", value = NotificationsComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Notification", value = NotificationComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NotificationUiService {
 
     private final Supplier<Optional<NotificationService>> notifications;
@@ -51,17 +51,17 @@ public class NotificationUiService {
         var list = notifications().open(id);
         notifications().markAllRead(id);
         UiDialog dialog = UiDialog.of("Notifications", null,
-                NotificationsComponent.body(list, clock.instant()));
-        dialog.setId(NotificationsComponent.DIALOG_ID);
+                NotificationComponent.body(list, clock.instant()));
+        dialog.setId(NotificationComponent.DIALOG_ID);
         return UiPatch.of()
-                .patch(UiPatch.Operation.remove(NotificationsComponent.DIALOG_ID))
+                .patch(UiPatch.Operation.remove(NotificationComponent.DIALOG_ID))
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog))
-                .patch(UiPatch.Operation.replace(NotificationsComponent.BADGE_ID, badge(id)));
+                .patch(UiPatch.Operation.replace(NotificationComponent.BADGE_ID, badge(id)));
     }
 
     @UiPost("/close")
     public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(NotificationsComponent.DIALOG_ID));
+        return UiPatch.of().patch(UiPatch.Operation.remove(NotificationComponent.DIALOG_ID));
     }
 
     @UiPost("/{id}/dismiss")
@@ -87,12 +87,12 @@ public class NotificationUiService {
      */
     private UiPatch redraw(UserId user) {
         return UiPatch.of()
-                .patch(UiPatch.Operation.replace(NotificationsComponent.BODY_ID,
-                        NotificationsComponent.body(notifications().open(user), clock.instant())))
-                .patch(UiPatch.Operation.replace(NotificationsComponent.BADGE_ID, badge(user)));
+                .patch(UiPatch.Operation.replace(NotificationComponent.BODY_ID,
+                        NotificationComponent.body(notifications().open(user), clock.instant())))
+                .patch(UiPatch.Operation.replace(NotificationComponent.BADGE_ID, badge(user)));
     }
 
     private UiNode badge(UserId user) {
-        return NotificationsComponent.badge(notifications().unreadCount(user), notifications().hasActionRequired(user));
+        return NotificationComponent.badge(notifications().unreadCount(user), notifications().hasActionRequired(user));
     }
 }

@@ -9,7 +9,7 @@ import ai.mindconnect.agent.admin.ui.service.ToolCatalogUiService;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.ui.shared.ChatConnections;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -39,7 +39,7 @@ public class ToolUiServiceConfig {
     @Bean
     AgentToolPickerUiService agentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry,
                                                       ObjectMapper objectMapper, AgentDetailView detail,
-                                                      ObjectProvider<ChatConnections> connections) {
+                                                      ObjectProvider<ChatConnectionSource> connections) {
         return new AgentToolPickerUiService(agentService, toolRegistry, objectMapper, detail,
                 () -> Optional.ofNullable(connections.getIfAvailable()));
     }

@@ -46,7 +46,7 @@ public final class AgentForm {
      * @throws IllegalArgumentException for a changed memory setting that is no JSON object
      */
     public UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
-        Set<String> changed = FormChanges.changed(shown, body);
+        Set<String> changed = FormDiff.changed(shown, body);
         // Read before the change runs, so that a malformed field is refused before anything is saved.
         Map<String, Object> memory = changed.contains(AgentFormComponent.MEMORY_CONFIG)
                 ? memory(text(body, AgentFormComponent.MEMORY_CONFIG)) : null;
@@ -132,7 +132,7 @@ public final class AgentForm {
      * @throws IllegalArgumentException for changed overrides that are no JSON object
      */
     public ToolBinding tool(ToolBinding stored, UiNode shown, FormBody body) {
-        return tool(stored, FormChanges.changed(shown, body), body);
+        return tool(stored, FormDiff.changed(shown, body), body);
     }
 
     private ToolBinding tool(ToolBinding stored, Set<String> changed, FormBody body) {

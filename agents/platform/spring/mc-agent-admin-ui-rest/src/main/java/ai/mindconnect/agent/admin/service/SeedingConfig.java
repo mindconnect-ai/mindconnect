@@ -29,7 +29,7 @@ public class SeedingConfig {
                                       ObjectMapper objectMapper, Optional<SecretCipher> encryption,
                                       JsonMapperFactory json) {
         return new MigrationService(llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
-                objectMapper, encryption, bundledSeeds(objectMapper, json));
+                objectMapper, encryption, bundledSeedReader(objectMapper, json));
     }
 
     @Bean
@@ -39,7 +39,7 @@ public class SeedingConfig {
                                       ExtensionService extensionService, ObjectMapper objectMapper,
                                       ObjectProvider<ScopeSupplier> scope, ObjectProvider<NamespaceService> namespaces,
                                       JsonMapperFactory json) {
-        NamespaceSeeder seeder = new NamespaceSeeder(bundledSeeds(objectMapper, json), llmConfigRepository,
+        NamespaceSeeder seeder = new NamespaceSeeder(bundledSeedReader(objectMapper, json), llmConfigRepository,
                 agentManagement, skillRepository, workflowDataRepository, installedSeedRepository, extensionService);
         return new NamespaceSeeding(seeder, () -> Optional.ofNullable(scope.getIfAvailable()),
                 () -> Optional.ofNullable(namespaces.getIfAvailable()));
@@ -51,7 +51,7 @@ public class SeedingConfig {
         return seeding::seedOnFirstUse;
     }
 
-    private static BundledSeeds bundledSeeds(ObjectMapper objectMapper, JsonMapperFactory json) {
-        return new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve, json);
+    private static BundledSeedReader bundledSeedReader(ObjectMapper objectMapper, JsonMapperFactory json) {
+        return new BundledSeedReader(objectMapper, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve, json);
     }
 }

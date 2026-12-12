@@ -2,10 +2,10 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -35,7 +35,7 @@ class NamespaceUiServiceTest {
     private static final String BRAND_HOST_NAME = "brand.example.test";
 
     /** A brand's host, standing for the namespace "brand", as the Admin UI's branding answers it. */
-    static final HostNamespaces BRAND_HOST = new HostNamespaces() {
+    static final HostNamespaceResolver BRAND_HOST = new HostNamespaceResolver() {
         @Override
         public Optional<Namespace> namespaceOf(String host) {
             return BRAND_HOST_NAME.equals(host) ? Optional.of(BRAND) : Optional.empty();
@@ -52,10 +52,10 @@ class NamespaceUiServiceTest {
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
     private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
-    private final NamespaceUiService service = service(Namespace.DEFAULT, HostNamespaces.none(), null, personal);
+    private final NamespaceUiService service = service(Namespace.DEFAULT, HostNamespaceResolver.none(), null, personal);
 
-    private NamespaceUiService service(Namespace current, HostNamespaces hosts, String host, PersonalNamespace own) {
-        NamespaceMembers members = new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
+    private NamespaceUiService service(Namespace current, HostNamespaceResolver hosts, String host, PersonalNamespace own) {
+        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
                 Optional::empty);
         return new NamespaceUiService(namespaces, userStore, users, members, own,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
@@ -183,7 +183,7 @@ class NamespaceUiServiceTest {
     @Test
     void the_open_default_namespace_offers_switch_to_unless_it_is_the_current_one() throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
-        NamespaceUiService inAcme = service(ACME, HostNamespaces.none(), null, personal);
+        NamespaceUiService inAcme = service(ACME, HostNamespaceResolver.none(), null, personal);
         String switchToDefault = "switch-" + Namespace.DEFAULT.value();
 
         assertThat(json(inAcme.page(user("alice")))).contains(switchToDefault).doesNotContain("switch-acme");
@@ -276,7 +276,7 @@ class NamespaceUiServiceTest {
 
     @Test
     void somebodyTheInstallationDoesNotLetCreateSeesNoNewButton_andIsToldWhy() throws Exception {
-        NamespaceUiService guarded = service(Namespace.DEFAULT, HostNamespaces.none(), null,
+        NamespaceUiService guarded = service(Namespace.DEFAULT, HostNamespaceResolver.none(), null,
                 new PersonalNamespace(namespaces, users, user -> false));
 
         assertThat(json(guarded.page(user("alice")))).doesNotContain("namespace-create");

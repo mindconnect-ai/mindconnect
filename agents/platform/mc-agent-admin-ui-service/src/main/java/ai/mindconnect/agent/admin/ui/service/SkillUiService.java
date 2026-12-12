@@ -129,13 +129,13 @@ public class SkillUiService {
         Skill existing = skillService.getSkill(SkillId.of(id), user);
         Skill updated;
         try {
-            updated = skillService.update(existing.id(), VersionedForms.version(body), edited(body), user);
+            updated = skillService.update(existing.id(), VersionedForm.version(body), edited(body), user);
         } catch (StaleVersionException e) {
-            return UiResponse.patch(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
+            return UiResponse.patch(VersionedForm.changedMeanwhile("Skill '" + existing.name() + "'"));
         } catch (DomainException e) {
             return UiResponse.patch(refusal(e, body.str("name")));
         } catch (ConflictException e) {
-            return UiResponse.patch(VersionedForms.refused("Skill", e.getMessage()));
+            return UiResponse.patch(VersionedForm.refused("Skill", e.getMessage()));
         }
         // A rename took the grants along already; the form says who may use it now.
         access.save(AccessResource.Skill.of(updated.name()), body);
@@ -163,9 +163,9 @@ public class SkillUiService {
      */
     private static UiPatch refusal(DomainException refused, String name) {
         if (NAME_TAKEN.equals(refused.code())) {
-            return VersionedForms.nameTaken("Skill", name == null ? null : name.strip().toLowerCase(Locale.ROOT));
+            return VersionedForm.nameTaken("Skill", name == null ? null : name.strip().toLowerCase(Locale.ROOT));
         }
-        if (INVALID.equals(refused.code())) return VersionedForms.refused("Skill", refused.getMessage());
+        if (INVALID.equals(refused.code())) return VersionedForm.refused("Skill", refused.getMessage());
         throw refused;
     }
 

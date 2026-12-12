@@ -42,7 +42,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
     /**
      * What a user of a namespace may reach. Prefixes, matched against the path
      * without the context path; an entry that starts with a method
-     * ({@code "GET /api/agents"}) opens that method alone (see {@link OpenPaths}):
+     * ({@code "GET /api/agents"}) opens that method alone (see {@link OpenPathMatcher}):
      *
      * <ul>
      *   <li>the chat, its API and its stream — what they are here for;</li>
@@ -111,7 +111,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
     }
 
     static boolean isOpen(String method, String path) {
-        return path.equals("/") || OpenPaths.matches(method, path, OPEN);
+        return path.equals("/") || OpenPathMatcher.matches(method, path, OPEN);
     }
 
     private static String path(HttpServletRequest request) {

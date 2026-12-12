@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.admin.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.admin.service.TaskMonitor.TaskView;
+import ai.mindconnect.agent.admin.service.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskRecord;
@@ -33,8 +33,8 @@ class TaskMonitorComponentTest {
                 .withParent(parent));
     }
 
-    private static TaskView view(TaskRecord task, String label, String owner) {
-        return new TaskView(task, label, null, owner, SESSION);
+    private static TaskEntry view(TaskRecord task, String label, String owner) {
+        return new TaskEntry(task, label, null, owner, SESSION);
     }
 
     private static Snapshot board() {

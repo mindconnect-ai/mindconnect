@@ -6,12 +6,12 @@ import ai.mindconnect.agent.admin.ui.service.TestAccess;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -41,7 +41,7 @@ class NamespaceUiControllerTest {
     private static final String BRAND_HOST_NAME = "brand.example.test";
 
     /** A brand's host, standing for the namespace "brand", as the Admin UI's branding answers it. */
-    private static final HostNamespaces BRAND_HOST = new HostNamespaces() {
+    private static final HostNamespaceResolver BRAND_HOST = new HostNamespaceResolver() {
         @Override public java.util.Optional<Namespace> namespaceOf(String host) {
             return BRAND_HOST_NAME.equals(host) ? java.util.Optional.of(BRAND) : java.util.Optional.empty();
         }
@@ -55,11 +55,11 @@ class NamespaceUiControllerTest {
     private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
-    private final NamespaceUiController controller = controller(Namespace.DEFAULT, HostNamespaces.none(), null, personal);
+    private final NamespaceUiController controller = controller(Namespace.DEFAULT, HostNamespaceResolver.none(), null, personal);
 
-    private NamespaceUiController controller(Namespace current, HostNamespaces hosts, String host,
+    private NamespaceUiController controller(Namespace current, HostNamespaceResolver hosts, String host,
                                              PersonalNamespace own) {
-        NamespaceMembers members = new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
+        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
                 Optional::empty);
         NamespaceUiService service = new NamespaceUiService(namespaces, userStore, users, members, own,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
@@ -129,7 +129,7 @@ class NamespaceUiControllerTest {
     @Test
     void a_namespace_created_at_a_brand_host_is_where_the_next_request_works() throws Exception {
         namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
-        MockHttpServletRequest create = atBrandHost("POST", NamespacesPage.API);
+        MockHttpServletRequest create = atBrandHost("POST", NamespaceListPage.API);
         underBrand(BRAND).create(user("alice"), Map.of("id", "team"), create);
 
         var bound = ai.mindconnect.agent.scope.ThreadBoundScopeSupplier.strict();
@@ -152,7 +152,7 @@ class NamespaceUiControllerTest {
     void a_namespace_this_address_does_not_serve_is_not_entered_into_the_session() throws Exception {
         namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
         namespaces.create("elsewhere", null, UserId.of("alice"));
-        MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/switch/elsewhere");
+        MockHttpServletRequest request = atBrandHost("POST", NamespaceListPage.API + "/switch/elsewhere");
 
         ResponseEntity<Object> refused = underBrand(BRAND).switchTo(user("alice"), "elsewhere", request);
         assertThat(refused.getStatusCode().value()).as("a patch the client applies").isEqualTo(200);
@@ -169,7 +169,7 @@ class NamespaceUiControllerTest {
         namespaces.invite(BRAND, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         namespaces.create("team", "Team", UserId.of("alice"), BRAND);
         namespaces.invite(new Namespace("team"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
-        MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/team/leave");
+        MockHttpServletRequest request = atBrandHost("POST", NamespaceListPage.API + "/team/leave");
 
         assertThat(underBrand(new Namespace("team")).leave(user("bob"), "team", request).getStatusCode().value())
                 .isEqualTo(303);
@@ -199,7 +199,7 @@ class NamespaceUiControllerTest {
             throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", NamespacesPage.API + "/personal");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", NamespaceListPage.API + "/personal");
 
         ResponseEntity<Object> created = controller.createPersonal(user("bob"), request);
 
@@ -212,7 +212,7 @@ class NamespaceUiControllerTest {
 
     @Test
     void somebodyTheInstallationDoesNotLetCreateIsRefused() throws Exception {
-        NamespaceUiController guarded = controller(Namespace.DEFAULT, HostNamespaces.none(), null,
+        NamespaceUiController guarded = controller(Namespace.DEFAULT, HostNamespaceResolver.none(), null,
                 new PersonalNamespace(namespaces, users, user -> false));
 
         ResponseEntity<Object> refused = guarded.create(user("alice"), Map.of("id", "acme"), new MockHttpServletRequest());

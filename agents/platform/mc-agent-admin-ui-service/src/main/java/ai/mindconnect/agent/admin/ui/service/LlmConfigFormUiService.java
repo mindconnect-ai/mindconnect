@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent;
-import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent.ModelChoices;
+import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent.ModelChoice;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -30,13 +30,13 @@ public class LlmConfigFormUiService {
 
     private final LlmConfigService llmConfigService;
     private final SecretCipher encryption;
-    private final LlmModelCatalogs models;
+    private final LlmModelCatalog llmModelCatalog;
 
     public LlmConfigFormUiService(LlmConfigService llmConfigService, SecretCipher encryption,
-                                  LlmModelCatalogs models) {
+                                  LlmModelCatalog llmModelCatalog) {
         this.llmConfigService = llmConfigService;
         this.encryption = encryption;
-        this.models = models;
+        this.llmModelCatalog = llmModelCatalog;
     }
 
     /**
@@ -92,14 +92,14 @@ public class LlmConfigFormUiService {
                 or(body.str("baseUrl"), config == null ? null : config.baseUrl()),
                 "provider".equals(reason));
 
-        ModelChoices choices = ModelChoices.none();
+        ModelChoice modelChoice = ModelChoice.none();
         LlmConfigFormComponent.ModelPrefill prefill = null;
         boolean modelPicked = "model".equals(reason);
         boolean contextEmpty = body.numOrNull("contextWindowTokens") == null;
         String pickedId = null;
         if (!isAlias && provider == StandardLlmModelProvider.LM_STUDIO) {
-            ModelListing<LmStudioModel> catalog = models.lmStudio().fetch(baseUrl);
-            choices = ModelChoices.ofLmStudio(catalog);
+            ModelListing<LmStudioModel> catalog = llmModelCatalog.lmStudio().fetch(baseUrl);
+            modelChoice = ModelChoice.ofLmStudio(catalog);
             LmStudioModel picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {
                 pickedId = picked.id();
@@ -108,9 +108,9 @@ public class LlmConfigFormUiService {
                 }
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
-            ModelListing<ProviderModelCatalog.Model> catalog = models.listing().submitted(provider, baseUrl, apiKey,
+            ModelListing<ProviderModelCatalog.Model> catalog = llmModelCatalog.listing().submitted(provider, baseUrl, apiKey,
                     config);
-            choices = ModelChoices.ofRemote(catalog);
+            modelChoice = ModelChoice.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {
                 pickedId = picked.id();
@@ -135,13 +135,13 @@ public class LlmConfigFormUiService {
                                 config == null ? null : config.id(), llmConfigService.getConfigs())))
                 .patch(UiPatch.Operation.replace("llm-base-cfg",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
-                                LlmConfigFormComponent.baseGroup(new LlmConfigFormComponent.BaseValues(
+                                LlmConfigFormComponent.baseGroup(new LlmConfigFormComponent.BaseSetting(
                                         type.name(),
                                         provider == null ? null : provider.id(),
                                         model,
                                         baseUrl,
                                         apiKey),
-                                        formId, id, choices))))
+                                        formId, id, modelChoice))))
                 .patch(UiPatch.Operation.replace("llm-type-cfg",
                         LlmConfigFormComponent.withHiddenIf(isAlias,
                                 LlmConfigFormComponent.typeGroup(type, config, prefill,

@@ -9,7 +9,7 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.service.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.page.MemoryPage;
-import ai.mindconnect.agent.admin.ui.page.TodosPage;
+import ai.mindconnect.agent.admin.ui.page.TodoListPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -125,7 +125,7 @@ public class SessionUiService {
 
     private UiPage todosPage(SessionId sessionId) {
         ManagedSession session = accessible(sessionId);
-        return new TodosPage(sessionId, agentNameOf(session), todoListService.load(sessionId)).render();
+        return new TodoListPage(sessionId, agentNameOf(session), todoListService.load(sessionId)).render();
     }
 
     /** A session the caller may not look into is answered like a missing one. */

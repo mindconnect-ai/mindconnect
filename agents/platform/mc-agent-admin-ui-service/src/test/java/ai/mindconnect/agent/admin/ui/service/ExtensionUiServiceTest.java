@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.admin.ui.page.ExtensionsPage;
+import ai.mindconnect.agent.admin.ui.page.ExtensionListPage;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.adapter.memory.InMemoryBrandActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
@@ -38,7 +38,7 @@ class ExtensionUiServiceTest {
             new InMemoryExtensionActivationRepository(), new InMemoryBrandActivationRepository(),
             () -> Optional.of("erni"), () -> namespace, Set.of());
     private final ExtensionUiService service = new ExtensionUiService(extensions,
-            manifests -> new ExtensionsPage.Classpath(ExtensionAudit.clean().unmanaged(), Map.of()),
+            manifests -> new ExtensionListPage.Classpath(ExtensionAudit.clean().unmanaged(), Map.of()),
             () -> List.of("Acme agent"));
 
     @Test

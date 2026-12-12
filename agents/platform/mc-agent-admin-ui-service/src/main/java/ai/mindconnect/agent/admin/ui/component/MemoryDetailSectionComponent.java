@@ -50,7 +50,7 @@ public final class MemoryDetailSectionComponent implements UiComponent {
         String title;
 
         if (seq == MemoryMasterListComponent.SYS_PROMPT_SEQ) {
-            rawJson = json(new SystemPromptView(memory.instructions(), memory.instructionTokens()));
+            rawJson = json(new SystemPromptEntry(memory.instructions(), memory.instructionTokens()));
             llmText = memory.instructions();
             llmJsonContent = null;
             title = "System prompt · " + memory.instructionTokens() + " tok";
@@ -103,5 +103,5 @@ public final class MemoryDetailSectionComponent implements UiComponent {
 
     private static String nullSafe(String s) { return s == null ? "" : s; }
 
-    private record SystemPromptView(String content, int tokens) {}
+    private record SystemPromptEntry(String content, int tokens) {}
 }

@@ -162,7 +162,7 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-11-30 in feature/refactor-tools-api while switching the small default model to `gpt-6-luna`. Size: small. Rule: correctness.
 - [ ] **agents/platform/mc-agent-api-service** `SessionFileService`'s upload spool `tools.base-dir/vector-store-uploads` is one directory for every namespace (files are short-lived and randomly named). It belongs under `<data.base-dir>/<namespace>/`.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: namespace isolation.
-- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserTools` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserToolAccount` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: one source of truth.
 
 ## Closed

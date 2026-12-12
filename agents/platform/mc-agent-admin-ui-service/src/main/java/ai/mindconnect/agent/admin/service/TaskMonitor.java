@@ -71,7 +71,7 @@ public class TaskMonitor implements TaskListener {
     private static final int QUERY_LIMIT = 1000;
 
     /** One task, resolved into words for a person: what it does and for whom. */
-    public record TaskView(TaskRecord task, String label, String detail, String owner, SessionId sessionId) {
+    public record TaskEntry(TaskRecord task, String label, String detail, String owner, SessionId sessionId) {
         public String id() { return task.id(); }
         /** The namespace the task was submitted in; empty for a task nobody stamped. */
         public Optional<ai.mindconnect.agent.scope.Namespace> namespace() {
@@ -82,7 +82,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     /** The whole board at one instant. */
-    public record Snapshot(List<TaskView> active, List<TaskView> recent, Instant at) {
+    public record Snapshot(List<TaskEntry> active, List<TaskEntry> recent, Instant at) {
         /** The board as one namespace sees it: its own tasks, plus any nobody stamped. */
         public Snapshot in(ai.mindconnect.agent.scope.Namespace namespace) {
             if (namespace == null) return this;
@@ -105,7 +105,7 @@ public class TaskMonitor implements TaskListener {
             return (int) active.stream().filter(v -> v.status() == TaskStatus.QUEUED && v.task().isDue(now)).count();
         }
         public int suspendedCount() { return count(TaskStatus.SUSPENDED); }
-        public Counts counts() { return new Counts(runningCount(), queuedCount() + suspendedCount()); }
+        public TaskCount taskCount() { return new TaskCount(runningCount(), queuedCount() + suspendedCount()); }
         private int count(TaskStatus status) {
             return (int) active.stream().filter(v -> v.status() == status).count();
         }
@@ -118,7 +118,7 @@ public class TaskMonitor implements TaskListener {
      * @param waiting queued plus suspended: submitted and not yet done, but
      *                not on a thread right now either
      */
-    public record Counts(int running, int waiting) {
+    public record TaskCount(int running, int waiting) {
         public boolean busy() { return running + waiting > 0; }
     }
 
@@ -206,18 +206,18 @@ public class TaskMonitor implements TaskListener {
 
     /** The badge's numbers right now, for the page render. */
     @TestOnly
-    public Counts counts() {
-        return countsOf(null, null);
+    public TaskCount taskCount() {
+        return taskCountOf(null, null);
     }
 
     /**
      * The badge's numbers as the caller of the request sees them in {@code namespace}: their own tasks, by
      * who submitted them, and everyone's where they oversee others; null counts every namespace.
      */
-    public Counts counts(ai.mindconnect.agent.scope.Namespace namespace) {
+    public TaskCount taskCount(ai.mindconnect.agent.scope.Namespace namespace) {
         Optional<UserId> caller = callers.current();
-        if (caller.isEmpty()) return new Counts(0, 0);
-        return countsOf(namespace, oversees(caller.get(), namespace) ? null : caller.get());
+        if (caller.isEmpty()) return new TaskCount(0, 0);
+        return taskCountOf(namespace, oversees(caller.get(), namespace) ? null : caller.get());
     }
 
     /** {@code board} as {@code viewer} sees it in {@code namespace}: their own tasks, everyone's where they oversee others. */
@@ -231,10 +231,10 @@ public class TaskMonitor implements TaskListener {
     }
 
     /** @param submitter null counts every user's tasks */
-    private Counts countsOf(ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
+    private TaskCount taskCountOf(ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
         int running = countIn(TaskStatus.RUNNING, namespace, submitter);
         int waiting = countIn(TaskStatus.QUEUED, namespace, submitter) + countIn(TaskStatus.SUSPENDED, namespace, submitter);
-        return new Counts(running, waiting);
+        return new TaskCount(running, waiting);
     }
 
     private int countIn(TaskStatus status, ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
@@ -281,7 +281,7 @@ public class TaskMonitor implements TaskListener {
                 Instant.now());
     }
 
-    private TaskView view(TaskRecord task,
+    private TaskEntry view(TaskRecord task,
                           Map<SessionId, Optional<ManagedSession>> sessionCache,
                           Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing) {
         Optional<SessionTask> known = SessionTask.of(task);
@@ -310,7 +310,7 @@ public class TaskMonitor implements TaskListener {
             detail = agentName == null ? "tool call" : "tool call by " + agentName;
         }
         String owner = session.map(ManagedSession::userId).map(user -> user.value()).orElse(null);
-        return new TaskView(task, label, detail, owner, sessionId);
+        return new TaskEntry(task, label, detail, owner, sessionId);
     }
 
     private static String describeTurn(TaskRecord task, ManagedSession session) {
@@ -379,7 +379,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     /** Whether {@code userId} may cancel this task: their own, and not finished yet. */
-    public static boolean mayCancel(TaskView view, String userId) {
+    public static boolean mayCancel(TaskEntry view, String userId) {
         return view.active() && !view.task().cancelRequested()
                 && view.owner() != null && view.owner().equals(userId);
     }
@@ -393,7 +393,7 @@ public class TaskMonitor implements TaskListener {
     public CancelResult cancel(String taskId, String userId) {
         Optional<TaskRecord> record = queue.get(taskId);
         if (record.isEmpty()) return CancelResult.UNKNOWN;
-        TaskView view = view(record.get(), new HashMap<>(), new HashMap<>());
+        TaskEntry view = view(record.get(), new HashMap<>(), new HashMap<>());
         if (view.owner() == null || !view.owner().equals(userId)) return CancelResult.UNKNOWN;
         if (record.get().status().terminal()) return CancelResult.ALREADY_FINISHED;
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;

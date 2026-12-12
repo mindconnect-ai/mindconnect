@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.route;
 
-import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
+import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.model.UiTrigger;
@@ -137,8 +137,8 @@ class GeneratedRoutesTest {
 
     @Test
     void theGroupsLieBelowTheNamespaces() {
-        assertThat(NamespaceGroupRoutes.NEW_GROUP.path()).isEqualTo(NamespacesPage.API + "/{id}/groups/new");
-        assertThat(NamespaceGroupRoutes.newGroup("acme").getUrl()).isEqualTo(NamespacesPage.API + "/acme/groups/new");
+        assertThat(NamespaceGroupRoutes.NEW_GROUP.path()).isEqualTo(NamespaceListPage.API + "/{id}/groups/new");
+        assertThat(NamespaceGroupRoutes.newGroup("acme").getUrl()).isEqualTo(NamespaceListPage.API + "/acme/groups/new");
     }
 
     private static void assertCalls(UiTrigger trigger, UiRoute route, String method, Map<String, String> values) {

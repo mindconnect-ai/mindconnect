@@ -42,8 +42,8 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
 
     /** Who may create a namespace, as the runtime's access guard answers once the registry is there. */
     @Bean
-    NamespaceCreators namespaceCreators(ObjectProvider<PluginRegistry> registry) {
-        return NamespaceCreators.asking(() -> Optional.ofNullable(registry.getIfAvailable())
+    NamespaceCreatorPolicy namespaceCreatorPolicy(ObjectProvider<PluginRegistry> registry) {
+        return NamespaceCreatorPolicy.asking(() -> Optional.ofNullable(registry.getIfAvailable())
                 .flatMap(found -> found.find(AccessGuard.class)));
     }
 

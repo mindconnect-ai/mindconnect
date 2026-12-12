@@ -162,8 +162,8 @@ public final class ToolFormComponent implements UiComponent {
                 .link(UiLink.of("back", backHref, "← Back to Agent"));
 
         // The form keeps the component id: the Save trigger collects its payload from that node.
-        UiNode schemaTable = ToolSchemaTable.render(id() + "-schema", schema);
-        UiNode overridesTable = isNew ? null : ToolSchemaTable.render(id() + "-ov-schema",
+        UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);
+        UiNode overridesTable = isNew ? null : ToolSchemaTableComponent.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");
         if (schemaTable == null && overridesTable == null) {
             return form;

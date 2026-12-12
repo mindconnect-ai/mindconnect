@@ -76,12 +76,12 @@ public final class AgentListComponent implements UiComponent {
         }
 
         for (Map.Entry<String, List<ManagedAgent>> e : byGroup().entrySet()) {
-            String gid = CollapsibleGroups.id("agent-group-", e.getKey());
+            String gid = CollapsibleGroup.id("agent-group-", e.getKey());
             var groupList = UiList.of(gid + "-list", "");
             for (ManagedAgent a : e.getValue()) {
                 groupList.item(row(a));
             }
-            list.item(CollapsibleGroups.item(gid, ToolCatalogComponent.displayGroup(e.getKey()), e.getValue().size(),
+            list.item(CollapsibleGroup.item(gid, ToolCatalogComponent.displayGroup(e.getKey()), e.getValue().size(),
                     groupList));
         }
         return list;

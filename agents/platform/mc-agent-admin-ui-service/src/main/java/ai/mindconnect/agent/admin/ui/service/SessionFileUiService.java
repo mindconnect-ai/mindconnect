@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.ui.page.SessionFilesPage;
+import ai.mindconnect.agent.admin.ui.page.SessionFileListPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -48,7 +48,7 @@ public class SessionFileUiService {
     /** What a folder too large to zip is refused with. */
     public static final String ZIP_TOO_LARGE = "The folder is too large to download as a zip "
             + "(at most " + SessionFileBrowser.MAX_ARCHIVE_FILES + " files and "
-            + SessionFilesPage.humanSize(SessionFileBrowser.MAX_ARCHIVE_BYTES) + ").";
+            + SessionFileListPage.humanSize(SessionFileBrowser.MAX_ARCHIVE_BYTES) + ").";
 
     private static final String OCTET_STREAM = "application/octet-stream";
 
@@ -93,7 +93,7 @@ public class SessionFileUiService {
     @UiGet
     public UiResponse browse(String sessionId, @UiQuery boolean dialog) {
         SessionId id = SessionId.of(sessionId);
-        var page = new SessionFilesPage(id, browserOfOwned(id)).render();
+        var page = new SessionFileListPage(id, browserOfOwned(id)).render();
         return dialog ? UiResponse.patch(SessionUiService.sessionDialog("Files", page)) : UiResponse.page(page);
     }
 
@@ -105,7 +105,7 @@ public class SessionFileUiService {
         if (directories.isEmpty() || directories.get().list(root, path).isEmpty()) {
             throw DomainException.notFound("Folder", path);
         }
-        return new SessionFilesPage(id, directories.get()).expanded(root, path);
+        return new SessionFileListPage(id, directories.get()).expanded(root, path);
     }
 
     /** One file's bytes, with its length — as an attachment with {@code download}, else in a form safe to view. */
@@ -129,9 +129,9 @@ public class SessionFileUiService {
         Optional<SessionFileBrowser.Preview> preview = directories.isEmpty() ? Optional.empty()
                 : directories.get().preview(root, path);
         if (preview.isEmpty()) {
-            return SessionFilesPage.closed().toast(UiToast.error("The file is gone."));
+            return SessionFileListPage.closed().toast(UiToast.error("The file is gone."));
         }
-        return new SessionFilesPage(id, directories.get()).opened(root, preview.get());
+        return new SessionFileListPage(id, directories.get()).opened(root, preview.get());
     }
 
     /** The editor's text, {@code content} of the form, written back to its file; the file must still be there. */
@@ -146,12 +146,12 @@ public class SessionFileUiService {
             saved = browser.write(root, path, content == null ? "" : String.valueOf(content));
         } catch (IllegalArgumentException e) {
             return UiPatch.of().toast(UiToast.error("Not saved: the text is larger than "
-                    + SessionFilesPage.humanSize(SessionFileBrowser.MAX_EDIT_BYTES) + "."));
+                    + SessionFileListPage.humanSize(SessionFileBrowser.MAX_EDIT_BYTES) + "."));
         }
         if (saved.isEmpty()) {
             return UiPatch.of().toast(UiToast.error("Not saved: the file is gone."));
         }
-        return new SessionFilesPage(id, browser).saved(root, saved.get());
+        return new SessionFileListPage(id, browser).saved(root, saved.get());
     }
 
     /** A file, or a folder with everything in it, deleted; a directory of the session itself never is. */
@@ -162,7 +162,7 @@ public class SessionFileUiService {
         if (!browser.delete(root, path)) {
             return UiPatch.of().toast(UiToast.error("Nothing to delete there."));
         }
-        return SessionFilesPage.deleted(root, path);
+        return SessionFileListPage.deleted(root, path);
     }
 
     /**

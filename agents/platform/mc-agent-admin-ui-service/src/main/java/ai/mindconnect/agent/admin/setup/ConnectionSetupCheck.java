@@ -29,10 +29,10 @@ public class ConnectionSetupCheck implements SetupCheck {
      */
     static final String PROFILE = "/admin/profile";
 
-    private final ToolConnections connections;
+    private final ToolConnectionService toolConnectionService;
 
-    public ConnectionSetupCheck(ToolConnections connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    public ConnectionSetupCheck(ToolConnectionService toolConnectionService) {
+        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
     }
 
     @Override
@@ -42,11 +42,11 @@ public class ConnectionSetupCheck implements SetupCheck {
 
     @Override
     public List<Notification.Draft> run(UserId user) {
-        if (!connections.available()) {
+        if (!toolConnectionService.available()) {
             return List.of();               // nowhere to attach one; asking would be cruel
         }
-        return connections.specs().stream()
-                .filter(spec -> connections.of(user, spec.provider()).isEmpty())
+        return toolConnectionService.specs().stream()
+                .filter(spec -> toolConnectionService.of(user, spec.provider()).isEmpty())
                 .map(ConnectionSetupCheck::draft)
                 .toList();
     }

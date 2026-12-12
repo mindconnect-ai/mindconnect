@@ -78,7 +78,7 @@ public final class ToolCatalogComponent implements UiComponent {
             byGroup.computeIfAbsent(e.group() == null ? ToolFactory.DEFAULT_GROUP : e.group(), g -> new ArrayList<>()).add(e);
         }
         byGroup.forEach((group, groupEntries) -> {
-            String gid = CollapsibleGroups.id("tool-group-", group);
+            String gid = CollapsibleGroup.id("tool-group-", group);
             var groupList = UiList.of(gid + "-list", "");
             // Tools that name a source are gathered under it: forty tools are a section, not a wall.
             Map<String, List<Entry>> bySubgroup = new LinkedHashMap<>();
@@ -90,12 +90,12 @@ public final class ToolCatalogComponent implements UiComponent {
                     subEntries.forEach(e -> groupList.item(catalogItem(e)));
                     return;
                 }
-                String sid = CollapsibleGroups.id(gid + "-", subgroup);
+                String sid = CollapsibleGroup.id(gid + "-", subgroup);
                 var subList = UiList.of(sid + "-list", "");
                 subEntries.forEach(e -> subList.item(catalogItem(e)));
-                groupList.item(CollapsibleGroups.item(sid, subgroup, subEntries.size(), subList));
+                groupList.item(CollapsibleGroup.item(sid, subgroup, subEntries.size(), subList));
             });
-            list.item(CollapsibleGroups.item(gid, displayGroup(group), groupEntries.size(), groupList));
+            list.item(CollapsibleGroup.item(gid, displayGroup(group), groupEntries.size(), groupList));
         });
         return list;
     }
@@ -103,15 +103,15 @@ public final class ToolCatalogComponent implements UiComponent {
     /** Groups are lowercase machine namespaces ({@code workflow}, {@code gmail}); capitalize for display. */
     public static String displayGroup(String group) {
         if (group == null || group.isBlank()) return "General";
-        return CollapsibleGroups.capitalize(group);
+        return CollapsibleGroup.capitalize(group);
     }
 
     private static UiList.Item catalogItem(Entry e) {
         var content = UiStack.of("tool-content-" + e.name()).gap(10);
         content.child(UiMarkdown.of("tool-md-" + e.name(), toolBody(e))
                 .<UiMarkdown>withCssClass("task-card-body"));
-        UiNode schemaTable = ToolSchemaTable.render("tool-schema-" + e.name(), e.schema());
-        UiNode overridesTable = ToolSchemaTable.render("tool-ov-" + e.name(),
+        UiNode schemaTable = ToolSchemaTableComponent.render("tool-schema-" + e.name(), e.schema());
+        UiNode overridesTable = ToolSchemaTableComponent.render("tool-ov-" + e.name(),
                 e.overridesSchema(), "Config Overrides");
         if (schemaTable != null) content.child(schemaTable);
         if (overridesTable != null) content.child(overridesTable);

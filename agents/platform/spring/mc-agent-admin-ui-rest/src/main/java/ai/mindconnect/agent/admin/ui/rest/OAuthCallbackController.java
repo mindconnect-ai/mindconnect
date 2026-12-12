@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 import ai.mindconnect.agent.admin.ui.AdminLayout;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.setup.PendingAuthorization;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -56,12 +56,12 @@ public class OAuthCallbackController {
 
     private static final String GONE = "That connection is not there any more.";
 
-    private final ToolConnections connections;
+    private final ToolConnectionService toolConnectionService;
     private final ObjectProvider<OAuthConnections> oauth;
     private final Clock clock = Clock.systemUTC();
 
-    public OAuthCallbackController(ToolConnections connections, ObjectProvider<OAuthConnections> oauth) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    public OAuthCallbackController(ToolConnectionService toolConnectionService, ObjectProvider<OAuthConnections> oauth) {
+        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
         this.oauth = Objects.requireNonNull(oauth, "oauth");
     }
 
@@ -76,7 +76,7 @@ public class OAuthCallbackController {
                                           @RequestParam(value = "connection", required = false) String connection,
                                           HttpServletRequest request) {
         OAuthConnections service = oauth.getIfAvailable();
-        ConnectionSpec spec = connections.spec(provider).orElse(null);
+        ConnectionSpec spec = toolConnectionService.spec(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
@@ -128,7 +128,7 @@ public class OAuthCallbackController {
                             .withCodeVerifier(pending.codeVerifier())
                             .withRedirectUri(pending.redirectUri()));
             // Tried out at once, and named after the account the test reports.
-            ToolConnections.Arrival arrival = connections.arrived(created);
+            ToolConnectionService.Arrival arrival = toolConnectionService.arrived(created);
             return back("\"" + arrival.connection().label() + "\" is connected."
                     + arrival.test().map(test -> " " + test.message()).orElse(""));
         } catch (OAuthException e) {
@@ -152,7 +152,7 @@ public class OAuthCallbackController {
                     OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
                             .withCodeVerifier(pending.codeVerifier())
                             .withRedirectUri(pending.redirectUri()));
-            ToolConnections.Reconnection result = connections.reconnect(stored, credentials);
+            ToolConnectionService.Reconnection result = toolConnectionService.reconnect(stored, credentials);
             if (!result.renewed()) {
                 return back(refusal(stored, result));
             }
@@ -164,7 +164,7 @@ public class OAuthCallbackController {
         }
     }
 
-    private static String refusal(Connection stored, ToolConnections.Reconnection result) {
+    private static String refusal(Connection stored, ToolConnectionService.Reconnection result) {
         String recorded = stored.settings().get(OAuthConnections.ACCOUNT_SETTING);
         String nothingChanged = " Nothing was changed — use Connect to add it as a second account.";
         return result.test().flatMap(ConnectionTest::namedAccount)
@@ -183,7 +183,7 @@ public class OAuthCallbackController {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return connections.service().flatMap(store -> store.find(user, connectionId))
+        return toolConnectionService.service().flatMap(store -> store.find(user, connectionId))
                 .filter(connection -> connection.provider().equals(provider))
                 .filter(connection -> connection.credentials() instanceof OAuth2UserCreds);
     }
@@ -194,7 +194,7 @@ public class OAuthCallbackController {
      * Renaming is safe: the key is fixed when it is created.
      */
     private String label(PendingAuthorization pending) {
-        return connections.spec(pending.connectionProvider())
+        return toolConnectionService.spec(pending.connectionProvider())
                 .map(ConnectionSpec::title)
                 .orElse(pending.connectionProvider());
     }

@@ -5,8 +5,8 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
-import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
+import ai.mindconnect.agent.admin.ui.component.ConnectionListComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -36,44 +36,44 @@ import java.util.Set;
  * rendered by a tool — the dialog is built from the provider's
  * {@link Schema}, so a new provider costs no work here.
  */
-@UiEndpoint(name = "Connection", value = ConnectionsComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Connection", value = ConnectionListComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ConnectionUiService {
 
     static final String DIALOG_ID = "connection-dialog";
 
-    private final ToolConnections connections;
+    private final ToolConnectionService toolConnectionService;
 
-    public ConnectionUiService(ToolConnections connections) {
-        this.connections = Objects.requireNonNull(connections, "connections");
+    public ConnectionUiService(ToolConnectionService toolConnectionService) {
+        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
     }
 
     /** The profile's cards: one per provider the installed tools ask to be connected, with this user's accounts. */
-    public List<ConnectionsComponent.Card> cards(UserId user) {
-        return connections.specs().stream()
-                .map(spec -> new ConnectionsComponent.Card(spec, connections.of(user, spec.provider()),
-                        connections.tester(spec.provider()).isPresent()))
+    public List<ConnectionListComponent.Card> cards(UserId user) {
+        return toolConnectionService.specs().stream()
+                .map(spec -> new ConnectionListComponent.Card(spec, toolConnectionService.of(user, spec.provider()),
+                        toolConnectionService.tester(spec.provider()).isPresent()))
                 .toList();
     }
 
     /** Whether this host keeps users' accounts at all. */
     public boolean available() {
-        return connections.available();
+        return toolConnectionService.available();
     }
 
     @UiGet("/{provider}/new")
     public UiPatch newConnection(String provider) {
-        return connections.spec(provider)
+        return toolConnectionService.spec(provider)
                 .map(spec -> dialog("Connect " + spec.title(),
-                        ConnectionsComponent.form(spec, null, null)))
+                        ConnectionListComponent.form(spec, null, null)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(provider)));
     }
 
     @UiGet("/{id}/edit")
     public UiPatch edit(@UiValue UserId me, String id) {
         return found(me, id)
-                .map(connection -> connections.spec(connection.provider())
+                .map(connection -> toolConnectionService.spec(connection.provider())
                         .map(spec -> dialog("Edit " + connection.label(),
-                                ConnectionsComponent.form(spec, connection, null)))
+                                ConnectionListComponent.form(spec, connection, null)))
                         .orElseGet(() -> UiPatch.of().toast(unknownProvider(connection.provider()))))
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
@@ -89,12 +89,12 @@ public class ConnectionUiService {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        if (!ConnectionsComponent.signedIn(stored)) {
+        if (!ConnectionListComponent.signedIn(stored)) {
             return UiPatch.of().toast(UiToast.info("\"" + stored.label() + "\" was not made by signing in at "
                     + "the provider. Edit it to change its password.").title("Nothing to reconnect"));
         }
-        return connections.spec(stored.provider())
-                .map(spec -> dialog("Reconnect " + stored.label(), ConnectionsComponent.reconnect(spec, stored)))
+        return toolConnectionService.spec(stored.provider())
+                .map(spec -> dialog("Reconnect " + stored.label(), ConnectionListComponent.reconnect(spec, stored)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
     }
 
@@ -102,8 +102,8 @@ public class ConnectionUiService {
     @UiPost("/add/{provider}")
     public UiPatch add(@UiValue UserId me, String provider,
                        Map<String, Object> raw) {
-        ConnectionSpec spec = connections.spec(provider).orElse(null);
-        ConnectionService service = connections.service().orElse(null);
+        ConnectionSpec spec = toolConnectionService.spec(provider).orElse(null);
+        ConnectionService service = toolConnectionService.service().orElse(null);
         if (spec == null || service == null) {
             return UiPatch.of().toast(unknownProvider(provider));
         }
@@ -112,7 +112,7 @@ public class ConnectionUiService {
         Map<String, String> values = values(spec, raw);
         List<String> missing = missing(spec, values, Set.of());
         if (!missing.isEmpty()) {
-            return dialog("Connect " + spec.title(), ConnectionsComponent.form(spec, null, needed(missing)));
+            return dialog("Connect " + spec.title(), ConnectionListComponent.form(spec, null, needed(missing)));
         }
         try {
             Connection created = service.add(me, provider, label, values, secretFields(spec));
@@ -122,7 +122,7 @@ public class ConnectionUiService {
                     "\"" + created.label() + "\" is connected. Tools refer to it as " + created.key() + ".",
                     spec.title() + " connected"));
         } catch (IllegalArgumentException e) {
-            return dialog("Connect " + spec.title(), ConnectionsComponent.form(spec, null, e.getMessage()));
+            return dialog("Connect " + spec.title(), ConnectionListComponent.form(spec, null, e.getMessage()));
         }
     }
 
@@ -135,16 +135,16 @@ public class ConnectionUiService {
     public UiPatch update(@UiValue UserId me, String id,
                           Map<String, Object> raw) {
         Connection stored = found(me, id).orElse(null);
-        ConnectionService service = connections.service().orElse(null);
+        ConnectionService service = toolConnectionService.service().orElse(null);
         if (stored == null || service == null) {
             return UiPatch.of().toast(gone());
         }
-        ConnectionSpec spec = connections.spec(stored.provider()).orElse(null);
+        ConnectionSpec spec = toolConnectionService.spec(stored.provider()).orElse(null);
         if (spec == null) {
             return UiPatch.of().toast(unknownProvider(stored.provider()));
         }
         FormBody body = new FormBody(raw);
-        if (ConnectionsComponent.signedIn(stored)) {
+        if (ConnectionListComponent.signedIn(stored)) {
             Connection saved = service.rename(me, stored.id(), body.str("label")).orElse(stored);
             return refreshed(me, spec).toast(UiToast.success("Saved.").title(saved.label()));
         }
@@ -152,14 +152,14 @@ public class ConnectionUiService {
         // A blank secret means "keep the stored one", so it is not missing here.
         List<String> missing = missing(spec, values, secretFields(spec));
         if (!missing.isEmpty()) {
-            return dialog("Edit " + stored.label(), ConnectionsComponent.form(spec, stored, needed(missing)));
+            return dialog("Edit " + stored.label(), ConnectionListComponent.form(spec, stored, needed(missing)));
         }
         try {
             service.update(me, stored.id(), body.str("label"), values, secretFields(spec));
             Connection saved = found(me, id).orElse(stored);
             return refreshed(me, spec).toast(tested(saved, "Saved.", saved.label()));
         } catch (IllegalArgumentException e) {
-            return dialog("Edit " + stored.label(), ConnectionsComponent.form(spec, stored, e.getMessage()));
+            return dialog("Edit " + stored.label(), ConnectionListComponent.form(spec, stored, e.getMessage()));
         }
     }
 
@@ -169,8 +169,8 @@ public class ConnectionUiService {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        ConnectionTest result = connections.test(stored).orElse(null);
-        ConnectionSpec spec = connections.spec(stored.provider()).orElse(null);
+        ConnectionTest result = toolConnectionService.test(stored).orElse(null);
+        ConnectionSpec spec = toolConnectionService.spec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         if (result == null) {
             return patch.toast(UiToast.info("The " + (spec == null ? stored.provider() : spec.title())
@@ -186,8 +186,8 @@ public class ConnectionUiService {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        connections.service().ifPresent(service -> service.setDefault(me, stored.id()));
-        ConnectionSpec spec = connections.spec(stored.provider()).orElse(null);
+        toolConnectionService.service().ifPresent(service -> service.setDefault(me, stored.id()));
+        ConnectionSpec spec = toolConnectionService.spec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         return patch.toast(UiToast.success("\"" + stored.label() + "\" is now used when a call names none.")
                 .title("Default set"));
@@ -200,8 +200,8 @@ public class ConnectionUiService {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        connections.service().ifPresent(service -> service.remove(me, stored.id()));
-        ConnectionSpec spec = connections.spec(stored.provider()).orElse(null);
+        toolConnectionService.service().ifPresent(service -> service.remove(me, stored.id()));
+        ConnectionSpec spec = toolConnectionService.spec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         return patch.toast(UiToast.success("\"" + stored.label() + "\" is no longer connected.")
                 .title("Removed"));
@@ -216,15 +216,15 @@ public class ConnectionUiService {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(DIALOG_ID))
                 .patch(UiPatch.Operation.replace(
-                        ConnectionsComponent.providerId(spec.provider()) + "-table",
-                        ConnectionsComponent.table(new ConnectionsComponent.Card(
-                                spec, connections.of(user, spec.provider()),
-                                connections.tester(spec.provider()).isPresent()))));
+                        ConnectionListComponent.providerId(spec.provider()) + "-table",
+                        ConnectionListComponent.table(new ConnectionListComponent.Card(
+                                spec, toolConnectionService.of(user, spec.provider()),
+                                toolConnectionService.tester(spec.provider()).isPresent()))));
     }
 
     /** The test's verdict when the provider offers one: a save that fails its test is worth more than "Saved." */
     private UiToast tested(Connection saved, String message, String title) {
-        return connections.test(saved)
+        return toolConnectionService.test(saved)
                 .map(result -> verdict(saved, result))
                 .orElseGet(() -> UiToast.success(message).title(title));
     }
@@ -236,7 +236,7 @@ public class ConnectionUiService {
     }
 
     private Optional<Connection> found(UserId user, String id) {
-        return connections.service().flatMap(service -> service.find(user, ConnectionId.of(id)));
+        return toolConnectionService.service().flatMap(service -> service.find(user, ConnectionId.of(id)));
     }
 
     /**
@@ -272,7 +272,7 @@ public class ConnectionUiService {
     }
 
     private static Set<String> secretFields(ConnectionSpec spec) {
-        return ToolConnections.secretFields(spec.form().map(Acquisition.Form::schema).orElse(null));
+        return ToolConnectionService.secretFields(spec.form().map(Acquisition.Form::schema).orElse(null));
     }
 
     private static UiPatch dialog(String title, UiNode body) {

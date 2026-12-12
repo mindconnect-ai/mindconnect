@@ -2,9 +2,9 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
-import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.ui.component.EnvironmentVariables;
-import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
+import ai.mindconnect.agent.admin.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.ui.component.EnvironmentVariableComponent;
+import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  * <p>A switch, a namespace of one's own, and leaving or deleting the namespace one works in land in another
  * namespace ({@link NamespaceLanding}): the whole shell is rendered again there, which the web layer does.
  */
-@UiEndpoint(name = "Namespace", value = NamespacesPage.API, routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Namespace", value = NamespaceListPage.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceUiService {
 
     public static final String CREATE_DIALOG_ID = "namespace-create-dialog";
@@ -48,17 +48,17 @@ public class NamespaceUiService {
     private final NamespaceService namespaceService;
     private final UserRepository userRepository;
     private final UserService userService;
-    private final NamespaceMembers members;
+    private final NamespaceMemberService namespaceMemberService;
     private final PersonalNamespace personal;
     private final NamespaceOffer offer;
 
     public NamespaceUiService(NamespaceService namespaceService, UserRepository userRepository,
-                              UserService userService, NamespaceMembers members, PersonalNamespace personal,
+                              UserService userService, NamespaceMemberService namespaceMemberService, PersonalNamespace personal,
                               NamespaceOffer offer) {
         this.namespaceService = namespaceService;
         this.userRepository = userRepository;
         this.userService = userService;
-        this.members = members;
+        this.namespaceMemberService = namespaceMemberService;
         this.personal = personal;
         this.offer = offer;
     }
@@ -66,7 +66,7 @@ public class NamespaceUiService {
     @UiGet
     public UiPage page(@UiValue UserId me) {
         Namespace brand = offer.brand().orElse(null);
-        return new NamespacesPage(namespaceService.actor(me), offer.current(), namespaceService.defaultNamespace(),
+        return new NamespaceListPage(namespaceService.actor(me), offer.current(), namespaceService.defaultNamespace(),
                 namespaceService.defaultIsOpen(), offer.servedFor(me), userRepository.findAll(),
                 personal.offer(me, brand).orElse(null)).mayCreate(personal.mayCreate(me)).render();
     }
@@ -102,7 +102,7 @@ public class NamespaceUiService {
         if (!personal.mayCreate(me)) {
             return UiPatch.of().toast(UiToast.error(NOT_A_CREATOR).title("Not created"));
         }
-        return dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(null));
+        return dialog(CREATE_DIALOG_ID, "New namespace", NamespaceListPage.createForm(null));
     }
 
     /**
@@ -150,8 +150,8 @@ public class NamespaceUiService {
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
-                .patch(UiPatch.Operation.replace(EnvironmentVariables.namespaceTableId(namespace),
-                        EnvironmentVariables.namespaceTable(updated, NamespacesPage.API)))
+                .patch(UiPatch.Operation.replace(EnvironmentVariableComponent.namespaceTableId(namespace),
+                        EnvironmentVariableComponent.namespaceTable(updated, NamespaceListPage.API)))
                 .toast(UiToast.success("Configs in '" + id + "' referring to ${" + name + "} now use this value.")
                         .title("Variable saved"));
     }
@@ -170,15 +170,15 @@ public class NamespaceUiService {
                     .title("Nothing removed"));
         }
         return UiPatch.of()
-                .patch(UiPatch.Operation.replace(EnvironmentVariables.namespaceTableId(namespace),
-                        EnvironmentVariables.namespaceTable(updated, NamespacesPage.API)))
+                .patch(UiPatch.Operation.replace(EnvironmentVariableComponent.namespaceTableId(namespace),
+                        EnvironmentVariableComponent.namespaceTable(updated, NamespaceListPage.API)))
                 .toast(UiToast.success("Configs in '" + id + "' referring to ${" + name
                         + "} fall back to the server's value.").title("Variable removed"));
     }
 
     private static UiForm environmentForm(String id, String error) {
-        return EnvironmentVariables.form(ENVIRONMENT_FORM_ID, error,
-                NamespacesPage.API + "/" + id + "/environment", NamespacesPage.API + "/dialog/close");
+        return EnvironmentVariableComponent.form(ENVIRONMENT_FORM_ID, error,
+                NamespaceListPage.API + "/" + id + "/environment", NamespaceListPage.API + "/dialog/close");
     }
 
     @UiPost("/{id}/members")
@@ -188,7 +188,7 @@ public class NamespaceUiService {
         NamespaceRole role;
         try {
             role = NamespaceRole.of(body.str("role"));
-            invitee = members.invite(new Namespace(id), me, body.str("email"), role);
+            invitee = namespaceMemberService.invite(new Namespace(id), me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
             return page(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
         }
@@ -197,21 +197,21 @@ public class NamespaceUiService {
 
     @UiDelete("/{id}/members/{member}")
     public UiPage remove(@UiValue UserId me, String id, String member) {
-        return changed(me, () -> members.remove(new Namespace(id), me, member), "Not removed",
+        return changed(me, () -> namespaceMemberService.remove(new Namespace(id), me, member), "Not removed",
                 UiToast.success(member + " is no longer in '" + id + "'.").title("Removed"));
     }
 
     /** Makes {@code member} an admin of {@code id} — they shape it from now on, except deleting it. */
     @UiPost("/{id}/members/{member}/promote")
     public UiPage promote(@UiValue UserId me, String id, String member) {
-        return changed(me, () -> members.promote(new Namespace(id), me, member), "Not promoted",
+        return changed(me, () -> namespaceMemberService.promote(new Namespace(id), me, member), "Not promoted",
                 UiToast.success(member + " shapes '" + id + "' now.").title("Admin"));
     }
 
     /** Makes {@code member} a user of {@code id} again; the creator stays an admin. */
     @UiPost("/{id}/members/{member}/demote")
     public UiPage demote(@UiValue UserId me, String id, String member) {
-        return changed(me, () -> members.demote(new Namespace(id), me, member), "Not demoted",
+        return changed(me, () -> namespaceMemberService.demote(new Namespace(id), me, member), "Not demoted",
                 UiToast.success(member + " uses '" + id + "' now — chat and running workflows.").title("User"));
     }
 
@@ -228,7 +228,7 @@ public class NamespaceUiService {
     public NamespaceLanding leave(UserId me, String id) {
         Namespace namespace = new Namespace(id);
         try {
-            members.leave(namespace, me);
+            namespaceMemberService.leave(namespace, me);
         } catch (IllegalArgumentException e) {
             return NamespaceLanding.show(page(me).toast(UiToast.error(e.getMessage()).title("Not left")));
         }
@@ -239,7 +239,7 @@ public class NamespaceUiService {
     public NamespaceLanding delete(UserId me, String id) {
         Namespace namespace = new Namespace(id);
         try {
-            members.delete(namespace, me);
+            namespaceMemberService.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
             return NamespaceLanding.show(page(me).toast(UiToast.error(e.getMessage()).title("Not deleted")));
         }

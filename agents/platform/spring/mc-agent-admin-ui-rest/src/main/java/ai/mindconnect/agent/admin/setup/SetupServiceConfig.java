@@ -20,24 +20,24 @@ import java.util.Optional;
 public class SetupServiceConfig {
 
     @Bean
-    ToolConnections toolConnections(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections,
+    ToolConnectionService toolConnectionService(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections,
                                     ObjectProvider<OAuthConnections> oauth) {
-        return new ToolConnections(() -> Optional.ofNullable(tools.getIfAvailable()),
+        return new ToolConnectionService(() -> Optional.ofNullable(tools.getIfAvailable()),
                 () -> Optional.ofNullable(connections.getIfAvailable()),
                 () -> Optional.ofNullable(oauth.getIfAvailable()));
     }
 
     @Bean
-    UserTools userTools(ObjectProvider<ToolRegistry> tools, ObjectProvider<UserToolService> userTools,
-                        ToolConnections connections, ObjectProvider<ToolRepository> toolSettings) {
-        return new UserTools(() -> Optional.ofNullable(tools.getIfAvailable()),
-                () -> Optional.ofNullable(userTools.getIfAvailable()), connections,
+    UserToolAccount userToolAccount(ObjectProvider<ToolRegistry> tools, ObjectProvider<UserToolService> userTools,
+                        ToolConnectionService toolConnectionService, ObjectProvider<ToolRepository> toolSettings) {
+        return new UserToolAccount(() -> Optional.ofNullable(tools.getIfAvailable()),
+                () -> Optional.ofNullable(userTools.getIfAvailable()), toolConnectionService,
                 () -> Optional.ofNullable(toolSettings.getIfAvailable()));
     }
 
     @Bean
-    ConnectionSetupCheck connectionSetupCheck(ToolConnections connections) {
-        return new ConnectionSetupCheck(connections);
+    ConnectionSetupCheck connectionSetupCheck(ToolConnectionService toolConnectionService) {
+        return new ConnectionSetupCheck(toolConnectionService);
     }
 
     /** Every check there is, in their order. */

@@ -69,7 +69,7 @@ class MigrationServiceSkillAccessTest {
             new RepositoryAgentManagement(new InMemoryAgentRepository(scope)), skills,
             new InMemoryWorkflowDataRepository(),
             mapper,
-            Optional.empty(), new BundledSeeds(mapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+            Optional.empty(), new BundledSeedReader(mapper, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve,
                     new JsonMapperFactory(List.of(new LlmJsonModule()))));
 
     private <T> T as(UserId user, Callable<T> body) throws Exception {

@@ -75,8 +75,8 @@ public final class ToolDetailComponent implements UiComponent {
                         "← Back to Agent"));
 
         // Pinned params are already stripped: these are the parameters the LLM is offered.
-        UiNode schemaTable = ToolSchemaTable.render(id() + "-schema", schema);
-        UiNode overridesTable = ToolSchemaTable.render(id() + "-ov-schema",
+        UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);
+        UiNode overridesTable = ToolSchemaTableComponent.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");
         if (schemaTable == null && overridesTable == null) {
             return detail;

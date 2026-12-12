@@ -143,7 +143,7 @@ public class AgentUiService {
         // The model chosen, else the installation's default config; with neither the form stays with a toast.
         String model = body.str("llmConfigName");
         if ((model == null || model.isBlank()) && defaultModel() == null) {
-            return UiResponse.patch(VersionedForms.noModel("Agent"));
+            return UiResponse.patch(VersionedForm.noModel("Agent"));
         }
         ManagedAgent created;
         try {
@@ -152,7 +152,7 @@ public class AgentUiService {
                     model == null || model.isBlank() ? defaultModel() : model));
             created = agentService.create(apply(edit(formComponent(null).render(), body), fresh));
         } catch (DomainException e) {
-            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
+            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForm.nameTaken("Agent", name));
             throw e;
         }
         // Under the name it was stored under, which may differ from what the form typed.
@@ -173,19 +173,19 @@ public class AgentUiService {
         ManagedAgent existing = find(id);
         String model = body.str("llmConfigName");
         if (model != null && model.isBlank()) {
-            return UiResponse.patch(VersionedForms.noModel("Agent"));
+            return UiResponse.patch(VersionedForm.noModel("Agent"));
         }
         UnaryOperator<ManagedAgent> change = edit(formComponent(existing).render(), body);
         try {
             // A form without a version is one that checks nothing: it saves over what is stored now.
-            ManagedAgent saved = agentService.update(existing.id(), VersionedForms.version(body), change);
+            ManagedAgent saved = agentService.update(existing.id(), VersionedForm.version(body), change);
             // A rename took the grants along already; the form says who may use it now.
             access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
-            return UiResponse.patch(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
+            return UiResponse.patch(VersionedForm.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
         } catch (DomainException e) {
-            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", body.str("name")));
+            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForm.nameTaken("Agent", body.str("name")));
             throw e;
         }
     }

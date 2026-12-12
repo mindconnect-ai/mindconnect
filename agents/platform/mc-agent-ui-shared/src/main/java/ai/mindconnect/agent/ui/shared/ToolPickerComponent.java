@@ -65,7 +65,7 @@ public final class ToolPickerComponent {
                               Map<String, ToolState> states, Map<String, String> subgroups,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick) {
-        return node(byGroup, states, subgroups, toolClick, groupClick, ConnectionChips.ForPicker.NONE);
+        return node(byGroup, states, subgroups, toolClick, groupClick, ConnectionChipComponent.ForPicker.NONE);
     }
 
     /**
@@ -77,7 +77,7 @@ public final class ToolPickerComponent {
                               Map<String, ToolState> states, Map<String, String> subgroups,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick,
-                              ConnectionChips.ForPicker forPicker) {
+                              ConnectionChipComponent.ForPicker forPicker) {
         var body = UiStack.of(BODY_ID).gap(12);
         Map<String, UiNode> chips = forPicker.chips();
 

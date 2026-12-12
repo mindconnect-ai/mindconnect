@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.namespaces;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.starter.namespace.HostNamespaces;
+import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.admin.branding.Branding;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
@@ -60,15 +60,15 @@ public class NamespaceOnboarding {
     private final NamespaceService namespaceService;
     private final UserService userService;
     private final BrandingProperties branding;
-    private final HostNamespaces hosts;
+    private final HostNamespaceResolver hostNamespaceResolver;
 
-    /** @param hosts which host stands for which namespace; {@code null} when no address binds anything */
+    /** @param hostNamespaceResolver which host stands for which namespace; {@code null} when no address binds anything */
     public NamespaceOnboarding(NamespaceService namespaceService, UserService userService, BrandingProperties branding,
-                               HostNamespaces hosts) {
+                               HostNamespaceResolver hostNamespaceResolver) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = Objects.requireNonNull(userService, "userService");
         this.branding = Objects.requireNonNull(branding, "branding");
-        this.hosts = hosts == null ? HostNamespaces.none() : hosts;
+        this.hostNamespaceResolver = hostNamespaceResolver == null ? HostNamespaceResolver.none() : hostNamespaceResolver;
     }
 
     /**

@@ -53,7 +53,7 @@ class MigrationServiceFileRepoTest {
         repo = new EncryptingLlmConfigRepository(new FileLlmConfigRepository(dir, json, TenantScope.fixed("test")), ENCRYPTION);
         service = new MigrationService(repo,
                 new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))), new InMemorySkillRepository(ScopeSupplier.local()), new InMemoryWorkflowDataRepository(),
-                json, encryption, new BundledSeeds(json, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+                json, encryption, new BundledSeedReader(json, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve,
                         new JsonMapperFactory(List.of(new LlmJsonModule()))));
     }
 

@@ -96,7 +96,7 @@ public class MigrationService {
     private final WorkflowDataRepository workflowDataRepository;
     private final ObjectMapper objectMapper;
     private final SecretCipher encryption;
-    private final BundledSeeds seeds;
+    private final BundledSeedReader bundledSeedReader;
     private final AgentFieldMapper agentFieldMapper;
     /** Workflows name their step types — diffed and merged with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
@@ -111,16 +111,16 @@ public class MigrationService {
                             WorkflowDataRepository workflowDataRepository,
                             ObjectMapper objectMapper,
                             Optional<SecretCipher> encryption,
-                            BundledSeeds seeds) {
+                            BundledSeedReader bundledSeedReader) {
         this.llmConfigRepository = llmConfigRepository;
         this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
         this.encryption = encryption.orElseGet(SecretCipher::noEncryption);
-        this.seeds = seeds;
+        this.bundledSeedReader = bundledSeedReader;
         this.agentFieldMapper = new AgentFieldMapper(objectMapper);
-        this.workflowMapper = seeds.workflowMapper();
+        this.workflowMapper = bundledSeedReader.workflowMapper();
     }
 
     public List<PendingMigration> pending() {
@@ -134,7 +134,7 @@ public class MigrationService {
 
     private List<PendingMigration> pendingLlmConfigs() {
         List<PendingMigration> result = new ArrayList<>();
-        for (BundledSeeds.Seed<LlmConfig> seed : seeds.llmConfigs()) {
+        for (BundledSeedReader.Seed<LlmConfig> seed : bundledSeedReader.llmConfigs()) {
             LlmConfig incoming = seed.record();
             Optional<LlmConfig> existing = llmConfigRepository.findByName(incoming.name());
             LlmConfig compared = existing.map(stored -> withStoredKeyIfSame(stored, incoming)).orElse(incoming);
@@ -146,7 +146,7 @@ public class MigrationService {
 
     private List<PendingMigration> pendingAgents() {
         List<PendingMigration> result = new ArrayList<>();
-        for (BundledSeeds.Seed<ManagedAgent> seed : seeds.agents()) {
+        for (BundledSeedReader.Seed<ManagedAgent> seed : bundledSeedReader.agents()) {
             Optional<ManagedAgent> existing = agentManagement.findAgentByName(seed.name());
             pendingFor(EntityType.AGENT, seed.name(), existing.map(agentFieldMapper::toFields).orElse(null),
                     agentFieldMapper.toFields(seed.record()), objectMapper)
@@ -158,7 +158,7 @@ public class MigrationService {
     /** Bundled skills no stored skill carries the name of — NEW only, see the class comment. */
     private List<PendingMigration> pendingSkills() {
         List<PendingMigration> result = new ArrayList<>();
-        for (BundledSeeds.Seed<Skill> seed : seeds.skills()) {
+        for (BundledSeedReader.Seed<Skill> seed : bundledSeedReader.skills()) {
             if (skillRepository.findByName(seed.name()).isEmpty()) {
                 result.add(new PendingMigration(EntityType.SKILL, seed.name(), Status.NEW, List.of()));
             }
@@ -173,7 +173,7 @@ public class MigrationService {
      */
     private List<PendingMigration> pendingWorkflows() {
         List<PendingMigration> result = new ArrayList<>();
-        for (BundledSeeds.Seed<WorkflowData> seed : seeds.workflows()) {
+        for (BundledSeedReader.Seed<WorkflowData> seed : bundledSeedReader.workflows()) {
             String id = seed.name();
             Optional<WorkflowData> existing = workflowDataRepository.findById(id);
             pendingFor(EntityType.WORKFLOW, id, existing.orElse(null), seed.record(), workflowMapper)
@@ -247,8 +247,8 @@ public class MigrationService {
     /** Installs a bundled skill that is missing; a stored one of that name is never replaced. */
     private boolean applySkill(String name) {
         if (skillRepository.findByName(name).isPresent()) return false;
-        Optional<Skill> incoming = seeds.skills().stream()
-                .filter(seed -> seed.name().equals(name)).map(BundledSeeds.Seed::record).findFirst();
+        Optional<Skill> incoming = bundledSeedReader.skills().stream()
+                .filter(seed -> seed.name().equals(name)).map(BundledSeedReader.Seed::record).findFirst();
         if (incoming.isEmpty()) return false;
         skillRepository.save(incoming.get());
         log.info("Applied migration for skill '{}'", name);
@@ -326,15 +326,15 @@ public class MigrationService {
     }
 
     private Optional<LlmConfig> bundledLlmConfig(String name) {
-        return seeds.llmConfig(name);
+        return bundledSeedReader.llmConfig(name);
     }
 
     private Optional<ManagedAgent> bundledAgent(String name) {
-        return seeds.agent(name);
+        return bundledSeedReader.agent(name);
     }
 
     private Optional<WorkflowData> bundledWorkflow(String id) {
-        return seeds.workflow(id);
+        return bundledSeedReader.workflow(id);
     }
 
     /**

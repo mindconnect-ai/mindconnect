@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.setup.PendingAuthorization;
-import ai.mindconnect.agent.admin.setup.ToolConnections;
+import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -47,7 +47,7 @@ class OAuthCallbackControllerTest {
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final OAuthProviderRepository providers = new InMemoryOAuthProviderRepository();
     private final OAuthCallbackController controller = new OAuthCallbackController(
-            new ToolConnections(() -> Optional.of(registry()), () -> Optional.of(service), null),
+            new ToolConnectionService(() -> Optional.of(registry()), () -> Optional.of(service), null),
             provider(new OAuthConnections(service, providers, new OAuthFlow(new ObjectMapper()))));
 
     {

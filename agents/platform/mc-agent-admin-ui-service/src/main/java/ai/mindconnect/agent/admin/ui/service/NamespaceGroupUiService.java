@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.route.NamespaceGroupRoutes;
-import ai.mindconnect.agent.admin.ui.component.NamespaceGroups;
+import ai.mindconnect.agent.admin.ui.component.NamespaceGroupComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.AccessService;
@@ -142,12 +142,12 @@ public class NamespaceGroupUiService {
         Namespace namespace = new Namespace(id);
         Map<String, Set<Email>> groups = new LinkedHashMap<>();
         access.getGroups().forEach(group -> groups.put(group.name(), emails(group)));
-        return UiPatch.of().patch(UiPatch.Operation.replace(NamespaceGroups.tableId(namespace),
-                NamespaceGroups.table(namespace, groups)));
+        return UiPatch.of().patch(UiPatch.Operation.replace(NamespaceGroupComponent.tableId(namespace),
+                NamespaceGroupComponent.table(namespace, groups)));
     }
 
     private static UiForm form(String id, String group, Set<Email> members, String error) {
-        return NamespaceGroups.form(FORM_ID, group, members, error, NamespaceGroupRoutes.save(FORM_ID, id),
+        return NamespaceGroupComponent.form(FORM_ID, group, members, error, NamespaceGroupRoutes.save(FORM_ID, id),
                 NamespaceGroupRoutes.closeDialog(id));
     }
 
