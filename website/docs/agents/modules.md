@@ -56,6 +56,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 |--------|---------------|--------|
 | `mc-agent-loop-api` | The loop's API: the message a turn is made of, the loop and its round, `AgentDefinition`, skills, `PermissionRule`, and the ports for storage, the model, tools, skills, agents and tool execution. | — |
 | `mc-agent-loop` | The loop itself: rounds of model and tool calls, skills, `ask_user`, approval rules, sub-agents (`run_agent`, `run_agents`, `list_agents`), skill and agent files read from a directory, the tools an agent's bindings shape (`BoundToolResolver`). | — |
+| `mc-agent-loop-jackson` | A turn's message and its parts in JSON for an API, in the shape a session file keeps them (`TurnMessageJsonModule`). | Jackson |
 | `mc-agent-loop-builder` | `AgentLoopBuilder`, the one way to put a loop together; takes the model of a config, our tool plugins and MCP servers from optional modules when present. | — |
 | `mc-agent-loop-llm` | The loop's model on the LLM gateway (`LlmChatModelGateway`, `SingleConfigLlmChatGateway`), for the loop and the session. | — |
 | `mc-agent-loop-tools` | The tools of a tool registry offered to a loop (`ToolRegistryResolver`). | — |

@@ -157,6 +157,7 @@
 
         <!-- The runtime on the plugin kernel. -->
         <module>agents/loop/mc-agent-loop-api</module>
+        <module>agents/loop/mc-agent-loop-jackson</module>
         <module>agents/loop/mc-agent-loop</module>
         <module>agents/loop/mc-agent-loop-llm</module>
         <module>agents/loop/mc-agent-loop-tools</module>

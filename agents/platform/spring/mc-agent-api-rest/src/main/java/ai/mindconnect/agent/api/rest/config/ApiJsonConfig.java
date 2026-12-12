@@ -1,0 +1,28 @@
+package ai.mindconnect.agent.api.rest.config;
+
+import java.nio.file.Path;
+
+import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
+import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * How the REST API writes the runtime's types: a message and its parts as a session file keeps them
+ * ({@link TurnMessageJsonModule}), a path as the plain path rather than a {@code file://} URI. Given
+ * to the host's mapper only, never to the mappers of {@code JsonMapperFactory.create()}.
+ */
+@Configuration(proxyBeanMethods = false)
+public class ApiJsonConfig {
+
+    @Bean
+    JsonMapperCustomizer apiJsonMapperCustomizer() {
+        return mapper -> mapper.addModule(new TurnMessageJsonModule()).addModule(pathsAsText());
+    }
+
+    static SimpleModule pathsAsText() {
+        return new SimpleModule("mindconnect-api-paths").addSerializer(Path.class, ToStringSerializer.instance);
+    }
+}

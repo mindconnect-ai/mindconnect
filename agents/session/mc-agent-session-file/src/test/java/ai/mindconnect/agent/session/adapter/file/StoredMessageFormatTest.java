@@ -24,6 +24,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.scope.Namespace;
@@ -62,6 +63,22 @@ class StoredMessageFormatTest {
         assertThat(read).extracting(stored -> stored.message().turnId())
                 .containsExactly(TURN, TURN, TURN, TURN, TURN, null);
         // Renamed to name their turn when the session's messages were first opened; what they hold is the same.
+        assertThat(trees(contents(messages)).values()).containsExactlyInAnyOrderElementsOf(trees(before).values());
+    }
+
+    @Test
+    void a_mapper_that_writes_messages_for_an_api_writes_the_message_files_unchanged() throws IOException {
+        // The host's mapper is the stores' too: the API's module for messages must not reach the files.
+        ObjectMapper hosts = new JsonMapperFactory(List.of(new IdJsonModule(), new TurnMessageJsonModule())).create()
+                .registerModule(new JavaTimeModule());
+        Path messages = directory.resolve("default/sessions").resolve(SESSION.value()).resolve("messages");
+        copy(stored(), directory.resolve("default/sessions"));
+        Map<Path, String> before = contents(messages);
+        FileSessionMessageRepository repository = new FileSessionMessageRepository(directory, hosts,
+                ScopeSupplier.fixed(new Namespace("default")), Clock.systemUTC());
+
+        repository.restore(SESSION, repository.findBySession(SESSION));
+
         assertThat(trees(contents(messages)).values()).containsExactlyInAnyOrderElementsOf(trees(before).values());
     }
 
