@@ -4,6 +4,7 @@ import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 import ai.mindconnect.llm.model.catalog.ModelListingProbe;
 
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -113,7 +114,7 @@ class LlmPriceUiServiceTest {
 
     @Test
     void the_note_under_the_prices_says_where_costs_are_shown() throws Exception {
-        String section = json(controller.section(claude.id().value()));
+        String section = json(((UiResponse.Json) controller.section(claude.id().value())).value());
 
         assertThat(section).contains("Sessions tab").contains("Traces").doesNotContain("Usage reports");
     }
@@ -197,7 +198,7 @@ class LlmPriceUiServiceTest {
                 .isEqualTo("bonsai-27b");
         assertThat(fieldValue(json(controller.newPrice(openai.id().value())), "model"))
                 .isEqualTo("gpt-5.4-mini");
-        assertThat(json(withVariable.section(openai.id().value()))).contains("it serves bonsai-27b now");
+        assertThat(json(((UiResponse.Json) withVariable.section(openai.id().value())).value())).contains("it serves bonsai-27b now");
     }
 
     @Test
@@ -217,7 +218,7 @@ class LlmPriceUiServiceTest {
 
         assertThat(prices.findByConfigName("claude")).extracting(LlmPrice::model)
                 .containsExactlyInAnyOrder("claude-sonnet-5", "claude-opus-5", "claude-sonnet-5");
-        String section = json(controller.section(claude.id().value()));
+        String section = json(((UiResponse.Json) controller.section(claude.id().value())).value());
         assertThat(section).contains("\"model\"").contains("Model")
                 .contains("A price applies only to calls this config served with that model")
                 .contains("it serves claude-sonnet-5 now");
@@ -256,7 +257,7 @@ class LlmPriceUiServiceTest {
                 LocalDate.parse("2026-01-01"), null, "USD", java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, null);
         prices.save(legacy);
 
-        assertThat(json(controller.section(claude.id().value()))).contains("any model");
+        assertThat(json(((UiResponse.Json) controller.section(claude.id().value())).value())).contains("any model");
         String dialog = json(controller.edit(claude.id().value(), legacy.id().value()));
         assertThat(fieldValue(dialog, "model")).isEqualTo("claude-sonnet-5");
     }

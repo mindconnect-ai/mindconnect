@@ -19,6 +19,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -66,8 +67,9 @@ public class LlmPriceUiService {
         return currentModel(config, environment);
     }
 
-    public UiNode section(String configId) {
-        return pricing(config(configId));
+    @UiGet("/{id}/prices")
+    public UiResponse section(String id) {
+        return UiResponse.json(pricing(config(id)));
     }
 
     public UiNode pricing(LlmConfig config) {

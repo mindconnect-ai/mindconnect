@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * Admin UI shell: wraps every full page an admin controller answers in the admin layout; patches
- * pass through.
+ * Admin UI shell: wraps every full page the workflow admin's Spring controller answers in the admin
+ * layout; patches pass through.
  */
-@ControllerAdvice(basePackages = {"ai.mindconnect.agent.admin.ui.rest", "ai.mindconnect.workflow.admin"})
+@ControllerAdvice(basePackages = "ai.mindconnect.workflow.admin")
 public class AdminLayoutAdvice implements ResponseBodyAdvice<Object> {
 
     static final String LAYOUT_ID = "admin-layout";

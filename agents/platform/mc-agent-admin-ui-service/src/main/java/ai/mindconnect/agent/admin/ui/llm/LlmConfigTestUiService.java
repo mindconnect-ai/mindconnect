@@ -11,10 +11,12 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
 import ai.mindconnect.ui.model.UiPatch;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
@@ -27,6 +29,8 @@ import java.util.Map;
 public class LlmConfigTestUiService {
 
     static final String DIALOG_ID = "llm-test-dialog";
+
+    public static final String META_HEADER = "X-Mc-Test-Meta";
 
     private final LlmConfigService llmConfigService;
     private final LlmConfigTestService testService;
@@ -62,16 +66,16 @@ public class LlmConfigTestUiService {
         return testPatch(config, null, testService.testTranscription(config, bytes, filename, audio.contentType()));
     }
 
-    public SpeechAnswer speak(String id, Map<String, Object> raw) {
+    @UiPost("/{id}/test-speech")
+    public UiResponse speak(String id, Map<String, Object> raw) {
         LlmConfig config = config(id);
         String text = new FormBody(raw).str("message");
         LlmConfigTestService.SpeechTest test = testService.testSpeech(config, text);
-        if (!test.result().ok()) return new SpeechAnswer(testPatch(config, text, test.result()), null, null, null);
-        return new SpeechAnswer(null, test.audio(), test.contentType(), "OK - " + test.result().durationMs() + " ms - "
-                + test.contentType() + " - " + Math.max(1, test.audio().length / 1024) + " KB");
-    }
-
-    public record SpeechAnswer(UiPatch dialog, byte[] audio, String contentType, String meta) {
+        if (!test.result().ok()) return UiResponse.patch(testPatch(config, text, test.result()));
+        byte[] audio = test.audio();
+        return UiResponse.file("speech", test.contentType(), audio.length, () -> new ByteArrayInputStream(audio))
+                .inline().withHeader(META_HEADER, "OK - " + test.result().durationMs() + " ms - "
+                        + test.contentType() + " - " + Math.max(1, audio.length / 1024) + " KB");
     }
 
     private LlmConfig config(String id) {
