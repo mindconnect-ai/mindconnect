@@ -4,8 +4,9 @@ import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.admin.namespaces.GuardedRepositories;
-import ai.mindconnect.agent.admin.namespaces.NamespaceWriteGuard;
+import ai.mindconnect.namespace.access.check.AccessCheck;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -122,20 +123,15 @@ class NamespaceSeedingTest {
     /** A new process: fresh scope, fresh seeding — the stored data stays. */
     private void restart() {
         scope = ThreadBoundScopeSupplier.strict();
-        // Guarded as the admin app guards them: "plain-user" is an admin of nothing but the open default.
-        NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
-        NamespaceWriteGuard guard = NamespaceWriteGuard.deferred(() -> namespaceService, () -> scope, () -> null);
-        // LLM configs and workflows checked as the starter checks the application's beans.
+        // Checked as the access plugin checks the registry's, by a guard that lets the system alone manage.
         llm = new AccessCheckedLlmConfigRepository(perNamespace(LlmConfigRepository.class,
                 ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))),
                 systemManages());
-        AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
-                AgentManagement.class,
-                ns -> agentStores.computeIfAbsent(ns, n -> agentStore())), guard);
-        // Checked as the registry checks them, by a guard that lets the system alone manage a skill.
-        skills = new GuardedRepositories.Skills(new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
+        AgentManagement agents = checked(AgentManagement.class, perNamespace(AgentManagement.class,
+                ns -> agentStores.computeIfAbsent(ns, n -> agentStore())));
+        skills = new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
                 ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))),
-                systemManages()), guard);
+                systemManages());
         workflows = new AccessCheckedWorkflowRepository(perNamespace(
                 WorkflowDataRepository.class,
                 ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())),
@@ -158,6 +154,16 @@ class NamespaceSeedingTest {
                 provider(NamespaceService.class, namespaces));
         seeding.afterSingletonsInstantiated();
         runs.set(0);
+    }
+
+    /** {@code store} as the access plugin hands it out of a registry. */
+    private <T> T checked(Class<T> type, T store) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(AccessGuard.class, this::systemManages);
+        registry.provide(type, () -> store);
+        AccessCheck.install(registry);
+        registry.start();
+        return registry.get(type);
     }
 
     /** Everybody reads and uses everything; only the system, a scope without a user, manages. */
@@ -201,7 +207,7 @@ class NamespaceSeedingTest {
     /**
      * Work in {@code namespace} as a plain user's request would: binding it is all
      * it takes. The user is an admin of nothing here but the open default
-     * namespace, so every seed written elsewhere passes the write guard only
+     * namespace, so every seed written elsewhere passes the access check only
      * because the seeding runs as the installation.
      */
     private <T> T in(Namespace namespace, Supplier<T> body) {

@@ -1,15 +1,20 @@
 package ai.mindconnect.agent.admin.namespaces;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.plugin.PluginRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.Optional;
 
 /**
  * Puts {@link NamespaceAccessInterceptor} in front of every request this app
@@ -33,6 +38,13 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
         this.namespaces = namespaces;
         this.scope = scope;
         this.extensions = extensions;
+    }
+
+    /** Who may create a namespace, as the runtime's access guard answers once the registry is there. */
+    @Bean
+    NamespaceCreators namespaceCreators(ObjectProvider<PluginRegistry> registry) {
+        return NamespaceCreators.asking(() -> Optional.ofNullable(registry.getIfAvailable())
+                .flatMap(found -> found.find(AccessGuard.class)));
     }
 
     @Override

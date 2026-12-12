@@ -1,7 +1,16 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.admin.namespaces.NamespaceAccessConfig;
-import ai.mindconnect.agent.admin.namespaces.NamespaceWriteGuardConfig;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.service.LocalMcpRegistryAdmin;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.agent.admin.ui.rest.NotificationUiController;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
@@ -15,6 +24,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.io.IOException;
+import java.util.List;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 
@@ -24,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The real app, started: the pieces the admin UI's own packages contribute on
  * top of beans from auto-configurations are there. Each of them used to carry
  * a {@code @ConditionalOnBean} on a component-scanned class, which is
- * evaluated before any auto-configuration has run — so the namespace guard,
- * the write guard and the bell's panel were silently missing from every
+ * evaluated before any auto-configuration has run — so the namespace guard
+ * and the bell's panel were silently missing from every
  * installation while the beans they waited for existed.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -60,9 +70,28 @@ class ScannedGuardsWiringTest {
     }
 
     @Test
-    void the_namespace_guard_and_the_write_guard_are_installed() {
+    void the_namespace_guard_is_installed() {
         assertThat(context.getBeansOfType(NamespaceAccessConfig.class)).hasSize(1);
-        assertThat(context.getBeansOfType(NamespaceWriteGuardConfig.class)).hasSize(1);
+    }
+
+    /**
+     * Every store whose writes a namespace's managers own is, as the app injects it, the one the access plugin
+     * checks: nothing in the app wraps them again, so nothing else may hand out an unchecked one.
+     */
+    @Test
+    void every_store_the_screens_write_is_the_access_checked_one() {
+        for (Class<?> type : List.of(AgentManagement.class, SessionManagement.class, SkillRepository.class,
+                LlmConfigRepository.class, LlmPriceRepository.class, WorkflowDataRepository.class,
+                VectorStoreService.class)) {
+            assertThat(context.getBeansOfType(type).values()).as(type.getSimpleName()).isNotEmpty()
+                    .allSatisfy(bean -> assertThat(bean.getClass().getPackageName()).as(type.getSimpleName())
+                            .isEqualTo("ai.mindconnect.namespace.access.check"));
+        }
+        // The LLM services write through the checked repositories the registry hands them.
+        PluginRegistry registry = context.getBean(PluginRegistry.class);
+        assertThat(registry.get(LlmConfigRepository.class)).isSameAs(context.getBean(LlmConfigRepository.class));
+        assertThat(context.getBeansOfType(McpRegistryAdmin.class).values())
+                .allSatisfy(bean -> assertThat(bean).isInstanceOf(LocalMcpRegistryAdmin.class));
     }
 
     @Test
