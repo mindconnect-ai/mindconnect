@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -12,11 +12,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Map;
 
 /**
- * The LM Studio form has no API-key field, so the controller decides what an
+ * The LM Studio form has no API-key field, so the form decides what an
  * LM Studio config stores as its key — and a model picked from the catalog
  * suggests a name for a config that has none.
  */
-class LlmConfigUiControllerKeysTest {
+class LlmConfigFormKeysTest {
 
     @Test
     void aNewLmStudioConfigGetsThePlaceholderKey() {

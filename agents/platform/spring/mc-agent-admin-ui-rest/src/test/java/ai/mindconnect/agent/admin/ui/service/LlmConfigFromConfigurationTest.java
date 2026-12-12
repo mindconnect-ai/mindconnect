@@ -1,6 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
-
-import ai.mindconnect.agent.admin.ui.service.TestAccess;
+package ai.mindconnect.agent.admin.ui.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,7 +6,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -21,6 +18,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import okhttp3.OkHttpClient;
 
 /**
@@ -38,16 +37,23 @@ class LlmConfigFromConfigurationTest {
             new CompositeLlmConfigRepository(InMemoryLlmConfigRepository.of(stored), given);
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final ObjectMapper json = new ObjectMapper();
-    private final LlmConfigUiController controller;
+    private LlmConfigUiService controller;
 
     LlmConfigFromConfigurationTest() {
         registry.provide(ReadOnlyLlmConfigRepository.class, () -> given);
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("pluginRegistry", registry);
-        controller = new LlmConfigUiController(new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices), new ai.mindconnect.llm.management.service.DefaultLlmPriceService(prices, configs),
-                SecretCipher.noEncryption(), beans.getBeanProvider(EnvVarResolver.class), new OkHttpClient(), json,
-                beans.getBeanProvider(PluginRegistry.class));
-        controller.access(TestAccess.none());
+        controller = service(TestAccess.none());
+    }
+
+    private LlmConfigUiService service(DefinitionAccess access) {
+        var configService = new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices);
+        var pricing = new LlmPriceUiService(configService,
+                new ai.mindconnect.llm.management.service.DefaultLlmPriceService(this.prices, configs),
+                java.time.Clock.systemUTC(), EnvVarResolver.none());
+        var models = new LlmModelCatalogs(new LmStudioModelCatalog(new OkHttpClient(), json),
+                new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), json), EnvVarResolver.none(),
+                        SecretCipher.noEncryption()));
+        return new LlmConfigUiService(configService, pricing, models, access,
+                () -> registry.find(ReadOnlyLlmConfigRepository.class));
     }
 
     @AfterEach
@@ -67,28 +73,28 @@ class LlmConfigFromConfigurationTest {
 
     @Test
     void the_detail_of_the_config_of_the_configuration_is_read_only_and_masks_the_key() throws Exception {
-        String detail = json.writeValueAsString(controller.detail(configured.id().value()).getBody());
+        String detail = json.writeValueAsString(controller.detail(configured.id().value()).orElseThrow());
 
         // The prices are kept apart from the config and stay editable: only the config's own part is read-only.
         String config = detail.substring(0, detail.indexOf("\"id\":\"llm-pricing\""));
         assertThat(detail).contains("from the application's configuration (read-only)", "••••••••")
                 .doesNotContain("${OPENAI_API_KEY}");
         assertThat(config).doesNotContain("\"id\":\"edit\"", "\"id\":\"delete\"").contains("\"id\":\"test\"");
-        assertThat(json.writeValueAsString(controller.editForm(configured.id().value()).getBody()))
+        assertThat(json.writeValueAsString(controller.editForm(configured.id().value()).orElseThrow()))
                 .as("the edit form is the read-only detail").isEqualTo(detail);
     }
 
     @Test
     void a_stored_config_keeps_edit_and_delete() throws Exception {
-        String detail = json.writeValueAsString(controller.detail(stored.id().value()).getBody());
+        String detail = json.writeValueAsString(controller.detail(stored.id().value()).orElseThrow());
 
         assertThat(detail).contains("\"id\":\"edit\"", "\"id\":\"delete\"").doesNotContain("application's configuration");
     }
 
     @Test
     void the_config_of_the_configuration_has_an_access_button_and_a_stored_one_its_forms_field() throws Exception {
-        String configuredDetail = json.writeValueAsString(controller.detail(configured.id().value()).getBody());
-        String storedDetail = json.writeValueAsString(controller.detail(stored.id().value()).getBody());
+        String configuredDetail = json.writeValueAsString(controller.detail(configured.id().value()).orElseThrow());
+        String storedDetail = json.writeValueAsString(controller.detail(stored.id().value()).orElseThrow());
 
         assertThat(configuredDetail).contains("\"id\":\"access\"", "/admin/api/access/llm-configs/luna");
         assertThat(storedDetail).doesNotContain("\"id\":\"access\"");
@@ -103,7 +109,7 @@ class LlmConfigFromConfigurationTest {
         var alice = ai.mindconnect.agent.UserId.of("alice");
         namespaces.create("acme", null, alice);
         namespaces.changeAccess(acme, ns -> ns.withGroup("support", java.util.Set.of()));
-        controller.access(TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, alice)));
+        controller = service(TestAccess.definitionAccess(namespaces, () -> ai.mindconnect.agent.scope.Scope.of(acme, alice)));
 
         assertThat(json.writeValueAsString(controller.newForm())).contains("Everyone in the namespace", "group:support");
         controller.create(java.util.Map.of("name", "opus", "provider", "ANTHROPIC", "model", "claude-opus-5",
@@ -114,7 +120,7 @@ class LlmConfigFromConfigurationTest {
             assertThat(grant.name()).isEqualTo("opus");
         });
         LlmConfig opus = configs.findByName("opus").orElseThrow();
-        assertThat(json.writeValueAsString(controller.editForm(opus.id().value()).getBody()))
+        assertThat(json.writeValueAsString(controller.editForm(opus.id().value()).orElseThrow()))
                 .contains("\"value\":\"SELECTED\"");
     }
 

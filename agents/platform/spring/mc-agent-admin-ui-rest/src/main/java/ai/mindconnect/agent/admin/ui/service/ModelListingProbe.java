@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.crypto.SecretCipher;
@@ -22,7 +22,7 @@ import java.util.Map;
  * config is listed as a call through it would be made; its key, behind the form's mask, goes only
  * to its own base URL.
  */
-final class ModelListingProbe {
+public final class ModelListingProbe {
 
     static final String STORED_KEY_ELSEWHERE = "The saved key is only sent to the saved base URL."
             + " Enter the key again to list the models at this one.";
@@ -33,7 +33,7 @@ final class ModelListingProbe {
     private final EnvVarResolver environment;
     private final SecretCipher encryption;
 
-    ModelListingProbe(ProviderModelCatalog catalog, EnvVarResolver environment, SecretCipher encryption) {
+    public ModelListingProbe(ProviderModelCatalog catalog, EnvVarResolver environment, SecretCipher encryption) {
         this.catalog = catalog;
         this.environment = environment;
         this.encryption = encryption;

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.view.SecretText;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;

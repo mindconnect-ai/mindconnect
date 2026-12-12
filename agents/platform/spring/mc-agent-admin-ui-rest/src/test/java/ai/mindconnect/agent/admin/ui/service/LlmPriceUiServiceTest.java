@@ -1,6 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
-
-import ai.mindconnect.agent.admin.ui.service.TestAccess;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.LlmPricingComponent;
 import ai.mindconnect.common.crypto.SecretCipher;
@@ -13,6 +11,8 @@ import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.scope.TenantScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
+import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,27 +32,26 @@ import static org.assertj.core.api.Assertions.assertThat;
  * period through its own form, says why a period is refused, and follows its
  * config through a rename and a delete.
  */
-class LlmPriceUiControllerTest {
+class LlmPriceUiServiceTest {
 
     private final InMemoryLlmConfigRepository configs = new InMemoryLlmConfigRepository(TenantScope.local());
     private final InMemoryLlmPriceRepository prices = new InMemoryLlmPriceRepository(TenantScope.local());
     private final LlmPriceService service = new ai.mindconnect.llm.management.service.DefaultLlmPriceService(prices, configs);
     private final ai.mindconnect.llm.management.port.in.LlmConfigService configService = new ai.mindconnect.llm.management.service.DefaultLlmConfigService(configs, prices);
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC);
-    private final LlmPriceUiController controller = new LlmPriceUiController(configService, service, clock,
+    private final LlmPriceUiService controller = new LlmPriceUiService(configService, service, clock,
             EnvVarResolver.none());
-    private final LlmConfigUiController configController = new LlmConfigUiController(configService, service, SecretCipher.noEncryption(),
-            new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(EnvVarResolver.class),
-            new OkHttpClient(), new ObjectMapper(),
-            new org.springframework.beans.factory.support.StaticListableBeanFactory()
-                    .getBeanProvider(ai.mindconnect.plugin.PluginRegistry.class));
+    private final LlmConfigUiService configController = new LlmConfigUiService(configService, controller,
+            new LlmModelCatalogs(new LmStudioModelCatalog(new OkHttpClient(), new ObjectMapper()),
+                    new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), new ObjectMapper()),
+                            EnvVarResolver.none(), SecretCipher.noEncryption())),
+            TestAccess.none(), Optional::empty);
 
     private LlmConfig claude;
     private LlmConfig alias;
 
     @BeforeEach
     void setUp() {
-        configController.access(TestAccess.none());
         claude = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
                 .withApiKey("key");
         alias = LlmConfig.alias("default", "claude");
@@ -61,31 +61,31 @@ class LlmPriceUiControllerTest {
 
     @Test
     void theDetailAndEditPagesShowThePricingSectionUnderTheConfig() throws Exception {
-        String detail = json(configController.detail(claude.id().value()).getBody());
+        String detail = json(configController.detail(claude.id().value()).orElseThrow());
         assertThat(detail).contains("llm-config-detail-" + claude.id().value())
                 .contains(LlmPricingComponent.TABLE_ID).contains("Add price…")
                 .contains("/admin/api/llm-configs/" + claude.id().value() + "/prices/new");
         assertThat(detail.indexOf("llm-config-detail-")).isLessThan(detail.indexOf(LlmPricingComponent.TABLE_ID));
 
-        String edit = json(configController.editForm(claude.id().value()).getBody());
+        String edit = json(configController.editForm(claude.id().value()).orElseThrow());
         assertThat(edit).contains("Edit LLM Config: claude").contains(LlmPricingComponent.TABLE_ID);
     }
 
     @Test
     void anAliasSaysWhoPricesIt() throws Exception {
-        String detail = json(configController.detail(alias.id().value()).getBody());
+        String detail = json(configController.detail(alias.id().value()).orElseThrow());
 
         assertThat(detail).contains("Priced by claude").doesNotContain("Add price…");
     }
 
     @Test
     void addingAPeriodSavesItAndReplacesTheTable() throws Exception {
-        String dialog = json(controller.newPrice(claude.id().value()).getBody());
+        String dialog = json(controller.newPrice(claude.id().value()));
         assertThat(dialog).contains(LlmPricingComponent.DIALOG_ID).contains("\"2026-09-24\"")
                 .contains("inputPerMillion").contains("cachedInputPerMillion");
 
         String saved = json(controller.create(claude.id().value(), form("2026-01-01", "", "usd", "3", "15", "0,30"))
-                .getBody());
+                );
 
         assertThat(prices.findByConfigName("claude")).singleElement().satisfies(p -> {
             assertThat(p.validFrom()).isEqualTo(LocalDate.parse("2026-01-01"));
@@ -100,7 +100,7 @@ class LlmPriceUiControllerTest {
     @Test
     void an_empty_cached_input_rate_is_saved_as_none_and_shown_as_priced_as_input() throws Exception {
         String saved = json(controller.create(claude.id().value(), form("2026-01-01", "", "USD", "3", "15", ""))
-                .getBody());
+                );
 
         assertThat(prices.findByConfigName("claude")).singleElement()
                 .satisfies(p -> assertThat(p.cachedInputPerMillion()).isNull());
@@ -109,7 +109,7 @@ class LlmPriceUiControllerTest {
 
     @Test
     void the_note_under_the_prices_says_where_costs_are_shown() throws Exception {
-        String section = json(controller.section(claude.id().value()).getBody());
+        String section = json(controller.section(claude.id().value()));
 
         assertThat(section).contains("Sessions tab").contains("Traces").doesNotContain("Usage reports");
     }
@@ -119,7 +119,7 @@ class LlmPriceUiControllerTest {
         controller.create(claude.id().value(), form("2026-01-01", "", "USD", "3", "15", ""));
 
         String refused = json(controller.create(claude.id().value(),
-                form("2026-06-01", "2026-12-01", "USD", "2", "10", "")).getBody());
+                form("2026-06-01", "2026-12-01", "USD", "2", "10", "")));
 
         assertThat(refused).contains(LlmPricingComponent.DIALOG_ID).contains("must not overlap")
                 .contains("2026-06-01").contains("\"2\"");
@@ -129,7 +129,7 @@ class LlmPriceUiControllerTest {
     @Test
     void aPriceForAnAliasIsRefused() throws Exception {
         String refused = json(controller.create(alias.id().value(), form("2026-01-01", "", "USD", "3", "15", ""))
-                .getBody());
+                );
 
         assertThat(refused).contains("is an alias").contains("uses the prices of 'claude'");
         assertThat(prices.findAll()).isEmpty();
@@ -138,7 +138,7 @@ class LlmPriceUiControllerTest {
     @Test
     void aNumberThatIsNoneIsSaidSo() throws Exception {
         String refused = json(controller.create(claude.id().value(), form("2026-01-01", "", "USD", "three", "15", ""))
-                .getBody());
+                );
 
         assertThat(refused).contains("Input price is not a number");
     }
@@ -148,14 +148,14 @@ class LlmPriceUiControllerTest {
         controller.create(claude.id().value(), form("2026-01-01", "", "USD", "3", "15", ""));
         LlmPrice stored = prices.findAll().get(0);
 
-        String dialog = json(controller.edit(claude.id().value(), stored.id().value()).getBody());
+        String dialog = json(controller.edit(claude.id().value(), stored.id().value()));
         assertThat(dialog).contains("Edit price: claude").contains("\"3\"");
 
         controller.update(claude.id().value(), stored.id().value(), form("2026-01-01", "2026-07-01", "USD", "2.5", "12", ""));
         assertThat(prices.findById(stored.id()).orElseThrow().validTo()).isEqualTo(LocalDate.parse("2026-07-01"));
         assertThat(prices.findById(stored.id()).orElseThrow().inputPerMillion()).isEqualByComparingTo("2.5");
 
-        String removed = json(controller.remove(claude.id().value(), stored.id().value()).getBody());
+        String removed = json(controller.remove(claude.id().value(), stored.id().value()));
         assertThat(removed).contains("Price removed");
         assertThat(prices.findAll()).isEmpty();
     }
@@ -176,7 +176,7 @@ class LlmPriceUiControllerTest {
 
     @Test
     void theDialogIsPrefilledWithTheModelTheConfigServesNow() throws Exception {
-        String dialog = json(controller.newPrice(claude.id().value()).getBody());
+        String dialog = json(controller.newPrice(claude.id().value()));
 
         assertThat(fieldValue(dialog, "model")).isEqualTo("claude-sonnet-5");
     }
@@ -186,14 +186,14 @@ class LlmPriceUiControllerTest {
         LlmConfig openai = LlmConfig.of("openai-default", StandardLlmModelProvider.LM_STUDIO, "${OPENAI_MODEL:gpt-5.4-mini}")
                 .withBaseUrl("http://localhost:1234");
         configs.save(openai);
-        LlmPriceUiController withVariable = new LlmPriceUiController(configService, service, clock,
+        LlmPriceUiService withVariable = new LlmPriceUiService(configService, service, clock,
                 EnvVarResolver.of(Map.of("OPENAI_MODEL", "bonsai-27b")));
 
-        assertThat(fieldValue(json(withVariable.newPrice(openai.id().value()).getBody()), "model"))
+        assertThat(fieldValue(json(withVariable.newPrice(openai.id().value())), "model"))
                 .isEqualTo("bonsai-27b");
-        assertThat(fieldValue(json(controller.newPrice(openai.id().value()).getBody()), "model"))
+        assertThat(fieldValue(json(controller.newPrice(openai.id().value())), "model"))
                 .isEqualTo("gpt-5.4-mini");
-        assertThat(json(withVariable.section(openai.id().value()).getBody())).contains("it serves bonsai-27b now");
+        assertThat(json(withVariable.section(openai.id().value()))).contains("it serves bonsai-27b now");
     }
 
     @Test
@@ -202,7 +202,7 @@ class LlmPriceUiControllerTest {
                 .withBaseUrl("http://localhost:1234");
         configs.save(openai);
 
-        assertThat(fieldValue(json(controller.newPrice(openai.id().value()).getBody()), "model")).isNull();
+        assertThat(fieldValue(json(controller.newPrice(openai.id().value())), "model")).isNull();
     }
 
     @Test
@@ -213,7 +213,7 @@ class LlmPriceUiControllerTest {
 
         assertThat(prices.findByConfigName("claude")).extracting(LlmPrice::model)
                 .containsExactlyInAnyOrder("claude-sonnet-5", "claude-opus-5", "claude-sonnet-5");
-        String section = json(controller.section(claude.id().value()).getBody());
+        String section = json(controller.section(claude.id().value()));
         assertThat(section).contains("\"model\"").contains("Model")
                 .contains("A price applies only to calls this config served with that model")
                 .contains("it serves claude-sonnet-5 now");
@@ -231,7 +231,7 @@ class LlmPriceUiControllerTest {
 
         controller.create(claude.id().value(), form("claude-opus-5", "2026-01-01", "", "USD", "15", "75", ""));
         String refused = json(controller.create(claude.id().value(),
-                form("CLAUDE-SONNET-5", "2026-06-01", "", "USD", "2", "10", "")).getBody());
+                form("CLAUDE-SONNET-5", "2026-06-01", "", "USD", "2", "10", "")));
 
         assertThat(refused).contains("must not overlap");
         assertThat(prices.findAll()).hasSize(2);
@@ -240,7 +240,7 @@ class LlmPriceUiControllerTest {
     @Test
     void aMissingModelKeepsTheDialogOpen() throws Exception {
         String refused = json(controller.create(claude.id().value(), form("", "2026-01-01", "", "USD", "3", "15", ""))
-                .getBody());
+                );
 
         assertThat(refused).contains(LlmPricingComponent.DIALOG_ID).contains("needs the model");
         assertThat(prices.findAll()).isEmpty();
@@ -252,8 +252,8 @@ class LlmPriceUiControllerTest {
                 LocalDate.parse("2026-01-01"), null, "USD", java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, null);
         prices.save(legacy);
 
-        assertThat(json(controller.section(claude.id().value()).getBody())).contains("any model");
-        String dialog = json(controller.edit(claude.id().value(), legacy.id().value()).getBody());
+        assertThat(json(controller.section(claude.id().value()))).contains("any model");
+        String dialog = json(controller.edit(claude.id().value(), legacy.id().value()));
         assertThat(fieldValue(dialog, "model")).isEqualTo("claude-sonnet-5");
     }
 
