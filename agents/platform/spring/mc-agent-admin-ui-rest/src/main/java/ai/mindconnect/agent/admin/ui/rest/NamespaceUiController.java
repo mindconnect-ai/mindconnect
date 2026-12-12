@@ -2,9 +2,9 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
-import ai.mindconnect.agent.admin.ui.page.NamespaceListPage;
-import ai.mindconnect.agent.admin.ui.service.NamespaceLanding;
-import ai.mindconnect.agent.admin.ui.service.NamespaceUiService;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceLanding;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.agent.UserId;

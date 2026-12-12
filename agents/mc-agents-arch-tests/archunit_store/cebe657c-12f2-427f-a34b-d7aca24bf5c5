@@ -1,5 +1,5 @@
-package ai.mindconnect.agent.admin.service depends on ai.mindconnect.agent.admin.ui.component, which leads back to it
-package ai.mindconnect.agent.admin.ui.component depends on ai.mindconnect.agent.admin.service, which leads back to it
+package ai.mindconnect.agent.admin.service depends on ai.mindconnect.agent.admin.ui.shell, which leads back to it
+package ai.mindconnect.agent.admin.ui.shell depends on ai.mindconnect.agent.admin.service, which leads back to it
 package ai.mindconnect.agent.chat.ui.component depends on ai.mindconnect.agent.chat.ui.rest, which leads back to it
 package ai.mindconnect.agent.chat.ui.rest depends on ai.mindconnect.agent.chat.ui.component, which leads back to it
 package ai.mindconnect.agent.chat.ui.rest depends on ai.mindconnect.agent.chat.ui.page, which leads back to it

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
+import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

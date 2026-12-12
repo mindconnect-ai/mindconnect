@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.AdminLayout;
+import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.setup.PendingAuthorization;
 import ai.mindconnect.agent.admin.setup.ToolConnectionService;

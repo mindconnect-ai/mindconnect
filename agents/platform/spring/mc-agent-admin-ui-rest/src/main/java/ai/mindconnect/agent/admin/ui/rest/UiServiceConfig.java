@@ -1,15 +1,15 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.AccessUiService;
+import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.admin.ui.service.AgentDetailView;
-import ai.mindconnect.agent.admin.ui.service.AgentUiService;
-import ai.mindconnect.agent.admin.ui.service.DefinitionAccess;
-import ai.mindconnect.agent.admin.ui.service.MemoryAdminUiService;
-import ai.mindconnect.agent.admin.ui.service.NamespaceGroupUiService;
-import ai.mindconnect.agent.admin.ui.service.SkillUiService;
+import ai.mindconnect.agent.admin.ui.agent.AgentDetailView;
+import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
+import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
+import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceGroupUiService;
+import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;

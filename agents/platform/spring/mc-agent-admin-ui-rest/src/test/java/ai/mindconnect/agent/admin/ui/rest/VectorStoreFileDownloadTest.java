@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.StoredFileUiService;
-import ai.mindconnect.agent.admin.ui.service.StoredFileBinding;
+import ai.mindconnect.agent.admin.ui.vectorstore.StoredFileUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.StoredFileBinding;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;

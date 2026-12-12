@@ -2,10 +2,10 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.service.CallerSessionAccess;
 import ai.mindconnect.agent.admin.service.SessionCostService;
-import ai.mindconnect.agent.admin.ui.service.SessionFileUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionTraceUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionUsageUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionUsageUiService;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;

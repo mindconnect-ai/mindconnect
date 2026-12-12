@@ -152,7 +152,19 @@ class AgentsArchitectureTest {
      */
     @ArchTest
     static final ArchRule adminUiServicesKnowNoWebFramework = noClasses()
-            .that().resideInAnyPackage("ai.mindconnect.agent.admin.ui.service..", "ai.mindconnect.agent.admin.ui.route..")
+            .that().resideInAnyPackage("ai.mindconnect.agent.admin.ui.shell..",
+                    "ai.mindconnect.agent.admin.ui.common..",
+                    "ai.mindconnect.agent.admin.ui.agent..",
+                    "ai.mindconnect.agent.admin.ui.skill..",
+                    "ai.mindconnect.agent.admin.ui.llm..",
+                    "ai.mindconnect.agent.admin.ui.tool..",
+                    "ai.mindconnect.agent.admin.ui.vectorstore..",
+                    "ai.mindconnect.agent.admin.ui.session..",
+                    "ai.mindconnect.agent.admin.ui.namespace..",
+                    "ai.mindconnect.agent.admin.ui.profile..",
+                    "ai.mindconnect.agent.admin.ui.extension..",
+                    "ai.mindconnect.agent.admin.ui.migration..",
+                    "ai.mindconnect.agent.admin.ui.route..")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
             .as("Levels: the admin UI's services and routes know neither Spring nor servlets");
 

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
+import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;

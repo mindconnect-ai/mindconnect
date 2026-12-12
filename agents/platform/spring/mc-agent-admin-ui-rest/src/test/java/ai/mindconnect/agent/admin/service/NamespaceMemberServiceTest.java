@@ -31,7 +31,7 @@ class NamespaceMemberServiceTest {
     private static final UserId MALLORY = UserId.of("mallory");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final NamespaceMemberService members = new NamespaceMemberService(namespaces, new DefaultUserService(new InMemoryUserRepository()), ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), Optional::empty);
+    private final NamespaceMemberService members = new NamespaceMemberService(namespaces, new DefaultUserService(new InMemoryUserRepository()), ai.mindconnect.agent.admin.ui.common.TestAccess.runtime(namespaces), Optional::empty);
 
     NamespaceMemberServiceTest() {
         namespaces.create("acme", "ACME", ALICE);

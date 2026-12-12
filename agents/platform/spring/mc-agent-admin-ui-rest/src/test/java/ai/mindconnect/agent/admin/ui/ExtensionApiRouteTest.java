@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.agent.admin.namespaces.ExtensionRouteConfig;
+import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.admin.namespaces.NamespaceAccessInterceptor;

@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.StoredFileUiService;
-import ai.mindconnect.agent.admin.ui.service.VectorIndexUiService;
-import ai.mindconnect.agent.admin.ui.service.VectorStoreOverview;
-import ai.mindconnect.agent.admin.ui.service.VectorStoreTemplateUiService;
-import ai.mindconnect.agent.admin.ui.service.VectorStoreUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.StoredFileUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.VectorIndexUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreOverview;
+import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreTemplateUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;

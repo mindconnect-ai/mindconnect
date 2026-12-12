@@ -11,7 +11,7 @@ import ai.mindconnect.mcp.gateway.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
-import ai.mindconnect.agent.admin.ui.service.NotificationUiService;
+import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;

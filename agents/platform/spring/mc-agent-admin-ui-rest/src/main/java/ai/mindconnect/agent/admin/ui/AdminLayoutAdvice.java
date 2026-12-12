@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;

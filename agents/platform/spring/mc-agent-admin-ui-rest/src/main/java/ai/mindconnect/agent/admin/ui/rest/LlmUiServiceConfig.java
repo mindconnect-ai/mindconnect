@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.DefinitionAccess;
-import ai.mindconnect.agent.admin.ui.service.LlmConfigFormUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmConfigTestUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmConfigUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmModelCatalog;
-import ai.mindconnect.agent.admin.ui.service.LlmPriceUiService;
-import ai.mindconnect.agent.admin.ui.service.ModelListingProbe;
+import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigFormUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigTestUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmModelCatalog;
+import ai.mindconnect.agent.admin.ui.llm.LlmPriceUiService;
+import ai.mindconnect.agent.admin.ui.llm.ModelListingProbe;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;

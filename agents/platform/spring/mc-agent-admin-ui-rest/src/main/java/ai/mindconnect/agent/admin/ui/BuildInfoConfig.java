@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.context.annotation.Bean;

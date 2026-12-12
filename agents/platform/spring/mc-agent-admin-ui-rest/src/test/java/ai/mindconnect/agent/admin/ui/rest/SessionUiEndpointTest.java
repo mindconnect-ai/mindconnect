@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
-import ai.mindconnect.agent.admin.ui.service.SessionTraceUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionTraceBinding;
-import ai.mindconnect.agent.admin.ui.service.SessionUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionBinding;
+import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionTraceBinding;
+import ai.mindconnect.agent.admin.ui.session.SessionUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionBinding;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;

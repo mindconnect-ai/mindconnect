@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.admin.ui.service.ProfileNamespaceUiService;
-import ai.mindconnect.agent.admin.ui.service.ProfileUiService;
+import ai.mindconnect.agent.admin.ui.profile.ProfileNamespaceUiService;
+import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.ui.model.UiPage;
 import jakarta.servlet.http.HttpServletRequest;

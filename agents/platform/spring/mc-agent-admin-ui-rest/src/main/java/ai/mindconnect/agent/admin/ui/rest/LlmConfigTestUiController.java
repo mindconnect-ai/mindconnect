@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.LlmConfigTestUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmConfigUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigTestUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;

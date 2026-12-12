@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.LlmConfigUiService;
-import ai.mindconnect.agent.admin.ui.service.LlmPriceUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmPriceUiService;
 import ai.mindconnect.ui.model.UiNode;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

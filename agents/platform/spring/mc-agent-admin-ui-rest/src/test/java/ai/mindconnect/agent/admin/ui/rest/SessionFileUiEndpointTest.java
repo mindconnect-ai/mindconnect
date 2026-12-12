@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.service.SessionFileFixture;
-import ai.mindconnect.agent.admin.ui.service.SessionFileUiService;
-import ai.mindconnect.agent.admin.ui.service.SessionFileBinding;
+import ai.mindconnect.agent.admin.ui.session.SessionFileFixture;
+import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
+import ai.mindconnect.agent.admin.ui.session.SessionFileBinding;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipInputStream;
 
-import static ai.mindconnect.agent.admin.ui.service.SessionFileFixture.SESSION;
+import static ai.mindconnect.agent.admin.ui.session.SessionFileFixture.SESSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
