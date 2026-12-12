@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.SkillEdit;
 import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
@@ -14,12 +13,16 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.MediaType;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,14 +52,28 @@ class SkillApiControllerTest {
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
     private final SkillApiController controller = new SkillApiController(new SkillService(
             repository,
-            () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))));
+            () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))),
+            AgentApiControllerAgentTest.JSON);
 
-    private static SkillEdit request(String name) {
-        return new SkillEdit(null, name, "Use when releasing", null, "Tag, then push.", List.of(), null);
+    private static JsonNode request(String name) {
+        Map<String, Object> skill = new java.util.HashMap<>(Map.of("description", "Use when releasing",
+                "instructions", "Tag, then push."));
+        skill.put("name", name);
+        return AgentApiControllerAgentTest.JSON.valueToTree(skill);
+    }
+
+    private static JsonNode json(String json) {
+        try {
+            return AgentApiControllerAgentTest.JSON.readTree(json);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private MockMvc mvc() {
         return MockMvcBuilders.standaloneSetup(controller)
+                .setMessageConverters(new StringHttpMessageConverter(),
+                        new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
                         new CurrentUsers(Optional::empty, false, DEV.value())))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
@@ -75,7 +92,7 @@ class SkillApiControllerTest {
         assertRefused(() -> controller.create(request("Release")), "NAME_TAKEN");
 
         Skill other = controller.create(request("hotfix"));
-        assertRefused(() -> controller.update(other.id().value(), request("release"), DEV), "NAME_TAKEN");
+        assertRefused(() -> controller.update(other.id().value(), json("{\"name\":\"release\"}"), DEV), "NAME_TAKEN");
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
     }
 
@@ -88,8 +105,8 @@ class SkillApiControllerTest {
     void savingASkillUnderItsOwnNameIsNoConflict() {
         Skill saved = controller.create(request("release"));
 
-        var updated = controller.update(saved.id().value(), new SkillEdit(
-                null, null, "Use when cutting a release", null, null, null, null), DEV);
+        var updated = controller.update(saved.id().value(),
+                json("{\"description\":\"Use when cutting a release\"}"), DEV);
 
         assertThat(updated.description()).isEqualTo("Use when cutting a release");
     }
@@ -123,19 +140,48 @@ class SkillApiControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID"));
         Skill release = repository.findByName("release").orElseThrow();
-        mvc.perform(put("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"group\":\"\"}"))
+        mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"group\":null,\"tools\":[\"bash\"],\"enabled\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.group").value(Skill.GENERAL))
+                .andExpect(jsonPath("$.tools[0]").value("bash"))
+                .andExpect(jsonPath("$.enabled").value(false))
                 .andExpect(jsonPath("$.instructions").value("Tag, then push."));
+        mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"instructions\":null}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"instrutions\":\"x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Skill has no field 'instrutions'"));
+    }
+
+    @Test
+    void whatTheStoreOwnsOfASkillIsIgnored() throws Exception {
+        var mvc = mvc();
+
+        mvc.perform(post("/api/skills").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"mine\",\"source\":\"USER\",\"directory\":\"/etc\",\"version\":7,"
+                                + "\"name\":\"release\",\"instructions\":\"Tag.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.not("mine")))
+                .andExpect(jsonPath("$.source").value("MANAGED"))
+                .andExpect(jsonPath("$.directory").doesNotExist());
+        Skill release = repository.findByName("release").orElseThrow();
+        mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"other\",\"source\":\"USER\",\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(release.id().value()))
+                .andExpect(jsonPath("$.source").value("MANAGED"));
+        assertThat(repository.findById(release.id()).orElseThrow().createdAt()).isEqualTo(release.createdAt());
     }
 
     @Test
     void aStaleVersionIsAConflict() throws Exception {
         Skill release = controller.create(request("release"));
-        controller.update(release.id().value(), new SkillEdit(null, null, "Changed.", null, null, null, null), DEV);
+        controller.update(release.id().value(), json("{\"description\":\"Changed.\"}"), DEV);
 
-        mvc().perform(put("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
+        mvc().perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + release.version() + ",\"description\":\"Stale.\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("STALE_VERSION"))
@@ -158,7 +204,7 @@ class SkillApiControllerTest {
         mvc.perform(get("/api/skills/notes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.instructions").value("Write them down."));
-        mvc.perform(put("/api/skills/notes").contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"x\"}"))
+        mvc.perform(patch("/api/skills/notes").contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"x\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("READ_ONLY"));
         mvc.perform(delete("/api/skills/notes"))

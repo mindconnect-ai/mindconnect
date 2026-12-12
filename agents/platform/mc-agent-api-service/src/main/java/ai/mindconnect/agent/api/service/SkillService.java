@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.api.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.skill.domain.Skill;
@@ -16,7 +18,8 @@ import ai.mindconnect.common.DomainException;
 /**
  * The skills as the REST API and the admin screens show and change them: the stored ones, which the store
  * checks against the access policy and the name rule, then the caller's own {@code SKILL.md} files, which are
- * read where they lie and changed there. A missing skill is {@link DomainException} NOT_FOUND, an edit no skill
+ * read where they lie and changed there. A skill is the runtime's own {@link Skill}, taken whole or as a change of
+ * the stored one; what the store owns of it — id, origin, times, version — is the store's. A missing skill is {@link DomainException} NOT_FOUND, an edit no skill
  * could be saved with INVALID, a name another skill has NAME_TAKEN; a version that is no longer the stored one is
  * a {@link ai.mindconnect.common.StaleVersionException}; changing a file is a {@link ConflictException}
  * {@link ApiError.Code#READ_ONLY READ_ONLY}.
@@ -48,27 +51,31 @@ public final class SkillService {
                 .orElseThrow(() -> DomainException.notFound("Skill", id.value()));
     }
 
-    /** A new stored skill; switched on unless the edit says otherwise. */
-    public Skill create(SkillEdit edit) {
-        Skill skill = Skill.create(edit.name(), edit.group(), edit.description(),
-                instructions(edit.instructions() == null ? "" : edit.instructions()), edit.tools());
-        if (Boolean.FALSE.equals(edit.enabled())) {
-            skill = skill.withFields(skill.name(), skill.description(), skill.instructions(), skill.tools(), false);
-        }
-        return skillRepository.save(skill);
+    /** What a new skill is before anything is said of it: switched on, in the general group, without tools. */
+    public static Skill draft() {
+        return Skill.create(null, null, null, null, List.of());
     }
 
-    /** The stored skill with what {@code edit} changes, against its {@link SkillEdit#version() version} if it names one. */
-    public Skill update(SkillId id, SkillEdit edit, UserId caller) {
+    /** A new stored skill; whatever it says of its id, origin, times and version is the store's to set. */
+    public Skill create(Skill skill) {
+        Instant now = Instant.now();
+        return skillRepository.save(new Skill(SkillId.random(), skill.name(), skill.description(), skill.group(),
+                instructions(skill.instructions()), skill.tools(), skill.enabled(), SkillSource.MANAGED, null, now, now,
+                null));
+    }
+
+    /**
+     * The stored skill as {@code change} makes it; its id, origin and time of creation stay.
+     *
+     * @param expectedVersion the skill's version as read: a save over a later one is refused; {@code null} changes
+     *                        the skill as stored
+     */
+    public Skill update(SkillId id, Long expectedVersion, UnaryOperator<Skill> change, UserId caller) {
         Skill stored = stored(id, caller);
-        Skill edited = stored.withFields(
-                edit.name() != null ? edit.name() : stored.name(),
-                edit.description() != null ? edit.description() : stored.description(),
-                edit.instructions() != null ? instructions(edit.instructions()) : stored.instructions(),
-                edit.tools() != null ? edit.tools() : stored.tools(),
-                edit.enabled() != null ? edit.enabled() : stored.enabled());
-        if (edit.group() != null) edited = edited.withGroup(edit.group());
-        return skillRepository.save(edited.withVersion(edit.version()));
+        Skill changed = change.apply(stored);
+        return skillRepository.save(new Skill(stored.id(), changed.name(), changed.description(), changed.group(),
+                instructions(changed.instructions()), changed.tools(), changed.enabled(), stored.source(),
+                stored.directory(), stored.createdAt(), Instant.now(), expectedVersion));
     }
 
     public void delete(SkillId id, UserId caller) {
@@ -88,7 +95,7 @@ public final class SkillService {
 
     /** A skill's instructions are what it is: empty ones would hand the agent nothing. */
     private static String instructions(String instructions) {
-        if (instructions.isBlank()) throw DomainException.invalid("A skill needs instructions");
+        if (instructions == null || instructions.isBlank()) throw DomainException.invalid("A skill needs instructions");
         return instructions;
     }
 

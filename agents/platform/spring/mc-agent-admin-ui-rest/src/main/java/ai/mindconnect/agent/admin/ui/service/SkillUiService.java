@@ -13,7 +13,6 @@ import ai.mindconnect.agent.admin.ui.page.SkillListPage;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.SkillEdit;
 import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
@@ -28,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * The skills screens, over {@link SkillService}. Ids are their plain values.
@@ -109,9 +109,7 @@ public class SkillUiService {
         var body = new FormBody(raw);
         Skill saved;
         try {
-            saved = skillService.create(new SkillEdit(null, body.str("name"), body.str("description"),
-                    body.str("group"), body.str("instructions"), toolList(body.str("tools")),
-                    body.bool("enabled", true)));
+            saved = skillService.create(edited(body).apply(SkillService.draft()));
         } catch (DomainException e) {
             return UiResponse.patch(refusal(e, body.str("name")));
         }
@@ -131,9 +129,7 @@ public class SkillUiService {
         Skill existing = skillService.getSkill(SkillId.of(id), user);
         Skill updated;
         try {
-            updated = skillService.update(existing.id(), new SkillEdit(VersionedForms.version(body), body.str("name"),
-                    body.str("description"), body.str("group"), body.str("instructions"),
-                    toolList(body.str("tools")), body.bool("enabled")), user);
+            updated = skillService.update(existing.id(), VersionedForms.version(body), edited(body), user);
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForms.changedMeanwhile("Skill '" + existing.name() + "'"));
         } catch (DomainException e) {
@@ -174,6 +170,21 @@ public class SkillUiService {
     }
 
     /** The comma-separated tools field as a list; empty when it says nothing. */
+    /** The skill as the form has it: a field the form does not send keeps its value; the tools are the form's. */
+    private static UnaryOperator<Skill> edited(FormBody body) {
+        String name = body.str("name");
+        String description = body.str("description");
+        String group = body.str("group");
+        String instructions = body.str("instructions");
+        Boolean enabled = body.bool("enabled");
+        List<String> tools = toolList(body.str("tools"));
+        return skill -> skill.withGroup(group != null ? group : skill.group()).withFields(
+                name != null ? name : skill.name(),
+                description != null ? description : skill.description(),
+                instructions != null ? instructions : skill.instructions(),
+                tools, enabled != null ? enabled : skill.enabled());
+    }
+
     private static List<String> toolList(String value) {
         if (value == null || value.isBlank()) return List.of();
         return Arrays.stream(value.split(","))

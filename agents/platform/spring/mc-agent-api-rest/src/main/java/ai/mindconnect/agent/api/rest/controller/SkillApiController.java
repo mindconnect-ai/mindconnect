@@ -4,10 +4,12 @@ import java.util.List;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.SkillEdit;
 import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
+import ai.mindconnect.jackson.MergePatch;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
@@ -16,7 +18,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * External REST API for the skills of the caller's namespace: what {@link SkillService} does, as JSON. The
  * stored skills are changed here; the caller's own {@code SKILL.md} files are listed and read, and changed where
- * they lie. A skill is taken in as a {@link SkillEdit}; a refusal is an
+ * they lie. A skill is the runtime's {@link Skill}, read, created and patched in that one shape; a refusal is an
  * {@link ai.mindconnect.agent.api.service.ApiError} ({@link ApiErrorAdvice}).
  */
 @Tag(name = "Skills", description = "Instruction packs an agent loads on demand: only name and "
@@ -33,16 +35,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/skills")
 public class SkillApiController {
 
-    private static final String REFUSALS = " Refused with 400 (INVALID) for a name no model could type or empty "
-            + "instructions, 403 (FORBIDDEN) when the caller may not manage the skill, 404 (NOT_FOUND) for a skill "
+    private static final String REFUSALS = " Refused with 400 (INVALID) for a field a skill does not have, a value "
+            + "of the wrong type, a name no model could type or empty instructions, 403 (FORBIDDEN) when the caller may not manage the skill, 404 (NOT_FOUND) for a skill "
             + "the caller cannot see, 409 for a name another skill has (NAME_TAKEN), a `version` that is no longer "
             + "the stored one (STALE_VERSION, with expectedVersion and storedVersion) or a skill of the caller's own "
             + "files (READ_ONLY); the body is {error, code}.";
 
     private final SkillService skillService;
+    private final MergePatch patches;
 
-    public SkillApiController(SkillService skillService) {
+    public SkillApiController(SkillService skillService, ObjectMapper json) {
         this.skillService = skillService;
+        this.patches = new MergePatch(json);
     }
 
     @Operation(summary = "List skills",
@@ -71,21 +75,24 @@ public class SkillApiController {
     }
 
     @Operation(summary = "Create a skill",
-            description = "Takes the fields of an update; `name` and `instructions` are needed. `group` defaults to "
-                    + "general, `enabled` to true." + REFUSALS)
+            description = "The skill in the shape GET returns; `name` and `instructions` are needed, `group` is "
+                    + "general, `enabled` true and `tools` empty unless it says otherwise. `id`, `source`, "
+                    + "`directory`, `createdAt`, `updatedAt` and `version` are the store's and ignored." + REFUSALS)
     @PostMapping
-    public Skill create(@RequestBody SkillEdit edit) {
-        return skillService.create(edit);
+    public Skill create(@RequestBody JsonNode body) {
+        return skillService.create(patches.apply(SkillService.draft(), body, Skill.class));
     }
 
-    @Operation(summary = "Update a skill",
-            description = "A field left out (or null) keeps its value; \"\" clears `description` and puts the skill "
-                    + "back into the general `group`, and is refused for `name` and `instructions`. `tools` replaces "
-                    + "the whole list, [] clears it. Send `version` as read to have the update refused when the "
-                    + "skill was saved since; without it the update is made to the skill as stored." + REFUSALS)
-    @PutMapping("/{id}")
-    public Skill update(@PathVariable String id, @RequestBody SkillEdit edit, @CurrentUser UserId caller) {
-        return skillService.update(SkillId.of(id), edit, caller);
+    @Operation(summary = "Change a skill",
+            description = "A JSON Merge Patch (RFC 7386) in the shape GET returns, laid over the stored skill: a "
+                    + "field it names is set, null removes or clears it (`description` empty, `group` general, "
+                    + "`tools` empty), the others stay; `tools` is replaced whole. `version` is the version the change "
+                    + "was made from: the change is refused when the skill was saved since; without it the change is "
+                    + "made to the skill as stored. `id`, `source`, `directory`, `createdAt` and `updatedAt` are the "
+                    + "store's and ignored." + REFUSALS)
+    @PatchMapping("/{id}")
+    public Skill update(@PathVariable String id, @RequestBody JsonNode patch, @CurrentUser UserId caller) {
+        return skillService.update(SkillId.of(id), MergePatch.version(patch), patches.of(patch, Skill.class), caller);
     }
 
     @Operation(summary = "Delete a skill", description = "A stored skill; one of the caller's files is deleted where "
