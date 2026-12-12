@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.service.ToolTestService;
+import ai.mindconnect.agent.api.service.ToolTestService;
 import ai.mindconnect.agent.admin.ui.agent.AgentDetailView;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolPickerUiService;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolTestUiService;

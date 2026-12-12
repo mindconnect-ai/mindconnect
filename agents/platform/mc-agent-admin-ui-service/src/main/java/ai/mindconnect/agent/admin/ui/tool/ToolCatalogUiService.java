@@ -6,7 +6,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.service.ToolTestService;
+import ai.mindconnect.agent.api.service.ToolTestService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;

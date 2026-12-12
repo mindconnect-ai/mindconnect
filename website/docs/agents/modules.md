@@ -187,7 +187,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 |--------|---------------|--------|
 | `mc-agent-protocol` | The protocol vocabulary: `Response`, `ConversationItem`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
-| `mc-agent-api-service` | What the REST API and the Admin UI do behind their endpoints: chats, session files, vector stores, transcriptions, the task monitor, the caller and the access to a session — without Spring. | Jackson |
+| `mc-agent-api-service` | What the REST API and the Admin UI do behind their endpoints: chats, session files, vector stores, transcriptions, the task monitor, tool test calls, the caller and the access to a session — without Spring. | Jackson |
 | `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
