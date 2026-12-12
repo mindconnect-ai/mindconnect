@@ -39,6 +39,15 @@ import java.util.function.Consumer;
  * <p>Language and prompt come resolved on the request; the other extras —
  * {@code temperature}, {@code response_format}, {@code stream} — travel in its
  * additional parameters.
+ *
+ * <p>How sure the model is ({@link LlmTranscriptionResult#confidence()}) is asked for where it costs
+ * nothing else: on a call that does not stream and whose config sets no {@code response_format} of its
+ * own. A Whisper model is asked for {@code verbose_json}, whose segments carry {@code no_speech_prob}
+ * and {@code avg_logprob}; the confidence is the mean over the segments of
+ * {@code (1 - no_speech_prob) * exp(avg_logprob)}. A {@code gpt-4o…-transcribe} model is asked for its
+ * token log probabilities ({@code include[]=logprobs}, with {@code json}); the confidence is
+ * {@code exp} of their mean. Other models are not asked. An endpoint that refuses what was asked for
+ * with a 400 is asked again without it.
  */
 public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
 
@@ -81,20 +90,25 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
         String stream = param(params, "stream", "auto");
         boolean askForStream = onDelta != null
                 && !"off".equalsIgnoreCase(stream) && !"false".equalsIgnoreCase(stream);
+        ConfidenceAsk confidence = askForStream || params.text("response_format") != null
+                ? ConfidenceAsk.NONE : ConfidenceAsk.of(request.model());
 
         long start = System.currentTimeMillis();
-        try (Response response = call(endpoint, request, responseFormat, askForStream).execute()) {
+        try (Response response = call(endpoint, request, confidence.format(responseFormat), askForStream,
+                confidence).execute()) {
             if (!response.isSuccessful()) {
-                // An endpoint that does not know the stream field answers 400: ask again without it.
-                if (askForStream && response.code() == 400) {
-                    log.debug("Endpoint {} refused the stream field; asking again without it", baseUrl);
+                // An endpoint that does not know the stream field, or what the confidence needs, answers
+                // 400: ask again without them.
+                if ((askForStream || confidence != ConfidenceAsk.NONE) && response.code() == 400) {
+                    log.debug("Endpoint {} refused the stream or confidence fields; asking again without them",
+                            baseUrl);
                     return transcribeWithoutStream(endpoint, request, responseFormat, onDelta);
                 }
                 throw failed(response);
             }
             LlmTranscriptionResult result = streamed(response)
                     ? readStream(response, onDelta)
-                    : readWhole(response, responseFormat, onDelta);
+                    : readWhole(response, confidence.format(responseFormat), onDelta);
             log.debug("Transcribed {} bytes with {} in {} ms ({} characters{})",
                     request.audio().length, request.model(), System.currentTimeMillis() - start,
                     result.text().length(), streamed(response) ? ", streamed" : "");
@@ -108,7 +122,7 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
     private LlmTranscriptionResult transcribeWithoutStream(LlmModelEndpoint endpoint, LlmTranscriptionModelRequest request,
                                                         String responseFormat,
                                                         Consumer<String> onDelta) throws IOException {
-        try (Response response = call(endpoint, request, responseFormat, false).execute()) {
+        try (Response response = call(endpoint, request, responseFormat, false, ConfidenceAsk.NONE).execute()) {
             if (!response.isSuccessful()) throw failed(response);
             return readWhole(response, responseFormat, onDelta);
         }
@@ -116,10 +130,12 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
 
     /** One call with this adapter's own deadline on the shared client. */
     private Call call(LlmModelEndpoint endpoint, LlmTranscriptionModelRequest request, String responseFormat,
-                      boolean askForStream) {
+                      boolean askForStream, ConfidenceAsk confidence) {
+        MultipartBody body = multipartBody(request, responseFormat, askForStream,
+                confidence == ConfidenceAsk.LOGPROBS);
         Request.Builder http = new Request.Builder()
                 .url(endpoint.baseUrl() + "/v1/audio/transcriptions")
-                .post(multipartBody(request, responseFormat, askForStream));
+                .post(body);
         // A local server usually takes no key; sending an empty bearer breaks some of them.
         if (endpoint.apiKey() != null && !endpoint.apiKey().isBlank()) {
             http.header("Authorization", "Bearer " + endpoint.apiKey());
@@ -134,10 +150,12 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
     }
 
     /** The request body. Package-private so a test can read the parts back. */
-    MultipartBody multipartBody(LlmTranscriptionModelRequest request, String responseFormat, boolean askForStream) {
+    MultipartBody multipartBody(LlmTranscriptionModelRequest request, String responseFormat, boolean askForStream,
+                                boolean askForLogprobs) {
         MultipartBody.Builder builder = new MultipartBody.Builder().setType(MultipartBody.FORM);
         Map<String, String> fields = formFields(request, responseFormat);
         if (askForStream) fields.put("stream", "true");
+        if (askForLogprobs) fields.put("include[]", "logprobs");
         fields.forEach(builder::addFormDataPart);
         MediaType mediaType = request.contentType() == null ? OCTET_STREAM
                 : MediaType.parse(request.contentType());
@@ -210,7 +228,7 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
                     JsonNode usage = frame.path("usage");
                     done = new LlmTranscriptionResult(frame.path("text").asText(""), null, null,
                             usage.path("input_tokens").asInt(0),
-                            usage.path("output_tokens").asInt(0));
+                            usage.path("output_tokens").asInt(0), null);
                 }
             }
         }
@@ -231,10 +249,51 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
             Double duration = root.hasNonNull("duration") ? root.path("duration").asDouble() : null;
             JsonNode usage = root.path("usage");
             return new LlmTranscriptionResult(text, language, duration,
-                    usage.path("input_tokens").asInt(0), usage.path("output_tokens").asInt(0));
+                    usage.path("input_tokens").asInt(0), usage.path("output_tokens").asInt(0), confidence(root));
         } catch (IOException e) {
             log.warn("Could not parse the transcription response as JSON; using the raw body");
             return LlmTranscriptionResult.of(payload.trim());
+        }
+    }
+
+    /**
+     * How sure the model is, from what the answer carries: the segments of {@code verbose_json}, else the
+     * token log probabilities; {@code null} where it carries neither.
+     */
+    static Double confidence(JsonNode root) {
+        double sum = 0;
+        int count = 0;
+        for (JsonNode segment : root.path("segments")) {
+            if (!segment.has("no_speech_prob") || !segment.has("avg_logprob")) continue;
+            sum += (1 - segment.path("no_speech_prob").asDouble()) * Math.exp(segment.path("avg_logprob").asDouble());
+            count++;
+        }
+        if (count > 0) return clamped(sum / count);
+        for (JsonNode token : root.path("logprobs")) {
+            if (!token.has("logprob")) continue;
+            sum += token.path("logprob").asDouble();
+            count++;
+        }
+        return count > 0 ? clamped(Math.exp(sum / count)) : null;
+    }
+
+    private static double clamped(double value) {
+        return Math.max(0, Math.min(1, value));
+    }
+
+    /** What a model is asked for so that its answer says how sure it is. */
+    enum ConfidenceAsk {
+        NONE, SEGMENTS, LOGPROBS;
+
+        static ConfidenceAsk of(String model) {
+            String name = model == null ? "" : model.toLowerCase(Locale.ROOT);
+            if (name.contains("whisper")) return SEGMENTS;
+            return name.startsWith("gpt-4o") && name.contains("transcribe") && !name.contains("diarize")
+                    ? LOGPROBS : NONE;
+        }
+
+        String format(String responseFormat) {
+            return this == SEGMENTS ? "verbose_json" : responseFormat;
         }
     }
 }

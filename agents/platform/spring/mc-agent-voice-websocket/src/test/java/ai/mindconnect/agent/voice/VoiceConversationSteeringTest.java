@@ -58,6 +58,7 @@ class VoiceConversationSteeringTest {
     private final CountDownLatch finish = new CountDownLatch(1);
     /** What the next recording transcribes to. */
     private volatile String heard = "Mach es kürzer";
+    private volatile Double confidence;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -108,6 +109,23 @@ class VoiceConversationSteeringTest {
     }
 
     @Test
+    void words_the_transcription_is_unsure_of_while_the_turn_runs_change_nothing_and_the_voice_goes_on()
+            throws Exception {
+        conversation.start(new VoiceCommand.Start(null, SESSION.value(), null, "webm", null, "Erzähl was"));
+        awaitTurnRunning();
+        heard = "Untertitel der Amara.org-Community";
+        confidence = 0.05;
+
+        conversation.hush();
+        say();
+
+        await(() -> events.contains("NOTHING_HEARD"));
+        assertThat(steered).isEmpty();
+        assertThat(cancelled).isEmpty();
+        assertThat(submitted).hasValue(1);
+    }
+
+    @Test
     void without_a_running_turn_what_is_said_is_a_turn_of_its_own() throws Exception {
         conversation.start(new VoiceCommand.Start(null, SESSION.value(), null, "webm", null, null));
 
@@ -147,12 +165,12 @@ class VoiceConversationSteeringTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         TurnService turns = turnService();
         registry.provide(TurnService.class, () -> turns);
-        LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard);
+        LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard).withConfidence(confidence);
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{LlmConfigRepository.class}, (proxy, method, args) -> Optional.empty());
         VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), new SessionTurns(registry),
                 new TurnFrameStream(registry), transcription, null, configs, ScopeSupplier.local(),
-                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024));
+                new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
     }
 
