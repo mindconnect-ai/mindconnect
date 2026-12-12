@@ -10,11 +10,8 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 
 /**
- * The "Migrations" tab: reviewing and applying bundled initial data that is
- * new or differs from what is stored.
- *
- * <p>The applies answer with a {@link UiPatch}, not the page: the list stays
- * where it is and only the applied item (or field) leaves it.
+ * Migrations screen: the endpoints that review and apply bundled initial data that is new or
+ * differs from what is stored.
  */
 @UiEndpoint(name = "Migration", value = MigrationUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class MigrationUiService {
@@ -34,17 +31,16 @@ public class MigrationUiService {
 
     @UiPost("/apply")
     public UiPatch apply(@UiQuery(required = true) String id) {
-        PendingMigration applied = find(id);
+        PendingMigration applied = pendingOrNullWhenStale(id);
         if (applied == null) return refreshed();
         migrationService.apply(id);
         return new MigrationListComponent(migrationService.pending())
                 .afterApply(applied, "Applied '" + applied.name() + "'");
     }
 
-    /** Applies one field of a pending migration; the rest of the stored record is kept. */
     @UiPost("/apply-field")
     public UiPatch applyField(@UiQuery(required = true) String id, @UiQuery(required = true) String field) {
-        PendingMigration applied = find(id);
+        PendingMigration applied = pendingOrNullWhenStale(id);
         if (applied == null) return refreshed();
         migrationService.applyField(id, field);
         return new MigrationListComponent(migrationService.pending())
@@ -57,8 +53,7 @@ public class MigrationUiService {
         return refreshed();
     }
 
-    /** The pending migration with this id, or null when it is no longer pending (a stale screen). */
-    private PendingMigration find(String id) {
+    private PendingMigration pendingOrNullWhenStale(String id) {
         return migrationService.pending().stream()
                 .filter(p -> p.id().equals(id))
                 .findFirst()

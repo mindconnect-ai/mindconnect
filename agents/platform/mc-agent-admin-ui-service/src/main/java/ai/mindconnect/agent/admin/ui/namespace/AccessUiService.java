@@ -21,9 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Who may use a definition of the request's namespace, as a dialog of its own — for the tools and vector
- * stores, whose screens have no edit form to carry the field — and the picker the "Access" field of every
- * form asks for again when it changes. {@code kind} is agents, tools, mcp-servers, vector-stores or skills.
+ * Namespaces and definition screens: the Access dialog of a definition and the picker the "Access"
+ * form field redraws.
  */
 @UiEndpoint(name = "Access", value = AccessUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class AccessUiService {
@@ -74,7 +73,6 @@ public class AccessUiService {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID)).toast(UiToast.success(said).title("Access saved"));
     }
 
-    /** The picker of the form that posted, shown or hidden as its "Access" select now says. */
     @UiPost("/field")
     public UiPatch whoField(Map<String, Object> raw) {
         try {
@@ -84,7 +82,6 @@ public class AccessUiService {
             return refused();
         }
     }
-
 
     private static UiPatch refused() {
         return UiPatch.of().toast(UiToast.error("Only a manager of the namespace decides who may use it.")

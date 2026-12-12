@@ -31,12 +31,8 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * The LLM config screens. A config the application's configuration states (a
- * {@link ReadOnlyLlmConfigRepository} of the runtime's registry) is listed and
- * shown like the others, marked as such and without Edit and Delete: it is changed
- * where it is written. Who may pick a config as a model is the form's "Access"
- * field, and for a config of the configuration its detail's Access button. The
- * form's fields that redraw themselves are {@link LlmConfigFormUiService}'s.
+ * LLM config screens: the endpoints of the config list, detail page and form and what they save or
+ * delete.
  */
 @UiEndpoint(name = "LlmConfig", value = LlmConfigUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class LlmConfigUiService {

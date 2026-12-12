@@ -8,7 +8,7 @@ import ai.mindconnect.ui.model.UiForm;
 
 import java.util.List;
 
-/** The form that invites somebody into a namespace by e-mail address and role. */
+/** Namespaces screen: the form that invites somebody into a namespace by e-mail address and role. */
 public final class InviteFormComponent {
 
     private InviteFormComponent() {

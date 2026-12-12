@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The list of all LLM configurations. A config of the application's
- * configuration is marked and cannot be deleted here.
+ * LLM config screens: the list of all configs, those of the application's configuration marked and
+ * not deletable.
  */
 public final class LlmConfigListPage {
 

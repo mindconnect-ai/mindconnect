@@ -20,10 +20,8 @@ import java.io.InputStream;
 import java.util.Map;
 
 /**
- * The "Test config" dialog: one message, text to embed, recording or text to
- * speak sent through a config, and the answer shown under the form to send again.
- * The spoken answer comes back as audio with a header of its own, which the
- * endpoint framework does not write: {@link #speak} serves the controller that does.
+ * LLM config screens: the "Test config" dialog that sends a message, text to embed, a recording or
+ * text to speak through a config.
  */
 @UiEndpoint(name = "LlmConfigTest", value = LlmConfigUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class LlmConfigTestUiService {
@@ -38,13 +36,11 @@ public class LlmConfigTestUiService {
         this.testService = testService;
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiGet("/{id}/test")
     public UiPatch testDialog(String id) {
         return testPatch(config(id), null, null);
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiPost("/{id}/test")
     public UiPatch runTest(String id, Map<String, Object> raw) {
         LlmConfig config = config(id);
@@ -52,11 +48,6 @@ public class LlmConfigTestUiService {
         return testPatch(config, message, testService.test(config, message));
     }
 
-    /**
-     * A separate endpoint because a recording comes as an upload, not a form body.
-     *
-     * @throws DomainException NOT_FOUND for no such config
-     */
     @UiPost("/{id}/test-audio")
     public UiPatch runAudioTest(String id, @UiUploaded(value = "audio", required = true) UiUploadedFile audio) {
         LlmConfig config = config(id);
@@ -71,53 +62,36 @@ public class LlmConfigTestUiService {
         return testPatch(config, null, testService.testTranscription(config, bytes, filename, audio.contentType()));
     }
 
-    /**
-     * The text spoken through the config: on success the audio itself — the dialog's script plays it and
-     * writes the meta line — so nothing has to be kept on the server between two requests; a failure as the
-     * dialog with the error, like every other test.
-     *
-     * @throws DomainException NOT_FOUND for no such config
-     */
     public SpeechAnswer speak(String id, Map<String, Object> raw) {
         LlmConfig config = config(id);
         String text = new FormBody(raw).str("message");
         LlmConfigTestService.SpeechTest test = testService.testSpeech(config, text);
         if (!test.result().ok()) return new SpeechAnswer(testPatch(config, text, test.result()), null, null, null);
-        // A header carries ASCII only, so no middle dots here.
         return new SpeechAnswer(null, test.audio(), test.contentType(), "OK - " + test.result().durationMs() + " ms - "
                 + test.contentType() + " - " + Math.max(1, test.audio().length / 1024) + " KB");
     }
 
-    /**
-     * What a speech test answers: the dialog with the error, or the audio with its meta line.
-     *
-     * @param dialog null when the audio is the answer
-     */
     public record SpeechAnswer(UiPatch dialog, byte[] audio, String contentType, String meta) {
     }
-
 
     private LlmConfig config(String id) {
         return llmConfigService.findConfig(LlmConfigId.of(id))
                 .orElseThrow(() -> DomainException.notFound("LLM config", id));
     }
 
-    /** An alias carries no type of its own, so the config behind it decides what the dialog asks for. */
-    private LlmConfigType effectiveType(LlmConfig config) {
+    private LlmConfigType typeOfConfigBehindAnyAlias(LlmConfig config) {
         if (!config.isAlias()) return config.type();
         try {
             return llmConfigService.findResolvedConfig(config.name())
                     .map(LlmConfig::type)
                     .orElse(config.type());
         } catch (RuntimeException e) {
-            // A broken, circular or too deep chain is reported in the dialog, not as a 500.
             return config.type();
         }
     }
 
-    /** {@code result} is null for the initial open. */
     private UiPatch testPatch(LlmConfig c, String message, LlmConfigTestService.Result result) {
-        var component = new LlmConfigTestComponent(c, effectiveType(c), message, result);
+        var component = new LlmConfigTestComponent(c, typeOfConfigBehindAnyAlias(c), message, result);
         return DialogPatch.open(DIALOG_ID, component.title(), component.render());
     }
 }

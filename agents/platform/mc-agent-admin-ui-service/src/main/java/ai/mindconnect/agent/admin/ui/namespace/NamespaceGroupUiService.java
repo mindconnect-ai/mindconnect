@@ -28,10 +28,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The groups of a namespace on the namespaces screen. The screen lists namespaces other than the one the
- * request works in, so every call works in the namespace of the path, on behalf of the caller, through
- * {@link AccessService}: it asks the caller to manage that namespace and tells each change to the audit, as
- * the REST API does.
+ * Namespaces screen: the endpoints of a namespace's groups, working in the namespace of the path
+ * on behalf of the caller.
  */
 @UiEndpoint(name = "NamespaceGroup", value = "/admin/api/namespaces/{id}/groups",
         routes = "ai.mindconnect.agent.admin.ui.route")
@@ -43,7 +41,6 @@ public class NamespaceGroupUiService {
     private final AccessService access;
     private final NamespaceService namespaceService;
 
-    /** @param access the groups of the request's namespace, and through {@link AccessService#in} of any other */
     public NamespaceGroupUiService(AccessService access, NamespaceService namespaceService) {
         this.access = access;
         this.namespaceService = namespaceService;
@@ -52,7 +49,7 @@ public class NamespaceGroupUiService {
     @UiGet("/new")
     public UiPatch newGroup(@UiValue UserId me, String id) {
         try {
-            access(me, id).getGroups();
+            accessInPathNamespace(me, id).getGroups();
         } catch (AccessDeniedException e) {
             return refused(id);
         }
@@ -63,7 +60,7 @@ public class NamespaceGroupUiService {
     public UiPatch edit(@UiValue UserId me, String id, String group) {
         Group found;
         try {
-            found = access(me, id).getGroup(group);
+            found = accessInPathNamespace(me, id).getGroup(group);
         } catch (AccessDeniedException e) {
             return refused(id);
         } catch (DomainException e) {
@@ -72,12 +69,11 @@ public class NamespaceGroupUiService {
         return DialogPatch.open(DIALOG_ID, "Members of " + group, form(id, group, emails(found), null));
     }
 
-    /** Makes the group or replaces its members; a refused name or address keeps the dialog open with the reason. */
     @UiPost
     public UiPatch save(@UiValue UserId me, String id, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         String group = body.str("name") == null ? null : body.str("name").strip();
-        AccessService access = access(me, id);
+        AccessService access = accessInPathNamespace(me, id);
         boolean isNew;
         try {
             isNew = access.getGroups().stream().noneMatch(found -> found.name().equals(group));
@@ -85,7 +81,7 @@ public class NamespaceGroupUiService {
             return refused(id);
         }
         try {
-            access.putGroup(group, new GroupEdit(members(body.str("members"))));
+            access.putGroup(group, new GroupEdit(memberAddressesFrom(body.str("members"))));
         } catch (AccessDeniedException e) {
             return refused(id);
         } catch (IllegalArgumentException | DomainException e) {
@@ -99,7 +95,7 @@ public class NamespaceGroupUiService {
 
     @UiDelete("/{group}")
     public UiPatch delete(@UiValue UserId me, String id, String group) {
-        AccessService access = access(me, id);
+        AccessService access = accessInPathNamespace(me, id);
         try {
             access.deleteGroup(group);
             return changed(access, id).toast(UiToast.success("Group " + group + " is gone; grants no longer name it.")
@@ -111,14 +107,11 @@ public class NamespaceGroupUiService {
         }
     }
 
-
-    /** The namespace of the path seen by the caller, whichever namespace the request itself works in. */
-    private AccessService access(UserId me, String id) {
+    private AccessService accessInPathNamespace(UserId me, String id) {
         return access.in(new Namespace(id), me);
     }
 
-    /** Addresses separated by commas, semicolons, blanks or line breaks; a bare name gets the installation's domain. */
-    private Set<String> members(String text) {
+    private Set<String> memberAddressesFrom(String text) {
         Set<String> members = new LinkedHashSet<>();
         if (text == null) return members;
         Arrays.stream(text.split("[,;\\s]+")).filter(entry -> !entry.isBlank())

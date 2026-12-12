@@ -16,23 +16,18 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The groups of a namespace, for its managers: a table of each group with its members, and the form that
- * makes a group or sets its members. A grant on an agent, tool, MCP server, vector store or skill names a
- * group as {@code group:<name>}.
+ * Namespaces screen: the groups table of a namespace with its members, and the form that makes a
+ * group or sets its members.
  */
 final class NamespaceGroupComponent {
 
     private NamespaceGroupComponent() {
     }
 
-    /** The id of the groups table of {@code ns} — replaced in place after a group changes. */
     public static String tableId(Namespace ns) {
         return "namespace-" + ns.value() + "-groups";
     }
 
-    /**
-     * Each group of {@code ns} with its members.
-     */
     public static UiTable table(Namespace ns, Map<String, Set<Email>> groups) {
         String tableId = tableId(ns);
         UiTable table = UiTable.of(tableId, "Groups").stackOnMobile(true).icon("users")
@@ -57,11 +52,6 @@ final class NamespaceGroupComponent {
         return table;
     }
 
-    /**
-     * The form that makes a group or sets its members; {@code group} null for a new one, whose name is asked.
-     * {@code error} keeps it open with the reason, {@code save} is what the save action calls, {@code close} what
-     * the cancel action calls.
-     */
     public static UiForm form(String formId, String group, Collection<Email> members, String error,
                               UiTrigger save, UiTrigger close) {
         String text = members.stream().map(Email::value).sorted().collect(Collectors.joining("\n"));

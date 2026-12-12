@@ -29,8 +29,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Namespaces screen and header switcher: switching, creating, leaving and deleting namespaces, their members and
- * variables. Entering another namespace answers with a navigation to the agents list, whose shell is drawn anew.
+ * Namespaces screen and header switcher: switching, creating, leaving and deleting namespaces,
+ * their members and variables.
  */
 @UiEndpoint(name = "Namespace", value = NamespaceListPage.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceUiService {

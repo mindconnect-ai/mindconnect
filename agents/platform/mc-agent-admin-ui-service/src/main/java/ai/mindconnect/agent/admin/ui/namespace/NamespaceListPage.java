@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The namespaces the signed-in user may work in, each with its people and
- * their roles, and the way to create a new, empty one: nothing is copied into it.
+ * Namespaces screen: the namespaces the user may work in, with their people and roles, and the way
+ * to create a new one.
  */
 public final class NamespaceListPage {
 

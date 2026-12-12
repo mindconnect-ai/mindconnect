@@ -8,9 +8,7 @@ import ai.mindconnect.ui.model.UiStack;
 
 import java.util.List;
 
-/**
- * LLM configuration create/edit form; a {@code null} config is a new one.
- */
+/** LLM config screens: the create/edit page of a config; a null config is a new one. */
 final class LlmConfigFormPage {
 
     private final LlmConfig config;

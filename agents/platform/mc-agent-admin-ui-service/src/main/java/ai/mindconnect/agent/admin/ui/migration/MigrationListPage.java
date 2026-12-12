@@ -5,7 +5,7 @@ import ai.mindconnect.ui.model.UiPage;
 
 import java.util.List;
 
-/** Pending-migrations review page at {@code /admin/migrations}. */
+/** Migrations screen: the pending-migrations review page at /admin/migrations. */
 public final class MigrationListPage {
 
     public static final String NAVIGATE = "/admin/migrations";

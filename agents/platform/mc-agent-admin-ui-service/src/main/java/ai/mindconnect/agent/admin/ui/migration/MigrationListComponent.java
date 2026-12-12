@@ -22,12 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lists pending migrations (bundled initial-data that is new or differs from
- * what is stored) by entity type, with Apply per item, per field and for all.
- * Applying a single field keeps the rest of the stored record, an API key say.
- *
- * <p>An apply answers with a patch ({@link #afterApply}), so open sections and
- * the scroll position stay as they were.
+ * Migrations screen: the pending migrations by entity type, with Apply per item, per field and for
+ * all, answered by patches.
  */
 final class MigrationListComponent implements UiComponent {
 

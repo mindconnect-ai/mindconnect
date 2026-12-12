@@ -14,8 +14,8 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
 /**
- * Body of the "Test LLM config" dialog. The controller answers the same dialog
- * with the result, the form still mounted, so the admin can re-send a tweaked message.
+ * LLM config screens: the body of the "Test LLM config" dialog, answered with the result under the
+ * still mounted form.
  */
 public final class LlmConfigTestComponent implements UiComponent {
 

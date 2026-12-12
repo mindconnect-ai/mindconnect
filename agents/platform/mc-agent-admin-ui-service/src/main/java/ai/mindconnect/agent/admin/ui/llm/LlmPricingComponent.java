@@ -21,12 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The "Pricing" section under an LLM config, with its own form and endpoints
- * because a price is an entity of its own, not a field of the config.
- *
- * <p>A price is for one model: the config's model changes over time, and a
- * call is priced only by a price of the model that served it. An alias has no
- * prices; its calls are paid by the config it points at.
+ * LLM config screens: the Pricing section under a config, the price periods per model with their
+ * own form.
  */
 final class LlmPricingComponent {
 

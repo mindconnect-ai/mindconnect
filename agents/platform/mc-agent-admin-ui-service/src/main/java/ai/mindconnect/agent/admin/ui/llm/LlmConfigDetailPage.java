@@ -13,11 +13,8 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
 /**
- * Read-only detail view of a single LLM configuration with Edit and
- * Delete actions in the header — none for a config the application's
- * configuration states: it is changed there, and says so; it has an
- * Access button instead, its edit form being none. The config's Pricing
- * section, where the host keeps prices, sits underneath.
+ * LLM config screens: the read-only detail page of one config with Edit, Delete or Access actions
+ * and its Pricing section.
  */
 final class LlmConfigDetailPage {
 

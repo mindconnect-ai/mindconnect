@@ -23,8 +23,8 @@ import ai.mindconnect.ui.model.UiPatch;
 import java.util.Map;
 
 /**
- * The fields of the LLM config form that redraw themselves: the API key once encrypted, and the groups
- * that hang on the provider, the type, the alias switch and the picked model.
+ * LLM config screens: the form fields that redraw themselves, the encrypted API key and the groups
+ * depending on provider, type, alias and model.
  */
 @UiEndpoint(name = "LlmConfigForm", value = LlmConfigUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class LlmConfigFormUiService {
@@ -101,7 +101,7 @@ public class LlmConfigFormUiService {
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
             ModelListing<ProviderModelCatalog.Model> catalog = providerListing.submitted(provider, baseUrl, apiKey,
-                    LlmConfigForm.MASKED_KEY.equals(apiKey), config);
+                    LlmConfigForm.MASK_MEANING_KEEP_THE_KEY.equals(apiKey), config);
             modelChoice = ModelChoice.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {

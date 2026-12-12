@@ -33,9 +33,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The "Pricing" section of an LLM config: add, edit and remove its price
- * periods. Its own endpoints under the config's, because a price is its own
- * entity — the config form never carries it.
+ * LLM config screens: the endpoints of a config's Pricing section that add, edit and remove its
+ * price periods.
  */
 @UiEndpoint(name = "LlmPrice", value = LlmConfigUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class LlmPriceUiService {

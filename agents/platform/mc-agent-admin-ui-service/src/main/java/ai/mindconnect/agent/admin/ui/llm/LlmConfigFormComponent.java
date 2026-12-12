@@ -24,9 +24,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Create/edit form for an LLM configuration ({@code null} config for new).
- * Its groups are swapped in place when type, provider or model change, so
- * typed input survives.
+ * LLM config screens: the create/edit form of a config, whose groups are swapped in place when
+ * type, provider or model change.
  */
 final class LlmConfigFormComponent implements UiComponent {
 
