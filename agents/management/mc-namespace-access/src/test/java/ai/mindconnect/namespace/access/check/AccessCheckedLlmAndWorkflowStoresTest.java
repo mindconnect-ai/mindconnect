@@ -15,6 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -45,6 +46,8 @@ class AccessCheckedLlmAndWorkflowStoresTest {
     private static final Namespace TEST = new Namespace("test");
     private static final UserId MANAGER = UserId.of("max");
     private static final UserId BEN = UserId.of("ben");
+
+    private static final AccessGrantFollower UNFOLLOWED = new RecordingAccessGuard();
 
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final AccessGuard guard = new AccessGuard() {
@@ -123,12 +126,12 @@ class AccessCheckedLlmAndWorkflowStoresTest {
         final WorkflowDataRepository workflows;
 
         Stores(AccessGuard guard) {
-            configStore = new AccessCheckedLlmConfigRepository(storedConfigs, guard);
-            priceStore = new AccessCheckedLlmPriceRepository(storedPrices, guard);
+            configStore = new AccessCheckedLlmConfigRepository(storedConfigs, guard, UNFOLLOWED);
+            priceStore = new AccessCheckedLlmPriceRepository(storedPrices, guard, UNFOLLOWED);
             // The registry's services are made on its stores, which are the checked ones.
             configs = new DefaultLlmConfigService(configStore, priceStore);
             prices = new DefaultLlmPriceService(priceStore, configStore);
-            workflows = new AccessCheckedWorkflowRepository(storedWorkflows, guard);
+            workflows = new AccessCheckedWorkflowRepository(storedWorkflows, guard, UNFOLLOWED);
         }
     }
 

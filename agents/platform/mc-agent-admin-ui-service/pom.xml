@@ -231,7 +231,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-directory</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

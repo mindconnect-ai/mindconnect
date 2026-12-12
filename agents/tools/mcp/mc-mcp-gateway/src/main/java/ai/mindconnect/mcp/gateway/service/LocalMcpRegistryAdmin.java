@@ -2,12 +2,14 @@ package ai.mindconnect.mcp.gateway.service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
@@ -32,9 +34,11 @@ import org.slf4j.LoggerFactory;
  * {@link AccessAction#MANAGE} on it, asked of the installation's {@link AccessGuard}
  * where there is one: by the default rules the namespace's managers', and for a
  * server that runs on the host — a process or a container — the installation's
- * admins' alone. Whether such a server starts at all stays {@link
- * ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question. A server renamed — its display name
- * changed — or deleted is told to the guard, so that the grants on its name go with it.
+ * admins' alone; a rename — its display name changed — under both names. Whether such a server starts at
+ * all stays {@link ai.mindconnect.mcp.gateway.service.McpStartPolicy}'s question. A server renamed or
+ * deleted is told to the {@link AccessGrantFollower}, so that the grants on its name go with it. A stored
+ * server one may not {@link AccessAction#READ read} is neither listed nor found, and none to change, refresh or
+ * delete.
  */
 public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
@@ -43,28 +47,40 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
     private final McpServerRepository repository;
     private final LocalMcpGateway gateway;
     private final Supplier<Optional<AccessGuard>> guard;
+    private final Supplier<Optional<AccessGrantFollower>> follower;
 
-    /** @param guard the installation's access guard, if there is one, looked up at each write */
+    /**
+     * @param guard    the installation's access guard, if there is one, looked up at each write
+     * @param follower what keeps the grants with the servers' names, if anything does, looked up at each write
+     */
     public LocalMcpRegistryAdmin(McpServerRepository repository, LocalMcpGateway gateway,
-                                 Supplier<Optional<AccessGuard>> guard) {
+                                 Supplier<Optional<AccessGuard>> guard,
+                                 Supplier<Optional<AccessGrantFollower>> follower) {
         this.repository = repository;
         this.gateway = gateway;
         this.guard = guard;
+        this.follower = follower;
     }
 
+    /** The servers one may read. The gateway resolving servers for running agents reads its store itself. */
     @Override
     public List<McpServerRegistration> all() {
-        return repository.findAll();
+        return repository.findAll().stream().filter(this::reads).toList();
     }
 
+    /** The server, where one may read it; empty where not, as for one that does not exist. */
     @Override
     public Optional<McpServerRegistration> findById(McpServerId id) {
-        return repository.findById(id);
+        return repository.findById(id).filter(this::reads);
     }
 
+    /** @throws NoSuchElementException for a stored server one may not read, as there were none */
     @Override
     public void save(McpServerRegistration registration) {
         Optional<McpServerRegistration> before = repository.findById(registration.id());
+        if (before.isPresent() && !reads(before.get())) {
+            throw new NoSuchElementException("There is no MCP server " + registration.id().value());
+        }
         before.ifPresent(this::requireManage);
         requireManage(registration);
         McpServerRegistration stamped = new McpServerRegistration(
@@ -77,16 +93,20 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
                 Instant.now());
         repository.save(stamped);
         gateway.forget(stamped.id());
-        before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
+        before.ifPresent(stored -> follower.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
     }
 
+    /** A server one may not read is not deleted, as one that does not exist. */
     @Override
     public void delete(McpServerId id) {
         Optional<McpServerRegistration> before = repository.findById(id);
+        if (before.isPresent() && !reads(before.get())) {
+            return;
+        }
         before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
-        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(resource(gone))));
+        before.ifPresent(gone -> follower.get().ifPresent(found -> found.deleted(resource(gone))));
     }
 
     @Override
@@ -96,9 +116,15 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
 
     @Override
     public void refresh(McpServerId id) {
-        repository.findById(id).ifPresent(this::requireManage);
+        Optional<McpServerRegistration> stored = repository.findById(id);
+        if (stored.isPresent() && !reads(stored.get())) {
+            return;
+        }
+        stored.ifPresent(this::requireManage);
         gateway.forget(id);
-        log.info("MCP server '{}': discovery dropped, next lookup asks again", id);
+        // Asked again now, so the answer is there to show; only a server one may read is reached.
+        gateway.tools(id);
+        log.info("MCP server '{}': discovered again", id);
     }
 
     @Override
@@ -112,6 +138,10 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
             log.info("probe of MCP server '{}' failed: {}", draft.id(), e.toString());
             return McpProbeResult.failure(rootMessage(e), System.currentTimeMillis() - started);
         }
+    }
+
+    private boolean reads(McpServerRegistration registration) {
+        return guard.get().map(found -> found.allows(AccessAction.READ, resource(registration))).orElse(true);
     }
 
     /** @throws AccessDeniedException if whoever the work runs for may not manage the server */

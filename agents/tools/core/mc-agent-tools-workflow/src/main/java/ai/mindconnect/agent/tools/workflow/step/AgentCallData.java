@@ -25,13 +25,13 @@ public class AgentCallData extends BaseStepData {
 
     /**
      * Alternative to {@link #agent}: an inline agent specification the step
-     * upserts (by name) before calling — so a workflow can define its own
-     * specialist agents. Keys: {@code name}, {@code systemPrompt},
+     * runs its session on — so a workflow can define its own specialist
+     * agents without storing them. Keys: {@code name}, {@code systemPrompt},
      * {@code llmConfigName}, {@code description}, and {@code tools} — a list
      * of maps with {@code name}, optional {@code tool} (alias target) and
      * {@code overrides} (config + params pins). String values anywhere in the
-     * spec are expression-resolved against the workflow scope. Upserting is
-     * idempotent per name, so a ForEach reuses one definition.
+     * spec are expression-resolved against the workflow scope, per run and
+     * per iteration.
      */
     private java.util.Map<String, Object> agentSpec;
 

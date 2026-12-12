@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import java.util.NoSuchElementException;
+
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -43,6 +45,12 @@ public class ApiErrorAdvice {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> denied(AccessDeniedException e) {
         return answer(ApiError.of(ApiError.Code.FORBIDDEN, e.getMessage()));
+    }
+
+    /** What the caller may not see is answered as missing where a write names it, as what does not exist. */
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ApiError> notFound(NoSuchElementException e) {
+        return answer(ApiError.of(ApiError.Code.NOT_FOUND, e.getMessage()));
     }
 
     private static ResponseEntity<ApiError> answer(ApiError error) {

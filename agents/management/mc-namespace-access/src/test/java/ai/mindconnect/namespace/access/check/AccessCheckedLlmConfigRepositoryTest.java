@@ -22,7 +22,7 @@ class AccessCheckedLlmConfigRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
     private final LlmConfigService configs = new DefaultLlmConfigService(new AccessCheckedLlmConfigRepository(
-            new InMemoryLlmConfigRepository(TenantScope.local()), guard),
+            new InMemoryLlmConfigRepository(TenantScope.local()), guard, guard),
             new InMemoryLlmPriceRepository(TenantScope.local()));
 
     @Test

@@ -22,8 +22,11 @@ public interface WorkflowInstanceRepository {
 
     Optional<WorkflowInstanceSnapshot> findById(String instanceId);
 
-    /** Most recently saved first. */
-    List<WorkflowInstanceSnapshot> findByWorkflow(String workflowName);
+    /**
+     * The runs of the workflow stored under {@code workflowId}: those that name it, and older ones that name
+     * no stored id and whose workflow name is {@code workflowId}. Most recently saved first.
+     */
+    List<WorkflowInstanceSnapshot> findByWorkflow(String workflowId);
 
     /** Most recently saved first. */
     List<WorkflowInstanceSnapshot> findAll();

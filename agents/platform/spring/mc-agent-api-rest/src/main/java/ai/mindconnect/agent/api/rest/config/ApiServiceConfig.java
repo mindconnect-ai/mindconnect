@@ -67,8 +67,10 @@ public class ApiServiceConfig {
     LlmConfigTestService llmConfigTestService(DefaultLlmChatGateway chatGateway,
                                               ObjectProvider<LlmEmbeddingGateway> embeddings,
                                               ObjectProvider<LlmTranscriptionGateway> transcription,
-                                              ObjectProvider<LlmSpeechGateway> speech) {
-        return new LlmConfigTestService(chatGateway, optional(embeddings), optional(transcription), optional(speech));
+                                              ObjectProvider<LlmSpeechGateway> speech,
+                                              ObjectProvider<PluginRegistry> registry) {
+        return new LlmConfigTestService(chatGateway, optional(embeddings), optional(transcription), optional(speech),
+                optional(registry));
     }
 
     @Bean
@@ -97,11 +99,11 @@ public class ApiServiceConfig {
     @Bean
     SessionFileService sessionFileService(FileStore fileStore, ObjectProvider<VectorStoreService> stores,
                                           ObjectProvider<ToolActivation> activations, PluginRegistry registry,
-                                          ObjectProvider<WorkflowDataRepository> workflows,
+                                          IngestionWorkflowExecution ingestionWorkflow,
                                           @Value(TOOLS_BASE_DIR) String toolsBaseDir,
                                           ObjectProvider<UserHome> userHome,
                                           ObjectProvider<EnvVarResolver> environment) {
-        return new SessionFileService(fileStore, optional(stores), optional(activations), registry, optional(workflows),
+        return new SessionFileService(fileStore, optional(stores), optional(activations), registry, ingestionWorkflow,
                 toolsBaseDir, optional(userHome), optional(environment));
     }
 

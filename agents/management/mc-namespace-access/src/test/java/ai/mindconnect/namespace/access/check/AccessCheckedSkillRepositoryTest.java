@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -15,6 +16,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -66,7 +68,8 @@ class AccessCheckedSkillRepositoryTest {
                 throw new AccessDeniedException(AccessPrincipal.of(scope.get()), action, what);
             }
         }
-
+    };
+    private final AccessGrantFollower follower = new AccessGrantFollower() {
         @Override
         public void renamed(AccessResource from, AccessResource to) {
             told.add("renamed " + ((AccessResource.Skill) from).name() + " to " + ((AccessResource.Skill) to).name());
@@ -78,7 +81,7 @@ class AccessCheckedSkillRepositoryTest {
         }
     };
     private final SkillRepository raw = new InMemorySkillRepository(scope);
-    private final SkillRepository skills = new AccessCheckedSkillRepository(raw, guard);
+    private final SkillRepository skills = new AccessCheckedSkillRepository(raw, guard, follower);
 
     private static Skill skill(String name) {
         return Skill.create(name, "Use when " + name, "Do it.", List.of());
@@ -144,5 +147,59 @@ class AccessCheckedSkillRepositoryTest {
                     assertThat(e.getMessage()).doesNotContain(secret.id().value());
                 });
         assertThat(raw.findAll()).containsExactly(secret);
+    }
+
+    @Test
+    void a_rename_needs_manage_on_the_stored_and_on_the_new_name() {
+        Skill payroll = raw.save(skill("payroll"));
+        Skill mine = raw.save(skill("mine-a"));
+        AccessGuard minesOnly = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return action != AccessAction.MANAGE || ((AccessResource.Skill) what).name().startsWith("mine-");
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return allows(action, what);
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                if (!allows(action, what)) {
+                    throw new AccessDeniedException(AccessPrincipal.of(Scope.local()), action, what);
+                }
+            }
+        };
+        SkillRepository checked = new AccessCheckedSkillRepository(raw, minesOnly, follower);
+
+        assertThatThrownBy(() -> checked.save(renamed(payroll, "mine-x"))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> checked.save(renamed(mine, "payroll-2"))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> checked.deleteById(payroll.id())).isInstanceOf(AccessDeniedException.class);
+        assertThat(raw.findAll()).extracting(Skill::name).containsExactlyInAnyOrder("payroll", "mine-a");
+        assertThat(told).isEmpty();
+
+        Skill mineB = checked.save(renamed(mine, "mine-b"));
+        checked.deleteById(mineB.id());
+        assertThat(told).as("told only of what the guard let manage").containsExactly("renamed mine-a to mine-b",
+                "deleted mine-b");
+    }
+
+    @Test
+    void a_skill_one_may_not_read_is_not_there_to_change_or_delete() throws Exception {
+        Skill secret = raw.save(skill(SECRET));
+
+        assertThatThrownBy(() -> as(MANAGER, () -> skills.save(renamed(secret, "mine"))))
+                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no skill " + secret.id().value());
+        as(MANAGER, () -> {
+            skills.deleteById(secret.id());
+            return null;
+        });
+        assertThat(raw.findById(secret.id())).get().extracting(Skill::name).isEqualTo(SECRET);
+        assertThat(told).isEmpty();
+    }
+
+    private static Skill renamed(Skill skill, String name) {
+        return skill.withFields(name, skill.description(), skill.instructions(), skill.tools(), skill.enabled());
     }
 }

@@ -6,6 +6,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -15,7 +16,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
  * installer, the workflow tool:
  * saving and deleting one needs {@link AccessAction#MANAGE} on it, as whoever the current work runs for, and is
  * refused with {@link AccessDeniedException} otherwise; the system, which seeding and start-up run as, may. A
- * delete is told to the installation's {@link AccessGuard}, so that the grants on the workflow's id go with it;
+ * delete is told to the installation's {@link AccessGrantFollower}, so that the grants on the workflow's id go with it;
  * a workflow is not renamed, its id is its name. Reading is not checked: a workflow's grant restricts its chat
  * tool, which the tool hook asks, and running one reads it. The workflow area knows no access, so the registry's
  * store is decorated with this one ({@link AccessCheck}); each write goes through a {@link DefinitionWrite},
@@ -26,9 +27,10 @@ public final class AccessCheckedWorkflowRepository implements WorkflowDataReposi
     private final WorkflowDataRepository workflowDataRepository;
     private final DefinitionWrite write;
 
-    public AccessCheckedWorkflowRepository(WorkflowDataRepository workflowDataRepository, AccessGuard guard) {
+    public AccessCheckedWorkflowRepository(WorkflowDataRepository workflowDataRepository, AccessGuard guard,
+                                           AccessGrantFollower follower) {
         this.workflowDataRepository = workflowDataRepository;
-        this.write = new DefinitionWrite(guard);
+        this.write = new DefinitionWrite(guard, follower);
     }
 
     @Override

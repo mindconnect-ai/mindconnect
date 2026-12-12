@@ -46,7 +46,7 @@ class VoiceWebSocketHandlerTest {
     private final WebSocketSession session = session();
     private final VoiceWebSocketHandler handler = new VoiceWebSocketHandler(new VoiceContext(
             null, new RefusingSessionStarter(), new HiddenSessionAccess(), null, null, null, null, null,
-            ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024)), JSON);
+            ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE)), JSON);
 
     @BeforeEach
     void connect() {
@@ -77,6 +77,15 @@ class VoiceWebSocketHandlerTest {
             assertThat(event.path("code").asText()).isEqualTo("NOT_FOUND");
             assertThat(event.path("message").asText()).isEqualTo("No such session");
         });
+    }
+
+    @Test
+    void a_hush_or_resume_before_any_turn_is_read_and_changes_nothing() throws Exception {
+        handler.handleMessage(session, new TextMessage("{\"type\":\"hush\"}"));
+        handler.handleMessage(session, new TextMessage("{\"type\":\"resume\"}"));
+
+        assertThat(events).isEmpty();
+        assertThat(closed).isEmpty();
     }
 
     @Test

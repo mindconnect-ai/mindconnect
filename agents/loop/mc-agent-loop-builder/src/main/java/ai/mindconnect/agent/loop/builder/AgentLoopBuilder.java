@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -217,7 +218,7 @@ public final class AgentLoopBuilder {
 
     /** Agents from a directory of agent files; one whose file names no model runs on the default model. */
     public AgentLoopBuilder agentDirectory(Path directory) {
-        return agentResolver(new DirectoryAgentResolver(directory,
+        return agentResolver(new DirectoryAgentResolver(directory, AgentSource.INLINE, null,
                 () -> new ModelChoice(configs, chatGateway, defaultModel, modelGateway).defaultConfig()));
     }
 

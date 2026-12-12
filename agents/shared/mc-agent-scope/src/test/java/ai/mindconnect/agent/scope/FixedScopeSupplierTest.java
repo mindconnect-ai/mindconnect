@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A scope fixed for the life of a library still lets a body run in another — for a user, or as the system —
- * on its thread and the threads it starts, and restores the fixed one after.
+ * on its own thread, not on the threads it starts, and restores the fixed one after.
  */
 class FixedScopeSupplierTest {
 
@@ -33,21 +33,44 @@ class FixedScopeSupplierTest {
     }
 
     @Test
-    void a_thread_started_in_the_body_works_where_the_body_does() throws Exception {
+    void a_thread_started_in_a_system_body_does_not_run_as_the_system() {
+        ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(ACME, ANNA));
+        AtomicReference<Scope> seen = new AtomicReference<>();
+
+        scope.runAsSystem(() -> startAndJoin(() -> seen.set(scope.get())));
+
+        assertThat(seen.get()).as("the fixed scope, not the body's").isEqualTo(Scope.of(ACME, ANNA));
+    }
+
+    @Test
+    void a_thread_started_in_a_users_body_works_in_the_fixed_scope() {
         ScopeSupplier scope = ScopeSupplier.fixed(ACME);
         AtomicReference<Scope> seen = new AtomicReference<>();
 
-        scope.runIn(Scope.of(ACME, ANNA), () -> {
-            Thread thread = new Thread(() -> seen.set(scope.get()));
-            thread.start();
-            try {
-                thread.join();
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-        });
+        scope.runIn(Scope.of(ACME, ANNA), () -> startAndJoin(() -> seen.set(scope.get())));
 
-        assertThat(seen.get().user()).isEqualTo(ANNA);
+        assertThat(seen.get()).isEqualTo(Scope.of(ACME));
+    }
+
+    @Test
+    void fixed_suppliers_are_equal_by_the_scope_they_fix() {
+        ScopeSupplier.Fixed fixed = (ScopeSupplier.Fixed) ScopeSupplier.fixed(ACME);
+
+        assertThat(fixed).isEqualTo(ScopeSupplier.fixed(Scope.of(ACME))).hasSameHashCodeAs(ScopeSupplier.fixed(ACME));
+        assertThat(fixed).isNotEqualTo(ScopeSupplier.fixed(Scope.of(ACME, ANNA)));
+        AtomicReference<Scope> fixedInTheBody = new AtomicReference<>();
+        fixed.runIn(Scope.of(ACME, ANNA), () -> fixedInTheBody.set(fixed.scope()));
+        assertThat(fixedInTheBody.get()).isEqualTo(Scope.of(ACME));
+    }
+
+    private static void startAndJoin(Runnable body) {
+        Thread thread = new Thread(body);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

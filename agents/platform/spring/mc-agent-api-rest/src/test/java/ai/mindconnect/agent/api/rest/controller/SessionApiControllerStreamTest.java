@@ -144,7 +144,7 @@ class SessionApiControllerStreamTest {
                 new TurnFrameStream(registry), registry, mock(SessionStarter.class),
                 new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
-                        java.util.Optional::empty, registry, java.util.Optional::empty, dir.toString(),
+                        java.util.Optional::empty, registry, new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
                         java.util.Optional::empty, java.util.Optional::empty),
                 mock(SessionAccess.class), HostJson.MAPPER);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())

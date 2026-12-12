@@ -11,6 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessFilter;
 import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -73,7 +74,8 @@ class PgAgentRepositoryTest {
 
         // The management stamps the agent's id into its definition, for the tools that keep something per agent.
         assertThat(agents.findAgentById(created.id()).orElseThrow().definition())
-                .isEqualTo(definition("researcher").withMetadata(AgentDefinition.AGENT_ID, created.id().value()));
+                .isEqualTo(definition("researcher").withMetadata(AgentDefinition.AGENT_ID, created.id().value())
+                        .withSource(AgentSource.MANAGED));
         assertThat(agents.findAgentById(created.id()).orElseThrow().group()).contains("assistants");
 
         ManagedAgent renamed = agents.update(created.id(), 1, agent -> agent.withDefinition(definition("scout")));
@@ -113,7 +115,8 @@ class PgAgentRepositoryTest {
                 String.class, created.id().value())).isEqualTo("[]");
         assertThat(sql.scalar("SELECT count(*) FROM jsonb_object_keys((SELECT doc->'definition' FROM mc_managed_agent"
                 + " WHERE id = ?))", Long.class, created.id().value()))
-                .as("name, description, instructions, model settings, tools, rounds, metadata").isEqualTo(7L);
+                .as("name, description, instructions, model settings, tools, rounds, metadata, source, file")
+                .isEqualTo(9L);
     }
 
     @Test

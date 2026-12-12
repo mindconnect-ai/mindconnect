@@ -2,6 +2,7 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedAgentResolver;
@@ -30,20 +31,27 @@ public final class AccessCheck {
 
     public static void install(PluginRegistry registry) {
         Supplier<AccessGuard> guard = registry.supplier(AccessGuard.class);
-        registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard.get()));
+        Supplier<AccessGrantFollower> follower = registry.supplier(AccessGrantFollower.class);
+        registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard.get(),
+                follower.get()));
         registry.decorate(SessionManagement.class, sessions -> new AccessCheckedSessionManagement(sessions,
                 registry.supplier(AgentRepository.class), guard.get(),
                 registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
         // Whoever the turn runs for, the session's user is asked.
         registry.decorate(ManagedAgentResolver.class, agents -> session -> new AccessCheckedAgentResolver(
                 agents.forSession(session), session.userId(), guard.get()));
-        registry.decorate(SkillRepository.class, skills -> new AccessCheckedSkillRepository(skills, guard.get()));
+        registry.decorate(SkillRepository.class, skills -> new AccessCheckedSkillRepository(skills, guard.get(),
+                follower.get()));
         // The user of a chat's upload store is known from the chat's session.
         registry.decorate(VectorStoreService.class, stores -> new AccessCheckedVectorStoreService(stores, guard.get(),
-                chat -> registry.find(SessionRepository.class).flatMap(sessions -> sessions.findById(chat))
-                        .map(Session::userId)));
-        registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard.get()));
-        registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard.get()));
-        registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get()));
+                follower.get(), chat -> registry.find(SessionRepository.class).flatMap(sessions -> sessions.findById(chat))
+                        .map(Session::userId),
+                () -> registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local).namespace()));
+        registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard.get(),
+                follower.get()));
+        registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard.get(),
+                follower.get()));
+        registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
+                follower.get()));
     }
 }

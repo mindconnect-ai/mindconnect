@@ -77,6 +77,8 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
@@ -392,8 +394,9 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    // Checked where the access plugin decorates the registry's stores: the services are made on them.
-                    RegistryExport.of("llmConfigService", LlmConfigService.class),
+                    // Reads answer only what the caller may read; writes are checked where the access plugin
+                    // decorates the registry's store, the service made on it.
+                    RegistryExport.of("llmConfigService", LlmConfigService.class, ReadCheckedLlmConfigService::of),
                     RegistryExport.of("llmPriceService", LlmPriceService.class),
                     RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
@@ -405,7 +408,9 @@ public class SessionAutoConfiguration {
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
                     RegistryExport.of("vectorStoreService", VectorStoreService.class),
-                    RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class),
+                    // Reads answer only what the caller may read; writes are checked on the registry's store.
+                    RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class,
+                            ReadCheckedWorkflowRepository::of),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }
     }

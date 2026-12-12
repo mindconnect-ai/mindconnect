@@ -9,12 +9,12 @@ import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
-/** A workflow deleted is told to the access guard, so that the grants on its id go with it; a save is not. */
+/** A workflow deleted is told to the access grant follower, so that the grants on its id go with it; a save is not. */
 class AccessCheckedWorkflowRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
     private final WorkflowDataRepository workflows = new AccessCheckedWorkflowRepository(
-            new InMemoryWorkflowDataRepository(), guard);
+            new InMemoryWorkflowDataRepository(), guard, guard);
 
     @Test
     void a_delete_is_told_a_save_and_a_delete_of_nothing_are_not() {

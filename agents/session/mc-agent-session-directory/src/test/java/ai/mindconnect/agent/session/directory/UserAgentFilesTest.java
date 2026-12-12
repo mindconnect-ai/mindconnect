@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
@@ -43,6 +44,9 @@ class UserAgentFilesTest {
         assertThat(helper.name()).isEqualTo("helper");
         assertThat(helper.tools()).containsExactly(ToolBinding.of("file_read"));
         assertThat(helper.metadata()).containsEntry(SubAgentToolResolver.ORIGIN, "the user's home");
+        assertThat(helper.source()).isEqualTo(AgentSource.USER);
+        assertThat(helper.file()).as("never a path of the server").isEqualTo(UserPath.shown(agents) + "/helper.md")
+                .doesNotStartWith("/");
     }
 
     @Test

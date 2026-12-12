@@ -102,17 +102,22 @@ public class ForEachStep extends BaseStepContainerInstance<ForEachData> {
         }
     }
 
+    /** Each iteration on a thread of its own, handed what the run's thread carries ({@link ThreadHandOver}). */
     private void executeParallel(Iterable<?> iterable) throws Exception {
         ExecutorService executor = Executors.newCachedThreadPool();
         List<Future<BlockStep>> futures = new ArrayList<>();
+        ThreadHandOver handOver = Optional.ofNullable(getWorkflowContext().getAttribute(ThreadHandOver.class))
+                .orElse(ThreadHandOver.NONE);
 
         try {
             for (Object item : iterable) {
                 BlockStep block = createBlock(item);
-                futures.add(executor.submit(() -> {
+                FutureTask<BlockStep> iteration = new FutureTask<>(() -> {
                     block.execute();
                     return block;
-                }));
+                });
+                executor.execute(handOver.carry(iteration));
+                futures.add(iteration);
                 currentRunIndex++;
             }
         } finally {

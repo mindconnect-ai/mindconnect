@@ -9,27 +9,37 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.namespace.domain.AccessGrant;
 
 /**
  * One write of a definition — an agent, a skill, an LLM config, a workflow, a vector store — as every
  * access-checked store does it, in one call: {@link AccessAction#MANAGE} is required on the definition as it is
- * stored, or as it is given where it is new, before the write; after it the guard is told of a rename or a
- * delete, so that the grants on the definition's name go with it, and the change is reported to the audit
- * ({@link AccessGuard#changed}). A refused write throws {@link AccessDeniedException} and writes nothing.
+ * stored, or as it is given where it is new, a rename under both names, before the write; after it the
+ * {@link AccessGrantFollower} is told of a rename or a delete, so that the grants on the definition's name go
+ * with it, and the change is reported to the audit ({@link AccessGrantFollower#changed}). A refused write throws
+ * {@link AccessDeniedException} and writes nothing.
  */
 final class DefinitionWrite {
 
     private final AccessGuard guard;
+    private final AccessGrantFollower follower;
 
-    DefinitionWrite(AccessGuard guard) {
+    DefinitionWrite(AccessGuard guard, AccessGrantFollower follower) {
         this.guard = Objects.requireNonNull(guard, "guard");
+        this.follower = Objects.requireNonNull(follower, "follower");
     }
 
-    /** Saves {@code given}: one that is {@code stored} may be changed by who manages it as stored, a new one by who manages it as given. */
+    /**
+     * Saves {@code given}: one that is {@code stored} may be changed by who manages it as stored — and renamed by
+     * who manages it under the new name too — a new one by who manages it as given.
+     */
     <T> T save(Optional<? extends AccessResource> stored, AccessResource given, Supplier<T> write) {
-        manage(stored.isPresent() ? stored.get() : given);
+        stored.ifPresent(this::manage);
+        if (stored.isEmpty() || !Objects.equals(AccessGrant.nameOf(stored.get()), AccessGrant.nameOf(given))) {
+            manage(given);
+        }
         T saved = write.get();
         told(stored, given);
         return saved;
@@ -60,7 +70,7 @@ final class DefinitionWrite {
                Function<? super T, ? extends AccessResource> resource) {
         source.ifPresent(this::manage);
         T copy = write.get();
-        guard.changed(resource.apply(copy), "created as a copy of " + source.map(AccessGrant::nameOf).orElse("?"));
+        follower.changed(resource.apply(copy), "created as a copy of " + source.map(AccessGrant::nameOf).orElse("?"));
         return copy;
     }
 
@@ -88,7 +98,7 @@ final class DefinitionWrite {
     void part(AccessResource owner, String change, Runnable write) {
         manage(owner);
         write.run();
-        guard.changed(owner, change);
+        follower.changed(owner, change);
     }
 
     /** @throws AccessDeniedException unless whoever the work runs for may manage {@code what} */
@@ -98,20 +108,20 @@ final class DefinitionWrite {
 
     private void told(Optional<? extends AccessResource> stored, AccessResource saved) {
         if (stored.isEmpty()) {
-            guard.changed(saved, "created");
+            follower.changed(saved, "created");
             return;
         }
         String before = AccessGrant.nameOf(stored.get());
         if (Objects.equals(before, AccessGrant.nameOf(saved))) {
-            guard.changed(saved, "changed");
+            follower.changed(saved, "changed");
             return;
         }
-        guard.renamed(stored.get(), saved);
-        guard.changed(saved, "renamed from " + before);
+        follower.renamed(stored.get(), saved);
+        follower.changed(saved, "renamed from " + before);
     }
 
     private void deleted(AccessResource what) {
-        guard.deleted(what);
-        guard.changed(what, "deleted");
+        follower.deleted(what);
+        follower.changed(what, "deleted");
     }
 }

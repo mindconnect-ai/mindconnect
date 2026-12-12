@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
+import ai.mindconnect.agent.session.directory.UserPath;
 
 /**
  * The agents a session can be opened with, by name: the project's agents in the working directory,
@@ -72,9 +74,10 @@ final class LocalAgentResolver {
     /** Every agent, in the order they are looked up in. */
     List<FoundAgent> all(Path workingDirectory) {
         List<FoundAgent> found = new ArrayList<>();
-        files(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
+        files(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY), AgentSource.PROJECT,
+                ProjectAgentPlugin.AGENT_DIRECTORY).all()
                 .forEach(agent -> add(found, agent, PROJECT, null));
-        files(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
+        files(home.resolve("agents"), AgentSource.USER, UserPath.shown(home.resolve("agents"))).all().forEach(agent -> add(found, agent, HOME, null));
         agentManagement.getAgents().forEach(stored -> add(found, stored.definition(), STORED, stored));
         add(found, builtIn, BUILT_IN_SOURCE, null);
         return found;
@@ -104,17 +107,17 @@ final class LocalAgentResolver {
         Object source = session.metadata().get(SOURCE_METADATA);
         String name = session.agent().name();
         if (PROJECT.equals(source) && session.directories().workingDirectory().isPresent()) {
-            return files(session.directories().workingDirectory().get().resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
-                    .resolve(name);
+            return files(session.directories().workingDirectory().get().resolve(ProjectAgentPlugin.AGENT_DIRECTORY),
+                    AgentSource.PROJECT, ProjectAgentPlugin.AGENT_DIRECTORY).resolve(name);
         }
         if (HOME.equals(source)) {
-            return files(home.resolve("agents")).resolve(name);
+            return files(home.resolve("agents"), AgentSource.USER, UserPath.shown(home.resolve("agents"))).resolve(name);
         }
         return BUILT_IN_SOURCE.equals(source) ? Optional.of(builtIn) : Optional.empty();
     }
 
-    private DirectoryAgentResolver files(Path directory) {
-        return new DirectoryAgentResolver(directory, () -> defaultModel);
+    private DirectoryAgentResolver files(Path directory, AgentSource source, String shownAs) {
+        return new DirectoryAgentResolver(directory, source, shownAs, () -> defaultModel);
     }
 
     private static void add(List<FoundAgent> found, AgentDefinition agent, String source, ManagedAgent stored) {

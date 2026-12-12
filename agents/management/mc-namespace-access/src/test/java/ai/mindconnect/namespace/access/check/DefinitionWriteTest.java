@@ -14,12 +14,13 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
  * One write of a definition: managing it is asked first, as stored or as new, a rename and a delete are told to
- * the guard, and every write is reported to the audit; a refused write writes, tells and reports nothing.
+ * the follower, and every write is reported to the audit; a refused write writes, tells and reports nothing.
  */
 class DefinitionWriteTest {
 
@@ -27,7 +28,7 @@ class DefinitionWriteTest {
     private static final AccessResource.Agent ASSISTANT = AccessResource.Agent.of("assistant");
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
-    private final DefinitionWrite write = new DefinitionWrite(guard);
+    private final DefinitionWrite write = new DefinitionWrite(guard, guard);
     private final List<String> written = new ArrayList<>();
 
     @Test
@@ -78,13 +79,24 @@ class DefinitionWriteTest {
                 asked.add(what);
                 throw new AccessDeniedException(AccessPrincipal.of(Scope.local()), action, what);
             }
+        };
+        AccessGrantFollower reporting = new AccessGrantFollower() {
+            @Override
+            public void renamed(AccessResource from, AccessResource to) {
+                written.add("told");
+            }
+
+            @Override
+            public void deleted(AccessResource what) {
+                written.add("told");
+            }
 
             @Override
             public void changed(AccessResource what, String change) {
                 written.add("reported");
             }
         };
-        DefinitionWrite refused = new DefinitionWrite(managesNothing);
+        DefinitionWrite refused = new DefinitionWrite(managesNothing, reporting);
 
         assertThatThrownBy(() -> refused.save(Optional.of(HELPER), ASSISTANT, () -> written.add("saved")))
                 .isInstanceOf(AccessDeniedException.class);

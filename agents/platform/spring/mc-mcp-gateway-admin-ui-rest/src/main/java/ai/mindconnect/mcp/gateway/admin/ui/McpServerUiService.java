@@ -146,9 +146,7 @@ public class McpServerUiService {
 
     @UiPost("/api/{id}/refresh")
     public UiResponse refresh(String id) {
-        Optional<McpServerId> server = serverIdOf(id).filter(known -> admin.findById(known).isPresent());
-        server.ifPresent(admin::refresh);
-        server.ifPresent(gateway::tools);
+        serverIdOf(id).filter(known -> admin.findById(known).isPresent()).ifPresent(admin::refresh);
         return edit(id);
     }
 

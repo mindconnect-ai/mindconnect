@@ -62,8 +62,8 @@ final class LlmChatGatewayRequestMapper {
             case USER -> Optional.of(LlmMessage.user(message.content().stream()
                     .map(part -> mediaParts.llmContent(part, message)).toList()));
             case ASSISTANT -> Optional.of(LlmMessage.assistant(message.text()));
-            case TOOL_CALL -> Optional.of(LlmMessage.assistantWithToolCalls(
-                    thinkingBlocks(message), toolCalls(message)));
+            case TOOL_CALL -> Optional.of(LlmMessage.assistantWithToolCalls(thinkingBlocks(message), toolCalls(message))
+                    .withText(message.text().isBlank() ? null : message.text()));
             case TOOL_RESULT -> Optional.of(LlmMessage.tool(
                     String.valueOf(message.callId().orElse(null)), message.text()));
             case TOOL_DISPATCHED, INTERRUPTION -> Optional.empty();

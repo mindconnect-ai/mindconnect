@@ -32,7 +32,7 @@ class VoiceConversationTest {
 
     private final VoiceConversation conversation = new VoiceConversation(
             new VoiceContext(null, null, null, null, null, null, null, null, ScopeSupplier.local(),
-                    new VoiceConfig("speech-to-text", "text-to-speech", "de", 4)),
+                    new VoiceConfig("speech-to-text", "text-to-speech", "de", 4, VoiceConfig.MIN_CONFIDENCE)),
             ScopeSupplier.local().get(), UserId.of("ann"), output);
 
     @Test

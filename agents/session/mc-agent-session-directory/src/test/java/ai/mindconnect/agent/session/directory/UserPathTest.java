@@ -45,4 +45,12 @@ class UserPathTest {
         assertThat(UserPath.expand("$HOME/src")).isEqualTo(Path.of(home, "src"));
         assertThat(UserPath.expand("/opt/x")).isEqualTo(Path.of("/opt/x"));
     }
+
+    @Test
+    void aPathIsShownAsItsOwnerKnowsIt_neverAsAPathOfTheServer() {
+        String home = System.getProperty("user.home");
+        assertThat(UserPath.shown(Path.of(home, ".mindconnect", "agents"))).isEqualTo("~/.mindconnect/agents");
+        assertThat(UserPath.shown(Path.of(home))).isEqualTo("~");
+        assertThat(UserPath.shown(Path.of("/srv/mindconnect/users/ada/agents"))).isEqualTo("…/agents");
+    }
 }

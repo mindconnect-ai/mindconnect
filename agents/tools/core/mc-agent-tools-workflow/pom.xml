@@ -30,6 +30,11 @@
             <artifactId>mc-agent-tool</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- ScopeSupplier: a parallel for-each takes the caller's scope to its threads. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-scope</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>

@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.api.service;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.model.domain.LlmMessage;
@@ -16,6 +20,7 @@ import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ai.mindconnect.plugin.PluginRegistry;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +31,10 @@ import java.util.function.Supplier;
  * key and model are wired correctly without an agent session.
  *
  * <p>Routes through {@link DefaultLlmChatGateway} so the test exercises the
- * same path as production traffic, alias resolution included.
+ * same path as production traffic, alias resolution included. Each test needs
+ * {@link AccessAction#USE} on the config, asked of the installation's
+ * {@link AccessGuard} for whoever the request runs for — the REST API's and the
+ * admin UI's test alike; where no guard is installed nothing is asked.
  */
 public class LlmConfigTestService {
 
@@ -36,19 +44,23 @@ public class LlmConfigTestService {
     private final Supplier<Optional<LlmEmbeddingGateway>> embeddingsProvider;
     private final Supplier<Optional<LlmTranscriptionGateway>> transcriptionProvider;
     private final Supplier<Optional<LlmSpeechGateway>> speechProvider;
+    private final Supplier<Optional<PluginRegistry>> registry;
 
     public LlmConfigTestService(DefaultLlmChatGateway chatGateway,
                                 Supplier<Optional<LlmEmbeddingGateway>> embeddingsProvider,
                                 Supplier<Optional<LlmTranscriptionGateway>> transcriptionProvider,
-                                Supplier<Optional<LlmSpeechGateway>> speechProvider) {
+                                Supplier<Optional<LlmSpeechGateway>> speechProvider,
+                                Supplier<Optional<PluginRegistry>> registry) {
         this.chatGateway = chatGateway;
         this.embeddingsProvider = embeddingsProvider;
         this.transcriptionProvider = transcriptionProvider;
         this.speechProvider = speechProvider;
+        this.registry = registry;
     }
 
     /** A provider failure comes back as an error result, so the caller can render it. */
     public Result test(LlmConfig config, String message) {
+        requireUse(config);
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("message must not be empty");
         }
@@ -133,6 +145,7 @@ public class LlmConfigTestService {
      * @param contentType the upload's media type, or {@code null}
      */
     public Result testTranscription(LlmConfig config, byte[] audio, String filename, String contentType) {
+        requireUse(config);
         long t0 = System.currentTimeMillis();
         LlmTranscriptionGateway transcription = transcriptionProvider.get().orElse(null);
         if (transcription == null) {
@@ -166,6 +179,7 @@ public class LlmConfigTestService {
      * By name, like the other tests, so an alias is followed.
      */
     public SpeechTest testSpeech(LlmConfig config, String text) {
+        requireUse(config);
         long t0 = System.currentTimeMillis();
         LlmSpeechGateway speech = speechProvider.get().orElse(null);
         if (speech == null) {
@@ -240,5 +254,11 @@ public class LlmConfigTestService {
         public static Result error(String errorMessage, long ms) {
             return new Result(false, null, errorMessage, 0, 0, ms, "");
         }
+    }
+
+    /** @throws AccessDeniedException if whoever the request runs for may not use the config */
+    private void requireUse(LlmConfig config) {
+        registry.get().flatMap(found -> found.find(AccessGuard.class))
+                .ifPresent(guard -> guard.require(AccessAction.USE, AccessResource.LlmConfig.of(config.name())));
     }
 }

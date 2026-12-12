@@ -1,1 +1,0 @@
-- **workflows:** **A step whose `agentSpec` names another `llmConfigName` keeps the stored agent's temperature, output limit and reasoning effort**, which it reset before.

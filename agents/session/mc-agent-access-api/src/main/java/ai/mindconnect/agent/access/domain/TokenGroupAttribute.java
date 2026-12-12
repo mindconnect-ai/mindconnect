@@ -3,6 +3,7 @@ package ai.mindconnect.agent.access.domain;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -49,8 +50,13 @@ public final class TokenGroupAttribute {
         if (scope.userIfAny().isEmpty()) {
             return Set.of();
         }
+        return namesOf(scope).stream().map(name -> PREFIX + name).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The token's group names the scope carries, as the token named them. */
+    public static List<String> namesOf(Scope scope) {
         return scope.attribute(KEY).stream().flatMap(carried -> Arrays.stream(carried.split(",")))
-                .filter(name -> !name.isBlank()).map(name -> PREFIX + name).collect(Collectors.toUnmodifiableSet());
+                .filter(name -> !name.isBlank()).toList();
     }
 
     /** The scope for {@code user} in the namespace of {@code scope}: its token groups only where it is the same user. */
@@ -59,7 +65,8 @@ public final class TokenGroupAttribute {
         return Objects.equals(scope.user(), user) ? other : without(other);
     }
 
-    private static Scope without(Scope scope) {
+    /** {@code scope} without the token's groups. */
+    public static Scope without(Scope scope) {
         if (scope.attribute(KEY).isEmpty()) {
             return scope;
         }

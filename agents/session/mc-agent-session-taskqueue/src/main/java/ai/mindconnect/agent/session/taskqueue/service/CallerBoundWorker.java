@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
@@ -30,8 +32,14 @@ final class CallerBoundWorker implements TaskWorker {
      * The payload key of what else the caller's scope carried — a host's own
      * attributes, such as the organisation a user works in; absent where
      * there were none. Text by text, so a task store keeps them as they are.
+     * The token's groups are not among them: they travel under {@link #TOKEN_GROUPS}.
      */
     static final String ATTRIBUTES = "attributes";
+    /**
+     * The payload key of the groups of the caller's verified token ({@link TokenGroupAttribute}), a list of
+     * their names: the task runs with the groups it was submitted with, however late. Absent where there were none.
+     */
+    static final String TOKEN_GROUPS = "tokenGroups";
 
     private static final ThreadLocal<String> RUNNING = new ThreadLocal<>();
 
@@ -49,8 +57,13 @@ final class CallerBoundWorker implements TaskWorker {
         Scope current = scope.get();
         caller.put(NAMESPACE, current.namespace().value());
         current.userIfAny().ifPresent(user -> caller.put(USER, user.value()));
-        if (!current.attributes().isEmpty()) {
-            caller.put(ATTRIBUTES, Map.copyOf(current.attributes()));
+        Map<String, String> attributes = TokenGroupAttribute.without(current).attributes();
+        if (!attributes.isEmpty()) {
+            caller.put(ATTRIBUTES, Map.copyOf(attributes));
+        }
+        List<String> groups = TokenGroupAttribute.namesOf(current);
+        if (!groups.isEmpty()) {
+            caller.put(TOKEN_GROUPS, groups);
         }
         return caller;
     }
@@ -64,6 +77,9 @@ final class CallerBoundWorker implements TaskWorker {
         }
         if (task.payload().get(ATTRIBUTES) != null) {
             caller.put(ATTRIBUTES, task.payload().get(ATTRIBUTES));
+        }
+        if (task.payload().get(TOKEN_GROUPS) != null) {
+            caller.put(TOKEN_GROUPS, task.payload().get(TOKEN_GROUPS));
         }
         return caller;
     }
@@ -83,7 +99,11 @@ final class CallerBoundWorker implements TaskWorker {
         return Optional.ofNullable(RUNNING.get());
     }
 
-    /** The scope the task was submitted in: its namespace, the user who acted, the caller's attributes. */
+    /**
+     * The scope the task was submitted in: its namespace, the user who acted, the caller's attributes, and the
+     * token's groups it was submitted with. A task stored before they travelled as a list keeps them among its
+     * attributes, comma-joined as they were written, and runs with them as they were.
+     */
     static Scope scopeOf(TaskRecord task) {
         if (!(task.payload().get(NAMESPACE) instanceof String namespace)) {
             throw new IllegalStateException("Task " + task.id() + " carries no namespace");
@@ -92,7 +112,9 @@ final class CallerBoundWorker implements TaskWorker {
         if (task.payload().get(ATTRIBUTES) instanceof Map<?, ?> carried) {
             carried.forEach((key, value) -> attributes.put(String.valueOf(key), String.valueOf(value)));
         }
-        return new Scope(new Namespace(namespace),
+        Scope scope = new Scope(new Namespace(namespace),
                 task.payload().get(USER) instanceof String user ? UserId.of(user) : null, attributes);
+        return task.payload().get(TOKEN_GROUPS) instanceof List<?> names
+                ? TokenGroupAttribute.carry(scope, names.stream().map(String::valueOf).toList()) : scope;
     }
 }

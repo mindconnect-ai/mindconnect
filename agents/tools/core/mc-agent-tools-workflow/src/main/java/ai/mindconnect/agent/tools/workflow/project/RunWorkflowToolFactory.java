@@ -4,6 +4,9 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.tools.workflow.ScopeHandOver;
+import ai.mindconnect.workflow.execution.ThreadHandOver;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tools.workflow.step.CallerLimits;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -28,6 +31,8 @@ public final class RunWorkflowToolFactory implements ToolFactory {
 
     private JsonMapperFactory json;
 
+    private ThreadHandOver handOver = ThreadHandOver.NONE;
+
     @Override
     public String name() {
         return ProjectWorkflowFiles.TOOL;
@@ -41,12 +46,13 @@ public final class RunWorkflowToolFactory implements ToolFactory {
     @Override
     public void bind(ToolEnvironment env) {
         this.json = env.require(JsonMapperFactory.class);
+        this.handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
     }
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
         if (binding == null) {
-            return new RunWorkflowTool(caller.orElse(null), CallerLimits.none(), json);
+            return new RunWorkflowTool(caller.orElse(null), CallerLimits.none(), handOver, json);
         }
         List<ToolBinding> tools = new ArrayList<>();
         if (binding.overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
@@ -59,6 +65,6 @@ public final class RunWorkflowToolFactory implements ToolFactory {
         if (binding.overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
             raw.forEach(v -> agents.add(String.valueOf(v)));
         }
-        return new RunWorkflowTool(caller.orElse(null), CallerLimits.of(tools, agents), json);
+        return new RunWorkflowTool(caller.orElse(null), CallerLimits.of(tools, agents), handOver, json);
     }
 }

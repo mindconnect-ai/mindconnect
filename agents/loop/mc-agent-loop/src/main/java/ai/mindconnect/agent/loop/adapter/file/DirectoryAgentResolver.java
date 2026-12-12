@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -54,15 +55,22 @@ public final class DirectoryAgentResolver implements AgentResolver {
     private static final int MAX_BYTES = 100_000;
 
     private final Path directory;
+    private final AgentSource source;
+    private final String shownAs;
     private final Supplier<String> defaultModel;
 
     /**
      * @param directory    where the agent files are; {@code null}, absent or unreadable is no agents
+     * @param source       where the agents of this directory come from, as the one who chose it knows
+     * @param shownAs      the directory as the agents' owner knows it, which each agent's
+     *                     {@link AgentDefinition#file() file} starts with; {@code null} to name no file
      * @param defaultModel the model of an agent whose file names none, asked as the file is read;
      *                     it gives {@code null} where there is none
      */
-    public DirectoryAgentResolver(Path directory, Supplier<String> defaultModel) {
+    public DirectoryAgentResolver(Path directory, AgentSource source, String shownAs, Supplier<String> defaultModel) {
         this.directory = directory;
+        this.source = Objects.requireNonNull(source, "source");
+        this.shownAs = shownAs;
         this.defaultModel = Objects.requireNonNull(defaultModel, "defaultModel");
     }
 
@@ -91,7 +99,8 @@ public final class DirectoryAgentResolver implements AgentResolver {
             }
             String fileName = file.getFileName().toString();
             return parse(fileName.substring(0, fileName.length() - SUFFIX.length()), Files.readString(file),
-                    defaultModel.get());
+                    defaultModel.get()).map(agent -> agent.withSource(source)
+                    .withFile(shownAs == null ? null : shownAs + "/" + fileName));
         } catch (IOException | RuntimeException e) {
             log.info("Agent {} could not be read: {}", file, e.toString());
             return Optional.empty();

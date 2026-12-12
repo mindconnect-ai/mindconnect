@@ -4,7 +4,9 @@
  * The first click opens the microphone and the voice WebSocket for the chat's
  * session; from then on every utterance goes to the agent as a turn of that
  * session, and its answer is played sentence by sentence. Talking while the
- * agent speaks interrupts it. The second click ends the conversation.
+ * agent speaks hushes its voice, not its turn: what the user says goes into the
+ * running turn, as a message typed into it would. The second click ends the
+ * conversation.
  *
  * This script draws no text: a turn of the session is drawn on the chat page
  * by the session's stream like a typed one. It only listens, plays and says
@@ -22,12 +24,14 @@ export const TUNING = {
     tickMs: 50,
     // Louder than this is the user speaking, at least; a quiet room's own level raises it (floorFactor).
     threshold: 0.015,
-    // While the agent speaks: what echo cancellation leaves of its voice must not count as the user.
-    playbackThreshold: 0.05,
+    // While the agent speaks: what echo cancellation leaves of its voice, and noise around, must not
+    // count as the user talking over it.
+    playbackThreshold: 0.08,
     floorFactor: 3,
-    // Voiced this long before an utterance starts; while the agent speaks, this long before it is interrupted.
+    // Voiced this long before an utterance starts; while the agent speaks, this long before it is
+    // interrupted — longer, so a cough or a door does not silence it.
     onsetMs: 150,
-    bargeInMs: 300,
+    bargeInMs: 600,
     // Quiet this long ends an utterance; less voiced time than minSpeechMs in it was noise.
     silenceMs: 900,
     minSpeechMs: 400,
@@ -267,11 +271,11 @@ export function installVoiceConversation(bus) {
         const heard = c.detector.step(rms(c.analyser, c.samples), now, playing);
         if (heard === "start") {
             if (playing) {
-                // Barge-in: the agent stops at once, and its turn with it.
+                // Barge-in: the agent's voice stops at once; its turn goes on and hears what the user says.
                 c.queue.clear();
-                c.ws.send(JSON.stringify({ type: "cancel" }));
+                c.ws.send(JSON.stringify({ type: "hush" }));
+                c.hushed = true;
                 c.state.accepting = false;
-                c.state.turnOpen = false;
                 arm(c);
             } else {
                 c.queue.hold();
@@ -282,8 +286,15 @@ export function installVoiceConversation(bus) {
             c.state.accepting = false;
             c.state.turnOpen = true;
             c.state.queued = false;
+            c.hushed = false;
             sendUtterance(c);
         } else if (heard === "noise") {
+            // A barge-in that was only noise: the agent speaks on from what it writes next.
+            if (c.hushed) {
+                c.ws.send(JSON.stringify({ type: "resume" }));
+                c.hushed = false;
+                c.state.accepting = true;
+            }
             disarm(c);
             arm(c);
             c.queue.resume();
@@ -308,14 +319,29 @@ export function installVoiceConversation(bus) {
             case "queued":
                 c.state.queued = true;
                 break;
+            case "steered":
+                // What the user said went into the running turn: no new turn, its answer goes on.
+                c.state.turnOpen = true;
+                c.state.accepting = true;
+                break;
             case "speech":
                 c.expectAudio = c.state.accepting ? (event.contentType || "audio/mpeg") : null;
                 break;
             case "incomplete":
-                // The agent asks: the user answers the card in the chat, so nothing is heard meanwhile.
+                // The agent asks. Asked aloud, the next utterance is the answer: listen on. Otherwise the
+                // user answers the card in the chat, so nothing is heard meanwhile.
+                if (event.answerByVoice) {
+                    c.state.accepting = true;
+                    break;
+                }
                 c.state.waiting = true;
                 c.detector.reset();
                 disarm(c);
+                break;
+            case "answered":
+                // What the user said answered the question: the turn goes on and is spoken.
+                c.state.turnOpen = true;
+                c.state.accepting = true;
                 break;
             case "turn_done":
                 c.state.turnOpen = false;
@@ -324,7 +350,8 @@ export function installVoiceConversation(bus) {
             case "error":
                 if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
                 if (event.code === "NOTHING_HEARD") {
-                    c.state.turnOpen = false;
+                    // A turn still running goes on and is heard again; an idle one gets turn_done next.
+                    c.state.accepting = true;
                     note(c, "Nothing heard — try again");
                 } else {
                     toast(event.message || event.code, event.code === "SPEECH_FAILED" ? "WARN" : "ERROR");
@@ -373,6 +400,7 @@ export function installVoiceConversation(bus) {
             detector: createUtteranceDetector(),
             state: { connected: false, waiting: false, turnOpen: false, queued: false, accepting: true },
             recording: null,
+            hushed: false,
             expectAudio: null,
             note: null,
         };

@@ -10,7 +10,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 /**
  * The scope of a runtime fixed to one namespace, as the program gave it ({@code ScopeSupplier.fixed}),
  * where a call may still bind who acts: {@link #runIn} and {@link #callIn} bind the user and the
- * attributes of the scope they are given to the thread — the threads it starts inherit them — while
+ * attributes of the scope they are given to the calling thread — not to the threads it starts — while
  * the namespace stays the fixed one, whatever the given scope names. Unbound, it answers as the
  * program's supplier does. So the stores keep working in the one namespace, and whatever asks for the
  * user — a turn's task, a user's environment — finds the one a {@code ScopedManagement} acts for, and the
@@ -21,7 +21,8 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 final class FixedNamespaceScope implements ScopeSupplier {
 
     private final ScopeSupplier fixed;
-    private final ThreadLocal<Scope> bound = new InheritableThreadLocal<>();
+    /** Not inheritable, as {@code ScopeSupplier.fixed}: a thread started in a body does not keep its user. */
+    private final ThreadLocal<Scope> bound = new ThreadLocal<>();
 
     private FixedNamespaceScope(ScopeSupplier fixed) {
         this.fixed = fixed;

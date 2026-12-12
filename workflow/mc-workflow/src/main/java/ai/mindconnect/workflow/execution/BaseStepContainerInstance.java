@@ -4,6 +4,8 @@ import ai.mindconnect.workflow.domain.StepContainerData;
 import ai.mindconnect.workflow.domain.StepData;
 import ai.mindconnect.workflow.util.StringVariableReplacer;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.util.*;
 import java.util.logging.Logger;
@@ -34,10 +36,16 @@ public class BaseStepContainerInstance<T extends StepContainerData>
      */
     private StepInstance<?> haltedChild;
 
+    /** The container this one runs in; {@code null} for a workflow's own instance. */
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private StepContainerInstance<?> parent;
+
     @Override
     public void init(T data, StepContainerInstance<?> parent, WorkflowContext context) {
         this.config = data;
         this.workflowContext = context;
+        this.parent = parent;
         this.variableScope = new VariableScope(
                 parent == null ? null : parent.getVariableScope(),
                 data.getName()

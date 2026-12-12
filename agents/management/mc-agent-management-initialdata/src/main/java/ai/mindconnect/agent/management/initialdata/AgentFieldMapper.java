@@ -23,6 +23,9 @@ public final class AgentFieldMapper {
     /** Metadata of a stored definition that says nothing about how the agent works. */
     private static final Set<String> NOT_COMPARED = Set.of(AgentDefinition.AGENT_ID, "earlier.definition");
 
+    /** Where a definition came from: the store sets it on every stored agent, so no seed says or changes it. */
+    private static final List<String> ORIGIN_FIELDS = List.of("source", "file");
+
     /** The fields of the agent around its definition. */
     private static final List<String> AGENT_FIELDS = List.of("group", "icon", "welcomeMessage", "status");
 
@@ -39,6 +42,7 @@ public final class AgentFieldMapper {
     public ObjectNode toFields(ManagedAgent agent) {
         ObjectNode fields = objectMapper.valueToTree(agent.definition());
         ObjectNode metadata = (ObjectNode) fields.remove("metadata");
+        fields.remove(ORIGIN_FIELDS);
         fields.put("group", agent.group().orElse(null));
         fields.put("icon", agent.icon().orElse(null));
         fields.put("welcomeMessage", agent.welcomeMessage().orElse(null));
@@ -58,9 +62,8 @@ public final class AgentFieldMapper {
         ObjectNode definition = fields.deepCopy();
         ObjectNode metadata = objectMapper.createObjectNode();
         metadata.put(AgentDefinition.AGENT_ID, stored.id().value());
-        for (String field : AGENT_FIELDS) {
-            definition.remove(field);
-        }
+        definition.remove(AGENT_FIELDS);
+        definition.remove(ORIGIN_FIELDS);
         for (String field : fieldNames(definition)) {
             if (!DEFINITION_FIELDS.contains(field)) {
                 metadata.set(field, definition.remove(field));

@@ -30,6 +30,8 @@ final class LlmConfigFormReader {
         boolean isNew = existing == null;
         boolean isAlias = body.bool("isAlias", !isNew && existing.isAlias());
         LlmModelProvider provider = isAlias ? null : requiredProvider(body);
+        LlmConfigType type = isNew || raw.containsKey("type")
+                ? typeFrom(body, isNew ? LlmConfigType.CHAT : existing.type()) : existing.type();
         return new LlmConfig(
                 isNew ? LlmConfigId.random() : existing.id(),
                 body.str("name"),
@@ -39,14 +41,13 @@ final class LlmConfigFormReader {
                 isAlias ? null : keyToStore(existing, provider, formKeyForBaseUrl(existing, provider, body)),
                 body.dbl("defaultTemperature", isNew ? 0.7 : existing.defaultTemperature()),
                 body.num("maxOutputTokens", isNew ? 4096 : existing.maxOutputTokens()),
-                additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider),
+                additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider, type),
                 body.numOrNull("contextWindowTokens"),
                 isAlias,
                 isAlias ? body.str("delegatesTo") : null,
                 isNew || raw.containsKey("retryEnabled") ? retryPolicyOrNull(body) : existing.retry(),
                 isNew || raw.containsKey("maxConcurrentRequests") ? rateLimitOrNull(body) : existing.rateLimit(),
-                isNew || raw.containsKey("type")
-                        ? typeFrom(body, isNew ? LlmConfigType.CHAT : existing.type()) : existing.type(),
+                type,
                 isNew || raw.containsKey("capabilities") ? capabilitiesFrom(body) : existing.capabilities(),
                 isNew || raw.containsKey("fallbackModels") ? body.strList("fallbackModels") : existing.fallbackModels(),
                 null);
@@ -105,11 +106,11 @@ final class LlmConfigFormReader {
                 body.longNum("retryMaxBackoffMillis", RetryPolicy.DEFAULT_MAX_BACKOFF_MILLIS));
     }
     static Map<String, Object> additionalParamsFrom(FormBody body, Map<String, Object> existing,
-                                                            LlmModelProvider provider) {
+                                                    LlmModelProvider provider, LlmConfigType type) {
         Map<String, Object> params = new java.util.HashMap<>(
                 existing != null ? existing : Map.of());
         java.util.Set<String> mine = provider == null ? java.util.Set.of()
-                : provider.additionalParams().stream()
+                : provider.additionalParams(type).stream()
                         .map(ai.mindconnect.llm.management.domain.AdditionalParamSpec::key)
                         .collect(java.util.stream.Collectors.toSet());
         for (LlmModelProvider p : StandardLlmModelProvider.values()) {

@@ -77,8 +77,9 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
 
     /**
      * One scope for the life of the runtime — the library case. {@link #runIn} and {@link #callIn} put
-     * another in its place for the body, on the calling thread and the threads it starts, and restore it
-     * after: so the library's work runs as the system, or for a user, where it says so.
+     * another in its place for the body, on the calling thread alone, and restore it after: so the library's
+     * work runs as the system, or for a user, where it says so. A thread the body starts — or a pool that grows
+     * in it — does not take that scope along; work handed to another thread is given its scope explicitly.
      */
     static ScopeSupplier fixed(Scope scope) {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
@@ -99,7 +100,8 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
     final class Fixed implements ScopeSupplier {
 
         private final Scope scope;
-        private final ThreadLocal<Scope> bound = new InheritableThreadLocal<>();
+        /** Not inheritable: a thread started while a body runs as the system or a user must not keep that scope. */
+        private final ThreadLocal<Scope> bound = new ThreadLocal<>();
 
         private Fixed(Scope scope) {
             this.scope = scope;
@@ -144,6 +146,22 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
+        }
+
+        /** The scope fixed for the runtime's life, whatever a body has bound right now. */
+        public Scope scope() {
+            return scope;
+        }
+
+        /** Two fixed suppliers are equal where they fix the same scope, as the record this was. */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Fixed fixed && scope.equals(fixed.scope);
+        }
+
+        @Override
+        public int hashCode() {
+            return scope.hashCode();
         }
 
         @Override

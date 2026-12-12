@@ -82,9 +82,9 @@ public class FileWorkflowInstanceRepository implements WorkflowInstanceRepositor
     }
 
     @Override
-    public List<WorkflowInstanceSnapshot> findByWorkflow(String workflowName) {
+    public List<WorkflowInstanceSnapshot> findByWorkflow(String workflowId) {
         return findAll().stream()
-                .filter(s -> workflowName.equals(s.getWorkflowName()))
+                .filter(s -> workflowId.equals(s.storedWorkflowId()))
                 .toList();
     }
 

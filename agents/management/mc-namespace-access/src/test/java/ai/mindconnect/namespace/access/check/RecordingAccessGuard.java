@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.namespace.domain.AccessGrant;
 
@@ -13,7 +14,7 @@ import ai.mindconnect.namespace.domain.AccessGrant;
  * A guard that allows everything and writes down each rename and delete it is told, as the grants would follow,
  * and apart from them each change it is told for the audit.
  */
-final class RecordingAccessGuard implements AccessGuard {
+final class RecordingAccessGuard implements AccessGuard, AccessGrantFollower {
 
     final List<String> told = new CopyOnWriteArrayList<>();
     final List<String> audited = new CopyOnWriteArrayList<>();

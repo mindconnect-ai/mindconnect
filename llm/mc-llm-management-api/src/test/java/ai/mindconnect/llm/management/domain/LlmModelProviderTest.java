@@ -2,6 +2,8 @@ package ai.mindconnect.llm.management.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class LlmModelProviderTest {
@@ -30,5 +32,18 @@ class LlmModelProviderTest {
         assertThat(StandardLlmModelProvider.OPENAI.additionalParams())
                 .extracting(AdditionalParamSpec::key)
                 .contains("reasoning_effort", "reasoning_summary");
+    }
+
+    @Test
+    void aTextToSpeechConfigGetsTheSpeechParametersAndATranscriptionOneItsOwn() {
+        for (StandardLlmModelProvider provider : List.of(StandardLlmModelProvider.OPENAI, StandardLlmModelProvider.GROQ)) {
+            assertThat(provider.additionalParams(LlmConfigType.TEXT_TO_SPEECH)).extracting(AdditionalParamSpec::key)
+                    .containsExactly("voice", "instructions", "speed", "response_format");
+            assertThat(provider.additionalParams(LlmConfigType.TEXT_TO_SPEECH).getLast().options()).contains("mp3")
+                    .doesNotContain("json");
+            assertThat(provider.additionalParams(LlmConfigType.SPEECH_TO_TEXT)).extracting(AdditionalParamSpec::key)
+                    .containsExactly("language", "prompt", "stream", "response_format");
+        }
+        assertThat(StandardLlmModelProvider.ANTHROPIC.additionalParams(LlmConfigType.TEXT_TO_SPEECH)).isEmpty();
     }
 }

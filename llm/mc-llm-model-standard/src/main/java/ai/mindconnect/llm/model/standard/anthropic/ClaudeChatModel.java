@@ -269,6 +269,10 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                         }
                     }
                 }
+                // What the model said before its calls goes between its thinking and the calls, as it came.
+                if (msg.content() != null && !msg.content().isBlank()) {
+                    content.addObject().put("type", "text").put("text", msg.content());
+                }
                 for (ToolCall tc : msg.toolCalls()) {
                     ObjectNode block = content.addObject();
                     block.put("type", "tool_use");

@@ -117,7 +117,8 @@ public final class MessageListComponent implements UiComponent {
 
         List<ManagedMessage> chatMessages = sorted.stream()
                 .filter(m -> m.message().type() == TurnMessage.Type.USER
-                        || m.message().type() == TurnMessage.Type.ASSISTANT)
+                        || m.message().type() == TurnMessage.Type.ASSISTANT
+                        || m.message().type() == TurnMessage.Type.TOOL_CALL && !m.message().text().isBlank())
                 .toList();
 
         if (chatMessages.isEmpty()) {
@@ -143,7 +144,7 @@ public final class MessageListComponent implements UiComponent {
                         list.item(((UiList) StoredThinking.card(m, thought).render()).getItems().get(0)));
             }
             list.item(messageItem(m, isUser));
-            prevAgentSeq = m.sequence();
+            prevAgentSeq = m.message().type() == TurnMessage.Type.TOOL_CALL ? m.sequence() - 1 : m.sequence();
         }
         for (TaskCardComponent t : toolCallHistory().buildHistoricTaskCards(sorted, prevAgentSeq, Integer.MAX_VALUE)) {
             list.item(((UiList) t.render()).getItems().get(0));

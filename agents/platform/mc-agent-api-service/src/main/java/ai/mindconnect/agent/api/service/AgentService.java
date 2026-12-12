@@ -73,6 +73,7 @@ public final class AgentService {
      *                        changes the agent as stored
      */
     public ManagedAgent update(AgentId id, Long expectedVersion, UnaryOperator<ManagedAgent> change) {
+        stored(id);
         UnaryOperator<ManagedAgent> checkedChange = stored -> {
             ManagedAgent changed;
             try {

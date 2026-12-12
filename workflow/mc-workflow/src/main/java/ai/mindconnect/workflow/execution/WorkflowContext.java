@@ -19,6 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @NoArgsConstructor
 public class WorkflowContext {
 
+    /**
+     * The {@link #getAttributes() attribute} under which the host names the id the run's workflow is stored
+     * under, a string; absent for a workflow stored nowhere.
+     */
+    public static final String STORED_WORKFLOW_ID = "workflow.storedId";
+
     private String id;
 
     private String baseDir;

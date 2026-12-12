@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayDeque;
 import java.util.Queue;
@@ -238,6 +239,71 @@ class OpenAiTranscriptionModelTest {
         assertThat(bodies.get(0)).contains("name=\"stream\"");
         assertThat(bodies.get(1)).as("the retry drops the field").doesNotContain("name=\"stream\"");
         assertThat(deltas).containsExactly("asked again");
+    }
+
+    private static LlmTranscriptionModelRequest recordingWith(String model, Map<String, Object> params) {
+        return new LlmTranscriptionModelRequest(model, AUDIO, "speech.webm", "audio/webm", null, null,
+                new LlmParameterMap(params));
+    }
+
+    @Test
+    void aWhisperModelIsAskedForSegmentsAndTheirNoSpeechAndLogProbabilitiesBecomeTheConfidence() {
+        responseBody = "{\"text\":\"Untertitel\",\"segments\":["
+                + "{\"no_speech_prob\":0.5,\"avg_logprob\":0.0},{\"no_speech_prob\":0.0,\"avg_logprob\":-0.6931}]}";
+
+        LlmTranscriptionResult result = transcriptionModel().transcribe(endpoint(),
+                recordingWith("whisper-large-v3", Map.of()));
+
+        assertThat(lastBody.get()).contains("verbose_json").doesNotContain("include[]");
+        assertThat(result.text()).isEqualTo("Untertitel");
+        assertThat(result.confidence()).isCloseTo(0.5, within(0.001));
+    }
+
+    @Test
+    void aGpt4oTranscribeModelIsAskedForTokenLogProbabilitiesAndTheirMeanBecomesTheConfidence() {
+        responseBody = "{\"text\":\"Ja\",\"logprobs\":[{\"token\":\"J\",\"logprob\":0.0},"
+                + "{\"token\":\"a\",\"logprob\":-1.3863}]}";
+
+        LlmTranscriptionResult result = transcriptionModel().transcribe(endpoint(),
+                recordingWith("gpt-4o-mini-transcribe", Map.of()));
+
+        assertThat(lastBody.get()).contains("name=\"include[]\"").contains("logprobs")
+                .doesNotContain("verbose_json");
+        assertThat(result.confidence()).isCloseTo(0.5, within(0.001));
+    }
+
+    @Test
+    void anotherModelOrAnOwnResponseFormatOrAStreamAsksForNothingAndHasNoConfidence() {
+        responseBody = "{\"text\":\"hello\"}";
+        assertThat(transcriptionModel().transcribe(endpoint(), recordingWith("parakeet", Map.of())).confidence())
+                .isNull();
+        assertThat(lastBody.get()).doesNotContain("verbose_json").doesNotContain("include[]");
+
+        responseBody = "hello";
+        LlmTranscriptionResult text = transcriptionModel().transcribe(endpoint(),
+                recordingWith("whisper-1", Map.of("response_format", "text")));
+        assertThat(lastBody.get()).as("the config's own format stays").doesNotContain("verbose_json");
+        assertThat(text.text()).isEqualTo("hello");
+        assertThat(text.confidence()).isNull();
+
+        responseBody = "{\"text\":\"hello\"}";
+        transcriptionModel().transcribe(endpoint(), recordingWith("gpt-4o-transcribe", Map.of()), delta -> { });
+        assertThat(lastBody.get()).as("a stream is not asked for log probabilities").doesNotContain("include[]");
+    }
+
+    @Test
+    void anEndpointThatRefusesWhatTheConfidenceNeedsIsAskedAgainWithoutIt() {
+        List<String> bodies = new ArrayList<>();
+        responses.add(() -> { responseCode = 400; responseBody = "{\"error\":\"unknown format\"}"; });
+        responses.add(() -> { responseCode = 200; responseBody = "{\"text\":\"asked again\"}"; });
+        bodiesSeen = bodies;
+
+        LlmTranscriptionResult result = transcriptionModel().transcribe(endpoint(),
+                recordingWith("faster-whisper-small", Map.of()));
+
+        assertThat(result.text()).isEqualTo("asked again");
+        assertThat(result.confidence()).isNull();
+        assertThat(bodies.get(1)).doesNotContain("verbose_json");
     }
 
     @Test

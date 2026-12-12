@@ -8,18 +8,21 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.common.DomainException;
 
 /**
  * The agent management as whoever the current work runs for may use it — the user of the thread's scope, or
  * the system where the scope has none — every call asking the installation's {@link AccessGuard} first: an
- * agent it may not {@link AccessAction#READ read} does not exist to it; creating, changing, copying and
- * deleting one needs {@link AccessAction#MANAGE}, by the default rules the namespace's managers', and refuses
- * with {@link AccessDeniedException} otherwise. A rename or a delete is told to the guard, so that the grants
- * on the agent's name go with it. The access plugin decorates the registry's agent management with it
- * ({@link AccessCheck}); each write goes through a {@link DefinitionWrite}, which also reports it to the audit.
+ * agent it may not {@link AccessAction#READ read} does not exist to it, for a change and a delete too;
+ * creating, changing, copying and deleting one needs {@link AccessAction#MANAGE}, by the default rules the
+ * namespace's managers', a rename under both names, and refuses with {@link AccessDeniedException} otherwise.
+ * A rename or a delete is told to the {@link AccessGrantFollower}, so that the grants on the agent's name go
+ * with it. The access plugin decorates the registry's agent management with it ({@link AccessCheck}); each
+ * write goes through a {@link DefinitionWrite}, which also reports it to the audit.
  */
 final class AccessCheckedAgentManagement implements AgentManagement {
 
@@ -27,10 +30,10 @@ final class AccessCheckedAgentManagement implements AgentManagement {
     private final AccessGuard guard;
     private final DefinitionWrite write;
 
-    AccessCheckedAgentManagement(AgentManagement agentManagement, AccessGuard guard) {
+    AccessCheckedAgentManagement(AgentManagement agentManagement, AccessGuard guard, AccessGrantFollower follower) {
         this.agentManagement = agentManagement;
         this.guard = guard;
-        this.write = new DefinitionWrite(guard);
+        this.write = new DefinitionWrite(guard, follower);
     }
 
     @Override
@@ -53,29 +56,57 @@ final class AccessCheckedAgentManagement implements AgentManagement {
         return write.save(Optional.empty(), resource(agent), () -> agentManagement.create(agent));
     }
 
+    /** A rename needs {@link AccessAction#MANAGE} on the new name as well, asked of the change as it is made. */
     @Override
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
-        return write.update(stored(id), () -> agentManagement.update(id, expectedVersion, change), AccessCheckedAgentManagement::resource);
+        return write.update(readable(id), () -> agentManagement.update(id, expectedVersion, managingRename(change)),
+                AccessCheckedAgentManagement::resource);
     }
 
+    /** As {@link #update(AgentId, long, UnaryOperator)}, without the version check. */
     @Override
     public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
-        return write.update(stored(id), () -> agentManagement.update(id, change), AccessCheckedAgentManagement::resource);
+        return write.update(readable(id), () -> agentManagement.update(id, managingRename(change)),
+                AccessCheckedAgentManagement::resource);
     }
 
     @Override
     public ManagedAgent copy(AgentId id) {
-        return write.copy(stored(id), () -> agentManagement.copy(id), AccessCheckedAgentManagement::resource);
+        return write.copy(readable(id), () -> agentManagement.copy(id), AccessCheckedAgentManagement::resource);
     }
 
+    /** Nothing happens for an agent the current work may not read, as for one that does not exist. */
     @Override
     public void delete(AgentId id) {
-        write.delete(stored(id), () -> agentManagement.delete(id));
+        Optional<ManagedAgent> found = agentManagement.findAgentById(id);
+        if (found.isPresent() && !reads(found.get())) {
+            return;
+        }
+        write.delete(found.map(AccessCheckedAgentManagement::resource), () -> agentManagement.delete(id));
     }
 
-    /** The agent as stored, whoever may read it, for the check. */
-    private Optional<AccessResource.Agent> stored(AgentId id) {
-        return agentManagement.findAgentById(id).map(AccessCheckedAgentManagement::resource);
+    /**
+     * The stored agent, where the current work may read it; one that does not exist is the management's to
+     * refuse, as it does for everybody.
+     *
+     * @throws DomainException NOT_FOUND for one it may not read, as the management answers for one that does not exist
+     */
+    private Optional<AccessResource.Agent> readable(AgentId id) {
+        Optional<ManagedAgent> found = agentManagement.findAgentById(id);
+        if (found.isPresent() && !reads(found.get())) {
+            throw DomainException.notFound("Agent", id.value());
+        }
+        return found.map(AccessCheckedAgentManagement::resource);
+    }
+
+    private UnaryOperator<ManagedAgent> managingRename(UnaryOperator<ManagedAgent> change) {
+        return stored -> {
+            ManagedAgent changed = change.apply(stored);
+            if (!resource(changed).equals(resource(stored))) {
+                write.manage(resource(changed));
+            }
+            return changed;
+        };
     }
 
     private boolean reads(ManagedAgent agent) {

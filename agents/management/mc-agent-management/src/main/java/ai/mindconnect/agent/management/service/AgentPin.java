@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -37,12 +38,19 @@ final class AgentPin {
     private final AgentRepository agentRepository;
     /**
      * A form of its own, without the runtime's modules: the digest must not change when the runtime's JSON
-     * is configured otherwise, or every session would read as outdated.
+     * is configured otherwise, or every session would read as outdated. Where the agent came from and the
+     * file it was read from are left out: a turn runs alike on it wherever it came from, and the agents
+     * marked before either was kept stay marked as they were.
      */
     private final ObjectMapper canonical = new JsonMapperFactory(List.of()).builder()
             .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+            .addMixIn(AgentDefinition.class, WithoutSource.class)
             .build();
+
+    @JsonIgnoreProperties({"source", "file"})
+    private interface WithoutSource {
+    }
 
     AgentPin(SessionRepository sessionRepository, AgentRepository agentRepository) {
         this.sessionRepository = sessionRepository;

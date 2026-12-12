@@ -59,6 +59,7 @@ class LlmConfigTestServiceSpeechTest {
 
     private static LlmConfigTestService service(LlmSpeechGateway speech) {
         return new LlmConfigTestService(null, Optional::<LlmEmbeddingGateway>empty,
-                Optional::<LlmTranscriptionGateway>empty, () -> Optional.ofNullable(speech));
+                Optional::<LlmTranscriptionGateway>empty, () -> Optional.ofNullable(speech),
+                Optional::<ai.mindconnect.plugin.PluginRegistry>empty);
     }
 }

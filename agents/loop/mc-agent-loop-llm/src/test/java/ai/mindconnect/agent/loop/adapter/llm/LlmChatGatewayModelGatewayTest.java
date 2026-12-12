@@ -178,6 +178,49 @@ class LlmChatGatewayModelGatewayTest {
         assertThat(sent.get(2).toolCallId()).isEqualTo("lost");
     }
 
+    @Test
+    void what_the_model_says_before_its_tool_calls_stays_on_the_message_and_is_sent_back_with_the_calls() {
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            handler.accept(new LlmChatStreamChunk.TextDelta("Let me look "));
+            handler.accept(new LlmChatStreamChunk.TextDelta("that up."));
+            handler.accept(new LlmChatStreamChunk.ToolCallDelta(0, "c1", "web_search", "{}"));
+        }, null);
+
+        TurnMessage message = ask(gateway).messages().getFirst();
+
+        assertThat(message.type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
+        assertThat(message.text()).isEqualTo("Let me look that up.");
+        assertThat(message.toolCalls()).extracting(ToolCall::toolName).containsExactly("web_search");
+
+        List<LlmMessage> sent = new ArrayList<>();
+        LlmChatModelGateway next = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            sent.addAll(request.messages());
+            handler.accept(new LlmChatStreamChunk.TextDelta("Sunny."));
+        }, null);
+        next.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
+                List.of(TurnMessage.user("Weather?"), message, TurnMessage.toolResult("c1", "web_search", "sunny", false))),
+                event -> { }, () -> false);
+
+        assertThat(sent.get(1).role()).isEqualTo(MessageRole.ASSISTANT);
+        assertThat(sent.get(1).content()).isEqualTo("Let me look that up.");
+        assertThat(sent.get(1).toolCalls()).singleElement().satisfies(call -> assertThat(call.name()).isEqualTo("web_search"));
+    }
+
+    @Test
+    void a_message_that_only_calls_tools_is_sent_without_text() {
+        List<LlmMessage> sent = new ArrayList<>();
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            sent.addAll(request.messages());
+            handler.accept(new LlmChatStreamChunk.TextDelta("Done."));
+        }, null);
+
+        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
+                List.of(TurnMessage.user("Go"), TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))),
+                        TurnMessage.toolResult("c1", "bash", "ok", false))), event -> { }, () -> false);
+
+        assertThat(sent.get(1).content()).isNull();
+    }
+
     private static LlmAnswer ask(LlmChatModelGateway gateway) {
         return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> false);
     }

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
@@ -20,9 +21,10 @@ public final class AccessCheckedLlmPriceRepository implements LlmPriceRepository
     private final LlmPriceRepository llmPriceRepository;
     private final DefinitionWrite write;
 
-    public AccessCheckedLlmPriceRepository(LlmPriceRepository llmPriceRepository, AccessGuard guard) {
+    public AccessCheckedLlmPriceRepository(LlmPriceRepository llmPriceRepository, AccessGuard guard,
+                                           AccessGrantFollower follower) {
         this.llmPriceRepository = llmPriceRepository;
-        this.write = new DefinitionWrite(guard);
+        this.write = new DefinitionWrite(guard, follower);
     }
 
     /** A price moved to another config takes managing the one it leaves too. */

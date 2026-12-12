@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
+import ai.mindconnect.agent.loop.domain.AgentSource;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
@@ -28,7 +29,8 @@ final class UserAgentFiles implements SessionSubAgentSource {
 
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
-        return new DirectoryAgentResolver(directory, () -> caller.modelSettings().model()).all().stream()
+        return new DirectoryAgentResolver(directory, AgentSource.USER, UserPath.shown(directory),
+                () -> caller.modelSettings().model()).all().stream()
                 .map(file -> ProjectAgentFiles.narrowed(file, caller)
                         .withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                 .toList();

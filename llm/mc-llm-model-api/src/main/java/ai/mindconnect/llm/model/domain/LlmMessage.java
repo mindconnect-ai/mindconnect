@@ -75,6 +75,14 @@ public record LlmMessage(MessageRole role, List<LlmContent> parts, String toolCa
         return new LlmMessage(MessageRole.ASSISTANT, null, null, toolCalls, thinkingBlocks);
     }
 
+    /**
+     * Copy with {@code content} as its one text block instead of its parts — for an assistant turn that
+     * says something before the tools it calls; {@code null} text is no block at all.
+     */
+    public LlmMessage withText(String content) {
+        return new LlmMessage(role, textBlocks(content), toolCallId, toolCalls, thinkingBlocks);
+    }
+
     public static LlmMessage tool(String toolCallId, String content) {
         return new LlmMessage(MessageRole.TOOL, textBlocks(content), toolCallId, null, null);
     }

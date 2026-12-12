@@ -32,7 +32,7 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
      */
     AZURE_OPENAI(null, Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION), ReasoningParams.CHAT),
     GROQ("https://api.groq.com/openai", Set.of(LlmCapability.TOOL_CALLING),
-            ReasoningParams.CHAT_AND_TRANSCRIPTION),
+            ReasoningParams.CHAT_AND_SPEECH),
     ANTHROPIC("https://api.anthropic.com",
             Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION, LlmCapability.DOCUMENTS), List.of(
             AdditionalParamSpec.select("thinking", "Thinking",
@@ -216,6 +216,31 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
                                 + "gpt-4o transcribe models refuse them.",
                         LlmConfigType.SPEECH_TO_TEXT));
 
+        /**
+         * The knobs the OpenAI-compatible speech endpoint ({@code /v1/audio/speech}) understands, as
+         * the speech model and the gateway read them. {@code response_format} shares its key with the
+         * transcription one; each applies to its own config type.
+         */
+        static final List<AdditionalParamSpec> SPEECH = List.of(
+                AdditionalParamSpec.text("voice", "Voice",
+                        "The voice that speaks, e.g. nova or alloy (the default). A compatible server "
+                                + "names its own voices.",
+                        LlmConfigType.TEXT_TO_SPEECH),
+                AdditionalParamSpec.text("instructions", "Instructions",
+                        "The speaking style, e.g. 'calm and warm'. Leave empty for the model's own.",
+                        LlmConfigType.TEXT_TO_SPEECH),
+                AdditionalParamSpec.number("speed", "Speed",
+                        "How fast it speaks; 1 is normal. Leave empty for the model's default.",
+                        LlmConfigType.TEXT_TO_SPEECH),
+                AdditionalParamSpec.select("response_format", "Response Format",
+                        List.of("mp3", "opus", "aac", "flac", "wav", "pcm"),
+                        "The audio format. Leave empty for 'mp3', which every browser plays.",
+                        LlmConfigType.TEXT_TO_SPEECH));
+
+        /** Both: for the providers that transcribe and speak. */
+        static final List<AdditionalParamSpec> TRANSCRIPTION_AND_SPEECH =
+                Stream.concat(TRANSCRIPTION.stream(), SPEECH.stream()).toList();
+
         private SpeechParams() {
         }
     }
@@ -239,9 +264,9 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
                                 + "elsewhere. Leave at 'default' to omit.",
                         LlmConfigType.CHAT));
 
-        /** For the providers that also transcribe: the chat knob and the speech ones. */
-        static final List<AdditionalParamSpec> CHAT_AND_TRANSCRIPTION =
-                Stream.concat(CHAT.stream(), SpeechParams.TRANSCRIPTION.stream()).toList();
+        /** For the providers that also transcribe and speak: the chat knob and the speech ones. */
+        static final List<AdditionalParamSpec> CHAT_AND_SPEECH =
+                Stream.concat(CHAT.stream(), SpeechParams.TRANSCRIPTION_AND_SPEECH.stream()).toList();
 
         /**
          * OpenAI itself: the chat model speaks the Responses API there, which can
@@ -255,7 +280,7 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
                                 + "OpenAI hands summaries only to verified organizations — set "
                                 + "'none' if every call is refused. Leave at 'default' for 'auto'.",
                         LlmConfigType.CHAT)),
-                SpeechParams.TRANSCRIPTION.stream()).flatMap(s -> s).toList();
+                SpeechParams.TRANSCRIPTION_AND_SPEECH.stream()).flatMap(s -> s).toList();
 
         private ReasoningParams() {
         }
