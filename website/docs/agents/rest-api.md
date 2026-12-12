@@ -38,8 +38,7 @@ the request. In Swagger UI, **Authorize** takes the token. See
 | `POST /api/agents` | create an agent |
 | `GET /api/agents` | list them |
 | `GET /api/agents/{id}` | one agent |
-| `PUT /api/agents/{id}` | partial update — absent fields keep their value, empty ones clear it |
-| `PUT /api/agents/{id}/tools` | replace the tool list |
+| `PATCH /api/agents/{id}` | change it — a [merge patch](#changing-by-merge-patch) of what `GET` answers |
 | `POST /api/agents/{id}/copy` | duplicate as `{name}-copy` |
 | `DELETE /api/agents/{id}` | delete |
 | `POST /api/sessions` | start a session for the caller — body `{agentId, workingDir?, additionalDirs?}`; without `workingDir` the session works in its own directory under the user's home |
@@ -79,46 +78,69 @@ order the calls ended.
 `sequence` is what `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` removes
 by.
 
-An agent is answered flat, in the shape `PUT` takes it back — what you read you
-can send as it is, and nothing is lost:
+An agent is answered in the runtime's own shape, `ManagedAgent` — what you read you can send as it
+is, and nothing is lost:
 
 ```json
 {
   "id": "…", "version": 3, "status": "ACTIVE", "createdAt": "…", "updatedAt": "…",
-  "name": "researcher",
-  "description": "Looks things up.",
-  "systemPrompt": "You research …",
-  "welcomeMessage": "…", "group": "assistants", "icon": "telescope",
-  "llmConfigName": "agent-default",
-  "maxIterations": 20,
-  "maxToolResultChars": null,
-  "memory": { "strategy": "compact" },
-  "skills": { "mode": "SPECIFIC", "names": ["weekly-report"] },
-  "subAgents": ["url-reader"],
-  "callable": true,
-  "responseReviewers": [],
-  "tools": [ { "id": "…", "name": "web_search", "description": null, "overrides": {},
-               "enabled": true, "deferred": false, "needsApproval": true, "maxResultChars": null } ]
+  "group": "assistants", "icon": "telescope", "welcomeMessage": null,
+  "definition": {
+    "name": "researcher",
+    "description": "Looks things up.",
+    "instructions": "You research …",
+    "modelSettings": { "model": "agent-default", "temperature": 0.3, "maxOutputTokens": null,
+                       "reasoningEffort": null, "extra": {} },
+    "tools": [ { "name": "web_search", "deferred": false,
+                 "metadata": { "toolBindingId": "…", "needsApproval": true } } ],
+    "maxRounds": 20,
+    "metadata": { "memory": { "strategy": "compact" }, "skills": ["weekly-report"],
+                  "subAgents": ["url-reader"], "callable": true }
+  }
 }
 ```
 
-`skills.mode` is `ALL` (every skill), `NONE` or `SPECIFIC`; `callable: false` keeps other agents
-from calling it. A setting the agent has none of is `null`. A file in `agents/` or a registry
-entry keeps the stored form (`definition` with `instructions`, `modelSettings`, `metadata`);
-see [Agent files](./agent-json.md).
+`modelSettings.model` names an LLM config. `metadata` holds what plugins read; each key belongs
+to the plugin that reads it, and an agent without the setting has no key:
 
-`POST` and `PUT` take the same fields. On `PUT` a field left out (or `null`) keeps its value
-and its empty value clears it — `""`, `[]`, `{}`, and `0` for `maxToolResultChars`; `name`,
-`llmConfigName` and `maxIterations` cannot be cleared, and `skills` needs a `mode`. `tools`
-replaces the whole list, as `PUT /api/agents/{id}/tools` does; a tool without an `id` is given
-one. A new `llmConfigName` keeps the agent's other model settings (temperature, output limit,
-reasoning effort). `callableAgents`, the earlier name of `subAgents`, is still read.
+| key | owner | |
+|---|---|---|
+| `memory` | `MemoryPlugin` | the working-memory strategy — see [Memory](./memory.md#setting-reference) |
+| `maxResultChars` | `ToolResultPlugin` | how long a tool result may be before it is cut, a positive number |
+| `reviewers` | `ResponseReviewPlugin` | agents that review the final answer |
+| `callable` | `AgentMetadata` | `false` keeps other agents from calling this one |
+| `subAgents`, `skills` | `AgentDefinition` | the agents it may hand work to and the skills it may load, by name; no `skills` key means every skill, `[]` none |
 
-Every agent names its model. A `POST` without `llmConfigName` gets the installation's default
-config (`mindconnect.llm.default-config`, else the only config of `mindconnect.llm.configs`); where
-there is none, it is refused with `400` (`INVALID`). Two tools of one name are refused, so is a
+A file in `agents/` or a registry entry has the flat shape of [Agent files](./agent-json.md).
+
+`POST` takes an agent in the same shape; it needs `definition.name`,
+`definition.modelSettings.model` and `definition.maxRounds`, a list or map left out is empty and
+`status` is `ACTIVE` unless it says otherwise. `id`, `createdAt`, `updatedAt` and `version` are the
+server's and ignored. Two tools of one name are refused, so is a
 path override (`baseDir`, `mountDir`) outside the namespace's own directory on a server that
-confines tools; a bare binding of a tool a plugin offers by itself is dropped.
+confines tools; a bare binding of a tool a plugin offers by itself is dropped, and a tool without
+a `toolBindingId` is given one.
+
+### Changing by merge patch
+
+`PATCH /api/agents/{id}` and `PATCH /api/skills/{id}` take a JSON Merge Patch
+([RFC 7386](https://www.rfc-editor.org/rfc/rfc7386)) of the object as `GET` answers it, laid over
+the stored one: a member the patch names is set, at every depth; `null` removes it (a list or map
+becomes empty, an optional value absent, a number `0`); an array is replaced whole; what the patch
+does not name stays.
+
+```json
+PATCH /api/agents/{id}
+{ "version": 3,
+  "definition": { "modelSettings": { "model": "large" }, "metadata": { "reviewers": null } } }
+```
+
+changes the model and keeps temperature, output limit and reasoning effort, and takes the
+reviewers away. `version` is the version the patch was made from (see
+[Concurrent edits](#concurrent-edits)); without it the patch is laid over the agent as stored.
+`id`, `createdAt` and `updatedAt` in a patch are ignored. A member the object does not have, at any
+depth, and a value of the wrong type are refused with `400 INVALID`, which names the member. The
+patched agent is checked as a new one is; a refused patch changes nothing.
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDir, additionalDirs, createdAt, turnId, turnStatus, agentOutdated,
@@ -160,7 +182,7 @@ Agents, LLM configs, skills and vector-store templates carry a `version` that
 every save raises. Send the version you read with a save to have it refused when
 someone else saved in between:
 
-- `PUT /api/agents/{id}`, `PUT /api/skills/{id}` — `version` in the body, next to
+- `PATCH /api/agents/{id}`, `PATCH /api/skills/{id}` — `version` in the patch, next to
   the fields you change
 - `POST /api/llm-configs`, `POST /api/vector-stores/templates` — the object as
   you read it, `version` included
@@ -184,7 +206,7 @@ A refused change to an agent or a skill answers with one body, whatever it is ab
 
 | status | `code` | |
 |---|---|---|
-| 400 | `INVALID` | a value the agent or skill cannot be saved with: a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with |
+| 400 | `INVALID` | a value the agent or skill cannot be saved with: a field it does not have or a value of the wrong type, a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with |
 | 403 | `FORBIDDEN` | the access policy does not let the caller do this |
 | 404 | `NOT_FOUND` | there is none, or none the caller may see |
 | 409 | `STALE_VERSION` | the object was saved since you read it; nothing was written |
