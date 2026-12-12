@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.admin.ui.agent.AgentDetailView;
+import ai.mindconnect.agent.admin.ui.agent.AgentDetailLoader;
 import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
@@ -40,9 +40,9 @@ public class UiServiceConfig {
     }
 
     @Bean
-    AgentDetailView agentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiService> memory,
-                                    JsonMapperFactory json, ToolRegistry toolRegistry) {
-        return new AgentDetailView(registry, () -> Optional.ofNullable(memory.getIfAvailable()), json, toolRegistry);
+    AgentDetailLoader agentDetailLoader(PluginRegistry registry, ObjectProvider<MemoryAdminUiService> memory,
+                                        JsonMapperFactory json, ToolRegistry toolRegistry) {
+        return new AgentDetailLoader(registry, () -> Optional.ofNullable(memory.getIfAvailable()), json, toolRegistry);
     }
 
     @Bean
@@ -50,13 +50,11 @@ public class UiServiceConfig {
         return new AccessUiService(access);
     }
 
-    /** Tells the MCP servers' screen, a module of its own, to offer the access dialog, and where it opens. */
     @Bean
     public static McpServerAccessDialog mcpServerAccessDialog() {
         return new McpServerAccessDialog(AccessUiService.API + "/mcp-servers");
     }
 
-    /** Tells the workflows' screens, a module of their own, to offer the access dialog, and where it opens. */
     @Bean
     public static WorkflowAccessDialog workflowAccessDialog() {
         return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
@@ -70,7 +68,7 @@ public class UiServiceConfig {
     @Bean
     AgentUiService agentUiService(PluginRegistry registry, AgentService agentService, LlmConfigService llmConfigService,
                                   ObjectMapper objectMapper, ObjectProvider<SkillRepository> skillRepository,
-                                  AgentDetailView detail, DefinitionAccess access) {
+                                  AgentDetailLoader detail, DefinitionAccess access) {
         return new AgentUiService(registry, agentService, llmConfigService, objectMapper,
                 () -> Optional.ofNullable(skillRepository.getIfAvailable()), detail, access);
     }
@@ -80,7 +78,6 @@ public class UiServiceConfig {
         return new SkillUiService(skillService, access);
     }
 
-    /** The memory and the agents are found once, in the runtime's registry if there is one. */
     @Bean
     MemoryAdminUiService memoryAdminUiService(ObjectProvider<PluginRegistry> registry, Oversight oversight,
                                               CurrentUsers currentUsers) {

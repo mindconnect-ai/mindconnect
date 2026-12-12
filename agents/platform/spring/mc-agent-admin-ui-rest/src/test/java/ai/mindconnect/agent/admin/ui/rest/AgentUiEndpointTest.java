@@ -9,7 +9,7 @@ import ai.mindconnect.agent.admin.ui.agent.AgentBinding;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.admin.ui.agent.AgentFormComponent;
-import ai.mindconnect.agent.admin.ui.agent.AgentDetailView;
+import ai.mindconnect.agent.admin.ui.agent.AgentDetailLoader;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolUiService;
 import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
@@ -95,7 +95,7 @@ class AgentUiEndpointTest {
                 new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
                         new InMemoryLlmPriceRepository(TenantScope.local())),
                 json, Optional::empty,
-                new AgentDetailView(registry, Optional::empty, new JsonMapperFactory(List.of()),
+                new AgentDetailLoader(registry, Optional::empty, new JsonMapperFactory(List.of()),
                         (binding, owner) -> Optional.empty()),
                 TestAccess.none());
         // The tools screen on an agent that is gone by the time its tools are saved: found once, then no more.
@@ -107,7 +107,7 @@ class AgentUiEndpointTest {
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
         var tools = new AgentToolUiService(new AgentService(vanishing), noTools, json,
-                new AgentDetailView(vanishing, Optional::empty, mappers, noTools), mappers);
+                new AgentDetailLoader(vanishing, Optional::empty, mappers, noTools), mappers);
         var router = UiEndpointConfig.refusals(new UiRouter()
                 .add(AgentBinding.bind(service))
                 .add(AgentToolBinding.bind(tools)));

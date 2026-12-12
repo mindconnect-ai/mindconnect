@@ -23,9 +23,9 @@ import java.util.Optional;
 public class VectorIndexUiService {
 
     private final VectorStoreManagementService vectorStoreService;
-    private final VectorStoreOverview overview;
+    private final VectorStoreUiService overview;
 
-    public VectorIndexUiService(VectorStoreManagementService vectorStoreService, VectorStoreOverview overview) {
+    public VectorIndexUiService(VectorStoreManagementService vectorStoreService, VectorStoreUiService overview) {
         this.vectorStoreService = vectorStoreService;
         this.overview = overview;
     }
@@ -35,14 +35,12 @@ public class VectorIndexUiService {
         return new VectorIndexFormPage(null, vectorStoreService.systemDatabase()).render();
     }
 
-    /** A built-in index opens as the host defines it; saving it moves it for this namespace. */
     @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
         return new VectorIndexFormPage(vectorStoreService.index(name).orElse(null),
                 vectorStoreService.systemDatabase()).render();
     }
 
-    /** The kind or the database select changed: show the fields that now apply, keeping what was typed. */
     @UiPost("/kind-fields")
     public UiPatch kindFields(Map<String, Object> raw) {
         var body = new FormBody(raw);
@@ -52,14 +50,12 @@ public class VectorIndexUiService {
         return VectorIndexFormPage.kindFields(body, passwordSet, vectorStoreService.systemDatabase());
     }
 
-    /** The overview, or a {@link UiPatch} toast that keeps the form. */
     @UiPost
     public UiResponse save(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").trim();
         String password = body.str("password");
         IndexDefinition index;
-        // Hidden groups are submitted too; only the fields of the chosen kind and database count.
         boolean pgvector = !IndexKind.FILE.wireName().equals(body.str("kind"));
         boolean ownDatabase = pgvector && VectorIndexFormPage.OWN_DATABASE.equals(body.str("database"));
         IndexView saved;
@@ -68,7 +64,6 @@ public class VectorIndexUiService {
                     Optional.ofNullable(pgvector ? body.str("table") : null),
                     Optional.ofNullable(ownDatabase ? body.str("url") : null),
                     Optional.ofNullable(ownDatabase ? body.str("user") : null),
-                    // Left empty, the service keeps the password stored under this name.
                     Optional.ofNullable(!ownDatabase || password == null || password.isBlank() ? null : password),
                     Optional.ofNullable(pgvector ? null : body.str("directory")), body.str("description"));
             if (ownDatabase && index.url().isEmpty()) {
@@ -76,21 +71,20 @@ public class VectorIndexUiService {
                         "A database of its own needs a JDBC URL — or choose the application's database.")
                         .title("Not saved")));
             }
-            // Opened as it is saved: a wrong URL or a database without pgvector shows here, not at the next upload.
             saved = vectorStoreService.saveIndex(index);
         } catch (IllegalArgumentException e) {
             return UiResponse.patch(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not saved")));
         }
-        return UiResponse.page(overview.page("indexes").toast(UiToast.success("Index '" + index.name() + "' saved: "
+        return UiResponse.page(overview.overview("indexes").toast(UiToast.success("Index '" + index.name() + "' saved: "
                 + saved.location())));
     }
 
     @UiDelete("/{name}")
     public UiPage delete(String name) {
         if (!vectorStoreService.deleteIndex(name)) {
-            return overview.page("indexes")
+            return overview.overview("indexes")
                     .toast(UiToast.error("'" + name + "' is built in: it follows the server's settings."));
         }
-        return overview.page("indexes");
+        return overview.overview("indexes");
     }
 }

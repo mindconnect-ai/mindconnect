@@ -11,6 +11,9 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.UserId;
@@ -33,25 +36,22 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
- * The agent screens: the list, the form, the detail screen and what they save. Ids are their plain values.
+ * Agent screens: the list, the form, the detail page and what they save or delete.
  */
 @UiEndpoint(name = "Agent", value = "/admin/api/agents", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentUiService {
 
-    /** The kind of definition the form's "Access" field is about. */
     private static final String AGENTS = "agents";
     private static final String NAME_TAKEN = "NAME_TAKEN";
 
-    /** Where the installation's default model is asked for. */
-    private final PluginRegistry registry;
+    private final SessionManagement sessionManagement;
+    private final SessionOwnership sessionOwnership;
     private final AgentService agentService;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
-    /** Fills the form's skills picker; optional, like the skills screen's own store, and asked at each use. */
     private final Supplier<Optional<SkillRepository>> skillRepository;
     private final AgentForm form;
-    private final AgentDetailView detail;
-    /** The form's "Access" field: who may use the agent. */
+    private final AgentDetailLoader detail;
     private final DefinitionAccess access;
 
     public AgentUiService(PluginRegistry registry,
@@ -59,9 +59,10 @@ public class AgentUiService {
                           LlmConfigService llmConfigService,
                           ObjectMapper objectMapper,
                           Supplier<Optional<SkillRepository>> skillRepository,
-                          AgentDetailView detail,
+                          AgentDetailLoader detail,
                           DefinitionAccess access) {
-        this.registry = registry;
+        this.sessionManagement = registry.get(SessionManagement.class);
+        this.sessionOwnership = new SessionOwnership(registry);
         this.agentService = agentService;
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
@@ -95,43 +96,37 @@ public class AgentUiService {
         return withAccess(formPage(null).render(), null);
     }
 
-    /** The page with the form's "Access" field for those who may manage the namespace. */
     private UiPage withAccess(UiPage page, ManagedAgent agent) {
         access.addTo(page, AGENTS, agent == null ? null : agent.definition().name());
         return page;
     }
 
-    /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
         return new AgentFormPage(agent, llmConfigService, defaultModel(), agentService.getAgents(), objectMapper,
                 skills());
     }
 
-    /** @throws DomainException NOT_FOUND for no such agent */
     @UiGet("/{id}")
     public UiPage detail(String id, @UiQuery String section, @UiQuery String row, @UiValue UserId user) {
         return detail.page(id, section, row, user);
     }
 
-    /** @throws DomainException NOT_FOUND for someone else's session, or no such agent */
     @UiDelete("/{id}/sessions/{sessionId}")
     public UiPatch deleteSession(String id, String sessionId, @UiValue UserId user) {
-        return detail.deleteSession(id, sessionId, user);
+        var session = SessionId.of(sessionId);
+        if (sessionOwnership.owned(session, user).isEmpty()) {
+            throw DomainException.notFound("Session", sessionId);
+        }
+        sessionManagement.delete(session);
+        return detail.of(detail.findAgent(id), user).refreshSessions();
     }
 
-    /** @throws DomainException NOT_FOUND for no such agent */
     @UiGet("/{id}/edit")
     public UiPage editForm(String id) {
         ManagedAgent agent = find(id);
         return withAccess(formPage(agent).render(), agent);
     }
 
-    /**
-     * Saves a new agent and answers with its detail screen, a {@link UiPage}; a name taken or no model to run
-     * on keeps the form with a toast, a {@link UiPatch}.
-     *
-     * @throws DomainException INVALID for a form value of the wrong shape
-     */
     @UiPost
     public UiResponse create(Map<String, Object> raw, @UiValue UserId user) {
         var body = new FormBody(raw);
@@ -139,14 +134,12 @@ public class AgentUiService {
         if (name == null || name.isBlank()) {
             throw DomainException.invalid("An agent needs a name");
         }
-        // The model chosen, else the installation's default config; with neither the form stays with a toast.
         String model = body.str("llmConfigName");
         if ((model == null || model.isBlank()) && defaultModel() == null) {
             return UiResponse.patch(VersionedForm.noModel("Agent"));
         }
         ManagedAgent created;
         try {
-            // Compared with the form of a new agent: what the user left as shown stays as it starts.
             ManagedAgent fresh = ManagedAgent.of(AgentDefinition.of(name,
                     model == null || model.isBlank() ? defaultModel() : model));
             created = agentService.create(apply(edit(formComponent(null).render(), body), fresh));
@@ -154,18 +147,10 @@ public class AgentUiService {
             if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForm.nameTaken("Agent", name));
             throw e;
         }
-        // Under the name it was stored under, which may differ from what the form typed.
         access.save(AGENTS, created.definition().name(), body);
         return UiResponse.page(detail(created.id().value(), null, null, user));
     }
 
-    /**
-     * Saves the agent and answers with its detail screen, a {@link UiPage}. When the agent was saved since the
-     * form was opened, or the form names no model or a name taken, the form stays with a toast, a {@link UiPatch}.
-     *
-     * @throws DomainException NOT_FOUND for no such agent
-     * @throws DomainException INVALID for a form value of the wrong shape
-     */
     @UiPut("/{id}")
     public UiResponse update(String id, Map<String, Object> raw, @UiValue UserId user) {
         var body = new FormBody(raw);
@@ -176,9 +161,7 @@ public class AgentUiService {
         }
         UnaryOperator<ManagedAgent> change = edit(formComponent(existing).render(), body);
         try {
-            // A form without a version is one that checks nothing: it saves over what is stored now.
             ManagedAgent saved = agentService.update(existing.id(), VersionedForm.version(body), change);
-            // A rename took the grants along already; the form says who may use it now.
             access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
@@ -189,7 +172,6 @@ public class AgentUiService {
         }
     }
 
-    /** What the user changed in the form {@code shown}. */
     private UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
         try {
             return form.edit(shown, body);
@@ -198,7 +180,6 @@ public class AgentUiService {
         }
     }
 
-    /** {@code agent} as {@code change} makes it; a value the runtime refuses is INVALID, as the service says it. */
     private static ManagedAgent apply(UnaryOperator<ManagedAgent> change, ManagedAgent agent) {
         try {
             return change.apply(agent);
@@ -207,7 +188,6 @@ public class AgentUiService {
         }
     }
 
-    /** The names already ticked ride along in the form body, so switching away and back loses nothing. */
     @UiPost("/skills-field")
     public UiPatch skillsField(@UiQuery("id") String idValue, Map<String, Object> raw) {
         var body = new FormBody(raw);
@@ -220,15 +200,12 @@ public class AgentUiService {
                         body.strList("skills"))));
     }
 
-    /** @throws DomainException NOT_FOUND for no such agent */
     @UiPost("/{id}/copy")
     public UiPage copy(String id) {
-        // The management writes the copy's own id into its definition.
         ManagedAgent copy = agentService.copy(AgentId.of(id));
         return withAccess(formPage(copy).render(), copy);
     }
 
-    /** @throws DomainException NOT_FOUND for no such agent */
     @UiDelete("/{id}")
     public UiPage delete(String id) {
         agentService.delete(AgentId.of(id));
@@ -239,13 +216,11 @@ public class AgentUiService {
         return agentService.getAgent(AgentId.of(idValue));
     }
 
-    /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
     private AgentFormComponent formComponent(ManagedAgent agent) {
         return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentService.getAgents(),
                 objectMapper, skills());
     }
 
-    /** The config a new agent starts on; {@code null} where the installation has none. */
     private String defaultModel() {
         return agentService.defaultModel().orElse(null);
     }

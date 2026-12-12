@@ -73,7 +73,7 @@ class AgentToolPickerUiServiceTest {
             }
         };
         var mappers = new JsonMapperFactory(List.of());
-        var detail = new AgentDetailView(registry, Optional::empty, mappers, tools);
+        var detail = new AgentDetailLoader(registry, Optional::empty, mappers, tools);
         service = new AgentToolPickerUiService(new AgentService(registry), tools, json, detail, Optional::empty);
     }
 

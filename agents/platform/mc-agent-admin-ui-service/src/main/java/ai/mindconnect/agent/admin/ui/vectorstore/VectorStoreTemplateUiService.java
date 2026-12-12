@@ -28,10 +28,10 @@ public class VectorStoreTemplateUiService {
 
     private final VectorStoreManagementService vectorStoreService;
     private final LlmConfigService llmConfigService;
-    private final VectorStoreOverview overview;
+    private final VectorStoreUiService overview;
 
     public VectorStoreTemplateUiService(VectorStoreManagementService vectorStoreService, LlmConfigService llmConfigService,
-                                        VectorStoreOverview overview) {
+                                        VectorStoreUiService overview) {
         this.vectorStoreService = vectorStoreService;
         this.llmConfigService = llmConfigService;
         this.overview = overview;
@@ -42,28 +42,18 @@ public class VectorStoreTemplateUiService {
         return form(null, false);
     }
 
-    /**
-     * The built-in template is not a file but the {@code mindconnect.vector-store.*}
-     * properties, so editing it opens its values as an unnamed copy: name the
-     * copy and it becomes a template of its own.
-     */
     @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
         return form(vectorStoreService.template(name).orElse(null), VectorStoreTemplate.DEFAULT.equals(name));
     }
 
-    /**
-     * A new template's form carries version 0, so it does not overwrite one that
-     * exists under the same name; an edit that renamed the template saves it as a
-     * new one. The overview, or a {@link UiPatch} toast that keeps the form.
-     */
     @UiPost
     public UiResponse save(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name");
         String refusal = saveRefusal(name);
         if (refusal != null) {
-            return UiResponse.page(overview.page("templates").toast(UiToast.error(refusal)));
+            return UiResponse.page(overview.overview("templates").toast(UiToast.error(refusal)));
         }
         Map<String, String> metadata = new LinkedHashMap<>();
         String description = body.str("description");
@@ -91,23 +81,21 @@ public class VectorStoreTemplateUiService {
             if (e.storedVersion() != 0) {
                 return UiResponse.patch(VersionedForm.changedMeanwhile("Template '" + templateName + "'"));
             }
-            // Nothing stored under this name: the edit renamed the template — a new one.
             vectorStoreService.saveTemplate(template.withVersion(0L));
         }
-        return UiResponse.page(overview.page("templates")
+        return UiResponse.page(overview.overview("templates")
                 .toast(UiToast.success("Template '" + templateName + "' saved.")));
     }
 
     @UiDelete("/{name}")
     public UiPage delete(String name) {
         if (VectorStoreTemplate.DEFAULT.equals(name)) {
-            return overview.page("templates").toast(UiToast.error(VectorStoreTemplateFormPage.BUILT_IN_NOTE));
+            return overview.overview("templates").toast(UiToast.error(VectorStoreTemplateFormPage.BUILT_IN_NOTE));
         }
         vectorStoreService.deleteTemplate(name);
-        return overview.page("templates");
+        return overview.overview("templates");
     }
 
-    /** Why a template of this name cannot be saved — {@code null} when it can. */
     static String saveRefusal(String name) {
         if (name == null || name.isBlank()) {
             return "The template needs a name — nothing was saved.";

@@ -44,14 +44,12 @@ public class AgentToolPickerUiService {
 
     private final ToolRegistry toolRegistry;
     private final AgentForm form;
-    private final AgentDetailView detail;
+    private final AgentDetailLoader detail;
     private final AgentService agentService;
-    /** Whether the accounts behind each group still work, for whoever opens the picker. */
     private final ConnectionChipComponent connectionChipComponent;
 
-    /** @param connections optional: without them no group shows whether its accounts work */
     public AgentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
-                                    AgentDetailView detail, Supplier<Optional<ChatConnectionSource>> connections) {
+                                    AgentDetailLoader detail, Supplier<Optional<ChatConnectionSource>> connections) {
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
@@ -59,7 +57,6 @@ public class AgentToolPickerUiService {
         this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, connections.get().orElse(ChatConnectionSource.NONE));
     }
 
-    /** A patch over the page, so the tool table behind it stays. */
     @UiGet
     public UiPatch toolPickerDialog(String id, @UiValue UserId user) {
         return DialogPatch.open(DIALOG_ID, "Tools", picker(agent(id), user));
@@ -71,7 +68,6 @@ public class AgentToolPickerUiService {
         return set(id, List.of(tool), state, user);
     }
 
-    /** Sets the tools the group holds now; one that joins later is not switched by this. */
     @UiPost("/group")
     public UiPatch setToolGroup(String id, @UiQuery(required = true) String group,
                                 @UiQuery(required = true) ToolState state, @UiValue UserId user) {
@@ -88,11 +84,6 @@ public class AgentToolPickerUiService {
                 .patch(UiPatch.Operation.replace(ToolPickerComponent.BODY_ID, picker(updated, user)));
     }
 
-    /**
-     * Off removes the tool's bindings; On and Search keep a binding's other settings and only say
-     * whether it is deferred. A tool not bound yet gets what "Add custom tool" gives it with the
-     * fields left empty.
-     */
     private void set(List<ToolBinding> tools, String name, ToolState state) {
         if (state == ToolState.OFF) {
             tools.removeIf(t -> t.name().equals(name));

@@ -9,7 +9,9 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
@@ -27,46 +29,50 @@ import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
 /**
- * The vector stores overview and the store instances created from templates.
- * Everything goes through the {@link VectorStoreManagementService} the REST API uses,
- * so what the screen shows is what the API and the tools do.
- *
- * <p>The vector store service asks the installation's access policy itself: a
- * store the caller may not read — another user's chat upload store, a knowledge
- * base granted to others — is neither listed nor opened, searched, filled or
- * deleted; it answers as one that does not exist. What the caller may see but
- * not do is refused with a note.
+ * Vector stores screen: the overview with its tabs, the stores made from templates and their contents.
  */
 @UiEndpoint(name = "VectorStore", value = VectorStoreUiService.PAGE, routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreUiService {
 
-    /** The screen's address, in the browser and for its endpoints. */
     public static final String PAGE = "/admin/vector-stores";
-    /** The field of a store's upload. */
     public static final String UPLOAD_FIELD = "vs-upload";
 
     private static final int PAGE_SIZE = 20;
 
     private final VectorStoreManagementService vectorStoreService;
     private final VectorStoreContents contents;
-    /** Who is asking; refuses a signed-out caller, which the host answers with 401. */
+    private final FileUsageService fileUsage;
+    private final FileStore fileStore;
     private final Supplier<UserId> caller;
-    private final VectorStoreOverview overview;
 
     public VectorStoreUiService(VectorStoreManagementService vectorStoreService, VectorStoreContents contents,
-                                Supplier<UserId> caller, VectorStoreOverview overview) {
+                                FileUsageService fileUsage, FileStore fileStore, Supplier<UserId> caller) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;
+        this.fileUsage = fileUsage;
+        this.fileStore = fileStore;
         this.caller = caller;
-        this.overview = overview;
     }
 
     @UiGet
     public UiPage list() {
-        return overview.page("templates");
+        return overview("templates");
     }
 
-    /** The header with the action of the tab {@code tab}. */
+    public UiPage overview(String openTab) {
+        UserId asking = caller.get();
+        var readableFiles = fileStore.list().stream().filter(file -> file.readableBy(asking.value())).toList();
+        List<IndexView> indexes = List.of();
+        String indexesUnavailable = null;
+        try {
+            indexes = vectorStoreService.indexes();
+        } catch (RuntimeException e) {
+            indexesUnavailable = e.getMessage();
+        }
+        return new VectorStoreOverviewPage(vectorStoreService.templates(), indexes, indexesUnavailable,
+                contents.summaries(), readableFiles, fileUsage.of(asking), openTab).render();
+    }
+
     @UiGet("/header")
     public UiPatch header(@UiQuery String tab) {
         return UiPatch.of().patch(UiPatch.Operation.replace(VectorStoreOverviewPage.HEADER_ID,
@@ -84,51 +90,42 @@ public class VectorStoreUiService {
         var body = new FormBody(raw);
         String name = body.str("name");
         if (name == null || name.isBlank()) {
-            return overview.page("stores");
+            return overview("stores");
         }
         return onStore(name, () -> {
             vectorStoreService.createStore(name, body.str("template"));
-            return overview.page("stores");
+            return overview("stores");
         });
     }
 
-    /** The store's page opening {@code tab}; {@code entry} limits the chunks to one entry. */
     @UiGet("/stores/{name}")
     public UiPage detail(String name, @UiQuery String tab, @UiQuery String entry) {
         return onStore(name, () -> detailPage(name, entry).opening(tab).render());
     }
 
-    /** {@code page} counts from 1, as the table does; none is the first. */
     @UiGet("/stores/{name}/entries/table")
     public UiPatch entriesPage(String name, @UiQuery String q, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreEntryTableComponent.ID, entriesTable(name, q, shownPage(page))));
     }
 
-    /** The search field: a new search starts on page 1. */
     @UiPost("/stores/{name}/entries/search")
     public UiPatch searchEntries(String name, Map<String, Object> raw) {
         return entriesPage(name, new FormBody(raw).str("q"), 1);
     }
 
-    /** {@code page} counts from 1, as the table does; none is the first. */
     @UiGet("/stores/{name}/chunks/table")
     public UiPatch chunksPage(String name, @UiQuery String q, @UiQuery String entry, @UiQuery Integer page) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
                 VectorStoreChunkTableComponent.ID, chunksTable(name, q, entry, shownPage(page))));
     }
 
-    /** The search field and the entry choice: a new search starts on page 1. */
     @UiPost("/stores/{name}/chunks/search")
     public UiPatch searchChunks(String name, Map<String, Object> raw) {
         var body = new FormBody(raw);
         return chunksPage(name, body.str("q"), body.str("entry"), 1);
     }
 
-    /**
-     * Ingests the files of the {@value #UPLOAD_FIELD} field into the store. A file that fails is named in the note;
-     * the others still go in.
-     */
     @UiPost("/stores/{name}/upload")
     public UiPage upload(String name, @UiUploaded(value = UPLOAD_FIELD, required = true) List<UiUploadedFile> files) {
         return onStore(name, () -> {
@@ -164,7 +161,7 @@ public class VectorStoreUiService {
     public UiPage deleteStore(String name) {
         return onStore(name, () -> {
             vectorStoreService.deleteStore(name);
-            return overview.page("stores");
+            return overview("stores");
         });
     }
 
@@ -184,7 +181,6 @@ public class VectorStoreUiService {
         return detailPage(name, null).opening("search").searched(query, result).render();
     }
 
-    /** The store's page with both tables on their first page; {@code entry} limits the chunks to one entry. */
     private VectorStoreDetailPage detailPage(String name, String entry) {
         VectorStore store = vectorStoreService.store(name);
         String indexName = store.indexName();
@@ -212,25 +208,20 @@ public class VectorStoreUiService {
         }
     }
 
-    /** The table numbers its pages from 1, the contents from 0. */
     private static int shownPage(Integer page) {
         return page == null ? 0 : Math.max(page - 1, 0);
     }
 
-    /**
-     * What {@code body} answers, or the store overview with a note: "no such store" for a store the caller may
-     * not read, else why it was refused — an action the caller may not take, a name that does not check out.
-     */
     private UiPage onStore(String name, Supplier<UiPage> body) {
         try {
             return body.get();
         } catch (NoSuchElementException e) {
-            return overview.page("stores").toast(UiToast.error("There is no store '" + name + "'."));
+            return overview("stores").toast(UiToast.error("There is no store '" + name + "'."));
         } catch (AccessDeniedException e) {
-            return overview.page("stores").toast(UiToast.error("You may not "
+            return overview("stores").toast(UiToast.error("You may not "
                     + e.action().name().toLowerCase(Locale.ROOT) + " store '" + name + "'."));
         } catch (IllegalArgumentException e) {
-            return overview.page("stores").toast(UiToast.error(e.getMessage()));
+            return overview("stores").toast(UiToast.error(e.getMessage()));
         }
     }
 }

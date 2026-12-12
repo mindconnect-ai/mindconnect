@@ -41,13 +41,12 @@ public class AgentToolUiService {
 
     private final ToolRegistry toolRegistry;
     private final AgentForm form;
-    private final AgentDetailView detail;
+    private final AgentDetailLoader detail;
     private final AgentService agentService;
-    /** The mapper the tool components write with, made once rather than on every render. */
     private final ObjectMapper json;
 
     public AgentToolUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
-                              AgentDetailView detail, JsonMapperFactory json) {
+                              AgentDetailLoader detail, JsonMapperFactory json) {
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
@@ -60,13 +59,11 @@ public class AgentToolUiService {
         return new ToolFormPage(agent(id), null, toolRegistry, detail.derivedTools(), json).render();
     }
 
-    /** The form that adds tools by the set — a group, a subgroup, everything on a connection. */
     @UiGet("/new-group")
     public UiPage newToolBundleForm(String id) {
         return new ToolBundleFormPage(agent(id), bundles()).render();
     }
 
-    /** Skips names the agent already has: adding a group twice must not give the model two of everything. */
     @UiPost("/bundle")
     public UiPage addToolBundle(String id, Map<String, Object> raw, @UiValue UserId user) {
         FormBody body = new FormBody(raw);
@@ -106,11 +103,6 @@ public class AgentToolUiService {
         return new ToolFormPage(agent, tool(agent, binding), toolRegistry, detail.derivedTools(), json).render();
     }
 
-    /**
-     * The agent's screen on the new tool, a {@link UiPage}, or a {@link UiPatch} toast that keeps the form.
-     *
-     * @throws DomainException INVALID for a form value of the wrong shape
-     */
     @UiPost
     public UiResponse addTool(String id, Map<String, Object> raw, @UiValue UserId user) {
         AgentId agentId = agent(id).id();
@@ -127,11 +119,6 @@ public class AgentToolUiService {
         }, () -> detail.page(id, "tools", ToolBindingId.ofOrRandom(tool).value(), user));
     }
 
-    /**
-     * The agent's screen on the tool, a {@link UiPage}, or a {@link UiPatch} toast that keeps the form.
-     *
-     * @throws DomainException INVALID for a form value of the wrong shape
-     */
     @UiPut("/{toolId}")
     public UiResponse updateTool(String id, String toolId, Map<String, Object> raw, @UiValue UserId user) {
         ToolBindingId binding = ToolBindingId.of(toolId);
@@ -157,10 +144,6 @@ public class AgentToolUiService {
         return detail.of(updated, user).refreshTools();
     }
 
-    /**
-     * The page {@code page} makes once the tools are as {@code change} makes them of the stored ones; a tool
-     * the agent cannot be saved with keeps the form with a toast that says why.
-     */
     private UiResponse saved(AgentId agentId, UnaryOperator<List<ToolBinding>> change, Supplier<UiPage> page) {
         try {
             agentService.changeTools(agentId, null, change);
@@ -175,7 +158,6 @@ public class AgentToolUiService {
         return agentService.getAgent(AgentId.of(idValue));
     }
 
-    /** The agent's tool with this id; also the test dialog's lookup. */
     static ToolBinding tool(ManagedAgent agent, ToolBindingId toolId) {
         return AgentSetting.tools(agent).stream()
                 .filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst()

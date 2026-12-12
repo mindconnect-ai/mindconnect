@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.api.service.ToolTestService;
-import ai.mindconnect.agent.admin.ui.agent.AgentDetailView;
+import ai.mindconnect.agent.admin.ui.agent.AgentDetailLoader;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolPickerUiService;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolTestUiService;
 import ai.mindconnect.agent.admin.ui.agent.AgentToolUiService;
@@ -26,7 +26,7 @@ public class ToolUiServiceConfig {
 
     @Bean
     AgentToolUiService agentToolUiService(AgentService agentService, ToolRegistry toolRegistry,
-                                          ObjectMapper objectMapper, AgentDetailView detail, JsonMapperFactory json) {
+                                          ObjectMapper objectMapper, AgentDetailLoader detail, JsonMapperFactory json) {
         return new AgentToolUiService(agentService, toolRegistry, objectMapper, detail, json);
     }
 
@@ -38,7 +38,7 @@ public class ToolUiServiceConfig {
 
     @Bean
     AgentToolPickerUiService agentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry,
-                                                      ObjectMapper objectMapper, AgentDetailView detail,
+                                                      ObjectMapper objectMapper, AgentDetailLoader detail,
                                                       ObjectProvider<ChatConnectionSource> connections) {
         return new AgentToolPickerUiService(agentService, toolRegistry, objectMapper, detail,
                 () -> Optional.ofNullable(connections.getIfAvailable()));
