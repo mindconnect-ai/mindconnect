@@ -274,12 +274,13 @@ config you stored yourself is not changed.
 
 ## REST and SSE
 
-- `GET /api/agents` and `GET /api/agents/{id}` answer with the agent flat, in the shape
-  `PUT /api/agents/{id}` takes it: `{id, version, status, createdAt, updatedAt, name,
-  description, systemPrompt, welcomeMessage, group, icon, llmConfigName, maxIterations,
-  maxToolResultChars, memory, skills: {mode, names}, subAgents, callable, responseReviewers,
-  tools}`. `callableAgents` is now `subAgents` (the old name is still read); read `agentId`
-  for `agentDefinitionId`. A refused change answers `{error, code}` with 400, 403, 404 or 409
+- `/api/agents` and `/api/skills` speak the runtime's shapes, `ManagedAgent` (`{id, version,
+  status, createdAt, updatedAt, group, icon, welcomeMessage, definition: {name, description,
+  instructions, modelSettings, tools, maxRounds, metadata}}`) and `Skill`: `POST` takes them
+  whole, `PATCH` takes a JSON Merge Patch of them (see
+  [REST API](./rest-api.md#changing-by-merge-patch)); `PUT /api/agents/{id}`,
+  `PUT /api/agents/{id}/tools` and `PUT /api/skills/{id}` are gone. Read `agentId` for
+  `agentDefinitionId`. A refused change answers `{error, code}` with 400, 403, 404 or 409
   (see [REST API](./rest-api.md#refusals)).
 - `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
   type, status, workingDir, additionalDirs, createdAt, turnId, turnStatus}`;

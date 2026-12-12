@@ -170,9 +170,8 @@ class NamespaceAccessInterceptorTest {
 
         assertThat(call("GET", "/api/agents").getStatus()).isEqualTo(200);
         assertThat(call("GET", "/api/agents/a-1").getStatus()).isEqualTo(200);
-        for (String[] request : List.of(new String[]{"POST", "/api/agents"}, new String[]{"PUT", "/api/agents/a-1"},
-                new String[]{"DELETE", "/api/agents/a-1"}, new String[]{"POST", "/api/agents/a-1/copy"},
-                new String[]{"PUT", "/api/agents/a-1/tools"})) {
+        for (String[] request : List.of(new String[]{"POST", "/api/agents"}, new String[]{"PATCH", "/api/agents/a-1"},
+                new String[]{"DELETE", "/api/agents/a-1"}, new String[]{"POST", "/api/agents/a-1/copy"})) {
             assertThat(call(request[0], request[1]).getStatus()).as(request[0] + " " + request[1]).isEqualTo(403);
         }
 

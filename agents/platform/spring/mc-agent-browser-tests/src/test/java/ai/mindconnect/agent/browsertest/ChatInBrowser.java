@@ -111,22 +111,22 @@ abstract class ChatInBrowser extends RunningApplication {
     String agentAsking(String name, String asking, String... tool) {
         String agentId = api.createAgent(name);
         List<Map<String, Object>> tools = new ArrayList<>();
-        tools.add(Map.of("name", asking, "needsApproval", true));
+        tools.add(Map.of("name", asking, "metadata", Map.of("needsApproval", true)));
         for (String each : tool) {
             tools.add(Map.of("name", each));
         }
-        put("/api/agents/" + agentId + "/tools", Map.of("tools", tools));
+        patch("/api/agents/" + agentId, Map.of("definition", Map.of("tools", tools)));
         return agentId;
     }
 
-    private void put(String path, Object body) {
+    private void patch(String path, Object body) {
         try {
             HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
                             URI.create("http://127.0.0.1:" + port + path)).header("Content-Type", "application/json")
-                    .PUT(HttpRequest.BodyPublishers.ofString(new ObjectMapper().writeValueAsString(body))).build(),
+                    .method("PATCH", HttpRequest.BodyPublishers.ofString(new ObjectMapper().writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                throw new AssertionError("PUT " + path + " answered " + response.statusCode() + ": "
+                throw new AssertionError("PATCH " + path + " answered " + response.statusCode() + ": "
                         + response.body());
             }
         } catch (IOException e) {
