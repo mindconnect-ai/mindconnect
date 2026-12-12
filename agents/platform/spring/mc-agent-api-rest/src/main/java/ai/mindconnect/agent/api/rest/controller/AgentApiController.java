@@ -4,10 +4,14 @@ import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.jackson.MergePatch;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -57,13 +61,26 @@ public class AgentApiController {
     }
 
     @Operation(summary = "Create an agent",
-            description = "The agent in the shape GET returns; `definition.name`, `definition.modelSettings.model` "
-                    + "and `definition.maxRounds` are needed, a list or map left out is empty, `status` is ACTIVE "
-                    + "unless it says otherwise. `id`, `createdAt`, `updatedAt` and `version` are the store's and "
+            description = "The agent in the shape GET returns, laid over a new one: only `definition.name` is "
+                    + "needed. `definition.modelSettings.model` is the installation's default model and refused "
+                    + "(400) where there is none, `definition.maxRounds` is 20, `status` ACTIVE, a list or map "
+                    + "left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the store's and "
                     + "ignored." + REFUSALS)
     @PostMapping
     public ManagedAgent create(@RequestBody JsonNode body) {
-        return agentService.create(mergePatch.read(body, ManagedAgent.class));
+        return agentService.create(mergePatch.read(MergePatch.merged(draft(body), body), ManagedAgent.class));
+    }
+
+    /** What a new agent is before the body says anything of it. */
+    private JsonNode draft(JsonNode body) {
+        ObjectNode draft = JsonNodeFactory.instance.objectNode().put("status", ManagedAgent.Status.ACTIVE.name());
+        ObjectNode definition = draft.putObject("definition").put("maxRounds", AgentDefinition.DEFAULT_MAX_ROUNDS);
+        if (!body.path("definition").path("modelSettings").path("model").isTextual()) {
+            definition.putObject("modelSettings").put("model", agentService.defaultModel().orElseThrow(() ->
+                    DomainException.invalid("definition.modelSettings.model is needed: this installation has no "
+                            + "default model")));
+        }
+        return draft;
     }
 
     @Operation(summary = "Change an agent",

@@ -16,6 +16,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.common.DomainException;
@@ -47,6 +48,14 @@ public final class AgentService {
 
     public ManagedAgent getAgent(AgentId id) {
         return shown(stored(id));
+    }
+
+    /**
+     * The LLM config a new agent runs on when it names none: the runtime's default model, the one the admin
+     * UI's form of a new agent shows too; empty where the installation has none.
+     */
+    public Optional<String> defaultModel() {
+        return registry.find(DefaultModel.class).map(DefaultModel::configName);
     }
 
     /** A new agent; whatever it says of its id, times and version is the store's to set. Active unless it says otherwise. */

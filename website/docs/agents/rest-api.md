@@ -113,9 +113,11 @@ to the plugin that reads it, and an agent without the setting has no key:
 
 A file in `agents/` or a registry entry has the flat shape of [Agent files](./agent-json.md).
 
-`POST` takes an agent in the same shape; it needs `definition.name`,
-`definition.modelSettings.model` and `definition.maxRounds`, a list or map left out is empty and
-`status` is `ACTIVE` unless it says otherwise. `id`, `createdAt`, `updatedAt` and `version` are the
+`POST` takes an agent in the same shape, laid over a new one; only `definition.name` is needed.
+`definition.modelSettings.model` is the installation's default config (`mindconnect.llm.default-config`,
+else the only config of `mindconnect.llm.configs`) — the one the admin UI's form of a new agent
+shows — and where there is none, a `POST` without a model is refused with `400` (`INVALID`).
+`definition.maxRounds` is 20, `status` `ACTIVE`, a list or map left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the
 server's and ignored. Two tools of one name are refused, so is a
 path override (`baseDir`, `mountDir`) outside the namespace's own directory on a server that
 confines tools; a bare binding of a tool a plugin offers by itself is dropped, and a tool without

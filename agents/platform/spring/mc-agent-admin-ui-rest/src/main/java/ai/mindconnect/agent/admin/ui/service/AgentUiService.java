@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
@@ -249,7 +248,7 @@ public class AgentUiService {
 
     /** The config a new agent starts on; {@code null} where the installation has none. */
     private String defaultModel() {
-        return registry.find(DefaultModel.class).map(DefaultModel::configName).orElse(null);
+        return agentService.defaultModel().orElse(null);
     }
 
     private SkillRepository skills() {

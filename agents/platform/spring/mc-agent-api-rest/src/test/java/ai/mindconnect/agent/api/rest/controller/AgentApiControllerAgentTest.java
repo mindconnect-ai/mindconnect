@@ -19,6 +19,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -56,9 +57,10 @@ class AgentApiControllerAgentTest {
     private MockMvc mvc;
     private ManagedAgent scout;
 
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+
     @BeforeEach
     void setUp() {
-        PluginRegistry registry = new DefaultPluginRegistry();
         // The access policy as far as these tests need it: nobody may manage the agent named "locked".
         registry.provide(AgentManagement.class, () -> new GuardedByName(stored));
         mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(new AgentService(registry), JSON))
@@ -198,7 +200,33 @@ class AgentApiControllerAgentTest {
         mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"definition\": {\"name\": \"poet2\", \"maxRounds\": 5}}"))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith(
+                        "definition.modelSettings.model is needed")));
+        mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"definition\": {\"modelSettings\": {\"model\": \"small\"}}}"))
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID"));
+    }
+
+    @Test
+    void aNewAgentNamingOnlyItsNameRunsOnTheDefaultModelWithTheDefaultRounds() throws Exception {
+        registry.provide(DefaultModel.class, () -> new DefaultModel("house"));
+
+        mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"definition\": {\"name\": \"poet\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.definition.modelSettings.model").value("house"))
+                .andExpect(jsonPath("$.definition.maxRounds").value(AgentDefinition.DEFAULT_MAX_ROUNDS))
+                .andExpect(jsonPath("$.definition.tools").isEmpty());
+        mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"definition\": {\"name\": \"poet2\", \"modelSettings\": {\"model\": \"small\","
+                                + " \"temperature\": 0.5}, \"maxRounds\": 3}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.definition.modelSettings.model").value("small"))
+                .andExpect(jsonPath("$.definition.modelSettings.temperature").value(0.5))
+                .andExpect(jsonPath("$.definition.maxRounds").value(3));
     }
 
     @Test

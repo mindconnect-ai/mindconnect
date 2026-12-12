@@ -14,6 +14,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.common.DomainException;
@@ -191,6 +192,15 @@ class AgentServiceTest {
         assertThat(service.update(stored.id(), 3L,
                 agent -> agent.shownAs(agent.group(), Optional.of("globe"), agent.welcomeMessage())).icon())
                 .contains("globe");
+    }
+
+    @Test
+    void theDefaultModelIsTheRuntimes_andNoneWhereItHasNone() {
+        assertThat(service.defaultModel()).isEmpty();
+
+        registry.provide(DefaultModel.class, () -> new DefaultModel("house"));
+
+        assertThat(service.defaultModel()).contains("house");
     }
 
     @Test

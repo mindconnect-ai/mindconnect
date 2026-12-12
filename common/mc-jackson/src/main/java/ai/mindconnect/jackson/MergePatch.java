@@ -77,7 +77,7 @@ public final class MergePatch {
     }
 
     /** RFC 7386: {@code patch} over {@code target}; neither is changed. */
-    static JsonNode merged(JsonNode target, JsonNode patch) {
+    public static JsonNode merged(JsonNode target, JsonNode patch) {
         if (patch == null || !patch.isObject()) {
             return patch;
         }
