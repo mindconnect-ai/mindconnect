@@ -291,6 +291,29 @@ class AdminUiEndpointsOverHttpTest {
                 .andExpect(content().string(SessionFileUiService.ZIP_TOO_LARGE));
     }
 
+    @Test
+    void theIconCatalogIsJsonCachedForADay() throws Exception {
+        mvc.perform(inAcme(get("/admin/api/icons")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, max-age=86400"))
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    /** An id nobody registered is not found on the same-URL screens, instead of their list in its place. */
+    @Test
+    void anUnknownIdOfTheGatewayAndTheRegistryIsNotFound() throws Exception {
+        MockHttpSession session = signedIn("ann");
+        for (String address : List.of("/mcp-gateway/api", "/mcp-gateway/nobody", "/registry/api",
+                "/registry/nobody/edit", "/registry/nobody/entry/x")) {
+            mvc.perform(inAcme(get(address)).session(session).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(inAcme(get("/mcp-gateway/")).session(session).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.node.id").value("admin-layout"));
+    }
+
     private static MockHttpServletRequestBuilder inAcme(MockHttpServletRequestBuilder request) {
         return request.header("X-Mindconnect-Namespace", ACME.value());
     }

@@ -14,6 +14,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import org.slf4j.Logger;
@@ -93,12 +94,10 @@ public class McpGatewayUiService {
     }
 
     @UiGet("/{id}")
-    public UiPage edit(String id) {
-        return serverIdOf(id).flatMap(admin::findById)
-                .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null,
-                null,
-                                admin.discovery(registration.id()), mcpTargetForm).render())
-                .orElseGet(this::list);
+    public UiResponse edit(String id) {
+        return UiResponse.page(serverIdOf(id).flatMap(admin::findById)
+                .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null,
+                        null, null, admin.discovery(registration.id()), mcpTargetForm).render()));
     }
 
     private Optional<McpServerId> serverIdOf(String value) {
@@ -146,10 +145,10 @@ public class McpGatewayUiService {
     }
 
     @UiPost("/api/{id}/refresh")
-    public UiPage refresh(String id) {
-        McpServerId server = McpServerId.of(id);
-        admin.refresh(server);
-        gateway.tools(server);
+    public UiResponse refresh(String id) {
+        Optional<McpServerId> server = serverIdOf(id).filter(known -> admin.findById(known).isPresent());
+        server.ifPresent(admin::refresh);
+        server.ifPresent(gateway::tools);
         return edit(id);
     }
 

@@ -12,7 +12,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,28 +40,28 @@ public class RegistryCatalogUiService {
     }
 
     @UiGet("/{id}")
-    public UiPage browse(String id) {
+    public UiResponse browse(String id) {
         return browse(id, null, null);
     }
 
     @UiPost("/api/{id}/search")
-    public UiPage search(String id, Map<String, Object> body) {
+    public UiResponse search(String id, Map<String, Object> body) {
         return browse(id, textOrNull(body.get("q")), typeOf(body.get("type")));
     }
 
     @UiPost("/api/{id}/refresh")
-    public UiPage refresh(String id) {
+    public UiResponse refresh(String id) {
         registryScreen.sourceIdOf(id).ifPresent(registry::refresh);
         return browse(id, null, null);
     }
 
     @UiPost("/api/{id}/install/{entryId}")
-    public UiPage install(String id, String entryId,
+    public UiResponse install(String id, String entryId,
                           @UiQuery(fallback = "SKIP_EXISTING") String mode,
                           @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         String query = body == null ? null : textOrNull(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
@@ -78,11 +78,11 @@ public class RegistryCatalogUiService {
     }
 
     @UiPost("/api/{id}/install-group/{kind}")
-    public UiPage installGroup(String id, String kind,
+    public UiResponse installGroup(String id, String kind,
                                @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         String query = body == null ? null : textOrNull(body.get("q"));
         RegistryItemType type = typeOf(body == null ? null : body.get("type"));
@@ -114,14 +114,14 @@ public class RegistryCatalogUiService {
                 .toList();
     }
 
-    private UiPage browse(String id, String query, RegistryItemType type) {
+    private UiResponse browse(String id, String query, RegistryItemType type) {
         return browse(id, query, type, null);
     }
 
-    private UiPage browse(String id, String query, RegistryItemType type, RegistryOutcome outcome) {
+    private UiResponse browse(String id, String query, RegistryItemType type, RegistryOutcome outcome) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         RegistrySource source = found.get();
         RegistryIndex index;
@@ -129,25 +129,25 @@ public class RegistryCatalogUiService {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
             log.warn("Reading the registry {} failed: {}", source.coordinates(), e.getMessage());
-            return new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render();
+            return UiResponse.page(new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render());
         }
         List<RegistryEntry> entries = index.search(query, type);
-        return new RegistryBrowsePage(source, index, entries, query, type, registry::status,
-                        outcome).render();
+        return UiResponse.page(new RegistryBrowsePage(source, index, entries, query, type, registry::status,
+                        outcome).render());
     }
 
     @UiGet("/{id}/entry/{entryId}")
-    public UiPage entry(String id, String entryId) {
+    public UiResponse entry(String id, String entryId) {
         return entryPage(id, entryId, null, null, null);
     }
 
     @UiPost("/api/{id}/import/{entryId}")
-    public UiPage importEntry(String id, String entryId,
+    public UiResponse importEntry(String id, String entryId,
                               @UiQuery(fallback = "SKIP_EXISTING") String mode,
                               @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         Set<String> excluded = RegistryEntryPage.excludedFrom(body);
         try {
@@ -160,11 +160,11 @@ public class RegistryCatalogUiService {
     }
 
     @UiPost("/api/{id}/remove/{entryId}")
-    public UiPage removeEntry(String id, String entryId,
+    public UiResponse removeEntry(String id, String entryId,
                               @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         Set<String> kept = RegistryEntryPage.excludedFrom(body);
         try {
@@ -176,22 +176,22 @@ public class RegistryCatalogUiService {
         }
     }
 
-    private UiPage entryPage(String id, String entryId, Set<String> excluded,
+    private UiResponse entryPage(String id, String entryId, Set<String> excluded,
                              ImportReport report, String error) {
         Optional<RegistrySource> found = registryScreen.source(id);
         if (found.isEmpty()) {
-            return registryScreen.list();
+            return UiResponse.notFound();
         }
         RegistrySource source = found.get();
         RegistryIndex index;
         try {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
-            return new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render();
+            return UiResponse.page(new RegistryUnreadablePage(source, RegistryUiService.screenMessageOf(e)).render());
         }
         Optional<RegistryEntry> entry = index.find(entryId);
         if (entry.isEmpty()) {
-            return browse(id, null, null);
+            return UiResponse.notFound();
         }
         RegistryService.PackageContents contents = null;
         String contentsError = null;
@@ -203,8 +203,8 @@ public class RegistryCatalogUiService {
                 contentsError = RegistryUiService.screenMessageOf(e);
             }
         }
-        return new RegistryEntryPage(source, index, entry.get(), registry::status,
-                        contents, contentsError, excluded, report, error).render();
+        return UiResponse.page(new RegistryEntryPage(source, index, entry.get(), registry::status,
+                        contents, contentsError, excluded, report, error).render());
     }
 
     private static String textOrNull(Object value) {

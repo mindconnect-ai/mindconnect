@@ -7,6 +7,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.model.UiPage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,10 +38,9 @@ public class RegistryUiService {
     }
 
     @UiGet("/{id}/edit")
-    public UiPage edit(String id) {
-        return source(id)
-                .map(source -> new RegistrySourceFormPage(RegistrySourceDraft.of(source), false, null).render())
-                .orElseGet(this::list);
+    public UiResponse edit(String id) {
+        return UiResponse.page(source(id)
+                .map(source -> new RegistrySourceFormPage(RegistrySourceDraft.of(source), false, null).render()));
     }
 
     @UiPost("/api/save")
