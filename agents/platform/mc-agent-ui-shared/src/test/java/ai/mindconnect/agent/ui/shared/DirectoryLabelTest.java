@@ -10,8 +10,8 @@ class DirectoryLabelTest {
 
     @Test
     void aRootIsNamedByItsPath() {
-        assertThat(DirectoryLabel.name("/srv/users/u/app")).isEqualTo("app");
-        assertThat(DirectoryLabel.name("/")).isEqualTo("/");
+        assertThat(DirectoryLabel.lastPathSegment("/srv/users/u/app")).isEqualTo("app");
+        assertThat(DirectoryLabel.lastPathSegment("/")).isEqualTo("/");
     }
 
     @Test

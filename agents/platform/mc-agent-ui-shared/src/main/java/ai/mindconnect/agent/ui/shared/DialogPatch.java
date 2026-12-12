@@ -6,12 +6,12 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiTrigger;
 
 /**
- * Opens a dialog over the page, in place of one with the same id, and closes
- * it again in the browser without a server call.
+ * Shared by chat and admin UI: opens a dialog over the page in place of one with the same id, and
+ * closes it in the browser without a server call.
  */
 public final class DialogPatch {
 
-    private static final String DIALOGS = "sui-dialogs";
+    private static final String DIALOG_CONTAINER_ID = "sui-dialogs";
 
     private DialogPatch() {
     }
@@ -24,14 +24,12 @@ public final class DialogPatch {
         return open(dialog(id, title, body).withCssClass("sui-dialog--wide"));
     }
 
-    /** {@code dialog} must carry its id. */
-    public static UiPatch open(UiDialog dialog) {
+    public static UiPatch open(UiDialog dialogWithId) {
         return UiPatch.of()
-                .patch(UiPatch.Operation.remove(dialog.getId()))
-                .patch(UiPatch.Operation.append(DIALOGS, dialog));
+                .patch(UiPatch.Operation.remove(dialogWithId.getId()))
+                .patch(UiPatch.Operation.append(DIALOG_CONTAINER_ID, dialogWithId));
     }
 
-    /** The trigger of a Close or Cancel button: removes the dialog in the browser. */
     public static UiTrigger close(String id) {
         return UiTrigger.patch(UiPatch.Operation.remove(id));
     }

@@ -10,21 +10,11 @@ import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Answers whether a session is the caller's chat. A session id travels in
- * URLs, logs and the DOM, so the id alone must not open a chat; a session that
- * is not the caller's is reported as not existing.
- *
- * <p>Whether a session is the caller's to chat in is the installation's access
- * policy's answer to {@code WRITE}, through {@link SessionAccess#owned}:
- * by the default rules their own session, and another user's only for an
- * overseer where the installation lets admins write into other users' sessions.
- *
- * <p>A channel ({@code msg-list-<sessionId>}) is owned exactly when the
- * session it names is.
+ * Chat UI: decides whether a session or its message-list channel is the caller's chat; one that is
+ * not is reported as not existing.
  */
 public class SessionOwnership {
 
-    /** The channel prefix the chat page uses for its message list stream. */
     public static final String CHANNEL_PREFIX = "msg-list-";
 
     private final SessionAccess sessionAccess;
@@ -33,7 +23,6 @@ public class SessionOwnership {
         this.sessionAccess = new SessionAccess(registry, new Oversight(registry));
     }
 
-    /** The session, if the caller may chat in it; else empty, as for one that does not exist. */
     public Optional<ManagedSession> owned(SessionId sessionId, UserId user) {
         return sessionAccess.owned(sessionId, user);
     }
@@ -50,7 +39,6 @@ public class SessionOwnership {
         return CHANNEL_PREFIX + sessionId.value();
     }
 
-    /** The session a chat channel belongs to; empty for any other channel shape. */
     public static Optional<SessionId> sessionIdOf(String channelId) {
         if (channelId == null || !channelId.startsWith(CHANNEL_PREFIX)) {
             return Optional.empty();

@@ -21,112 +21,78 @@ import java.util.TreeSet;
 import java.util.function.BiFunction;
 
 /**
- * What an agent may reach for, as a picker of every tool there is: behind the
- * chat composer's "+ &rarr; Tools" and behind "Choose tools" on an agent's
- * Tools tab. It does not know which agent it edits; the caller hands in what
- * a click does.
- *
- * <p>Tool search is not a setting of its own: the agent has it exactly when
- * something is set to Search, and it finds exactly those. A group's switch
- * sets the tools the group holds now; one added later starts off.
- *
- * <p>No Apply: every click is its own request. A group opens when something
- * in it is on or searchable, so an agent's actual reach is visible without a
- * click.
+ * Chat composer's "+ → Tools" and an agent's "Choose tools": the picker of every tool with
+ * Off/On/Search per tool and per group, each click its own request.
  */
 public final class ToolPickerComponent {
 
     private ToolPickerComponent() {}
 
-    /**
-     * Stable, so a toggle can REPLACE it in place. The {@code chat-} ids are
-     * what {@code chat-ui.css} styles, on the admin's pages too.
-     */
     public static final String BODY_ID = "chat-tools-body";
 
+    private static final String NO_LABEL_THE_COLLAPSE_SUMMARY_IS_THE_HEADING = "";
+
     public enum ToolState {
-        /** Not bound: the agent cannot use it. */
         OFF,
-        /** Bound and offered to the model from the first step on. */
         ON,
-        /** Bound as deferred: in the context only once tool search found it. */
         SEARCH
     }
 
-    /**
-     * @param byGroup   every tool the agent may be given, by rubric
-     * @param states    the tools the agent binds, and how; a missing name is off
-     * @param subgroups tool name &rarr; the finer source it comes from (an MCP
-     *                  server, a workflow), for the rows that have one
-     * @param toolClick what choosing a state for one tool does: tool name, state &rarr; trigger
-     * @param groupClick what choosing a state for a whole group does: group, state &rarr; trigger
-     */
-    public static UiNode node(Map<String, ? extends Collection<String>> byGroup,
-                              Map<String, ToolState> states, Map<String, String> subgroups,
+    public static UiNode node(Map<String, ? extends Collection<String>> toolNamesByGroup,
+                              Map<String, ToolState> toolStatesByName, Map<String, String> subgroupByToolName,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick) {
-        return node(byGroup, states, subgroups, toolClick, groupClick, ConnectionChipComponent.ForPicker.NONE);
+        return node(toolNamesByGroup, toolStatesByName, subgroupByToolName, toolClick, groupClick, ConnectionChipComponent.ForPicker.NONE);
     }
 
-    /**
-     * With the accounts the groups run on: a group's chips sit in its heading,
-     * and the check — fired once the picker is on screen — brings them back
-     * with each account tried out.
-     */
-    public static UiNode node(Map<String, ? extends Collection<String>> byGroup,
-                              Map<String, ToolState> states, Map<String, String> subgroups,
+    public static UiNode node(Map<String, ? extends Collection<String>> toolNamesByGroup,
+                              Map<String, ToolState> toolStatesByName, Map<String, String> subgroupByToolName,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick,
-                              ConnectionChipComponent.ForPicker forPicker) {
+                              ConnectionChipComponent.ForPicker connectionChips) {
         var body = UiStack.of(BODY_ID).gap(12);
-        Map<String, UiNode> chips = forPicker.chips();
+        Map<String, UiNode> chipRowByGroup = connectionChips.chipsByGroup();
 
-        // Counted over the rows the picker shows, as onCount does.
-        var shown = offered(byGroup);
-        long on = count(shown, states, ToolState.ON);
-        long searchable = count(shown, states, ToolState.SEARCH);
+        var toolNamesShown = offered(toolNamesByGroup);
+        long on = count(toolNamesShown, toolStatesByName, ToolState.ON);
+        long searchable = count(toolNamesShown, toolStatesByName, ToolState.SEARCH);
         var groups = UiList.of("chat-tools-groups",
-                "Tools · " + on + " on, " + searchable + " by search, " + shown.size() + " available")
+                "Tools · " + on + " on, " + searchable + " by search, " + toolNamesShown.size() + " available")
                 .icon("wrench");
 
-        new TreeMap<String, Collection<String>>(byGroup).forEach((group, names) -> {
+        new TreeMap<String, Collection<String>>(toolNamesByGroup).forEach((group, names) -> {
             var sorted = new TreeSet<>(names);
-            long reachable = sorted.stream().filter(states::containsKey).count();
-            String gid = "chat-tool-group-" + slug(group);
-            // Empty label: the collapse summary is the heading, and a label
-            // would repeat the group name inside the open section.
-            var rows = UiList.of(gid + "-rows", "");
+            long reachable = sorted.stream().filter(toolStatesByName::containsKey).count();
+            String groupNodeId = "chat-tool-group-" + slug(group);
+            var rows = UiList.of(groupNodeId + "-rows", NO_LABEL_THE_COLLAPSE_SUMMARY_IS_THE_HEADING);
             for (String name : sorted) {
-                rows.item(row(group, name, subgroups.get(name),
-                        states.getOrDefault(name, ToolState.OFF), toolClick));
+                rows.item(row(group, name, subgroupByToolName.get(name),
+                        toolStatesByName.getOrDefault(name, ToolState.OFF), toolClick));
             }
             String heading = displayGroup(group) + "  ·  " + reachable + " of " + sorted.size();
-            var groupItem = UiList.Item.of(gid, "").content(rows);
-            UiNode chipRow = chips.get(group);
+            var groupItem = UiList.Item.of(groupNodeId, "").content(rows);
+            UiNode chipRow = chipRowByGroup.get(group);
             if (chipRow == null) {
-                groupItem.collapsible(heading, reachable > 0, gid + "-sum");
+                groupItem.collapsible(heading, reachable > 0, groupNodeId + "-sum");
             } else {
-                // The chips go under the name: the group's switch sits on the name's line.
-                groupItem.collapsible(UiStack.of(gid + "-heading").direction(UiStack.Direction.VERTICAL).gap(4)
-                        .child(UiText.of(gid + "-sum", heading))
+                groupItem.collapsible(UiStack.of(groupNodeId + "-heading").direction(UiStack.Direction.VERTICAL).gap(4)
+                        .child(UiText.of(groupNodeId + "-sum", heading))
                         .child(chipRow)
                         .withCssClass("chat-conn-heading"), reachable > 0);
             }
-            // The group's switch shows a state only when all its tools share it.
-            var common = sorted.stream().map(n -> states.getOrDefault(n, ToolState.OFF))
+            var distinctStatesInGroup = sorted.stream().map(name -> toolStatesByName.getOrDefault(name, ToolState.OFF))
                     .distinct().toList();
-            segments(groupItem, "tool-group-" + slug(group), common.size() == 1 ? common.get(0) : null,
+            segments(groupItem, "tool-group-" + slug(group), distinctStatesInGroup.size() == 1 ? distinctStatesInGroup.get(0) : null,
                     List.of(ToolState.values()), ToolPickerComponent::label,
-                    s -> groupClick.apply(group, s));
+                    state -> groupClick.apply(group, state));
             groups.item(groupItem);
         });
         body.child(groups);
 
-        if (forPicker.check() != null) {
-            // chat-ui.js clicks it once it is on screen: the picker opens at once, the checks follow.
-            UiText checkNow = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
-            checkNow.setOnClick(forPicker.check());
-            body.child(checkNow.hidden());
+        if (connectionChips.recheck() != null) {
+            UiText connectionCheckAutoClickedByChatUiJs = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
+            connectionCheckAutoClickedByChatUiJs.setOnClick(connectionChips.recheck());
+            body.child(connectionCheckAutoClickedByChatUiJs.hidden());
         }
 
         if (searchable > 0) {
@@ -145,52 +111,39 @@ public final class ToolPickerComponent {
         return states;
     }
 
-    /**
-     * Every tool the registry hands out, by group, without the tools the
-     * session's plugins offer by themselves ({@code derived}): a row for them
-     * would be a switch that argues with the sub-agent picker or with Search.
-     */
-    public static TreeMap<String, Set<String>> offeredByGroup(ToolRegistry toolRegistry, Set<String> derived) {
-        var byGroup = new TreeMap<String, Set<String>>();
+    public static TreeMap<String, Set<String>> offeredByGroup(ToolRegistry toolRegistry, Set<String> toolsThePluginsOfferThemselves) {
+        var toolNamesByGroup = new TreeMap<String, Set<String>>();
         toolRegistry.toolNamesByGroup().forEach((group, names) -> {
             var visible = new TreeSet<>(names);
-            visible.removeAll(derived);
-            if (!visible.isEmpty()) byGroup.put(group, visible);
+            visible.removeAll(toolsThePluginsOfferThemselves);
+            if (!visible.isEmpty()) toolNamesByGroup.put(group, visible);
         });
-        return byGroup;
+        return toolNamesByGroup;
     }
 
-    /** Tool name &rarr; the finer source the registry names for it, for the offered tools that have one. */
     public static Map<String, String> subgroups(ToolRegistry toolRegistry,
-                                                Map<String, ? extends Collection<String>> byGroup) {
+                                                Map<String, ? extends Collection<String>> toolNamesByGroup) {
         var subgroups = new HashMap<String, String>();
-        byGroup.values().forEach(names -> names.forEach(name -> {
+        toolNamesByGroup.values().forEach(names -> names.forEach(name -> {
             String subgroup = toolRegistry.subgroupOf(name);
             if (subgroup != null && !subgroup.isBlank()) subgroups.put(name, subgroup);
         }));
         return subgroups;
     }
 
-    public static Set<String> offered(Map<String, ? extends Collection<String>> byGroup) {
+    public static Set<String> offered(Map<String, ? extends Collection<String>> toolNamesByGroup) {
         var names = new TreeSet<String>();
-        if (byGroup != null) byGroup.values().forEach(names::addAll);
+        if (toolNamesByGroup != null) toolNamesByGroup.values().forEach(names::addAll);
         return names;
     }
 
-    /**
-     * The picker's "on" count and the "+" menu's Tools badge, in one place so
-     * the two cannot differ. Counted over the rows the picker shows: a binding
-     * the registry cannot resolve here has no row and never reaches the model.
-     *
-     * @param offered every tool name the registry can hand out
-     */
-    public static int onCount(ManagedAgent agent, Collection<String> offered) {
-        return (int) count(offered, states(agent), ToolState.ON);
+    public static int onCount(ManagedAgent agent, Collection<String> offeredToolNames) {
+        return (int) count(offeredToolNames, states(agent), ToolState.ON);
     }
 
     private static long count(Collection<String> offered, Map<String, ToolState> states, ToolState state) {
         return offered == null ? 0
-                : offered.stream().distinct().filter(n -> states.get(n) == state).count();
+                : offered.stream().distinct().filter(toolName -> states.get(toolName) == state).count();
     }
 
     private static UiList.Item row(String group, String name, String subgroup, ToolState state,
@@ -199,7 +152,7 @@ public final class ToolPickerComponent {
                 .icon(groupIcon(group))
                 .description(subgroup == null || subgroup.isBlank() ? null : "from " + subgroup);
         segments(item, "tool-" + slug(name), state, List.of(ToolState.values()),
-                ToolPickerComponent::label, s -> click.apply(name, s));
+                ToolPickerComponent::label, chosenState -> click.apply(name, chosenState));
         return item;
     }
 
@@ -211,11 +164,6 @@ public final class ToolPickerComponent {
         };
     }
 
-    /**
-     * A segmented switch; the current choice has no trigger, and with
-     * {@code current} {@code null} every choice is a click away. The ids carry
-     * the choice, so the buttons stay apart when a redraw morphs them in place.
-     */
     public static <T extends Enum<T>> void segments(UiList.Item item, String idPrefix, T current,
                                              List<T> choices,
                                              java.util.function.Function<T, String> label,
@@ -228,18 +176,15 @@ public final class ToolPickerComponent {
         }
     }
 
-    /** Groups are lowercase machine names ({@code files}, {@code web}); capitalize for display. */
     public static String displayGroup(String group) {
         if (group == null || group.isBlank()) return "General";
         return Character.toUpperCase(group.charAt(0)) + group.substring(1);
     }
 
-    /** A node id has to survive being a DOM id — a tool name or a group need not. */
     public static String slug(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("\\W+", "-");
     }
 
-    /** An unknown group gets the generic toolbox. */
     static String groupIcon(String group) {
         return switch (group == null ? "" : group) {
             case "files" -> "folder";

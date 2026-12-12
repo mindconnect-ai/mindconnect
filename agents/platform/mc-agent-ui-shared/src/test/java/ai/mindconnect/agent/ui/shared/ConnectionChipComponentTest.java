@@ -91,7 +91,7 @@ class ConnectionChipComponentTest {
     void aUsableAccountShowsItsTitleAndName_aGroupWithoutAccountsShowsNoChip() throws Exception {
         accounts.add(new Account("microsoft", "alice@example.com", State.CONNECTED, null));
 
-        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chips();
+        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chipsByGroup();
 
         assertThat(shown).containsOnlyKeys("office", "ssh");
         assertThat(json(shown.get("office")))
@@ -105,7 +105,7 @@ class ConnectionChipComponentTest {
         accounts.add(new Account("microsoft", "alice@example.com", State.EXPIRED, "token revoked"));
         accounts.add(new Account("ssh", "Box", State.ERROR, "Permission denied"));
 
-        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chips();
+        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chipsByGroup();
 
         assertThat(json(shown.get("office")))
                 .contains("⚠ Microsoft account: expired ·", "chat-conn-chip--warn", "\"label\":\"Reconnect\"")
@@ -115,7 +115,7 @@ class ConnectionChipComponentTest {
 
     @Test
     void noAccountAtAllOffersToConnectOne() throws Exception {
-        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chips();
+        var shown = chips.forPicker(ALICE, tools.toolNamesByGroup()).chipsByGroup();
 
         assertThat(json(shown.get("ssh")))
                 .contains("Not connected ·", "\"label\":\"Connect\"", "chat-conn-chip--missing");
@@ -131,7 +131,7 @@ class ConnectionChipComponentTest {
         assertThat(patch).contains("\"op\":\"REPLACE\"", "\"targetId\":\"" + ConnectionChipComponent.chipsId("ssh") + "\"")
                 .contains("✓ SSH server · Box")
                 .doesNotContain(ConnectionChipComponent.chipsId("web"));
-        assertThat(chips.check(List.of("office", "ssh")).getUrl())
+        assertThat(chips.recheckTrigger(List.of("office", "ssh")).getUrl())
                 .isEqualTo(ConnectionChipComponent.CHECK_URL + "?group=office&group=ssh");
     }
 
@@ -167,7 +167,7 @@ class ConnectionChipComponentTest {
     void aHostThatKeepsNoAccountsShowsNothing() {
         var none = new ConnectionChipComponent(tools, ChatConnectionSource.NONE);
 
-        assertThat(none.forPicker(ALICE, tools.toolNamesByGroup()).chips()).isEmpty();
+        assertThat(none.forPicker(ALICE, tools.toolNamesByGroup()).chipsByGroup()).isEmpty();
         assertThat(none.badge(ALICE, List.of("ssh_run"))).isEmpty();
     }
 }

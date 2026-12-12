@@ -3,7 +3,7 @@ package ai.mindconnect.agent.ui.shared;
 import java.util.List;
 import java.util.Map;
 
-/** Wraps the JSON body sent by collectNode(), providing typed accessors. */
+/** Shared by chat and admin UI: the JSON body a form posts (collectNode()), with typed accessors. */
 public record FormBody(Map<String, Object> data) {
 
     public String str(String key) {

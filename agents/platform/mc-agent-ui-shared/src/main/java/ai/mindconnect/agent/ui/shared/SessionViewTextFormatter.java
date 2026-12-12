@@ -3,9 +3,7 @@ package ai.mindconnect.agent.ui.shared;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Time format and text helpers the chat and the admin session views share.
- */
+/** Shared by chat and admin session views: time format and one-line preview text. */
 public final class SessionViewTextFormatter {
 
     public static final DateTimeFormatter DT_FMT =
@@ -13,10 +11,9 @@ public final class SessionViewTextFormatter {
 
     private SessionViewTextFormatter() {}
 
-    /** One line for a list-item description. */
-    public static String previewOf(String s) {
-        if (s == null) return "";
-        String oneLine = s.replaceAll("\\s+", " ").trim();
+    public static String previewOf(String text) {
+        if (text == null) return "";
+        String oneLine = text.replaceAll("\\s+", " ").trim();
         return oneLine.length() <= 120 ? oneLine : oneLine.substring(0, 117) + "…";
     }
 
