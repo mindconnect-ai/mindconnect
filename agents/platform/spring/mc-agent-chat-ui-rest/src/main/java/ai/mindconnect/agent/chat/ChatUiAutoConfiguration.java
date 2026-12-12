@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat;
 
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;

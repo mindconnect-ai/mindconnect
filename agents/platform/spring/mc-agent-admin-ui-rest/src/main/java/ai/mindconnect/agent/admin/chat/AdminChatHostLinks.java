@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.chat;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 
 import java.util.List;
 

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui.rest;
 
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;

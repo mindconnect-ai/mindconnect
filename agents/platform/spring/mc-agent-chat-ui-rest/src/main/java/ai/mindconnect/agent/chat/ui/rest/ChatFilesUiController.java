@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.chat.ui.rest;
 
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.api.rest.controller.StoredFileResponse;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;

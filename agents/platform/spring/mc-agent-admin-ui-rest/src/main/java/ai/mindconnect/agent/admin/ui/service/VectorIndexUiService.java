@@ -7,7 +7,7 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.page.VectorIndexFormPage;
 import ai.mindconnect.agent.api.service.VectorStoreManagementService;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;

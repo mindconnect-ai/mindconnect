@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.model.UiList;
 
 import ai.mindconnect.agent.SessionId;
 
-import static ai.mindconnect.agent.chat.ui.SessionViewTextFormatter.previewOf;
+import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.previewOf;
 
 /**
  * Master list of the working-memory inspector: instructions, summary and every

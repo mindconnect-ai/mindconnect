@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.admin.ui.page.AgentDetailPage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.agent.loop.domain.ToolBinding;

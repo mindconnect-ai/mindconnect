@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.chat.ui.component;
+package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -216,7 +216,7 @@ public final class ToolPickerComponent {
      * {@code current} {@code null} every choice is a click away. The ids carry
      * the choice, so the buttons stay apart when a redraw morphs them in place.
      */
-    static <T extends Enum<T>> void segments(UiList.Item item, String idPrefix, T current,
+    public static <T extends Enum<T>> void segments(UiList.Item item, String idPrefix, T current,
                                              List<T> choices,
                                              java.util.function.Function<T, String> label,
                                              java.util.function.Function<T, UiTrigger> click) {
@@ -229,13 +229,13 @@ public final class ToolPickerComponent {
     }
 
     /** Groups are lowercase machine names ({@code files}, {@code web}); capitalize for display. */
-    static String displayGroup(String group) {
+    public static String displayGroup(String group) {
         if (group == null || group.isBlank()) return "General";
         return Character.toUpperCase(group.charAt(0)) + group.substring(1);
     }
 
     /** A node id has to survive being a DOM id — a tool name or a group need not. */
-    static String slug(String value) {
+    public static String slug(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("\\W+", "-");
     }
 

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.chat.ui;
+package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.ui.model.UiNode;
 

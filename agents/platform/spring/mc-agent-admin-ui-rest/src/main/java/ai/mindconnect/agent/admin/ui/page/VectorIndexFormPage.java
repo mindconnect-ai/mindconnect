@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.page;
 import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.admin.ui.AdminPage;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiFieldGroup;

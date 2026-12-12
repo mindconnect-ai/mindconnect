@@ -5,7 +5,7 @@ import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.service.NamespaceMembers;
 import ai.mindconnect.agent.admin.ui.component.EnvironmentVariables;
 import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.admin.service.ToolTestService;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;

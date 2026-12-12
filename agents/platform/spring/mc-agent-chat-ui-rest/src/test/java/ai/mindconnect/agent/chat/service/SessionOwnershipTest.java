@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.service;
 
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;

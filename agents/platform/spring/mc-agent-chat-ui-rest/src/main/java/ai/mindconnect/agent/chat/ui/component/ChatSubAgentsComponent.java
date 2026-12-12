@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;

@@ -11,13 +11,13 @@
         <relativePath>../../mc-agents-parent/pom.xml</relativePath>
     </parent>
 
-    <artifactId>mc-agent-chat-ui-service</artifactId>
-    <name>mc-agent-chat-ui-service</name>
+    <artifactId>mc-agent-ui-shared</artifactId>
+    <name>mc-agent-ui-shared</name>
     <packaging>jar</packaging>
     <description>
-        The parts of the chat UI that know no web framework and that the admin UI
-        uses too: the form body, the tool picker, the connection chips, whose
-        session a chat is. mc-agent-chat-ui-rest serves the chat with Spring.
+        What the admin UI and the chat UI both use, without a web framework: the
+        form body, the component contract, the tool picker, the connection chips,
+        the host links, whose session a chat is. Only what both UIs use lives here.
     </description>
 
     <dependencies>

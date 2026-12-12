@@ -8,7 +8,7 @@ import ai.mindconnect.agent.admin.ui.service.NamespaceUiService;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiDialog;

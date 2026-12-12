@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -8,7 +9,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.chat.ChatFixture;
 import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
-import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.service;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.service.NamespaceMembers;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.service.MigrationService.EntityType;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.admin.service.MigrationService.PendingMigration;
 import ai.mindconnect.agent.admin.service.MigrationService.Status;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiColumn;
 import ai.mindconnect.ui.model.UiList;

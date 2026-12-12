@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;

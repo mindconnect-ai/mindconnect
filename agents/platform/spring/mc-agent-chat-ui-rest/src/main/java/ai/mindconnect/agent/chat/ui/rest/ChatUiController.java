@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.chat.ui.rest;
 
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
+import ai.mindconnect.agent.ui.shared.ConnectionChips;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import java.util.Optional;
 
 import ai.mindconnect.agent.api.service.dto.InterruptionAnswerJson;
@@ -8,9 +11,9 @@ import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.service.*;
-import ai.mindconnect.agent.chat.ui.ChatConnections;
-import ai.mindconnect.agent.chat.ui.FormBody;
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatConnections;
+import ai.mindconnect.agent.ui.shared.FormBody;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.common.DomainException;
 import java.nio.file.Path;
@@ -41,7 +44,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.chat.ui.SessionViewTextFormatter;
+import ai.mindconnect.agent.ui.shared.SessionViewTextFormatter;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -63,7 +66,7 @@ import org.springframework.web.bind.annotation.*;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
-import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -9,7 +9,7 @@ import ai.mindconnect.agent.admin.ui.service.ToolCatalogUiService;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.chat.ui.ChatConnections;
+import ai.mindconnect.agent.ui.shared.ChatConnections;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.PluginRegistry;

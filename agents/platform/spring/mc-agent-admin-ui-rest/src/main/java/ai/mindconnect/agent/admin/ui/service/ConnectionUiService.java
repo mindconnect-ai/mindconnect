@@ -14,7 +14,7 @@ import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.port.in.ConnectionService;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;

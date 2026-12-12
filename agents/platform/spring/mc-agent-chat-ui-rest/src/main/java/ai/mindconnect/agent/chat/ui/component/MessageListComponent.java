@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import ai.mindconnect.agent.chat.service.SessionOwnership;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -15,7 +15,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 
-import static ai.mindconnect.agent.chat.ui.SessionViewTextFormatter.DT_FMT;
+import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.DT_FMT;
 
 /**
  * The conversation list of a chat page: the message history interleaved with

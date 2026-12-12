@@ -9,7 +9,7 @@ import java.util.List;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;
 import ai.mindconnect.ui.model.UiMenuButton;
 import ai.mindconnect.ui.model.UiMenuItem;

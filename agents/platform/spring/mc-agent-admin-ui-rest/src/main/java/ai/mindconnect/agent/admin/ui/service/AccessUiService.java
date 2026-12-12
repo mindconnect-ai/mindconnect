@@ -5,7 +5,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiField;

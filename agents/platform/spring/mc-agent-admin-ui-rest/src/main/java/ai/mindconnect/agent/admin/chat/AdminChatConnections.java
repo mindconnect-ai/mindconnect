@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.chat;
 
 import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.chat.ui.ChatConnections;
+import ai.mindconnect.agent.ui.shared.ChatConnections;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;

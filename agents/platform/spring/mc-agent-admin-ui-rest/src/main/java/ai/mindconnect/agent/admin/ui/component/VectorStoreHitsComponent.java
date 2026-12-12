@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.api.service.VectorStoreManagementService.Hit;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;

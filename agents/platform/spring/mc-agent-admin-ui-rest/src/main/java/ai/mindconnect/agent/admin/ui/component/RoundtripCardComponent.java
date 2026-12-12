@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 
-import static ai.mindconnect.agent.chat.ui.SessionViewTextFormatter.codeBlock;
+import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.codeBlock;
 
 /**
  * One LLM-call roundtrip as Request / Response / Raw SSE tabs, each tool call

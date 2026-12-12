@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.chat.service;
+package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;

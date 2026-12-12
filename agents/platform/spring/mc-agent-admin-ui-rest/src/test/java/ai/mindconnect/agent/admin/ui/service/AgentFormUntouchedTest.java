@@ -27,7 +27,7 @@ import ai.mindconnect.agent.management.initialdata.SeedReader;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;

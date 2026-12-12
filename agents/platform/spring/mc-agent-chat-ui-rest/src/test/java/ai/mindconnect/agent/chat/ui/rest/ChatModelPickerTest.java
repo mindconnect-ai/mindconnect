@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

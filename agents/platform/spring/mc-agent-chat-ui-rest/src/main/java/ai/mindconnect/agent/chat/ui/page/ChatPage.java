@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat.ui.page;
 
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;

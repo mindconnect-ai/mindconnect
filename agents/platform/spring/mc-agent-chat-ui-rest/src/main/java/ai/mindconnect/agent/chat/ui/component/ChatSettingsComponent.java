@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat.ui.component;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.agent.chat.ui.rest.ChatUiController;

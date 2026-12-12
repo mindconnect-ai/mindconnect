@@ -61,7 +61,7 @@
         <!-- What this UI shares with the admin UI, without Spring. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-chat-ui-service</artifactId>
+            <artifactId>mc-agent-ui-shared</artifactId>
         </dependency>
         <!-- Semantic UI (from the standalone mc-semantic-ui repo) -->
         <dependency>

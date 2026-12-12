@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.component;
 import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.admin.ui.route.AgentToolTestRoutes;
 import ai.mindconnect.agent.admin.service.ToolTestService;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;

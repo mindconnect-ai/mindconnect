@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiList;

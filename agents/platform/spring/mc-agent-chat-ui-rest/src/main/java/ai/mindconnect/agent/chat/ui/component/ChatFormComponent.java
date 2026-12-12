@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.chat.ui.component;
 
-import ai.mindconnect.agent.chat.service.SessionOwnership;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
+import ai.mindconnect.agent.ui.shared.DirectoryLabel;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.agent.chat.ui.rest.ChatUiController;
 import ai.mindconnect.agent.chat.ui.rest.RunningTurnUiController;

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.page;
 
 import ai.mindconnect.agent.admin.ui.AdminPage;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.component.DirectoryLabel;
+import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;

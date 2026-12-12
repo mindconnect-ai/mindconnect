@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.component;
 
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.ui.model.UiAction;

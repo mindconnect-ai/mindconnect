@@ -6,7 +6,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.llm.management.domain.LlmCost;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiColumn;
 import ai.mindconnect.ui.model.UiField;

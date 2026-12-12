@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.chat.ui;
+package ai.mindconnect.agent.ui.shared;
 
 import java.util.List;
 import java.util.Map;

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.admin.ui.page.LlmConfigDetailPage;
 import ai.mindconnect.agent.admin.ui.page.LlmConfigFormPage;
 import ai.mindconnect.agent.admin.ui.page.LlmConfigListPage;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;

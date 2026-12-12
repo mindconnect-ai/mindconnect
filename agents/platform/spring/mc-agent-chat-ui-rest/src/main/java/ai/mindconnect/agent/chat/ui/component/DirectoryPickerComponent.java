@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.view.UsageText;
 import ai.mindconnect.llm.management.domain.LlmCostText;
 import ai.mindconnect.agent.admin.service.SessionCost;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiColumn;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;

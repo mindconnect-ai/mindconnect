@@ -17,7 +17,7 @@ import java.util.function.Predicate;
 
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.ChatHostLinks;
+import ai.mindconnect.agent.ui.shared.ChatHostLinks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;

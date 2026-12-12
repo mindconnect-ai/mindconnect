@@ -10,7 +10,7 @@ import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
-import ai.mindconnect.agent.chat.ui.FormBody;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiNode;

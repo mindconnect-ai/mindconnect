@@ -4,7 +4,7 @@ import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.service.FileUsageService.FileUsage;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDialog;

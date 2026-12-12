@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.route;
 
 import ai.mindconnect.agent.admin.ui.page.NamespacesPage;
-import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.model.UiTrigger;
 import org.junit.jupiter.api.Test;

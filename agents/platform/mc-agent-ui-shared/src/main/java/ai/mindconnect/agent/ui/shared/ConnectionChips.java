@@ -1,11 +1,10 @@
-package ai.mindconnect.agent.chat.ui.component;
+package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.chat.ui.ChatConnections;
-import ai.mindconnect.agent.chat.ui.ChatConnections.Account;
-import ai.mindconnect.agent.chat.ui.ChatConnections.State;
+import ai.mindconnect.agent.ui.shared.ChatConnections.Account;
+import ai.mindconnect.agent.ui.shared.ChatConnections.State;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;

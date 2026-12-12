@@ -5,7 +5,7 @@ import ai.mindconnect.agent.api.rest.controller.StoredFileResponse;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;

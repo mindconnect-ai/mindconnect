@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
 import ai.mindconnect.agent.admin.ui.route.RoutePath;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.admin.ui.route.ChatRoutes;
-import ai.mindconnect.agent.chat.ui.UiComponent;
+import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.AgentId;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
