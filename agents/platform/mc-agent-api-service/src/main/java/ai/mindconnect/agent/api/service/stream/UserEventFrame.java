@@ -11,7 +11,7 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
  *
  * <table>
  *   <tr><th>type</th><th>fields</th></tr>
- *   <tr><td>{@code session_started}</td><td>{@code sessionId}, {@code agentDefinitionId}, {@code sessionType}</td></tr>
+ *   <tr><td>{@code session_started}</td><td>{@code sessionId}, {@code agentId}, {@code sessionType}</td></tr>
  *   <tr><td>{@code session_titled}</td><td>{@code sessionId}, {@code title}</td></tr>
  *   <tr><td>{@code session_status}</td><td>{@code sessionId}, {@code status}: {@code IDLE}, {@code BUSY},
  *       {@code NEEDS_APPROVAL} or {@code NEEDS_INPUT}, for the session and every session beneath it</td></tr>
@@ -19,7 +19,7 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
  * </table>
  */
 public record UserEventFrame(String type, String sessionId, String status, String title,
-                             String agentDefinitionId, String sessionType) {
+                             String agentId, String sessionType) {
 
     /** The first frame of every user stream: the stream is attached, and tells what changes from now on. */
     public record Attached(String type) {

@@ -445,7 +445,7 @@ frame is one JSON object with a `type` and the `sessionId` it is about:
 
 | type | carries |
 |---|---|
-| `session_started` | `agentDefinitionId`, `sessionType` — a top-level session was opened (sub-agent sessions do not announce themselves); `sessionType` is `chat` for a chat and another word for a session a feature opened for itself, which a chat history leaves out |
+| `session_started` | `agentId`, `sessionType` — a top-level session was opened (sub-agent sessions do not announce themselves); `sessionType` is `chat` for a chat and another word for a session a feature opened for itself, which a chat history leaves out |
 | `session_titled` | `title` — the session was renamed, or got its generated title after the first exchange |
 | `session_status` | `status` — what goes on in the session and every session beneath it now: `BUSY` (something works, also beside a call that asks already), `NEEDS_APPROVAL` (nothing works and a tool call waits for an approval), `NEEDS_INPUT` (nothing works and a question waits for the user's answer) or `IDLE`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
 | `session_deleted` | — |
