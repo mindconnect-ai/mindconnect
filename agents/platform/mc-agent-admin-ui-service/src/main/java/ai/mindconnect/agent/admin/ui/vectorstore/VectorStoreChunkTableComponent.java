@@ -34,10 +34,6 @@ final class VectorStoreChunkTableComponent implements UiComponent {
     private final Map<String, String> entryNames;
     private final Page<Chunk> found;
 
-    /**
-     * @param selected   the id of the entry the chunks are limited to; {@code null} for all
-     * @param entryNames the names of the store's entries by id, in the order the choice lists them
-     */
     public VectorStoreChunkTableComponent(String store, String query, String selected, Map<String, String> entryNames,
                                       Page<Chunk> found) {
         this.store = store;
@@ -47,7 +43,6 @@ final class VectorStoreChunkTableComponent implements UiComponent {
         this.found = found;
     }
 
-    /** What stands in the table's place when the store cannot list its chunks. */
     public static UiNode unavailable(String reason) {
         return UiText.of(ID, "The chunks cannot be listed: " + reason).withCssClass("task-card-body");
     }
@@ -65,7 +60,7 @@ final class VectorStoreChunkTableComponent implements UiComponent {
         entryNames.forEach((id, label) -> entries.add(UiField.Option.of(id, label)));
 
         UiForm searchForm = UiForm.of("vs-chunks-search", null);
-        var searchTrigger = UiTrigger.api("POST", BASE + "/stores/" + enc + "/chunks/search", "vs-chunks-search");
+        var searchTrigger = VectorStoreRoutes.searchChunks("vs-chunks-search", store);
         searchForm.field(UiField.select("entry", "", selected == null ? "" : selected, entries).asEditable()
                 .onChange(searchTrigger));
         searchForm.field(UiField.text("q", "", query).asEditable().icon("search")

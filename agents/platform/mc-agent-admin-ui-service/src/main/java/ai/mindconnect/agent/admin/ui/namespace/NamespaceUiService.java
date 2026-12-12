@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
@@ -138,7 +139,7 @@ public class NamespaceUiService {
         }
         return EnvironmentVariableComponent.saved(ENVIRONMENT_DIALOG_ID,
                 EnvironmentVariableComponent.namespaceTableId(namespace),
-                EnvironmentVariableComponent.namespaceTable(updated, NamespaceListPage.API),
+                EnvironmentVariableComponent.namespaceTable(updated),
                 "Configs in '" + id + "' referring to ${" + name + "} now use this value.");
     }
 
@@ -155,13 +156,13 @@ public class NamespaceUiService {
             return EnvironmentVariableComponent.nothingRemoved("'" + id + "' has no variable called " + name + ".");
         }
         return EnvironmentVariableComponent.removed(EnvironmentVariableComponent.namespaceTableId(namespace),
-                EnvironmentVariableComponent.namespaceTable(updated, NamespaceListPage.API),
+                EnvironmentVariableComponent.namespaceTable(updated),
                 "Configs in '" + id + "' referring to ${" + name + "} fall back to the server's value.");
     }
 
     private static UiPatch variableDialog(String id, String label, String error) {
         return EnvironmentVariableComponent.addDialog(ENVIRONMENT_DIALOG_ID, ENVIRONMENT_FORM_ID,
-                "Add variable to " + label, NamespaceListPage.API + "/" + id + "/environment", error);
+                "Add variable to " + label, NamespaceRoutes.addVariable(ENVIRONMENT_FORM_ID, id), error);
     }
 
     @UiPost("/{id}/members")

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.admin.ui.route.TaskMonitorRoutes;
 import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.api.service.TaskMonitor.Snapshot;
 import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
@@ -56,15 +57,15 @@ class TaskMonitorComponentTest {
     @Test
     void cancelIsOfferedForOwnLiveTasksOnly() throws Exception {
         String alice = json(TaskMonitorComponent.body(board(), "alice"));
-        assertThat(alice).contains(TaskMonitorComponent.cancelUrl("task_turn_1"));
-        assertThat(alice).contains(TaskMonitorComponent.cancelUrl("task_tool_1_a"));
-        assertThat(alice).doesNotContain(TaskMonitorComponent.cancelUrl("task_turn_2"));
+        assertThat(alice).contains(TaskMonitorRoutes.CANCEL.url("task_turn_1"));
+        assertThat(alice).contains(TaskMonitorRoutes.CANCEL.url("task_tool_1_a"));
+        assertThat(alice).doesNotContain(TaskMonitorRoutes.CANCEL.url("task_turn_2"));
         // finished: nothing left to cancel, whoever looks
-        assertThat(alice).doesNotContain(TaskMonitorComponent.cancelUrl("task_turn_0"));
+        assertThat(alice).doesNotContain(TaskMonitorRoutes.CANCEL.url("task_turn_0"));
 
         String bob = json(TaskMonitorComponent.body(board(), "bob"));
-        assertThat(bob).contains(TaskMonitorComponent.cancelUrl("task_turn_2"));
-        assertThat(bob).doesNotContain(TaskMonitorComponent.cancelUrl("task_turn_1"));
+        assertThat(bob).contains(TaskMonitorRoutes.CANCEL.url("task_turn_2"));
+        assertThat(bob).doesNotContain(TaskMonitorRoutes.CANCEL.url("task_turn_1"));
     }
 
     @Test

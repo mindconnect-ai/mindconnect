@@ -25,9 +25,10 @@ import java.util.Map;
  * The agents filed under their {@link ManagedAgent#group()}. No paging: the
  * list is short by design, and paging would split a rubric across pages.
  */
-final class AgentListPage {
+public final class AgentListPage {
 
-    /** The seeded rubrics in the order they earn attention; anything else follows alphabetically. */
+    public static final String NAVIGATE = "/admin/agents";
+
     private static final List<String> GROUP_ORDER = List.of("assistants", "sub-agents", "utilities",
             AgentSetting.REVIEWER_GROUP);
 
@@ -44,7 +45,7 @@ final class AgentListPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/agents", content());
+        return UiPage.of(NAVIGATE, content());
     }
 
     private UiNode content() {
@@ -89,7 +90,6 @@ final class AgentListPage {
         return list;
     }
 
-    /** Agents by rubric: the seeded order first, then any other rubric alphabetically. */
     private Map<String, List<ManagedAgent>> byGroup() {
         Map<String, List<ManagedAgent>> byGroup = new LinkedHashMap<>();
         agents.stream()
@@ -109,7 +109,7 @@ final class AgentListPage {
         return UiList.Item.of(a.id().value(), a.definition().name())
                 .labelNode(headerNode(a))
                 .description(a.definition().description())
-                .href("/admin/agents/" + a.id().value())
+                .href(NAVIGATE + "/" + a.id().value())
                 .action(UiAction.primary("chat", "Chat").icon("chat")
                         .onClick(ChatRoutes.startSession(a.id().value())))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
@@ -126,7 +126,6 @@ final class AgentListPage {
                 .direction(UiStack.Direction.HORIZONTAL)
                 .gap(8)
                 .<UiStack>withCssClass("agent-head")
-                // A labelNode hides the item's own icon slot, so the icon rides in the node.
                 .child(UiIcon.of("agent-icon-" + a.id().value(), AgentSetting.icon(a)))
                 .child(name);
         String llm = a.definition().modelSettings().model();

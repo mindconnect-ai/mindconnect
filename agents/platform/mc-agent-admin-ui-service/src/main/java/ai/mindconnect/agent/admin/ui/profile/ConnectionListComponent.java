@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.agent.admin.ui.route.ConnectionRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -32,7 +34,6 @@ import java.util.Map;
  */
 final class ConnectionListComponent {
 
-    /** The whole tab's content — replaced in place after every change. */
     public static final String ID = "profile-connections";
     public static final String FORM_ID = "connection-form";
     public static final String API = "/admin/api/connections";
@@ -61,11 +62,6 @@ final class ConnectionListComponent {
         return stack;
     }
 
-    /**
-     * One provider's card.
-     *
-     * @param testable whether the provider's source offers a test; the rows then carry a Test button
-     */
     public record Card(ConnectionSpec spec, List<Connection> connections, boolean testable) { }
 
     private static UiNode card(Card card) {
@@ -76,8 +72,6 @@ final class ConnectionListComponent {
         }
         stack.child(table(card));
         if (canAddMore(card)) {
-            // A consent page cannot be fetched into the page: a real link, in a new tab,
-            // the one way the page's click handling lets a link leave.
             for (Acquisition acquisition : spec.acquisitions()) {
                 if (!(acquisition instanceof Acquisition.Form)) {
                     stack.child(connectLink(spec, acquisition));
@@ -100,7 +94,6 @@ final class ConnectionListComponent {
         return ID + "-" + provider;
     }
 
-    /** Replaced in place after every change. */
     public static UiTable table(Card card) {
         ConnectionSpec spec = card.spec();
         List<Connection> connections = card.connections();
@@ -111,27 +104,25 @@ final class ConnectionListComponent {
                 .column(UiTable.Column.text("key", "Referred to as"))
                 .column(UiTable.Column.text("status", "Status"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .dispatch("GET", API + "/{id}/edit"));
+                        .onClick(ConnectionRoutes.editRow()));
         if (card.testable()) {
             table.rowAction(UiAction.secondary("test", "Test").icon("activity")
-                    .dispatch("POST", API + "/{id}/test"));
+                    .onClick(ConnectionRoutes.testRow()));
         }
         if (signsIn(spec)) {
-            // Primary while one of them has stopped working: that is the button the row needs.
             UiAction reconnect = connections.stream().allMatch(Connection::usable)
                     ? UiAction.secondary("reconnect", "Reconnect")
                     : UiAction.primary("reconnect", "Reconnect");
-            table.rowAction(reconnect.icon("refresh").dispatch("GET", API + "/{id}/reconnect"));
+            table.rowAction(reconnect.icon("refresh").onClick(ConnectionRoutes.reconnectRow()));
         }
         table.rowAction(UiAction.secondary("make-default", "Make default").icon("check")
-                        .dispatch("POST", API + "/{id}/default"))
+                        .onClick(ConnectionRoutes.makeDefaultRow()))
                 .rowAction(UiAction.danger("remove", "Remove").icon("delete")
                         .confirm("Remove this connection? Tools that used it stop working until you attach "
                                 + "another one.")
-                        .dispatch("DELETE", API + "/{id}"));
+                        .onClick(ConnectionRoutes.removeRow()));
 
         if (canAddMore(card)) {
-            // A form acquisition opens a dialog; a sign-in is a link under the table, see card().
             for (Acquisition acquisition : spec.acquisitions()) {
                 if (acquisition instanceof Acquisition.Form) {
                     table.action(addAction(spec, acquisition));
@@ -149,15 +140,10 @@ final class ConnectionListComponent {
         return table;
     }
 
-    /** Whether connections of this spec are made by signing in at the provider. */
     private static boolean signsIn(ConnectionSpec spec) {
         return spec.acquisitions().stream().anyMatch(Acquisition.OAuth.class::isInstance);
     }
 
-    /**
-     * Where signing in again starts. A consent page cannot be fetched into the
-     * page, so the row action opens a dialog with this as a real link.
-     */
     public static UiNode reconnect(ConnectionSpec spec, Connection connection) {
         String account = connection.settings().get(OAuthConnections.ACCOUNT_SETTING);
         String acquisitionLabel = spec.acquisitions().stream()
@@ -178,7 +164,7 @@ final class ConnectionListComponent {
     private static UiAction addAction(ConnectionSpec spec, Acquisition acquisition) {
         String id = providerId(spec.provider()) + "-add-" + acquisition.getClass().getSimpleName().toLowerCase(Locale.ROOT);
         return UiAction.primary(id, acquisition.label()).icon("add")
-                .dispatch("GET", API + "/" + spec.provider() + "/new");
+                .onClick(ConnectionRoutes.newConnection(spec.provider()));
     }
 
     private static String status(Connection connection) {
@@ -187,16 +173,11 @@ final class ConnectionListComponent {
         return connection.state().name().toLowerCase() + (detail == null ? "" : " — " + detail);
     }
 
-    /**
-     * Secrets come back empty on an edit and empty means "leave it": a password
-     * is never shown again. A signed-in connection is edited by its name alone,
-     * since none of the schema's fields belong to a token.
-     */
     public static UiForm form(ConnectionSpec spec, Connection editing, String error) {
         Schema schema = spec.form().map(Acquisition.Form::schema).orElse(null);
-        String target = editing == null
-                ? API + "/add/" + spec.provider()
-                : API + "/" + editing.id().value();
+        UiTrigger save = editing == null
+                ? ConnectionRoutes.add(FORM_ID, spec.provider())
+                : ConnectionRoutes.update(FORM_ID, editing.id().value());
 
         UiForm form = UiForm.of(FORM_ID, null)
                 .field(UiField.text("label", "Name", editing == null ? null : editing.label())
@@ -213,7 +194,7 @@ final class ConnectionListComponent {
             ParamFormFields.addTo(form, schema, null, editing == null ? Map.of() : settingsOf(editing));
         }
         form.action(UiAction.primary(FORM_ID + "-save", editing == null ? "Connect" : "Save").icon("link")
-                        .dispatch("POST", target, FORM_ID))
+                        .onClick(save))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
                         .onClick(DialogPatch.close(ConnectionUiService.DIALOG_ID)));
         if (error != null) {
@@ -222,12 +203,10 @@ final class ConnectionListComponent {
         return form;
     }
 
-    /** Credentials from a sign-in rather than the form: its edit form offers the name only. */
     public static boolean signedIn(Connection connection) {
         return connection.credentials() instanceof OAuth2UserCreds;
     }
 
-    /** Only the readable half is prefilled; a secret is never sent back to the browser. */
     private static Map<String, String> settingsOf(Connection connection) {
         return connection.settings();
     }

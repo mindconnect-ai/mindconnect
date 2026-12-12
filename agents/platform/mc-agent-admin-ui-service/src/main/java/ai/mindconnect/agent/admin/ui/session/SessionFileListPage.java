@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.admin.ui.route.SessionFileRoutes;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -42,18 +43,14 @@ import java.util.UUID;
  */
 class SessionFileListPage {
 
-    /** Entries rendered before folders stop being filled up front. */
     static final int EAGER_ENTRIES = 300;
-    /** Folder levels below a directory that are filled up front. */
     static final int EAGER_DEPTH = 3;
 
     static final String SCROLL_ID = "files-scroll";
     static final String VIEWER_ID = "files-viewer";
     static final String EDITOR_FORM_ID = "files-editor";
 
-    /** Shown as a picture. SVG is not among them: it is text, and edited as such. */
     private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "gif", "webp", "bmp", "ico");
-    /** Never edited as text, whatever their first bytes look like: documents and archives are zips. */
     private static final Set<String> BINARY = Set.of("docx", "pptx", "xlsx", "doc", "ppt", "xls", "odt", "ods", "odp",
             "zip", "jar", "gz", "tgz", "tar", "7z", "rar", "pdf", "exe", "dll", "so", "dylib", "class", "bin",
             "mp3", "mp4", "mov", "wav", "avi", "mkv", "woff", "woff2", "ttf", "otf", "sqlite", "db", "parquet");
@@ -63,7 +60,6 @@ class SessionFileListPage {
 
     private final SessionId sessionId;
     private final SessionFileBrowser sessionFileBrowser;
-    /** Entries rendered so far — the budget for filling folders up front. */
     private int rendered;
 
     public SessionFileListPage(SessionId sessionId, SessionFileBrowser sessionFileBrowser) {
@@ -85,7 +81,6 @@ class SessionFileListPage {
             tree.withCssClass("session-files");
             var scroll = UiScrollPane.of(SCROLL_ID, tree).maxHeight("65vh");
             scroll.withCssClass("session-files-scroll");
-            // The tree stays in the page while a file is open, hidden by CSS, so its open folders survive.
             var content = UiStack.of(scroll, emptyViewer()).direction(UiStack.Direction.VERTICAL).gap(0);
             content.setId("files-body");
             content.withCssClass("session-files-body");
@@ -94,26 +89,19 @@ class SessionFileListPage {
         return UiPage.of("/admin/sessions/" + sessionId.value() + "/files", body);
     }
 
-    /** One folder's node, filled and open, for a folder not filled up front. */
     public UiPatch expanded(String root, String path) {
         UiTreeNode node = folder(root, path == null ? "" : path, true, 0);
         return UiPatch.of().patch(UiPatch.Operation.replace(node.getId(), node));
     }
 
-    /**
-     * Only the viewer is patched and CSS hides the tree: a hide or show patch would redraw the
-     * tree from the model it was first rendered with and lose every save and delete since.
-     */
     public UiPatch opened(String root, SessionFileBrowser.Preview preview) {
         return UiPatch.of().patch(UiPatch.Operation.replace(VIEWER_ID, viewer(root, preview)));
     }
 
-    /** The viewer closed and the tree back, as it was left. */
     public static UiPatch closed() {
         return UiPatch.of().patch(UiPatch.Operation.replace(VIEWER_ID, emptyViewer()));
     }
 
-    /** A saved file: its row in the tree shows the new size and time. */
     public UiPatch saved(String root, SessionFileBrowser.Entry entry) {
         UiTreeNode node = file(root, entry);
         return UiPatch.of()
@@ -121,7 +109,6 @@ class SessionFileListPage {
                 .toast(UiToast.success("Saved " + entry.name()));
     }
 
-    /** A deleted file or folder: gone from the tree, and the tree shown again. */
     public static UiPatch deleted(String root, String path) {
         UiPatch patch = closed()
                 .patch(UiPatch.Operation.remove(nodeId("file", root, path)))
@@ -156,14 +143,12 @@ class SessionFileListPage {
         return node;
     }
 
-    /** A folder whose entries come when it is opened: its label and a link load them. */
     private UiTreeNode notLoaded(UiTreeNode node, String root, String path) {
         String url = base() + "/folder?root=" + encode(root) + "&path=" + encode(path);
         return node.onClick(UiTrigger.api("GET", url))
                 .content(UiAction.link(nodeId("load", root, path), "Show contents").dispatch("GET", url));
     }
 
-    /** A folder's label and, beside it, a download of the whole folder as a zip — and, below a root, delete. */
     private UiNode folderRow(String root, String path) {
         String name = path.isEmpty() ? rootName(root) : label(root, path);
         UiNode text = path.isEmpty() ? directoryLabel(root)
@@ -183,7 +168,6 @@ class SessionFileListPage {
         return row;
     }
 
-    /** A directory of the session: a short name, and its full path underneath in small print. */
     private UiNode directoryLabel(String root) {
         var name = UiText.of(nodeId("root-name", root, ""), rootName(root)).withCssClass("session-files-name");
         return column(nodeId("root-label", root, ""), name, muted(nodeId("root-path", root, ""), root));
@@ -208,7 +192,6 @@ class SessionFileListPage {
         return UiTreeNode.of(nodeId("file", root, id), entry.name()).icon("file").labelNode(row);
     }
 
-    /** The viewer for one file: a bar with its name and actions, then its text, a frame or a note. */
     private UiNode viewer(String root, SessionFileBrowser.Preview preview) {
         SessionFileBrowser.Entry entry = preview.entry();
         String path = entry.path();
@@ -230,13 +213,9 @@ class SessionFileListPage {
         String ext = extension(entry.name());
         UiNode body;
         if (IMAGES.contains(ext)) {
-            // An <img>, not a frame: it scales to fit, where a frame shows the image at full size.
-            // The URL is form-encoded, so nothing in it can end the markdown link.
             body = UiMarkdown.of("files-viewer-image", "![image](" + content(root, path) + ")")
                     .withCssClass("session-files-image");
         } else if (ext.equals("pdf")) {
-            // No sandbox: it blocks the browser's PDF viewer, and a sandboxed frame is refused by
-            // X-Frame-Options SAMEORIGIN anyway. The PDF comes as application/pdf with nosniff.
             var frame = UiIFrame.of("files-viewer-frame", content(root, path)).title(entry.name()).height("65vh");
             frame.withCssClass("session-files-frame");
             body = frame;
@@ -273,7 +252,6 @@ class SessionFileListPage {
         return base() + "/content?root=" + encode(root) + "&path=" + encode(path);
     }
 
-    /** Named the way the chat's composer names it: the chat's own directory is not its session id. */
     private String rootName(String root) {
         return DirectoryLabel.label(root, sessionId);
     }
@@ -308,17 +286,15 @@ class SessionFileListPage {
         return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
-    /** Kinds that would be text if they were not too large. */
     private static boolean isText(String ext) {
         return Set.of("txt", "log", "md", "csv", "tsv", "json", "xml", "yaml", "yml", "html", "htm", "svg",
                 "py", "java", "js", "ts", "sh", "sql").contains(ext);
     }
 
     private String base() {
-        return "/admin/api/sessions/" + sessionId.value() + "/files";
+        return SessionFileRoutes.BROWSE.url(sessionId.value());
     }
 
-    /** Stable per root and path, so a folder's reload replaces exactly its node. */
     static String nodeId(String kind, String root, String path) {
         return "files-" + kind + "-" + UUID.nameUUIDFromBytes((root + "\0" + path).getBytes(StandardCharsets.UTF_8));
     }

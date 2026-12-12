@@ -53,7 +53,7 @@ public class AccessUiService {
         UiForm form = UiForm.of(FORM_ID, null);
         fields.forEach(form::field);
         form.action(UiAction.primary(FORM_ID + "-save", "Save").icon("save")
-                        .dispatch("POST", AccessRoutes.SAVE.url(kind, name), FORM_ID))
+                        .onClick(AccessRoutes.save(FORM_ID, kind, name)))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel").onClick(DialogPatch.close(DIALOG_ID)));
         return DialogPatch.open(DIALOG_ID, "Access to " + name, form);
     }

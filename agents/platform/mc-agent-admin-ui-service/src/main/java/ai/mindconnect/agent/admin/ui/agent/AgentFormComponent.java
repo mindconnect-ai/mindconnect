@@ -31,14 +31,11 @@ import java.util.List;
 public final class AgentFormComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    /** Null with {@link #agent}. */
     private final AgentDefinition definition;
     private final LlmConfigService llmConfigService;
-    /** The config a new agent starts on; null where the installation has none. */
     private final String defaultModel;
     private final List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
-    /** Null when this host wires no skill store. */
     private final SkillRepository skillRepository;
 
     public AgentFormComponent(ManagedAgent agent,
@@ -65,9 +62,6 @@ public final class AgentFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = agent == null;
 
-        // An agent always names a model: a new one starts on the installation's default config, where there
-        // is none on nothing, which saving refuses. One that names a config there is no longer still names it
-        // — an option, so the select shows what the agent has.
         List<UiField.Option> llmOptions = new java.util.ArrayList<>();
         String model = isNew ? defaultModel : definition.modelSettings().model();
         if (model == null) llmOptions.add(UiField.Option.of("", "Choose a config"));
@@ -76,8 +70,6 @@ public final class AgentFormComponent implements UiComponent {
             llmOptions.add(UiField.Option.of(model, model + " (missing)"));
         }
 
-        // Rubrics come from the agents; the seeded ones and the current one are always
-        // offered, so opening the form cannot silently refile the agent.
         java.util.SortedSet<String> groupNames = new java.util.TreeSet<>(
                 List.of("assistants", "sub-agents", "utilities", AgentSetting.REVIEWER_GROUP));
         all.forEach(other -> groupNames.add(AgentSetting.group(other)));
@@ -92,7 +84,6 @@ public final class AgentFormComponent implements UiComponent {
                 other -> AgentSetting.REVIEWER_GROUP.equals(AgentSetting.group(other)), reviewers);
         List<UiField.Option> subAgentOptions = candidates(other -> AgentMetadata.callable(other.definition()), subAgents);
 
-        // A form title cannot carry an icon: a header-only list does, and the form stays untitled.
         var header = UiList.of(id() + "-header",
                         isNew ? "New Agent" : "Edit Agent: " + definition.name())
                 .icon(isNew ? AgentSetting.DEFAULT_ICON : AgentSetting.icon(agent));
@@ -102,16 +93,13 @@ public final class AgentFormComponent implements UiComponent {
         var form = UiForm.of(id(), null)
                 .field(UiField.text("name", "Name", isNew ? null : definition.name())
                         .asEditable().asRequired())
-                // The save is refused if the agent was saved since this version.
                 .field(UiField.hidden("version",
                         isNew ? "0" : Long.toString(agent.version())))
                 .field(UiField.textarea("description", "Description", isNew ? null : definition.description())
                         .asEditable())
-                // js/group-picker.js adds a button for naming a new group.
                 .field(UiField.select("group", "Group",
                         isNew ? AgentSetting.DEFAULT_GROUP : AgentSetting.group(agent), groupOptions)
                         .asEditable())
-                // A Lucide name; js/icon-picker.js grows a searchable grid out of this field.
                 .field(UiField.text("icon", "Icon", isNew ? null : agent.icon().orElse(null))
                         .asEditable()
                         .placeholder("bot, telescope, wand-sparkles, …")
@@ -137,7 +125,6 @@ public final class AgentFormComponent implements UiComponent {
                                 + ToolResultPlugin.DEFAULT_PAGE_CHARS + "). A longer result ends with a line "
                                 + "saying how to read on with fetch_tool_result; the chat keeps it whole. "
                                 + "A tool can have a limit of its own in the Tools tab"))
-                // An agent without a setting shows the default as a placeholder: saved untouched, it still has none.
                 .field(UiField.textarea(MEMORY_CONFIG, "Memory (JSON)", isNew ? null : memoryJson())
                         .asEditable()
                         .placeholder("{\"strategy\": \"compact\"}")
@@ -159,7 +146,6 @@ public final class AgentFormComponent implements UiComponent {
                                 + "one added later included. Specific: only the ones ticked below")
                         .onChange(AgentRoutes.skillsField(id(), agent == null ? null : agent.id().value())))
                 .field(skillsField(skillsMode, skillNames))
-                // Not orderable: the sub-agents are a set.
                 .field(UiField.multiselect("subAgents", "Sub-agents",
                         subAgents, subAgentOptions)
                         .asCheckboxes()
@@ -172,7 +158,6 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("Off for agents the host calls on its own, like a title generator "
                                 + "or a summarizer: they are not offered as a sub-agent and "
                                 + "run_agent refuses them"))
-                // Orderable: the reviewers run in the order they stand in.
                 .field(UiField.multiselect("responseReviewers", "Response Reviewers",
                         reviewers, reviewerOptions)
                         .orderable()
@@ -188,18 +173,11 @@ public final class AgentFormComponent implements UiComponent {
                         .onClick(isNew
                                 ? AgentRoutes.list(null)
                                 : AgentRoutes.detail(agent.id().value(), null, null)))
-                .link(UiLink.of("back", "/admin/agents", "← Back to Agents"));
+                .link(UiLink.of("back", AgentListPage.NAVIGATE, "← Back to Agents"));
 
         return UiStack.of(id() + "-page").child(header).child(form);
     }
 
-    /**
-     * What the agent already names, in stored order, then every other
-     * {@code eligible} agent by name. A named entry stays whatever its
-     * eligibility now — one there is no agent of any more marked as missing —
-     * so changing the list never drops it unseen; deprecated agents and the
-     * agent itself are not offered.
-     */
     private List<UiField.Option> candidates(java.util.function.Predicate<ManagedAgent> eligible,
                                             List<String> alreadyNamed) {
         java.util.Set<String> existing = all.stream().map(other -> other.definition().name())
@@ -224,20 +202,13 @@ public final class AgentFormComponent implements UiComponent {
 
     public static final String MEMORY_CONFIG = "memoryConfig";
 
-    /** The form field for the agent's page of a tool result; the tool form has a field of the stored name. */
     public static final String MAX_TOOL_RESULT_CHARS = "maxToolResultChars";
 
-    /** The mode a form submitted, or {@link AgentSetting#ALL} for anything it did not name. */
     public static String skillsMode(String raw) {
         String mode = raw == null ? "" : raw.trim().toUpperCase(java.util.Locale.ROOT);
         return AgentSetting.NONE.equals(mode) || AgentSetting.SPECIFIC.equals(mode) ? mode : AgentSetting.ALL;
     }
 
-    /**
-     * Every skill the catalog knows plus the {@code ticked} ones it no longer
-     * does; hidden unless the mode is SPECIFIC. Hidden, it still submits, and
-     * the config drops the names.
-     */
     public UiField skillsField(String mode, List<String> ticked) {
         List<String> picked = ticked == null ? List.of() : ticked;
         java.util.SortedSet<String> names = new java.util.TreeSet<>(picked);
@@ -252,7 +223,6 @@ public final class AgentFormComponent implements UiComponent {
         return AgentSetting.SPECIFIC.equals(mode) ? field : field.<UiField>hidden();
     }
 
-    /** The agent's own setting; {@code null} for none. */
     private String memoryJson() {
         if (!(definition.metadata().get(MemoryPlugin.MEMORY) instanceof java.util.Map<?, ?> memory)) {
             return null;
@@ -260,7 +230,6 @@ public final class AgentFormComponent implements UiComponent {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(memory);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            // Not blank: a blank field saved would take the setting away.
             throw new IllegalStateException("The memory setting of " + definition.name() + " cannot be shown", e);
         }
     }

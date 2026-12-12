@@ -44,7 +44,7 @@ public final class ToolDetailPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value(), content());
+        return UiPage.of(AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value(), content());
     }
 
     private UiNode content() {
@@ -54,7 +54,6 @@ public final class ToolDetailPage {
             catch (JsonProcessingException ignored) {}
         }
 
-        // run_agent / run_agents come from the sub-agent plugin, not the registry — also under an alias.
         Object schema = null;
         var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isPresent()) {
@@ -74,10 +73,9 @@ public final class ToolDetailPage {
                 .action(UiAction.secondary("test", "Test").icon("flash")
                         .onClick(AgentToolTestRoutes.testToolDialog(agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
                 .link(UiLink.of("back",
-                        "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
+                        AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));
 
-        // Pinned params are already stripped: these are the parameters the LLM is offered.
         UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);
         UiNode overridesTable = ToolSchemaTableComponent.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");

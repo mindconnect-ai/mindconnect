@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.agent.admin.ui.route.UserToolRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
@@ -29,7 +31,6 @@ import java.util.Optional;
  */
 final class UserToolListComponent {
 
-    /** The whole tab — replaced in place after every change. */
     public static final String ID = "profile-user-tools";
     public static final String TABLE_ID = ID + "-table";
     public static final String PICK_FORM_ID = "user-tool-pick-form";
@@ -55,11 +56,6 @@ final class UserToolListComponent {
         return stack;
     }
 
-    /**
-     * One of the user's bindings, with what is needed to describe it.
-     *
-     * @param label the tool's name, or a set's label
-     */
     public record Row(UserTool tool, Optional<ConnectionSpec> spec, Optional<Connection> account, String label,
                       String tools) {
         public Row(UserTool tool, Optional<ConnectionSpec> spec, Optional<Connection> account) {
@@ -74,15 +70,15 @@ final class UserToolListComponent {
                 .column(UiTable.Column.text("account", "Account"))
                 .column(UiTable.Column.text("status", "Status"))
                 .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
-                        .dispatch("GET", API + "/{id}/edit"))
+                        .onClick(UserToolRoutes.editRow()))
                 .rowAction(UiAction.secondary("toggle", "On / off").icon("check")
-                        .dispatch("POST", API + "/{id}/toggle"))
+                        .onClick(UserToolRoutes.toggleRow()))
                 .rowAction(UiAction.danger("remove", "Remove").icon("delete")
                         .confirm("Remove this tool from your account? Your chats stop offering it.")
-                        .dispatch("DELETE", API + "/{id}"));
+                        .onClick(UserToolRoutes.removeRow()));
         if (canAdd) {
             table.action(UiAction.primary(ID + "-add", "Add tool…").icon("add")
-                    .dispatch("GET", API + "/new"));
+                    .onClick(UserToolRoutes.pick()));
         }
         for (Row row : rows) {
             UserTool tool = row.tool();
@@ -106,7 +102,6 @@ final class UserToolListComponent {
         return row.account().map(Connection::label).orElse(pinned + " — not connected any more");
     }
 
-    /** The account this binding fixes, or null when it follows the user's default. */
     public static String pinnedAccount(UserTool tool) {
         return tool.params().get("account") instanceof String key && !key.isBlank() ? key : null;
     }
@@ -118,7 +113,6 @@ final class UserToolListComponent {
         return String.join(" · ", notes);
     }
 
-    /** The first dialog: pick a tool. Two steps, because the second depends on the answer. */
     public static UiForm pickForm(ToolBundles bundles, String error) {
         List<UiField.Option> options = new ArrayList<>();
         bundles.all().forEach(b -> options.add(UiField.Option.of(b.key(), b.label())));
@@ -130,7 +124,7 @@ final class UserToolListComponent {
                                 + "approval hold for every tool in it. Which of your accounts they use "
                                 + "comes next. One single tool can also be given a name of its own."))
                 .action(UiAction.primary(PICK_FORM_ID + "-next", "Continue").icon("arrow-right")
-                        .dispatch("POST", API + "/new", PICK_FORM_ID))
+                        .onClick(UserToolRoutes.configure(PICK_FORM_ID)))
                 .action(UiAction.secondary(PICK_FORM_ID + "-cancel", "Cancel")
                         .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
@@ -139,10 +133,6 @@ final class UserToolListComponent {
         return form;
     }
 
-    /**
-     * Step two for several picks at once; each pick becomes one row. No alias:
-     * a name of one's own is a one-tool affair.
-     */
     public static UiForm bundleForm(List<String> picks, ToolBundles bundles, Optional<ConnectionSpec> spec,
                                     List<Connection> connections, String error) {
         UiForm form = UiForm.of(FORM_ID, null)
@@ -157,7 +147,7 @@ final class UserToolListComponent {
                 .hint("For everything added here. Only ever adds a question; it cannot take away one "
                         + "your agent already asks."));
         form.action(UiAction.primary(FORM_ID + "-save", "Add").icon("add")
-                        .dispatch("POST", API + "/add-many", FORM_ID))
+                        .onClick(UserToolRoutes.addMany(FORM_ID)))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
                         .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
@@ -166,17 +156,15 @@ final class UserToolListComponent {
         return form;
     }
 
-    /** Step two for one pick; the account select lists only this user's connections for the provider. */
     public static UiForm form(String toolName, Optional<ConnectionSpec> spec, List<Connection> connections,
                               UserTool editing, String error) {
         return form(toolName, spec, connections, editing, error, null);
     }
 
-    /** The same, with the set's members when {@code toolName} is a set and {@code bundles} can expand it. */
     public static UiForm form(String toolName, Optional<ConnectionSpec> spec, List<Connection> connections,
                               UserTool editing, String error, ToolBundles bundles) {
         boolean editingExisting = editing != null;
-        String target = editingExisting ? API + "/" + editing.id().value() : API + "/add/" + toolName;
+        UiTrigger save = editingExisting ? UserToolRoutes.update(FORM_ID, editing.id().value()) : UserToolRoutes.add(FORM_ID, toolName);
 
         UiForm form = UiForm.of(FORM_ID, null);
         if (!ToolBundles.isSet(toolName)) {
@@ -204,7 +192,7 @@ final class UserToolListComponent {
                 .hint("Only ever adds a question. It cannot take away one your agent already asks."));
 
         form.action(UiAction.primary(FORM_ID + "-save", editingExisting ? "Save" : "Add").icon("add")
-                        .dispatch("POST", target, FORM_ID))
+                        .onClick(save))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
                         .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
@@ -213,7 +201,6 @@ final class UserToolListComponent {
         return form;
     }
 
-    /** Which tools of the picked sets are in, and which ask first; stored as one row. */
     static void memberFields(UiForm form, List<String> setKeys, ToolBundles bundles, UserTool editing) {
         List<UiField.Option> options = new ArrayList<>();
         List<String> in = new ArrayList<>();

@@ -9,7 +9,6 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiList;
 
-
 import java.util.List;
 
 /**
@@ -19,7 +18,9 @@ import java.util.List;
  * <p>A file-borne skill has no actions: it is edited where it lies, and a
  * Delete button would promise something the admin UI must not do.
  */
-final class SkillListPage {
+public final class SkillListPage {
+
+    public static final String NAVIGATE = "/admin/skills";
 
     private final List<Skill> skills;
     private final String query;
@@ -34,7 +35,7 @@ final class SkillListPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/skills", content());
+        return UiPage.of(NAVIGATE, content());
     }
 
     private UiList content() {
@@ -52,14 +53,13 @@ final class SkillListPage {
             return list;
         }
 
-        // By group, then by name: an office assistant's rules read as one block.
         List<Skill> ordered = new java.util.ArrayList<>(skills);
         ordered.sort(java.util.Comparator.comparing(Skill::group).thenComparing(Skill::name));
         for (Skill skill : ordered) {
             UiList.Item item = UiList.Item.of(skill.id().value(), title(skill))
                     .description(description(skill));
             if (skill.source() == SkillSource.MANAGED) {
-                item.href("/admin/skills/" + skill.id().value())
+                item.href(NAVIGATE + "/" + skill.id().value())
                         .action(UiAction.danger("delete", "Delete").icon("delete")
                                 .confirm("Delete skill '" + skill.name() + "'?")
                                 .onClick(SkillRoutes.delete(skill.id().value())));
@@ -69,7 +69,6 @@ final class SkillListPage {
         return list;
     }
 
-    /** The name, and for a skill nobody can load right now, why not. */
     private static String title(Skill skill) {
         String name = skill.enabled() ? skill.name() : skill.name() + " (off)";
         return Skill.GENERAL.equals(skill.group()) ? name : skill.group() + " · " + name;

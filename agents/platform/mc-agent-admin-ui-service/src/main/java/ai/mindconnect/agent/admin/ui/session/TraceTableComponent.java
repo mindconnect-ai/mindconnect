@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-
 /**
  * The LLM calls of a session (sub-agents' included) as one table, one row per
  * provider roundtrip.
@@ -48,11 +47,6 @@ final class TraceTableComponent implements UiComponent {
     private static final Set<String> SORT_KEYS = Set.of("n", "time", "turnId", "agent", "model",
             "durationMs", "promptTokens", "completionTokens", "finish", "status");
 
-    /**
-     * What the viewer asked the table to show; {@code page} is 1-based.
-     * Anything unknown falls back to the default, so a stale or hand-typed
-     * query string never breaks the table.
-     */
     public record Query(String q, int page, String sort, String dir) {
 
         public static final Query DEFAULT = new Query(null, 1, DEFAULT_SORT, DEFAULT_DIR);
@@ -69,7 +63,6 @@ final class TraceTableComponent implements UiComponent {
     private final SessionId sessionId;
     private final List<? extends LlmCallTraceHeader> traces;
     private final Query query;
-    /** By trace id; a call without an entry had nothing to price. */
     private Map<TraceId, LlmCost> costs = Map.of();
 
     public TraceTableComponent(SessionId sessionId, List<? extends LlmCallTraceHeader> traces) {
@@ -82,7 +75,6 @@ final class TraceTableComponent implements UiComponent {
         this.query = query == null ? Query.DEFAULT : query;
     }
 
-    /** A call not in {@code costs} shows "–". */
     public TraceTableComponent costs(Map<TraceId, LlmCost> costs) {
         this.costs = costs;
         return this;
@@ -135,7 +127,6 @@ final class TraceTableComponent implements UiComponent {
         return table;
     }
 
-    /** Hidden fields carry the sort along, so a search keeps the order and only resets the page. */
     private UiForm searchForm() {
         String formId = "trace-search-" + sessionId.value();
         UiForm form = UiForm.of(formId, null);
@@ -149,18 +140,12 @@ final class TraceTableComponent implements UiComponent {
         return form;
     }
 
-    /**
-     * String work rather than an {@code on(...)} call: {@code page}, {@code sort}
-     * and {@code dir} may be the client's placeholders ({@code {page}} …), whose
-     * braces the builder would encode.
-     */
     static String tableUrl(SessionId sessionId, String q, String page, String sort, String dir) {
-        return "/admin/api/sessions/" + sessionId.value() + "/traces/table"
+        return SessionTraceRoutes.TRACES_TABLE.url(sessionId.value())
                 + "?page=" + page + "&sort=" + sort + "&dir=" + dir
                 + (q == null ? "" : "&q=" + URLEncoder.encode(q, StandardCharsets.UTF_8));
     }
 
-    /** Numbered over the whole set before filtering and sorting; paging is the caller's slice. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static List<Map<String, Object>> rows(List<? extends LlmCallTraceHeader> traces, Query query,
                                           Map<TraceId, LlmCost> costs) {
@@ -176,8 +161,6 @@ final class TraceTableComponent implements UiComponent {
         Comparator<Map<String, Object>> order = Comparator.comparing(
                 r -> (Comparable) r.get(query.sort()),
                 Comparator.nullsFirst(Comparator.naturalOrder()));
-        // Ties (same model, same finish, …) keep call order, so a sorted
-        // page still reads chronologically within one value.
         order = order.thenComparing(r -> (Integer) r.get("n"));
         if (!"asc".equals(query.dir())) order = order.reversed();
         rows.sort(order);
@@ -202,7 +185,6 @@ final class TraceTableComponent implements UiComponent {
         row.put("n", n);
         row.put("time", t.startedAt() != null ? TIME_FMT.format(t.startedAt()) : "");
         row.put("turnId", shortId(turnId));
-        // Searchable in full, shown short.
         row.put("turnIdFull", turnId);
         row.put("agent", depth > 0 ? "↳ ".repeat(depth) + agent : agent);
         row.put("model", t.modelName() != null ? t.modelName() : "");
@@ -216,7 +198,6 @@ final class TraceTableComponent implements UiComponent {
         return row;
     }
 
-    /** The first block of a UUID: enough to tell the turns of one session apart by eye. */
     static String shortId(String id) {
         return id.length() > 8 ? id.substring(0, 8) : id;
     }

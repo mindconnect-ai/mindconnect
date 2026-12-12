@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.admin.ui.route.ProfileRoutes;
+import ai.mindconnect.agent.admin.ui.route.ProfileNamespaceRoutes;
+import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
+import ai.mindconnect.agent.admin.ui.route.ApiTokenRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.InviteFormComponent;
-import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
@@ -53,7 +56,6 @@ class ProfilePage {
             + "request as the dev user, with or without a token. A token only protects anything where "
             + "authentication is on (mindconnect.auth.enabled).";
 
-    static final String API = "/admin/api/profile";
     static final String NEW_TOKEN_FORM_ID = "api-token-form";
 
     private static final DateTimeFormatter TIME =
@@ -178,7 +180,7 @@ class ProfilePage {
             return stack;
         }
         for (NamespaceDefinition ns : created) {
-            stack.child(EnvironmentVariableComponent.namespaceTable(ns, NamespaceListPage.API));
+            stack.child(EnvironmentVariableComponent.namespaceTable(ns));
         }
         return stack;
     }
@@ -191,10 +193,10 @@ class ProfilePage {
                 .column(UiTable.Column.text("lastUsed", "Last used"))
                 .column(UiTable.Column.text("expires", "Expires"))
                 .action(UiAction.primary("new-token", "New token").icon("add")
-                        .dispatch("GET", API + "/tokens/new"))
+                        .onClick(ApiTokenRoutes.newToken()))
                 .rowAction(UiAction.danger("revoke", "Revoke").icon("delete")
                         .confirm("Revoke this token? Programs using it stop working at once.")
-                        .dispatch("DELETE", API + "/tokens/{id}"));
+                        .onClick(ApiTokenRoutes.revokeRow()));
         for (ApiToken token : tokens) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", token.id().value());
@@ -219,17 +221,17 @@ class ProfilePage {
                 .column(UiTable.Column.text("members", "Members"))
                 .column(UiTable.Column.text("created", "Created"))
                 .rowAction(UiAction.secondary("switch", "Switch to").icon("arrow-right")
-                        .dispatch("POST", NamespaceListPage.API + "/switch/{id}"))
+                        .onClick(NamespaceRoutes.switchToRow()))
                 .rowAction(UiAction.secondary("leave", "Leave").icon("log-out")
                         .confirm("Leave this namespace? You will need a new invitation to come back.")
-                        .dispatch("POST", API + "/namespaces/{id}/leave"))
+                        .onClick(ProfileNamespaceRoutes.leaveRow()))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete this namespace with everything in it — agents, sessions, files, workflows, "
                                 + "vector stores, MCP servers? This cannot be undone.")
-                        .dispatch("DELETE", API + "/namespaces/{id}"));
+                        .onClick(ProfileNamespaceRoutes.deleteRow()));
         if (shapesOne) {
             table.rowAction(UiAction.secondary("invite", "Invite…").icon("user-plus")
-                    .dispatch("GET", API + "/namespaces/{id}/invite"));
+                    .onClick(ProfileNamespaceRoutes.inviteDialogRow()));
         }
         for (NamespaceDefinition ns : namespaces) {
             boolean isDefault = ns.id().equals(defaultNamespace) && defaultOpen;
@@ -253,7 +255,7 @@ class ProfilePage {
 
     public static UiNode environment(Map<String, String> environment) {
         return EnvironmentVariableComponent.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
-                API + "/environment",
+                ProfileRoutes.newVariable(), ProfileRoutes.removeVariableRow(),
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
     }
 
@@ -271,7 +273,7 @@ class ProfilePage {
         UiForm form = UiForm.of(TIME_ZONE_FORM_ID, "Time zone")
                 .field(UiField.select("timeZone", "Time zone", current, options).asEditable().hint(hint))
                 .action(UiAction.primary(TIME_ZONE_FORM_ID + "-save", "Save").icon("save")
-                        .dispatch("POST", API + "/time-zone", TIME_ZONE_FORM_ID));
+                        .onClick(ProfileRoutes.saveTimeZone(TIME_ZONE_FORM_ID)));
         if (error != null) {
             form.error(error);
         }
@@ -285,7 +287,7 @@ class ProfilePage {
 
     public static UiForm inviteForm(NamespaceDefinition ns, String error) {
         String id = ns.id().value();
-        return InviteFormComponent.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
+        return InviteFormComponent.of(INVITE_FORM_ID, null, error, ProfileNamespaceRoutes.invite(INVITE_FORM_ID, id))
                 .action(UiAction.secondary("cancel", "Cancel")
                         .onClick(DialogPatch.close(ProfileNamespaceUiService.INVITE_DIALOG_ID)));
     }
@@ -302,7 +304,7 @@ class ProfilePage {
                                 UiField.Option.of("never", "never")))
                         .asEditable())
                 .action(UiAction.primary("create", "Create token").icon("key-round")
-                        .dispatch("POST", API + "/tokens", NEW_TOKEN_FORM_ID))
+                        .onClick(ApiTokenRoutes.create(NEW_TOKEN_FORM_ID)))
                 .action(UiAction.secondary("cancel", "Cancel")
                         .onClick(DialogPatch.close(ApiTokenUiService.CREATE_DIALOG_ID)));
         if (error != null) {

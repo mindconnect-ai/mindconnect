@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
+import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.api.service.VectorStoreContents.NamedEntry;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -35,12 +36,10 @@ final class VectorStoreEntryTableComponent implements UiComponent {
         this.found = found;
     }
 
-    /** What stands in the table's place when the store cannot list its entries. */
     public static UiNode unavailable(String reason) {
         return UiText.of(ID, "The entries cannot be listed: " + reason).withCssClass("task-card-body");
     }
 
-    /** {@code &key=value}, URL-encoded; nothing for an empty value. */
     public static String param(String key, String value) {
         return value == null || value.isBlank() ? ""
                 : "&" + key + "=" + URLEncoder.encode(value, StandardCharsets.UTF_8);
@@ -57,7 +56,7 @@ final class VectorStoreEntryTableComponent implements UiComponent {
         UiForm searchForm = UiForm.of("vs-entries-search", null);
         searchForm.field(UiField.text("q", "", query).asEditable().icon("search")
                 .placeholder("Search name, id or type…")
-                .onChange(UiTrigger.api("POST", BASE + "/stores/" + enc + "/entries/search", "vs-entries-search")));
+                .onChange(VectorStoreRoutes.searchEntries("vs-entries-search", store)));
         UiTable table = UiTable.of(ID, null).stackOnMobile(true)
                 .headerExtra(searchForm)
                 .column(UiTable.Column.text("file", "Entry"))
@@ -68,8 +67,7 @@ final class VectorStoreEntryTableComponent implements UiComponent {
                 .rowAction(UiAction.danger("delete-file", "Remove").icon("delete")
                         .confirm("Take this entry off the store? A document goes with it; a stored file "
                                 + "stays searchable in the other stores and chats that list it.")
-                        // Ids may contain slashes: they travel encoded in the query, never in the path.
-                        .dispatch("DELETE", BASE + "/stores/" + enc + "/files?file={id}"));
+                        .onClick(VectorStoreRoutes.deleteFile(store, UiRoute.ROW_ID)));
         for (NamedEntry named : found.items()) {
             table.row(Map.of(
                     "id", URLEncoder.encode(named.entry().entityId(), StandardCharsets.UTF_8),

@@ -78,7 +78,7 @@ final class VectorStoreDetailPage {
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
                 .onClick(UiTrigger.go(VectorStoreRoutes.LIST.url())));
         header.action(UiAction.secondary("access", "Access").icon("lock")
-                .dispatch("GET", AccessRoutes.DIALOG.url("vector-stores", name)));
+                .onClick(AccessRoutes.dialog("vector-stores", name)));
         page.child(header);
         page.child(UiText.of("vs-detail-meta", "template " + definition.templateName().orElse("")
                 + " · embedding " + definition.embeddingConfig()

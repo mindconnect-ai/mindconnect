@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.model.UiAction;
@@ -21,7 +22,6 @@ final class MemoryPage {
     private final MemoryMasterListComponent master;
     private final ObjectMapper json;
 
-    /** @param agentName the agent the session runs as */
     public MemoryPage(SessionId sessionId, String agentName, WorkingMemory memory, ObjectMapper json) {
         this.sessionId = sessionId;
         this.agentName = agentName;
@@ -37,7 +37,6 @@ final class MemoryPage {
         var detail = new MemoryDetailSectionComponent(
                 memory, MemoryMasterListComponent.SYS_PROMPT_SEQ, json).render();
 
-        // The two-column grid that puts master and detail side by side is in app.css.
         var inner = UiSection.of("memory-page-" + sessionId, null)
                 .section("master", null, masterUi)
                 .section("detail", null, detail)
@@ -47,7 +46,7 @@ final class MemoryPage {
                 .confirm("Compress unsummarized messages now? This summarises older "
                         + "tool results and chat turns to fit a smaller context window. "
                         + "The compressed messages stay in the conversation history.")
-                .dispatch("POST", "/admin/api/sessions/" + sessionId + "/memory/compress");
+                .onClick(SessionRoutes.compressMemory(sessionId));
         masterUi.action(compressAction);
 
         var section = UiSection.of("memory-session-" + sessionId,
@@ -57,13 +56,11 @@ final class MemoryPage {
         return UiPage.of("/admin/sessions/" + sessionId + "/memory", section);
     }
 
-    /** {@link MemoryMasterListComponent#SYS_PROMPT_SEQ} selects the system prompt. */
     public UiPatch selectEntry(int seq) {
         var detail = new MemoryDetailSectionComponent(memory, seq, json);
         return UiPatch.of().patch(UiPatch.Operation.replace(MemoryDetailSectionComponent.DETAIL_ID, detail.render()));
     }
 
-    /** " — 1,234 / 200,000 tok (0.6%)"; without the second figure for a model whose window is not known. */
     private static String tokenUsageSuffix(WorkingMemory memory) {
         int used = memory.totalTokens();
         if (memory.contextWindowTokens().isEmpty() || memory.contextWindowTokens().getAsInt() <= 0) {

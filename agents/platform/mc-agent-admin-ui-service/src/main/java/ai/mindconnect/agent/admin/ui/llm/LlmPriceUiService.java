@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.agent.admin.ui.route.LlmPriceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
@@ -51,10 +53,6 @@ public class LlmPriceUiService {
         this.environment = Objects.requireNonNull(environment, "environment");
     }
 
-    /**
-     * The model {@code config} serves now, placeholders resolved as a call resolves them;
-     * null for an alias, a config without a model, or a placeholder nothing resolves.
-     */
     static String currentModel(LlmConfig config, EnvVarResolver environment) {
         if (config.isAlias() || config.model() == null) return null;
         try {
@@ -69,47 +67,36 @@ public class LlmPriceUiService {
         return currentModel(config, environment);
     }
 
-    /**
-     * The Pricing section of the config, for its thin controller: the framework answers a page or a patch, not a
-     * bare node.
-     *
-     * @throws DomainException NOT_FOUND for no such config
-     */
     public UiNode section(String configId) {
         return pricing(config(configId));
     }
 
-    /** The Pricing section under {@code config}. */
     public UiNode pricing(LlmConfig config) {
         return LlmPricingComponent.render(config, llmPriceService.getPrices(config.name()), today(),
                 currentModel(config));
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiGet("/{id}/prices/new")
     public UiPatch newPrice(String id) {
         LlmConfig c = config(id);
         return DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Add price: " + c.name(), LlmPricingComponent.form(c, Draft.empty(today(), currentModel(c)),
-                LlmPricingComponent.api(c), true, null));
+                LlmPriceRoutes.create(LlmPricingComponent.FORM_ID, id), true, null));
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiPost("/{id}/prices")
     public UiPatch create(String id, Map<String, Object> raw) {
         return save(config(id), LlmPriceId.random(), raw, true);
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiGet("/{id}/prices/{priceId}/edit")
     public UiPatch edit(String id, String priceId) {
         LlmConfig c = config(id);
         return ownPrice(c, priceId)
                 .map(p -> DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Edit price: " + c.name(), LlmPricingComponent.form(c, Draft.of(p, currentModel(c)),
-                        LlmPricingComponent.api(c) + "/" + p.id().value(), false, null)))
+                        LlmPriceRoutes.update(LlmPricingComponent.FORM_ID, id, p.id().value()), false, null)))
                 .orElseGet(() -> refreshed(c).toast(gone()));
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiPost("/{id}/prices/{priceId}")
     public UiPatch update(String id, String priceId, Map<String, Object> raw) {
         LlmConfig c = config(id);
@@ -118,7 +105,6 @@ public class LlmPriceUiService {
         return save(c, stored.get().id(), raw, false);
     }
 
-    /** @throws DomainException NOT_FOUND for no such config */
     @UiDelete("/{id}/prices/{priceId}")
     public UiPatch remove(String id, String priceId) {
         LlmConfig c = config(id);
@@ -129,12 +115,12 @@ public class LlmPriceUiService {
                 + stored.get().period() + " is gone.").title("Price removed"));
     }
 
-
     private UiPatch save(LlmConfig config, LlmPriceId id, Map<String, Object> raw, boolean isNew) {
         FormBody body = new FormBody(raw);
         Draft draft = new Draft(body.str("model"), body.str("validFrom"), body.str("validTo"), body.str("currency"),
                 body.str("inputPerMillion"), body.str("outputPerMillion"), body.str("cachedInputPerMillion"));
-        String target = isNew ? LlmPricingComponent.api(config) : LlmPricingComponent.api(config) + "/" + id.value();
+        UiTrigger target = isNew ? LlmPriceRoutes.create(LlmPricingComponent.FORM_ID, config.id().value())
+                : LlmPriceRoutes.update(LlmPricingComponent.FORM_ID, config.id().value(), id.value());
         String title = (isNew ? "Add price: " : "Edit price: ") + config.name();
         try {
             LlmPrice price = new LlmPrice(id, config.name(), LlmPrice.requireModel(draft.model()),
@@ -156,7 +142,6 @@ public class LlmPriceUiService {
                 .orElseThrow(() -> DomainException.notFound("LLM config", configId));
     }
 
-    /** A period of this config — an id of another config's period is treated as unknown. */
     private Optional<LlmPrice> ownPrice(LlmConfig config, String priceId) {
         return llmPriceService.findPrice(LlmPriceId.of(priceId)).filter(p -> p.configName().equals(config.name()));
     }
@@ -168,12 +153,10 @@ public class LlmPriceUiService {
                         LlmPricingComponent.table(config, llmPriceService.getPrices(config.name()), today())));
     }
 
-
     private LocalDate today() {
         return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    /** A day from the form's date input ({@code 2026-09-24}); a datetime value keeps its date. */
     static LocalDate date(String value, String label) {
         if (value == null || value.isBlank()) return null;
         String v = value.strip();
@@ -184,7 +167,6 @@ public class LlmPriceUiService {
         }
     }
 
-    /** A rate as typed; a comma is read as the decimal point, blank as not given. */
     static BigDecimal rate(String value, String label) {
         if (value == null || value.isBlank()) return null;
         String v = value.strip().replace(" ", "");

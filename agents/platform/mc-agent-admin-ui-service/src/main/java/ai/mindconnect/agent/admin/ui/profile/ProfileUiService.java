@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.admin.ui.route.ProfileRoutes;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
@@ -128,6 +129,6 @@ public class ProfileUiService {
 
     private static UiPatch variableDialog(String error) {
         return EnvironmentVariableComponent.addDialog(ENVIRONMENT_DIALOG_ID, ENVIRONMENT_FORM_ID, "Add variable",
-                API + "/environment", error);
+                ProfileRoutes.addVariable(ENVIRONMENT_FORM_ID), error);
     }
 }

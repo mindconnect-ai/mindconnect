@@ -11,7 +11,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-
 /**
  * Create/edit form for a stored skill ({@code null} for new). The description
  * is the one line the model sees before loading the skill, so its hint asks
@@ -30,7 +29,7 @@ final class SkillFormPage {
     }
 
     public UiPage render() {
-        return UiPage.of(skill == null ? "/admin/skills/new" : "/admin/skills/" + skill.id().value() + "/edit", content());
+        return UiPage.of(skill == null ? SkillListPage.NAVIGATE + "/new" : SkillListPage.NAVIGATE + "/" + skill.id().value() + "/edit", content());
     }
 
     private UiNode content() {
@@ -46,7 +45,6 @@ final class SkillFormPage {
                         .placeholder("weekly-report")
                         .hint("What the model names in the skill tool: lower-case letters, "
                                 + "digits and dashes"))
-                // The save is refused if the skill was saved since this version.
                 .field(UiField.hidden("version",
                         isNew || skill.version() == null ? "0" : skill.version().toString()))
                 .field(UiField.text("group", "Group", isNew ? null : skill.group())
@@ -83,7 +81,7 @@ final class SkillFormPage {
                         .onClick(isNew
                                 ? SkillRoutes.list()
                                 : SkillRoutes.detail(skill.id().value())))
-                .link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
+                .link(UiLink.of("back", SkillListPage.NAVIGATE, "← Back to Skills"));
 
         return UiStack.of(id() + "-page").child(header).child(form);
     }

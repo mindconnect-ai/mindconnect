@@ -25,14 +25,14 @@ import java.util.Map;
  */
 public final class ToolListPage {
 
-    /** One catalog row; {@code subgroup} is the optional source within the group, an MCP server say. */
+    public static final String NAVIGATE = "/admin/tools";
+
     public record Entry(String group, String subgroup, String name, String description,
                         Object schema, Object overridesSchema, boolean enabled) {
     }
 
     private final List<Entry> entries;
     private final String query;
-    /** Extra header actions a section contributes, e.g. "register an MCP server". */
     private final List<UiAction> headerActions;
 
     public ToolListPage(List<Entry> entries, String query, List<UiAction> headerActions) {
@@ -46,7 +46,7 @@ public final class ToolListPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/tools", content());
+        return UiPage.of(NAVIGATE, content());
     }
 
     private UiNode content() {
@@ -83,7 +83,6 @@ public final class ToolListPage {
         byGroup.forEach((group, groupEntries) -> {
             String gid = CollapsibleGroup.id("tool-group-", group);
             var groupList = UiList.of(gid + "-list", "");
-            // Tools that name a source are gathered under it: forty tools are a section, not a wall.
             Map<String, List<Entry>> bySubgroup = new LinkedHashMap<>();
             for (Entry e : groupEntries) {
                 bySubgroup.computeIfAbsent(e.subgroup(), sg -> new ArrayList<>()).add(e);
@@ -120,11 +119,9 @@ public final class ToolListPage {
                 .onClick(AccessRoutes.dialog("tools", e.name())));
         return UiList.Item.of("tool-" + e.name(), e.name())
                 .content(content)
-                // Client-controlled: the user's toggle survives any re-render.
                 .collapsibleClient(summary(e), "tool-sum-" + e.name());
     }
 
-    /** A switched-off tool says so here: this line is all one sees before opening the row. */
     private static String summary(Entry e) {
         String d = e.description() == null ? "" : e.description().strip();
         int nl = d.indexOf('\n');

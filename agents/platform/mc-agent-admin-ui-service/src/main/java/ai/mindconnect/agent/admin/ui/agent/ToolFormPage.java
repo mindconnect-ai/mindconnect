@@ -41,10 +41,6 @@ public final class ToolFormPage {
     private final Set<String> derived;
     private final ObjectMapper mapper;
 
-    /**
-     * Pass {@code null} as {@code tool} for the new-tool form; {@code derived} are the tools the session's
-     * plugins offer by themselves.
-     */
     public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, Set<String> derived,
                              ObjectMapper json) {
         this.agent = agent;
@@ -60,22 +56,19 @@ public final class ToolFormPage {
 
     public UiPage render() {
         return UiPage.of(tool == null
-                ? "/admin/agents/" + agent.id().value() + "/tools/new"
-                : "/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value() + "/edit", content());
+                ? AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/new"
+                : AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value() + "/edit", content());
     }
 
     private UiNode content() {
         boolean isNew = tool == null;
 
-        // run_agent / run_agents come from the sub-agent plugin, not the registry — also under an alias.
         Map<String, ToolDefinition> inlineDefs = new LinkedHashMap<>();
         for (var def : SubAgentPlugin.catalogued()) {
             inlineDefs.put(def.name(), def);
         }
 
-        // A stored name the registry no longer knows is still offered, so the row stays editable.
         java.util.SortedMap<String, java.util.SortedSet<String>> byGroup = new java.util.TreeMap<>();
-        // Without the derived tools: the plugins offer them anyway; one is shaped under "(custom name)".
         toolRegistry.toolNamesByGroup().forEach((g, names) -> names.stream()
                 .filter(n -> !derived.contains(n))
                 .forEach(n -> byGroup.computeIfAbsent(g, k -> new java.util.TreeSet<>()).add(n)));
@@ -156,7 +149,7 @@ public final class ToolFormPage {
                                 + "with a line saying how to read on with fetch_tool_result; "
                                 + "nothing is lost. Leave blank for the agent's limit"));
 
-        String backHref = "/admin/agents/" + agent.id().value() + "?section=tools"
+        String backHref = AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools"
                 + (isNew ? "" : "&row=" + ToolBindingId.ofOrRandom(tool).value());
 
         form.action(UiAction.primary("save", "Save").icon("save")
@@ -167,7 +160,6 @@ public final class ToolFormPage {
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));
 
-        // The form keeps the component id: the Save trigger collects its payload from that node.
         UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);
         UiNode overridesTable = isNew ? null : ToolSchemaTableComponent.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");

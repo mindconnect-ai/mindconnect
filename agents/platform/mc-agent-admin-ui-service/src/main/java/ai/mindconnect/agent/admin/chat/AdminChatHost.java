@@ -1,5 +1,12 @@
 package ai.mindconnect.agent.admin.chat;
 
+import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
+import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionFileRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionTraceRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.ui.shared.ChatHost;
@@ -19,22 +26,26 @@ public class AdminChatHost implements ChatHost {
 
     @Override
     public String backHref(AgentId agentId, SessionId sessionId) {
-        return "/admin/agents/" + agentId.value() + "?section=sessions&row=" + sessionId.value();
+        return AgentListPage.NAVIGATE + "/" + agentId.value() + "?section=sessions&row=" + sessionId.value();
     }
 
     @Override
     public List<ToolLink> sessionTools(SessionId sessionId) {
-        String base = "/admin/api/sessions/" + sessionId.value();
+        String id = sessionId.value();
         return List.of(
-                new ToolLink("memory",    "Working Memory", "chart",  base + "/memory?dialog=true"),
-                new ToolLink("traces",    "Traces",         "list",   base + "/traces?dialog=true"),
-                new ToolLink("todos",     "Todos",          "check",  base + "/todos?dialog=true"),
-                new ToolLink("files",     "Files",          "folder", base + "/files?dialog=true"),
-                new ToolLink("usage",     "Usage and cost", "coins",  base + "/usage?dialog=true"));
+                new ToolLink("memory", "Working Memory", "chart", inDialog(SessionRoutes.MEMORY, id)),
+                new ToolLink("traces", "Traces", "list", inDialog(SessionTraceRoutes.TRACES, id)),
+                new ToolLink("todos", "Todos", "check", inDialog(SessionRoutes.TODOS, id)),
+                new ToolLink("files", "Files", "folder", inDialog(SessionFileRoutes.BROWSE, id)),
+                new ToolLink("usage", "Usage and cost", "coins", inDialog(SessionUsageRoutes.SESSION_USAGE, id)));
+    }
+
+    private static String inDialog(UiRoute route, String sessionId) {
+        return route.to(sessionId).query("dialog", true).url();
     }
 
     @Override
     public String llmConfigHref(String configName) {
-        return "/admin/api/llm-configs/byName/" + configName;
+        return LlmConfigRoutes.DETAIL_BY_NAME.url(configName);
     }
 }

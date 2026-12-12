@@ -13,7 +13,6 @@ import ai.mindconnect.ui.model.UiNode;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /**
  * Adds tools to an agent by the set: a group, a subgroup, everything on one
  * connection, or several single tools at once. Each lands as its own row, so
@@ -34,13 +33,13 @@ final class ToolBundleFormPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/agents/" + agent.id().value() + "/tools/new-group", content());
+        return UiPage.of(AgentListPage.NAVIGATE + "/" + agent.id().value() + "/tools/new-group", content());
     }
 
     private UiNode content() {
         List<UiField.Option> options = new ArrayList<>();
         bundles.all().forEach(b -> options.add(UiField.Option.of(b.key(), b.label())));
-        String backHref = "/admin/agents/" + agent.id().value() + "?section=tools";
+        String backHref = AgentListPage.NAVIGATE + "/" + agent.id().value() + "?section=tools";
 
         return UiForm.of(id(), "Add a group of tools")
                 .field(UiField.multiselect("bundles", "Tools", List.of(), options)

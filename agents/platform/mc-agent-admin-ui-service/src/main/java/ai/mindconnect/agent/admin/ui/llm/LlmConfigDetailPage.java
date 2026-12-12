@@ -12,7 +12,6 @@ import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-
 /**
  * Read-only detail view of a single LLM configuration with Edit and
  * Delete actions in the header — none for a config the application's
@@ -22,14 +21,12 @@ import ai.mindconnect.ui.model.UiStack;
  */
 final class LlmConfigDetailPage {
 
-    /** How a config of the application's configuration is marked. */
     public static final String FROM_CONFIGURATION = "from the application's configuration (read-only)";
 
     private final LlmConfig config;
     private final UiNode pricing;
     private final boolean fromConfiguration;
 
-    /** @param pricing the config's Pricing section, or null where the host keeps no prices */
     public LlmConfigDetailPage(LlmConfig config, UiNode pricing, boolean fromConfiguration) {
         this.config = config;
         this.pricing = pricing;
@@ -41,7 +38,7 @@ final class LlmConfigDetailPage {
     }
 
     public UiPage render() {
-        String url = "/admin/llm-configs/" + config.id().value();
+        String url = LlmConfigListPage.NAVIGATE + "/" + config.id().value();
         if (pricing == null) return UiPage.of(url, content());
         return UiPage.of(url, UiStack.of("llm-config-page").gap(16).child(content()).child(pricing));
     }
@@ -54,7 +51,6 @@ final class LlmConfigDetailPage {
                 .field(UiField.text("provider", "Provider",
                         config.provider() != null ? config.provider().id() : null))
                 .field(UiField.text("type", "Type", config.type().label()));
-        // A transcription call has no capabilities or sampling knobs.
         boolean speech = config.isSpeechToText();
         if (!speech) {
             detail.field(UiField.text("capabilities", "Capabilities", capabilitiesSummary(config)));
@@ -77,7 +73,6 @@ final class LlmConfigDetailPage {
                                 ? String.join(" → ", config.fallbackModels()) : "None"));
         if (fromConfiguration) {
             detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
-            // No form to carry the "Access" field: who may pick it opens in a dialog.
             detail.action(UiAction.secondary("access", "Access").icon("lock").onClick(AccessRoutes.dialog("llm-configs", config.name())));
         } else {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
@@ -90,7 +85,7 @@ final class LlmConfigDetailPage {
                     .confirm("Delete config '" + config.name() + "'?")
                     .onClick(LlmConfigRoutes.delete(config.id().value())));
         }
-        detail.link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
+        detail.link(UiLink.of("back", LlmConfigListPage.NAVIGATE, "← Back to LLM Configs"));
         if (config.provider() != null) {
             for (var spec : config.provider().additionalParams(config.type())) {
                 detail.field(UiField.text(spec.key(), spec.label(),
@@ -106,11 +101,6 @@ final class LlmConfigDetailPage {
         return v == null || v.toString().isBlank() ? "—" : v.toString();
     }
 
-    /**
-     * The effective capabilities by label — the declared ones, or the
-     * provider's default marked as such; "none" for a config that declared
-     * the empty set, "—" when nothing applies (an alias).
-     */
     private static String capabilitiesSummary(LlmConfig config) {
         var effective = config.effectiveCapabilities();
         if (effective.isEmpty()) return config.declaresCapabilities() ? "none (declared)" : "—";
@@ -120,7 +110,6 @@ final class LlmConfigDetailPage {
         return config.declaresCapabilities() ? labels : labels + " (" + config.provider() + " default)";
     }
 
-    /** Human-readable one-liner for the retry policy, or "Off" when none is set. */
     private static String retrySummary(LlmConfig config) {
         var r = config.retry();
         if (r == null || !r.enabled()) return "Off";

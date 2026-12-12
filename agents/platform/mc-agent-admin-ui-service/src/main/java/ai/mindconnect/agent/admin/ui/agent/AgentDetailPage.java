@@ -55,38 +55,30 @@ final class AgentDetailPage {
         this.json = json;
     }
 
-    /** Which tools ask by default, for the Tools tab ({@link ToolTableComponent#asksByDefault}). */
     public AgentDetailPage asksByDefault(Predicate<String> toolName) {
         this.asksByDefault = toolName;
         return this;
     }
 
-    /** Whether each tool is there in this installation, for the Tools tab ({@link ToolTableComponent#availability}). */
     public AgentDetailPage availability(Function<ToolBinding, String> tool) {
         this.availability = tool;
         return this;
     }
 
-    /** The "Memory" tab; {@code null} leaves it out. */
     public AgentDetailPage memoryTab(UiNode memory) {
         this.memoryTab = memory;
         return this;
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/agents/" + agent.id().value(), content(initialSection, selectedRowId));
+        return UiPage.of(AgentListPage.NAVIGATE + "/" + agent.id().value(), content(initialSection, selectedRowId));
     }
 
-    /** After a session delete, so the row disappears without re-fetching the whole page. */
     public UiPatch refreshSessions() {
         var table = new SessionTableComponent(agent.id(), userId, sessionManagement);
         return UiPatch.of().patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 
-    /**
-     * After the tools changed in place: the tabs redrawn on the Tools tab, since its label counts
-     * them and a tab label is no node a patch can reach on its own.
-     */
     public UiPatch refreshTools() {
         var page = content("tools", null);
         return UiPatch.of().patch(UiPatch.Operation.replace(page.getId(), page));
@@ -116,10 +108,8 @@ final class AgentDetailPage {
         return UiDetail.of("agent-detail-" + agent.id().value(), definition.name())
                 .field(UiField.text("name", "Name", definition.name()))
                 .field(UiField.text("description", "Description", definition.description()))
-                // Capitalised like the list heading; the edit form shows the stored machine name.
                 .field(UiField.text("group", "Group",
                         CollapsibleGroup.displayGroup(AgentSetting.group(agent))))
-                // The name only: the header above already shows the symbol.
                 .field(UiField.text("icon", "Icon", AgentSetting.icon(agent)))
                 .field(UiField.text("subAgents", "Sub-agents", subAgentsSummary()))
                 .field(UiField.text(AgentMetadata.CALLABLE, "Callable by other agents",
@@ -137,7 +127,6 @@ final class AgentDetailPage {
                         .onClick(AgentRoutes.delete(agent.id().value())));
     }
 
-    /** Which skills the agent may load: none, all, or the ones named. */
     private String skillsSummary() {
         return switch (AgentSetting.skillsMode(definition)) {
             case AgentSetting.NONE -> "none";
@@ -146,19 +135,16 @@ final class AgentDetailPage {
         };
     }
 
-    /** The agents it may call, or the word for having none — which means no other agent. */
     private String subAgentsSummary() {
         var subAgents = definition.subAgents();
         return subAgents.isEmpty() ? "none" : String.join(", ", subAgents);
     }
 
-    /** The strategy the agent names, or the one an agent that names none gets. */
     private String memorySummary() {
         return definition.metadata().get(MemoryPlugin.MEMORY) instanceof java.util.Map<?, ?> memory
                 && memory.get("strategy") != null ? String.valueOf(memory.get("strategy")) : "compact (default)";
     }
 
-    /** Whether a deep-linked row is a well-formed id value; anything else selects nothing. */
     private static boolean isIdValue(String s) {
         return s != null && EntityId.VALUE.matcher(s).matches();
     }

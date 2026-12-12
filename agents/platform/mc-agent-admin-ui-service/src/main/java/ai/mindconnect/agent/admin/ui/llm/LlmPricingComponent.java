@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.agent.admin.ui.route.LlmPriceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -29,7 +30,6 @@ import java.util.Map;
  */
 final class LlmPricingComponent {
 
-    /** Replaced in place after every change. */
     public static final String ID = "llm-pricing";
     public static final String TABLE_ID = ID + "-table";
     public static final String FORM_ID = "llm-price-form";
@@ -38,16 +38,6 @@ final class LlmPricingComponent {
     private LlmPricingComponent() {
     }
 
-    /** Where a config's prices are answered: {@code /admin/api/llm-configs/<id>/prices}. */
-    public static String api(LlmConfig config) {
-        return "/admin/api/llm-configs/" + config.id().value() + "/prices";
-    }
-
-    /**
-     * The section for {@code config}, its periods by model; {@code today} marks the current ones.
-     *
-     * @param currentModel the model the config serves now, placeholders resolved; null when unknown
-     */
     public static UiNode render(LlmConfig config, List<LlmPrice> prices, LocalDate today, String currentModel) {
         UiStack stack = UiStack.of(ID).gap(8);
         if (config.isAlias()) {
@@ -105,16 +95,13 @@ final class LlmPricingComponent {
         return price.validFrom().isAfter(today) ? "upcoming" : "past";
     }
 
-    /** What the form shows: the stored period, or what was typed when a save was refused. */
     public record Draft(String model, String validFrom, String validTo, String currency, String input,
                         String output, String cachedInput) {
 
-        /** A new period: from today, for the model the config serves now. */
         public static Draft empty(LocalDate today, String currentModel) {
             return new Draft(currentModel, today.toString(), null, LlmPrice.DEFAULT_CURRENCY, null, null, null);
         }
 
-        /** A stored period; one stored without a model is offered the config's current one. */
         public static Draft of(LlmPrice price, String currentModel) {
             return new Draft(price.anyModel() ? currentModel : price.model(), price.validFrom().toString(),
                     price.validTo() == null ? null : price.validTo().toString(),
@@ -123,13 +110,7 @@ final class LlmPricingComponent {
         }
     }
 
-    /**
-     * The add/edit dialog's form.
-     *
-     * @param target where Save posts to — the collection for a new period, the period itself for an edit
-     * @param error  why the last save was refused, or null
-     */
-    public static UiForm form(LlmConfig config, Draft draft, String target, boolean isNew, String error) {
+    public static UiForm form(LlmConfig config, Draft draft, UiTrigger save, boolean isNew, String error) {
         UiForm form = UiForm.of(FORM_ID, null)
                 .field(UiField.text("model", "Model", draft.model()).asEditable().asRequired()
                         .placeholder("gpt-6-luna")
@@ -150,7 +131,7 @@ final class LlmPricingComponent {
                 .field(UiField.text("outputPerMillion", "Output per 1M tokens", draft.output())
                         .asEditable().asRequired().placeholder("15.00"))
                 .action(UiAction.primary(FORM_ID + "-save", isNew ? "Add" : "Save").icon("check")
-                        .dispatch("POST", target, FORM_ID))
+                        .onClick(save))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
                         .onClick(DialogPatch.close(DIALOG_ID)));
         if (error != null) {
@@ -159,7 +140,6 @@ final class LlmPricingComponent {
         return form;
     }
 
-    /** A rate as typed: no trailing zeros, never in exponent notation. */
     public static String rate(BigDecimal value) {
         if (value == null) return null;
         BigDecimal plain = value.stripTrailingZeros();

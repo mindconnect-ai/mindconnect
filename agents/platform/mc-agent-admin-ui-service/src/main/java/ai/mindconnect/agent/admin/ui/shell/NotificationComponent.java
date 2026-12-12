@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.admin.ui.route.NotificationRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationLevel;
 
@@ -28,21 +28,15 @@ public final class NotificationComponent {
 
     private NotificationComponent() { }
 
-    /**
-     * The count is a sibling of the button, for the reason
-     * {@link TaskMonitorComponent#badge} gives.
-     *
-     * @param actionRequired whether one of them is waiting for the user to do something
-     */
     public static UiStack badge(long unread, boolean actionRequired) {
         UiAction open = UiAction.link(BADGE_ID + "-link", "Notifications").icon("bell")
                 .appearance(UiAction.Appearance.ICON)
-                .dispatch("GET", API);
+                .onClick(NotificationRoutes.open());
         UiStack badge = UiStack.of(BADGE_ID).direction(UiStack.Direction.HORIZONTAL).gap(4).child(open);
         if (unread > 0) {
             badge.child(count(unread));
         }
-        badge.setOnClick(UiTrigger.api("GET", API));
+        badge.setOnClick(NotificationRoutes.open());
         badge.setTitle(unread == 0
                 ? "Notifications — nothing new"
                 : unread + (unread == 1 ? " notification" : " notifications") + " you have not read");
@@ -58,7 +52,6 @@ public final class NotificationComponent {
         return text;
     }
 
-    /** Every notice still on the user's list, newest first. */
     public static UiStack body(List<Notification> notifications, Instant now) {
         UiStack body = UiStack.of(BODY_ID).gap(12);
         if (notifications.isEmpty()) {
@@ -73,7 +66,7 @@ public final class NotificationComponent {
         UiStack actionStack = UiStack.of(BODY_ID + "-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
         if (!notifications.isEmpty()) {
             actionStack.child(UiAction.secondary(BODY_ID + "-dismiss-all", "Dismiss all").icon("check")
-                    .dispatch("POST", API + "/dismiss-all"));
+                    .onClick(NotificationRoutes.dismissAll()));
         }
         actionStack.child(UiAction.secondary(BODY_ID + "-close", "Close").icon("close")
                 .onClick(DialogPatch.close(DIALOG_ID)));
@@ -107,7 +100,7 @@ public final class NotificationComponent {
         }
         actionStack.child(UiAction.secondary(id + "-dismiss", "Dismiss").icon("close")
                 .appearance(UiAction.Appearance.ICON)
-                .dispatch("POST", API + "/" + notification.id().value() + "/dismiss"));
+                .onClick(NotificationRoutes.dismiss(notification.id().value())));
         entry.child(actionStack);
         return entry;
     }
@@ -120,7 +113,6 @@ public final class NotificationComponent {
         };
     }
 
-    /** "just now", "3 hours ago" — the time itself is never what the reader wants here. */
     static String ago(Instant at, Instant now) {
         if (at == null || now == null) return "";
         Duration since = Duration.between(at, now);

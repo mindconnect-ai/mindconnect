@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.model.UiList;
@@ -15,9 +16,7 @@ import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.previewOf;
  */
 final class MemoryMasterListComponent implements UiComponent {
 
-    /** Pseudo-seq of the system prompt row. */
     public static final int SYS_PROMPT_SEQ = -1;
-    /** Pseudo-seq of the summary row. */
     public static final int SUMMARY_SEQ = -2;
 
     private final SessionId sessionId;
@@ -36,7 +35,6 @@ final class MemoryMasterListComponent implements UiComponent {
     @Override
     public UiList render() {
         var list = UiList.of(id(), "Window (" + memory.totalTokens() + " tok)");
-        // CSS class makes the list a fixed-height scroll container (see app.css).
         list.withCssClass("memory-master");
 
         list.item(UiList.Item.of("mem-item-sys",
@@ -57,7 +55,6 @@ final class MemoryMasterListComponent implements UiComponent {
         return list;
     }
 
-    /** {@code #3 · TOOL_RESULT · 120 tok · (compressed)}; a message that is not sent says so. */
     static String label(int seq, WorkingMemory.Entry entry) {
         return "#" + seq + " · " + entry.message().type() + " · " + entry.tokens() + " tok"
                 + (entry.sentAs() != null ? " · (compressed)" : "")
@@ -65,6 +62,6 @@ final class MemoryMasterListComponent implements UiComponent {
     }
 
     private String itemHref(int seq) {
-        return "/admin/api/sessions/" + sessionId.value() + "/memory?seq=" + seq;
+        return SessionRoutes.MEMORY.to(sessionId.value()).query("seq", seq).url();
     }
 }

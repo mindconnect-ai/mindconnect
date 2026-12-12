@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -13,8 +14,7 @@ public final class InviteFormComponent {
     private InviteFormComponent() {
     }
 
-    /** {@code error} keeps the form open with the reason; {@code target} is where it posts. */
-    public static UiForm of(String formId, String title, String error, String target) {
+    public static UiForm of(String formId, String title, String error, UiTrigger send) {
         UiForm form = UiForm.of(formId, title)
                 .field(UiField.text("email", "Invite", null).asEditable().asRequired()
                         .placeholder("e-mail address, as their account carries it")
@@ -27,7 +27,7 @@ public final class InviteFormComponent {
                         .hint("A user sees the chat and the workflows and nothing else; an admin also creates and "
                                 + "changes agents, LLM configs, workflows and the namespace's variables."))
                 .action(UiAction.primary(formId + "-send", "Invite").icon("user-plus")
-                        .dispatch("POST", target, formId));
+                        .onClick(send));
         if (error != null) {
             form.error(error);
         }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.admin.ui.route.TaskMonitorRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.api.service.TaskMonitor.TaskCount;
@@ -14,7 +15,6 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTree;
 import ai.mindconnect.ui.model.UiTreeNode;
-import ai.mindconnect.ui.model.UiTrigger;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,7 +31,6 @@ import java.util.Map;
  */
 public final class TaskMonitorComponent {
 
-    /** The badge's DOM id — the live patch's target, see {@link TaskMonitor#CHANNEL_ID}. */
     public static final String BADGE_ID = TaskMonitor.CHANNEL_ID;
     public static final String DIALOG_ID = "task-monitor-dialog";
     public static final String BODY_ID = "task-monitor-body";
@@ -40,22 +39,17 @@ public final class TaskMonitorComponent {
 
     private TaskMonitorComponent() { }
 
-    /**
-     * The count is a sibling of the button, not its label: the button keeps
-     * focus after opening the dialog, and the morpher leaves a focused
-     * element's children alone, so a count inside would freeze.
-     */
     public static UiStack badge(TaskCount taskCount) {
         String label = !taskCount.busy() ? "idle"
                 : taskCount.waiting() == 0 ? taskCount.running() + " running"
                 : taskCount.running() + " running · " + taskCount.waiting() + " waiting";
         UiAction open = UiAction.link(BADGE_ID + "-link", "Task queue").icon("activity")
                 .appearance(UiAction.Appearance.ICON)
-                .dispatch("GET", OPEN_URL);
+                .onClick(TaskMonitorRoutes.open());
         UiStack badge = UiStack.of(BADGE_ID).direction(UiStack.Direction.HORIZONTAL).gap(4)
                 .child(open)
                 .child(text(BADGE_ID + "-count", label, "task-monitor-count"));
-        badge.setOnClick(UiTrigger.api("GET", OPEN_URL));
+        badge.setOnClick(TaskMonitorRoutes.open());
         badge.setTitle("Task queue — click to open the task manager");
         badge.withCssClass("task-monitor-badge" + (taskCount.busy() ? " is-busy" : ""));
         return badge;
@@ -75,7 +69,6 @@ public final class TaskMonitorComponent {
         return body;
     }
 
-    /** One {@code patch} frame of the user stream: badge on every page, dialog body when it is open. */
     public static UiPatch livePatch(Snapshot snapshot, String userId) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(BADGE_ID, badge(snapshot)))
@@ -92,7 +85,6 @@ public final class TaskMonitorComponent {
         return summary;
     }
 
-    /** Shaped by the queue's parent links; a task whose parent finished first is a root. */
     private static UiTree activeTree(Snapshot snapshot, String userId) {
         UiTree tree = UiTree.of("task-monitor-tree", "Running now");
         tree.withCssClass("task-monitor-tree");
@@ -140,7 +132,7 @@ public final class TaskMonitorComponent {
             row.child(UiAction.danger("task-cancel-" + view.id(), "Cancel").icon("ban")
                     .appearance(UiAction.Appearance.ICON)
                     .confirm("Cancel '" + view.label() + "'? Its sub-tasks are cancelled with it.")
-                    .dispatch("POST", cancelUrl(view.id())));
+                    .onClick(TaskMonitorRoutes.cancel(view.id())));
         }
         return row;
     }
@@ -155,7 +147,6 @@ public final class TaskMonitorComponent {
                 "task-monitor-status task-monitor-status--" + task.status().name().toLowerCase(Locale.ROOT));
     }
 
-    /** What finished last — a failure's reason is the thing one opens this for. */
     private static UiNode recentList(Snapshot snapshot) {
         UiTree list = UiTree.of("task-monitor-recent", "Finished recently");
         list.withCssClass("task-monitor-tree task-monitor-recent");
@@ -176,10 +167,6 @@ public final class TaskMonitorComponent {
         return list;
     }
 
-    public static String cancelUrl(String taskId) {
-        return OPEN_URL + "/" + java.net.URLEncoder.encode(taskId, java.nio.charset.StandardCharsets.UTF_8) + "/cancel";
-    }
-
     private static UiText text(String id, String value, String cssClass) {
         UiText text = UiText.of(id, value);
         text.withCssClass(cssClass);
@@ -194,7 +181,6 @@ public final class TaskMonitorComponent {
         };
     }
 
-    /** "12s", "3m 05s", "1h 02m" — since the task started, or since it was submitted while it waits. */
     static String elapsed(TaskRecord task, Instant now) {
         Instant from = task.startedAt() != null ? task.startedAt() : task.submittedAt();
         if (from == null) return "";

@@ -12,7 +12,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-
 /**
  * One skill, read-only: what the model is told about it, and the
  * instructions it gets when it loads it. Edit and Delete only for a stored
@@ -34,7 +33,7 @@ final class SkillDetailPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/skills/" + skill.id().value(), content());
+        return UiPage.of(SkillListPage.NAVIGATE + "/" + skill.id().value(), content());
     }
 
     private UiNode content() {
@@ -43,7 +42,6 @@ final class SkillDetailPage {
                 .child(instructions());
     }
 
-    /** What the model is told about the skill, and what can be done with it. */
     private UiDetail fields() {
         UiDetail detail = UiDetail.of(id(), skill.name())
                 .field(UiField.text("name", "Name", skill.name()))
@@ -63,7 +61,7 @@ final class SkillDetailPage {
                             .confirm("Delete skill '" + skill.name() + "'?")
                             .onClick(SkillRoutes.delete(skill.id().value())));
         }
-        return detail.link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
+        return detail.link(UiLink.of("back", SkillListPage.NAVIGATE, "← Back to Skills"));
     }
 
     private UiNode instructions() {
@@ -73,7 +71,6 @@ final class SkillDetailPage {
                                 + skill.instructions()));
     }
 
-    /** Where the skill comes from, and for a file one, what that means for editing. */
     static String sourceLabel(Skill skill) {
         return switch (skill.source()) {
             case MANAGED -> "this installation";

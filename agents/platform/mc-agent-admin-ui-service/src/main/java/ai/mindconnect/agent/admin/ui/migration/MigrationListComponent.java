@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.migration;
 
+import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.agent.admin.ui.route.MigrationRoutes;
 import ai.mindconnect.agent.management.initialdata.MigrationService.EntityType;
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
@@ -67,10 +69,6 @@ final class MigrationListComponent implements UiComponent {
         return list;
     }
 
-    /**
-     * The item shrinks to its remaining diff or leaves the list (with its section,
-     * if it was the last); once nothing is pending the list is rendered afresh.
-     */
     public UiPatch afterApply(PendingMigration applied, String message) {
         var patch = UiPatch.of().toast(UiToast.success(message));
         if (pending.isEmpty()) {
@@ -93,8 +91,6 @@ final class MigrationListComponent implements UiComponent {
                         UiText.of(summaryId, CollapsibleGroup.summary(applied.entityType().label(), (int) left))));
             }
         }
-        // Replaced whole: header actions are not in the renderer's model
-        // registry, so a MERGE of just the label would not find its target.
         var applyAll = applyAll(pending.size());
         return patch.patch(UiPatch.Operation.replace(applyAll.getId(), applyAll));
     }
@@ -102,7 +98,7 @@ final class MigrationListComponent implements UiComponent {
     private static UiAction applyAll(int count) {
         return UiAction.primary("apply-all", "Apply all (" + count + ")")
                 .confirm("Apply all " + count + " pending migration(s)?")
-                .dispatch("POST", "/admin/api/migrations/apply-all");
+                .onClick(MigrationRoutes.applyAll());
     }
 
     private static String groupId(EntityType type) {
@@ -112,11 +108,10 @@ final class MigrationListComponent implements UiComponent {
     private static UiList.Item migrationItem(PendingMigration p) {
         String badge = p.status() == Status.NEW ? "[NEW]" : "[CHANGED]";
         boolean hasDiff = !p.diffs().isEmpty();
-        // A collapsible item is its summary line alone; a label would repeat it.
         var item = UiList.Item.of(p.id(), hasDiff ? "" : badge + " " + p.name())
                 .action(UiAction.primary("apply", "Apply").icon("check")
                         .confirm("Apply migration for '" + p.name() + "'?")
-                        .dispatch("POST", "/admin/api/migrations/apply?id=" + encode(p.id())));
+                        .onClick(MigrationRoutes.apply(p.id())));
 
         if (hasDiff) {
             item.content(diffTable(p));
@@ -142,7 +137,6 @@ final class MigrationListComponent implements UiComponent {
         return "migration-diff-" + p.id();
     }
 
-    /** Before (stored) / After (bundled); a row's id is the URL-encoded field name. */
     private static UiTable diffTable(PendingMigration p) {
         var table = UiTable.of(diffTableId(p), null).stackOnMobile(true)
                 .column(UiColumn.text("field", "Field"))
@@ -150,7 +144,7 @@ final class MigrationListComponent implements UiComponent {
                 .column(UiColumn.text("after", "After (bundled)"))
                 .rowAction(UiAction.secondary("apply-field", "Apply").icon("check")
                         .confirm("Apply only this field for '" + p.name() + "'? Everything else stays as stored.")
-                        .dispatch("POST", "/admin/api/migrations/apply-field?id=" + encode(p.id()) + "&field={id}"));
+                        .onClick(MigrationRoutes.applyField(p.id(), UiRoute.ROW_ID)));
         table.withCssClass("migration-diff");
         for (FieldChange d : p.diffs()) {
             table.row(Map.of(
@@ -162,7 +156,6 @@ final class MigrationListComponent implements UiComponent {
         return table;
     }
 
-    /** Query-parameter encode the migration id (name may contain spaces or ':'). */
     private static String encode(String id) {
         return java.net.URLEncoder.encode(id, java.nio.charset.StandardCharsets.UTF_8);
     }

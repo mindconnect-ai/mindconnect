@@ -16,10 +16,6 @@ final class AgentFormPage {
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final ai.mindconnect.agent.management.skill.port.out.SkillRepository skillRepository;
 
-    /**
-     * @param agent        {@code null} for the new-agent form
-     * @param defaultModel the config a new agent starts on; {@code null} where the installation has none
-     */
     public AgentFormPage(ManagedAgent agent,
                           LlmConfigService llmConfigService,
                           String defaultModel,
@@ -36,8 +32,8 @@ final class AgentFormPage {
 
     public UiPage render() {
         String url = agent == null
-                ? "/admin/agents/new"
-                : "/admin/agents/" + agent.id().value() + "/edit";
+                ? AgentListPage.NAVIGATE + "/new"
+                : AgentListPage.NAVIGATE + "/" + agent.id().value() + "/edit";
         return UiPage.of(url,
                 new AgentFormComponent(agent, llmConfigService, defaultModel, all, objectMapper,
                         skillRepository).render());

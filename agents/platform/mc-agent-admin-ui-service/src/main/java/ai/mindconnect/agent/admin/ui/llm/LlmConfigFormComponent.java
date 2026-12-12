@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
+import ai.mindconnect.agent.admin.ui.route.LlmConfigFormRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.model.catalog.ModelListing;
 import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
@@ -32,23 +34,12 @@ final class LlmConfigFormComponent implements UiComponent {
     private final List<LlmConfig> allConfigs;
     private final ModelChoice modelChoice;
 
-    /**
-     * @param config     {@code null} for the "new config" form
-     * @param allConfigs the choices for delegation and fallbacks
-     * @param modelChoice     {@link ModelChoice#none()} when the Model field stays text
-     */
     public LlmConfigFormComponent(LlmConfig config, List<LlmConfig> allConfigs, ModelChoice modelChoice) {
         this.config = config;
         this.allConfigs = allConfigs;
         this.modelChoice = modelChoice == null ? ModelChoice.none() : modelChoice;
     }
 
-    /**
-     * The model list behind the Model field: LM Studio's native catalog (which
-     * also reports context lengths and capabilities) or the provider's
-     * {@code /v1/models} listing, at most one. {@link #none()} for a provider
-     * nobody can ask, for alias mode, and before a provider is picked.
-     */
     public record ModelChoice(ModelListing<LmStudioModel> lmStudio,
                                ModelListing<ProviderModelCatalog.Model> remote) {
 
@@ -64,23 +55,14 @@ final class LlmConfigFormComponent implements UiComponent {
             return new ModelChoice(null, remote);
         }
 
-        /** Is there a catalog at all — answering or not? A null one means "do not even try". */
         public boolean isEmpty() {
             return lmStudio == null && remote == null;
         }
     }
 
-    /**
-     * The values the base group shows: from the submitted form on a swap (so
-     * typed input survives), from the stored config on first render. Each may be {@code null}.
-     */
     public record BaseSetting(String type, String provider, String model, String baseUrl, String apiKey) {
     }
 
-    /**
-     * What the form fills in after a model was picked from a catalog, with a hint
-     * saying where it came from. {@code null} means "show what the config has".
-     */
     public record ModelPrefill(Integer contextWindowTokens, Set<LlmCapability> capabilities, String hint) {
 
         public static ModelPrefill of(LmStudioModel model) {
@@ -101,10 +83,6 @@ final class LlmConfigFormComponent implements UiComponent {
             return new ModelPrefill(ctx, model.capabilities(), hint);
         }
 
-        /**
-         * Only some providers report a window; capabilities stay untouched,
-         * because a {@code /v1/models} listing does not say what a model reads.
-         */
         public static ModelPrefill of(ProviderModelCatalog.Model model) {
             if (model == null || model.contextWindowTokens() == null) return null;
             return new ModelPrefill(model.contextWindowTokens(), null,
@@ -118,15 +96,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return config == null ? "llm-config-new" : "llm-config-" + config.id().value();
     }
 
-    /**
-     * The API key as stored ({@code enc:…} stays encrypted), with an Encrypt
-     * helper that turns a typed plain key into its {@code enc:} form. Static,
-     * because the {@code /encrypt-key} patch rebuilds it.
-     *
-     * @param configId {@code null} on the "new config" form
-     * @param swapUrl  entering a key reloads the model list, which needs the key;
-     *                 {@code null} for a provider whose models cannot be listed
-     */
     public static UiField apiKeyField(String value, String formId,
                                       ai.mindconnect.llm.management.domain.LlmConfigId configId, String swapUrl) {
         UiField field = UiField.password("apiKey", "API Key", value)
@@ -135,25 +104,16 @@ final class LlmConfigFormComponent implements UiComponent {
                         + "Leave empty for keyless / local endpoints."
                         + (swapUrl == null ? "" : " Entering it loads the provider's model list."))
                 .trailing(UiAction.secondary("encrypt-key", "Encrypt").icon("lock")
-                        .onClick(UiTrigger.api("POST",
-                                "/admin/api/llm-configs/encrypt-key?form=" + formId
-                                        + (configId == null ? "" : "&id=" + configId.value()), formId)));
-        // A key that just arrived is what turns the Model text field into a dropdown.
+                        .onClick(LlmConfigFormRoutes.encryptKey(formId, formId,
+                                configId == null ? null : configId.value())));
         return swapUrl == null ? field : field.onChange(UiTrigger.api("POST", swapUrl, formId));
     }
 
-    /** Where every in-place swap of this form goes. */
     public static String swapUrl(String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId) {
-        return "/admin/api/llm-configs/field-groups?form=" + formId
-                + (configId == null ? "" : "&id=" + configId.value());
+        return LlmConfigFormRoutes.FIELD_GROUPS.to().query("form", formId)
+                .query("id", configId == null ? null : configId.value()).url();
     }
 
-    /**
-     * The type-specific settings, swapped in place when the type changes.
-     *
-     * @param prefill    {@code null} to show the config's own values
-     * @param allConfigs the choices for the fallback models
-     */
     public static ai.mindconnect.ui.model.UiFieldGroup typeGroup(LlmConfigType type, LlmConfig config,
                                                                  ModelPrefill prefill,
                                                                  List<LlmConfig> allConfigs) {
@@ -204,11 +164,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return group;
     }
 
-    /**
-     * The configs this one falls back to when rate-limited: every other config
-     * that ends at a chat model, an alias counting by its target. A stored name
-     * that no longer qualifies stays, marked, rather than vanishing on the next save.
-     */
     private static UiField fallbackModelsField(LlmConfig config, List<LlmConfig> allConfigs) {
         List<String> current = config == null ? List.of() : config.fallbackModels();
         List<LlmConfig> configs = allConfigs == null ? List.of() : allConfigs;
@@ -229,7 +184,6 @@ final class LlmConfigFormComponent implements UiComponent {
         }
         return UiField.multiselect("fallbackModels", "Fallback models (on rate limit)",
                         current, List.copyOf(options.values()))
-                // Checkboxes whose ticked rows move up and down: the order is the fallback order.
                 .orderable()
                 .asEditable()
                 .hint("Tried top to bottom when this config is rate-limited (HTTP 429) or the provider is "
@@ -238,7 +192,6 @@ final class LlmConfigFormComponent implements UiComponent {
                         + "the rate-limit error.");
     }
 
-    /** The config an alias ends at, or {@code null} for a broken or circular chain. */
     private static LlmConfig resolvedOrNull(LlmConfig config, java.util.Map<String, LlmConfig> byName) {
         try {
             return config.resolveAlias(byName::get);
@@ -247,10 +200,6 @@ final class LlmConfigFormComponent implements UiComponent {
         }
     }
 
-    /**
-     * The config's effective capabilities preselected (declared, else the
-     * provider's default; LM Studio's metadata wins over both). Saving pins the set.
-     */
     private static UiField capabilitiesField(LlmConfig config, Set<LlmCapability> fromLmStudio) {
         List<UiField.Option> options = Arrays.stream(LlmCapability.values())
                 .map(c -> UiField.Option.of(c.name(), c.label()))
@@ -275,10 +224,6 @@ final class LlmConfigFormComponent implements UiComponent {
                         + "same for PDFs. Tool calling and audio are declarative for now." + origin);
     }
 
-    /**
-     * The provider-specific additional parameters for the config type. An empty
-     * group still renders, so the swap patch keeps its anchor.
-     */
     public static ai.mindconnect.ui.model.UiFieldGroup providerParamsGroup(
             LlmModelProvider provider, ai.mindconnect.llm.management.domain.LlmConfigType type, LlmConfig config) {
         var specs = provider == null
@@ -306,10 +251,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return group;
     }
 
-    /**
-     * The delegation target. Hidden, not removed, in provider mode, so the swap
-     * patch has its anchor and the value survives.
-     */
     public static ai.mindconnect.ui.model.UiFieldGroup aliasGroup(
             boolean isAlias, String delegatesTo, ai.mindconnect.llm.management.domain.LlmConfigId selfId, List<LlmConfig> allConfigs) {
         var group = ai.mindconnect.ui.model.UiFieldGroup.of("llm-alias-cfg", null);
@@ -323,11 +264,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return isAlias ? group : group.hidden();
     }
 
-    /**
-     * The provider-config fields, hidden in alias mode. Changing the base URL or
-     * the API key reloads the model list; LM Studio has no API-key field, a
-     * local server takes no key.
-     */
     public static ai.mindconnect.ui.model.UiFieldGroup baseGroup(
             BaseSetting baseSetting, String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId,
             ModelChoice modelChoice) {
@@ -341,7 +277,6 @@ final class LlmConfigFormComponent implements UiComponent {
         boolean isLmStudio = picked == StandardLlmModelProvider.LM_STUDIO;
         baseUrl = baseUrlOrDefault(picked, baseUrl);
         LlmConfigType configType = parseType(type);
-        // A new config starts with a blank provider: nobody chose one yet.
         List<UiField.Option> providerOptions = new ArrayList<>();
         if (provider == null) providerOptions.add(UiField.Option.of("", "— pick a provider —"));
         Arrays.stream(StandardLlmModelProvider.values())
@@ -361,7 +296,6 @@ final class LlmConfigFormComponent implements UiComponent {
                         .onChange(UiTrigger.api("POST", swapUrl, formId)))
                 .field(UiField.select("provider", "Provider", provider == null ? "" : provider, providerOptions)
                         .asEditable().asRequired()
-                        // reason=provider lets the swap replace the old provider's endpoint.
                         .onChange(UiTrigger.api("POST", swapUrl + "&reason=provider", formId)))
                 .field(modelField(model, modelChoice, configType, swapUrl, formId));
         if (isLmStudio) {
@@ -382,7 +316,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return group;
     }
 
-    /** Prefilled with the provider's endpoint, so an admin need not know where its API lives. */
     static String baseUrlOrDefault(LlmModelProvider provider, String baseUrl) {
         if (baseUrl != null && !baseUrl.isBlank()) return baseUrl;
         return provider == null ? null : provider.defaultBaseUrl();
@@ -397,11 +330,6 @@ final class LlmConfigFormComponent implements UiComponent {
                 + (listable ? " The model list is read from it." : "");
     }
 
-    /**
-     * A dropdown of the provider's models that fit the config type, a text field
-     * when nobody can be asked. A stored model no longer listed stays selectable,
-     * and a failed listing's reason goes into the hint rather than an empty dropdown.
-     */
     static UiField modelField(String model, ModelChoice modelChoice, LlmConfigType type,
                               String swapUrl, String formId) {
         if (modelChoice == null || modelChoice.isEmpty()) {
@@ -413,7 +341,6 @@ final class LlmConfigFormComponent implements UiComponent {
         return remoteModelField(model, modelChoice.remote(), type, swapUrl, formId);
     }
 
-    /** No catalog to offer: the id is typed, with an example for the config type. */
     private static UiField plainModelField(String model, LlmConfigType type) {
         return UiField.text("model", "Model", model)
                 .asEditable()
@@ -422,7 +349,6 @@ final class LlmConfigFormComponent implements UiComponent {
                         : "e.g. gpt-4o, gpt-5, claude-sonnet-4-6");
     }
 
-    /** A model the provider does not list — kept as an option so a save cannot drop it. */
     private static UiField.Option keptModel(String model, String why) {
         return UiField.Option.of(model, model + " (" + why + ")");
     }
@@ -484,12 +410,10 @@ final class LlmConfigFormComponent implements UiComponent {
                 .onChange(UiTrigger.api("POST", swapUrl + "&reason=model", formId));
     }
 
-    /** The config type in the words a model list uses. */
     private static String what(LlmConfigType type) {
         return type.label().toLowerCase(Locale.ROOT);
     }
 
-    /** The form's provider select as an enum; missing or unknown reads as none. */
     static LlmModelProvider parseProvider(String provider) {
         if (provider == null || provider.isBlank()) return null;
         try {
@@ -499,7 +423,6 @@ final class LlmConfigFormComponent implements UiComponent {
         }
     }
 
-    /** The form's type value as an enum; anything unknown reads as chat. */
     private static LlmConfigType parseType(String type) {
         if (type == null || type.isBlank()) return LlmConfigType.CHAT;
         try {
@@ -509,21 +432,15 @@ final class LlmConfigFormComponent implements UiComponent {
         }
     }
 
-    /** Hidden, not removed: the fields stay in the DOM. */
     public static ai.mindconnect.ui.model.UiFieldGroup withHiddenIf(
             boolean hide, ai.mindconnect.ui.model.UiFieldGroup group) {
         return hide ? group.<ai.mindconnect.ui.model.UiFieldGroup>hidden() : group;
     }
 
-    /** Public: the swap patch rebuilds it when a picked model names a config that has no name yet. */
     public static UiField nameField(String name) {
         return UiField.text("name", "Name", name).asEditable().asRequired();
     }
 
-    /**
-     * The model id's last path segment: config names travel in URLs and agent
-     * definitions, where a slash would get in the way.
-     */
     public static String suggestedName(String modelId) {
         if (modelId == null || modelId.isBlank()) return null;
         String id = modelId.trim();
@@ -540,7 +457,6 @@ final class LlmConfigFormComponent implements UiComponent {
 
         return UiForm.of(id(), isNew ? "New LLM Config" : "Edit LLM Config: " + config.name())
                 .field(nameField(isNew ? null : config.name()))
-                // Outside the swapped groups; the save is refused if the config was saved since.
                 .field(UiField.hidden("version",
                         isNew || config.version() == null ? "0" : config.version().toString()))
                 .field(UiField.bool("isAlias", "Is Alias", isAlias)
@@ -562,13 +478,10 @@ final class LlmConfigFormComponent implements UiComponent {
                         isNew ? ai.mindconnect.llm.management.domain.LlmConfigType.CHAT : config.type(),
                         config)))
                 .action(UiAction.primary("save", "Save").icon("save")
-                        .dispatch(isNew ? "POST" : "PUT",
-                                  isNew ? "/admin/api/llm-configs"
-                                        : "/admin/api/llm-configs/" + config.id().value(),
-                                  id()))
+                        .onClick(isNew ? LlmConfigRoutes.create(id()) : LlmConfigRoutes.update(id(), config.id().value())))
                 .action(UiAction.secondary("cancel", "Cancel").icon("cancel")
-                        .dispatch("GET", "/admin/api/llm-configs"))
-                .link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
+                        .onClick(LlmConfigRoutes.list()))
+                .link(UiLink.of("back", LlmConfigListPage.NAVIGATE, "← Back to LLM Configs"));
     }
 
     private static String param(LlmConfig config, String key) {
@@ -577,13 +490,11 @@ final class LlmConfigFormComponent implements UiComponent {
         return v == null ? "" : v.toString();
     }
 
-    /** Existing retry int value if a policy is set, else the placeholder default. */
     private static int retryInt(LlmConfig config,
                                 java.util.function.ToIntFunction<LlmConfig> get, int dflt) {
         return (config != null && config.retry() != null) ? get.applyAsInt(config) : dflt;
     }
 
-    /** Existing retry long value if a policy is set, else the placeholder default. */
     private static long retryLong(LlmConfig config,
                                   java.util.function.ToLongFunction<LlmConfig> get, long dflt) {
         return (config != null && config.retry() != null) ? get.applyAsLong(config) : dflt;

@@ -6,7 +6,9 @@ import ai.mindconnect.ui.model.UiPage;
 import java.util.List;
 
 /** Pending-migrations review page at {@code /admin/migrations}. */
-final class MigrationListPage {
+public final class MigrationListPage {
+
+    public static final String NAVIGATE = "/admin/migrations";
 
     private final List<PendingMigration> pending;
 
@@ -15,7 +17,7 @@ final class MigrationListPage {
     }
 
     public UiPage render() {
-        return UiPage.of("/admin/migrations",
+        return UiPage.of(NAVIGATE,
                 new MigrationListComponent(pending).render());
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.namespace.domain.Email;
@@ -35,14 +36,8 @@ public final class NamespaceListPage {
     private final List<NamespaceDefinition> namespaces;
     private final List<User> users;
     private final Namespace defaultNamespace;
-    /**
-     * Whether the default namespace takes every signed-in user: until somebody
-     * is named in {@code mindconnect.namespace-admins}.
-     */
     private final boolean defaultOpen;
-    /** The id of the namespace of their own the user may create under this address; null when there is none to offer. */
     private final String personalOffer;
-    /** Whether the user may create namespaces, as the access policy answers ({@code access.namespace-creators}). */
     private boolean mayCreate = true;
 
     public NamespaceListPage(Actor me, Namespace active, Namespace defaultNamespace, boolean defaultOpen,
@@ -56,7 +51,6 @@ public final class NamespaceListPage {
         this.users = users;
     }
 
-    /** Leaves out "New namespace" for somebody the installation does not let create namespaces. */
     public NamespaceListPage mayCreate(boolean allowed) {
         this.mayCreate = allowed;
         return this;
@@ -71,7 +65,7 @@ public final class NamespaceListPage {
                         + "brings; add more from the Registry."));
         if (mayCreate) {
             UiStack head = UiStack.of("namespaces-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
-            head.child(UiAction.primary("namespace-create", "New namespace").icon("add").dispatch("GET", API + "/new"));
+            head.child(UiAction.primary("namespace-create", "New namespace").icon("add").onClick(NamespaceRoutes.newNamespace()));
             root.child(head);
         }
         if (personalOffer != null) {
@@ -83,14 +77,13 @@ public final class NamespaceListPage {
         return UiPage.of(NAVIGATE, root);
     }
 
-    /** Created only on request: arriving under an address is no reason to have another namespace. */
     private UiNode personalOffer() {
         UiStack offer = UiStack.of("namespace-personal-offer").direction(UiStack.Direction.HORIZONTAL).gap(8);
         offer.child(UiText.of("namespace-personal-offer-text",
                 "You have no namespace of your own under this address. Create '" + personalOffer
                         + "' — empty, with you as its admin — to work next to the shared namespaces."));
         offer.child(UiAction.secondary("namespace-personal-create", "Create a namespace of your own").icon("add")
-                .dispatch("POST", API + "/personal"));
+                .onClick(NamespaceRoutes.createPersonal()));
         return offer;
     }
 
@@ -116,29 +109,28 @@ public final class NamespaceListPage {
                 .column(UiTable.Column.text("user", "Member"))
                 .column(UiTable.Column.text("role", "Role"));
         if (iAmAdmin) {
-            // Convenience only: the server checks every one of these again.
             table.rowAction(UiAction.secondary("promote", "Make admin").icon("shield")
                             .confirm("Let this person shape the namespace — agents, LLM configs, workflows, "
                                     + "variables, and who else is in it?")
-                            .dispatch("POST", API + "/" + id + "/members/{id}/promote"))
+                            .onClick(NamespaceRoutes.promoteRow(id)))
                     .rowAction(UiAction.secondary("demote", "Make user").icon("user")
                             .confirm("Take the namespace's content out of this person's hands? "
                                     + "They keep the chat and may run its workflows.")
-                            .dispatch("POST", API + "/" + id + "/members/{id}/demote"))
+                            .onClick(NamespaceRoutes.demoteRow(id)))
                     .rowAction(UiAction.danger("remove", "Remove").icon("delete")
                             .confirm("Remove this member from the namespace? Their sessions there stay.")
-                            .dispatch("DELETE", API + "/" + id + "/members/{id}"));
+                            .onClick(NamespaceRoutes.removeRow(id)));
         }
         switchAction(table, ns);
         if (ns.isCreator(me)) {
             table.action(UiAction.danger("delete-" + id, "Delete namespace").icon("delete")
                     .confirm("Delete '" + ns.label() + "' with everything in it — agents, sessions, files, workflows, "
                             + "vector stores, MCP servers? This cannot be undone.")
-                    .dispatch("DELETE", API + "/" + id));
+                    .onClick(NamespaceRoutes.delete(id)));
         } else {
             table.action(UiAction.secondary("leave-" + id, "Leave").icon("log-out")
                     .confirm("Leave '" + ns.label() + "'? You will need a new invitation to come back.")
-                    .dispatch("POST", API + "/" + id + "/leave"));
+                    .onClick(NamespaceRoutes.leave(id)));
         }
         for (Email admin : ns.admins()) {
             table.row(memberRow(admin, admin.equals(ns.createdBy()) ? "creator" : "admin"));
@@ -150,22 +142,22 @@ public final class NamespaceListPage {
         if (iAmAdmin) {
             card.child(inviteForm(ns));
             card.child(NamespaceGroupComponent.table(ns.id(), ns.groups()));
-            card.child(EnvironmentVariableComponent.namespaceTable(ns, API));
+            card.child(EnvironmentVariableComponent.namespaceTable(ns));
         }
         return card;
     }
 
-    /** Every listed namespace but the current one: the list holds only those this address serves. */
     private void switchAction(UiTable table, NamespaceDefinition ns) {
         if (ns.id().equals(active)) return;
         String id = ns.id().value();
         table.action(UiAction.secondary("switch-" + id, "Switch to").icon("arrow-right")
-                .dispatch("POST", API + "/switch/" + id));
+                .onClick(NamespaceRoutes.switchTo(id)));
     }
 
     private static UiForm inviteForm(NamespaceDefinition ns) {
         String id = ns.id().value();
-        return InviteFormComponent.of("namespace-" + id + "-invite", null, null, API + "/" + id + "/members");
+        String formId = "namespace-" + id + "-invite";
+        return InviteFormComponent.of(formId, null, null, NamespaceRoutes.invite(formId, id));
     }
 
     private Map<String, Object> memberRow(Email entry, String role) {
@@ -176,7 +168,6 @@ public final class NamespaceListPage {
         return row;
     }
 
-    /** The account's name once somebody signed in under the address, the bare address before. */
     private String label(Email entry) {
         String address = entry.value();
         if (me.matches(entry)) return address + " (you)";
@@ -189,7 +180,6 @@ public final class NamespaceListPage {
         return address + " — not signed in yet";
     }
 
-    /** The "New namespace" dialog body; {@code error} keeps the form open with the reason. */
     public static UiForm createForm(String error) {
         UiForm form = UiForm.of(CREATE_FORM_ID, null)
                 .field(UiField.text("id", "Id", null).asEditable().asRequired()
@@ -198,7 +188,7 @@ public final class NamespaceListPage {
                 .field(UiField.text("displayName", "Name", null).asEditable()
                         .placeholder("What to show in the switcher; the id when empty"))
                 .action(UiAction.primary("create", "Create and switch").icon("add")
-                        .dispatch("POST", API, CREATE_FORM_ID))
+                        .onClick(NamespaceRoutes.create(CREATE_FORM_ID)))
                 .action(UiAction.secondary("cancel", "Cancel")
                         .onClick(DialogPatch.close(NamespaceUiService.CREATE_DIALOG_ID)));
         if (error != null) {
