@@ -9,6 +9,8 @@ import ai.mindconnect.common.DomainException;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,6 +63,27 @@ class StoredFileUiServiceTest {
 
         assertNotFound(alices.id().value(), BOB);
         assertThat(body((UiResponse.File) service.download(legacy.id().value(), BOB))).isEqualTo("before creators");
+    }
+
+    @Test
+    void only_the_user_who_uploaded_a_file_deletes_it() throws Exception {
+        StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), "alice");
+        StoredFile legacy = store.save("old.txt", "text/plain", text("before creators"), null);
+        StoredFileUiService deleting = new StoredFileUiService(store, null,
+                new VectorStoreUiService(null, null, null, null, null) {
+                    @Override
+                    public UiPage overview(String openTab) {
+                        return UiPage.of(VectorStoreUiService.PAGE, UiStack.of("files"));
+                    }
+                });
+
+        deleting.delete(alices.id().value(), BOB);
+        deleting.delete(legacy.id().value(), BOB);
+        assertThat(store.find(alices.id())).isPresent();
+        assertThat(store.find(legacy.id())).as("readable by everybody is not deletable by everybody").isPresent();
+
+        deleting.delete(alices.id().value(), ALICE);
+        assertThat(store.find(alices.id())).isEmpty();
     }
 
     @Test

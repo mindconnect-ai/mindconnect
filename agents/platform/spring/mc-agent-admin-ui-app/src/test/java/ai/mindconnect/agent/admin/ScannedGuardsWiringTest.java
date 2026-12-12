@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.admin.namespaces.NamespaceAccessConfig;
+import ai.mindconnect.agent.admin.namespaces.NamespaceOnboardingFilter;
+import ai.mindconnect.agent.security.UserRecordingFilter;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -15,11 +17,15 @@ import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -92,6 +98,24 @@ class ScannedGuardsWiringTest {
         assertThat(registry.get(LlmConfigRepository.class)).isSameAs(context.getBean(LlmConfigRepository.class));
         assertThat(context.getBeansOfType(McpRegistryAdmin.class).values())
                 .allSatisfy(bean -> assertThat(bean).isInstanceOf(LocalMcpRegistryAdmin.class));
+    }
+
+    @Test
+    void the_onboarding_runs_after_the_user_is_recorded_and_before_the_scope_is_bound() {
+        List<List<Class<?>>> chains = context.getBean(FilterChainProxy.class).getFilterChains().stream()
+                .map(chain -> chain.getFilters().stream().<Class<?>>map(Object::getClass).toList())
+                .filter(filters -> filters.contains(NamespaceOnboardingFilter.class)).toList();
+
+        assertThat(chains).isNotEmpty().allSatisfy(filters -> assertThat(filters.indexOf(UserRecordingFilter.class))
+                .isNotNegative().isLessThan(filters.indexOf(NamespaceOnboardingFilter.class)));
+        assertThat(context.getBean("scopeBindingFilter", FilterRegistrationBean.class).getOrder())
+                .as("the scope is bound behind the whole security chain")
+                .isGreaterThan(context.getBean(SecurityProperties.class).getFilter().getOrder());
+    }
+
+    @Test
+    void the_seeding_binds_to_the_scope_only_once_every_bean_is_built() {
+        assertThat(context.getBean("namespaceSeedingOnFirstUse")).isInstanceOf(SmartInitializingSingleton.class);
     }
 
     @Test

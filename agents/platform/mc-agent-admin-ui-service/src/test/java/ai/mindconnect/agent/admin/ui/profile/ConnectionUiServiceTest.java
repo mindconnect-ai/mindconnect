@@ -11,6 +11,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
 import ai.mindconnect.ui.model.UiAction;
@@ -19,6 +20,7 @@ import ai.mindconnect.schema.Schema;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.time.Instant;
 import java.util.List;
@@ -104,6 +106,21 @@ class ConnectionUiServiceTest {
         String json = json(ui.reconnect(ME, bobs.id().value()));
 
         assertThat(json).contains("That connection is not there any more").doesNotContain("authorize");
+    }
+
+    @Test
+    void every_action_on_another_users_connection_answers_like_one_that_does_not_exist() throws Exception {
+        Connection bobs = service.add(UserId.of("bob"), "email", "Privat",
+                Map.of("host", "imap.example.com", "password", "s3cret"), Set.of("password"));
+        String missing = ConnectionId.random().value();
+        List<Function<String, Object>> actions = List.of(id -> ui.edit(ME, id),
+                id -> ui.update(ME, id, Map.of("label", "Mine now")), id -> ui.test(ME, id),
+                id -> ui.makeDefault(ME, id), id -> ui.remove(ME, id));
+
+        for (Function<String, Object> action : actions) {
+            assertThat(json(action.apply(bobs.id().value()))).isEqualTo(json(action.apply(missing)));
+        }
+        assertThat(service.find(UserId.of("bob"), bobs.id()).orElseThrow().label()).isEqualTo("Privat");
     }
 
     @Test

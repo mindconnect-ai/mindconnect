@@ -14,6 +14,8 @@ import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
+import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -86,6 +88,7 @@ class SessionDialogAccessTest {
     private SessionUiService sessionUiService;
     private SessionTraceUiService sessionTraceUiService;
     private SessionUsageUiService sessionUsageUiService;
+    private SessionFileUiService sessionFileUiService;
     private TraceId alicesCall;
     private TraceId bobsCall;
 
@@ -143,6 +146,8 @@ class SessionDialogAccessTest {
                 new TodoListService(new InMemoryTodoListRepository(scope)), access);
         sessionTraceUiService = new SessionTraceUiService(registry, () -> Optional.of(traces), costs, access);
         sessionUsageUiService = new SessionUsageUiService(registry, costs, access);
+        sessionFileUiService = new SessionFileUiService(new SessionOwnership(registry), currentUsers(),
+                UserHome.none(), Optional::empty);
     }
 
     @Test
@@ -197,6 +202,14 @@ class SessionDialogAccessTest {
 
         caller.set(CAROL);
         assertThat(statusesOf(ALICES, alicesCall)).containsOnly(200);
+    }
+
+    @Test
+    void the_files_are_for_the_owner_alone_not_even_for_an_admin_who_opens_the_other_dialogs() {
+        caller.set(CAROL);
+
+        assertThat(statusesOf(ALICES, alicesCall)).containsOnly(200);
+        assertThat(status(() -> sessionFileUiService.browse(ALICES.value(), true))).isEqualTo(404);
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -61,6 +62,29 @@ class SessionFileUiServiceTest {
         assertThat(file.contentType()).isEqualTo("text/plain;charset=UTF-8");
         assertThat(file.attachment()).isFalse();
         assertThat(body(file)).contains("<script>");
+    }
+
+    @Test
+    void svg_and_xml_are_shown_as_their_source_never_rendered_in_the_admin_origin() throws Exception {
+        Files.writeString(Path.of(root, "logo.svg"), "<svg onload=\"alert(1)\"/>");
+        Files.writeString(Path.of(root, "feed.xml"), "<?xml version=\"1.0\"?><x/>");
+        actAs("alice");
+
+        for (String name : List.of("logo.svg", "feed.xml", "page.html")) {
+            UiResponse.File file = (UiResponse.File) service.content(SESSION, root, name, false);
+            assertThat(file.contentType()).as(name).isEqualTo("text/plain;charset=UTF-8");
+        }
+    }
+
+    @Test
+    void a_type_not_known_to_be_safe_is_only_downloaded() throws Exception {
+        Files.writeString(Path.of(root, "tool.xhtml"), "<html/>");
+        actAs("alice");
+
+        UiResponse.File file = (UiResponse.File) service.content(SESSION, root, "tool.xhtml", false);
+
+        assertThat(file.contentType()).isEqualTo("application/octet-stream");
+        assertThat(file.attachment()).isTrue();
     }
 
     @Test

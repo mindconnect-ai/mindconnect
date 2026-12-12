@@ -81,6 +81,18 @@ class OAuthCallbackControllerTest {
     }
 
     @Test
+    void a_callback_without_this_sessions_state_is_refused_before_the_code_is_redeemed() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        new PendingAuthorization("google", "google", "the-state", null, "https://mc.example.com/cb",
+                Instant.now(), null).rememberOn(request);
+
+        ResponseEntity<Void> answer = controller.callback(BOB, "the-code", "another-state", null, null, request);
+
+        assertThat(message(answer)).isEqualTo("That sign-in could not be matched to this browser. Start it again.");
+        assertThat(service.getConnections(BOB, "google")).as("no connection was made from the code").isEmpty();
+    }
+
+    @Test
     void a_connection_id_that_is_no_id_at_all_is_refused_too() {
         ResponseEntity<Void> answer = controller.authorize(ALICE, "google", "../x", new MockHttpServletRequest());
 

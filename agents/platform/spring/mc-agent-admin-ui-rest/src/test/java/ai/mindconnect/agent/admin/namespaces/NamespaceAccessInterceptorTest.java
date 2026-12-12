@@ -191,9 +191,9 @@ class NamespaceAccessInterceptorTest {
     void aPathNobodyThoughtAboutIsAnAdminsAndNotAUsers() throws Exception {
         signedIn(ALICE);
 
-        assertThat(call("/some-screen-added-next-year").getStatus())
-                .as("closed by default is the mistake that costs an afternoon, not a namespace")
-                .isEqualTo(403);
+        for (String path : List.of("/some-screen-added-next-year", "/admin/api/a-screen-added-next-year")) {
+            assertThat(call(path).getStatus()).as(path).isEqualTo(403);
+        }
     }
 
     @Test

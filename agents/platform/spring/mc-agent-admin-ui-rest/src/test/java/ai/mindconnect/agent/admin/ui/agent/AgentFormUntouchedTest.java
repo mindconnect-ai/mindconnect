@@ -155,6 +155,18 @@ class AgentFormUntouchedTest {
     }
 
     @Test
+    void a_malformed_memory_field_is_refused_before_the_change_is_applied_to_anything() {
+        ManagedAgent agent = agent(ModelSettings.of("cfg"), Map.of());
+        UiNode shown = form(agent, List.of(agent));
+        Map<String, Object> body = untouched(shown);
+        body.put("name", "renamed");
+        body.put("memoryConfig", "{ not json");
+
+        assertThatThrownBy(() -> new AgentForm(json).edit(shown, new FormBody(body)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("memory");
+    }
+
+    @Test
     void a_form_that_sends_no_memory_field_leaves_the_setting_as_it_is() {
         ManagedAgent agent = agent(ModelSettings.of("cfg"), Map.of("memory", Map.of("strategy", "full")));
 
