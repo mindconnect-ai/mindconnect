@@ -1,17 +1,24 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.StaticWebApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -22,6 +29,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.api.rest.controller.AccessDeniedAdvice;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
@@ -33,10 +41,12 @@ import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 
 /**
  * An MCP server the caller may not read is answered as one that does not exist: not listed, not opened, and
- * saving over it is not found — while the gateway still resolves it for the agents.
+ * saving over it is a 404 — while the gateway still resolves it for the agents.
  */
 class McpServerReadAccessTest {
 
@@ -67,6 +77,19 @@ class McpServerReadAccessTest {
                 new JsonMapperFactory(List.of()), null);
     }
 
+    /** The screens on Spring MVC, with the host's answer to a refusal, as the app serves them. */
+    private static MockMvc http(McpServerUiService screens) {
+        StaticWebApplicationContext context = new StaticWebApplicationContext();
+        context.setServletContext(new MockServletContext());
+        context.registerSingleton("accessDeniedAdvice", AccessDeniedAdvice.class);
+        context.refresh();
+        ExceptionHandlerExceptionResolver refusals = new ExceptionHandlerExceptionResolver();
+        refusals.setApplicationContext(context);
+        refusals.afterPropertiesSet();
+        return MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(new UiRouter().add(McpServerBinding.bind(
+                screens)))).setHandlerExceptionResolvers(refusals).build();
+    }
+
     private static String json(Object value) throws Exception {
         return new ObjectMapper().writeValueAsString(value);
     }
@@ -82,9 +105,11 @@ class McpServerReadAccessTest {
                     new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null));
             secretHidden = true;
 
-            assertThatThrownBy(() -> screens(registry).saveServer("secret", Map.of("displayName", "mine",
-                    "toolNamePrefix", "secret", "target", "{\"type\":\"http\",\"url\":\"http://localhost:2/mcp\"}")))
-                    .isInstanceOf(NoSuchElementException.class);
+            http(screens(registry)).perform(post("/mcp-gateway/api/secret/save").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"displayName\":\"mine\",\"toolNamePrefix\":\"secret\","
+                                    + "\"target\":\"{\\\"type\\\":\\\"http\\\",\\\"url\\\":\\\"http://localhost:2/mcp\\\"}\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().string("There is no MCP server secret"));
 
             secretHidden = false;
             assertThat(admin.findById(McpServerId.of("secret"))).get()

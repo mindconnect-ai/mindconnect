@@ -9,6 +9,18 @@ import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.agent.access.domain.AccessVote;
+import ai.mindconnect.agent.access.port.out.AccessRule;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.plugin.Plugin;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.nio.file.Path;
 import static org.mockito.Mockito.when;
@@ -61,6 +73,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -184,6 +198,21 @@ class AdminUiEndpointsOverHttpTest {
     static class Probe {
 
         static final AtomicReference<Namespace> SCOPE_SEEN = new AtomicReference<>();
+        static final AtomicBoolean HIDING = new AtomicBoolean();
+        static final String HIDDEN = "hidden";
+
+        /** While hiding: no LLM config or MCP server named {@value #HIDDEN} to read, no agent of that name to manage or use. */
+        @Bean
+        Plugin hidingRule() {
+            return Plugin.of("test-hiding", registry -> registry.contribute(AccessRule.class, (who, action, what) -> {
+                boolean unreadable = action == AccessAction.READ
+                        && (what instanceof AccessResource.LlmConfig llm && llm.name().equals(HIDDEN)
+                        || what instanceof AccessResource.McpServer server && server.name().equals(HIDDEN));
+                boolean unmanageable = (action == AccessAction.MANAGE || action == AccessAction.USE)
+                        && what instanceof AccessResource.Agent agent && agent.name().equals(HIDDEN);
+                return HIDING.get() && (unreadable || unmanageable) ? AccessVote.DENY : AccessVote.ABSTAIN;
+            }));
+        }
 
         @Bean
         UiFilter scopeProbe(ScopeSupplier scope) {
@@ -217,6 +246,8 @@ class AdminUiEndpointsOverHttpTest {
     @Autowired FileStore fileStore;
     @Autowired ScopeSupplier scope;
     @Autowired AgentManagement agents;
+    @Autowired LlmConfigService llmConfigs;
+    @Autowired McpRegistryAdmin mcpServers;
     @Autowired SessionStarter sessionStarter;
     /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
     @MockitoBean SessionTraceUiService traces;
@@ -391,6 +422,54 @@ class AdminUiEndpointsOverHttpTest {
         mvc.perform(inAcme(get(REFUSING)).session(signedIn("ann")))
                 .andExpect(status().isForbidden())
                 .andExpect(content().string(containsString("secret")));
+    }
+
+    /**
+     * As next's controllers answered, on the admin's routes and the chat's: what one may see but not change or
+     * use is 403, what one may not read is 404.
+     */
+    @Test
+    void refusalsOfTheAccessPolicyAnswerAsTheControllersDid() throws Exception {
+        Scope ann = Scope.of(ACME, UserId.of("ann"));
+        ThreadBoundScopeSupplier bound = (ThreadBoundScopeSupplier) scope;
+        ManagedAgent agent = bound.runIn(ann, () -> agents.getAgents().stream()
+                .filter(each -> each.definition().name().equals(Probe.HIDDEN)).findFirst()
+                .orElseGet(() -> agents.create(ManagedAgent.of(AgentDefinition.of(Probe.HIDDEN, "any")))));
+        LlmConfig config = bound.runIn(ann, () -> llmConfigs.findConfig(Probe.HIDDEN).orElseGet(() -> llmConfigs.save(
+                LlmConfig.of(Probe.HIDDEN, StandardLlmModelProvider.ANTHROPIC, "claude-opus-5").withApiKey("key"))));
+        bound.runIn(ann, () -> mcpServers.save(new McpServerRegistration(
+                McpServerId.of(Probe.HIDDEN), Probe.HIDDEN, null, true, Probe.HIDDEN,
+                new McpTarget.Http(java.net.URI.create("http://localhost:1/mcp"), Map.of()), null)));
+        MockHttpSession session = signedIn("ann");
+        Probe.HIDING.set(true);
+        try {
+            mvc.perform(withCsrf(inAcme(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .put("/admin/agents/" + agent.id().value()))).session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"hidden\",\"description\":\"mine now\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().string(containsString("hidden")));
+            mvc.perform(withCsrf(inAcme(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .put("/admin/llm-configs/" + config.id().value()))).session(session)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"hidden\"}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(withCsrf(inAcme(post("/mcp-gateway/api/hidden/save"))).session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"displayName\":\"mine\",\"toolNamePrefix\":\"hidden\","
+                                    + "\"target\":\"{\\\"type\\\":\\\"http\\\",\\\"url\\\":\\\"http://localhost:2/mcp\\\"}\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().string("There is no MCP server hidden"));
+            mvc.perform(withCsrf(inAcme(post("/chat/agents/" + agent.id().value() + "/sessions"))).session(session))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().string(containsString("hidden")));
+        } finally {
+            Probe.HIDING.set(false);
+        }
+        assertThat(bound.runIn(ann, () -> agents.getAgents().stream()
+                .filter(each -> each.id().equals(agent.id())).findFirst().orElseThrow().definition().description()))
+                .isNotEqualTo("mine now");
+        assertThat(bound.runIn(ann, () -> mcpServers.findById(McpServerId.of(Probe.HIDDEN))))
+                .get().extracting(McpServerRegistration::displayName).isEqualTo(Probe.HIDDEN);
     }
 
     @Test
