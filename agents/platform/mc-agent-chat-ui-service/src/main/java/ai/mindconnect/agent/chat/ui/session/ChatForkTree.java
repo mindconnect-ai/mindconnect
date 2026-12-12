@@ -18,9 +18,9 @@ import ai.mindconnect.agent.session.domain.Session;
  * The history lists the chats at the top only; a branch is a child session, and the children a
  * sub-agent's call opened are none of the user's chats.
  */
-final class ChatForks {
+final class ChatForkTree {
 
-    private ChatForks() {
+    private ChatForkTree() {
     }
 
     static Map<SessionId, List<ManagedSession>> around(SessionManagement sessionManagement, ManagedSession shown) {

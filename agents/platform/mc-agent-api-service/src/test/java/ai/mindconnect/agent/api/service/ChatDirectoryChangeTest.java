@@ -17,7 +17,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /** One way to change a chat's directories, for the REST API and the chat UI: only where users may choose them. */
-class ChatDirectoriesTest {
+class ChatDirectoryChangeTest {
 
     private final SessionFixture sessions = new SessionFixture();
 
@@ -28,7 +28,7 @@ class ChatDirectoriesTest {
     void where_users_may_choose_the_change_is_saved() {
         ManagedSession session = sessions.open("alice", null);
 
-        ManagedSession changed = new ChatDirectories(WorkingDirPolicy.unrestricted(), sessions.runtime())
+        ManagedSession changed = new ChatDirectoryChange(WorkingDirPolicy.unrestricted(), sessions.runtime())
                 .changeDirectories(session.id(), new SessionDirectories(Optional.of(dir), List.of()));
 
         assertThat(changed.directories().workingDirectory()).contains(dir);
@@ -38,7 +38,7 @@ class ChatDirectoriesTest {
     void where_choosing_is_switched_off_nothing_reaches_the_session() {
         ManagedSession session = sessions.open("alice", null);
 
-        assertThatThrownBy(() -> new ChatDirectories(WorkingDirPolicy.unrestricted().withChoice(false),
+        assertThatThrownBy(() -> new ChatDirectoryChange(WorkingDirPolicy.unrestricted().withChoice(false),
                 sessions.runtime()).changeDirectories(session.id(), SessionDirectories.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(sessions.management(), never()).changeDirectories(any(), any());

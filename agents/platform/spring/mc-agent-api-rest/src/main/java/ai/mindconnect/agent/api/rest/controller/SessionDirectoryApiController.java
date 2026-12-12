@@ -9,7 +9,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.ChatDirectories;
+import ai.mindconnect.agent.api.service.ChatDirectoryChange;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.dto.SessionSummary;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The directories a chat works in: the server's tree the caller may choose from, and changing a
- * session's working and additional directories ({@link ChatDirectories}, which the chat UI uses too).
+ * session's working and additional directories ({@link ChatDirectoryChange}, which the chat UI uses too).
  * Someone else's session answers 404, like one that does not exist ({@link SessionAccess}).
  */
 @RestController
@@ -44,14 +44,14 @@ public class SessionDirectoryApiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionDirectoryApiController.class);
 
-    private final ChatDirectories chatDirectories;
+    private final ChatDirectoryChange chatDirectoryChange;
     private final SessionAccess sessionAccess;
     private final PluginRegistry registry;
     private final WorkingDirBrowser dirBrowser;
 
-    public SessionDirectoryApiController(ChatDirectories chatDirectories, SessionAccess sessionAccess,
+    public SessionDirectoryApiController(ChatDirectoryChange chatDirectoryChange, SessionAccess sessionAccess,
                                          PluginRegistry registry, @Nullable WorkingDirBrowser dirBrowser) {
-        this.chatDirectories = chatDirectories;
+        this.chatDirectoryChange = chatDirectoryChange;
         this.sessionAccess = sessionAccess;
         this.registry = registry;
         // A host that defines no browser gets one over the directory policy — the same tree, without a bean.
@@ -96,7 +96,7 @@ public class SessionDirectoryApiController {
         log.info("PUT /api/sessions/{}/working-dir workingDirectory={} additionalDirectories={}", id, workingDir,
                 additionalDirs);
         ManagedSession current = registry.get(SessionManagement.class).getSession(id);
-        return answered(chatDirectories.changeDirectories(current.id(), new SessionDirectories(
+        return answered(chatDirectoryChange.changeDirectories(current.id(), new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
                 additionalDirs == null ? current.directories().additionalDirectories()
                         : additionalDirs.stream().filter(each -> !each.isBlank()).map(Path::of).toList())));

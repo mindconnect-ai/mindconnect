@@ -67,7 +67,7 @@ public final class ChatShellPage {
         var chat = conversationFactory.chatPage(session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);
-        var branches = ChatForks.around(sessionManagement, session);
+        var branches = ChatForkTree.around(sessionManagement, session);
         List<ManagedSession> listed = new ArrayList<>(sessions);
         branches.values().forEach(listed::addAll);
         var appShell = new ChatShellComponent(

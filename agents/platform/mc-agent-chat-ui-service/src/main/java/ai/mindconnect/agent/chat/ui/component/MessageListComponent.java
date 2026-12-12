@@ -139,8 +139,8 @@ public final class MessageListComponent implements UiComponent {
             }
             previous = m.message();
             if (!isUser) {
-                Thoughts.of(m).ifPresent(thought ->
-                        list.item(((UiList) Thoughts.card(m, thought).render()).getItems().get(0)));
+                Thinking.of(m).ifPresent(thought ->
+                        list.item(((UiList) Thinking.card(m, thought).render()).getItems().get(0)));
             }
             list.item(messageItem(m, isUser));
             prevAgentSeq = m.sequence();
@@ -253,7 +253,7 @@ public final class MessageListComponent implements UiComponent {
     }
 
     public java.util.Optional<TaskCardComponent> lastAssistantThinkingCard() {
-        return lastAssistantMessage().flatMap(m -> Thoughts.of(m).map(thought -> Thoughts.card(m, thought)));
+        return lastAssistantMessage().flatMap(m -> Thinking.of(m).map(thought -> Thinking.card(m, thought)));
     }
 
     private java.util.Optional<ManagedMessage> lastAssistantMessage() {

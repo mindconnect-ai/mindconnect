@@ -12,12 +12,12 @@ import ai.mindconnect.plugin.PluginRegistry;
  * users may choose them at all ({@link WorkingDirPolicy#requireChoice}). Clearing counts as a choice
  * too: it would take the chat out of its own directory.
  */
-public class ChatDirectories {
+public class ChatDirectoryChange {
 
     private final WorkingDirPolicy workingDirPolicy;
     private final PluginRegistry registry;
 
-    public ChatDirectories(WorkingDirPolicy workingDirPolicy, PluginRegistry registry) {
+    public ChatDirectoryChange(WorkingDirPolicy workingDirPolicy, PluginRegistry registry) {
         this.workingDirPolicy = workingDirPolicy;
         this.registry = registry;
     }

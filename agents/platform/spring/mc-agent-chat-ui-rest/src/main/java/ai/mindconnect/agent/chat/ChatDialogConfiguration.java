@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat;
 
-import ai.mindconnect.agent.api.service.ChatDirectories;
+import ai.mindconnect.agent.api.service.ChatDirectoryChange;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.api.service.SessionTurns;
@@ -48,10 +48,10 @@ class ChatDialogConfiguration {
 
     @Bean
     ChatDirectoryChoice chatDirectoryChoice(ObjectProvider<WorkingDirBrowser> dirBrowser, ChatSetup setup,
-                                            ChatDirectories chatDirectories, PluginRegistry registry,
+                                            ChatDirectoryChange chatDirectoryChange, PluginRegistry registry,
                                             ChatComposer composer) {
         return new ChatDirectoryChoice(dirBrowser.getIfAvailable(() -> new WorkingDirBrowser(setup.workingDirPolicy())),
-                chatDirectories,
+                chatDirectoryChange,
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted), composer);
     }
 }

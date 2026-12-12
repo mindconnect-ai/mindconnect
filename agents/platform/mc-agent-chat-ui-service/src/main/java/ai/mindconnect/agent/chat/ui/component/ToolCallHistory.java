@@ -59,8 +59,8 @@ public final class ToolCallHistory {
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;
-            Thoughts.of(m).ifPresent(thought ->
-                    byCallId.put("think-" + m.id(), List.of(Thoughts.card(m, thought))));
+            Thinking.of(m).ifPresent(thought ->
+                    byCallId.put("think-" + m.id(), List.of(Thinking.card(m, thought))));
             try {
                 for (ToolCall call : m.message().toolCalls()) {
                     String id = call.callId() == null ? "" : call.callId();
