@@ -23,6 +23,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.stream.AttachedFrame;
@@ -493,14 +494,14 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Inspect the session's working memory",
-            description = "The prompt-assembly view: which messages are live, compressed or "
-                    + "truncated, plus token accounting.")
+            description = "What the model is sent: the instructions and their tokens, the summary that "
+                    + "stands for older messages, every message with whether it is sent (sent), the note "
+                    + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
     @GetMapping("/sessions/{sessionId}/memory")
-    public WorkingMemoryResponse getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public WorkingMemory getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/memory", sessionId);
-        return WorkingMemoryResponse.of(registry.get(MemoryInspection.class).inspect(
-                id));
+        return registry.get(MemoryInspection.class).inspect(id);
     }
 
     @Operation(tags = "Sessions", summary = "Compress the session's working memory",
