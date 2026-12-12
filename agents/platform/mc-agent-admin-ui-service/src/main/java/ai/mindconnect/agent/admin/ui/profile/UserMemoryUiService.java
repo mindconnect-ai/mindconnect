@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 @UiEndpoint(name = "UserMemory", value = UserMemoryUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class UserMemoryUiService {
 
-    public static final String API = "/admin/api/profile/memory";
+    public static final String API = "/admin/profile/memory";
 
     private final Supplier<Optional<UserMemoryService>> memoryIfAvailable;
     private final Supplier<Optional<AgentManagement>> agentManagement;

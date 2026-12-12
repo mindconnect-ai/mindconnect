@@ -119,43 +119,43 @@ class AgentUiEndpointTest {
     void someoneElsesSessionIsNotFound_withoutABody() throws Exception {
         caller = UserId.of("bob");
 
-        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
+        mvc.perform(delete("/admin/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
     void theOwnerDeletesTheirSession() throws Exception {
-        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
+        mvc.perform(delete("/admin/agents/" + scout.id().value() + "/sessions/" + ALICES.value()))
                 .andExpect(status().isOk());
     }
 
     @Test
     void anAgentThatIsNotThereIsNotFound_withoutABody() throws Exception {
-        mvc.perform(get("/admin/api/agents/nobody/edit")).andExpect(status().isNotFound())
+        mvc.perform(get("/admin/agents/nobody/edit")).andExpect(status().isNotFound())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
-        mvc.perform(get("/admin/api/agents/nobody")).andExpect(status().isNotFound());
+        mvc.perform(get("/admin/agents/nobody")).andExpect(status().isNotFound());
     }
 
     @Test
     void aMemorySettingThatIsNoJsonIsABadRequest_withoutABody() throws Exception {
         String body = json.writeValueAsString(Map.of("name", "Scout", AgentFormComponent.MEMORY_CONFIG, "{not json"));
 
-        mvc.perform(put("/admin/api/agents/" + scout.id().value()).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(put("/admin/agents/" + scout.id().value()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
     void anAgentWithoutANameIsABadRequest_withoutABody() throws Exception {
-        mvc.perform(post("/admin/api/agents").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
+        mvc.perform(post("/admin/agents").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }
 
     @Test
     void anAgentDeletedWhileItsToolIsRemovedIsNotFound_withoutABody() throws Exception {
-        mvc.perform(delete("/admin/api/agents/" + scout.id().value() + "/tools/t1"))
+        mvc.perform(delete("/admin/agents/" + scout.id().value() + "/tools/t1"))
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEmpty());
     }

@@ -121,7 +121,7 @@ class ScannedGuardsWiringTest {
     @Test
     void the_bell_opens_its_panel() {
         assertThat(context.getBeansOfType(NotificationUiService.class)).hasSize(1);
-        var response = http.getForEntity("/admin/api/notifications", String.class);
+        var response = http.getForEntity("/admin/notifications", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("Notifications");
     }

@@ -12,7 +12,7 @@ import ai.mindconnect.ui.model.UiPage;
 @UiEndpoint(name = "ApiExplorer", value = ApiExplorerUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ApiExplorerUiService {
 
-    public static final String API = "/admin/api/api-explorer";
+    public static final String API = "/admin/api-explorer";
 
     @UiGet
     public UiPage view() {

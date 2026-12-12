@@ -25,7 +25,7 @@ import java.util.Map;
  * Agent screens, Tools tab: the test dialog of an agent's tool, opening it and running the tool
  * with arguments.
  */
-@UiEndpoint(name = "AgentToolTest", value = "/admin/api/agents/{id}/tools",
+@UiEndpoint(name = "AgentToolTest", value = "/admin/agents/{id}/tools",
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolTestUiService {
 

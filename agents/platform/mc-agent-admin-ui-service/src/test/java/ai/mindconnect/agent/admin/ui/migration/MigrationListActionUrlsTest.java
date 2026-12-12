@@ -34,7 +34,7 @@ class MigrationListActionUrlsTest {
         String json = renderedJson(changed());
 
         assertThat(json).contains(
-                "\"url\":\"/admin/api/migrations/apply-field?id=llm-config%3Adefault&field={id}\"");
+                "\"url\":\"/admin/migrations/apply-field?id=llm-config%3Adefault&field={id}\"");
         // The row id is what {id} becomes — the field name.
         assertThat(json).contains("\"id\":\"model\"");
         assertThat(json).contains("\"id\":\"apiKey\"");
@@ -44,8 +44,8 @@ class MigrationListActionUrlsTest {
     void wholeRecordAndApplyAllKeepTheirRoutes() throws Exception {
         String json = renderedJson(changed());
 
-        assertThat(json).contains("\"url\":\"/admin/api/migrations/apply?id=llm-config%3Adefault\"");
-        assertThat(json).contains("\"url\":\"/admin/api/migrations/apply-all\"");
+        assertThat(json).contains("\"url\":\"/admin/migrations/apply?id=llm-config%3Adefault\"");
+        assertThat(json).contains("\"url\":\"/admin/migrations/apply-all\"");
     }
 
     @Test
@@ -54,6 +54,6 @@ class MigrationListActionUrlsTest {
                 new PendingMigration(EntityType.AGENT, "Scout", Status.NEW, List.of()));
 
         assertThat(json).doesNotContain("apply-field");
-        assertThat(json).contains("\"url\":\"/admin/api/migrations/apply?id=agent%3AScout\"");
+        assertThat(json).contains("\"url\":\"/admin/migrations/apply?id=agent%3AScout\"");
     }
 }

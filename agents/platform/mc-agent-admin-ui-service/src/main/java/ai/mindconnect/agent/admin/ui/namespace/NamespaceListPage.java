@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class NamespaceListPage {
 
-    public static final String API = "/admin/api/namespaces";
+    public static final String API = "/admin/namespaces";
     public static final String NAVIGATE = "/admin/namespaces";
     public static final String CREATE_FORM_ID = "namespace-create-form";
 

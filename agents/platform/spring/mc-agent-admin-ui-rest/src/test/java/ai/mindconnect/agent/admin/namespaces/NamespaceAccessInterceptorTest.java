@@ -87,7 +87,7 @@ class NamespaceAccessInterceptorTest {
     void anAdminOfTheNamespaceReachesEverything() throws Exception {
         signedIn(DAVID);
 
-        for (String path : List.of("/admin/agents", "/admin/api/agents", "/workflow-admin",
+        for (String path : List.of("/admin/agents", "/admin/agents", "/workflow-admin",
                 "/admin/llm-configs", "/admin/vector-stores", "/mcp-gateway", "/admin/api-explorer")) {
             assertThat(allowed(path)).as(path).isTrue();
         }
@@ -97,7 +97,7 @@ class NamespaceAccessInterceptorTest {
     void aUserOfTheNamespaceIsTurnedAwayFromWhatShapesIt() throws Exception {
         signedIn(ALICE);
 
-        for (String path : List.of("/admin/agents", "/admin/api/agents", "/admin/api/agents/new",
+        for (String path : List.of("/admin/agents", "/admin/agents", "/admin/agents/new",
                 "/workflow-admin", "/workflow-admin/wf-1/run", "/admin/llm-configs",
                 "/admin/skills", "/admin/tools", "/admin/vector-stores", "/mcp-gateway",
                 "/admin/api-explorer", "/registry", "/admin/migrations", "/admin/extensions",
@@ -113,7 +113,7 @@ class NamespaceAccessInterceptorTest {
     void anOpenPathOpensOnlyItselfAndWhatLiesBelowIt() throws Exception {
         signedIn(ALICE);
 
-        for (String path : List.of("/chatx", "/admin/profilex", "/loginx", "/admin/api/chat", "/admin/api/messages/42")) {
+        for (String path : List.of("/chatx", "/admin/profilex", "/loginx", "/admin/chat", "/admin/messages/42")) {
             assertThat(call(path).getStatus()).as(path).isEqualTo(403);
         }
     }
@@ -122,10 +122,10 @@ class NamespaceAccessInterceptorTest {
     void whatAUserIsHereForStaysOpen() throws Exception {
         signedIn(ALICE);
 
-        for (String path : List.of("/", "/index.html", "/chat", "/chat/abc",
-                "/admin/api/sessions",
-                "/admin/profile", "/admin/api/profile/environment", "/admin/namespaces",
-                "/admin/api/namespaces/switch/acme", "/admin/api/about",
+        for (String path : List.of("/", "/chat", "/chat/abc",
+                "/admin/sessions",
+                "/admin/profile", "/admin/profile/environment", "/admin/namespaces",
+                "/admin/namespaces/switch/acme", "/admin/about",
                 "/admin/logout", "/no-access", "/css/app.css", "/js/app.js", "/sui/sui.css",
                 "/branding/erni.css", "/favicon.ico",
                 "/api/sessions", "/api/sessions/s-1/chat", "/api/users/alice/stream", "/api/directories",
@@ -138,13 +138,13 @@ class NamespaceAccessInterceptorTest {
     void whatTheProfileKeepsForTheUserAloneStaysOpen() throws Exception {
         signedIn(ALICE);
 
-        for (String path : List.of("/admin/api/connections/imap/new", "/admin/api/connections/c-1/edit",
-                "/admin/api/connections/add/imap", "/admin/api/connections/c-1/test",
+        for (String path : List.of("/admin/connections/imap/new", "/admin/connections/c-1/edit",
+                "/admin/connections/add/imap", "/admin/connections/c-1/test",
                 "/admin/oauth/authorize/google-mail", "/admin/oauth/callback",
-                "/admin/api/user-tools/new", "/admin/api/user-tools/add/web_search",
-                "/admin/api/user-tools/t-1/toggle", "/admin/api/notifications",
-                "/admin/api/notifications/n-1/dismiss", "/admin/api/notifications/dismiss-all",
-                "/admin/api/profile/memory/abc", "/api/memories", "/api/memories/role")) {
+                "/admin/user-tools/new", "/admin/user-tools/add/web_search",
+                "/admin/user-tools/t-1/toggle", "/admin/notifications",
+                "/admin/notifications/n-1/dismiss", "/admin/notifications/dismiss-all",
+                "/admin/profile/memory/abc", "/api/memories", "/api/memories/role")) {
             assertThat(allowed(path)).as(path).isTrue();
         }
         assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/oauth-providers"))
@@ -184,14 +184,14 @@ class NamespaceAccessInterceptorTest {
         signedIn(ALICE);
 
         assertThat(call("/admin/memories").getStatus()).isEqualTo(403);
-        assertThat(call("/admin/api/memories").getStatus()).isEqualTo(403);
+        assertThat(call("/admin/memories").getStatus()).isEqualTo(403);
     }
 
     @Test
     void aPathNobodyThoughtAboutIsAnAdminsAndNotAUsers() throws Exception {
         signedIn(ALICE);
 
-        for (String path : List.of("/some-screen-added-next-year", "/admin/api/a-screen-added-next-year")) {
+        for (String path : List.of("/some-screen-added-next-year", "/admin/a-screen-added-next-year")) {
             assertThat(call(path).getStatus()).as(path).isEqualTo(403);
         }
     }
@@ -233,7 +233,7 @@ class NamespaceAccessInterceptorTest {
         assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chat/session-1")).isTrue();
         assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chatter"))
                 .as("a screen that merely starts with an open name is not open").isFalse();
-        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/api/namespaces-secret")).isFalse();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/namespaces-secret")).isFalse();
     }
 
     @Test
@@ -257,7 +257,7 @@ class NamespaceAccessInterceptorTest {
         signedIn(ALICE);
 
         assertThat(call(UserStream.STREAM_URL).getStatus()).isEqualTo(200);
-        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/api/streams"))
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/streams"))
                 .as("the list of all live streams stays an admin's")
                 .isFalse();
     }

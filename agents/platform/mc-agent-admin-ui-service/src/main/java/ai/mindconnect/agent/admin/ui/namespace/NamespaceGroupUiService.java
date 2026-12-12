@@ -31,7 +31,7 @@ import java.util.Set;
  * Namespaces screen: the endpoints of a namespace's groups, working in the namespace of the path
  * on behalf of the caller.
  */
-@UiEndpoint(name = "NamespaceGroup", value = "/admin/api/namespaces/{id}/groups",
+@UiEndpoint(name = "NamespaceGroup", value = "/admin/namespaces/{id}/groups",
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceGroupUiService {
 

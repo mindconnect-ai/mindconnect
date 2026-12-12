@@ -18,11 +18,11 @@ public class BrandedShell {
     private static final Pattern HEAD_END = Pattern.compile("</head>", Pattern.CASE_INSENSITIVE);
 
     private final BrandingProperties branding;
-    private final SuiAssetRegistry assets;
+    private final SuiAssetRegistry assetRegistry;
 
-    public BrandedShell(BrandingProperties branding, SuiAssetRegistry assets) {
+    public BrandedShell(BrandingProperties branding, SuiAssetRegistry assetRegistry) {
         this.branding = branding;
-        this.assets = assets;
+        this.assetRegistry = assetRegistry;
     }
 
     public Branding brandOf(String host) {
@@ -31,7 +31,7 @@ public class BrandedShell {
 
     public String index(String host) {
         Branding brand = brandOf(host);
-        String links = assets == null ? "" : assets.headTags("");
+        String links = assetRegistry == null ? "" : assetRegistry.headTags("");
         return BrandingHtml.apply(withHeadLinks(read("shell/index.html"), links), brand, brand.documentTitle());
     }
 

@@ -144,7 +144,8 @@ A palette that several installations share is better off as a **theme** than
 as a branding stylesheet: a theme is a class on `<html>`, so it can restyle
 components (the nav rail's active row, the tabs, the toasts) and not just set
 tokens, and it shows up in the header's theme picker. A theme is one file in
-`static/css/` in `mc-agent-admin-ui-rest`, linked in `index.html` and listed
+`static/css/` in `mc-agent-admin-ui-rest`, linked in the app shell
+(`shell/index.html` in `mc-agent-admin-ui-service`) and listed
 in `js/theme-switch.js` — the shipped ones are the worked examples. A branding
 stylesheet is then left with what a theme cannot reach: the login page, which
 has no app shell and therefore no theme class.

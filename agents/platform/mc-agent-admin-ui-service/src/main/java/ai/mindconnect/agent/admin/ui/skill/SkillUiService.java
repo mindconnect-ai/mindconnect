@@ -35,7 +35,7 @@ import java.util.function.UnaryOperator;
 @UiEndpoint(name = "Skill", value = SkillUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class SkillUiService {
 
-    public static final String API = "/admin/api/skills";
+    public static final String API = "/admin/skills";
 
     private static final String NAME_TAKEN = "NAME_TAKEN";
     private static final String INVALID = "INVALID";

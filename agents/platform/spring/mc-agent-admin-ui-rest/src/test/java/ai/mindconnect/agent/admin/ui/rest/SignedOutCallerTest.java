@@ -93,17 +93,17 @@ class SignedOutCallerTest {
 
     @Test
     void theSkillsScreenAsksForASignIn() throws Exception {
-        mvc.perform(get("/admin/api/skills")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/skills")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void theUsageOfAnAgentsSessionsAsksForASignIn() throws Exception {
-        mvc.perform(get("/admin/api/agents/" + AGENT_ID.value() + "/usage")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/agents/" + AGENT_ID.value() + "/usage")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void aNewGroupAsksForASignIn() throws Exception {
-        mvc.perform(get("/admin/api/namespaces/acme/groups/new")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/namespaces/acme/groups/new")).andExpect(status().isUnauthorized());
     }
 
     private static ManagedAgent agent() {

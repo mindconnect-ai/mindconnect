@@ -43,13 +43,13 @@ class McpServerListPageAccessTest {
 
     @Test
     void with_the_dialog_served_a_row_opens_it_for_the_display_name() {
-        List<UiAction> actions = rowActions(new McpServerAccessDialog("/admin/api/access/mcp-servers"));
+        List<UiAction> actions = rowActions(new McpServerAccessDialog("/admin/access/mcp-servers"));
 
         assertThat(actions).filteredOn(a -> "access".equals(a.getId())).singleElement().satisfies(access -> {
             assertThat(access.getLabel()).isEqualTo("Access");
             assertThat(access.getIcon()).isEqualTo("lock");
             assertThat(json(access.getOnClick())).contains("\"GET\"")
-                    .contains("\"/admin/api/access/mcp-servers/GitHub%20Tools\"");
+                    .contains("\"/admin/access/mcp-servers/GitHub%20Tools\"");
         });
     }
 
@@ -58,9 +58,9 @@ class McpServerListPageAccessTest {
         McpServerRegistration named = new McpServerRegistration(McpServerId.of("team"), "Team/Ü Tools", null, true,
                 "team", new McpTarget.Process(List.of("/bin/echo"), Map.of()), null);
         UiList list = (UiList) new McpServerListPage(List.of(named), new SilentGateway(), false,
-                new McpServerAccessDialog("/admin/api/access/mcp-servers")).render().getNode();
+                new McpServerAccessDialog("/admin/access/mcp-servers")).render().getNode();
 
-        assertThat(json(list)).contains("\"/admin/api/access/mcp-servers/Team%2F%C3%9C%20Tools\"");
+        assertThat(json(list)).contains("\"/admin/access/mcp-servers/Team%2F%C3%9C%20Tools\"");
     }
 
     @Test

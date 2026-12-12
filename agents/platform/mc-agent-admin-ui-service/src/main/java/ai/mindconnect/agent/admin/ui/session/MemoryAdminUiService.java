@@ -45,7 +45,7 @@ import java.util.function.Supplier;
 public class MemoryAdminUiService {
 
     public static final String PAGE = "/admin/memories";
-    public static final String API = "/admin/api/memories";
+    public static final String API = "/admin/memories";
 
     static final String SEARCH_FORM_ID = "memory-search";
 

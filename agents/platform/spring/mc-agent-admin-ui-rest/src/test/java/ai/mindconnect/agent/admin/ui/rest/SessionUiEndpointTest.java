@@ -36,7 +36,7 @@ class SessionUiEndpointTest {
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();
 
         for (String path : new String[] {"", "/table", "/t1"}) {
-            mvc.perform(get("/admin/api/sessions/s1/traces" + path))
+            mvc.perform(get("/admin/sessions/s1/traces" + path))
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                             .isEqualTo("LLM call trace persistence is not enabled"));

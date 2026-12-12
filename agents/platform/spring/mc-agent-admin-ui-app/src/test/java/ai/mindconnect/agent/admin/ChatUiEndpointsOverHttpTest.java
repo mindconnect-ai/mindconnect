@@ -210,7 +210,7 @@ class ChatUiEndpointsOverHttpTest {
     /** The admin pages' live user stream is mounted like the chat's: same URL, the same headers. */
     @Test
     void the_admin_user_stream_opens_with_the_headers_the_client_reads() throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/api/stream"))
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/stream"))
                 .header("Accept", "text/event-stream").GET().build();
         HttpResponse<InputStream> stream = HttpClient.newHttpClient().send(request,
                 HttpResponse.BodyHandlers.ofInputStream());

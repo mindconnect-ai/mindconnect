@@ -21,14 +21,12 @@ import java.util.function.Predicate;
 public class NamespaceAccessInterceptor implements HandlerInterceptor {
 
     static final List<String> OPEN_TO_NAMESPACE_USERS = List.of(
-            "/chat", "/admin/api/sessions",
-            "/admin/profile", "/admin/api/profile",
-            "/admin/namespaces", "/admin/api/namespaces",
-            "/admin/api/connections", "/admin/oauth", "/admin/api/user-tools", "/admin/api/notifications",
-            "/admin/api/about", "/admin/api/stream", "/admin/api/tasks",
+            "/chat", "/admin/sessions", "/admin/profile", "/admin/namespaces",
+            "/admin/connections", "/admin/oauth", "/admin/user-tools", "/admin/notifications",
+            "/admin/about", "/admin/stream", "/admin/tasks",
             "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories",
             "GET /api/agents", "/v1/responses", "/v1/files",
-            "/admin/logout", "/logout", "/login", "/index.html", "/login.html",
+            "/admin/logout", "/logout", "/login", "/login.html",
             "/no-access", "/error", "/favicon.ico",
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/webjars/",
             "/.well-known/");
@@ -59,7 +57,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    static boolean isOpen(String method, String path) {
+    public static boolean isOpen(String method, String path) {
         return path.equals("/") || OpenPathMatcher.matches(method, path, OPEN_TO_NAMESPACE_USERS);
     }
 

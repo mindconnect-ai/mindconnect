@@ -35,7 +35,7 @@ import java.util.function.Supplier;
  * Session traces dialog: the list, table and single call of a session's LLM call traces, sub-
  * agents included.
  */
-@UiEndpoint(name = "SessionTrace", value = "/admin/api/sessions/{sessionId}/traces",
+@UiEndpoint(name = "SessionTrace", value = "/admin/sessions/{sessionId}/traces",
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionTraceUiService {
 

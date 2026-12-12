@@ -69,7 +69,7 @@ class LlmPriceUiServiceTest {
         String detail = json(configController.detail(claude.id().value()).orElseThrow());
         assertThat(detail).contains("llm-config-detail-" + claude.id().value())
                 .contains(LlmPricingComponent.TABLE_ID).contains("Add price…")
-                .contains("/admin/api/llm-configs/" + claude.id().value() + "/prices/new");
+                .contains("/admin/llm-configs/" + claude.id().value() + "/prices/new");
         assertThat(detail.indexOf("llm-config-detail-")).isLessThan(detail.indexOf(LlmPricingComponent.TABLE_ID));
 
         String edit = json(configController.editForm(claude.id().value()).orElseThrow());

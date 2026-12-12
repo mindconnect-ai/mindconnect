@@ -57,7 +57,7 @@ class AgentFormActionUrlsTest {
         String out = render(agent());
 
         assertThat(out).contains("\"method\":\"PUT\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "\"");
     }
 
     @Test
@@ -65,7 +65,7 @@ class AgentFormActionUrlsTest {
         String out = render(null);
 
         assertThat(out).contains("\"method\":\"POST\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents\"");
+        assertThat(out).contains("\"url\":\"/admin/agents\"");
         assertThat(out).doesNotContain("\"method\":\"PUT\"");
     }
 }

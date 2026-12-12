@@ -35,7 +35,7 @@ import java.util.Set;
  * Agent screens, Tools tab: adds, shows, changes and removes an agent's tool bindings, singly or
  * by the set.
  */
-@UiEndpoint(name = "AgentTool", value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "AgentTool", value = "/admin/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolUiService {
 
     private final ToolRegistry toolRegistry;

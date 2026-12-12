@@ -32,6 +32,8 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.agent.admin.namespaces.NamespaceAccessInterceptor;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +75,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * The screens that moved from Spring controllers to endpoints, through the real app with authentication on: a
  * screen comes back in the admin shell, a posted list arrives as a list, the servlet filters (security, CSRF,
- * onboarding, scope binding, same-URL forwarding) and the {@code HandlerInterceptor}s of the
+ * onboarding, scope binding) and the {@code HandlerInterceptor}s of the
  * {@code WebMvcConfigurer}s still run in front of them, an upload is stored, the downloads keep the headers the
  * controllers gave them, and refusals answer as the controllers' did — 503 and 413 with their reason.
  */
@@ -96,10 +98,73 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminUiEndpointsOverHttpTest {
 
     private static final Namespace ACME = new Namespace("acme");
-    private static final String REFUSING = "/admin/api/test/refusing";
+    private static final String REFUSING = "/admin/test/refusing";
     private static final String CSRF = "test-csrf-token";
     private static final String CONTROLLER_SCREEN = "/admin/test/controller-screen";
     private static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    /** The routes a member who is no admin may reach; every other route is the namespace admin's. */
+    private static final List<String> OPEN_TO_NAMESPACE_MEMBERS = List.of(
+            "GET /admin/stream",
+            "GET /admin/namespaces", "POST /admin/namespaces/switch/{id}", "GET /admin/namespaces/new",
+            "POST /admin/namespaces", "POST /admin/namespaces/personal", "GET /admin/namespaces/{id}/environment/new",
+            "POST /admin/namespaces/{id}/environment", "DELETE /admin/namespaces/{id}/environment/{name}",
+            "POST /admin/namespaces/{id}/members", "DELETE /admin/namespaces/{id}/members/{member}",
+            "POST /admin/namespaces/{id}/members/{member}/promote",
+            "POST /admin/namespaces/{id}/members/{member}/demote", "POST /admin/namespaces/{id}/leave",
+            "DELETE /admin/namespaces/{id}", "GET /admin/namespaces/{id}/groups/new",
+            "GET /admin/namespaces/{id}/groups/{group}/edit", "POST /admin/namespaces/{id}/groups",
+            "DELETE /admin/namespaces/{id}/groups/{group}",
+            "GET /no-access", "POST /no-access/personal",
+            "GET /admin/profile/tokens/new", "POST /admin/profile/tokens", "DELETE /admin/profile/tokens/{id}",
+            "GET /admin/profile", "POST /admin/profile/time-zone", "GET /admin/profile/environment/new",
+            "POST /admin/profile/environment", "DELETE /admin/profile/environment/{name}",
+            "GET /admin/profile/namespaces/{id}/invite", "POST /admin/profile/namespaces/{id}/members",
+            "POST /admin/profile/namespaces/{id}/leave", "DELETE /admin/profile/namespaces/{id}",
+            "GET /admin/profile/memory/{row}", "DELETE /admin/profile/memory/{row}",
+            "GET /admin/connections/{provider}/new", "GET /admin/connections/{id}/edit",
+            "GET /admin/connections/{id}/reconnect", "POST /admin/connections/add/{provider}",
+            "POST /admin/connections/{id}", "POST /admin/connections/{id}/test",
+            "POST /admin/connections/{id}/default", "DELETE /admin/connections/{id}",
+            "GET /admin/user-tools/new", "POST /admin/user-tools/new", "POST /admin/user-tools/add-many",
+            "POST /admin/user-tools/add/{toolName}", "GET /admin/user-tools/{id}/edit", "POST /admin/user-tools/{id}",
+            "POST /admin/user-tools/{id}/toggle", "DELETE /admin/user-tools/{id}",
+            "GET /admin/sessions/{sessionId}/memory", "POST /admin/sessions/{sessionId}/memory/compress",
+            "GET /admin/sessions/{sessionId}/todos", "DELETE /admin/sessions/{sessionId}/todos",
+            "GET /admin/sessions/{sessionId}/files", "GET /admin/sessions/{sessionId}/files/folder",
+            "GET /admin/sessions/{sessionId}/files/content", "GET /admin/sessions/{sessionId}/files/view",
+            "POST /admin/sessions/{sessionId}/files/save", "POST /admin/sessions/{sessionId}/files/delete",
+            "GET /admin/sessions/{sessionId}/files/zip", "GET /admin/sessions/{sessionId}/traces",
+            "GET /admin/sessions/{sessionId}/traces/table", "POST /admin/sessions/{sessionId}/traces/search",
+            "GET /admin/sessions/{sessionId}/traces/{traceId}", "GET /admin/sessions/{sessionId}/usage",
+            "GET /admin/about",
+            "GET /",
+            "GET /login",
+            "GET /login.html",
+            "GET /admin/notifications", "POST /admin/notifications/{id}/dismiss",
+            "POST /admin/notifications/dismiss-all",
+            "GET /admin/tasks", "POST /admin/tasks/{taskId}/cancel",
+            "POST /chat/sessions/{sessionId}/voice/transcribe", "GET /chat/sessions/{sessionId}/attach-dialog",
+            "POST /chat/sessions/{sessionId}/chat-files", "DELETE /chat/sessions/{sessionId}/chat-files",
+            "GET /chat/sessions/{sessionId}/chat-files/{fileId}/content",
+            "GET /chat/sessions/{sessionId}/tool-results/{messageId}", "GET /chat", "POST /chat/sessions",
+            "GET /chat/sessions/{sessionId}", "POST /chat/agents/{agentId}/sessions",
+            "GET /chat/sessions/{sessionId}/rename", "POST /chat/sessions/{sessionId}/rename",
+            "POST /chat/sessions/{sessionId}/delete", "POST /chat/sessions/{sessionId}/start-on-current-agent",
+            "POST /chat/sessions/{sessionId}/fork-as-child", "GET /chat/sessions/{sessionId}/settings",
+            "POST /chat/sessions/{sessionId}/settings/agent", "POST /chat/sessions/{sessionId}/settings",
+            "GET /chat/streams", "DELETE /chat/streams/{channelId}", "GET /chat/streams/{channelId}/sse",
+            "GET /chat/sessions/{sessionId}/tools-dialog", "POST /chat/sessions/{sessionId}/tools",
+            "POST /chat/sessions/{sessionId}/tools/group", "GET /chat/sessions/{sessionId}/subagents-dialog",
+            "POST /chat/sessions/{sessionId}/subagents", "GET /chat/sessions/{sessionId}/subagents/test-dialog",
+            "POST /chat/sessions/{sessionId}/subagents/test", "GET /chat/tool-connections/check",
+            "DELETE /chat/sessions/{sessionId}/chat", "POST /chat/sessions/{sessionId}/steer",
+            "POST /chat/sessions/{sessionId}/queue", "DELETE /chat/sessions/{sessionId}/waiting-messages/{messageId}",
+            "POST /chat/sessions/{sessionId}/chat/stream", "POST /chat/sessions/{sessionId}/interruptions/answer",
+            "POST /chat/sessions/{sessionId}/messages/{seq}/regenerate", "DELETE /chat/sessions/{sessionId}/messages",
+            "GET /chat/sessions/{sessionId}/dirs-dialog", "GET /chat/sessions/{sessionId}/dirs",
+            "POST /chat/sessions/{sessionId}/dirs/go", "POST /chat/sessions/{sessionId}/dirs/use",
+            "POST /chat/sessions/{sessionId}/dirs/create", "POST /chat/sessions/{sessionId}/dirs/add",
+            "POST /chat/sessions/{sessionId}/dirs/remove");
     private static final AtomicReference<Path> DATA = new AtomicReference<>();
 
     @DynamicPropertySource
@@ -148,6 +213,7 @@ class AdminUiEndpointsOverHttpTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired UiRouter router;
     @Autowired NamespaceService namespaces;
     @Autowired FileStore fileStore;
     @Autowired ScopeSupplier scope;
@@ -168,7 +234,7 @@ class AdminUiEndpointsOverHttpTest {
     void aScreenComesBackInTheAdminShell_inTheBoundNamespace_withTheInterceptorsRun() throws Exception {
         MockHttpSession session = signedIn("ann");
 
-        mvc.perform(inAcme(get("/admin/api/agents")).session(session).accept(MediaType.APPLICATION_JSON))
+        mvc.perform(inAcme(get("/admin/agents")).session(session).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.type").value("page"))
@@ -184,15 +250,38 @@ class AdminUiEndpointsOverHttpTest {
     }
 
     @Test
-    void theSameUrlFilterStillForwardsTheScreensAddress() throws Exception {
+    void aScreenIsAnsweredAtItsOwnAddress_withoutAForward() throws Exception {
         mvc.perform(inAcme(get("/admin/agents")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
-                .andExpect(forwardedUrl("/admin/api/agents"));
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl(null))
+                .andExpect(jsonPath("$.type").value("page"));
+        mvc.perform(inAcme(get("/admin/api/agents")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aMemberWhoIsNoAdminIsStoppedBeforeTheShellToo() throws Exception {
+        mvc.perform(inAcme(get("/admin/agents")).session(signedIn("bob")).header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isForbidden());
+        mvc.perform(inAcme(get("/admin/profile")).session(signedIn("bob")).header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/js/app.js")));
+    }
+
+    @Test
+    void everyRouteIsForAdminsOnly_butTheListedOnesThatAreOpenToTheNamespacesMembers() {
+        List<String> open = router.routes().stream()
+                .filter(route -> NamespaceAccessInterceptor.isOpen(route.method(), route.path()))
+                .map(route -> route.method() + " " + route.path()).toList();
+
+        assertThat(router.routes()).as("the router holds the screens").hasSizeGreaterThan(100);
+        assertThat(open).containsExactlyInAnyOrderElementsOf(OPEN_TO_NAMESPACE_MEMBERS);
     }
 
     @Test
     void aBrowserLoadingAScreenGetsTheBrandedShell_theAppGetsThePage() throws Exception {
         MockHttpSession session = signedIn("ann");
-        for (String screen : List.of("/admin/api/agents", "/chat", "/mcp-gateway", CONTROLLER_SCREEN)) {
+        for (String screen : List.of("/admin/agents", "/chat", "/mcp-gateway", CONTROLLER_SCREEN)) {
             mvc.perform(inAcme(get(screen)).session(session).header(HttpHeaders.ACCEPT, BROWSER))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
@@ -251,7 +340,7 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void aPostedListArrivesAsAList() throws Exception {
-        mvc.perform(withCsrf(inAcme(post("/admin/api/access/field"))).session(signedIn("ann"))
+        mvc.perform(withCsrf(inAcme(post("/admin/access/field"))).session(signedIn("ann"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"access\":\"SELECTED\",\"accessWho\":[\"user:bob@local\",\"group:support\"]}"))
                 .andExpect(status().isOk())
@@ -263,7 +352,7 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void aPostWithoutTheCsrfTokenIsRefused() throws Exception {
-        mvc.perform(inAcme(post("/admin/api/access/field")).session(signedIn("ann"))
+        mvc.perform(inAcme(post("/admin/access/field")).session(signedIn("ann"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"access\":\"SELECTED\"}"))
                 .andExpect(status().isForbidden());
     }
@@ -271,13 +360,13 @@ class AdminUiEndpointsOverHttpTest {
     /** Signed out, a moved screen asks for a sign-in as a screen still on a controller does. */
     @Test
     void signedOutIsRefusedAsBefore() throws Exception {
-        mvc.perform(get("/admin/api/agents").accept(MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
-        mvc.perform(get("/admin/api/skills").accept(MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/agents").accept(MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/skills").accept(MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
     }
 
     @Test
     void aUserOfTheNamespaceIsStoppedByTheNamespaceAccessInterceptor() throws Exception {
-        mvc.perform(inAcme(get("/admin/api/agents")).session(signedIn("bob")).accept(MediaType.APPLICATION_JSON))
+        mvc.perform(inAcme(get("/admin/agents")).session(signedIn("bob")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(result -> assertThat(result.getResponse().getErrorMessage())
                         .isEqualTo("Only an admin of 'acme' may do that"));
@@ -285,10 +374,10 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void refusalsAnswerAsTheControllersDid() throws Exception {
-        mvc.perform(inAcme(get("/admin/api/agents/nobody/edit")).session(signedIn("ann")))
+        mvc.perform(inAcme(get("/admin/agents/nobody/edit")).session(signedIn("ann")))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(""));
-        mvc.perform(withCsrf(inAcme(post("/admin/api/agents"))).session(signedIn("ann"))
+        mvc.perform(withCsrf(inAcme(post("/admin/agents"))).session(signedIn("ann"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(""));
@@ -327,7 +416,7 @@ class AdminUiEndpointsOverHttpTest {
         when(traces.traces("s1", false)).thenThrow(
                 new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
 
-        mvc.perform(inAcme(get("/admin/api/sessions/s1/traces")).session(signedIn("ann"))
+        mvc.perform(inAcme(get("/admin/sessions/s1/traces")).session(signedIn("ann"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8"))
@@ -344,7 +433,7 @@ class AdminUiEndpointsOverHttpTest {
         ManagedSession opened = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
                 () -> chats.open(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
                         work.toString(), List.of()));
-        String files = "/admin/api/sessions/" + opened.id().value() + "/files";
+        String files = "/admin/sessions/" + opened.id().value() + "/files";
         String root = work.toRealPath().toString();
         MockHttpSession session = signedIn("ann");
 
@@ -364,14 +453,14 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void theIconCatalogIsJsonCachedForADay() throws Exception {
-        mvc.perform(inAcme(get("/admin/api/icons")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
+        mvc.perform(inAcme(get("/admin/icons")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, max-age=86400"))
                 .andExpect(jsonPath("$").isArray());
     }
 
-    /** An id nobody registered is not found on the same-URL screens, instead of their list in its place. */
+    /** An id nobody registered is not found on the screens served at their own address, instead of their list in its place. */
     @Test
     void anUnknownIdOfTheGatewayAndTheRegistryIsNotFound() throws Exception {
         MockHttpSession session = signedIn("ann");

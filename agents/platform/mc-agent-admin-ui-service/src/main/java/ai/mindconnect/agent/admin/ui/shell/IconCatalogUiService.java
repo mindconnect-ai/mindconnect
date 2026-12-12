@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 @UiEndpoint(name = "IconCatalog", value = IconCatalogUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class IconCatalogUiService {
 
-    public static final String API = "/admin/api/icons";
+    public static final String API = "/admin/icons";
 
     private static final String ICON_SPRITE = "META-INF/resources/sui/icons.svg";
 

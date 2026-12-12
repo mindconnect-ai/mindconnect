@@ -91,7 +91,7 @@ class SessionFileUiEndpointTest {
     void aFileNobodyNamedIsABadRequest_andOneThatIsNotThereIsNotFound() throws Exception {
         actAs("alice");
 
-        assertThat(mvc.perform(get("/admin/api/sessions/" + SESSION + "/files/content").param("root", root))
+        assertThat(mvc.perform(get("/admin/sessions/" + SESSION + "/files/content").param("root", root))
                 .andReturn().getResponse().getStatus()).isEqualTo(400);
         assertThat(content("gone.txt", false).getStatus()).isEqualTo(404);
     }
@@ -128,12 +128,12 @@ class SessionFileUiEndpointTest {
     }
 
     private MockHttpServletResponse zip(String path) throws Exception {
-        return mvc.perform(get("/admin/api/sessions/" + SESSION + "/files/zip").param("root", root).param("path", path))
+        return mvc.perform(get("/admin/sessions/" + SESSION + "/files/zip").param("root", root).param("path", path))
                 .andReturn().getResponse();
     }
 
     private MockHttpServletResponse content(String path, boolean download) throws Exception {
-        return mvc.perform(get("/admin/api/sessions/" + SESSION + "/files/content")
+        return mvc.perform(get("/admin/sessions/" + SESSION + "/files/content")
                 .param("root", root).param("path", path).param("download", String.valueOf(download)))
                 .andReturn().getResponse();
     }

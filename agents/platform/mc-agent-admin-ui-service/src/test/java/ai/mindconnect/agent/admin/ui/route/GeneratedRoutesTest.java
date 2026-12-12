@@ -36,9 +36,9 @@ class GeneratedRoutesTest {
 
     @Test
     void agentPaths() {
-        assertThat(AgentRoutes.list(null).getUrl()).isEqualTo("/admin/api/agents");
-        assertThat(AgentRoutes.search("f").getUrl()).isEqualTo("/admin/api/agents/search");
-        assertThat(AgentRoutes.newForm().getUrl()).isEqualTo("/admin/api/agents/new");
+        assertThat(AgentRoutes.list(null).getUrl()).isEqualTo("/admin/agents");
+        assertThat(AgentRoutes.search("f").getUrl()).isEqualTo("/admin/agents/search");
+        assertThat(AgentRoutes.newForm().getUrl()).isEqualTo("/admin/agents/new");
         assertThat(AgentRoutes.create("f").getMethod()).isEqualTo("POST");
         assertThat(AgentRoutes.deleteSessionRow("a1").getUrl()).endsWith("/sessions/" + UiRoute.ROW_ID);
     }
@@ -81,7 +81,7 @@ class GeneratedRoutesTest {
         assertCalls(SkillRoutes.detail(id), SkillRoutes.DETAIL, "GET", Map.of("id", id));
         assertCalls(SkillRoutes.update("f", id), SkillRoutes.UPDATE, "PUT", Map.of("id", id));
         assertCalls(SkillRoutes.delete(id), SkillRoutes.DELETE, "DELETE", Map.of("id", id));
-        assertThat(SkillRoutes.list().getUrl()).isEqualTo("/admin/api/skills");
+        assertThat(SkillRoutes.list().getUrl()).isEqualTo("/admin/skills");
         assertThat(SkillRoutes.create("f").getMethod()).isEqualTo("POST");
     }
 
@@ -117,7 +117,7 @@ class GeneratedRoutesTest {
         assertCalls(SessionUsageRoutes.agentUsage(id), SessionUsageRoutes.AGENT_USAGE, "GET",
                 Map.of("id", id));
         assertThat(SessionUsageRoutes.sessionUsageRow(true).getUrl())
-                .isEqualTo("/admin/api/sessions/" + UiRoute.ROW_ID + "/usage?dialog=true");
+                .isEqualTo("/admin/sessions/" + UiRoute.ROW_ID + "/usage?dialog=true");
         assertCalls(SessionRoutes.todos(id, false), SessionRoutes.TODOS, "GET",
                 Map.of("sessionId", id));
         assertCalls(SessionRoutes.memory(id, 3, false), SessionRoutes.MEMORY, "GET",
@@ -129,8 +129,8 @@ class GeneratedRoutesTest {
         assertCalls(SessionTraceRoutes.searchTraces("f", id), SessionTraceRoutes.SEARCH_TRACES, "POST",
                 Map.of("sessionId", id));
         assertThat(SessionTraceRoutes.traceRow("s1").getUrl())
-                .isEqualTo("/admin/api/sessions/s1/traces/" + UiRoute.ROW_ID);
-        assertThat(SessionTraceRoutes.TRACES_TABLE.path()).isEqualTo("/admin/api/sessions/{sessionId}/traces/table");
+                .isEqualTo("/admin/sessions/s1/traces/" + UiRoute.ROW_ID);
+        assertThat(SessionTraceRoutes.TRACES_TABLE.path()).isEqualTo("/admin/sessions/{sessionId}/traces/table");
     }
 
     @Test

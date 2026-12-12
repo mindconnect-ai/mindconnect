@@ -71,7 +71,7 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
         if (request.getContextPath() != null && !request.getContextPath().isEmpty()) {
             path = path.substring(request.getContextPath().length());
         }
-        if (path.equals("/") || path.equals("/index.html")) return false;
+        if (path.equals("/")) return false;
         return OpenPathMatcher.matches(request.getMethod(), path, OPEN_WITHOUT_NAMESPACE);
     }
 

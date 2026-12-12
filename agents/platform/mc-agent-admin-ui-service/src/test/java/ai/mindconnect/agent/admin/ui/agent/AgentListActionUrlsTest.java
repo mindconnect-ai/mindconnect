@@ -42,11 +42,11 @@ class AgentListActionUrlsTest {
     void everyActionKeepsTheRouteItHadBefore() throws Exception {
         String json = renderedJson();
 
-        assertThat(json).contains("\"url\":\"/admin/api/agents/search\"");
-        assertThat(json).contains("\"url\":\"/admin/api/agents/new\"");
+        assertThat(json).contains("\"url\":\"/admin/agents/search\"");
+        assertThat(json).contains("\"url\":\"/admin/agents/new\"");
         assertThat(json).contains("\"url\":\"/chat/agents/" + AGENT_ID.value() + "/sessions\"");
-        assertThat(json).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/copy\"");
-        assertThat(json).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
+        assertThat(json).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/copy\"");
+        assertThat(json).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "\"");
     }
 
     @Test

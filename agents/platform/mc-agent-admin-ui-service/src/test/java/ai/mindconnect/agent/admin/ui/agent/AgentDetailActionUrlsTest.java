@@ -49,8 +49,8 @@ class AgentDetailActionUrlsTest {
         String out = json(new AgentDetailPage(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create())
                 .render());
 
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/edit\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/edit\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "\"");
         assertThat(out).contains("\"method\":\"DELETE\"");
     }
 
@@ -58,8 +58,8 @@ class AgentDetailActionUrlsTest {
     void theToolTableKeepsItsRoutes() throws Exception {
         String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/new\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/picker\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/tools/new\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/tools/picker\"");
         assertThat(out).contains("Choose tools", "Add custom tool…");
     }
 
@@ -109,8 +109,8 @@ class AgentDetailActionUrlsTest {
     void aRowActionRendersThePlaceholderTheClientFillsIn() throws Exception {
         String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/{id}\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/{id}/edit\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/tools/{id}\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/tools/{id}/edit\"");
         // The braces must survive the URI builder unencoded, and the sentinel
         // must not leak into what the client sees.
         assertThat(out).doesNotContain("%7Bid%7D");
@@ -128,7 +128,7 @@ class AgentDetailActionUrlsTest {
 
         assertThat(out).contains("\"url\":\"/chat/agents/" + AGENT_ID.value() + "/sessions\"");
         assertThat(out).contains("\"url\":\"/chat/sessions/{id}\"");
-        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/sessions/{id}\"");
+        assertThat(out).contains("\"url\":\"/admin/agents/" + AGENT_ID.value() + "/sessions/{id}\"");
         assertThat(out).doesNotContain("%7Bid%7D");
     }
 }

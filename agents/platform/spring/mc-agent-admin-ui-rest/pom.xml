@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         The admin UI on Spring — the configurations that build mc-agent-admin-ui-service,
-        the thin controllers, filters and interceptors serving it under /admin/api/**,
+        the thin controllers, filters and interceptors serving it under /admin/**,
         and the SPA assets. A library, like mc-agent-api-rest: no Spring Boot main class,
         so a host app decides how it is wired and secured.
     </description>

@@ -107,7 +107,7 @@ class NamespaceOnboardingFilterTest {
         // A second request must not repeat the work: with the namespace removed
         // behind its back, an onboarding that ran again would create it once more.
         store.deleteById(new Namespace("erni"));
-        filter.doFilter(get("/admin/api/agents", session), new MockHttpServletResponse(), new MockFilterChain());
+        filter.doFilter(get("/admin/agents", session), new MockHttpServletResponse(), new MockFilterChain());
         assertThat(store.findById(new Namespace("erni"))).isEmpty();
     }
 
@@ -127,7 +127,7 @@ class NamespaceOnboardingFilterTest {
     @Test
     void everythingElseIsToldForbiddenAndNothingMore() throws Exception {
         signedIn("stranger", "stranger@example.com");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/agents");
         request.setServerName(HOST);
         request.addHeader("Accept", "application/json");
         MockHttpServletResponse response = new MockHttpServletResponse();

@@ -18,7 +18,7 @@ import ai.mindconnect.ui.model.UiText;
 @UiEndpoint(name = "About", value = AboutUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class AboutUiService {
 
-    public static final String API = "/admin/api/about";
+    public static final String API = "/admin/about";
 
     static final String DIALOG_ID = "about-dialog";
 

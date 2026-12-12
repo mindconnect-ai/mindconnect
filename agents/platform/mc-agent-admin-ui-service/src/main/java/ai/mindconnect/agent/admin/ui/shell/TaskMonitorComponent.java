@@ -34,7 +34,7 @@ public final class TaskMonitorComponent {
     public static final String DIALOG_ID = "task-monitor-dialog";
     public static final String BODY_ID = "task-monitor-body";
 
-    public static final String OPEN_URL = "/admin/api/tasks";
+    public static final String OPEN_URL = "/admin/tasks";
 
     private TaskMonitorComponent() { }
 

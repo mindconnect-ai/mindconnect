@@ -23,7 +23,7 @@ public final class NotificationComponent {
     public static final String DIALOG_ID = "notifications-dialog";
     public static final String BODY_ID = "notifications-body";
 
-    public static final String API = "/admin/api/notifications";
+    public static final String API = "/admin/notifications";
 
     private NotificationComponent() { }
 

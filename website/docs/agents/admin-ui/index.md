@@ -58,7 +58,7 @@ namespace and no admin sees **Chat** alone, plus what an
 
 The header carries a small badge that says what the task queue is doing right
 now — `3 running · 2 waiting`, or `idle`. It is live: the page attaches to the
-user's own server-sent event stream (`/admin/api/stream`) once, and the stream
+user's own server-sent event stream (`/admin/stream`) once, and the stream
 stays attached while you navigate, so the count is current on every page
 without polling.
 

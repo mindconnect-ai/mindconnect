@@ -94,7 +94,7 @@ public final class LlmConfigTestComponent implements UiComponent {
 
     private UiNode renderSpeech() {
         var speak = ai.mindconnect.ui.model.UiTrigger.invoke("mc-test-speech", id());
-        speak.setUrl("/admin/api/llm-configs/" + config.id().value() + "/test-speech");
+        speak.setUrl("/admin/llm-configs/" + config.id().value() + "/test-speech");
         var form = UiForm.of(id(), null)
                 .field(UiField.textarea("message", "Text",
                                 previousMessage == null ? "Hallo, so klinge ich. Klappt die Sprachausgabe?"

@@ -32,7 +32,7 @@ final class ConnectionListComponent {
 
     public static final String ID = "profile-connections";
     public static final String FORM_ID = "connection-form";
-    public static final String API = "/admin/api/connections";
+    public static final String API = "/admin/connections";
 
     private ConnectionListComponent() { }
 

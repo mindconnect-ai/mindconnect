@@ -146,7 +146,7 @@ class UserStreamTest {
         assertThat(frame).contains("\"targetId\":\"" + TaskMonitor.CHANNEL_ID + "\"");
         assertThat(frame).contains("task-" + id);
         // rendered for alice: her task carries its Cancel
-        assertThat(frame).contains("/admin/api/tasks/" + id + "/cancel");
+        assertThat(frame).contains("/admin/tasks/" + id + "/cancel");
     }
 
     @Test

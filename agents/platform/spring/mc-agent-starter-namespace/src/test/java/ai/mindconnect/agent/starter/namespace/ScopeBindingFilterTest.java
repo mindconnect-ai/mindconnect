@@ -84,7 +84,7 @@ class ScopeBindingFilterTest {
     void aSignedInUserWithoutAChoiceWorksInTheDefaultNamespaceOnTheirOwnBehalf() throws Exception {
         signIn("david");
 
-        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/admin/api/agents"));
+        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/admin/agents"));
 
         assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT, UserId.of("david")));
         assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isEqualTo("local");
@@ -143,7 +143,7 @@ class ScopeBindingFilterTest {
     void theSessionSelectionIsHonouredForAMember() throws Exception {
         namespaces.create("acme", null, UserId.of("david"));
         signIn("david");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/agents");
         NamespaceSelection.select(request, ACME);
 
         run(request);
@@ -155,7 +155,7 @@ class ScopeBindingFilterTest {
     @Test
     void aStaleSelectionFallsBackToTheDefaultAndIsForgotten() throws Exception {
         signIn("alice");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/agents");
         NamespaceSelection.select(request, ACME);          // alice was never invited
 
         run(request);
@@ -194,7 +194,7 @@ class ScopeBindingFilterTest {
         users.selectNamespace(UserId.of("david"), ACME);
         ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null, null);
         signIn("david");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/agents");
         request.getSession(true);                          // a session that holds no selection yet
 
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -212,7 +212,7 @@ class ScopeBindingFilterTest {
         ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null, null);
         signIn("alice");
 
-        remembering.doFilter(new MockHttpServletRequest("GET", "/admin/api/agents"), new MockHttpServletResponse(), chain);
+        remembering.doFilter(new MockHttpServletRequest("GET", "/admin/agents"), new MockHttpServletResponse(), chain);
 
         assertThat(seen.get().namespace()).isEqualTo(Namespace.DEFAULT);
     }
@@ -405,7 +405,7 @@ class ScopeBindingFilterTest {
 
     @Test
     void anAsyncDispatchWithNothingAnsweredBeforeBindsNothing() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/stream");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/stream");
         request.setDispatcherType(jakarta.servlet.DispatcherType.ASYNC);
 
         java.util.concurrent.atomic.AtomicBoolean ranBound = new java.util.concurrent.atomic.AtomicBoolean(true);

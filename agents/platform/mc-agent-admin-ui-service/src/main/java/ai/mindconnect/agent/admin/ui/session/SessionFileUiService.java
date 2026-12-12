@@ -38,7 +38,7 @@ import java.util.function.Supplier;
 @UiEndpoint(name = "SessionFile", value = SessionFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionFileUiService {
 
-    public static final String API = "/admin/api/sessions/{sessionId}/files";
+    public static final String API = "/admin/sessions/{sessionId}/files";
 
     public static final String ZIP_TOO_LARGE = "The folder is too large to download as a zip "
             + "(at most " + SessionFileBrowser.MAX_ARCHIVE_FILES + " files and "

@@ -34,7 +34,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /** Tool catalog screen: every tool the runtime can provide, with its test and settings dialogs. */
-@UiEndpoint(name = "ToolCatalog", value = "/admin/api/tools", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "ToolCatalog", value = "/admin/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class ToolCatalogUiService {
 
     private static final Logger log = LoggerFactory.getLogger(ToolCatalogUiService.class);

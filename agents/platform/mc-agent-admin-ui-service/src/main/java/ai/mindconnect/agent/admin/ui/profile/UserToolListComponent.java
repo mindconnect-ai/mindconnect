@@ -31,7 +31,7 @@ final class UserToolListComponent {
     public static final String TABLE_ID = ID + "-table";
     public static final String PICK_FORM_ID = "user-tool-pick-form";
     public static final String FORM_ID = "user-tool-form";
-    public static final String API = "/admin/api/user-tools";
+    public static final String API = "/admin/user-tools";
 
     private UserToolListComponent() { }
 

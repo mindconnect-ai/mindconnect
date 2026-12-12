@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 @UiEndpoint(name = "Namespace", value = NamespaceListPage.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceUiService {
 
-    public static final String AFTER_SWITCH = "/admin/api/agents";
+    public static final String AFTER_SWITCH = "/admin/agents";
     public static final String CREATE_DIALOG_ID = "namespace-create-dialog";
     static final String ENVIRONMENT_DIALOG_ID = "namespace-environment-dialog";
     static final String ENVIRONMENT_FORM_ID = "namespace-environment-form";

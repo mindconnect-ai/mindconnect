@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 @UiEndpoint(name = "LlmConfig", value = LlmConfigUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class LlmConfigUiService {
 
-    public static final String API = "/admin/api/llm-configs";
+    public static final String API = "/admin/llm-configs";
 
     private final LlmConfigService llmConfigService;
     private final LlmPriceUiService pricing;

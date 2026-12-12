@@ -24,7 +24,7 @@ import ai.mindconnect.ui.model.UiPatch;
 import java.util.List;
 
 /** Session usage dialog: what one session, or all of a user's sessions of an agent, used and cost. */
-@UiEndpoint(name = "SessionUsage", value = "/admin/api", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "SessionUsage", value = "/admin", routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionUsageUiService {
 
     static final String AGENT_DIALOG_ID = "agent-usage-dialog";

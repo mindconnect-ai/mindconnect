@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Session dialogs: a session's working memory and todos, as a page or as a dialog over the chat. */
-@UiEndpoint(name = "Session", value = "/admin/api/sessions/{sessionId}", routes = "ai.mindconnect.agent.admin.ui.route")
+@UiEndpoint(name = "Session", value = "/admin/sessions/{sessionId}", routes = "ai.mindconnect.agent.admin.ui.route")
 public class SessionUiService {
 
     public static final String UNAVAILABLE = "UNAVAILABLE";

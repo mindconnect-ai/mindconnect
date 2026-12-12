@@ -92,7 +92,7 @@ class TraceTableComponentTest {
         String json = new ObjectMapper().writeValueAsString(
                 render(call("t1", T0, "turn-a", null, 0, "Scout", null)));
 
-        String url = "/admin/api/sessions/" + SESSION.value() + "/traces/{id}";
+        String url = "/admin/sessions/" + SESSION.value() + "/traces/{id}";
         // the Details row action and the link in the number column
         assertThat(json.split(java.util.regex.Pattern.quote("\"url\":\"" + url + "\""), -1))
                 .hasSize(3);
@@ -153,9 +153,9 @@ class TraceTableComponentTest {
         // a filtered, sorted page tells the buttons to keep filter and sort
         String json = new ObjectMapper().writeValueAsString(
                 render(Query.of("turn-1", 1, "model", "asc"), traces));
-        String base = "/admin/api/sessions/" + SESSION.value() + "/traces/table";
+        String base = "/admin/sessions/" + SESSION.value() + "/traces/table";
         assertThat(json).contains("\"url\":\"" + base + "?page={page}&sort=model&dir=asc&q=turn-1\"");
         assertThat(json).contains("\"url\":\"" + base + "?page=1&sort={column}&dir={direction}&q=turn-1\"");
-        assertThat(json).contains("\"url\":\"/admin/api/sessions/" + SESSION.value() + "/traces/search\"");
+        assertThat(json).contains("\"url\":\"/admin/sessions/" + SESSION.value() + "/traces/search\"");
     }
 }

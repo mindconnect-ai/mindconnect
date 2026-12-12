@@ -16,7 +16,7 @@ import ai.mindconnect.ui.model.UiPatch;
 @UiEndpoint(name = "Migration", value = MigrationUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class MigrationUiService {
 
-    public static final String API = "/admin/api/migrations";
+    public static final String API = "/admin/migrations";
 
     private final MigrationService migrationService;
 

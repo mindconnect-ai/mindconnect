@@ -35,7 +35,7 @@ import java.util.function.Supplier;
  * Agent screens, Tools tab: the "Choose tools" picker over an agent, each click saving at once and
  * redrawing picker and tool table.
  */
-@UiEndpoint(name = "AgentToolPicker", value = "/admin/api/agents/{id}/tools/picker",
+@UiEndpoint(name = "AgentToolPicker", value = "/admin/agents/{id}/tools/picker",
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolPickerUiService {
 

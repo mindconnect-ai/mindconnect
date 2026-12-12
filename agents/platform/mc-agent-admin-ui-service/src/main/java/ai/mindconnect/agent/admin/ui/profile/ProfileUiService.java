@@ -29,7 +29,7 @@ import java.util.Map;
 @UiEndpoint(name = "Profile", value = ProfileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ProfileUiService {
 
-    public static final String API = "/admin/api/profile";
+    public static final String API = "/admin/profile";
     public static final String SIGN_IN_NAME = "signInName";
     public static final String SIGN_IN_EMAIL = "signInEmail";
     static final String ENVIRONMENT_DIALOG_ID = "profile-environment-dialog";

@@ -74,8 +74,8 @@ class LlmConfigFromConfigurationTest {
         String list = json.writeValueAsString(controller.list());
 
         assertThat(list).contains("OPENAI · gpt-6-luna · from the application's configuration (read-only)");
-        assertThat(list).contains("\"url\":\"/admin/api/llm-configs/" + stored.id().value() + "\",\"method\":\"DELETE\"")
-                .doesNotContain("\"url\":\"/admin/api/llm-configs/" + configured.id().value() + "\",\"method\":\"DELETE\"");
+        assertThat(list).contains("\"url\":\"/admin/llm-configs/" + stored.id().value() + "\",\"method\":\"DELETE\"")
+                .doesNotContain("\"url\":\"/admin/llm-configs/" + configured.id().value() + "\",\"method\":\"DELETE\"");
         assertThat(count(list, "\"id\":\"delete\"")).as("one Delete, the stored config's").isEqualTo(1);
     }
 
@@ -105,7 +105,7 @@ class LlmConfigFromConfigurationTest {
         String configuredDetail = json.writeValueAsString(controller.detail(configured.id().value()).orElseThrow());
         String storedDetail = json.writeValueAsString(controller.detail(stored.id().value()).orElseThrow());
 
-        assertThat(configuredDetail).contains("\"id\":\"access\"", "/admin/api/access/llm-configs/luna");
+        assertThat(configuredDetail).contains("\"id\":\"access\"", "/admin/access/llm-configs/luna");
         assertThat(storedDetail).doesNotContain("\"id\":\"access\"");
     }
 

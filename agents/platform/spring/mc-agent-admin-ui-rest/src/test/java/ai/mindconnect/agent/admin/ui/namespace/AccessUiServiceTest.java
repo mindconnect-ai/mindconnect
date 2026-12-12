@@ -64,7 +64,7 @@ class AccessUiServiceTest {
 
     @Test
     void theMcpServersScreenOpensThisDialog_andItsGrantIsOnTheServer() throws Exception {
-        assertThat(UiServiceConfig.mcpServerAccessDialog().path()).isEqualTo("/admin/api/access/mcp-servers");
+        assertThat(UiServiceConfig.mcpServerAccessDialog().path()).isEqualTo("/admin/access/mcp-servers");
 
         service.save("mcp-servers", "GitHub Tools", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
 
@@ -76,7 +76,7 @@ class AccessUiServiceTest {
 
     @Test
     void theWorkflowScreensOpenThisDialog_andTheGrantsAreOnTheWorkflowAndTheLlmConfig() throws Exception {
-        assertThat(UiServiceConfig.workflowAccessDialog().path()).isEqualTo("/admin/api/access/workflows");
+        assertThat(UiServiceConfig.workflowAccessDialog().path()).isEqualTo("/admin/access/workflows");
 
         service.save("workflows", "payroll", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));
         service.save("llm-configs", "opus", Map.of("access", "SELECTED", "accessWho", List.of("group:support")));

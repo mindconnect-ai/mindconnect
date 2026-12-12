@@ -81,7 +81,7 @@ public class SecurityConfig {
         http
             .cors(Customizer.withDefaults())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/favicon.ico",
+                .requestMatchers("/", "/favicon.ico",
                                  "/js/**", "/css/**",
                                  "/sui/**", "/sui-ext/**",
                                  // Where users start or restart the OAuth flow.

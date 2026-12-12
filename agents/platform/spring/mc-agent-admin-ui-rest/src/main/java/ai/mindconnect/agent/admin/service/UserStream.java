@@ -36,7 +36,7 @@ public class UserStream {
     private static final Logger log = LoggerFactory.getLogger(UserStream.class);
 
     public static final String CHANNEL_ID = "user-stream";
-    public static final String STREAM_URL = "/admin/api/stream";
+    public static final String STREAM_URL = "/admin/stream";
 
     private static final long HEARTBEAT_SECONDS = 20;
 

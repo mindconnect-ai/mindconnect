@@ -16,6 +16,6 @@ class LlmConfigDetailAccessUrlTest {
 
         String detail = new ObjectMapper().writeValueAsString(new LlmConfigDetailPage(config, null, true).render());
 
-        assertThat(detail).contains("\"/admin/api/access/llm-configs/Team%2F%C3%9C%20config\"");
+        assertThat(detail).contains("\"/admin/access/llm-configs/Team%2F%C3%9C%20config\"");
     }
 }

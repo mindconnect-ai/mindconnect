@@ -78,7 +78,7 @@ class AgentToolPickerUiServiceTest {
     }
 
     private String base() {
-        return "/admin/api/agents/" + scout.id().value() + "/tools/picker";
+        return "/admin/agents/" + scout.id().value() + "/tools/picker";
     }
 
     private List<ToolBinding> bound() {

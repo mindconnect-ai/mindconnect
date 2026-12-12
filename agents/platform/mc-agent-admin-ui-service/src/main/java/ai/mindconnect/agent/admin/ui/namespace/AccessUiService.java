@@ -27,7 +27,7 @@ import java.util.Map;
 @UiEndpoint(name = "Access", value = AccessUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class AccessUiService {
 
-    public static final String API = "/admin/api/access";
+    public static final String API = "/admin/access";
 
     static final String DIALOG_ID = "access-dialog";
     static final String FORM_ID = "access-form";
