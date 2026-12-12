@@ -59,9 +59,10 @@ class StoredTurnShapeTest {
 
     /** The state of a turn task that reached its round cap. */
     private static final String STORED_INCOMPLETE = """
-            {"begun":true,"turnStatus":"INCOMPLETE",
-             "outcome":{"status":"INCOMPLETE","incompleteReason":"MAX_ROUNDS","inputTokens":10,
-                        "outputTokens":2,"rounds":3,"answer":null}}""";
+            {"begun":true,"status":"INCOMPLETE",
+             "outcome":{"status":"INCOMPLETE","incompleteReason":"MAX_ROUNDS",
+                        "usage":{"inputTokens":10,"outputTokens":2,"cachedInputTokens":0,"reasoningTokens":0},
+                        "rounds":3,"answer":null}}""";
 
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     /** Asked nothing: no turn here has a call that may ask, and only such a turn's messages are read. */
@@ -103,9 +104,10 @@ class StoredTurnShapeTest {
     void an_outcome_stored_under_an_older_name_of_waiting_reads_back_as_waiting() throws Exception {
         for (String stored : List.of("WAITING", "WAITING_FOR_TOOLS")) {
             Map<String, Object> state = JSON.readValue("""
-                    {"turnStatus":"COMPLETED",
-                     "outcome":{"status":"%s","incompleteReason":null,"inputTokens":1,
-                                "outputTokens":1,"rounds":1,"answer":null}}""".formatted(stored), new TypeReference<>() { });
+                    {"status":"COMPLETED",
+                     "outcome":{"status":"%s","incompleteReason":null,
+                                "usage":{"inputTokens":1,"outputTokens":1,"cachedInputTokens":0,"reasoningTokens":0},
+                                "rounds":1,"answer":null}}""".formatted(stored), new TypeReference<>() { });
 
             Turn turn = turns.turn(task().withState(state).completed(""));
 

@@ -12,7 +12,8 @@ import java.util.stream.Collectors;
 /**
  * Runs the migrations a namespace has not had yet, oldest version first, and
  * logs each one that ran. The first that fails stops the run: those after it
- * may build on it.
+ * may build on it. The installation-wide ones run only where asked for, in the
+ * installation's own namespace.
  */
 public final class MigrationRunner {
 
@@ -39,10 +40,23 @@ public final class MigrationRunner {
 
     /** Runs what the namespace of the current call has not had; the migrations that ran now. */
     public List<AppliedMigration> run() {
+        return run(false);
+    }
+
+    /**
+     * Runs what the namespace of the current call has not had and what the installation has not had, which
+     * is logged with that namespace: call it in the installation's own namespace, before the installation's
+     * work begins. The migrations that ran now.
+     */
+    public List<AppliedMigration> runWithInstallation() {
+        return run(true);
+    }
+
+    private List<AppliedMigration> run(boolean withInstallation) {
         Set<String> done = log.applied().stream().map(AppliedMigration::id).collect(Collectors.toSet());
         List<AppliedMigration> ran = new ArrayList<>();
         for (Migration migration : migrations) {
-            if (done.contains(migration.id())) {
+            if (done.contains(migration.id()) || migration.installationWide() && !withInstallation) {
                 continue;
             }
             String report = migration.migrate();

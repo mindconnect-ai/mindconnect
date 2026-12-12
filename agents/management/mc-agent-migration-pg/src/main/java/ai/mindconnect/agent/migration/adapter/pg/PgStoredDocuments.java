@@ -14,9 +14,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, messages, managed agents and workflows in Postgres: the {@code doc} of the rows
- * of {@code mc_session}, {@code mc_session_message}, {@code mc_managed_agent} and {@code mc_workflow}
- * in the namespace of the current call (the workflow table's partition). A table that is not there holds nothing.
+ * The stored sessions, messages, steering, managed agents and workflows in Postgres: the {@code doc} of the rows
+ * of {@code mc_session}, {@code mc_session_message}, {@code mc_session_steering}, {@code mc_managed_agent} and
+ * {@code mc_workflow} in the namespace of the current call (the workflow table's partition); and the tasks of
+ * the installation, every row of {@code mc_task}, as an object of its {@code id}, {@code type}, {@code payload}
+ * and {@code state}, of which the payload and the state are written back. A table that is not there holds nothing.
  */
 public final class PgStoredDocuments implements StoredDocuments {
 
@@ -36,16 +38,28 @@ public final class PgStoredDocuments implements StoredDocuments {
 
     @Override
     public int rewrite(Kind kind, Set<String> keys, Change change) {
-        Table table = switch (kind) {
+        if (keys.isEmpty() || !exists(kind == Kind.TASK ? "mc_task" : table(kind).name())) {
+            return 0;
+        }
+        return kind == Kind.TASK ? rewriteTasks(keys, change) : rewrite(table(kind), keys, change);
+    }
+
+    private boolean exists(String table) {
+        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table));
+    }
+
+    private static Table table(Kind kind) {
+        return switch (kind) {
             case SESSION -> new Table("mc_session", "namespace", List.of("id"));
             case MESSAGE -> new Table("mc_session_message", "namespace", List.of("session_id", "seq"));
             case MANAGED_AGENT -> new Table("mc_managed_agent", "namespace", List.of("id"));
             case WORKFLOW -> new Table("mc_workflow", "partition_key", List.of("id"));
+            case STEERING -> new Table("mc_session_steering", "namespace", List.of("session_id"));
+            case TASK -> throw new IllegalArgumentException("Tasks are no namespace's");
         };
-        if (keys.isEmpty() || !Boolean.TRUE.equals(
-                sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table.name()))) {
-            return 0;
-        }
+    }
+
+    private int rewrite(Table table, Set<String> keys, Change change) {
         String namespace = scope.namespace().value();
         List<Object> params = new ArrayList<>();
         params.add(namespace);
@@ -74,6 +88,37 @@ public final class PgStoredDocuments implements StoredDocuments {
                 update.addAll(row.keyValues());
                 sql.update("UPDATE " + table.name() + " SET doc = ? WHERE " + table.namespaceColumn() + " = ?" + keyMatch,
                         update.toArray());
+                written++;
+            }
+        }
+        return written;
+    }
+
+    /** A task as it is rewritten: its id, type, payload and state. */
+    private record Task(String id, String type, String payload, String state) { }
+
+    private int rewriteTasks(Set<String> keys, Change change) {
+        List<Object> params = new ArrayList<>();
+        List<String> named = new ArrayList<>();
+        for (String key : keys) {
+            named.add("payload::text LIKE ? OR state::text LIKE ?");
+            params.add("%\"" + key + "\"%");
+            params.add("%\"" + key + "\"%");
+        }
+        List<Task> tasks = sql.query("SELECT id, type, payload::text AS payload, state::text AS state FROM mc_task WHERE "
+                        + String.join(" OR ", named) + " ORDER BY id",
+                row -> new Task(row.string("id"), row.string("type"), row.string("payload"), row.string("state")),
+                params.toArray());
+        int written = 0;
+        for (Task task : tasks) {
+            ObjectNode document = sql.json().mapper().createObjectNode();
+            document.put("id", task.id());
+            document.put("type", task.type());
+            document.set("payload", object(task.payload()));
+            document.set("state", object(task.state()));
+            if (change.apply(document)) {
+                sql.update("UPDATE mc_task SET payload = ?, state = ? WHERE id = ?",
+                        Jsonb.of(document.get("payload").toString()), Jsonb.of(document.get("state").toString()), task.id());
                 written++;
             }
         }

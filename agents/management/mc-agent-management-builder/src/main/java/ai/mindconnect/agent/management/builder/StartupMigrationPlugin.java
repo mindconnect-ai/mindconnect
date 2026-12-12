@@ -22,7 +22,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * installation's own namespace at once, as the runtime starts and before any of its work does, and any
  * other the first time it is bound afterwards — a namespace bound for the first time waits for it. The own namespace is the one
  * a call outside any scope works in, which binds nothing: migrated only when a worker first bound it,
- * it would have its migrations run over what the program had written meanwhile.
+ * it would have its migrations run over what the program had written meanwhile. What is no namespace's,
+ * such as the tasks of the queue, is migrated with the own namespace, before the queue opens.
  */
 final class StartupMigrationPlugin implements Plugin {
 
@@ -63,7 +64,10 @@ final class StartupMigrationPlugin implements Plugin {
         }
         Consumer<Namespace> migrate = namespace -> {
             MigrationRunner migrationRunner = registry.get(MigrationRunner.class);
-            for (AppliedMigration applied : migrationRunner.run()) {
+            // The installation's own namespace, or the one a runtime fixed to it has: the first to be migrated.
+            boolean own = namespace.equals(startup) || !(scope instanceof ThreadBoundScopeSupplier);
+            List<AppliedMigration> ran = own ? migrationRunner.runWithInstallation() : migrationRunner.run();
+            for (AppliedMigration applied : ran) {
                 log.info("Migration {} ({}) in namespace {}: {}", applied.id(), applied.version(),
                         namespace.value(), applied.report());
             }

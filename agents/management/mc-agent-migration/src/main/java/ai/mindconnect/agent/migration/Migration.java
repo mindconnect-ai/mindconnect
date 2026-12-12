@@ -6,9 +6,12 @@ package ai.mindconnect.agent.migration;
  * of its own, so that it stays when the code that wrote the old form is gone.
  *
  * <p>A migration runs once per namespace, in the namespace the current call
- * works in, and is logged with that namespace's data. It must run again
- * without harm when an earlier run broke off: what it finds moved already,
- * it leaves.
+ * works in, and is logged with that namespace's data. One that is
+ * {@linkplain #installationWide() installation-wide} migrates what is no
+ * namespace's, such as the tasks of the queue: it runs once, in the
+ * installation's own namespace as the installation starts, before any of its
+ * work does, and is logged there. Either must run again without harm when an
+ * earlier run broke off: what it finds moved already, it leaves.
  */
 public interface Migration {
 
@@ -22,8 +25,13 @@ public interface Migration {
      */
     String version();
 
+    /** Whether it migrates what is no namespace's, once for the installation; a namespace's data otherwise. */
+    default boolean installationWide() {
+        return false;
+    }
+
     /**
-     * Migrates the namespace the current call works in.
+     * Migrates the namespace the current call works in, or what is the installation's.
      *
      * @return what it did, in a line, for the log
      * @throws RuntimeException when it could not do all of it; it is then not

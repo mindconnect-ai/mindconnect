@@ -20,6 +20,7 @@ import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
 import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
+import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
@@ -32,7 +33,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The migrations of an installation and the runner that applies them: the
  * ones of this module, and whatever other plugins contribute as
  * {@link Migration}. Where the log, the earlier runtime's data, the stored namespaces and the stored
- * sessions, agents and workflows are kept,
+ * sessions, agents, workflows and tasks are kept,
  * the place's plugin provides; without one, the log lasts as long as the process and there
  * is no earlier data. The host says when the runner runs, and in which
  * namespace.
@@ -62,6 +63,7 @@ public final class MigrationPlugin implements Plugin {
             migrations.add(new ToolCallKeysMigration(stored));
             migrations.add(new WorkflowStepTypesMigration(stored));
             migrations.add(new FormWindowMemoryMigration(stored));
+            migrations.add(new TurnTaskKeysMigration(stored));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
 import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
+import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.scope.Namespace;
@@ -28,6 +29,7 @@ class PgStoredDocumentsTest {
         sql.execute("DROP TABLE IF EXISTS mc_managed_agent");
         sql.execute("DROP TABLE IF EXISTS mc_workflow");
         sql.execute("DROP TABLE IF EXISTS mc_session_message");
+        sql.execute("DROP TABLE IF EXISTS mc_task");
     }
 
     private StoredKeysMigration migration(String namespace) {
@@ -162,6 +164,38 @@ class PgStoredDocumentsTest {
         assertThat(holdsMessage("local", 1, user)).isTrue();
         assertThat(holdsMessage("other", 2, old)).as("another namespace waits for its own run").isTrue();
         assertThat(local.migrate()).as("a second run").endsWith("in 0 message(s)");
+    }
+
+    @Test
+    void the_state_of_every_finished_turn_task_follows_the_java_names_whichever_namespace_runs() {
+        sql.execute("CREATE TABLE mc_task (id TEXT PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, "
+                + "payload JSONB NOT NULL DEFAULT '{}'::jsonb, state JSONB NOT NULL DEFAULT '{}'::jsonb)");
+        sql.update("INSERT INTO mc_task (id, type, status, payload, state) VALUES ('t1', 'turn', 'COMPLETED', ?::jsonb, ?::jsonb)",
+                "{\"namespace\": \"acme\", \"sessionId\": \"s1\"}", """
+                {"begun": true, "turnStatus": "COMPLETED",
+                 "outcome": {"status": "COMPLETED", "incompleteReason": null, "inputTokens": 10, "outputTokens": 2,
+                             "rounds": 1, "answer": null}}""");
+        String call = "{\"turnStatus\": \"kept\"}";
+        sql.update("INSERT INTO mc_task (id, type, status, state) VALUES ('c1', 'tool-call', 'COMPLETED', ?::jsonb)", call);
+        TurnTaskKeysMigration other = new TurnTaskKeysMigration(
+                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("other"))));
+
+        assertThat(other.migrate()).isEqualTo(
+                "Renamed turnStatus to status and put the tokens into usage in the state of 1 turn task(s)");
+
+        assertThat(holdsTask("t1", "{\"namespace\": \"acme\", \"sessionId\": \"s1\"}", """
+                {"begun": true, "status": "COMPLETED",
+                 "outcome": {"status": "COMPLETED", "incompleteReason": null,
+                             "usage": {"inputTokens": 10, "outputTokens": 2, "cachedInputTokens": 0, "reasoningTokens": 0},
+                             "rounds": 1, "answer": null}}""")).isTrue();
+        assertThat(holdsTask("c1", "{}", call)).as("a task of another type").isTrue();
+        assertThat(new TurnTaskKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))))
+                .migrate()).as("a second run").contains("of 0 turn task(s)");
+    }
+
+    private boolean holdsTask(String id, String payload, String state) {
+        return sql.scalar("SELECT payload = ?::jsonb AND state = ?::jsonb FROM mc_task WHERE id = ?", Boolean.class,
+                payload, state, id);
     }
 
     private boolean holdsMessage(String namespace, long seq, String document) {

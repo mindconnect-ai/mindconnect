@@ -2,8 +2,12 @@ package ai.mindconnect.agent.migration.adapter.file;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -21,13 +25,21 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, messages, managed agents and workflows on files, in the namespace's folder
+ * The stored sessions, messages, steering, managed agents and workflows on files, in the namespace's folder
  * under the data directory: {@code sessions/{id}/runtime-session.json},
  * {@code sessions/{id}/messages/*.json} (the message under the file's {@code message}),
- * {@code managed-agents/{id}.json} and {@code workflows/{id}.json}, written as their stores write
- * them: compact, a workflow indented.
+ * {@code sessions/{id}/steering.json}, {@code managed-agents/{id}.json} and {@code workflows/{id}.json};
+ * and the tasks of the installation in {@code task-queue/tasks/{id}.json} beside the namespaces. Written as
+ * their stores write them: compact, a workflow and a task indented.
+ *
+ * <p>The task store reads every task when it opens and holds the folder's {@code .lock} from then on: the
+ * tasks are rewritten under that lock, and not at all while the store has it, which would write over
+ * them again with what it read; tasks that name none of the keys need no lock.
  */
 public final class FileStoredDocuments implements StoredDocuments {
+
+    /** Where the task store keeps the tasks, under the data directory. */
+    static final String TASKS = "task-queue/tasks";
 
     private final Path base;
     private final ObjectMapper json;
@@ -45,8 +57,40 @@ public final class FileStoredDocuments implements StoredDocuments {
 
     @Override
     public int rewrite(Kind kind, Set<String> keys, Change change) {
+        if (kind != Kind.TASK) {
+            return rewrite(kind, files(kind), keys, change);
+        }
+        Path tasks = base.resolve(TASKS);
+        List<Path> named = list(tasks).stream().filter(FileStoredDocuments::isDocument)
+                .filter(file -> names(file, keys)).toList();
+        if (named.isEmpty()) {
+            return 0;
+        }
+        try (FileChannel lock = FileChannel.open(tasks.resolve(".lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE); FileLock held = lock.tryLock()) {
+            if (held == null) {
+                throw new IllegalStateException("The tasks in " + tasks + " are open in another process");
+            }
+            return rewrite(kind, named, keys, change);
+        } catch (OverlappingFileLockException e) {
+            throw new IllegalStateException("The task store opened " + tasks + " before its tasks were migrated", e);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot lock " + tasks, e);
+        }
+    }
+
+    private static boolean names(Path file, Set<String> keys) {
+        try {
+            String text = Files.readString(file);
+            return keys.stream().anyMatch(key -> text.contains("\"" + key + "\""));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file, e);
+        }
+    }
+
+    private int rewrite(Kind kind, List<Path> files, Set<String> keys, Change change) {
         int written = 0;
-        for (Path file : files(kind)) {
+        for (Path file : files) {
             try {
                 String text = Files.readString(file);
                 if (keys.stream().noneMatch(key -> text.contains("\"" + key + "\""))) {
@@ -55,7 +99,7 @@ public final class FileStoredDocuments implements StoredDocuments {
                 JsonNode document = exact.readTree(text);
                 JsonNode changed = kind == Kind.MESSAGE ? document.get("message") : document;
                 if (changed instanceof ObjectNode object && change.apply(object)) {
-                    AtomicFiles.writeString(file, kind == Kind.WORKFLOW
+                    AtomicFiles.writeString(file, kind == Kind.WORKFLOW || kind == Kind.TASK
                             ? json.writerWithDefaultPrettyPrinter().writeValueAsString(document)
                             : json.writeValueAsString(document));
                     written++;
@@ -78,6 +122,14 @@ public final class FileStoredDocuments implements StoredDocuments {
                 }
                 yield found;
             }
+            case STEERING -> {
+                List<Path> found = new ArrayList<>();
+                for (Path session : list(namespace.resolve("sessions"))) {
+                    Path file = session.resolve("steering.json");
+                    if (Files.isRegularFile(file)) found.add(file);
+                }
+                yield found;
+            }
             case MESSAGE -> {
                 List<Path> found = new ArrayList<>();
                 for (Path session : list(namespace.resolve("sessions"))) {
@@ -89,6 +141,7 @@ public final class FileStoredDocuments implements StoredDocuments {
                     .filter(FileStoredDocuments::isDocument).toList();
             case WORKFLOW -> list(namespace.resolve("workflows")).stream()
                     .filter(FileStoredDocuments::isDocument).toList();
+            case TASK -> throw new IllegalArgumentException("Tasks are no namespace's");
         };
     }
 
