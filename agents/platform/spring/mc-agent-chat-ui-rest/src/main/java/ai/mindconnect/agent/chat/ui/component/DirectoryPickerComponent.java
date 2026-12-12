@@ -12,8 +12,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
-import java.nio.file.Path;
-
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
@@ -62,13 +60,13 @@ public final class DirectoryPickerComponent {
     }
 
     private static UiNode folders(SessionId sessionId, WorkingDirBrowser.Listing listing) {
-        var list = UiList.of(ID + "-folders", "Folders in " + label(listing.current(), sessionId)).icon("folder");
+        var list = UiList.of(ID + "-folders", "Folders in " + DirectoryLabel.label(listing.current(), sessionId)).icon("folder");
         if (listing.parent() != null) {
             list.action(UiAction.secondary("up", "Up").icon("corner-left-up")
                     .onClick(trigger(on(ChatUiController.class).browseDirs(sessionId, listing.parent(), null))));
         }
         for (String dir : listing.subdirs()) {
-            list.item(UiList.Item.of(ID + "-f-" + itemId(dir), label(dir, sessionId)).icon("folder")
+            list.item(UiList.Item.of(ID + "-f-" + itemId(dir), DirectoryLabel.label(dir, sessionId)).icon("folder")
                     .onClick(trigger(on(ChatUiController.class).browseDirs(sessionId, dir, null))));
         }
         if (listing.subdirs().isEmpty()) {
@@ -77,7 +75,7 @@ public final class DirectoryPickerComponent {
         var stack = UiStack.of(ID + "-tree").gap(4).child(list);
         stack.child(UiField.text(NEW_FOLDER_FIELD, "New folder", null)
                 .asEditable()
-                .placeholder("Name of a folder to create in " + label(listing.current(), sessionId))
+                .placeholder("Name of a folder to create in " + DirectoryLabel.label(listing.current(), sessionId))
                 .trailing(UiAction.secondary("create", "Create").icon("folder-plus")
                         .onClick(trigger(on(ChatUiController.class).createDir(sessionId, null, null), ID))));
         if (listing.truncated()) {
@@ -93,7 +91,7 @@ public final class DirectoryPickerComponent {
     /** The add button names the folder, so "this folder" is never in doubt. */
     private static UiNode additional(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
-                .action(UiAction.secondary("add", "Add " + label(listing.current(), sessionId)).icon("add")
+                .action(UiAction.secondary("add", "Add " + DirectoryLabel.label(listing.current(), sessionId)).icon("add")
                         .onClick(trigger(on(ChatUiController.class).addDir(sessionId, null, null), ID)));
         for (String dir : session.directories().additionalDirectories().stream().map(String::valueOf).toList()) {
             list.item(UiList.Item.of(ID + "-x-" + itemId(dir), dir).icon("folder")
@@ -112,19 +110,5 @@ public final class DirectoryPickerComponent {
     /** A path as a DOM id: URL-encoded, so it is unique and free of slashes and spaces. */
     private static String itemId(String dir) {
         return java.net.URLEncoder.encode(dir, java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    public static final String SESSION_DIR = "Session dir";
-
-    /** The folder's own name, except the chat's own directory, which would show the session id. */
-    public static String label(String dir, SessionId sessionId) {
-        String name = name(dir);
-        return sessionId != null && name.equals(sessionId.value()) ? SESSION_DIR : name;
-    }
-
-    /** The last segment of a path — the folder's own name; the path itself at a root. */
-    static String name(String dir) {
-        Path file = Path.of(dir).getFileName();
-        return file == null ? dir : file.toString();
     }
 }

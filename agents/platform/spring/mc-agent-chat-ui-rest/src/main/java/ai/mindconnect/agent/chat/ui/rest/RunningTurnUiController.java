@@ -13,6 +13,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.chat.service.SessionOwnership;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.agent.chat.ui.component.WaitingMessagesComponent;
 import ai.mindconnect.ui.model.UiPage;

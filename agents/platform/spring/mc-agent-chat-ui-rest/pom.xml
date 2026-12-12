@@ -58,6 +58,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-rest</artifactId>
         </dependency>
+        <!-- What this UI shares with the admin UI, without Spring. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-chat-ui-service</artifactId>
+        </dependency>
         <!-- Semantic UI (from the standalone mc-semantic-ui repo) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

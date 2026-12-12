@@ -17,7 +17,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
 import ai.mindconnect.agent.api.service.VectorStoreManagementService;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;

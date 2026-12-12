@@ -17,7 +17,7 @@ import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.ui.model.UiAction;

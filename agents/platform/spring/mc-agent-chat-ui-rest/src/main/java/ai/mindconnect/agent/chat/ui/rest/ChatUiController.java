@@ -9,6 +9,7 @@ import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.service.*;
 import ai.mindconnect.agent.chat.ui.ChatConnections;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.agent.chat.ui.ChatHostLinks;
 import ai.mindconnect.agent.chat.ui.component.*;
 import ai.mindconnect.common.DomainException;

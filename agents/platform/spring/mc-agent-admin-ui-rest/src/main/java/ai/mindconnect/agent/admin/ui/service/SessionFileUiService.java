@@ -17,7 +17,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.chat.service.SessionOwnership;
-import ai.mindconnect.agent.chat.ui.component.DirectoryPickerComponent;
+import ai.mindconnect.agent.chat.ui.component.DirectoryLabel;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -175,7 +175,7 @@ public class SessionFileUiService {
         SessionId sessionId = SessionId.of(sessionIdValue);
         Optional<SessionFileBrowser> directories = owned(sessionId);
         // A directory is named the way the dialog shows it: the chat's own is not its session id.
-        String name = path.isBlank() ? DirectoryPickerComponent.label(root, sessionId) : null;
+        String name = path.isBlank() ? DirectoryLabel.label(root, sessionId) : null;
         Optional<SessionFileBrowser.Archive> archive = directories.isEmpty() ? Optional.empty()
                 : directories.get().archive(root, path, name);
         if (archive.isEmpty()) return UiResponse.notFound();

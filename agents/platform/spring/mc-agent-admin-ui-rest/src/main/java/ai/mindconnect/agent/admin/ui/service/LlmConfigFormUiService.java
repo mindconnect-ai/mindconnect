@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent;
 import ai.mindconnect.agent.admin.ui.component.LlmConfigFormComponent.ModelChoices;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;

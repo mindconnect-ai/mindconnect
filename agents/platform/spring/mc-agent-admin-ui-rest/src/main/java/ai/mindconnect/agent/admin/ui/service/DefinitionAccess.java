@@ -8,7 +8,7 @@ import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.api.service.GrantEdit;
 import ai.mindconnect.agent.api.service.Group;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiField;

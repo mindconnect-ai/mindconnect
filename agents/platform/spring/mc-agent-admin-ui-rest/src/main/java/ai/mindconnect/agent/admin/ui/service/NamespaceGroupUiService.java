@@ -14,7 +14,7 @@ import ai.mindconnect.agent.api.service.Group;
 import ai.mindconnect.agent.api.service.GroupEdit;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiDialog;

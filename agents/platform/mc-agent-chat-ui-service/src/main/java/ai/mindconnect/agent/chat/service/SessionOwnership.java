@@ -5,7 +5,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -23,7 +22,6 @@ import ai.mindconnect.plugin.PluginRegistry;
  * <p>A channel ({@code msg-list-<sessionId>}) is owned exactly when the
  * session it names is.
  */
-@Component
 public class SessionOwnership {
 
     /** The channel prefix the chat page uses for its message list stream. */

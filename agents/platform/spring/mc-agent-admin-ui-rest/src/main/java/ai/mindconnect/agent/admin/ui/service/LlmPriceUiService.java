@@ -4,7 +4,7 @@ import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
 import ai.mindconnect.agent.admin.ui.component.LlmPricingComponent;
 import ai.mindconnect.agent.admin.ui.component.LlmPricingComponent.Draft;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;

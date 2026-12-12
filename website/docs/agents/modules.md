@@ -188,6 +188,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-protocol` | The protocol vocabulary: `Response`, `ConversationItem`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
 | `mc-agent-api-service` | What the REST API and the Admin UI do behind their endpoints: chats, session files, vector stores, transcriptions, the caller and the access to a session — without Spring. | Jackson |
+| `mc-agent-chat-ui-service` | What the chat screens share with the Admin UI, without Spring: the form body, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |

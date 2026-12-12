@@ -145,7 +145,7 @@ public final class ChatFormComponent implements UiComponent {
 
     /** Sits beside the model: where the chat works is as much its setting as what it runs on. */
     private UiAction dirAction() {
-        String label = workingDir == null ? "Directory" : DirectoryPickerComponent.label(workingDir, sessionId);
+        String label = workingDir == null ? "Directory" : DirectoryLabel.label(workingDir, sessionId);
         return UiAction.secondary("dir", label).icon("folder")
                 .onClick(trigger(on(ChatUiController.class).dirDialog(sessionId, null)))
                 .<UiAction>withCssClass("chat-model-btn");

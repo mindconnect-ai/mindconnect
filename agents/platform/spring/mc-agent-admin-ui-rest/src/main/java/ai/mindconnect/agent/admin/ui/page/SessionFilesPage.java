@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.page;
 
 import ai.mindconnect.agent.admin.ui.AdminPage;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.component.DirectoryPickerComponent;
+import ai.mindconnect.agent.chat.ui.component.DirectoryLabel;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
@@ -277,7 +277,7 @@ public class SessionFilesPage extends AdminPage {
 
     /** Named the way the chat's composer names it: the chat's own directory is not its session id. */
     private String rootName(String root) {
-        return DirectoryPickerComponent.label(root, sessionId);
+        return DirectoryLabel.label(root, sessionId);
     }
 
     private static String meta(SessionFileBrowser.Entry entry) {

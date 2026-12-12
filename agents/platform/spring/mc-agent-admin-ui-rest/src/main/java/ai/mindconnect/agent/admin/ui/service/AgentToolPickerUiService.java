@@ -17,7 +17,7 @@ import ai.mindconnect.agent.chat.ui.ChatConnections;
 import ai.mindconnect.agent.chat.ui.component.ConnectionChips;
 import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolPickerComponent.ToolState;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;

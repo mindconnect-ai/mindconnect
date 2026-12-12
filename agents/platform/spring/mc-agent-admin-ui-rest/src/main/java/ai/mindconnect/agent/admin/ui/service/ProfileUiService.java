@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
-import ai.mindconnect.agent.chat.ui.rest.FormBody;
+import ai.mindconnect.agent.chat.ui.FormBody;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.endpoint.UiDelete;
