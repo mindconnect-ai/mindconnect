@@ -35,16 +35,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The two ends of signing in at a provider: away to it, and back.
- *
- * <p>Both are plain browser navigations rather than the API calls the rest of
- * this screen uses — a consent page cannot be fetched into a dialog, and the
- * provider redirects the browser, not a script.
- *
- * <p>What is trusted on the way back: the {@code state} this session
- * generated, and nothing else. A callback that does not echo it is somebody
- * else's — or somebody trying to attach their account to this user — and is
- * refused before the code is redeemed.
+ * Admin UI profile, provider sign-in: sends the browser to the provider and takes its callback,
+ * trusting only the state this session generated.
  */
 @RestController
 public class OAuthCallbackController {

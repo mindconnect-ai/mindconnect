@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes the admin UI's services the screens share; optional beans are looked up at each use. */
+/** Admin UI: makes the services the admin screens share; optional beans are looked up at each use. */
 @Configuration(proxyBeanMethods = false)
 public class AdminServiceConfig {
 

@@ -71,13 +71,13 @@ class NoAccessControllerTest {
                 new MockHttpServletResponse()).getBody();
 
         assertThat(page).contains("Create a namespace of your own").contains("<code>david</code>")
-                .contains("action=\"" + NoAccessController.PERSONAL + "\"");
+                .contains("action=\"" + NoAccessController.PERSONAL_NAMESPACE_OFFER_POST + "\"");
         assertThat(namespaces.findNamespace(new Namespace("david"))).as("the page creates nothing").isEmpty();
         assertThat(controller(new BrandingProperties()).noAccess(STRANGER, from("app.example.com"),
                 new MockHttpServletResponse()).getBody()).as("somebody in no namespace is offered nothing")
                 .doesNotContain("Create a namespace of your own");
 
-        MockHttpServletRequest click = new MockHttpServletRequest("POST", NoAccessController.PERSONAL);
+        MockHttpServletRequest click = new MockHttpServletRequest("POST", NoAccessController.PERSONAL_NAMESPACE_OFFER_POST);
         click.setServerName("app.example.com");
         ResponseEntity<Void> answer = controller(new BrandingProperties()).createPersonal(david, click);
 

@@ -11,23 +11,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Objects;
 
-/**
- * Runs {@link UserSetup} once per sign-in.
- *
- * <p>An interceptor rather than a filter, and deliberately: a check asks what
- * the namespace has and what the process has, and the scope that answers is
- * bound by a filter. By the time a request reaches the dispatcher every filter
- * has run, so this is the first place where the question has a full answer.
- *
- * <p>Once per session, remembered on the session, because this application
- * has no login event. A
- * request without a session (an API token, a bearer JWT) runs the checks and
- * remembers nothing: there is nowhere to remember it, and a program calling
- * the API is not reading notifications anyway.
- */
+/** Admin UI setup: runs the user setup checks once per signed-in session. */
 public class UserSetupInterceptor implements HandlerInterceptor {
 
-    static final String DONE = "mindconnect.setup.checked";
+    static final String CHECKED_SESSION_ATTRIBUTE = "mindconnect.setup.checked";
 
     private final UserSetup setup;
 
@@ -38,7 +25,7 @@ public class UserSetupInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute(DONE) != null) {
+        if (session == null || session.getAttribute(CHECKED_SESSION_ATTRIBUTE) != null) {
             return true;
         }
         UserId user = SecurityCurrentUserResolver
@@ -46,7 +33,7 @@ public class UserSetupInterceptor implements HandlerInterceptor {
         if (user == null) {
             return true;
         }
-        session.setAttribute(DONE, Boolean.TRUE);
+        session.setAttribute(CHECKED_SESSION_ATTRIBUTE, Boolean.TRUE);
         setup.run(user);
         return true;
     }

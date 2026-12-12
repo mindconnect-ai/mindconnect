@@ -3,10 +3,13 @@ package ai.mindconnect.agent.admin.controller;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+/**
+ * Admin UI shell: routes the root to the chat and the extensionless SPA and login paths to their
+ * HTML shells.
+ */
 @Controller
 public class SpaController {
 
-    /** The root lands in the chat — the admin sections are one click away. */
     @RequestMapping("/")
     public String root() {
         return "redirect:/chat";
@@ -38,7 +41,6 @@ public class SpaController {
         return "forward:/index.html";
     }
 
-    /** Spring does not map an extensionless path to a static .html file. */
     @RequestMapping("/login")
     public String loginPage() {
         return "forward:/login.html";

@@ -30,7 +30,10 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes the UI services the screens' endpoints call; optional beans are looked up at each use. */
+/**
+ * Admin UI: makes the UI services the screens' endpoints call; optional beans are looked up at
+ * each use.
+ */
 @Configuration
 public class UiServiceConfig {
 

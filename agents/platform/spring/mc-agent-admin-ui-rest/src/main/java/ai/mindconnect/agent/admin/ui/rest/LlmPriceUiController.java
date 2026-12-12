@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The Pricing section of an LLM config on its own, a bare node: the endpoint framework answers a page or a
- * patch, so this one stays a controller. The rest of the prices is {@link LlmPriceUiService}.
+ * Admin UI LLM configs: the Pricing section as a bare node, a controller because the endpoint
+ * framework answers only pages or patches.
  */
 @RestController
 @RequestMapping(LlmConfigUiService.API)

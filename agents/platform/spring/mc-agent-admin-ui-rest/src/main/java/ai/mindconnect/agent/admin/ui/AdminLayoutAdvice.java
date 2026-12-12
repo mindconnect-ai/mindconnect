@@ -10,16 +10,13 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * Wraps every full {@link UiPage} returned by an admin controller with the
- * shared layout, in one place, so controllers stay free of layout and no page
- * is forgotten. Patches pass through; which pages are screens {@link AdminLayoutFactory#wrap}
- * decides, for the screens' endpoints as well.
+ * Admin UI shell: wraps every full page an admin controller answers in the admin layout; patches
+ * pass through.
  */
 @ControllerAdvice(basePackages = {"ai.mindconnect.agent.admin.ui.rest",
         "ai.mindconnect.agent.chat.ui.rest", "ai.mindconnect.workflow.admin"})
 public class AdminLayoutAdvice implements ResponseBodyAdvice<Object> {
 
-    /** Root-node id used by {@link AdminLayout#withLayout}; marks a wrapped page. */
     static final String LAYOUT_ID = "admin-layout";
 
     private final AdminLayoutFactory layoutFactory;
@@ -28,10 +25,6 @@ public class AdminLayoutAdvice implements ResponseBodyAdvice<Object> {
         this.layoutFactory = layoutFactory;
     }
 
-    /**
-     * Decided on the body, not the declared return type: a save answers a page
-     * or a patch and is declared {@code ResponseEntity<?>}.
-     */
     @Override
     public boolean supports(MethodParameter returnType,
                             Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType) {

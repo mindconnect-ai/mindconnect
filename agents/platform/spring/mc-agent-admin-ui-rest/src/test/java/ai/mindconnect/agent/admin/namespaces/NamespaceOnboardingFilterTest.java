@@ -101,7 +101,7 @@ class NamespaceOnboardingFilterTest {
         filter.doFilter(get("/", session), new MockHttpServletResponse(), chain);
 
         assertThat(chain.getRequest()).as("the request goes on").isNotNull();
-        assertThat(session.getAttribute(NamespaceOnboardingFilter.DONE)).isEqualTo(Boolean.TRUE);
+        assertThat(session.getAttribute(NamespaceOnboardingFilter.ONBOARDED_SESSION_ATTRIBUTE)).isEqualTo(Boolean.TRUE);
         assertThat(store.findById(new Namespace("erni"))).isPresent();
 
         // A second request must not repeat the work: with the namespace removed

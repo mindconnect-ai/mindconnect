@@ -7,7 +7,10 @@ import ai.mindconnect.user.port.in.UserService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Makes what brings a user into a namespace: which host stands for which, their onboarding, their own namespace. */
+/**
+ * Admin UI namespaces: makes what brings a user into a namespace, the host-to-namespace mapping,
+ * the onboarding and their own namespace.
+ */
 @Configuration(proxyBeanMethods = false)
 public class NamespaceOnboardingConfig {
 

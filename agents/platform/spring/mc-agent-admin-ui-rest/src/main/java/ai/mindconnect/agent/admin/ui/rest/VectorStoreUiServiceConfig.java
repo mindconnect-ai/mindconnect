@@ -13,7 +13,7 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Makes the UI services of the vector stores screen — stores, templates, indexes, files. */
+/** Admin UI vector stores: makes the UI services of stores, templates, indexes and files. */
 @Configuration
 public class VectorStoreUiServiceConfig {
 

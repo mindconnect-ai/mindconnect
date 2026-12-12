@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Reads what this build is from the jar's build-info and git.properties; an IDE run has neither. */
+/** Admin UI About dialog: reads what this build is from build-info and git.properties. */
 @Configuration(proxyBeanMethods = false)
 public class BuildInfoConfig {
 

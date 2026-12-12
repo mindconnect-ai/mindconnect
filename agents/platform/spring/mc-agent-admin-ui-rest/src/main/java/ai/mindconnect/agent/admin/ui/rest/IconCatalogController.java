@@ -19,19 +19,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The names of every icon the UI can draw, for the icon picker.
- *
- * <p>The sprite is two thirds of a megabyte, so its ids are read out of it once
- * and served as a few kilobytes of JSON; it is a build artifact inside a jar and
- * cannot change while the server runs.
- */
+/** Admin UI icon picker: serves the ids of every icon in the semantic-ui sprite as JSON, read once. */
 @RestController
 @RequestMapping("/admin/api/icons")
 public class IconCatalogController {
 
-    /** The sprite as it sits in the mc-semantic-ui-core jar. */
-    private static final String SPRITE = "META-INF/resources/sui/icons.svg";
+    private static final String SPRITE_IN_SEMANTIC_UI_JAR = "META-INF/resources/sui/icons.svg";
 
     private static final Pattern SYMBOL_ID = Pattern.compile("<symbol\\s+id=\"([^\"]+)\"");
 
@@ -41,7 +34,6 @@ public class IconCatalogController {
     public ResponseEntity<List<String>> list() throws IOException {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
-                // Immutable for this process; let the browser keep it too.
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS))
                 .body(names());
     }
@@ -50,14 +42,13 @@ public class IconCatalogController {
         List<String> cached = names;
         if (cached != null) return cached;
         synchronized (this) {
-            if (names == null) names = readSprite();
+            if (names == null) names = readSymbolIdsLineByLine();
             return names;
         }
     }
 
-    /** Line by line: every symbol sits on its own line, and the file is too large to hold whole. */
-    private static List<String> readSprite() throws IOException {
-        var resource = new ClassPathResource(SPRITE);
+    private static List<String> readSymbolIdsLineByLine() throws IOException {
+        var resource = new ClassPathResource(SPRITE_IN_SEMANTIC_UI_JAR);
         if (!resource.exists()) return List.of();
         List<String> ids = new ArrayList<>();
         try (var reader = new BufferedReader(

@@ -9,10 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Serves {@code mindconnect.branding.assets-dir} at {@code /branding/**}, so a
- * logo and a stylesheet can be dropped next to a deployed app instead of built
- * into it. Nothing is registered when the setting is unset — then only URLs
- * into the app's own {@code static/} and absolute ones work.
+ * Admin UI branding: serves mindconnect.branding.assets-dir at /branding/** so a logo and
+ * stylesheet can sit next to a deployed app.
  */
 @Configuration
 @Slf4j
@@ -32,8 +30,6 @@ public class BrandingAssetsConfig implements WebMvcConfigurer {
         }
         Path dir = Path.of(configured).toAbsolutePath().normalize();
         if (!Files.isDirectory(dir)) {
-            // Not fatal: the directory may be mounted later. Saying so beats a
-            // 404 on a logo whose path looks right.
             log.warn("mindconnect.branding.assets-dir is {}, which is not a directory — {}/** serves nothing yet",
                     dir, BrandingProperties.ASSETS_PATH);
         }

@@ -21,9 +21,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Makes the UI services of the namespaces the signed-in user works in: the namespaces screen, and which namespaces a
- * page offers under the address the request came in on. After a switch the session forgets its namespace, so the
- * next request takes the one the user just chose.
+ * Admin UI namespaces: makes the UI services of the namespaces screen and of the namespaces
+ * offered under the request's address.
  */
 @Configuration
 public class NamespaceUiServiceConfig {

@@ -7,12 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import ai.mindconnect.user.port.in.NotificationService;
 
-/**
- * Puts {@link UserSetupInterceptor} in front of the requests this app handles.
- * The interceptor is always registered; {@link UserSetup} itself does nothing
- * on a host that assembled no {@link NotificationService}, because there would
- * be nowhere to put what the checks find.
- */
+/** Admin UI setup: registers UserSetupInterceptor in front of the requests this app handles. */
 @Configuration(proxyBeanMethods = false)
 public class UserSetupConfig implements WebMvcConfigurer {
 

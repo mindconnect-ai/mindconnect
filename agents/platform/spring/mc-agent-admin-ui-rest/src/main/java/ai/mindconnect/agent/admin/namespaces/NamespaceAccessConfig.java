@@ -17,14 +17,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.Optional;
 
 /**
- * Puts {@link NamespaceAccessInterceptor} in front of every request this app
- * handles, but only where there are namespaces to have roles in; without them
- * whoever is in, shapes.
- *
- * <p>Whether there are namespaces is asked per request: this class is
- * component-scanned before the auto-configurations that define
- * {@link NamespaceService} and {@link ScopeSupplier}, so a
- * {@code @ConditionalOnBean} could never match.
+ * Admin UI namespaces: puts NamespaceAccessInterceptor in front of every request, built lazily
+ * once the namespace beans exist.
  */
 @Configuration(proxyBeanMethods = false)
 public class NamespaceAccessConfig implements WebMvcConfigurer {
@@ -40,7 +34,6 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
         this.extensions = extensions;
     }
 
-    /** Who may create a namespace, as the runtime's access guard answers once the registry is there. */
     @Bean
     NamespaceCreatorPolicy namespaceCreatorPolicy(ObjectProvider<PluginRegistry> registry) {
         return NamespaceCreatorPolicy.asking(() -> Optional.ofNullable(registry.getIfAvailable())
@@ -52,11 +45,6 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
         registry.addInterceptor(new Deferred());
     }
 
-    /**
-     * The guard, built on the first request that finds both beans — by then the
-     * context is complete. Without them there is nothing to guard and every
-     * request passes.
-     */
     final class Deferred implements HandlerInterceptor {
 
         private volatile NamespaceAccessInterceptor guard;
@@ -86,7 +74,7 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
         try {
             return service.opensToUsers(path);
         } catch (IllegalStateException noScope) {
-            return false;   // nothing bound, nothing opened
+            return false;
         }
     }
 }

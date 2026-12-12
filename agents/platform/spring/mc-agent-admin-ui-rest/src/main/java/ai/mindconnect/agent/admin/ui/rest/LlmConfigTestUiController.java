@@ -13,9 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * The speech test of an LLM config: its audio goes out with the meta line in a header of its own, which the
- * endpoint framework does not write, so this one stays a controller. The rest of the test dialog is
- * {@link LlmConfigTestUiService}.
+ * Admin UI LLM configs: the speech test, a controller because its audio carries the meta line in
+ * its own header.
  */
 @RestController
 @RequestMapping(LlmConfigUiService.API)

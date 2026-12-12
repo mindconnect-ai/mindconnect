@@ -11,9 +11,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * Wraps the pages of extensions in the admin shell. An extension's controller
- * lives in a package the host does not know, so this goes by the route its
- * manifest names; an API route ({@code /api/<id>/**}) is not a screen.
+ * Admin UI shell: wraps the screens of extensions, found by the routes their manifests name, in
+ * the admin layout.
  */
 @ControllerAdvice
 public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {
@@ -36,7 +35,6 @@ public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {
                                   Class<? extends HttpMessageConverter<?>> converterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
         if (!(body instanceof UiPage page)) return body;
-        // As AdminLayoutAdvice: a page that opens a dialog is still a screen.
         if (!AdminLayoutFactory.isScreen(page)) return page;
         if (extensionService.pageOwner(request.getURI().getPath()).isEmpty()) return page;
         return layoutFactory.wrap(page);

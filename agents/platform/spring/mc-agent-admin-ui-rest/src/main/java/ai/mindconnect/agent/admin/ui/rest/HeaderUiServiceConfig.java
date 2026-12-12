@@ -26,9 +26,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Makes the UI services of the shell around the screens — the About dialog, the task queue, the notifications —
- * and of the installation's own screens, the API explorer, the migrations and the extensions; optional beans are looked up at each
- * use.
+ * Admin UI shell: makes the UI services of the header (About, task queue, notifications) and of
+ * the API explorer, migrations and extensions screens.
  */
 @Configuration
 public class HeaderUiServiceConfig {

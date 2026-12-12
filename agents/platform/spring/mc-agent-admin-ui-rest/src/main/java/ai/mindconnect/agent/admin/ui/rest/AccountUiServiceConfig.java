@@ -31,9 +31,8 @@ import java.time.Clock;
 import java.util.Optional;
 
 /**
- * Makes the UI services of the signed-in user's profile and of what they keep in their own account: connections,
- * tools, variables, API tokens, their namespaces, and what agents remember about them; and the name and address
- * the sign-in gave, for the profile page.
+ * Admin UI profile: makes the UI services of the signed-in user's account, connections, tools,
+ * variables, API tokens, namespaces and memories.
  */
 @Configuration
 public class AccountUiServiceConfig {

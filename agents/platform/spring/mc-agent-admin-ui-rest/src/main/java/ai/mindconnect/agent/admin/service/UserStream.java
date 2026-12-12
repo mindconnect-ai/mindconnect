@@ -24,41 +24,17 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The one stream every admin page keeps attached: the user's own feed. Two
- * sources share the connection —
- * <ul>
- *   <li>the {@link TaskMonitor}'s board, as {@code patch} frames that keep
- *       the header badge and the task dialog current, rendered for the user
- *       on this connection (whether a Cancel appears depends on who looks);</li>
- *   <li>the user's lifecycle ({@link SessionManagement#listen}), as {@code user} frames — a
- *       session opened or titled, a turn started or finished, a tool waiting
- *       for an answer — so a tab learns what happens in the sessions it is
- *       not looking at.</li>
- * </ul>
- *
- * <p>One connection rather than one per source because a browser allows six
- * per host, shared by all its tabs: every stream a page holds is a slot a
- * second tab cannot have.
- *
- * <p>Live only. The page that attaches already shows the current board and
- * the current session list; what it needs is what changes from here on.
- * The heartbeat is also the liveness check: a write that fails drops that
- * subscriber.
+ * Admin UI shell: the one live stream per browser tab, carrying the task board patches and the
+ * user's own session events.
  */
 @Component
 public class UserStream {
 
     private static final Logger log = LoggerFactory.getLogger(UserStream.class);
 
-    /**
-     * The stream's channel id AND the DOM id of the header element the SPA
-     * looks for: it keeps a stream attached only while an element with the
-     * channel's id is mounted.
-     */
     public static final String CHANNEL_ID = "user-stream";
     public static final String STREAM_URL = "/admin/api/stream";
 
-    /** SSE comment keeping idle connections alive through proxies. */
     private static final long HEARTBEAT_SECONDS = 20;
 
     private record Attached(Subscription tasks, ai.mindconnect.agent.session.port.in.Subscription events) {
@@ -68,13 +44,11 @@ public class UserStream {
         }
     }
 
-    /** Absent when the host runs no task queue; the stream then carries user events only. */
     private final TaskMonitor taskMonitor;
     private final SessionManagement sessionManagement;
     private final ObjectMapper objectMapper;
     private final Map<SseEmitter, Attached> attached = new ConcurrentHashMap<>();
-    /** The namespace a user chose last — asked on every board frame, so a switch shows without a reload. */
-    private final java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespace;
+    private final java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> lastChosenNamespaceOfViewer;
     private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "user-stream-heartbeat");
         t.setDaemon(true);
@@ -94,11 +68,11 @@ public class UserStream {
     }
 
     UserStream(Optional<TaskMonitor> taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
-               java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespace) {
+               java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> lastChosenNamespaceOfViewer) {
         this.taskMonitor = taskMonitor.orElse(null);
         this.sessionManagement = sessionManagement;
         this.objectMapper = objectMapper;
-        this.activeNamespace = activeNamespace;
+        this.lastChosenNamespaceOfViewer = lastChosenNamespaceOfViewer;
         pulse.scheduleWithFixedDelay(this::heartbeat, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -110,29 +84,16 @@ public class UserStream {
             try {
                 entry.getKey().complete();
             } catch (Exception ignore) {
-                // already gone
             }
         }
         attached.clear();
     }
 
-    /**
-     * Subscribes a browser tab for {@code userId}. The first thing written
-     * is a comment: Spring commits an SseEmitter's headers with its first
-     * write, and until then the browser's {@code fetch()} has not resolved
-     * — the SPA does not know it holds this connection and a second page
-     * render opens another. On a quiet server the first real frame could
-     * be the heartbeat, 20 seconds away.
-     */
     @TestOnly
     public void attach(SseEmitter emitter, String userId) {
         attach(emitter, userId, null);
     }
 
-    /**
-     * @param attachedIn the namespace the attaching request works in — what the board
-     *                   shows until the user chooses another; null shows every namespace
-     */
     public void attach(SseEmitter emitter, String userId, ai.mindconnect.agent.scope.Namespace attachedIn) {
         try {
             emitter.send(SseEmitter.event().comment("attached"));
@@ -143,12 +104,11 @@ public class UserStream {
         UserId viewer = UserId.of(userId);
         Subscription taskSubscription = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
             try {
-                // The board as this viewer sees it: the namespace they chose last, else the one they attached in.
-                ai.mindconnect.agent.scope.Namespace namespace = activeNamespace.apply(viewer).orElse(attachedIn);
+                ai.mindconnect.agent.scope.Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer).orElse(attachedIn);
                 emitter.send(SseEmitter.event()
                         .id(Long.toString(event.seq()))
                         .name("patch")
-                        .data(json(TaskMonitorComponent.livePatch(taskMonitor.seenBy(event.value(), viewer, namespace),
+                        .data(json(TaskMonitorComponent.livePatch(taskMonitor.seenBy(event.value(), viewer, boardNamespace),
                                 userId))));
             } catch (Exception e) {
                 detach(emitter);
@@ -167,7 +127,6 @@ public class UserStream {
         log.debug("User stream attached for {} — {} open", userId, attached.size());
     }
 
-    /** The viewer's remembered namespace — while they may still work there; a member who was removed sees it no more. */
     private static java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> activeNamespaceOf(
             ai.mindconnect.user.port.in.UserService userService,
             ai.mindconnect.namespace.port.in.NamespaceService namespaceService) {
@@ -184,7 +143,6 @@ public class UserStream {
         }
     }
 
-    /** How many tabs are attached right now — for tests and logs. */
     @TestOnly
     public int subscriberCount() {
         return attached.size();
@@ -198,7 +156,6 @@ public class UserStream {
         }
     }
 
-    /** Keeps idle connections open and notices the ones that are gone. */
     private void heartbeat() {
         for (SseEmitter emitter : attached.keySet()) {
             try {

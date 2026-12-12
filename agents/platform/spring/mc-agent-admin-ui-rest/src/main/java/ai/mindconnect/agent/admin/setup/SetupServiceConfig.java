@@ -18,8 +18,8 @@ import org.springframework.context.annotation.Configuration;
 import java.util.Optional;
 
 /**
- * Makes what a user has to set up: the connections the tools want, the tools of their own, and the checks
- * run when they sign in. Optional beans are looked up at each use.
+ * Admin UI profile and setup: makes the tool connections, the user's own tools and the checks run
+ * at sign-in; optional beans are looked up at each use.
  */
 @Configuration(proxyBeanMethods = false)
 public class SetupServiceConfig {

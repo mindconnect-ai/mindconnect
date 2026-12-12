@@ -16,17 +16,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Serves the two static HTML shells through {@link BrandingHtml}, so the
- * browser tab, the start theme and any branding stylesheet follow
- * {@code mindconnect.branding} the same way the header does.
- *
- * <p>The branding is resolved per request from the host in the address bar,
- * which is why the shell cannot be rendered once at startup: two hosts served
- * by this process get two shells.
- *
- * <p>The SPA shell also gets the stylesheets of semantic-ui's asset registry
- * written into its head ahead of the branding links, so branding wins a tie
- * with an extension's default rule.
+ * Admin UI branding: serves the static HTML shells (SPA and login) with the branding of the host
+ * in the address bar and the asset registry's stylesheets.
  */
 @Controller
 public class BrandingShellController {
@@ -52,7 +43,6 @@ public class BrandingShellController {
                 assetLinks(request.getContextPath()));
     }
 
-    /** The login landing page — branded too: it is the first page an installation shows. */
     @GetMapping(value = "/login.html", produces = HTML)
     @ResponseBody
     public ResponseEntity<String> login(HttpServletRequest request) {
@@ -60,7 +50,6 @@ public class BrandingShellController {
         return shell("static/login.html", resolved, "Sign in \u2014 " + resolved.title());
     }
 
-    /** The same shell for a page that needs its own status code or cookie and so is served elsewhere. */
     public String render(String classpathLocation, Branding resolved, String documentTitle) {
         ResponseEntity<String> answer = shell(classpathLocation, resolved, documentTitle);
         return answer.getBody();
@@ -75,7 +64,6 @@ public class BrandingShellController {
         return registry == null ? "" : registry.headTags(contextPath == null ? "" : contextPath);
     }
 
-    /** {@code html} with {@code links} ahead of {@code </head>}; unchanged when there is no head to anchor on. */
     static String withHeadLinks(String html, String links) {
         if (links == null || links.isEmpty()) return html;
         java.util.regex.Matcher end = HEAD_END.matcher(html);
@@ -91,8 +79,6 @@ public class BrandingShellController {
         }
         try (var in = resource.getInputStream()) {
             String html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            // The registry's links first, so the branding links BrandingHtml
-            // adds before </head> come after them and win.
             return ResponseEntity.ok(BrandingHtml.apply(withHeadLinks(html, assetLinks), resolved, documentTitle));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the UI shell " + classpathLocation, e);

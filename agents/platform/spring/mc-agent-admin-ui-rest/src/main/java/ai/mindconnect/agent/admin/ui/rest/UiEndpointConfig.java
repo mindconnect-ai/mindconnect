@@ -27,8 +27,8 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * Admin UI, Spring side of the {@code @UiEndpoint} services: the caller, the admin shell around a screen and the
- * answer to a refusal.
+ * Admin UI: the Spring side of the @UiEndpoint services, the caller, the admin shell around a
+ * screen and the answer to a refusal.
  */
 @Configuration
 public class UiEndpointConfig {

@@ -25,8 +25,8 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 /**
- * Makes the UI services of the LLM config screens — the configs, their form, their test, their prices; optional
- * beans are looked up at each use.
+ * Admin UI LLM configs: makes the UI services of the configs, their form, test and prices;
+ * optional beans are looked up at each use.
  */
 @Configuration
 public class LlmUiServiceConfig {

@@ -20,7 +20,10 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes the UI services of the tool screens — the catalog, an agent's tools, their test, its picker; optional beans are looked up at each use. */
+/**
+ * Admin UI tools: makes the UI services of the tool catalog, an agent's tools, their test and the
+ * picker; optional beans are looked up at each use.
+ */
 @Configuration
 public class ToolUiServiceConfig {
 

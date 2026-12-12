@@ -11,8 +11,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.Optional;
 
 /**
- * Answers 404 for the routes of an extension switched off in the namespace at
- * hand, so a bookmark or script does not reach a screen or endpoint that is off.
+ * Admin UI namespaces: answers 404 for the routes of an extension switched off in the current
+ * namespace.
  */
 @Configuration(proxyBeanMethods = false)
 public class ExtensionRouteConfig implements WebMvcConfigurer {
@@ -28,7 +28,6 @@ public class ExtensionRouteConfig implements WebMvcConfigurer {
         registry.addInterceptor(new Guard(extensionService));
     }
 
-    /** The interceptor itself, public for the tests that chain it with the other guards. */
     public static final class Guard implements HandlerInterceptor {
         private final ExtensionService extensionService;
 
@@ -43,7 +42,7 @@ public class ExtensionRouteConfig implements WebMvcConfigurer {
             try {
                 owner = extensionService.routeOwner(request.getRequestURI());
             } catch (IllegalStateException noScope) {
-                return true;   // nothing bound, nothing decided
+                return true;
             }
             if (owner.isPresent() && !owner.get().enabled()) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND,

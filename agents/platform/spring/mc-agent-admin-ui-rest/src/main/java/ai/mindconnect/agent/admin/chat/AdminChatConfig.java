@@ -4,7 +4,10 @@ import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Tells the embedded chat what the admin UI adds to it: the tool connections and the links into its screens. */
+/**
+ * Admin UI and embedded chat: tells the chat what the admin adds to it, the tool connections and
+ * the links into the admin screens.
+ */
 @Configuration(proxyBeanMethods = false)
 public class AdminChatConfig {
 

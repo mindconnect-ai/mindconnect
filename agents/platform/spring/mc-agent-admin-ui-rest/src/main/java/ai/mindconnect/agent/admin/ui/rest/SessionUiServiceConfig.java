@@ -19,7 +19,10 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes the UI services of a session's dialogs — memory, traces, todos, usage, files; optional beans are looked up at each use. */
+/**
+ * Admin UI session dialogs: makes the UI services of memory, traces, todos, usage and files;
+ * optional beans are looked up at each use.
+ */
 @Configuration
 public class SessionUiServiceConfig {
 
@@ -44,7 +47,6 @@ public class SessionUiServiceConfig {
         return new SessionUsageUiService(registry, sessionCostService, sessionAccess);
     }
 
-    /** Only the session's owner, as the chat decides it; a signed-out caller finds no session. */
     @Bean
     SessionFileUiService sessionFileUiService(PluginRegistry registry, CurrentUsers currentUsers, UserHome userHome,
                                               ObjectProvider<WorkspaceProvider> workspaces) {

@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.Optional;
 
-/** Makes what reads the seeds every jar ships under {@code initial-data/}: the seeding and the Migrations screen. */
+/** Admin UI: makes the seeding from every jar's initial-data/ and the Migrations screen's services. */
 @Configuration(proxyBeanMethods = false)
 public class SeedingConfig {
 
@@ -49,7 +49,6 @@ public class SeedingConfig {
                 () -> Optional.ofNullable(namespaces.getIfAvailable()));
     }
 
-    /** The seeding hooks into the scope once every bean is there — a binding before would find repositories half built. */
     @Bean
     SmartInitializingSingleton namespaceSeedingOnFirstUse(NamespaceSeeding seeding) {
         return seeding::seedOnFirstUse;

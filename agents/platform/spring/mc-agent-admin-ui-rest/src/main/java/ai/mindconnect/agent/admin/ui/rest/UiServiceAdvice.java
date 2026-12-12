@@ -6,9 +6,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * What the controllers of this package refuse with a {@link DomainException}, as a status without a body: not found
- * as 404, invalid as 400. Any other code is left to the default handling. The endpoints' refusals are
- * {@link UiEndpointConfig#refusals}.
+ * Admin UI: answers a DomainException from the controllers of this package as a bare status, not
+ * found 404 and invalid 400.
  */
 @RestControllerAdvice(basePackageClasses = UiServiceAdvice.class)
 public class UiServiceAdvice {
