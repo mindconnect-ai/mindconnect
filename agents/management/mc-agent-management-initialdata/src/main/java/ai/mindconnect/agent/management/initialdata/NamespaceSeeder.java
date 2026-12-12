@@ -1,7 +1,7 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
-import ai.mindconnect.agent.admin.service.BundledSeedReader.Kind;
-import ai.mindconnect.agent.admin.service.BundledSeedReader.Seed;
+import ai.mindconnect.agent.management.initialdata.BundledSeedReader.Kind;
+import ai.mindconnect.agent.management.initialdata.BundledSeedReader.Seed;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;

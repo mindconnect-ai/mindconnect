@@ -149,7 +149,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
 | `mc-agent-management-file` | Stored agents on files. | Jackson |
 | `mc-agent-management-pg` | Stored agents on Postgres. | — |
-| `mc-agent-management-initialdata` | The bundled agents, skills and LLM configs read from `initial-data/`, and a record's difference from its seed. | Jackson |
+| `mc-agent-management-initialdata` | The bundled agents, skills, LLM configs and workflows read from `initial-data/`, a record's difference from its seed, the seeding of each namespace on first use and the migrations against the seeds. | Jackson |
 | `mc-agent-management-skill` | Stored [skills](./skills.md), their repository port and the store in memory. | — |
 | `mc-agent-management-skill-file` | The skills on files. | Jackson |
 | `mc-agent-management-skill-pg` | The skills on Postgres. | — |

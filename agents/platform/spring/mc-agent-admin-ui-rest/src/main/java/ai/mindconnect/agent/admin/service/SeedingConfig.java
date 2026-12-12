@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
+import ai.mindconnect.agent.management.initialdata.NamespaceSeeder;
+import ai.mindconnect.agent.management.initialdata.BundledSeedReader;
+import ai.mindconnect.agent.management.initialdata.MigrationService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;

@@ -24,7 +24,7 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: namespace isolation.
 - [ ] **agents/platform/spring/mc-agent-admin-ui-rest** A `baseDir` outside the area is refused on save only in the Admin UI tool dialog (`ToolPathRule`); the REST API, agent files and other paths rely on the drop at run time.
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: one rule, enforced once where it is stored.
-- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `MigrationService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
+- [ ] **agents/management/mc-agent-management-initialdata** `MigrationService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
 
 ### Other

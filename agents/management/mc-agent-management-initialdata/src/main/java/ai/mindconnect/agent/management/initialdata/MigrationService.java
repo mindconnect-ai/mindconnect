@@ -1,8 +1,6 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.initialdata.AgentFieldMapper;
-import ai.mindconnect.agent.management.initialdata.FieldChange;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;

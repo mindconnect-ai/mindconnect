@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import java.util.Optional;
 import java.util.function.Supplier;
 

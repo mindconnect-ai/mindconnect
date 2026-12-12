@@ -1,6 +1,5 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -34,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * A bundled skill is installed by a migration through the skills as the registry hands them out: at start-up as
  * the system, on Install → Migrations as the user who applies it — a manager installs it, anybody else is
- * refused, as for an agent. The bundled skill is {@code pull-request-review} of mc-agent-seeds.
+ * refused, as for an agent. The bundled skill is {@code pull-request-review} under {@code skill-test/}.
  */
 class MigrationServiceSkillAccessTest {
 
@@ -69,7 +68,7 @@ class MigrationServiceSkillAccessTest {
             new RepositoryAgentManagement(new InMemoryAgentRepository(scope)), skills,
             new InMemoryWorkflowDataRepository(),
             mapper,
-            Optional.empty(), new BundledSeedReader(mapper, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve,
+            Optional.empty(), new BundledSeedReader(mapper, "classpath*:skill-test/", ClasspathPattern::resolve,
                     new JsonMapperFactory(List.of(new LlmJsonModule()))));
 
     private <T> T as(UserId user, Callable<T> body) throws Exception {

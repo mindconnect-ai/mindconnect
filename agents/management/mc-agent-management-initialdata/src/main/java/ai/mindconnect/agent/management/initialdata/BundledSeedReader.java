@@ -1,7 +1,6 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.initialdata.SeedReader;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.jackson.JsonMapperFactory;

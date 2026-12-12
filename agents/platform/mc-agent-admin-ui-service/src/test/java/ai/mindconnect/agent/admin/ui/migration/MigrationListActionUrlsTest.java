@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.admin.ui.migration;
 
-import ai.mindconnect.agent.admin.service.MigrationService.EntityType;
+import ai.mindconnect.agent.management.initialdata.MigrationService.EntityType;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
-import ai.mindconnect.agent.admin.service.MigrationService.PendingMigration;
-import ai.mindconnect.agent.admin.service.MigrationService.Status;
+import ai.mindconnect.agent.management.initialdata.MigrationService.PendingMigration;
+import ai.mindconnect.agent.management.initialdata.MigrationService.Status;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

@@ -1,6 +1,5 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import java.util.Optional;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
@@ -142,7 +141,7 @@ class NamespaceSeedingTest {
                 ns -> decisions.computeIfAbsent(ns, n -> new InMemoryExtensionActivationRepository()));
         ExtensionService extensions = new DefaultExtensionService(new ExtensionRegistry(List.of(crmExtension())), activations);
 
-        NamespaceSeeder seeder = new NamespaceSeeder(new BundledSeedReader(mapper, "classpath*:seed-test/", InitialDataPatternResolver::resolve, new JsonMapperFactory(List.of(new LlmJsonModule()))),
+        NamespaceSeeder seeder = new NamespaceSeeder(new BundledSeedReader(mapper, "classpath*:seed-test/", ClasspathPattern::resolve, new JsonMapperFactory(List.of(new LlmJsonModule()))),
                 llm, agents, skills, workflows, installed, extensions) {
             @Override
             public Report installMissing(Namespace namespace) {

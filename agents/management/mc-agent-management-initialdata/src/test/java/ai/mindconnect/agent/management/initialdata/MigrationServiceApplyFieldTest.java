@@ -1,10 +1,8 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.management.initialdata;
 
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.management.initialdata.FieldChange;
-import ai.mindconnect.agent.admin.service.MigrationService.PendingMigration;
+import ai.mindconnect.agent.management.initialdata.MigrationService.PendingMigration;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -53,7 +51,7 @@ class MigrationServiceApplyFieldTest {
                 new InMemorySkillRepository(ScopeSupplier.local()),
                 new InMemoryWorkflowDataRepository(),
                 mapper,
-                Optional.empty(), new BundledSeedReader(mapper, BundledSeedReader.CLASSPATH, InitialDataPatternResolver::resolve,
+                Optional.empty(), new BundledSeedReader(mapper, BundledSeedReader.CLASSPATH, ClasspathPattern::resolve,
                         new JsonMapperFactory(List.of(new LlmJsonModule()))));
     }
 

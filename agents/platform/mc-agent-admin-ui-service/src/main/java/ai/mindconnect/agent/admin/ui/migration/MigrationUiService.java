@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.migration;
 
-import ai.mindconnect.agent.admin.service.MigrationService;
-import ai.mindconnect.agent.admin.service.MigrationService.PendingMigration;
+import ai.mindconnect.agent.management.initialdata.MigrationService;
+import ai.mindconnect.agent.management.initialdata.MigrationService.PendingMigration;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;

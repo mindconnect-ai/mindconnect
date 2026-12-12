@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
-import ai.mindconnect.agent.admin.service.BundledSeedReader;
+import ai.mindconnect.agent.management.initialdata.BundledSeedReader;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import com.fasterxml.jackson.databind.DeserializationFeature;

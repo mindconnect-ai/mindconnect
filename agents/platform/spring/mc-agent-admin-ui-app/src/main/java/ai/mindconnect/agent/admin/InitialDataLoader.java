@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin;
 
-import ai.mindconnect.agent.admin.service.MigrationService;
-import ai.mindconnect.agent.admin.service.NamespaceSeeding;
+import ai.mindconnect.agent.management.initialdata.MigrationService;
+import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
