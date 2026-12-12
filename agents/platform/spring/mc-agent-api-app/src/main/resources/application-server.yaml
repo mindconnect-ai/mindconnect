@@ -35,7 +35,7 @@ mindconnect:
     # <data.base-dir>/<namespace>/tools, so namespaces never share base-dir above.
     namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:true}
   working-dirs:
-    # POST /api/sessions takes no workingDir, PUT /api/sessions/{id}/working-dir
+    # POST /api/sessions takes no workingDirectory, PUT /api/sessions/{id}/working-dir
     # and GET /api/directories refuse. Each session works in its own directory.
     choice: false
   agent:

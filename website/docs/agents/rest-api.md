@@ -41,8 +41,8 @@ the request. In Swagger UI, **Authorize** takes the token. See
 | `PATCH /api/agents/{id}` | change it — a [merge patch](#changing-by-merge-patch) of what `GET` answers |
 | `POST /api/agents/{id}/copy` | duplicate as `{name}-copy` |
 | `DELETE /api/agents/{id}` | delete |
-| `POST /api/sessions` | start a session for the caller — body `{agentId, workingDir?, additionalDirs?}`; without `workingDir` the session works in its own directory under the user's home |
-| `PUT /api/sessions/{id}/working-dir` | change them — body `{workingDir, additionalDirs?}`; a null or blank `workingDir` clears it, an absent `additionalDirs` keeps the current ones, an empty list clears them |
+| `POST /api/sessions` | start a session for the caller — body `{agentId, workingDirectory?, additionalDirectories?}`; without `workingDirectory` the session works in its own directory under the user's home |
+| `PUT /api/sessions/{id}/working-dir` | change them — body `{workingDirectory, additionalDirectories?}`; a null or blank `workingDirectory` clears it, an absent `additionalDirectories` keeps the current ones, an empty list clears them; 400 where users may not choose directories |
 | `GET /api/directories?path=` | one level of the tree the caller may work in: `{root, current, parent, subdirs, truncated}` — the root without `path` |
 | `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`QUEUED`, `RUNNING`, `WAITING`: busy; `INTERRUPTED`: waits for an answer), both `null` when idle |
 | `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`AGENT_CHANGED`, `AGENT_DELETED`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
@@ -145,7 +145,7 @@ depth, and a value of the wrong type are refused with `400 INVALID`, which names
 patched agent is checked as a new one is; a refused patch changes nothing.
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
-workingDir, additionalDirs, createdAt, turnId, turnStatus, agentOutdated,
+workingDirectory, additionalDirectories, createdAt, turnId, turnStatus, agentOutdated,
 agentChangedInSession}`. `status` says what goes on in it and in
 every session beneath it — a sub-agent's, also one in the background:
 `BUSY` (something works — a turn runs, also beside a call that asks already; it
@@ -268,7 +268,7 @@ inside the turn instead of handing them back to the caller —, `instructions`
 A turn that waits for an answer ends its response `incomplete` with the reason
 `waiting_for_answer`. What it asks is the last of its `output`, one item per
 question, also in the stream. OpenAI has no such item; the type is Mindconnect's
-own, with the fields of an [interruption](#interruptions):
+own: the [interruption](#interruptions)'s call id as `id`, its `kind`, `toolName` and `details`:
 
 ```json
 {"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "toolName": "bash",
@@ -276,7 +276,7 @@ own, with the fields of an [interruption](#interruptions):
 ```
 
 The answer is the one item in the `input` of the next response: the question's
-`id` and either a decision (`approved`, with `remember` or `note`) or a reply in
+`id` and either a decision (`approved`, with `remember`, or `text` as the reason of a rejection) or a reply in
 words (`text`), as on the interruptions resource. The same turn goes on, as a
 new response; when several questions are open, answer them one after the other:
 
@@ -347,8 +347,8 @@ While a turn runs, a client can do more than queue the next message:
 
 | endpoint | what it does |
 |---|---|
-| `POST /api/sessions/{id}/steer` | says the plain-text body into the running turn, taken up before the model is asked again (the `steered` frame); answers `{steering: "ACCEPTED"}`, or `{steering: "TURN_NOT_RUNNING"}` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
-| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, text, createdAt}`, `kind` `STEERING` (said into the turn, not taken up yet) or `FOLLOW_UP` (waits for its own turn) |
+| `POST /api/sessions/{id}/steer` | says the plain-text body into the running turn, taken up before the model is asked again (the `steered` frame); answers 204, or 404 with the code `TURN_NOT_RUNNING` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
+| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, content, createdAt}` — `content` the message's parts, as in a message — `kind` `STEERING` (said into the turn, not taken up yet) or `FOLLOW_UP` (waits for its own turn) |
 | `DELETE /api/sessions/{id}/waiting-messages/{messageId}` | takes one back: 204, or 404 when it was taken up or started already |
 | `POST /api/sessions/{id}/fork-as-child` | a new session under this one with everything said so far, as `GET /api/sessions/{id}` shows it; a running turn goes along as far as it got and runs on only here |
 
@@ -386,7 +386,7 @@ The first frame is always the `attached` frame:
 ```json
 {"type":"attached","firstBufferedSeq":1,"latestSeq":128,
  "liveTurnId":"6f1c…","liveRun":1,
- "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash","details":{…}, …}]}
+ "interruptions":[{"turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …},"details":{…}, …}]}
 ```
 
 It says what the buffer still holds, whether a turn is underway
@@ -487,11 +487,12 @@ the session still reads as `BUSY`, and another of the calls may ask too. The
 
 ```json
 {"type":"interruption_requested",
- "interruption":{"id":"call_1","kind":"tool_approval","toolName":"bash",
+ "interruption":{"turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
+                 "call":{"callId":"call_1","toolName":"bash","arguments":{},"tool":null},
                  "details":{"arguments":{"command":"make deploy"},"forSession":true},
-                 "sessionId":"…","turnId":"6f1c…"}}
+                 "messageId":null,"requestedAt":null}}
 {"type":"incomplete","turnId":"6f1c…",
- "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash", …}]}
+ "interruptions":[{"turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …}, …}]}
 ```
 
 The questions are also there for a client that connects later:
@@ -501,27 +502,29 @@ curl "http://localhost:8080/api/sessions/$SESSION/interruptions"
 ```
 
 ```json
-[{"id":"call_1","kind":"tool_approval","toolName":"bash",
+[{"turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
+  "call":{"callId":"call_1","toolName":"bash","arguments":{"command":"make deploy"},"tool":null},
   "details":{"arguments":{"command":"make deploy"},"forSession":true},
-  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:00Z"},
- {"id":"call_2","kind":"user_input","toolName":"ask_user",
+  "messageId":"…","requestedAt":"2026-01-01T10:00:00Z"},
+ {"turnId":"6f1c…","sessionId":"…","kind":"user_input",
+  "call":{"callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"},"tool":null},
   "details":{"question":"Which stage?"},
-  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:01Z"}]
+  "messageId":"…","requestedAt":"2026-01-01T10:00:01Z"}]
 ```
 
 That returns the still-open questions — the ones asked by the agent's own
 tools and the ones of the sessions beneath it alike, also a sub-agent's that
 runs in the background after the turn that started it has ended. An entry is
-the question as the frame carries it:
+the question as the frame carries it — the runtime's own interruption:
 
 | field | |
 |---|---|
-| `id` | the id of the call that waits — the identity of the question, which the answer names |
+| `call` | the call that waits: `callId` is the identity of the question, which the answer names; `toolName` its tool |
 | `kind` | `tool_approval`, `user_input`, or a tool's own |
-| `toolName` | the tool of the call that waits |
 | `details` | what whoever answers needs to know: for a `tool_approval` the `arguments` the tool runs with and `forSession` — whether allowing it for the session counts, so a client offers that choice only where it does; for a `user_input` the `question` |
 | `sessionId`, `turnId` | the session and the turn whose call waits — a sub-agent's when one asks |
-| `requestedAt` | when the question was asked; absent on `interruption_requested`, which is told in that moment |
+| `messageId` | the stored message that asked, `null` on `interruption_requested` |
+| `requestedAt` | when the question was asked; `null` on `interruption_requested`, which is told in that moment |
 
 The answer is a plain request; it has no stream of its own. Its body is a
 decision on a `tool_approval`, or a reply in words to every other kind:
@@ -530,9 +533,9 @@ decision on a `tool_approval`, or a reply in words to every other kind:
 # allow once; with "remember": true for the rest of the session
 curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
   -H 'Content-Type: application/json' -d '{"approved": true}'
-# reject; the note is what the model reads with the refusal
+# reject; the text is what the model reads with the refusal
 curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
-  -H 'Content-Type: application/json' -d '{"approved": false, "note": "not on Fridays"}'
+  -H 'Content-Type: application/json' -d '{"approved": false, "text": "not on Fridays"}'
 # answer a question of ask_user: the text is the call's result
 curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
   -H 'Content-Type: application/json' -d '{"text": "On staging"}'
@@ -541,20 +544,21 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answ
 `{"approved": true}` allows exactly this call; with `"remember": true` it is
 a standing rule for that tool in this conversation, which also releases
 sibling calls of the same tool that are already parked — for a question whose
-`forSession` is `false` it allows this call only. The response says what
-became of the answer:
+`forSession` is `false` it allows this call only. `text` goes with a decision only as the
+reason of a rejection, `remember` only with an approval. The response says what became of
+the answer:
 
 ```json
-{"delivered": true, "turns": ["6f1c…"]}
+{"turns": ["6f1c…"], "notDelivered": []}
 ```
 
 | status | body | |
 |---|---|---|
-| 200 | `delivered` is `true` | the call has the answer; `turns` are the turns that go on with it |
-| 404 | `delivered` is `false` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
+| 200 | `notDelivered` is empty | the call has the answer; `turns` are the turns that go on with it |
+| 404 | `notDelivered` names the answer and the `reason` (`NOT_WAITING`) | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
 | 409 | a [conflict](#refusals), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
 | 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
-| 404 | the server's plain error, without `delivered` | the session is not the caller's |
+| 404 | the server's plain error, without `notDelivered` | the session is not the caller's |
 
 The id is enough: the server answers the turn whose call waits, a sub-agent's
 when one asks. The turn goes on at once, and the session stream carries it:
@@ -572,9 +576,9 @@ A turn that asks the user with `ask_user`, from the first frame to its end:
 ```json
 {"type":"tool_call_started","callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}}
 {"type":"interruption_requested",
- "interruption":{"id":"call_2","kind":"user_input","toolName":"ask_user",
-                 "details":{"question":"Which stage?"},"sessionId":"…","turnId":"6f1c…"}}
-{"type":"incomplete","turnId":"6f1c…","interruptions":[{"id":"call_2","kind":"user_input", …}]}
+ "interruption":{"turnId":"6f1c…","sessionId":"…","kind":"user_input",
+                 "call":{"callId":"call_2","toolName":"ask_user", …},"details":{"question":"Which stage?"}, …}}
+{"type":"incomplete","turnId":"6f1c…","interruptions":[{"turnId":"6f1c…","kind":"user_input","call":{"callId":"call_2", …}, …}]}
 ```
 
 ```bash
@@ -625,8 +629,11 @@ The answer is `202` with everything needed to follow the job:
   "resultUrl": "/api/transcriptions/task_774c0642-…",
   "eventsUrl": "/api/transcriptions/task_774c0642-…/events",
   "channelId": "transcription-task_774c0642-…",
+  "text": null, "language": null, "durationSeconds": null,
+  "inputTokens": 0, "outputTokens": 0, "error": null,
   "fileId": "file-cbec6f35da40…",
-  "fileUrl": "/api/files/file-cbec6f35da40…"
+  "fileUrl": "/api/files/file-cbec6f35da40…",
+  "submittedAt": null, "endedAt": null
 }
 ```
 

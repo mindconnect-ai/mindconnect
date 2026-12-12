@@ -74,7 +74,7 @@ class ApprovalSmokeTest extends RunningApplication {
                     .path("forSession").asBoolean()).isTrue());
             turn.awaitClosed();
 
-            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("id").asText(),
+            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("call").path("callId").asText(),
                     Map.of("approved", true, "remember", true))).isEqualTo(200);
 
             sessionStream.await(type("done"));
@@ -100,7 +100,7 @@ class ApprovalSmokeTest extends RunningApplication {
             List<JsonNode> cards = turn.awaitCount(type("interruption_requested"), 2);
             turn.awaitClosed();
 
-            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("id").asText(),
+            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("call").path("callId").asText(),
                     Map.of("approved", true))).isEqualTo(200);
             sessionStream.await(type("interruption_resolved"));
             // The call answered first has ended before the second is answered: its result stands first.
@@ -110,7 +110,7 @@ class ApprovalSmokeTest extends RunningApplication {
             assertThat(api.interruptions(session)).as("the second still waits").hasSize(1);
             assertThat(sessionStream.types()).doesNotContain("done(COMPLETED)");
 
-            assertThat(api.answer(session, eventOf(cards.get(1)).path("interruption").path("id").asText(),
+            assertThat(api.answer(session, eventOf(cards.get(1)).path("interruption").path("call").path("callId").asText(),
                     Map.of("approved", true))).isEqualTo(200);
 
             sessionStream.await(type("done"));
@@ -157,10 +157,10 @@ class ApprovalSmokeTest extends RunningApplication {
                 assertThat(asked.path("details").path("question").asText()).isEqualTo("Which city?");
                 assertThat(incomplete.path("interruptions")).singleElement()
                         .satisfies(open -> assertThat(open.path("details").path("question").asText()).isEqualTo("Which city?"));
-                callId = asked.path("id").asText();
+                callId = asked.path("call").path("callId").asText();
             }
             assertThat(api.interruptions(session)).singleElement().satisfies(open -> {
-                assertThat(open.path("id").asText()).isEqualTo(callId);
+                assertThat(open.path("call").path("callId").asText()).isEqualTo(callId);
                 assertThat(open.path("kind").asText()).isEqualTo("user_input");
                 assertThat(open.path("requestedAt").asText()).isNotEmpty();
             });
@@ -186,9 +186,9 @@ class ApprovalSmokeTest extends RunningApplication {
             JsonNode incomplete = turn.await(frame -> frame.path("type").asText().equals("incomplete"));
             turn.awaitClosed();
             assertThat(incomplete.path("interruptions")).hasSize(1);
-            assertThat(card.path("interruption").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
+            assertThat(card.path("interruption").path("call").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
             assertThat(turn.types()).doesNotContain("done(COMPLETED)");
-            return card.path("interruption").path("id").asText();
+            return card.path("interruption").path("call").path("callId").asText();
         }
     }
 }

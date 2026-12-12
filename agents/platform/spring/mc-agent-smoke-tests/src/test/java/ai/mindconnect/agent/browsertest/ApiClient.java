@@ -107,7 +107,7 @@ final class ApiClient {
     }
 
     /**
-     * @param answer a decision ({@code approved}, with {@code remember} or {@code note}) or a reply in words ({@code text})
+     * @param answer a decision ({@code approved}, with {@code remember} or {@code text} as a note) or a reply in words ({@code text})
      * @return the status: 200 delivered, 404 nothing waits under the id, 409 the question is of the other kind
      */
     int answer(String sessionId, String interruptionId, Map<String, Object> answer) {

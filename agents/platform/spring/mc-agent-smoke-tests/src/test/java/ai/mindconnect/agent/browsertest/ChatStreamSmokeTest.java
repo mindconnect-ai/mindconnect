@@ -43,7 +43,7 @@ class ChatStreamSmokeTest extends RunningApplication {
             JsonNode asked = sessionStream.await(SseStream.type("interruption_requested"));
             assertThat(asked.path("seq").asLong()).as("asked once the lead's turn had ended")
                     .isGreaterThan(sessionStream.await(SseStream.type("done")).path("seq").asLong());
-            String callId = SseStream.eventOf(asked).path("interruption").path("id").asText();
+            String callId = SseStream.eventOf(asked).path("interruption").path("call").path("callId").asText();
 
             chat.await(patch -> patch.toString().contains("interruption-" + callId));
             assertThat(chat.frames()).as("the open page was sent the card itself, not a page that happens to hold it")
@@ -79,7 +79,7 @@ class ChatStreamSmokeTest extends RunningApplication {
         assertThat(api.chatPage(session)).isNotEmpty();
         try (SseStream chat = api.attachChat(session); SseStream sessionStream = api.attach(session, 0)) {
             api.chatSubmit(session, script("call smoke_change {\"text\":\"x\"}", "answer Changed."));
-            String callId = SseStream.eventOf(sessionStream.await(SseStream.type("interruption_requested"))).path("interruption").path("id")
+            String callId = SseStream.eventOf(sessionStream.await(SseStream.type("interruption_requested"))).path("interruption").path("call").path("callId")
                     .asText();
             chat.await(patch -> patch.toString().contains("interruption-" + callId));
 

@@ -48,11 +48,11 @@ class SubAgentSmokeTest extends RunningApplication {
                 JsonNode card = turn.await(type("interruption_requested"));
                 turn.await(frame -> frame.path("type").asText().equals("incomplete"));
                 turn.awaitClosed();
-                callId = eventOf(card).path("interruption").path("id").asText();
+                callId = eventOf(card).path("interruption").path("call").path("callId").asText();
                 assertThat(eventOf(card).path("interruption").path("sessionId").asText()).as("asked in the sub-agent's session")
                         .isNotEqualTo(session);
             }
-            assertThat(api.interruptions(session)).extracting(open -> open.path("id").asText())
+            assertThat(api.interruptions(session)).extracting(open -> open.path("call").path("callId").asText())
                     .containsExactly(callId);
 
             assertThat(api.answer(session, callId, Map.of("approved", true))).isEqualTo(200);
@@ -97,11 +97,11 @@ class SubAgentSmokeTest extends RunningApplication {
             }
 
             JsonNode card = eventOf(sessionStream.await(type("interruption_requested")));
-            assertThat(card.path("interruption").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
-            assertThat(api.interruptions(session)).extracting(open -> open.path("id").asText())
-                    .containsExactly(card.path("interruption").path("id").asText());
+            assertThat(card.path("interruption").path("call").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
+            assertThat(api.interruptions(session)).extracting(open -> open.path("call").path("callId").asText())
+                    .containsExactly(card.path("interruption").path("call").path("callId").asText());
 
-            assertThat(api.answer(session, card.path("interruption").path("id").asText(), Map.of("approved", true))).isEqualTo(200);
+            assertThat(api.answer(session, card.path("interruption").path("call").path("callId").asText(), Map.of("approved", true))).isEqualTo(200);
 
             // The lead's turn, the sub-agent's own in the background, then the lead's turn its report starts.
             sessionStream.awaitCount(type("done"), 3);
@@ -154,7 +154,7 @@ class SubAgentSmokeTest extends RunningApplication {
             assertThat(card.path("seq").asLong()).as("asked once the lead's turn had ended")
                     .isGreaterThan(sessionStream.await(type("done")).path("seq").asLong());
 
-            assertThat(api.answer(session, eventOf(card).path("interruption").path("id").asText(), Map.of("approved", true))).isEqualTo(200);
+            assertThat(api.answer(session, eventOf(card).path("interruption").path("call").path("callId").asText(), Map.of("approved", true))).isEqualTo(200);
 
             sessionStream.awaitCount(type("done"), 3);
             user.await(status(session, "IDLE"));

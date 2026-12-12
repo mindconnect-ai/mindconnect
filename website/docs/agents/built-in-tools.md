@@ -87,7 +87,7 @@ Always available; no API keys required.
 The file tools resolve paths against the session's **working directory** —
 the directory the user is in. The CLI sets it to the directory it was
 launched in and changes it with `/cd`; the chat has a folder button on its
-composer that names the directory and opens a chooser; the REST API takes `workingDir` on
+composer that names the directory and opens a chooser; the REST API takes `workingDirectory` on
 `POST /api/sessions` and `PUT /api/sessions/{id}/working-dir`. The model is
 told where it is in the system prompt, `bash` runs there, `glob` searches it
 from `.`, and a sub-agent called from the session inherits it.
@@ -95,7 +95,7 @@ from `.`, and a sub-agent called from the session inherits it.
 A session can reach **additional directories** beside its working directory
 — a library checked out next to the project, a data folder — by absolute
 path (`/add-dir` in the CLI, *Additional directories* in the chat's chooser,
-`additionalDirs` on the API). Relative paths always mean the working
+`additionalDirectories` on the API). Relative paths always mean the working
 directory; anything outside the working directory and the additional ones
 is refused with an error naming the allowed directories.
 
