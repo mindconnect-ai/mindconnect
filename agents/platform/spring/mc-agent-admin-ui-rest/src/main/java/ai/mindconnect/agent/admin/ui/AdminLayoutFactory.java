@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.Branding;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.admin.service.TaskMonitor;
+import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.admin.service.UserStream;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;

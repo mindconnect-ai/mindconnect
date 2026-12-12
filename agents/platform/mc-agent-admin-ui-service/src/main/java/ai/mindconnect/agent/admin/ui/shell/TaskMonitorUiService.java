@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.service.TaskMonitor;
+import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;

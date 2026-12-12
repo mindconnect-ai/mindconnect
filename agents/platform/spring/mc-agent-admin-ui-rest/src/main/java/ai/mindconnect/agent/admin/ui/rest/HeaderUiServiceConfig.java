@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 import ai.mindconnect.agent.management.initialdata.MigrationService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeder;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
-import ai.mindconnect.agent.admin.service.TaskMonitor;
+import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.admin.ui.extension.ExtensionListPage;
 import ai.mindconnect.agent.admin.ui.shell.AboutUiService;

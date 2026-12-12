@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.agent.api.service.TaskMonitor;
 import java.util.function.Supplier;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,9 +12,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
-import ai.mindconnect.agent.admin.service.TaskMonitor.CancelResult;
-import ai.mindconnect.agent.admin.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.admin.service.TaskMonitor.TaskEntry;
+import ai.mindconnect.agent.api.service.TaskMonitor.CancelResult;
+import ai.mindconnect.agent.api.service.TaskMonitor.Snapshot;
+import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
