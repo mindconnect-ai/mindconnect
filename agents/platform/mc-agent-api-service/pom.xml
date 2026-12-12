@@ -17,7 +17,7 @@
     <description>
         What the REST API, the chat and the admin screens do behind their endpoints, in plain
         classes: the caller and what they may reach, session files, vector stores, transcription
-        jobs, LLM config and tool tests, the task monitor. No web framework; mc-agent-api-rest serves it with Spring.
+        jobs, LLM config and tool tests, the task monitor, namespace members. No web framework; mc-agent-api-rest serves it with Spring.
     </description>
 
     <dependencies>
@@ -147,6 +147,14 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-user-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-initialdata</artifactId>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

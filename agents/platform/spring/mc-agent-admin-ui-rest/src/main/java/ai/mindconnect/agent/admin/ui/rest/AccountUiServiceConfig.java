@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.service.NamespaceMemberService;
+import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import ai.mindconnect.agent.admin.setup.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.profile.ApiTokenUiService;

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.api.service.ToolTestService;
 import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;

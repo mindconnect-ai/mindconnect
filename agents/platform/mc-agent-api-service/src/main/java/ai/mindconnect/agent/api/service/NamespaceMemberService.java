@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.api.service;
 
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import java.util.Optional;
