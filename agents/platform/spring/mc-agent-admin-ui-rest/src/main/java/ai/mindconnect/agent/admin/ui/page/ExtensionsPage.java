@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public final class ExtensionsPage extends AdminPage {
 
-    /** The page URL; the controller answers JSON on the same URL. */
+    /** The page URL; the UI service answers JSON on the same URL. */
     public static final String NAVIGATE = "/admin/extensions";
 
     private final List<ExtensionService.Status> extensions;

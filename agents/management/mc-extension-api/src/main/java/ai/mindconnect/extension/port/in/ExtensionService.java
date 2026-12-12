@@ -31,7 +31,8 @@ import java.util.Set;
  * </ol>
  *
  * <p>Switching is an admin's act; whether the caller is one is the caller's to
- * check. Deciding for a brand is done from the brand's own namespace.
+ * check. Deciding for a brand is done from the brand's own namespace — the
+ * one whose id is the brand; the service refuses it from any other.
  */
 public interface ExtensionService {
 
@@ -108,6 +109,9 @@ public interface ExtensionService {
     /** The brand the current namespace belongs to, if it belongs to one. */
     Optional<String> currentBrand();
 
+    /** Whether the current namespace is its brand's own, the one decisions for the brand are taken from. */
+    boolean inBrandNamespace();
+
     /** Every extension found, with its state in the current namespace. */
     List<Status> list();
 
@@ -123,7 +127,7 @@ public interface ExtensionService {
     void reset(ExtensionId id);
 
     /**
-     * Decides for the whole brand the current namespace belongs to. {@code locked}
+     * Decides for the whole brand from the brand's own namespace. {@code locked}
      * takes the namespaces' own say away.
      */
     void decideForBrand(ExtensionId id, boolean enabled, boolean locked, UserId by);

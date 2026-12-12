@@ -1,24 +1,31 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.service.MigrationService;
+import ai.mindconnect.agent.admin.service.NamespaceSeeder;
+import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.admin.ui.BuildInfo;
 import ai.mindconnect.agent.admin.ui.service.AboutUiService;
 import ai.mindconnect.agent.admin.ui.service.ApiExplorerUiService;
+import ai.mindconnect.agent.admin.ui.service.ExtensionUiService;
 import ai.mindconnect.agent.admin.ui.service.MigrationUiService;
 import ai.mindconnect.agent.admin.ui.service.NotificationUiService;
 import ai.mindconnect.agent.admin.ui.service.TaskMonitorUiService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
+import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
+import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
  * Makes the UI services of the shell around the screens — the About dialog, the task queue, the notifications —
- * and of the installation's own screens, the API explorer and the migrations; optional beans are looked up at each
+ * and of the installation's own screens, the API explorer, the migrations and the extensions; optional beans are looked up at each
  * use.
  */
 @Configuration
@@ -47,5 +54,15 @@ public class HeaderUiServiceConfig {
     @Bean
     MigrationUiService migrationUiService(MigrationService migrationService) {
         return new MigrationUiService(migrationService);
+    }
+
+    @Bean
+    ExtensionUiService extensionUiService(ExtensionService extensionService, ObjectProvider<ExtensionAudit> audit,
+                                          ObjectProvider<ContributionChecker> checker,
+                                          ObjectProvider<NamespaceSeeding> seeding) {
+        return new ExtensionUiService(extensionService, () -> audit.getIfAvailable(ExtensionAudit::clean),
+                () -> Optional.ofNullable(checker.getIfAvailable()),
+                () -> Optional.ofNullable(seeding.getIfAvailable()).flatMap(NamespaceSeeding::extensionsChanged)
+                        .map(NamespaceSeeder.Report::installed).orElse(List.of()));
     }
 }
