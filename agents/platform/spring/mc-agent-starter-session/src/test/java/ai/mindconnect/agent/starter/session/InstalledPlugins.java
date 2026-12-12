@@ -46,7 +46,7 @@ final class InstalledPlugins {
             hooks.add(point.getKey() + " " + kinds);
         }
         section(out, "hooks", hooks);
-        section(out, "values", ((Map<String, Object>) field(registry, "values")).entrySet().stream()
+        section(out, "values", ((Map<String, Object>) field(field(registry, "settingReader"), "values")).entrySet().stream()
                 .map(entry -> entry.getKey() + "=" + entry.getValue()).toList());
         section(out, "settings", registry.settings().stream().map(setting -> setting.key()).toList());
         return out.toString();

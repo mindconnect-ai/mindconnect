@@ -56,18 +56,11 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     /** Which plugin provided each service, to say at the start which one a later one replaced. */
     private final Map<Class<?>, String> providedBy = new ConcurrentHashMap<>();
     private final List<String> replaced = new CopyOnWriteArrayList<>();
-    /** Values set from code, by key; ahead of every setting source. */
-    private final Map<String, Object> values = new ConcurrentHashMap<>();
     /** The plugin whose install runs now; {@code null} for what the host does around them. */
     private String installing;
     private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
-    /** The settings declared or read, by key, in the order they came up. */
-    private final Map<String, Setting<?>> settings = Collections.synchronizedMap(new LinkedHashMap<>());
-    private final Map<String, String> declaredBy = new ConcurrentHashMap<>();
-
-    /** The former keys and values a setting was read under, each told once. */
-    private final Set<String> warnedFormerSettings = ConcurrentHashMap.newKeySet();
+    private final SettingReader settingReader = new SettingReader(() -> find(SettingSource.class));
     private boolean started;
     private boolean workStarted;
 
@@ -90,11 +83,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         Map<String, Plugin> added = new LinkedHashMap<>(plugins);
         added.put(plugin.name(), plugin);
         plugins = added;
-        for (Setting<?> setting : plugin.settings()) {
-            if (settings.putIfAbsent(setting.key(), setting) == null) {
-                declaredBy.put(setting.key(), plugin.name());
-            }
-        }
+        plugin.settings().forEach(setting -> settingReader.declare(setting, plugin.name()));
         String outer = installing;
         installing = plugin.name();
         try {
@@ -158,101 +147,22 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public <T> T setting(Setting<T> setting) {
-        settings.putIfAbsent(setting.key(), setting);
-        Optional<T> set = read(setting);
-        if (set.isPresent()) {
-            return set.get();
-        }
-        if (setting.defaultValue() == null) {
-            throw new IllegalStateException(notSet(setting));
-        }
-        return setting.defaultValue();
+        return settingReader.setting(setting);
     }
 
     @Override
     public <T> Optional<T> findSetting(Setting<T> setting) {
-        settings.putIfAbsent(setting.key(), setting);
-        return read(setting).or(() -> Optional.ofNullable(setting.defaultValue()));
+        return settingReader.findSetting(setting);
     }
 
     @Override
     public <T> void set(Setting<T> setting, T value) {
-        settings.putIfAbsent(setting.key(), setting);
-        values.put(setting.key(), value);
+        settingReader.set(setting, value);
     }
 
     @Override
     public List<Setting<?>> settings() {
-        synchronized (settings) {
-            return List.copyOf(settings.values());
-        }
-    }
-
-    /** What is set for it, read; empty when nothing is. */
-    @SuppressWarnings("unchecked")
-    private <T> Optional<T> read(Setting<T> setting) {
-        if (values.containsKey(setting.key())) {
-            return Optional.of((T) values.get(setting.key()));
-        }
-        SettingSource source = find(SettingSource.class).orElse(key -> Optional.empty());
-        for (String key : setting.keys()) {
-            Optional<String> text = source.get(key);
-            if (text.isPresent()) {
-                if (setting.formerKeys().contains(key)) {
-                    warnOnce(key, "Setting " + key + " is set under the key it had before; use " + setting.key());
-                }
-                String value = setting.currentValueOf(text.get()).map(current -> {
-                    warnOnce(key + "=" + text.get(), "Setting " + key + " is '" + text.get().strip()
-                            + "', a value it had before; use '" + current + "'");
-                    return current;
-                }).orElse(text.get());
-                try {
-                    return Optional.of(setting.parser().apply(value));
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalStateException("Setting " + key + " is '" + text.get() + "': "
-                            + e.getMessage());
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** Tells once per key or value, whoever reads the setting how often, that a former one is used. */
-    private void warnOnce(String what, String message) {
-        if (warnedFormerSettings.add(what)) {
-            log.warn(message);
-        }
-    }
-
-    private static String notSet(Setting<?> setting) {
-        return "Setting " + String.join(" or ", setting.keys()) + " is not set"
-                + (setting.description() == null || setting.description().isBlank()
-                        ? "" : " (" + setting.description() + ")");
-    }
-
-    /** What is wrong with the settings as they stand, each problem with the plugin it is one for. */
-    private List<String> settingProblems() {
-        List<String> problems = new ArrayList<>();
-        for (Setting<?> setting : settings()) {
-            String plugin = declaredBy.get(setting.key());
-            String whose = plugin == null ? "" : plugin + ": ";
-            try {
-                if (read(setting).isEmpty() && setting.required()) {
-                    problems.add(whose + notSet(setting));
-                }
-            } catch (IllegalStateException e) {
-                problems.add(whose + e.getMessage());
-            }
-        }
-        return problems;
-    }
-
-    /** The keys that are set and that no plugin knows: a misspelt key sets nothing, and nobody is told. */
-    private List<String> unknownSettingKeys() {
-        Set<String> known = new LinkedHashSet<>();
-        settings().forEach(setting -> known.addAll(setting.keys()));
-        return find(SettingSource.class).map(SettingSource::keys).orElse(Set.of()).stream()
-                .filter(key -> !known.contains(key)).sorted().toList();
+        return settingReader.settings();
     }
 
     @Override
@@ -380,13 +290,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         }
         // Said once, where it is decided: which plugin's service another plugin's took the place of.
         replaced.forEach(line -> log.info("Service {}", line));
-        List<String> problems = settingProblems();
+        List<String> problems = settingReader.problems();
         if (!problems.isEmpty()) {
             throw new IllegalStateException("The settings do not let the host start: "
                     + String.join("; ", problems));
         }
         // Said, not refused: a key left over from a plugin that is no longer installed harms nobody.
-        List<String> unknown = unknownSettingKeys();
+        List<String> unknown = settingReader.unknownKeys();
         if (!unknown.isEmpty()) {
             log.warn("Settings no installed plugin reads: {}", String.join(", ", unknown));
         }
