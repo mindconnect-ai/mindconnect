@@ -53,6 +53,11 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
                     result.text() == null ? 0 : result.text().length());
             return "";
         }
+        if (confidence != null) {
+            log.info("Voice conversation in session {}: transcript taken, confidence {} ({} characters)",
+                    sessionId, String.format(Locale.ROOT, "%.2f", confidence),
+                    result.text() == null ? 0 : result.text().length());
+        }
         return result.text();
     }
 
