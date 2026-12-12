@@ -46,6 +46,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-core</artifactId>
         </dependency>
+        <!-- The chat's routes, for the screens that open a chat. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

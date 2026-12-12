@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
+import ai.mindconnect.agent.ui.shared.ChatRoutes;
 import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -53,7 +53,7 @@ public final class SessionTableComponent implements UiComponent {
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")
-                        .onClick(ChatSessionRoutes.startSession(agent.value())))
+                        .onClick(ChatRoutes.startSession(agent.value())))
                 .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
                         .onClick(SessionUsageRoutes.agentUsage(agent.value())))
                 .column(UiTable.Column.text("title", "Title").asSortable())
@@ -61,7 +61,7 @@ public final class SessionTableComponent implements UiComponent {
                 .column(UiTable.Column.text("userId", "User"))
                 .column(UiTable.Column.date("startedAt", "Started").asSortable())
                 .rowAction(UiAction.secondary("open", "Open").icon("show")
-                        .onClick(ChatSessionRoutes.getSessionRow()))
+                        .onClick(ChatRoutes.getSessionRow()))
                 .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
                         .onClick(SessionUsageRoutes.sessionUsageRow(true)))
                 .rowAction(UiAction.danger("delete", "Delete").icon("delete")

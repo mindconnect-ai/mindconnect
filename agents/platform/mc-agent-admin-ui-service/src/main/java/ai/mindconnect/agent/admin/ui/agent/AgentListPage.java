@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
+import ai.mindconnect.agent.ui.shared.ChatRoutes;
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -108,7 +108,7 @@ public final class AgentListPage {
                 .description(a.definition().description())
                 .href(NAVIGATE + "/" + a.id().value())
                 .action(UiAction.primary("chat", "Chat").icon("chat")
-                        .onClick(ChatSessionRoutes.startSession(a.id().value())))
+                        .onClick(ChatRoutes.startSession(a.id().value())))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
                         .onClick(AgentRoutes.copy(a.id().value())))
                 .action(UiAction.danger("delete", "Delete").icon("delete")
