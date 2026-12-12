@@ -91,8 +91,7 @@ public class AdminUiServiceRegistrar implements ImportBeanDefinitionRegistrar, B
                         Clock.systemUTC(), AdminUiServiceRegistrar::baseUrl, authEnabled),
                 ExtensionUiService.class, extensionUiService()));
         for (Class<?> door : List.of(LlmConfigService.class, WorkflowDataRepository.class)) {
-            Optional.ofNullable(beanFactory.getBeanProvider(door).getIfAvailable())
-                    .ifPresent(exported -> values.put(door, exported));
+            values.put(door, beanFactory.getBean(door));
         }
         return values;
     }
