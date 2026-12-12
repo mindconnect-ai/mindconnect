@@ -182,6 +182,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-service</artifactId>
         </dependency>
+        <!-- The chat's routes: the screens open chats. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-chat-ui-service</artifactId>
+        </dependency>
         <!-- What the admin UI shares with the chat UI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

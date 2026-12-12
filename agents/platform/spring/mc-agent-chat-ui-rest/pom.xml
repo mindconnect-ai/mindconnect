@@ -15,10 +15,11 @@
     <name>mc-agent-chat-ui-rest</name>
     <packaging>jar</packaging>
     <description>
-        The chat UI — message list, composer, attachments and the streaming
-        turn view, as UiNode-rendering components and the controllers that
-        serve them. A library, like mc-agent-api-rest: no Spring Boot main
-        class, so a host app decides how it is wired and secured.
+        The chat UI on Spring: the auto-configuration that builds the UI services of
+        mc-agent-chat-ui-service and mounts their endpoints, the few controllers the
+        endpoint framework cannot express, and the chat's scripts and styles. A library,
+        like mc-agent-api-rest: no Spring Boot main class, so a host app decides how it
+        is wired and secured.
 
         This is the lower of the two UI modules: the admin UI depends on it
         for its own chat page, not the other way round. A user-facing chat
@@ -26,57 +27,28 @@
     </description>
 
     <dependencies>
+        <!-- The chat UI itself, without a web framework. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-management</artifactId>
-            <scope>test</scope>
+            <artifactId>mc-agent-chat-ui-service</artifactId>
         </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-scope</artifactId>
-        </dependency>
-
-        <!-- Channel: the SSE bus's sequencing, replay buffer and fan-out.
-             Reached transitively through the runtime today; named here because
-             this module uses it directly. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-task-queue</artifactId>
-        </dependency>
-        <!-- Agent platform — domain types plus the REST controllers the UI drives -->
-        <!-- Sessions are listed, renamed and deleted through the management API. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-api</artifactId>
         </dependency>
-        <!-- The chat runs on the runtime on the plugin kernel; the bridge takes this page's calls there. -->
+        <!-- The caller of a request, the stored-file answer, the browser voice endpoint and the upload limit. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-rest</artifactId>
         </dependency>
-        <!-- What this UI shares with the admin UI, without Spring. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-ui-shared</artifactId>
         </dependency>
-        <!-- Semantic UI (from the standalone mc-semantic-ui repo) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-core</artifactId>
         </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-ext-markdown</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-ext-json</artifactId>
-        </dependency>
-        <!-- The stream sink the chat's streams write to, whichever transport carries them. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-endpoint</artifactId>
@@ -121,24 +93,5 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <!-- Writes the routes and the router bindings of the chat's @UiEndpoint services at compile time. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
-                    <annotationProcessorPaths combine.children="append">
-                        <path>
-                            <groupId>ai.mindconnect</groupId>
-                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 
 </project>
