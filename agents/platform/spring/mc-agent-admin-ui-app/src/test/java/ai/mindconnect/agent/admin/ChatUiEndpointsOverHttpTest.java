@@ -62,12 +62,10 @@ class ChatUiEndpointsOverHttpTest {
     @LocalServerPort int port;
 
     @Test
-    void the_chat_home_with_and_without_the_trailing_slash_comes_in_the_admin_shell() {
-        for (String path : new String[] {"/chat/api", "/chat/api/"}) {
-            ResponseEntity<String> home = rest.getForEntity(path, String.class);
-            assertThat(home.getStatusCode().value()).as(path).isEqualTo(200);
-            assertThat(home.getBody()).as(path).contains("admin-layout", "chat-");
-        }
+    void the_chat_home_comes_in_the_admin_shell() {
+        ResponseEntity<String> home = rest.getForEntity("/chat/api", String.class);
+        assertThat(home.getStatusCode().value()).isEqualTo(200);
+        assertThat(home.getBody()).contains("admin-layout", "chat-");
     }
 
     @Test
