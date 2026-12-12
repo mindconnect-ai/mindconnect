@@ -24,12 +24,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The MCP gateway's screen: list the registered servers, register one, try
- * it out, delete it.
- *
- * <p>Pages live under {@code /mcp-gateway}, the actions behind them under
- * {@code /mcp-gateway/api} — the same split the workflow admin uses, so a
- * host's layout advice can wrap the pages and leave the rest alone.
+ * MCP gateway admin UI: the endpoints that list, register, test, refresh and delete MCP servers
+ * and browse the catalog.
  */
 @UiEndpoint(name = "McpGateway", value = McpServerListPage.BASE)
 public class McpGatewayUiService {
@@ -38,19 +34,17 @@ public class McpGatewayUiService {
 
     private final McpRegistryAdmin admin;
     private final McpGateway gateway;
-    /** Null when this installation offers no catalog to browse. */
-    private final McpCatalog catalog;
+    private final McpCatalog catalogIfOffered;
     private final McpTargetForm mcpTargetForm;
-    /** Null when the host serves no dialog of who may use a server. */
-    private final McpServerAccessDialog accessDialog;
+    private final McpServerAccessDialog accessDialogIfServed;
 
-    public McpGatewayUiService(McpRegistryAdmin admin, McpGateway gateway, McpCatalog catalog,
-                                  JsonMapperFactory json, McpServerAccessDialog accessDialog) {
+    public McpGatewayUiService(McpRegistryAdmin admin, McpGateway gateway, McpCatalog catalogIfOffered,
+                                  JsonMapperFactory json, McpServerAccessDialog accessDialogIfServed) {
         this.admin = admin;
         this.gateway = gateway;
-        this.catalog = catalog;
+        this.catalogIfOffered = catalogIfOffered;
         this.mcpTargetForm = new McpTargetForm(json);
-        this.accessDialog = accessDialog;
+        this.accessDialogIfServed = accessDialogIfServed;
     }
 
     @UiGet
@@ -60,16 +54,14 @@ public class McpGatewayUiService {
 
     @UiGet("/api")
     public UiPage list() {
-        return new McpServerListPage(admin.all(), gateway, catalog != null, accessDialog).render();
+        return new McpServerListPage(admin.all(), gateway, catalogIfOffered != null, accessDialogIfServed).render();
     }
 
-    /** The catalog screen; the search field posts back here. */
     @UiGet("/api/catalog")
     public UiPage catalog() {
         return catalogPage(null);
     }
 
-    /** The catalog screen at its own address. */
     @UiGet("/catalog")
     public UiPage catalogScreen() {
         return catalogPage(null);
@@ -77,21 +69,16 @@ public class McpGatewayUiService {
 
     @UiPost("/api/catalog")
     public UiPage searchCatalog(Map<String, Object> body) {
-        Object q = body.get("q");
-        return catalogPage(q == null ? null : q.toString());
+        Object searchText = body.get("q");
+        return catalogPage(searchText == null ? null : searchText.toString());
     }
 
-    /**
-     * Takes a catalog entry over into the registration form. Nothing is
-     * saved — the entry's required environment variables arrive empty, and
-     * an operator fills them in, tests, and decides.
-     */
     @UiGet("/api/catalog/{entryId}")
     public UiPage takeOver(String entryId) {
-        if (catalog == null) {
+        if (catalogIfOffered == null) {
             return list();
         }
-        Optional<McpCatalogEntry> found = catalog.search(entryId, 50).stream()
+        Optional<McpCatalogEntry> found = catalogIfOffered.search(entryId, 50).stream()
                 .filter(e -> e.id().equals(entryId))
                 .findFirst();
         if (found.isEmpty()) {
@@ -105,8 +92,8 @@ public class McpGatewayUiService {
     }
 
     private UiPage catalogPage(String query) {
-        List<McpCatalogEntry> results = catalog == null ? List.of() : catalog.search(query, 40);
-        String name = catalog == null ? "none" : catalog.name();
+        List<McpCatalogEntry> results = catalogIfOffered == null ? List.of() : catalogIfOffered.search(query, 40);
+        String name = catalogIfOffered == null ? "none" : catalogIfOffered.name();
         return new McpCatalogPage(name, query, results).render();
     }
 
@@ -115,7 +102,6 @@ public class McpGatewayUiService {
         return new McpServerFormPage(McpServerDraft.empty(mcpTargetForm), true, null, null, null, mcpTargetForm).render();
     }
 
-    /** The form of a new server at its own address. */
     @UiGet("/new")
     public UiPage newServerScreen() {
         return newServer();
@@ -123,19 +109,13 @@ public class McpGatewayUiService {
 
     @UiGet("/{id}")
     public UiPage edit(String id) {
-        return serverIdOf(id).flatMap(admin::findById)
+        return serverIdOrEmptyIfUnnamable(id).flatMap(admin::findById)
                 .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null, null,
                                 admin.discovery(registration.id()), mcpTargetForm).render())
                 .orElseGet(this::list);
     }
 
-    /**
-     * The id from a URL or a form, as a {@link McpServerId} — or empty when
-     * the text cannot name a server at all. Empty rather than thrown: an address nobody could have registered is simply
-     * not found, and a form being re-rendered after a failed save must not
-     * fail again on the same text.
-     */
-    private Optional<McpServerId> serverIdOf(String value) {
+    private Optional<McpServerId> serverIdOrEmptyIfUnnamable(String value) {
         try {
             return Optional.of(McpServerId.of(value));
         } catch (IllegalArgumentException notAnId) {
@@ -143,31 +123,19 @@ public class McpGatewayUiService {
         }
     }
 
-    /**
-     * Starts the described server, lists its tools, shuts it down — and puts
-     * the answer under the form. Nothing is saved.
-     *
-     * <p>A patch rather than a page: a page carries a navigation, and
-     * navigating away from a form the operator is still filling in would
-     * throw the answer away together with everything typed.
-     */
     @UiPost("/api/probe")
     public UiPatch probe(Map<String, Object> body) {
         return probeServer(null, body);
     }
 
-    /**
-     * The variant for an existing server: its id comes from the URL, because
-     * the form shows it read-only and a read-only field is not submitted.
-     */
     @UiPost("/api/{id}/probe")
     public UiPatch probeServer(String id, Map<String, Object> body) {
         Form form = new Form(body, id);
         try {
             McpProbeResult result = admin.probe(form.toRegistration());
-            return form.patch(result, null);
+            return form.formAgainWithProbeResult(result, null);
         } catch (IllegalArgumentException e) {
-            return form.patch(null, e.getMessage());
+            return form.formAgainWithProbeResult(null, e.getMessage());
         }
     }
 
@@ -176,7 +144,6 @@ public class McpGatewayUiService {
         return saveServer(null, body);
     }
 
-    /** The variant for an existing server, whose id comes from the URL as for {@link #probeServer}. */
     @UiPost("/api/{id}/save")
     public UiPage saveServer(String id, Map<String, Object> body) {
         Form form = new Form(body, id);
@@ -186,22 +153,17 @@ public class McpGatewayUiService {
             log.info("MCP server '{}' registered via the admin UI", registration.id());
             return list();
         } catch (IllegalArgumentException e) {
-            // The same form again, with the message and everything still in it.
-            McpServerDraft draft = form.draft();
+            McpServerDraft draft = form.draftAsSubmitted();
             boolean isNew = form.isNew();
             return new McpServerFormPage(draft, isNew, null, e.getMessage(), null, mcpTargetForm).render();
         }
     }
 
-    /**
-     * Forgets what was discovered and reads it again right away, so the
-     * answer is on screen instead of appearing at some later lookup.
-     */
     @UiPost("/api/{id}/refresh")
     public UiPage refresh(String id) {
         McpServerId server = McpServerId.of(id);
         admin.refresh(server);
-        gateway.tools(server);             // ask now, not at some later lookup
+        gateway.tools(server);
         return edit(id);
     }
 
@@ -211,46 +173,37 @@ public class McpGatewayUiService {
         return list();
     }
 
-    /** The submitted fields, and how they become a registration. */
     private final class Form {
 
-        private final Map<String, Object> raw;
-        /** From the URL when editing; the form does not submit a read-only id. */
+        private final Map<String, Object> submittedFields;
         private final String idFromPath;
-        /** What is stored under {@link #id()}, looked up at most once. */
-        private Optional<McpServerRegistration> stored;
+        private Optional<McpServerRegistration> storedLookedUpOnce;
 
-        Form(Map<String, Object> raw, String idFromPath) {
-            this.raw = raw;
+        Form(Map<String, Object> submittedFields, String idFromPath) {
+            this.submittedFields = submittedFields;
             this.idFromPath = idFromPath;
         }
 
         private Optional<McpServerRegistration> stored() {
-            if (stored == null) {
-                String id = id();
-                stored = serverIdOf(id).flatMap(admin::findById);
+            if (storedLookedUpOnce == null) {
+                String submittedOrPathId = id();
+                storedLookedUpOnce = serverIdOrEmptyIfUnnamable(submittedOrPathId).flatMap(admin::findById);
             }
-            return stored;
+            return storedLookedUpOnce;
         }
 
         boolean isNew() {
             return stored().isEmpty();
         }
 
-        /**
-         * The stored prefix for an existing server (fixed: agents bind its tool
-         * names, and a read-only field is not submitted), else the submitted one.
-         * Never throws, since it also runs while re-rendering a failed form.
-         */
-        private String prefix() {
+        private String storedPrefixElseSubmitted() {
             return stored().map(McpServerRegistration::toolNamePrefix)
                     .orElseGet(() -> str("toolNamePrefix"));
         }
 
-        /** Exactly what was submitted, valid or not — for rendering the form again. */
-        McpServerDraft draft() {
+        McpServerDraft draftAsSubmitted() {
             return new McpServerDraft(id(), str("displayName"), str("description"),
-                    bool("enabled"), prefix(), str("target"));
+                    bool("enabled"), storedPrefixElseSubmitted(), str("target"));
         }
 
         private String id() {
@@ -262,8 +215,6 @@ public class McpGatewayUiService {
             if (id.isBlank()) {
                 throw new IllegalArgumentException("Id is required.");
             }
-            // A caller past the form could still send a different prefix: refused
-            // rather than silently dropped, since it would take agent bindings with it.
             String submittedPrefix = str("toolNamePrefix");
             String storedPrefix = stored().map(McpServerRegistration::toolNamePrefix).orElse(null);
             if (storedPrefix != null && !submittedPrefix.isBlank()
@@ -273,7 +224,7 @@ public class McpGatewayUiService {
                                 + "it produces. It stays '" + storedPrefix + "'. Register a new server "
                                 + "to use '" + submittedPrefix + "'.");
             }
-            String prefix = prefix();
+            String prefix = storedPrefixElseSubmitted();
             if (prefix.isBlank()) {
                 throw new IllegalArgumentException("Tool name prefix is required.");
             }
@@ -282,20 +233,19 @@ public class McpGatewayUiService {
                     nullIfBlank(str("description")), bool("enabled"), prefix, target, null);
         }
 
-        /** The form again, keeping what was typed, plus a result or an error. */
-        UiPatch patch(McpProbeResult probe, String error) {
-            McpServerDraft draft = draft();
-            return UiPatch.of().patch(UiPatch.Operation.replace(McpServerFormPage.STACK_ID,
+        UiPatch formAgainWithProbeResult(McpProbeResult probe, String error) {
+            McpServerDraft draft = draftAsSubmitted();
+            return UiPatch.of().patch(UiPatch.Operation.replace(McpServerFormPage.PROBE_REPLACES_IN_PLACE_ID,
                     new McpServerFormPage(draft, isNew(), probe, error, null, mcpTargetForm).render().getNode()));
         }
 
         String str(String key) {
-            Object value = raw.get(key);
+            Object value = submittedFields.get(key);
             return value == null ? "" : value.toString().trim();
         }
 
         private boolean bool(String key) {
-            Object value = raw.get(key);
+            Object value = submittedFields.get(key);
             if (value instanceof Boolean b) return b;
             String text = str(key);
             return text.isEmpty() || "true".equalsIgnoreCase(text) || "on".equalsIgnoreCase(text);

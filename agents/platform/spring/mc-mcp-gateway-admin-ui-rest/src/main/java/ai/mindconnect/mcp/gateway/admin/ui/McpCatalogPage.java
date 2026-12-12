@@ -12,12 +12,8 @@ import ai.mindconnect.ui.model.UiStack;
 import java.util.List;
 
 /**
- * Browsing somebody else's directory of MCP servers: search, see what a
- * server offers, take it over into the registration form.
- *
- * <p>"Take over" fills the form — it does not register anything. Between
- * the catalog and a running container there is always an operator who read
- * what the entry says and pressed Save.
+ * MCP gateway admin UI: the catalog screen that searches a directory of MCP servers and takes an
+ * entry over into the registration form without registering it.
  */
 final class McpCatalogPage {
 
@@ -64,15 +60,14 @@ final class McpCatalogPage {
 
         for (McpCatalogEntry entry : results) {
             list.item(UiList.Item.of("cat-" + entry.id(), entry.title())
-                    .description(describe(entry))
+                    .description(toolCountFirstDescription(entry))
                     .action(UiAction.primary("take-" + entry.id(), "Take over").icon("add")
                             .onClick(McpGatewayRoutes.takeOver(entry.id()))));
         }
         return UiStack.of(STACK_ID).child(list);
     }
 
-    /** Tool count first — it is what an operator is actually shopping for. */
-    private static String describe(McpCatalogEntry entry) {
+    private static String toolCountFirstDescription(McpCatalogEntry entry) {
         StringBuilder text = new StringBuilder();
         if (!entry.toolNames().isEmpty()) {
             text.append(entry.toolNames().size()).append(" tool(s) · ");

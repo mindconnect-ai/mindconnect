@@ -4,11 +4,8 @@ import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 
 /**
- * What is in the form right now — text, not domain.
- *
- * <p>A {@link McpServerRegistration} refuses to exist without an id, a prefix
- * and a valid target; this record does not, so a rejected form can be shown
- * again exactly as it was submitted.
+ * MCP gateway admin UI: the registration form's content as text, so a rejected form can be shown
+ * again exactly as submitted.
  */
 record McpServerDraft(
         String id,
@@ -25,7 +22,7 @@ record McpServerDraft(
 
     static McpServerDraft of(McpServerRegistration registration, McpTargetForm mcpTargetForm) {
         return new McpServerDraft(
-                registration.id().value(),   // a draft holds text, not the domain value
+                registration.id().value(),
                 registration.displayName(),
                 registration.description(),
                 registration.enabled(),
@@ -33,7 +30,6 @@ record McpServerDraft(
                 mcpTargetForm.toJson(registration.target()));
     }
 
-    /** The same draft with an id filled in — used where the id comes from the URL. */
     @TestOnly
     McpServerDraft withId(String value) {
         return new McpServerDraft(value, displayName, description, enabled, toolNamePrefix, targetJson);

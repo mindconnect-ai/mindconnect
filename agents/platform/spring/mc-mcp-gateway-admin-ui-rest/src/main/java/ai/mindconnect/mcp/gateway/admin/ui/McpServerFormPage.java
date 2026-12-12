@@ -13,49 +13,41 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
 /**
- * The form for registering an MCP server, and — once someone pressed "Test
- * connection" — what the server answered.
- *
- * <p>Testing before saving is the point of this screen. A registration that
- * cannot start is otherwise silent: the tools simply do not appear, and the
- * reason sits in a log.
+ * MCP gateway admin UI: the form that registers or edits an MCP server, with the result of "Test
+ * connection" and the tools it is known to offer.
  */
 final class McpServerFormPage {
 
     private static final String FORM_ID = "mcp-server-form";
 
-    /** The node a probe replaces in place, so the page does not navigate. */
-    static final String STACK_ID = FORM_ID + "-stack";
+    static final String PROBE_REPLACES_IN_PLACE_ID = FORM_ID + "-stack";
 
     private final McpServerDraft draft;
     private final boolean isNew;
     private final McpProbeResult probe;
     private final String error;
-    /** Set when the form was prefilled from a catalog entry. */
-    private final McpCatalogEntry origin;
-    /** What is known about this server's tools; null for an unsaved one. */
-    private final McpDiscovery discovery;
+    private final McpCatalogEntry prefilledFromCatalogEntry;
+    private final McpDiscovery discoveryOfSavedServer;
 
     McpServerFormPage(McpServerDraft draft, boolean isNew,
-                      McpProbeResult probe, String error, McpCatalogEntry origin, McpTargetForm mcpTargetForm) {
-        this(draft, isNew, probe, error, origin, null, mcpTargetForm);
+                      McpProbeResult probe, String error, McpCatalogEntry prefilledFromCatalogEntry, McpTargetForm mcpTargetForm) {
+        this(draft, isNew, probe, error, prefilledFromCatalogEntry, null, mcpTargetForm);
     }
 
     McpServerFormPage(McpServerDraft draft, boolean isNew,
-                      McpProbeResult probe, String error, McpCatalogEntry origin,
-                      McpDiscovery discovery, McpTargetForm mcpTargetForm) {
+                      McpProbeResult probe, String error, McpCatalogEntry prefilledFromCatalogEntry,
+                      McpDiscovery discoveryOfSavedServer, McpTargetForm mcpTargetForm) {
         this.draft = draft == null ? McpServerDraft.empty(mcpTargetForm) : draft;
         this.isNew = isNew;
         this.probe = probe;
         this.error = error;
-        this.origin = origin;
-        this.discovery = discovery;
+        this.prefilledFromCatalogEntry = prefilledFromCatalogEntry;
+        this.discoveryOfSavedServer = discoveryOfSavedServer;
     }
 
     String title() {
         return isNew ? "Register MCP Server" : "MCP Server " + draft.id();
     }
-
 
     UiPage render() {
         return UiPage.of(McpServerListPage.BASE + (isNew ? "/new" : "/" + draft.id()), content());
@@ -77,9 +69,7 @@ final class McpServerFormPage {
                 .asEditable()
                 .hint("What this server is for."));
 
-        // Fixed after creation: it is the head of every tool name this server
-        // contributes, and agents have bound those names.
-        UiField prefix = UiField.text("toolNamePrefix", "Tool name prefix", draft.toolNamePrefix())
+        UiField prefixFixedAfterCreation = UiField.text("toolNamePrefix", "Tool name prefix", draft.toolNamePrefix())
                 .hint(isNew
                         ? "Prefix of every tool this server contributes: 'gmail' makes its "
                                 + "search_emails appear as gmail_search_emails. Letters, digits, "
@@ -87,7 +77,7 @@ final class McpServerFormPage {
                         : "Fixed after creation: agents bind the tool names it produces, and "
                                 + "renaming it would take their bindings and this server's tool "
                                 + "settings with it. Register a new server to use a different one.");
-        form.field(isNew ? prefix.asEditable().asRequired() : prefix);
+        form.field(isNew ? prefixFixedAfterCreation.asEditable().asRequired() : prefixFixedAfterCreation);
 
         form.field(UiField.bool("enabled", "Enabled", draft.enabled())
                 .asEditable()
@@ -113,8 +103,8 @@ final class McpServerFormPage {
                 .action(UiAction.secondary("back", "All MCP servers").icon("back")
                         .onClick(McpGatewayRoutes.list()));
 
-        UiStack stack = UiStack.of(STACK_ID);
-        if (origin != null) {
+        UiStack stack = UiStack.of(PROBE_REPLACES_IN_PLACE_ID);
+        if (prefilledFromCatalogEntry != null) {
             stack.child(catalogNote());
         }
         stack.child(form);
@@ -124,42 +114,33 @@ final class McpServerFormPage {
         if (probe != null) {
             stack.child(probeResult());
         }
-        if (discovery != null) {
+        if (discoveryOfSavedServer != null) {
             stack.child(knownTools());
         }
         return stack;
     }
 
-    /**
-     * What the catalog said about this entry, above the form: whose code
-     * this is, what it claims to offer, and which values have to be filled
-     * in. Registering means running somebody else's container — the moment
-     * to say so is before the operator presses Save, not in a log
-     * afterwards.
-     */
     private UiNode catalogNote() {
         StringBuilder text = new StringBuilder("From the catalog: ")
-                .append(origin.title());
-        if (origin.sourceUrl() != null) {
-            text.append("  ·  source: ").append(origin.sourceUrl());
+                .append(prefilledFromCatalogEntry.title());
+        if (prefilledFromCatalogEntry.sourceUrl() != null) {
+            text.append("  ·  source: ").append(prefilledFromCatalogEntry.sourceUrl());
         }
-        if (!origin.toolNames().isEmpty()) {
-            text.append("\nOffers ").append(origin.toolNames().size()).append(" tool(s): ")
-                .append(String.join(", ", origin.toolNames().subList(0,
-                        Math.min(8, origin.toolNames().size()))));
-            if (origin.toolNames().size() > 8) {
+        if (!prefilledFromCatalogEntry.toolNames().isEmpty()) {
+            text.append("\nOffers ").append(prefilledFromCatalogEntry.toolNames().size()).append(" tool(s): ")
+                .append(String.join(", ", prefilledFromCatalogEntry.toolNames().subList(0,
+                        Math.min(8, prefilledFromCatalogEntry.toolNames().size()))));
+            if (prefilledFromCatalogEntry.toolNames().size() > 8) {
                 text.append(", …");
             }
         }
-        for (McpCatalogEntry.RequiredValue value : origin.requiredEnv()) {
+        for (McpCatalogEntry.RequiredValue value : prefilledFromCatalogEntry.requiredEnv()) {
             text.append("\nNeeds ").append(value.envName());
             if (value.description() != null) {
                 text.append(" — ").append(value.description());
             }
         }
-        if (!origin.requiredEnv().isEmpty()) {
-            // The take-over fills each with its ${NAME} placeholder, and a registration's
-            // placeholders are refused until users have variables of their own.
+        if (!prefilledFromCatalogEntry.requiredEnv().isEmpty()) {
             text.append("\nReplace each ${NAME} in the target with the value itself: variables are not "
                     + "resolved yet, so a server that still uses one is refused at Test connection.");
         }
@@ -170,23 +151,15 @@ final class McpServerFormPage {
                         .<UiText>withCssClass("llm-test-body"));
     }
 
-    /**
-     * The tools this server is currently known to offer, and when that was
-     * learned — plus the button to learn it again.
-     *
-     * <p>The date is the point. Discovery is remembered rather than repeated,
-     * so what an agent sees can be older than the server: a new image tag
-     * behind the same name changes nothing until somebody re-reads.
-     */
     private UiNode knownTools() {
         StringBuilder text = new StringBuilder();
-        if (discovery.fetchedAt() == null) {
+        if (discoveryOfSavedServer.fetchedAt() == null) {
             text.append("Not read yet. The tools appear once an agent uses this server, "
                     + "or right away if you read them now.");
         } else {
-            text.append(discovery.tools().size()).append(" tool(s), read ")
-                .append(age(discovery.fetchedAt()));
-            for (McpTool tool : discovery.tools()) {
+            text.append(discoveryOfSavedServer.tools().size()).append(" tool(s), read ")
+                .append(roughAge(discoveryOfSavedServer.fetchedAt()));
+            for (McpTool tool : discoveryOfSavedServer.tools()) {
                 text.append('\n').append(draftPrefix()).append('_').append(tool.name());
                 if (tool.description() != null && !tool.description().isBlank()) {
                     String line = tool.description().strip();
@@ -206,8 +179,7 @@ final class McpServerFormPage {
         return form;
     }
 
-    /** "2 hours ago", "3 days ago" — a date needs no more precision here. */
-    private static String age(java.time.Instant when) {
+    private static String roughAge(java.time.Instant when) {
         java.time.Duration since = java.time.Duration.between(when, java.time.Instant.now());
         if (since.toMinutes() < 1) return "just now";
         if (since.toHours() < 1) return since.toMinutes() + " min ago";

@@ -13,28 +13,24 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 
 /**
- * Adds the MCP gateway screen to a host application that has a gateway to
- * administer. Without both ports there is nothing to manage, and the screen
- * stays away rather than rendering an empty shell.
- *
- * <p>The ordering hint names the in-process gateway's configuration by string:
- * {@code @ConditionalOnBean} only sees what is registered before it, and this
- * module must not depend on any particular implementation. The rows offer
- * the access dialog where a host serves one and says so with a
- * {@link McpServerAccessDialog} bean.
+ * MCP gateway admin UI: adds the MCP gateway screen to a host that has both gateway ports to
+ * administer, and the access dialog where the host serves one.
  */
 @AutoConfiguration
-@AutoConfigureAfter(name = "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration")
+@AutoConfigureAfter(name = McpGatewayAdminAutoConfiguration.IN_PROCESS_GATEWAY_CONFIGURATION_NAMED_NOT_DEPENDED_ON)
 public class McpGatewayAdminAutoConfiguration {
+
+    static final String IN_PROCESS_GATEWAY_CONFIGURATION_NAMED_NOT_DEPENDED_ON =
+            "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration";
 
     @Bean
     @ConditionalOnBean({McpRegistryAdmin.class, McpGateway.class})
     @ConditionalOnMissingBean
     public McpGatewayUiService mcpGatewayUiService(McpRegistryAdmin admin, McpGateway gateway,
-                                                         ObjectProvider<McpCatalog> catalog,
+                                                         ObjectProvider<McpCatalog> catalogIfOffered,
                                                          JsonMapperFactory json,
-                                                         ObjectProvider<McpServerAccessDialog> accessDialog) {
-        return new McpGatewayUiService(admin, gateway, catalog.getIfAvailable(), json,
-                accessDialog.getIfAvailable());
+                                                         ObjectProvider<McpServerAccessDialog> accessDialogIfServed) {
+        return new McpGatewayUiService(admin, gateway, catalogIfOffered.getIfAvailable(), json,
+                accessDialogIfServed.getIfAvailable());
     }
 }
