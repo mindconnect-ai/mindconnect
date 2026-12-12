@@ -67,7 +67,7 @@ class AdminUiRoutesTest {
         for (UiEndpointBinding binding : ServiceLoader.load(UiEndpointBinding.class)) {
             router.add(binding.endpoints(null));
         }
-        assertThat(router.routes()).as("the bindings of the thirty endpoint services").hasSize(161);
+        assertThat(router.routes()).as("the bindings of the thirty-one endpoint services").hasSize(171);
         return router.routes();
     }
 
