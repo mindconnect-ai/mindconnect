@@ -81,7 +81,7 @@ class AgentUiServiceTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        service = new AgentUiService(registry, new AgentService(registry),
+        service = new AgentUiService(new AgentService(registry),
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()), new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(TenantScope.local())), json,
                 Optional::empty,
                 new AgentDetailLoader(registry, Optional::empty,

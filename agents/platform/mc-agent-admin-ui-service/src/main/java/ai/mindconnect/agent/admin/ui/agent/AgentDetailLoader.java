@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
@@ -73,5 +76,14 @@ public class AgentDetailLoader {
 
     private UiNode memoryTab(ManagedAgent agent) {
         return memoryTabService.get().flatMap(tab -> tab.agentTab(agent.id(), AgentSetting.tools(agent))).orElse(null);
+    }
+
+    public UiPatch deleteSession(String agentId, String sessionId, UserId user) {
+        SessionId session = SessionId.of(sessionId);
+        if (new SessionOwnership(registry).owned(session, user).isEmpty()) {
+            throw DomainException.notFound("Session", sessionId);
+        }
+        sessionManagement.delete(session);
+        return of(findAgent(agentId), user).refreshSessions();
     }
 }

@@ -11,9 +11,6 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.UserId;
@@ -23,7 +20,6 @@ import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -44,8 +40,6 @@ public class AgentUiService {
     private static final String AGENTS = "agents";
     private static final String NAME_TAKEN = "NAME_TAKEN";
 
-    private final SessionManagement sessionManagement;
-    private final SessionOwnership sessionOwnership;
     private final AgentService agentService;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
@@ -54,15 +48,12 @@ public class AgentUiService {
     private final AgentDetailLoader detail;
     private final DefinitionAccess access;
 
-    public AgentUiService(PluginRegistry registry,
-                          AgentService agentService,
+    public AgentUiService(AgentService agentService,
                           LlmConfigService llmConfigService,
                           ObjectMapper objectMapper,
                           Supplier<Optional<SkillRepository>> skillRepository,
                           AgentDetailLoader detail,
                           DefinitionAccess access) {
-        this.sessionManagement = registry.get(SessionManagement.class);
-        this.sessionOwnership = new SessionOwnership(registry);
         this.agentService = agentService;
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
@@ -113,12 +104,7 @@ public class AgentUiService {
 
     @UiDelete("/{id}/sessions/{sessionId}")
     public UiPatch deleteSession(String id, String sessionId, @UiValue UserId user) {
-        var session = SessionId.of(sessionId);
-        if (sessionOwnership.owned(session, user).isEmpty()) {
-            throw DomainException.notFound("Session", sessionId);
-        }
-        sessionManagement.delete(session);
-        return detail.of(detail.findAgent(id), user).refreshSessions();
+        return detail.deleteSession(id, sessionId, user);
     }
 
     @UiGet("/{id}/edit")

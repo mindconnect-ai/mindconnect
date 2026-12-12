@@ -91,7 +91,7 @@ class AgentUiEndpointTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        var service = new AgentUiService(registry, new AgentService(registry),
+        var service = new AgentUiService(new AgentService(registry),
                 new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
                         new InMemoryLlmPriceRepository(TenantScope.local())),
                 json, Optional::empty,

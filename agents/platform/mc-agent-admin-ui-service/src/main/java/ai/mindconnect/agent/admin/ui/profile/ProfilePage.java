@@ -1,18 +1,14 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.agent.admin.ui.route.ProfileRoutes;
-import ai.mindconnect.agent.admin.ui.route.ProfileNamespaceRoutes;
-import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.admin.ui.route.ApiTokenRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
-import ai.mindconnect.agent.admin.ui.namespace.InviteFormComponent;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
@@ -47,7 +43,6 @@ class ProfilePage {
 
     public static final String TOKENS_ID = "api-tokens";
     public static final String NAMESPACES_ID = "profile-namespaces";
-    static final String INVITE_FORM_ID = "namespace-invite-form";
     public static final String ENVIRONMENT_ID = "profile-environment";
     public static final String NAMESPACE_ENVIRONMENT_ID = "profile-namespace-variables";
     public static final String TIME_ZONE_FORM_ID = "profile-time-zone";
@@ -145,7 +140,7 @@ class ProfilePage {
         UiSection page = UiSection.of("profile", null)
                 .section("profile-tab-account", "Account", account)
                 .section("profile-tab-namespaces", "Namespaces",
-                        namespaces(me, namespaces, defaultNamespace, defaultOpen, active))
+                        ProfileNamespaceUiService.namespaces(me, namespaces, defaultNamespace, defaultOpen, active))
                 .section("profile-tab-my-tools", "My tools",
                         UserToolListComponent.render(userTools, toolCatalogue, userToolStore))
                 .section("profile-tab-connections", "Connections",
@@ -210,49 +205,6 @@ class ProfilePage {
         return table;
     }
 
-    public static UiNode namespaces(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
-                                    boolean defaultOpen, Namespace active) {
-        boolean shapesOne = namespaces.stream()
-                .anyMatch(ns -> ns.isAdmin(me) && !(ns.id().equals(defaultNamespace) && defaultOpen));
-        UiTable table = UiTable.of(NAMESPACES_ID, "Namespaces").stackOnMobile(true).icon("layers")
-                .column(UiTable.Column.text("name", "Name"))
-                .column(UiTable.Column.text("namespace", "Id"))
-                .column(UiTable.Column.text("role", "Your role"))
-                .column(UiTable.Column.text("members", "Members"))
-                .column(UiTable.Column.text("created", "Created"))
-                .rowAction(UiAction.secondary("switch", "Switch to").icon("arrow-right")
-                        .onClick(NamespaceRoutes.switchToRow()))
-                .rowAction(UiAction.secondary("leave", "Leave").icon("log-out")
-                        .confirm("Leave this namespace? You will need a new invitation to come back.")
-                        .onClick(ProfileNamespaceRoutes.leaveRow()))
-                .rowAction(UiAction.danger("delete", "Delete").icon("delete")
-                        .confirm("Delete this namespace with everything in it — agents, sessions, files, workflows, "
-                                + "vector stores, MCP servers? This cannot be undone.")
-                        .onClick(ProfileNamespaceRoutes.deleteRow()));
-        if (shapesOne) {
-            table.rowAction(UiAction.secondary("invite", "Invite…").icon("user-plus")
-                    .onClick(ProfileNamespaceRoutes.inviteDialogRow()));
-        }
-        for (NamespaceDefinition ns : namespaces) {
-            boolean isDefault = ns.id().equals(defaultNamespace) && defaultOpen;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", ns.id().value());
-            row.put("name", ns.label() + (ns.id().equals(active) ? " (current)" : ""));
-            row.put("namespace", ns.id().value());
-            row.put("role", isDefault ? "everyone" : role(ns, me));
-            row.put("members", isDefault ? "every signed-in user"
-                    : String.valueOf(ns.admins().size() + ns.users().size()));
-            row.put("created", time(ns.createdAt()));
-            table.row(row);
-        }
-        return table;
-    }
-
-    private static String role(NamespaceDefinition ns, Actor me) {
-        if (ns.isCreator(me)) return "creator";
-        return ns.role(me).map(r -> r == NamespaceRole.ADMIN ? "admin" : "user").orElse("—");
-    }
-
     public static UiNode environment(Map<String, String> environment) {
         return EnvironmentVariableComponent.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
                 ProfileRoutes.newVariable(), ProfileRoutes.removeVariableRow(),
@@ -284,13 +236,6 @@ class ProfilePage {
             .filter(id -> id.equals("UTC") || (id.contains("/") && !id.startsWith("Etc/")
                     && !id.startsWith("SystemV/") && Character.isUpperCase(id.charAt(0))))
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
-
-    public static UiForm inviteForm(NamespaceDefinition ns, String error) {
-        String id = ns.id().value();
-        return InviteFormComponent.of(INVITE_FORM_ID, null, error, ProfileNamespaceRoutes.invite(INVITE_FORM_ID, id))
-                .action(UiAction.secondary("cancel", "Cancel")
-                        .onClick(DialogPatch.close(ProfileNamespaceUiService.INVITE_DIALOG_ID)));
-    }
 
     public static UiForm newTokenForm(String error) {
         UiForm form = UiForm.of(NEW_TOKEN_FORM_ID, null)
@@ -337,7 +282,7 @@ class ProfilePage {
         return user != null ? user.label() : userId.value();
     }
 
-    private static String time(Instant instant) {
+    static String time(Instant instant) {
         return instant == null ? "—" : TIME.format(instant);
     }
 

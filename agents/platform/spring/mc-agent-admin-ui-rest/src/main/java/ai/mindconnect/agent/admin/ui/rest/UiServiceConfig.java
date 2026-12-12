@@ -66,10 +66,10 @@ public class UiServiceConfig {
     }
 
     @Bean
-    AgentUiService agentUiService(PluginRegistry registry, AgentService agentService, LlmConfigService llmConfigService,
+    AgentUiService agentUiService(AgentService agentService, LlmConfigService llmConfigService,
                                   ObjectMapper objectMapper, ObjectProvider<SkillRepository> skillRepository,
                                   AgentDetailLoader detail, DefinitionAccess access) {
-        return new AgentUiService(registry, agentService, llmConfigService, objectMapper,
+        return new AgentUiService(agentService, llmConfigService, objectMapper,
                 () -> Optional.ofNullable(skillRepository.getIfAvailable()), detail, access);
     }
 
