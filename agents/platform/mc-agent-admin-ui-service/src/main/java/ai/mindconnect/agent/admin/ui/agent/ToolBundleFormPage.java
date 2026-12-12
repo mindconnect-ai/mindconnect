@@ -14,9 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Adds tools to an agent by the set: a group, a subgroup, everything on one
- * connection, or several single tools at once. Each lands as its own row, so
- * the Tools table's Remove is how one is taken out again.
+ * Agent screens, Tools tab: the form that adds tools by the set, a group, a subgroup, a connection
+ * or several single tools.
  */
 final class ToolBundleFormPage {
 

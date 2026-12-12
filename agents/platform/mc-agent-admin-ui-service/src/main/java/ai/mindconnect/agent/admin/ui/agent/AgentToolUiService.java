@@ -32,9 +32,8 @@ import java.util.function.UnaryOperator;
 import java.util.Set;
 
 /**
- * The tools of an agent: adding one or a set, looking at one, changing and removing it; testing one is
- * {@link AgentToolTestUiService}. Ids are their plain values; an agent or a tool that is not there is
- * {@link DomainException} NOT_FOUND.
+ * Agent screens, Tools tab: adds, shows, changes and removes an agent's tool bindings, singly or
+ * by the set.
  */
 @UiEndpoint(name = "AgentTool", value = "/admin/api/agents/{id}/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentToolUiService {
@@ -126,7 +125,7 @@ public class AgentToolUiService {
         ToolBinding stored = tool(agent, binding);
         ToolBinding updated;
         try {
-            updated = form.tool(stored, new ToolFormPage(agent, stored, toolRegistry, detail.derivedTools(), json)
+            updated = form.changedTool(stored, new ToolFormPage(agent, stored, toolRegistry, detail.derivedTools(), json)
                     .render(), new FormBody(raw));
         } catch (IllegalArgumentException e) {
             throw DomainException.invalid(e.getMessage());

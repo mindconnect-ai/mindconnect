@@ -23,10 +23,8 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
- * Reads the agent form and the tool form: what was submitted, as the change of
- * the agent or the tool to save, in the runtime's own terms. The rules every
- * agent keeps are {@link ai.mindconnect.agent.api.service.AgentService}'s
- * business; this only says which field feeds which setting.
+ * Agent screens: reads the submitted agent form and tool form as the change of the agent or tool
+ * binding to save.
  */
 final class AgentForm {
 
@@ -36,37 +34,25 @@ final class AgentForm {
         this.mapper = mapper;
     }
 
-    /**
-     * What the user changed in the form, as a change of the stored agent: each field whose sent value differs
-     * from what {@code shown} — the form as rendered — held for it is set, in the runtime's own terms. Every other
-     * setting is left as stored, whatever the form could show of it; the tools are not the form's. A value the
-     * runtime refuses — a blank name or model — is refused where the change is made.
-     *
-     * @throws IllegalArgumentException for a changed memory setting that is no JSON object
-     */
     public UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
         Set<String> changed = FormDiff.changed(shown, body);
-        // Read before the change runs, so that a malformed field is refused before anything is saved.
-        Map<String, Object> memory = changed.contains(AgentFormComponent.MEMORY_CONFIG)
-                ? memory(text(body, AgentFormComponent.MEMORY_CONFIG)) : null;
+        Map<String, Object> memoryParsedBeforeAnyChange = changed.contains(AgentFormComponent.MEMORY_CONFIG)
+                ? memorySettingOrNone(sentTextOrNull(body, AgentFormComponent.MEMORY_CONFIG)) : null;
         return agent -> {
             AgentDefinition definition = agent.definition();
-            if (changed.contains("name")) definition = definition.withName(text(body, "name"));
-            if (changed.contains("description")) definition = definition.withDescription(text(body, "description"));
-            if (changed.contains("systemPrompt")) definition = definition.withInstructions(text(body, "systemPrompt"));
-            // Another model, the rest of the model settings kept; blank is none, which the runtime refuses.
-            if (changed.contains("llmConfigName")) definition = definition.withModel(text(body, "llmConfigName"));
+            if (changed.contains("name")) definition = definition.withName(sentTextOrNull(body, "name"));
+            if (changed.contains("description")) definition = definition.withDescription(sentTextOrNull(body, "description"));
+            if (changed.contains("systemPrompt")) definition = definition.withInstructions(sentTextOrNull(body, "systemPrompt"));
+            if (changed.contains("llmConfigName")) definition = definition.withModel(sentTextOrNull(body, "llmConfigName"));
             Integer rounds = body.numOrNull("maxIterations");
             if (changed.contains("maxIterations") && rounds != null) definition = definition.withMaxRounds(rounds);
             if (changed.contains(AgentFormComponent.MAX_TOOL_RESULT_CHARS)) {
-                // Blank is the default page: no entry, so a later default reaches this agent too.
-                Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
+                Integer toolResultPageOrDefault = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
                 definition = definition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS,
-                        page != null && page > 0 ? page : null);
+                        toolResultPageOrDefault != null && toolResultPageOrDefault > 0 ? toolResultPageOrDefault : null);
             }
-            if (memory != null) {
-                // Blank is none: the default, a later default included.
-                definition = definition.withMetadata(MemoryPlugin.MEMORY, memory.isEmpty() ? null : memory);
+            if (memoryParsedBeforeAnyChange != null) {
+                definition = definition.withMetadata(MemoryPlugin.MEMORY, memoryParsedBeforeAnyChange.isEmpty() ? null : memoryParsedBeforeAnyChange);
             }
             if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
                 definition = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
@@ -82,12 +68,11 @@ final class AgentForm {
             if (changed.contains("responseReviewers")) {
                 definition = ResponseReviewPlugin.withReviewers(definition, body.strList("responseReviewers"));
             }
-            // Blank is none: the default rubric, symbol and greeting.
             return agent.withDefinition(definition).shownAs(
                     changed.contains("group") ? nonEmpty(machineName(body, "group")) : agent.group(),
                     changed.contains("icon") ? nonEmpty(machineName(body, "icon")) : agent.icon(),
-                    changed.contains("welcomeMessage") ? nonEmpty(text(body, "welcomeMessage").isBlank() ? ""
-                            : text(body, "welcomeMessage")) : agent.welcomeMessage());
+                    changed.contains("welcomeMessage") ? nonEmpty(sentTextOrNull(body, "welcomeMessage").isBlank() ? ""
+                            : sentTextOrNull(body, "welcomeMessage")) : agent.welcomeMessage());
         };
     }
 
@@ -99,17 +84,12 @@ final class AgentForm {
         return Objects.requireNonNullElse(AgentSetting.machineName(body.str(field)), "");
     }
 
-    /** What a field says; the client sends an emptied field as nothing. */
-    private static String text(FormBody body, String field) {
+    private static String sentTextOrNull(FormBody body, String field) {
         String value = body.str(field);
         return value == null ? "" : value;
     }
 
-    /**
-     * The setting the form's Memory (JSON) field holds: blank is none, so the agent gets the default,
-     * a later default included.
-     */
-    private Map<String, Object> memory(String json) {
+    private Map<String, Object> memorySettingOrNone(String json) {
         if (json.isBlank()) return Map.of();
         try {
             return mapper.readValue(json, new TypeReference<>() {});
@@ -118,26 +98,19 @@ final class AgentForm {
         }
     }
 
-    /** A new tool from what the form sent, under {@code toolId}: there is nothing stored for it to keep. */
     public ToolBinding newTool(ToolBindingId toolId, FormBody body) {
-        return tool(new ToolBinding("", false, Map.of()).withMetadata(ToolBindingId.METADATA_KEY, toolId.value()),
+        return changedTool(new ToolBinding("", false, Map.of()).withMetadata(ToolBindingId.METADATA_KEY, toolId.value()),
                 body.data().keySet(), body);
     }
 
-    /**
-     * The stored tool with what the user changed in the form {@code shown} for it; every other entry
-     * of the binding, the form's fields or not, stays.
-     *
-     * @throws IllegalArgumentException for changed overrides that are no JSON object
-     */
-    public ToolBinding tool(ToolBinding stored, UiNode shown, FormBody body) {
-        return tool(stored, FormDiff.changed(shown, body), body);
+    public ToolBinding changedTool(ToolBinding stored, UiNode shown, FormBody body) {
+        return changedTool(stored, FormDiff.changed(shown, body), body);
     }
 
-    private ToolBinding tool(ToolBinding stored, Set<String> changed, FormBody body) {
+    private ToolBinding changedTool(ToolBinding stored, Set<String> changed, FormBody body) {
         ToolBinding tool = stored;
         if (changed.contains("overrides")) {
-            tool = tool.withOverrides(overrides(text(body, "overrides")));
+            tool = tool.withOverrides(overridesOrNone(sentTextOrNull(body, "overrides")));
         }
         if (changed.contains("builtinName") || changed.contains("name")) {
             String builtin = body.str("builtinName");
@@ -146,10 +119,8 @@ final class AgentForm {
             if (name == null || name.equals("custom")) name = "";
             Map<String, Object> overrides = new LinkedHashMap<>(tool.overrides());
             if (!changed.contains("overrides")) {
-                overrides.remove(ToolBinding.TOOL);         // the alias of the name the tool had
+                overrides.remove(ToolBinding.TOOL);
             }
-            // Renamed builtin: the custom name is what the LLM sees; the alias
-            // override keeps resolution pointing at the selected registry tool.
             if (builtin != null && !builtin.isBlank() && !builtin.equals("custom") && !builtin.equals(name)) {
                 overrides.putIfAbsent(ToolBinding.TOOL, builtin);
             }
@@ -165,15 +136,13 @@ final class AgentForm {
             tool = tool.withNeedsApproval(Boolean.TRUE.equals(body.bool("needsApproval")));
         }
         if (changed.contains("maxResultChars")) {
-            // Blank: no per-tool cap (the runtime safety cap still applies).
-            Integer limit = body.numOrNull("maxResultChars");
-            tool = tool.withMetadata(ToolBinding.MAX_RESULT_CHARS, limit != null && limit > 0 ? limit : null);
+            Integer perToolCapOrNone = body.numOrNull("maxResultChars");
+            tool = tool.withMetadata(ToolBinding.MAX_RESULT_CHARS, perToolCapOrNone != null && perToolCapOrNone > 0 ? perToolCapOrNone : null);
         }
         return tool;
     }
 
-    /** The overrides the form's JSON field holds; blank is none. */
-    private Map<String, Object> overrides(String json) {
+    private Map<String, Object> overridesOrNone(String json) {
         if (json.isBlank()) return Map.of();
         try {
             return mapper.readValue(json, new TypeReference<>() {});

@@ -17,7 +17,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * The tools of an agent as a table.
+ * Agent screens, Tools tab: the table of an agent's tool bindings with approval and availability
+ * markers.
  */
 final class ToolTableComponent implements UiComponent {
 
@@ -37,16 +38,11 @@ final class ToolTableComponent implements UiComponent {
         this.mapper = json;
     }
 
-    /**
-     * Which tools ask before every call unless a rule allows them ({@code Tool.needsApproval()}): shown
-     * beside the agent's own flag, so a tool that asks is not shown as one that runs unasked.
-     */
     public ToolTableComponent asksByDefault(Predicate<String> toolName) {
         this.asksByDefault = toolName;
         return this;
     }
 
-    /** Whether each tool is there in this installation: blank, or a marker such as "missing" or "switched off". */
     public ToolTableComponent availability(Function<ToolBinding, String> tool) {
         this.availability = tool;
         return this;

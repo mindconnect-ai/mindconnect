@@ -171,7 +171,7 @@ class AgentFormUntouchedTest {
         ManagedAgent agent = agent(ModelSettings.of("default"), Map.of());
         UiNode toolForm = new ToolFormPage(agent, stored, registry, Set.of(), json).render().getNode();
 
-        ToolBinding saved = new AgentForm(json).tool(stored, toolForm, new FormBody(untouched(toolForm)));
+        ToolBinding saved = new AgentForm(json).changedTool(stored, toolForm, new FormBody(untouched(toolForm)));
 
         assertThat(saved).isEqualTo(stored);
     }
@@ -185,7 +185,7 @@ class AgentFormUntouchedTest {
         Map<String, Object> body = untouched(toolForm);
         body.put("overrides", "{ not json");
 
-        assertThatThrownBy(() -> new AgentForm(json).tool(stored, toolForm, new FormBody(body)))
+        assertThatThrownBy(() -> new AgentForm(json).changedTool(stored, toolForm, new FormBody(body)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("overrides");
     }
 }

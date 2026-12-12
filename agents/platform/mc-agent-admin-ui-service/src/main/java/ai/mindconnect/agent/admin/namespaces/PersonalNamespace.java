@@ -15,8 +15,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Namespaces screen: creating a namespace for a signed-in user — one they name, or one of their own offered per
- * brand — only for whom {@link NamespaceCreatorPolicy} lets create.
+ * Admin UI namespaces screen: creates a namespace for a signed-in user, one they name or one of
+ * their own per brand, for whom NamespaceCreatorPolicy allows.
  */
 public class PersonalNamespace {
 

@@ -22,8 +22,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
 
 /**
- * Read-only detail view of one agent's tool binding, with its parameters when
- * the {@link ToolRegistry} can resolve the tool.
+ * Agent screens, Tools tab: the read-only page of one tool binding, with its parameters where the
+ * registry resolves the tool.
  */
 public final class ToolDetailPage {
 

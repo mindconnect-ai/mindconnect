@@ -8,7 +8,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Branding, one look (top level or a {@code switch} entry): title, logo, tab, theme, stylesheets, picker; unset inherits, empty means none.
+ * Admin UI branding: one look (top level or a switch entry) with title, logo, tab, theme,
+ * stylesheets and picker; unset inherits, empty means none.
  */
 @Getter
 @Setter

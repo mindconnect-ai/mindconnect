@@ -25,7 +25,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Agent screens: gathers what an agent's detail page shows, for the agent, tool and tool picker UI services.
+ * Agent screens: gathers what an agent's detail page shows, for the agent, tool and tool picker UI
+ * services.
  */
 public class AgentDetailLoader {
 

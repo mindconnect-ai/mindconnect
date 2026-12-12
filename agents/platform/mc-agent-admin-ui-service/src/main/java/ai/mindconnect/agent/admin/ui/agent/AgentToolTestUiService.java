@@ -22,8 +22,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 /**
- * The test dialog of an agent's tool: open it, run the tool with arguments. An agent or a tool that is not there is
- * {@link DomainException} NOT_FOUND.
+ * Agent screens, Tools tab: the test dialog of an agent's tool, opening it and running the tool
+ * with arguments.
  */
 @UiEndpoint(name = "AgentToolTest", value = "/admin/api/agents/{id}/tools",
         routes = "ai.mindconnect.agent.admin.ui.route")

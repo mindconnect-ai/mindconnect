@@ -32,7 +32,8 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
- * Agent screens: the list, the form, the detail page and what they save or delete.
+ * Agent screens: the endpoints of the agent list, form and detail page and what they save or
+ * delete.
  */
 @UiEndpoint(name = "Agent", value = "/admin/api/agents", routes = "ai.mindconnect.agent.admin.ui.route")
 public class AgentUiService {

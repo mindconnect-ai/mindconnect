@@ -29,9 +29,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Create/edit form for an agent's tool binding, offering the names the
- * {@link ToolRegistry} knows. A {@code (custom name)} option allows a tool not
- * yet on the classpath.
+ * Agent screens, Tools tab: the create/edit form of a tool binding, offering the registry's tool
+ * names or a custom name.
  */
 public final class ToolFormPage {
 

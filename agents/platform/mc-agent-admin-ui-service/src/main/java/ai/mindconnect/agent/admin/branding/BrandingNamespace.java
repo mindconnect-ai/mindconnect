@@ -10,7 +10,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Branding, {@code namespace} of a {@code switch} entry: the brand's namespace id and its admins, the first one its creator.
+ * Admin UI branding: the namespace block of a switch entry, the brand's namespace id and its
+ * admins.
  */
 @Getter
 @Setter

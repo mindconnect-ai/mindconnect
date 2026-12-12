@@ -9,21 +9,14 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 
 /**
- * Who may create a namespace of their own, and so become its admin — asked where a person's request
- * arrives: the "New namespace" button and its form, and the offer of a personal namespace. Not asked by
- * {@code NamespaceService.create} itself, which code of the installation calls on its own authority.
+ * Admin UI namespaces screen: who may create a namespace of their own, asked by the "New
+ * namespace" button and the personal-namespace offer.
  */
 @FunctionalInterface
 public interface NamespaceCreatorPolicy {
 
-    /** Whether {@code user} may create a namespace. */
     boolean includes(UserId user);
 
-    /**
-     * As the installation's access policy answers {@link AccessAction#MANAGE} on
-     * {@link AccessResource.Namespace#toBeCreated()} — by default for whom {@code access.namespace-creators}
-     * lists and the installation's admins. Without the runtime's access guard nobody may.
-     */
     static NamespaceCreatorPolicy asking(Supplier<Optional<AccessGuard>> access) {
         return user -> access.get().map(guard -> guard.allows(user, AccessAction.MANAGE,
                 AccessResource.Namespace.toBeCreated())).orElse(false);

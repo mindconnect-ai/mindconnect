@@ -24,9 +24,8 @@ import ai.mindconnect.ui.model.UiStack;
 import java.util.List;
 
 /**
- * Create/edit form for an agent definition ({@code null} agent for new). It is
- * handed every agent there is, for the group names and the sub-agent and
- * reviewer candidates.
+ * Agent screens: the create/edit form of an agent definition, with group, sub-agent and reviewer
+ * candidates from all agents.
  */
 public final class AgentFormComponent implements UiComponent {
 

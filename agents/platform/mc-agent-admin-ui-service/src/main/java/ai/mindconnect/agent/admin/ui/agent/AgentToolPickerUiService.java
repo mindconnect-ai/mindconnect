@@ -32,9 +32,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * "Choose tools" on an agent's Tools tab: the chat's tool picker over the agent itself. Every tool
- * the registry offers, by group, is Off, On or Search; every click saves at once and redraws the
- * picker and the tool table behind it in place. An agent that is not there is {@link ai.mindconnect.common.DomainException} NOT_FOUND.
+ * Agent screens, Tools tab: the "Choose tools" picker over an agent, each click saving at once and
+ * redrawing picker and tool table.
  */
 @UiEndpoint(name = "AgentToolPicker", value = "/admin/api/agents/{id}/tools/picker",
         routes = "ai.mindconnect.agent.admin.ui.route")

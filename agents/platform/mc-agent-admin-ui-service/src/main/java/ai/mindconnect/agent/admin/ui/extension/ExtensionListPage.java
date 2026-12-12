@@ -19,13 +19,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The extensions the host found, with what each manifest contributes and the
- * classpath's verdict on it, and the start-up audit's findings, so an admin
- * sees the classpath as the host sees it.
+ * Extensions screen: the extensions the host found, their contributions with the classpath's
+ * verdict, and the start-up audit's findings.
  */
 public final class ExtensionListPage {
 
-    /** The page URL; the UI service answers JSON on the same URL. */
     public static final String NAVIGATE = "/admin/extensions";
 
     private final List<ExtensionService.Status> extensions;
@@ -34,16 +32,9 @@ public final class ExtensionListPage {
     private final Map<String, ContributionChecker.Report> reports;
     private final boolean inBrandNamespace;
 
-    /**
-     * What a look at the classpath found beside the extensions' own state.
-     *
-     * @param unmanaged jars no manifest claims
-     * @param reports   each extension's contribution check, by extension id; empty where nothing checks
-     */
     public record Classpath(List<ClasspathAudit.UnmanagedJar> unmanaged, Map<String, ContributionChecker.Report> reports) {
     }
 
-    /** @param inBrandNamespace whether the viewer works in a brand's own namespace, which offers the brand's switches */
     public ExtensionListPage(List<ExtensionService.Status> extensions, List<ExtensionRegistry.Problem> problems,
                              Classpath classpath, boolean inBrandNamespace) {
         this.extensions = extensions == null ? List.of() : extensions;
@@ -133,7 +124,7 @@ public final class ExtensionListPage {
         String id = status.id().value();
         UiStack stack = UiStack.of("extension-" + id + "-details");
         stack.child(rows("extension-" + id + "-about", "About", about(status)));
-        List<String[]> brings = brings(status.manifest().contributes(), status.manifest().permissions(), report);
+        List<String[]> brings = contributionsWithVerdicts(status.manifest().contributes(), status.manifest().permissions(), report);
         if (brings.isEmpty()) {
             stack.child(UiText.of("extension-" + id + "-brings-none", "Brings: nothing declared."));
         } else {
@@ -174,19 +165,18 @@ public final class ExtensionListPage {
         return rows;
     }
 
-    /** The contributions, each with the classpath's verdict where one was taken. */
-    private static List<String[]> brings(ExtensionManifest.Contributes brings, List<String> permissions,
+    private static List<String[]> contributionsWithVerdicts(ExtensionManifest.Contributes brings, List<String> permissions,
                                          ContributionChecker.Report report) {
         List<String[]> rows = new ArrayList<>();
         if (!permissions.isEmpty()) rows.add(new String[]{"Permissions", join(permissions)});
         if (!brings.tools().names().isEmpty()) {
-            rows.add(new String[]{"Tools", checked(brings.tools().names(), report == null ? null : report.tools())});
+            rows.add(new String[]{"Tools", declaredWithVerdicts(brings.tools().names(), report == null ? null : report.tools())});
         }
         if (!brings.tools().providers().isEmpty()) {
-            rows.add(new String[]{"Tool providers", checked(brings.tools().providers(), report == null ? null : report.providers())});
+            rows.add(new String[]{"Tool providers", declaredWithVerdicts(brings.tools().providers(), report == null ? null : report.providers())});
         }
         if (!brings.features().isEmpty()) {
-            rows.add(new String[]{"Runtime features", checked(brings.features(), report == null ? null : report.features())});
+            rows.add(new String[]{"Runtime features", declaredWithVerdicts(brings.features(), report == null ? null : report.features())});
         }
         if (!brings.content().agents().isEmpty()) rows.add(new String[]{"Agents", join(brings.content().agents())});
         if (!brings.content().skills().isEmpty()) rows.add(new String[]{"Skills", join(brings.content().skills())});
@@ -209,8 +199,7 @@ public final class ExtensionListPage {
         return rows;
     }
 
-    /** The declared items, each followed by its verdict when there is one: {@code acme_* ✓ 3 tools, crm_export ✗ no tool …}. */
-    private static String checked(List<String> declared, List<ContributionChecker.Check> checks) {
+    private static String declaredWithVerdicts(List<String> declared, List<ContributionChecker.Check> checks) {
         if (checks == null || checks.isEmpty()) return join(declared);
         List<String> parts = new ArrayList<>();
         for (ContributionChecker.Check check : checks) {

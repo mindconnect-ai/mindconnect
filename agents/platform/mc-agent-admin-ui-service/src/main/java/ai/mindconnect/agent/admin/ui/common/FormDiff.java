@@ -16,42 +16,27 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 
 /**
- * Which fields of an edit form the user changed: what the browser sent, compared with what it was
- * shown for the stored entry. A form cannot hold every value an entry can have — a line break in a
- * one-line field, "not set" in a select without such an option, a name that is no longer among the
- * options, the order of a sorted list — so writing back every field writes back what the form lost;
- * applying only the changed ones keeps the rest exactly as stored.
- *
- * <p>{@link #shown} is the browser's side of it in one place: the value each control holds for the
- * field as rendered, in the terms the client sends.
+ * Shared by the admin edit forms: which fields the user changed, the sent values compared with
+ * what the browser was shown.
  */
 public final class FormDiff {
 
     private FormDiff() {
     }
 
-    /**
-     * The fields of {@code rendered} — the form, or the stack or page that holds it — whose sent value differs from
-     * the shown one; a field the body does not carry is not changed.
-     */
     public static Set<String> changed(UiNode rendered, FormBody submitted) {
         UiForm form = formIn(rendered);
         if (form == null) throw new IllegalArgumentException("No form in " + rendered.getClass().getSimpleName());
         Map<String, Object> shown = shown(form);
         Set<String> changed = new LinkedHashSet<>();
         shown.forEach((id, value) -> {
-            if (submitted.data().containsKey(id) && !same(value, submitted.data().get(id))) {
+            if (submitted.data().containsKey(id) && !sameWithEmptySentAsNull(value, submitted.data().get(id))) {
                 changed.add(id);
             }
         });
         return changed;
     }
 
-    /**
-     * What a browser holds for each field of {@code form}: a select its value when that is an option,
-     * else its first option; a one-line text field its text without line breaks; a text area its text with
-     * line feeds only; a list of checkboxes the ticked options in the order they stand; nothing as empty.
-     */
     public static Map<String, Object> shown(UiForm form) {
         Map<String, Object> shown = new LinkedHashMap<>();
         for (UiField field : form.getFields()) {
@@ -81,8 +66,7 @@ public final class FormDiff {
         };
     }
 
-    /** Whether a shown and a sent value are the same; the client sends an empty field as {@code null}. */
-    private static boolean same(Object shown, Object sent) {
+    private static boolean sameWithEmptySentAsNull(Object shown, Object sent) {
         if (shown instanceof List<?> list) {
             return list.equals(sentList(sent));
         }
@@ -112,7 +96,6 @@ public final class FormDiff {
         return Objects.toString(value, "");
     }
 
-    /** The first form in {@code node}, itself or inside its page or stacks; null for none. */
     static UiForm formIn(UiNode node) {
         if (node instanceof UiForm form) return form;
         if (node instanceof UiPage page) return formIn(page.getNode());

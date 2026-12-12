@@ -14,13 +14,8 @@ import ai.mindconnect.agent.ui.shared.ChatHost;
 import java.util.List;
 
 /**
- * What the admin UI adds to the chat surface: the way back to the agent, the
- * inspection dialogs (working memory, traces, todos, files, usage and cost) and the link
- * to the session's LLM config.
- *
- * <p>These all point at {@code /admin/api/**}, which is exactly why they live
- * here and not in the chat module — a standalone chat app publishes no such
- * bean and renders none of them.
+ * Embedded chat in the admin UI: the links the admin adds to the chat, back to the agent, the
+ * session inspection dialogs and the LLM config.
  */
 public class AdminChatHost implements ChatHost {
 

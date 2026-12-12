@@ -16,36 +16,29 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The Extensions screen: what the classpath brought, and the switches —
- * per namespace, and from a brand's own namespace for the whole brand.
- *
- * <p>The brand's switches are offered only while working in the brand's own
- * namespace; that they are taken only from there, the extension service sees
- * to. After a switch the namespace at hand gets the content now due right
- * away, every other namespace on its next use.
+ * Extensions screen: the endpoints that list the extensions and switch them per namespace or for a
+ * whole brand.
  */
 @UiEndpoint(name = "Extension", value = ExtensionListPage.NAVIGATE, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ExtensionUiService {
 
     private final ExtensionService extensionService;
-    /** What a look at the classpath finds about these manifests: unclaimed jars, contribution checks. */
-    private final Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpath;
-    /** Seeds what a switch made due in the namespace at hand, and names what it installed. */
-    private final Supplier<List<String>> seedHere;
+    private final Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpathAudit;
+    private final Supplier<List<String>> seedWhatTheSwitchMadeDueHere;
 
     public ExtensionUiService(ExtensionService extensionService,
-                              Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpath,
-                              Supplier<List<String>> seedHere) {
+                              Function<List<ExtensionManifest>, ExtensionListPage.Classpath> classpathAudit,
+                              Supplier<List<String>> seedWhatTheSwitchMadeDueHere) {
         this.extensionService = extensionService;
-        this.classpath = classpath;
-        this.seedHere = seedHere;
+        this.classpathAudit = classpathAudit;
+        this.seedWhatTheSwitchMadeDueHere = seedWhatTheSwitchMadeDueHere;
     }
 
     @UiGet
     public UiPage list() {
         List<ExtensionService.Status> statuses = extensionService.list();
         return new ExtensionListPage(statuses, extensionService.registry().problems(),
-                classpath.apply(statuses.stream().map(ExtensionService.Status::manifest).toList()),
+                classpathAudit.apply(statuses.stream().map(ExtensionService.Status::manifest).toList()),
                 extensionService.inBrandNamespace()).render();
     }
 
@@ -59,7 +52,6 @@ public class ExtensionUiService {
         return decide(me, id, false);
     }
 
-    /** Forgets the namespace's decision: the extension is back to the brand's, or the manifest's. */
     @UiPost("/{id}/reset")
     public UiPage reset(String id) {
         return attempt(id, "Reset", "Not reset", extensionId -> {
@@ -125,16 +117,15 @@ public class ExtensionUiService {
 
     private UiPage attempt(String id, String okTitle, String failTitle, Act act) {
         try {
-            String message = act.apply(ExtensionId.of(id)) + installed();
+            String message = act.apply(ExtensionId.of(id)) + sentenceNamingWhatWasSeeded();
             return list().toast(UiToast.success(message).title(okTitle));
         } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
             return list().toast(UiToast.error(e.getMessage()).title(failTitle));
         }
     }
 
-    /** Seeds what the switch made due here; a sentence naming it, or nothing. */
-    private String installed() {
-        List<String> installed = seedHere.get();
+    private String sentenceNamingWhatWasSeeded() {
+        List<String> installed = seedWhatTheSwitchMadeDueHere.get();
         return installed.isEmpty() ? "" : " Installed here: " + String.join(", ", installed) + ".";
     }
 

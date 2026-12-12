@@ -19,8 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Variables of a user (profile) or a namespace (namespaces screen): the table of names, the add dialog and the
- * patches after a save or removal. Values are secrets and never shown again.
+ * Profile and namespaces screens: the variables table, the add dialog and the patches after a save
+ * or removal; values are never shown again.
  */
 public final class EnvironmentVariableComponent {
 

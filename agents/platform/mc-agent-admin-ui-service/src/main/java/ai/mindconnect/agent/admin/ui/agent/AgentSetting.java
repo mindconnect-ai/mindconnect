@@ -9,21 +9,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What the agent pages show and set of a managed agent beyond its plain
- * fields, in one place so that no page reads metadata by a key it spelled itself.
+ * Agent screens: the agent settings kept in metadata (group, icon, skills mode, tools), read and
+ * written in one place.
  */
 final class AgentSetting {
 
-    /** The rubric of an agent that names none. */
     public static final String DEFAULT_GROUP = "general";
 
-    /** The rubric whose agents the Response Reviewers picker offers. */
     public static final String REVIEWER_GROUP = "reviewer";
 
-    /** The symbol of an agent that names none. */
     public static final String DEFAULT_ICON = "bot";
 
-    /** The skills modes of the form: every skill, none, or the ones ticked. */
     public static final String ALL = "ALL";
     public static final String NONE = "NONE";
     public static final String SPECIFIC = "SPECIFIC";
@@ -39,22 +35,16 @@ final class AgentSetting {
         return agent.icon().filter(icon -> !icon.isBlank()).orElse(DEFAULT_ICON);
     }
 
-    /**
-     * Trimmed, lower-cased, blank read as absent: typed by hand, "Assistants"
-     * would otherwise open a second rubric under the same heading.
-     */
     public static String machineName(String typed) {
         if (typed == null) return null;
         String name = typed.trim().toLowerCase(Locale.ROOT);
         return name.isEmpty() ? null : name;
     }
 
-    /** {@link #ALL} without an entry, {@link #NONE} for an empty one, else {@link #SPECIFIC}. */
     public static String skillsMode(AgentDefinition definition) {
         return definition.skills().map(picked -> picked.isEmpty() ? NONE : SPECIFIC).orElse(ALL);
     }
 
-    /** The agent's tools as the tool pages edit them. */
     public static List<ToolBinding> tools(ManagedAgent agent) {
         return agent.definition().tools().stream().map(ToolBindingId::entry).toList();
     }

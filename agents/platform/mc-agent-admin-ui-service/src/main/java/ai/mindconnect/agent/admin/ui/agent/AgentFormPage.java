@@ -4,9 +4,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
 
-/**
- * Agent create/edit form, one page for both modes.
- */
+/** Agent screens: the agent create/edit page, one page for both modes. */
 final class AgentFormPage {
 
     private final ManagedAgent agent;

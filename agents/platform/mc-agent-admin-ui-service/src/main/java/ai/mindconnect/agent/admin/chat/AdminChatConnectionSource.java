@@ -25,14 +25,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * The user's connections as the chat shows them, from the store the profile
- * page keeps, with the profile's Connections tab as the place to fix one.
- *
- * <p>A check runs each connection's test ({@link ToolConnectionService#test}, which
- * writes the verdict back) — at most once per {@link #RECHECK_AFTER} per
- * connection, so opening the picker twice does not sign in twice, and for at
- * most {@link #TIMEOUT}. A test still running then keeps what was stored: a
- * slow server is not a refused sign-in. Nothing is tested in the background.
+ * Embedded chat in the admin UI: the user's tool connections from the profile's store, rechecked
+ * at most once per RECHECK_AFTER, with the Connections tab as the place to fix one.
  */
 public class AdminChatConnectionSource implements ChatConnectionSource {
 

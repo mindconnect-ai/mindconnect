@@ -21,10 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The agents filed under their {@link ManagedAgent#group()}. No paging: the
- * list is short by design, and paging would split a rubric across pages.
- */
+/** Agent screens: the agent list, filed in rubrics by group, without paging. */
 public final class AgentListPage {
 
     public static final String NAVIGATE = "/admin/agents";

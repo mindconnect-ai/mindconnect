@@ -11,11 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Answers which namespace a host stands for, from the branding: a brand that
- * owns a namespace binds every one of its hosts to it.
- *
- * <p>This is the whole of "the address bar decides" — the scope binding asks,
- * the branding knows, and neither module has to learn about the other.
+ * Admin UI namespaces: answers which namespace a host stands for, from the brands that own a
+ * namespace.
  */
 public class BrandHostNamespaceResolver implements HostNamespaceResolver {
 
@@ -25,11 +22,6 @@ public class BrandHostNamespaceResolver implements HostNamespaceResolver {
         this.branding = Objects.requireNonNull(branding, "branding");
     }
 
-    /**
-     * Every namespace a brand of this installation owns — read from the
-     * configuration on each call, which is a walk over a handful of entries and
-     * keeps a reloaded configuration honest.
-     */
     @Override
     public Set<Namespace> bound() {
         Set<Namespace> all = new LinkedHashSet<>();

@@ -6,7 +6,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Branding, {@code style-picker}: whether the header's theme picker shows and which themes it offers; unset inherits.
+ * Admin UI branding: the style-picker block, whether the header's theme picker shows and which
+ * themes it offers; unset inherits.
  */
 @Getter
 @Setter

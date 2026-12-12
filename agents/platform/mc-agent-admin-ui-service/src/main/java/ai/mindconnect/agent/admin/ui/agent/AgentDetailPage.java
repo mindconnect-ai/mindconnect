@@ -27,9 +27,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * Agent detail page with the Details / Tools / Sessions (and Memory) tabs.
- * {@code initialSection} and {@code selectedRowId} return the user to the row
- * they just touched after an add, edit or copy.
+ * Agent screens: the agent detail page with its Details, Tools, Sessions and Memory tabs,
+ * returning to the row just touched.
  */
 final class AgentDetailPage {
 

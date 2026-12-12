@@ -23,10 +23,8 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * The "Access" field of the forms of agents, tools, MCP servers, vector stores, skills and LLM configs:
- * everyone in the namespace (no grant on the definition's name), or the groups and people picked. It works in the request's
- * namespace through {@link AccessService}, which asks the caller to manage it — a caller who may not gets
- * no field — and tells each change to the audit.
+ * Shared by the admin definition forms (agents, tools, MCP servers, vector stores, skills, LLM
+ * configs): the "Access" field and its saving.
  */
 public class DefinitionAccess {
 
@@ -41,30 +39,20 @@ public class DefinitionAccess {
     private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
 
-    /** @param access the groups and grants of the request's namespace */
     public DefinitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
         this.access = access;
         this.namespaceService = namespaceService;
         this.scope = scope;
     }
 
-    /** {@link #addTo(UiPage, AccessResource)} for the definition of {@code kind} named {@code name}, null if new. */
     public boolean addTo(UiPage page, String kind, String name) {
         return addTo(page, name == null ? null : AccessService.resource(kind, name));
     }
 
-    /** {@link #save(AccessResource, FormBody)} for the definition of {@code kind} named {@code name}. */
     public void save(String kind, String name, FormBody body) {
         save(AccessService.resource(kind, name), body);
     }
 
-    /**
-     * Adds the access fields of {@code what} to the first form on {@code page}; {@code what} null for a
-     * definition not saved yet, which starts open to everyone. Nothing is added for a caller who may not
-     * manage the namespace.
-     *
-     * @return whether the fields were added
-     */
     public boolean addTo(UiPage page, AccessResource what) {
         UiForm form = FormDiff.formIn(page);
         if (form == null) return false;
@@ -73,12 +61,6 @@ public class DefinitionAccess {
         return !fields.isEmpty();
     }
 
-    /**
-     * The fields for a form of id {@code formId}; empty for a caller who may not manage the namespace, and in the
-     * open default namespace, where everyone manages and a grant would restrict nobody. The picker shows who may
-     * use the definition by its exact name; grants on a pattern of names, and stored grants of another action,
-     * are a note beside it, which says what choosing everyone takes away.
-     */
     public List<UiField> fields(AccessResource what, String formId) {
         if (openToEveryone()) {
             return List.of();
@@ -129,21 +111,14 @@ public class DefinitionAccess {
         return fields;
     }
 
-    /** Whether the request's namespace is the open default one, where everyone manages: nothing to restrict. */
     public boolean openToEveryone() {
         return scope.namespace().equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen();
     }
 
-    /** The picker as the form now asks for it: shown for {@link #SELECTED}, hidden but kept otherwise. */
     public UiField whoField(FormBody body) {
         return whoField(body.str(MODE), body.strList(WHO), access.getGroups());
     }
 
-    /**
-     * Saves what the form says about access to {@code what}: nothing when the form had no access fields.
-     *
-     * @throws AccessDeniedException for a caller who may not manage the namespace
-     */
     public void save(AccessResource what, FormBody body) {
         String mode = body.str(MODE);
         if (mode == null) return;
