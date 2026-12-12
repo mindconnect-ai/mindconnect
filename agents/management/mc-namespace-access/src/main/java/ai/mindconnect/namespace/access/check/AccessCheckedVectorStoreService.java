@@ -31,20 +31,23 @@ import java.util.function.Supplier;
  * searching needs {@link AccessAction#USE}, changing the entries {@link AccessAction#WRITE}, registering,
  * changing and deleting a store {@link AccessAction#MANAGE}, refused with {@link AccessDeniedException}. A
  * chat's upload store without a recorded owner belongs to the user of its chat. A store deleted is told to
- * the guard, so that the grants on its name go with it. It is the only vector store service the registry
- * hands out; the guard is asked at each call, and where none is installed nothing is checked.
+ * the guard, so that the grants on its name go with it. The access plugin decorates the registry's vector
+ * store service with it ({@link AccessCheck}); registering, changing and deleting a store go through a
+ * {@link DefinitionWrite}, which also reports them to the audit.
  */
 public final class AccessCheckedVectorStoreService implements VectorStoreService {
 
     private final VectorStoreService service;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
+    private final DefinitionWrite write;
     private final Function<SessionId, Optional<UserId>> chatUser;
 
     /** @param chatUser the user a chat belongs to; empty where the chat is not known */
-    public AccessCheckedVectorStoreService(VectorStoreService service, Supplier<Optional<AccessGuard>> guard,
+    public AccessCheckedVectorStoreService(VectorStoreService service, AccessGuard guard,
                                            Function<SessionId, Optional<UserId>> chatUser) {
         this.service = service;
         this.guard = guard;
+        this.write = new DefinitionWrite(guard);
         this.chatUser = chatUser;
     }
 
@@ -91,16 +94,14 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
 
     @Override
     public void saveDefinition(VectorStoreDefinition definition) {
-        require(AccessAction.MANAGE, readable(definition.name()));
-        service.saveDefinition(definition);
+        AccessResource.VectorStore store = readable(definition.name());
+        write.save(service.findDefinition(definition.name()).map(stored -> store), store,
+                () -> service.saveDefinition(definition));
     }
 
     @Override
     public void deleteDefinition(String name) {
-        AccessResource.VectorStore store = readable(name);
-        require(AccessAction.MANAGE, store);
-        service.deleteDefinition(name);
-        guard.get().ifPresent(found -> found.deleted(AccessResource.VectorStore.of(name)));
+        write.delete(Optional.of(readable(name)), () -> service.deleteDefinition(name));
     }
 
     @Override
@@ -170,12 +171,10 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
             throw notFound(name);
         }
         if (existing.isPresent()) {
-            require(AccessAction.WRITE, store);
-        } else {
-            store = registered;
-            require(AccessAction.MANAGE, store);
+            guard.require(AccessAction.WRITE, store);
+            return new AccessCheckedVectorStore(body.get(), store, guard);
         }
-        return new AccessCheckedVectorStore(body.get(), store, guard);
+        return new AccessCheckedVectorStore(write.save(Optional.empty(), registered, body), registered, guard);
     }
 
     /** The store as the guard knows it, when the caller may read it. */
@@ -192,11 +191,7 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
     }
 
     private boolean reads(AccessResource.VectorStore store) {
-        return guard.get().map(found -> found.allows(AccessAction.READ, store)).orElse(true);
-    }
-
-    private void require(AccessAction action, AccessResource.VectorStore store) {
-        guard.get().ifPresent(found -> found.require(action, store));
+        return guard.allows(AccessAction.READ, store);
     }
 
     /** A chat's store that names no owner is its chat's user's, where the chat is known. */

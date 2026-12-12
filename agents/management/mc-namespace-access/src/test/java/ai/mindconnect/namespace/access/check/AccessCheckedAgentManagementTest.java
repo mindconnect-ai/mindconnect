@@ -1,13 +1,11 @@
 package ai.mindconnect.namespace.access.check;
 
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -32,7 +30,7 @@ class AccessCheckedAgentManagementTest {
     private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
     private final AgentManagement raw = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
     private final AgentManagement checked = new AccessCheckedAgentManagement(raw,
-            () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
+            new RuleGuard(scope));
 
     private static ManagedAgent agent(String name) {
         return ManagedAgent.of(AgentDefinition.of(name, "any").withDescription("An agent.").withInstructions("Work."));

@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -19,20 +18,18 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
  * delete is told to the installation's {@link AccessGuard}, so that the grants on the workflow's id go with it;
  * a workflow is not renamed, its id is its name. Reading is not checked: a workflow's grant restricts its chat
  * tool, which the tool hook asks, and running one reads it. The workflow area knows no access, so the registry's
- * store is decorated with this one ({@link AccessCheck}); where no guard is installed nothing is checked or
- * told. Runs are kept elsewhere ({@code WorkflowInstanceRepository}) and are not checked here.
+ * store is decorated with this one ({@link AccessCheck}); each write goes through a {@link DefinitionWrite},
+ * which also reports it to the audit. Runs are kept elsewhere ({@code WorkflowInstanceRepository}) and are not checked here.
  */
 public final class AccessCheckedWorkflowRepository implements WorkflowDataRepository {
 
     private final WorkflowDataRepository workflowDataRepository;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final DefinitionWrite write;
 
-    public AccessCheckedWorkflowRepository(WorkflowDataRepository workflowDataRepository,
-                                           Supplier<Optional<AccessGuard>> guard) {
+    public AccessCheckedWorkflowRepository(WorkflowDataRepository workflowDataRepository, AccessGuard guard) {
         this.workflowDataRepository = workflowDataRepository;
-        this.guard = guard;
+        this.write = new DefinitionWrite(guard);
     }
-
 
     @Override
     public List<String> listIds() {
@@ -44,29 +41,22 @@ public final class AccessCheckedWorkflowRepository implements WorkflowDataReposi
         return workflowDataRepository.findById(id);
     }
 
+    /** Its id is its name: one that exists is changed, any other created. */
     @Override
     public void save(String id, WorkflowData workflow) {
-        manage(id);
-        workflowDataRepository.save(id, workflow);
+        AccessResource.Workflow resource = AccessResource.Workflow.of(id);
+        write.save(exists(id) ? Optional.of(resource) : Optional.empty(), resource,
+                () -> workflowDataRepository.save(id, workflow));
     }
 
     /** Asked before the store is, whether there is one of that id or not: the answer tells nothing of what exists. */
     @Override
     public boolean delete(String id) {
-        manage(id);
-        boolean deleted = workflowDataRepository.delete(id);
-        if (deleted) {
-            guard.get().ifPresent(found -> found.deleted(AccessResource.Workflow.of(id)));
-        }
-        return deleted;
+        return write.delete(AccessResource.Workflow.of(id), () -> workflowDataRepository.delete(id));
     }
 
     @Override
     public boolean exists(String id) {
         return workflowDataRepository.exists(id);
-    }
-
-    private void manage(String id) {
-        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE, AccessResource.Workflow.of(id)));
     }
 }

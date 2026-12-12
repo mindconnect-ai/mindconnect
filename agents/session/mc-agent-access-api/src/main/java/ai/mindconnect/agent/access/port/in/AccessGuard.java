@@ -44,4 +44,11 @@ public interface AccessGuard {
      */
     default void deleted(AccessResource what) {
     }
+
+    /**
+     * The definition {@code what} was written, as {@code change} says — created, changed, renamed, deleted — by
+     * whoever the current work runs for: for the audit trail. By default nothing happens, as for {@link #renamed}.
+     */
+    default void changed(AccessResource what, String change) {
+    }
 }

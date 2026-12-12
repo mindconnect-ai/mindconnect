@@ -62,7 +62,7 @@ class MigrationServiceSkillAccessTest {
         }
     };
     private final SkillRepository skills = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
-            () -> Optional.of(managersManage));
+            managersManage);
     private final MigrationService service = new MigrationService(new InMemoryLlmConfigRepository(TenantScope.local()),
             new RepositoryAgentManagement(new InMemoryAgentRepository(scope)), skills,
             new InMemoryWorkflowDataRepository(),

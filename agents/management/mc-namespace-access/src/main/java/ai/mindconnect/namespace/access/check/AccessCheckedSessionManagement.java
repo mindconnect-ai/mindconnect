@@ -31,25 +31,25 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  * may use where the model is not the stored agent's own. A session it may not {@link AccessAction#READ read} is one that does
  * not exist — absent from every list, empty where a find answers, "There is no session" where a call needs
  * one — so nothing tells it is there; one it may read but not change or delete refuses with
- * {@link AccessDeniedException}. The guard and the scope are asked at each call; where no guard is installed,
- * nothing is checked. Work that must see and change everything runs as the system, in a scope without a user.
+ * {@link AccessDeniedException}. The access plugin decorates the registry's session management with it
+ * ({@link AccessCheck}). Work that must see and change everything runs as the system, in a scope without a user.
  */
 final class AccessCheckedSessionManagement implements SessionManagement {
 
     private final SessionManagement sessionManagement;
     private final Supplier<AgentRepository> agentRepository;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
     private final ScopeSupplier scope;
 
     /**
      * @param sessionManagement the sessions themselves, unchecked
      * @param agentRepository   the stored agents, where a stored agent is looked up for the check, whoever may
      *                          read it; asked for only then
-     * @param guard             the installation's guard, looked up at each call; none checks nothing
+     * @param guard             the installation's guard
      * @param scope             whose user the current work runs for
      */
     AccessCheckedSessionManagement(SessionManagement sessionManagement, Supplier<AgentRepository> agentRepository,
-                                   Supplier<Optional<AccessGuard>> guard, ScopeSupplier scope) {
+                                   AccessGuard guard, ScopeSupplier scope) {
         this.sessionManagement = sessionManagement;
         this.agentRepository = agentRepository;
         this.guard = guard;
@@ -217,15 +217,13 @@ final class AccessCheckedSessionManagement implements SessionManagement {
         if (agent == null) {
             return;
         }
-        guard.get().ifPresent(found -> {
-            if (agent.name() != null) {
-                found.require(AccessAction.USE, AccessResource.Agent.of(agent.name()));
-            }
-            String model = agent.modelSettings() == null ? null : agent.modelSettings().model();
-            if (model != null && !ownModel(agent.name(), model)) {
-                found.require(AccessAction.USE, AccessResource.LlmConfig.of(model));
-            }
-        });
+        if (agent.name() != null) {
+            guard.require(AccessAction.USE, AccessResource.Agent.of(agent.name()));
+        }
+        String model = agent.modelSettings() == null ? null : agent.modelSettings().model();
+        if (model != null && !ownModel(agent.name(), model)) {
+            guard.require(AccessAction.USE, AccessResource.LlmConfig.of(model));
+        }
     }
 
     /** Whether the stored agent named {@code name} runs on {@code model}. */
@@ -237,16 +235,15 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     private List<ManagedSession> readable(List<ManagedSession> sessions) {
-        return guard.get().map(found -> sessions.stream()
-                .filter(session -> found.allows(AccessAction.READ, resource(session))).toList()).orElse(sessions);
+        return sessions.stream().filter(this::reads).toList();
     }
 
     private boolean reads(ManagedSession session) {
-        return guard.get().map(found -> found.allows(AccessAction.READ, resource(session))).orElse(true);
+        return guard.allows(AccessAction.READ, resource(session));
     }
 
     private void requireAccess(AccessAction action, AccessResource what) {
-        guard.get().ifPresent(found -> found.require(action, what));
+        guard.require(action, what);
     }
 
     private static AccessResource.Session resource(ManagedSession session) {

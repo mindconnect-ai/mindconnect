@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -20,14 +19,14 @@ final class AccessCheckedAgentResolver implements AgentResolver {
 
     private final AgentResolver agentResolver;
     private final UserId user;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
 
     /**
      * @param agentResolver the session's managed agents, unchecked
      * @param user          the session's user; {@code null} for the system
-     * @param guard         the installation's guard, looked up at each call
+     * @param guard         the installation's guard
      */
-    AccessCheckedAgentResolver(AgentResolver agentResolver, UserId user, Supplier<Optional<AccessGuard>> guard) {
+    AccessCheckedAgentResolver(AgentResolver agentResolver, UserId user, AccessGuard guard) {
         this.agentResolver = agentResolver;
         this.user = user;
         this.guard = guard;
@@ -44,7 +43,6 @@ final class AccessCheckedAgentResolver implements AgentResolver {
     }
 
     private boolean usable(AgentDefinition agent) {
-        return guard.get().map(found -> found.allows(user, AccessAction.USE, AccessResource.Agent.of(agent.name())))
-                .orElse(true);
+        return guard.allows(user, AccessAction.USE, AccessResource.Agent.of(agent.name()));
     }
 }

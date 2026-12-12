@@ -90,6 +90,11 @@ public final class ScopedAccessGuard implements AccessGuard {
                 ns -> ns.withoutGrants(kind, AccessGrant.nameOf(what))));
     }
 
+    @Override
+    public void changed(AccessResource what, String change) {
+        policy.changed(AccessChange.of(principalResolver.principalOf(scope.get()), what, change));
+    }
+
     /** Saves {@code edit} of the grants where it changes any, and tells the policy. */
     private void keep(AccessResource what, String change, UnaryOperator<NamespaceDefinition> edit) {
         Scope current = scope.get();

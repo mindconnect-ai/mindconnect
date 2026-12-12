@@ -2,9 +2,7 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
-import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
@@ -18,28 +16,22 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
  * refused with {@link AccessDeniedException} otherwise; the system, which seeding and start-up run as, may. A
  * rename or a delete is told to the {@link AccessGuard}, so that the grants on the config's name go with it.
  * Reading is not checked: a config's grant restricts choosing it as a model, which the sessions ask. The LLM
- * area knows no access, so the registry's store is decorated with this one ({@link AccessCheck}); where
- * no guard is installed nothing is checked or told.
+ * area knows no access, so the access plugin decorates the registry's store with this one ({@link AccessCheck});
+ * each write goes through a {@link DefinitionWrite}, which also reports it to the audit.
  */
 public final class AccessCheckedLlmConfigRepository implements LlmConfigRepository {
 
     private final LlmConfigRepository llmConfigRepository;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final DefinitionWrite write;
 
-    public AccessCheckedLlmConfigRepository(LlmConfigRepository llmConfigRepository,
-                                            Supplier<Optional<AccessGuard>> guard) {
+    public AccessCheckedLlmConfigRepository(LlmConfigRepository llmConfigRepository, AccessGuard guard) {
         this.llmConfigRepository = llmConfigRepository;
-        this.guard = guard;
+        this.write = new DefinitionWrite(guard);
     }
 
-    /** A stored config may be changed by who may manage it as stored, a new one by who may manage it as given. */
     @Override
     public void save(LlmConfig config) {
-        Optional<LlmConfig> before = config.id() == null ? Optional.empty() : llmConfigRepository.findById(config.id());
-        manage(guard, before.orElse(config).name());
-        llmConfigRepository.save(config);
-        before.ifPresent(stored -> guard.get().ifPresent(found ->
-                found.renamed(AccessResource.LlmConfig.of(stored.name()), AccessResource.LlmConfig.of(config.name()))));
+        write.save(stored(config.id()), AccessResource.LlmConfig.of(config.name()), () -> llmConfigRepository.save(config));
     }
 
     @Override
@@ -59,10 +51,7 @@ public final class AccessCheckedLlmConfigRepository implements LlmConfigReposito
 
     @Override
     public void deleteById(LlmConfigId id) {
-        Optional<LlmConfig> before = llmConfigRepository.findById(id);
-        before.ifPresent(stored -> manage(guard, stored.name()));
-        llmConfigRepository.deleteById(id);
-        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(AccessResource.LlmConfig.of(gone.name()))));
+        write.delete(stored(id), () -> llmConfigRepository.deleteById(id));
     }
 
     @Override
@@ -70,8 +59,8 @@ public final class AccessCheckedLlmConfigRepository implements LlmConfigReposito
         return llmConfigRepository.findResolvedByName(name);
     }
 
-    /** @throws AccessDeniedException unless whoever the work runs for may manage the config of that name */
-    static void manage(Supplier<Optional<AccessGuard>> guard, String configName) {
-        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE, AccessResource.LlmConfig.of(configName)));
+    private Optional<AccessResource.LlmConfig> stored(LlmConfigId id) {
+        return id == null ? Optional.empty()
+                : llmConfigRepository.findById(id).map(stored -> AccessResource.LlmConfig.of(stored.name()));
     }
 }

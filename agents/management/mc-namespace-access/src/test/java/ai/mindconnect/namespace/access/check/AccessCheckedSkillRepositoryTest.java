@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -79,7 +78,7 @@ class AccessCheckedSkillRepositoryTest {
         }
     };
     private final SkillRepository raw = new InMemorySkillRepository(scope);
-    private final SkillRepository skills = new AccessCheckedSkillRepository(raw, () -> Optional.of(guard));
+    private final SkillRepository skills = new AccessCheckedSkillRepository(raw, guard);
 
     private static Skill skill(String name) {
         return Skill.create(name, "Use when " + name, "Do it.", List.of());
@@ -133,21 +132,6 @@ class AccessCheckedSkillRepositoryTest {
             return null;
         });
         assertThat(raw.findAll()).extracting(Skill::name).containsExactly("by-the-system", "hotfix");
-    }
-
-    @Test
-    void without_a_guard_everybody_reads_saves_and_deletes() throws Exception {
-        SkillRepository unguarded = new AccessCheckedSkillRepository(raw, Optional::empty);
-        raw.save(skill(SECRET));
-
-        Skill saved = as(BEN, () -> unguarded.save(skill("release")));
-
-        assertThat(as(BEN, unguarded::findAll)).extracting(Skill::name).containsExactly("release", SECRET);
-        as(BEN, () -> {
-            unguarded.deleteById(saved.id());
-            return null;
-        });
-        assertThat(raw.findAll()).extracting(Skill::name).containsExactly(SECRET);
     }
 
     @Test

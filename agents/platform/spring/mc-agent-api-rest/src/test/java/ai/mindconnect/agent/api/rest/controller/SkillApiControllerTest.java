@@ -11,7 +11,6 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
-import ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.MediaType;
@@ -49,7 +48,7 @@ class SkillApiControllerTest {
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
     private final SkillApiController controller = new SkillApiController(new SkillService(
-            new AccessCheckedSkillRepository(repository, Optional::empty),
+            repository,
             () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))));
 
     private static SkillEdit request(String name) {

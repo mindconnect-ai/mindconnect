@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +14,7 @@ class AccessCheckedWorkflowRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
     private final WorkflowDataRepository workflows = new AccessCheckedWorkflowRepository(
-            new InMemoryWorkflowDataRepository(), () -> Optional.of(guard));
+            new InMemoryWorkflowDataRepository(), guard);
 
     @Test
     void a_delete_is_told_a_save_and_a_delete_of_nothing_are_not() {

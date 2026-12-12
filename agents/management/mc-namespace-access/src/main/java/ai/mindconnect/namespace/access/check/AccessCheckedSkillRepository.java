@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -17,18 +16,20 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
  * system where the scope has none — whoever asks: the REST API, the admin UI, an installer. A skill the
  * installation's {@link AccessGuard} does not let them {@link AccessAction#READ read} is not there for them;
  * saving and deleting one needs {@link AccessAction#MANAGE} and refuses with {@link AccessDeniedException}
- * otherwise. A rename or a delete is told to the guard, so that the grants on the skill's name go with it; the
- * name rules are the store's. Every store of skills the registry offers is wrapped in it; the guard is asked at each call, and
- * where none is installed nothing is checked.
+ * otherwise. A rename or a delete is told to the guard, so that the grants on the skill's name go with it; each
+ * write goes through a {@link DefinitionWrite}, which also reports it to the audit. The name rules are the
+ * store's. The access plugin decorates the registry's store of skills with it ({@link AccessCheck}).
  */
 public final class AccessCheckedSkillRepository implements SkillRepository {
 
     private final SkillRepository skillRepository;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
+    private final DefinitionWrite write;
 
-    public AccessCheckedSkillRepository(SkillRepository skillRepository, Supplier<Optional<AccessGuard>> guard) {
+    public AccessCheckedSkillRepository(SkillRepository skillRepository, AccessGuard guard) {
         this.skillRepository = skillRepository;
         this.guard = guard;
+        this.write = new DefinitionWrite(guard);
     }
 
     @Override
@@ -46,30 +47,23 @@ public final class AccessCheckedSkillRepository implements SkillRepository {
         return skillRepository.findByName(name).filter(this::reads);
     }
 
-    /** A stored skill may be changed by who may manage it as stored, a new one by who may manage it as given. */
     @Override
     public Skill save(Skill skill) {
-        Optional<Skill> before = skill.id() == null ? Optional.empty() : skillRepository.findById(skill.id());
-        manage(before.orElse(skill));
-        Skill saved = skillRepository.save(skill);
-        before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(saved))));
-        return saved;
+        return write.save(stored(skill.id()), resource(skill), () -> skillRepository.save(skill));
     }
 
     @Override
     public void deleteById(SkillId id) {
-        Optional<Skill> before = skillRepository.findById(id);
-        before.ifPresent(this::manage);
-        skillRepository.deleteById(id);
-        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(resource(gone))));
+        write.delete(stored(id), () -> skillRepository.deleteById(id));
     }
 
-    private void manage(Skill skill) {
-        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE, resource(skill)));
+    /** The skill as stored, whoever may read it, for the check. */
+    private Optional<AccessResource.Skill> stored(SkillId id) {
+        return id == null ? Optional.empty() : skillRepository.findById(id).map(AccessCheckedSkillRepository::resource);
     }
 
     private boolean reads(Skill skill) {
-        return guard.get().map(found -> found.allows(AccessAction.READ, resource(skill))).orElse(true);
+        return guard.allows(AccessAction.READ, resource(skill));
     }
 
     private static AccessResource.Skill resource(Skill skill) {

@@ -54,7 +54,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -129,18 +128,18 @@ class NamespaceSeedingTest {
         // LLM configs and workflows checked as the starter checks the application's beans.
         llm = new AccessCheckedLlmConfigRepository(perNamespace(LlmConfigRepository.class,
                 ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))),
-                () -> Optional.of(systemManages()));
+                systemManages());
         AgentManagement agents = new GuardedRepositories.ManagedAgents(perNamespace(
                 AgentManagement.class,
                 ns -> agentStores.computeIfAbsent(ns, n -> agentStore())), guard);
         // Checked as the registry checks them, by a guard that lets the system alone manage a skill.
         skills = new GuardedRepositories.Skills(new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
                 ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))),
-                () -> Optional.of(systemManages())), guard);
+                systemManages()), guard);
         workflows = new AccessCheckedWorkflowRepository(perNamespace(
                 WorkflowDataRepository.class,
                 ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())),
-                () -> Optional.of(systemManages()));
+                systemManages());
         InstalledSeedRepository installed = perNamespace(InstalledSeedRepository.class,
                 ns -> ledgers.computeIfAbsent(ns, n -> new InMemoryInstalledSeedRepository()));
         ExtensionActivationRepository activations = perNamespace(ExtensionActivationRepository.class,

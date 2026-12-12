@@ -11,7 +11,6 @@ import java.util.concurrent.Callable;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -61,7 +60,7 @@ class AccessCheckedSessionManagementTest {
             LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, List.of()),
             scope);
     private final SessionManagement checked = new AccessCheckedSessionManagement(raw, () -> agentRepository,
-            () -> Optional.<AccessGuard>of(new RuleGuard(scope)), scope);
+            new RuleGuard(scope), scope);
 
     private SessionId adasSession() {
         SessionId id = SessionId.random();
@@ -168,14 +167,5 @@ class AccessCheckedSessionManagementTest {
                 helper.definition().withModel(RuleGuard.PREMIUM)))).isInstanceOf(AccessDeniedException.class);
         assertThat(as(BEN, () -> checked.changeAgent(bens.id(), helper.definition().withInstructions("Be brief.")))
                 .id()).as("its own model with another prompt").isEqualTo(bens.id());
-    }
-
-    @Test
-    void without_a_guard_nothing_is_checked() throws Exception {
-        SessionId adas = adasSession();
-        SessionManagement unguarded = new AccessCheckedSessionManagement(raw, () -> agentRepository, Optional::empty, scope);
-
-        assertThat(as(BEN, () -> unguarded.findSession(adas))).isPresent();
-        assertThat(as(BEN, () -> unguarded.rename(adas, "Ben's")).title()).contains("Ben's");
     }
 }

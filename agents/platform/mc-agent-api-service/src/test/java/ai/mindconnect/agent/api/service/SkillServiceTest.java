@@ -18,7 +18,6 @@ import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillReposit
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
-import ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
@@ -41,8 +40,7 @@ class SkillServiceTest {
     void setUp() throws Exception {
         Path alices = Files.createDirectories(dir.resolve("alice"));
         Files.writeString(alices.resolve("notes.md"), "---\ndescription: Use when taking notes\n---\nWrite them down.");
-        service = new SkillService(new AccessCheckedSkillRepository(new InMemorySkillRepository(ScopeSupplier.local()),
-                Optional::empty), () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString())));
+        service = new SkillService(new InMemorySkillRepository(ScopeSupplier.local()), () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString())));
     }
 
     private static SkillEdit edit(String name, String instructions) {

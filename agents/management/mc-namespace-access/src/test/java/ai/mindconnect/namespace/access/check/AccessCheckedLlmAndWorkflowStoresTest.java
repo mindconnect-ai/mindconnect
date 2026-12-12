@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -74,7 +72,7 @@ class AccessCheckedLlmAndWorkflowStoresTest {
 
     @Test
     void the_manager_and_the_system_write_them() {
-        Stores stores = new Stores(() -> Optional.of(guard));
+        Stores stores = new Stores(guard);
         for (UserId who : new UserId[]{MANAGER, null}) {
             caller.set(who);
             LlmConfig opus = stores.configs.save(config("opus"));
@@ -90,7 +88,7 @@ class AccessCheckedLlmAndWorkflowStoresTest {
 
     @Test
     void a_plain_user_writes_none_of_them_but_reads_them_all() {
-        Stores stores = new Stores(() -> Optional.of(guard));
+        Stores stores = new Stores(guard);
         LlmConfig opus = stores.configs.save(config("opus"));
         LlmPrice price = stores.prices.save(price("opus"));
         stores.workflows.save("payroll", new WorkflowData());
@@ -117,17 +115,6 @@ class AccessCheckedLlmAndWorkflowStoresTest {
         assertThat(stores.workflows.findById("payroll")).isPresent();
     }
 
-    @Test
-    void without_a_guard_everybody_writes_them() {
-        Stores stores = new Stores(Optional::empty);
-        caller.set(BEN);
-
-        LlmConfig opus = stores.configs.save(config("opus"));
-        stores.prices.save(price("opus"));
-        stores.workflows.save("payroll", new WorkflowData());
-        assertThat(stores.configs.delete(opus.id())).isTrue();
-    }
-
     private final class Stores {
         final LlmConfigService configs;
         final LlmConfigRepository configStore;
@@ -135,7 +122,7 @@ class AccessCheckedLlmAndWorkflowStoresTest {
         final LlmPriceRepository priceStore;
         final WorkflowDataRepository workflows;
 
-        Stores(Supplier<Optional<AccessGuard>> guard) {
+        Stores(AccessGuard guard) {
             configStore = new AccessCheckedLlmConfigRepository(storedConfigs, guard);
             priceStore = new AccessCheckedLlmPriceRepository(storedPrices, guard);
             // The registry's services are made on its stores, which are the checked ones.

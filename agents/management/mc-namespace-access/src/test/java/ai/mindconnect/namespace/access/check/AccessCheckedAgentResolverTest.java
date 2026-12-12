@@ -1,9 +1,7 @@
 package ai.mindconnect.namespace.access.check;
 
-import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -29,7 +27,7 @@ class AccessCheckedAgentResolverTest {
 
     private AgentResolver forSessionOf(UserId user) {
         return new AccessCheckedAgentResolver(new ActiveAgentResolver(agents), user,
-                () -> Optional.<AccessGuard>of(new RuleGuard(scope)));
+                new RuleGuard(scope));
     }
 
     private void stored(String name) {
@@ -49,13 +47,5 @@ class AccessCheckedAgentResolverTest {
         AgentResolver adas = forSessionOf(OWNER);
         assertThat(adas.all()).extracting(AgentDefinition::name).containsExactlyInAnyOrder("helper", RuleGuard.VAULT);
         assertThat(adas.resolve(RuleGuard.VAULT)).isPresent();
-    }
-
-    @Test
-    void without_a_guard_every_active_agent_is_called() {
-        stored(RuleGuard.VAULT);
-
-        assertThat(new AccessCheckedAgentResolver(new ActiveAgentResolver(agents), UserId.of("ben"), Optional::empty)
-                .resolve(RuleGuard.VAULT)).isPresent();
     }
 }

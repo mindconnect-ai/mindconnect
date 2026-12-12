@@ -98,7 +98,7 @@ class AccessCheckedVectorStoreServiceTest {
     void setUp() {
         // Without a guard the plugin's service checks nothing: this one checks, and knows Alice's chat.
         stores = new AccessCheckedVectorStoreService(registry(null).get(VectorStoreService.class),
-                () -> Optional.of(guard), chat -> Optional.ofNullable(Map.of(ALICES_CHAT, ALICE,
+                guard, chat -> Optional.ofNullable(Map.of(ALICES_CHAT, ALICE,
                         SessionId.of("bobs-chat"), BOB, SessionId.of("managers-chat"), MANAGER).get(chat)));
         stores.saveDefinition(definition("handbook", StoreScope.GLOBAL, null));
         stores.saveDefinition(definition("secret", StoreScope.GLOBAL, null));

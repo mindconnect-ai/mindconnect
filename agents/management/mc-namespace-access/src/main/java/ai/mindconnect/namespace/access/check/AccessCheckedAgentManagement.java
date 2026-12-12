@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
@@ -19,17 +18,19 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
  * agent it may not {@link AccessAction#READ read} does not exist to it; creating, changing, copying and
  * deleting one needs {@link AccessAction#MANAGE}, by the default rules the namespace's managers', and refuses
  * with {@link AccessDeniedException} otherwise. A rename or a delete is told to the guard, so that the grants
- * on the agent's name go with it. It is the only agent management the registry hands out; the guard is asked
- * at each call, and where none is installed nothing is checked.
+ * on the agent's name go with it. The access plugin decorates the registry's agent management with it
+ * ({@link AccessCheck}); each write goes through a {@link DefinitionWrite}, which also reports it to the audit.
  */
 final class AccessCheckedAgentManagement implements AgentManagement {
 
     private final AgentManagement agentManagement;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
+    private final DefinitionWrite write;
 
-    AccessCheckedAgentManagement(AgentManagement agentManagement, Supplier<Optional<AccessGuard>> guard) {
+    AccessCheckedAgentManagement(AgentManagement agentManagement, AccessGuard guard) {
         this.agentManagement = agentManagement;
         this.guard = guard;
+        this.write = new DefinitionWrite(guard);
     }
 
     @Override
@@ -49,54 +50,36 @@ final class AccessCheckedAgentManagement implements AgentManagement {
 
     @Override
     public ManagedAgent create(ManagedAgent agent) {
-        manage(agent);
-        return agentManagement.create(agent);
+        return write.save(Optional.empty(), resource(agent), () -> agentManagement.create(agent));
     }
 
     @Override
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
-        return checked(id, () -> agentManagement.update(id, expectedVersion, change));
+        return write.update(stored(id), () -> agentManagement.update(id, expectedVersion, change), AccessCheckedAgentManagement::resource);
     }
 
     @Override
     public ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change) {
-        return checked(id, () -> agentManagement.update(id, change));
-    }
-
-    /** The change once the agent may be managed; a rename takes the grants on its name along. */
-    private ManagedAgent checked(AgentId id, Supplier<ManagedAgent> change) {
-        Optional<ManagedAgent> before = agentManagement.findAgentById(id);
-        before.ifPresent(this::manage);
-        ManagedAgent after = change.get();
-        before.ifPresent(stored -> guard.get().ifPresent(found -> found.renamed(resource(stored), resource(after))));
-        return after;
+        return write.update(stored(id), () -> agentManagement.update(id, change), AccessCheckedAgentManagement::resource);
     }
 
     @Override
     public ManagedAgent copy(AgentId id) {
-        manage(id);
-        return agentManagement.copy(id);
+        return write.copy(stored(id), () -> agentManagement.copy(id), AccessCheckedAgentManagement::resource);
     }
 
     @Override
     public void delete(AgentId id) {
-        Optional<ManagedAgent> before = agentManagement.findAgentById(id);
-        before.ifPresent(this::manage);
-        agentManagement.delete(id);
-        before.ifPresent(gone -> guard.get().ifPresent(found -> found.deleted(resource(gone))));
+        write.delete(stored(id), () -> agentManagement.delete(id));
     }
 
-    /** One that does not exist is the management's to refuse, as it does for everybody. */
-    private void manage(AgentId id) {
-        agentManagement.findAgentById(id).ifPresent(this::manage);
-    }
-
-    private void manage(ManagedAgent agent) {
-        guard.get().ifPresent(found -> found.require(AccessAction.MANAGE, resource(agent)));
+    /** The agent as stored, whoever may read it, for the check. */
+    private Optional<AccessResource.Agent> stored(AgentId id) {
+        return agentManagement.findAgentById(id).map(AccessCheckedAgentManagement::resource);
     }
 
     private boolean reads(ManagedAgent agent) {
-        return guard.get().map(found -> found.allows(AccessAction.READ, resource(agent))).orElse(true);
+        return guard.allows(AccessAction.READ, resource(agent));
     }
 
     private static AccessResource.Agent resource(ManagedAgent agent) {

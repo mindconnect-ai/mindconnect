@@ -1,6 +1,5 @@
 package ai.mindconnect.namespace.access.check;
 
-import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.port.in.AccessGuard;
@@ -21,8 +20,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 /**
  * The one list of what the registry hands out checked: each service or store that keeps definitions or
  * sessions, decorated whoever provides it, so that every door — the management API, REST, the UIs, an
- * installer, the runtime — asks the same questions. The core registers them as they are; without the access
- * plugin nothing here runs and nothing is checked.
+ * installer, the runtime — asks the same questions, of the registry's {@link AccessGuard}. The core registers
+ * them as they are; without the access plugin nothing here runs and nothing is checked.
  */
 public final class AccessCheck {
 
@@ -30,21 +29,21 @@ public final class AccessCheck {
     }
 
     public static void install(PluginRegistry registry) {
-        Supplier<Optional<AccessGuard>> guard = () -> registry.find(AccessGuard.class);
-        registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard));
+        Supplier<AccessGuard> guard = registry.supplier(AccessGuard.class);
+        registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard.get()));
         registry.decorate(SessionManagement.class, sessions -> new AccessCheckedSessionManagement(sessions,
-                registry.supplier(AgentRepository.class), guard,
+                registry.supplier(AgentRepository.class), guard.get(),
                 registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
         // Whoever the turn runs for, the session's user is asked.
         registry.decorate(ManagedAgentResolver.class, agents -> session -> new AccessCheckedAgentResolver(
-                agents.forSession(session), session.userId(), guard));
-        registry.decorate(SkillRepository.class, skills -> new AccessCheckedSkillRepository(skills, guard));
+                agents.forSession(session), session.userId(), guard.get()));
+        registry.decorate(SkillRepository.class, skills -> new AccessCheckedSkillRepository(skills, guard.get()));
         // The user of a chat's upload store is known from the chat's session.
-        registry.decorate(VectorStoreService.class, stores -> new AccessCheckedVectorStoreService(stores, guard,
+        registry.decorate(VectorStoreService.class, stores -> new AccessCheckedVectorStoreService(stores, guard.get(),
                 chat -> registry.find(SessionRepository.class).flatMap(sessions -> sessions.findById(chat))
                         .map(Session::userId)));
-        registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard));
-        registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard));
-        registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard));
+        registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard.get()));
+        registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard.get()));
+        registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get()));
     }
 }

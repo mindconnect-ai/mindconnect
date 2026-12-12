@@ -16,7 +16,6 @@ import ai.mindconnect.vectorstore.port.in.VectorStore;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * One store as {@link AccessCheckedVectorStoreService} hands it out, to a caller who may read it: searching
@@ -26,10 +25,9 @@ final class AccessCheckedVectorStore implements VectorStore {
 
     private final VectorStore store;
     private final AccessResource.VectorStore resource;
-    private final Supplier<Optional<AccessGuard>> guard;
+    private final AccessGuard guard;
 
-    AccessCheckedVectorStore(VectorStore store, AccessResource.VectorStore resource,
-                             Supplier<Optional<AccessGuard>> guard) {
+    AccessCheckedVectorStore(VectorStore store, AccessResource.VectorStore resource, AccessGuard guard) {
         this.store = store;
         this.resource = resource;
         this.guard = guard;
@@ -133,6 +131,6 @@ final class AccessCheckedVectorStore implements VectorStore {
     }
 
     private void require(AccessAction action) {
-        guard.get().ifPresent(found -> found.require(action, resource));
+        guard.require(action, resource);
     }
 }

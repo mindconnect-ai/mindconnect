@@ -2,7 +2,6 @@ package ai.mindconnect.namespace.access.check;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -23,11 +22,11 @@ class AccessCheckedLlmConfigRepositoryTest {
 
     private final RecordingAccessGuard guard = new RecordingAccessGuard();
     private final LlmConfigService configs = new DefaultLlmConfigService(new AccessCheckedLlmConfigRepository(
-            new InMemoryLlmConfigRepository(TenantScope.local()), () -> Optional.of(guard)),
+            new InMemoryLlmConfigRepository(TenantScope.local()), guard),
             new InMemoryLlmPriceRepository(TenantScope.local()));
 
     @Test
-    void a_new_config_is_no_rename_a_changed_name_is_and_a_delete_is_told() {
+    void a_new_config_is_no_rename_a_changed_name_is_a_delete_is_told_and_each_write_is_audited() {
         LlmConfig saved = configs.save(LlmConfig.of("opus", StandardLlmModelProvider.ANTHROPIC, "claude-opus-5")
                 .withApiKey("key"));
         LlmConfig changed = configs.save(saved.withApiKey("other"));
@@ -37,8 +36,9 @@ class AccessCheckedLlmConfigRepositoryTest {
         assertThat(configs.delete(LlmConfigId.of("gone"))).isFalse();
 
         assertThat(guard.told).containsExactly(
-                "renamed LlmConfig[name=opus] to LlmConfig[name=opus]",
                 "renamed LlmConfig[name=opus] to LlmConfig[name=opus-5]",
                 "deleted LlmConfig[name=opus-5]");
+        assertThat(guard.audited).containsExactly("opus created", "opus changed", "opus-5 renamed from opus",
+                "opus-5 deleted");
     }
 }

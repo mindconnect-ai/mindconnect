@@ -32,14 +32,8 @@ class SkillUiServiceTest {
     }
 
     private static ai.mindconnect.agent.api.service.SkillService skillService(SkillRepository repository) {
-        return new ai.mindconnect.agent.api.service.SkillService(checked(repository),
+        return new ai.mindconnect.agent.api.service.SkillService(repository,
                 () -> Optional.of(ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off")));
-    }
-
-    /** The store as the registry hands it out, refusing a name the runtime could not work with. */
-    private static SkillRepository checked(SkillRepository repository) {
-        return new ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository(repository,
-                Optional::empty);
     }
 
     private static Skill stored(String name, boolean enabled) {

@@ -14,7 +14,7 @@ public interface AccessAuditListener {
 
     void decided(AccessDecision decision);
 
-    /** Told a change to a namespace's groups or to the grants on one of its definitions, once it is saved. */
+    /** Told a change to a namespace's groups, to the grants on one of its definitions or to the definition, once saved. */
     default void changed(AccessChange change) {
     }
 }
