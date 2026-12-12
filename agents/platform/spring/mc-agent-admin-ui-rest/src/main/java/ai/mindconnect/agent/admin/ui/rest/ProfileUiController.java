@@ -6,6 +6,7 @@ import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.admin.setup.UserTools;
 import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
+import ai.mindconnect.agent.admin.ui.service.UserToolUiService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
@@ -71,7 +72,7 @@ public class ProfileUiController {
     private ToolConnections toolConnections;
     /** What this user keeps in their own tool account; null on a host that keeps none. */
     private UserTools userToolsUi;
-    private UserToolUiController userToolUiController;
+    private UserToolUiService userToolUiService;
     /** Null leaves the "Memory" tab out. */
     private UserMemoryUiController memoryUi;
     /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
@@ -100,12 +101,12 @@ public class ProfileUiController {
     @org.springframework.beans.factory.annotation.Autowired
     void optionalParts(org.springframework.beans.factory.ObjectProvider<ToolConnections> toolConnections,
                        org.springframework.beans.factory.ObjectProvider<UserTools> userTools,
-                       org.springframework.beans.factory.ObjectProvider<UserToolUiController> userToolRows,
+                       org.springframework.beans.factory.ObjectProvider<UserToolUiService> userToolRows,
                        org.springframework.beans.factory.ObjectProvider<UserTimeZone> userTimeZone,
                        org.springframework.beans.factory.ObjectProvider<UserMemoryUiController> memoryUi) {
         this.toolConnections = toolConnections.getIfAvailable();
         this.userToolsUi = userTools.getIfAvailable();
-        this.userToolUiController = userToolRows.getIfAvailable();
+        this.userToolUiService = userToolRows.getIfAvailable();
         this.memoryUi = memoryUi.getIfAvailable();
         timeZones(userTimeZone.getIfAvailable());
     }
@@ -139,7 +140,7 @@ public class ProfileUiController {
                         namespaceService.defaultIsOpen(), scope.namespace()),
                 new ProfilePage.ToolSetup(connectionCards(id),
                         toolConnections != null && toolConnections.available(),
-                        userToolUiController == null ? List.of() : userToolUiController.rows(id),
+                        userToolUiService == null ? List.of() : userToolUiService.rows(id),
                         userToolsUi == null ? java.util.Map.of() : userToolsUi.catalogue(),
                         userToolsUi != null && userToolsUi.available()))
                 .timeZone(userTimeZone.zoneOf(id))

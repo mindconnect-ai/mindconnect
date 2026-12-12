@@ -1,6 +1,10 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
 import ai.mindconnect.agent.UserId;
@@ -16,13 +20,6 @@ import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,28 +36,27 @@ import java.util.Set;
  * rendered by a tool — the dialog is built from the provider's
  * {@link Schema}, so a new provider costs no work here.
  */
-@RestController
-@RequestMapping(ConnectionsComponent.API)
-public class ConnectionUiController {
+@UiEndpoint(name = "Connection", value = ConnectionsComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
+public class ConnectionUiService {
 
     static final String DIALOG_ID = "connection-dialog";
 
     private final ToolConnections connections;
 
-    public ConnectionUiController(ToolConnections connections) {
+    public ConnectionUiService(ToolConnections connections) {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 
-    @GetMapping("/{provider}/new")
-    public UiPatch newConnection(@PathVariable("provider") String provider) {
+    @UiGet("/{provider}/new")
+    public UiPatch newConnection(String provider) {
         return connections.spec(provider)
                 .map(spec -> dialog("Connect " + spec.title(),
                         ConnectionsComponent.form(spec, null, null)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(provider)));
     }
 
-    @GetMapping("/{id}/edit")
-    public UiPatch edit(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiGet("/{id}/edit")
+    public UiPatch edit(@UiValue UserId me, String id) {
         return found(me, id)
                 .map(connection -> connections.spec(connection.provider())
                         .map(spec -> dialog("Edit " + connection.label(),
@@ -74,8 +70,8 @@ public class ConnectionUiController {
      * connections that were made by signing in; the sign-in itself checks
      * that again, since its link can be typed by hand.
      */
-    @GetMapping("/{id}/reconnect")
-    public UiPatch reconnect(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiGet("/{id}/reconnect")
+    public UiPatch reconnect(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -90,9 +86,9 @@ public class ConnectionUiController {
     }
 
     // Under /add/…: a provider and a connection id are both one path segment.
-    @PostMapping("/add/{provider}")
-    public UiPatch add(@CurrentUser UserId me, @PathVariable("provider") String provider,
-                       @RequestBody Map<String, Object> raw) {
+    @UiPost("/add/{provider}")
+    public UiPatch add(@UiValue UserId me, String provider,
+                       Map<String, Object> raw) {
         ConnectionSpec spec = connections.spec(provider).orElse(null);
         ConnectionService service = connections.service().orElse(null);
         if (spec == null || service == null) {
@@ -122,9 +118,9 @@ public class ConnectionUiController {
      * by signing in is only renamed — its form has nothing else, and its
      * token and app registration must survive the save.
      */
-    @PostMapping("/{id}")
-    public UiPatch update(@CurrentUser UserId me, @PathVariable("id") String id,
-                          @RequestBody Map<String, Object> raw) {
+    @UiPost("/{id}")
+    public UiPatch update(@UiValue UserId me, String id,
+                          Map<String, Object> raw) {
         Connection stored = found(me, id).orElse(null);
         ConnectionService service = connections.service().orElse(null);
         if (stored == null || service == null) {
@@ -154,8 +150,8 @@ public class ConnectionUiController {
         }
     }
 
-    @PostMapping("/{id}/test")
-    public UiPatch test(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiPost("/{id}/test")
+    public UiPatch test(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -171,8 +167,8 @@ public class ConnectionUiController {
     }
 
     /** Makes one the default: what a call takes when it names none. */
-    @PostMapping("/{id}/default")
-    public UiPatch makeDefault(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiPost("/{id}/default")
+    public UiPatch makeDefault(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -185,8 +181,8 @@ public class ConnectionUiController {
     }
 
     /** The next one takes over as default. */
-    @DeleteMapping("/{id}")
-    public UiPatch remove(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiDelete("/{id}")
+    public UiPatch remove(@UiValue UserId me, String id) {
         Connection stored = found(me, id).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -198,7 +194,7 @@ public class ConnectionUiController {
                 .title("Removed"));
     }
 
-    @PostMapping("/dialog/close")
+    @UiPost("/dialog/close")
     public UiPatch close() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }

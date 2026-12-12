@@ -1,6 +1,10 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiValue;
 import java.util.Set;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.admin.setup.UserTools;
@@ -18,13 +22,6 @@ import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolChange;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
@@ -42,19 +39,18 @@ import java.util.Optional;
  * <p>Everything acts on the caller's own bindings; an id that is not theirs is
  * answered like one that does not exist.
  */
-@RestController
-@RequestMapping(UserToolsComponent.API)
-public class UserToolUiController {
+@UiEndpoint(name = "UserTool", value = UserToolsComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
+public class UserToolUiService {
 
     static final String DIALOG_ID = "user-tool-dialog";
 
     private final UserTools userTools;
 
-    public UserToolUiController(UserTools userTools) {
+    public UserToolUiService(UserTools userTools) {
         this.userTools = Objects.requireNonNull(userTools, "userTools");
     }
 
-    @GetMapping("/new")
+    @UiGet("/new")
     public UiPatch pick() {
         ToolBundles bundles = userTools.bundles();
         if (bundles.isEmpty()) {
@@ -65,8 +61,8 @@ public class UserToolUiController {
     }
 
     /** One single tool gets the full form; a set or several picks land as one row per pick. */
-    @PostMapping("/new")
-    public UiPatch configure(@CurrentUser UserId me, @RequestBody Map<String, Object> raw) {
+    @UiPost("/new")
+    public UiPatch configure(@UiValue UserId me, Map<String, Object> raw) {
         ToolBundles bundles = userTools.bundles();
         List<String> picks = new FormBody(raw).strList("picks").stream()
                 .filter(key -> bundles.find(key).isPresent()).toList();
@@ -85,8 +81,8 @@ public class UserToolUiController {
     }
 
     /** Several at once, one row each; a name already in the account is left as it is. */
-    @PostMapping("/add-many")
-    public UiPatch addMany(@CurrentUser UserId me, @RequestBody Map<String, Object> raw) {
+    @UiPost("/add-many")
+    public UiPatch addMany(@UiValue UserId me, Map<String, Object> raw) {
         UserToolService service = userTools.service().orElse(null);
         FormBody body = new FormBody(raw);
         String picked = body.str("picks");
@@ -154,9 +150,9 @@ public class UserToolUiController {
     }
 
     /** Under {@code /add/...}: a tool name and a user-tool id are both one path segment. */
-    @PostMapping("/add/{toolName}")
-    public UiPatch add(@CurrentUser UserId me, @PathVariable("toolName") String toolName,
-                       @RequestBody Map<String, Object> raw) {
+    @UiPost("/add/{toolName}")
+    public UiPatch add(@UiValue UserId me, String toolName,
+                       Map<String, Object> raw) {
         UserToolService service = userTools.service().orElse(null);
         if (service == null || !userTools.isKnown(toolName)) {
             return UiPatch.of().toast(UiToast.error("No such tool: " + toolName).title("Nothing added"));
@@ -178,8 +174,8 @@ public class UserToolUiController {
         }
     }
 
-    @GetMapping("/{id}/edit")
-    public UiPatch edit(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiGet("/{id}/edit")
+    public UiPatch edit(@UiValue UserId me, String id) {
         return userTools.find(me, UserToolId.of(id))
                 .map(tool -> dialog("Edit " + rowName(tool), UserToolsComponent.form(
                         tool.toolName(), userTools.connectionSpecOf(tool.toolName()),
@@ -187,9 +183,9 @@ public class UserToolUiController {
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
-    @PostMapping("/{id}")
-    public UiPatch update(@CurrentUser UserId me, @PathVariable("id") String id,
-                          @RequestBody Map<String, Object> raw) {
+    @UiPost("/{id}")
+    public UiPatch update(@UiValue UserId me, String id,
+                          Map<String, Object> raw) {
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         UserToolService service = userTools.service().orElse(null);
         if (stored == null || service == null) {
@@ -213,8 +209,8 @@ public class UserToolUiController {
         }
     }
 
-    @PostMapping("/{id}/toggle")
-    public UiPatch toggle(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiPost("/{id}/toggle")
+    public UiPatch toggle(@UiValue UserId me, String id) {
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -225,8 +221,8 @@ public class UserToolUiController {
                 + (nowOn ? "offered in your chats." : "out of your chats.")).title("Changed"));
     }
 
-    @DeleteMapping("/{id}")
-    public UiPatch remove(@CurrentUser UserId me, @PathVariable("id") String id) {
+    @UiDelete("/{id}")
+    public UiPatch remove(@UiValue UserId me, String id) {
         UserTool stored = userTools.find(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
@@ -236,7 +232,7 @@ public class UserToolUiController {
                 .title("Removed"));
     }
 
-    @PostMapping("/dialog/close")
+    @UiPost("/dialog/close")
     public UiPatch close() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.admin.setup.ToolConnections;
@@ -33,9 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Editing a connection made by signing in: the form offers the name and
  * nothing else, and saving it keeps the token and the app registration.
  */
-class ConnectionUiControllerTest {
+class ConnectionUiServiceTest {
 
-    /** Without a signed-in user the controller acts for this one. */
+    /** Without a signed-in user the screen acts for this one. */
     private static final UserId ME = UserId.of("mc_user");
 
     private static final Schema MAILBOX = Schema.object()
@@ -49,14 +49,14 @@ class ConnectionUiControllerTest {
             .allowingSeveral();
 
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
-    private final ConnectionUiController controller = new ConnectionUiController(
+    private final ConnectionUiService ui = new ConnectionUiService(
             new ToolConnections(provider(registry(EMAIL)), provider(service), null));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {
         Connection signedIn = signedIn();
 
-        String json = json(controller.edit(ME, signedIn.id().value()));
+        String json = json(ui.edit(ME, signedIn.id().value()));
 
         assertThat(json).contains("\"label\"").contains("Signed in at the provider")
                 .doesNotContain("\"host\"").doesNotContain("\"password\"");
@@ -67,7 +67,7 @@ class ConnectionUiControllerTest {
         Connection signedIn = signedIn();
 
         // Even a body that carries the schema's fields changes the name only.
-        controller.update(ME, signedIn.id().value(),
+        ui.update(ME, signedIn.id().value(),
                 Map.of("label", "Work", "host", "imap.example.com", "password", ""));
 
         Connection saved = service.find(ME, signedIn.id()).orElseThrow();
@@ -82,7 +82,7 @@ class ConnectionUiControllerTest {
         Connection typed = service.add(ME, "email", "Privat",
                 Map.of("host", "imap.example.com", "password", "s3cret"), Set.of("password"));
 
-        String json = json(controller.edit(ME, typed.id().value()));
+        String json = json(ui.edit(ME, typed.id().value()));
 
         assertThat(json).contains("\"host\"").contains("\"password\"").doesNotContain("Signed in at the provider");
     }
@@ -91,7 +91,7 @@ class ConnectionUiControllerTest {
     void reconnect_opens_a_dialog_whose_sign_in_names_this_connection() throws Exception {
         Connection signedIn = signedIn();
 
-        String json = json(controller.reconnect(ME, signedIn.id().value()));
+        String json = json(ui.reconnect(ME, signedIn.id().value()));
 
         assertThat(json).contains("/admin/oauth/authorize/email?connection=" + signedIn.id().value())
                 .contains("tools keep referring to it as \\\"" + signedIn.key());
@@ -102,7 +102,7 @@ class ConnectionUiControllerTest {
         Connection bobs = service.attach(UserId.of("bob"), "email", "Microsoft",
                 new OAuth2UserCreds("at-1", "rt-1", Instant.now().plusSeconds(3600), List.of(), Map.of()), Map.of());
 
-        String json = json(controller.reconnect(ME, bobs.id().value()));
+        String json = json(ui.reconnect(ME, bobs.id().value()));
 
         assertThat(json).contains("That connection is not there any more").doesNotContain("authorize");
     }
@@ -112,7 +112,7 @@ class ConnectionUiControllerTest {
         Connection typed = service.add(ME, "email", "Privat",
                 Map.of("host", "imap.example.com", "password", "s3cret"), Set.of("password"));
 
-        assertThat(json(controller.reconnect(ME, typed.id().value()))).contains("Nothing to reconnect");
+        assertThat(json(ui.reconnect(ME, typed.id().value()))).contains("Nothing to reconnect");
     }
 
     @Test
