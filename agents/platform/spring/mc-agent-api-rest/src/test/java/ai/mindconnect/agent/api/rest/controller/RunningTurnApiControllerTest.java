@@ -62,12 +62,11 @@ class RunningTurnApiControllerTest {
 
         mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
                         .content("Use the other file."))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.steering").value("ACCEPTED"));
+                .andExpect(status().isNoContent());
         mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
                         .content("Use the other file."))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.steering").value("TURN_NOT_RUNNING"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TURN_NOT_RUNNING"));
         org.mockito.Mockito.verify(sessionTurns, org.mockito.Mockito.never()).submit(any(), any(), any());
     }
 

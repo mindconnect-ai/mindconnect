@@ -35,7 +35,9 @@ public record ApiError(String error, Code code, Long expectedVersion, Long store
          * The question is of another kind than the answer — a reply in words to an approval, a
          * decision to a question — and stays open.
          */
-        WRONG_KIND
+        WRONG_KIND,
+        /** No turn runs in the session: nothing was said into one. */
+        TURN_NOT_RUNNING
     }
 
     public static ApiError of(Code code, String error) {

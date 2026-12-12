@@ -13,13 +13,14 @@ import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.dto.SessionResponse;
-import ai.mindconnect.agent.api.service.dto.SteeringJson;
 import ai.mindconnect.agent.api.service.dto.WaitingMessageJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.plugin.PluginRegistry;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,15 +58,17 @@ public class RunningTurnApiController {
     @Operation(tags = "Sessions", summary = "Say something into the running turn",
             description = "The plain-text body is taken up by the session's running turn between two of "
                     + "its rounds, before the model is asked again; a turn that ends first hands it on as "
-                    + "the session's next turn, so it is never lost. The answer says what became of it: "
-                    + "{steering: ACCEPTED}, or {steering: TURN_NOT_RUNNING} when no turn runs — nothing "
-                    + "happened, and the caller decides whether to send it with POST …/chat instead.")
+                    + "the session's next turn, so it is never lost. 204 when the turn took it; 404 with the "
+                    + "code TURN_NOT_RUNNING when no turn runs — nothing happened, and the caller decides "
+                    + "whether to send it with POST …/chat instead.")
     @PostMapping("/steer")
-    public SteeringJson steer(@PathVariable String sessionId, @RequestBody String message,
-                              @CurrentUser UserId caller) {
+    public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message,
+                                          @CurrentUser UserId caller) {
         Steering steering = sessionTurns.steer(accessible(sessionId, caller, AccessAction.WRITE), List.of(new ContentPart.Text(message)));
         log.info("POST /api/sessions/{}/steer → {}", sessionId, steering);
-        return new SteeringJson(steering.name());
+        return steering == Steering.ACCEPTED ? ResponseEntity.noContent().build()
+                : ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "List what waits to be taken up",

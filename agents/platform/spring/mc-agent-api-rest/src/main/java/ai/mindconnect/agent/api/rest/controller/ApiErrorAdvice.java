@@ -49,7 +49,7 @@ public class ApiErrorAdvice {
         HttpStatus status = switch (error.code()) {
             case INVALID -> HttpStatus.BAD_REQUEST;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
-            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case NOT_FOUND, TURN_NOT_RUNNING -> HttpStatus.NOT_FOUND;
             default -> HttpStatus.CONFLICT;
         };
         return ResponseEntity.status(status).body(error);
