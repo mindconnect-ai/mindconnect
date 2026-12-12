@@ -1,12 +1,15 @@
 package ai.mindconnect.plugin;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -19,6 +22,8 @@ final class ServiceMaker {
     private final Map<Class<?>, Supplier<?>> factories = new ConcurrentHashMap<>();
     private final Map<Class<?>, Supplier<?>> defaults = new ConcurrentHashMap<>();
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
+    /** What wraps each service once it is made, in the order registered: the first innermost. */
+    private final Map<Class<?>, List<UnaryOperator<Object>>> decorators = new ConcurrentHashMap<>();
     private final ReentrantLock making = new ReentrantLock();
     /** The types whose factories run now, each asked for by the one before it; guarded by {@link #making}. */
     private final Set<Class<?>> typesUnderway = new LinkedHashSet<>();
@@ -35,6 +40,17 @@ final class ServiceMaker {
 
     void provideDefault(Class<?> type, Supplier<?> factory) {
         defaults.putIfAbsent(type, factory);
+    }
+
+    /** Wraps the service of {@code type} whenever it is made; one made already is made again, wrapped. */
+    void decorate(Class<?> type, UnaryOperator<Object> decorator) {
+        making.lock();
+        try {
+            decorators.computeIfAbsent(type, t -> new CopyOnWriteArrayList<>()).add(decorator);
+            services.remove(type);
+        } finally {
+            making.unlock();
+        }
     }
 
     /** Whether the type is provided, other than by a default. */
@@ -69,6 +85,9 @@ final class ServiceMaker {
             }
             try {
                 service = (factories.containsKey(type) ? factories : defaults).get(type).get();
+                for (UnaryOperator<Object> decorator : decorators.getOrDefault(type, List.of())) {
+                    service = decorator.apply(service);
+                }
                 services.put(type, service);
                 return service;
             } finally {

@@ -13,6 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -128,6 +129,11 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     @Override
     public <T> void provideDefault(Class<T> type, Supplier<? extends T> factory) {
         serviceMaker.provideDefault(type, factory);
+    }
+
+    @Override
+    public <T> void decorate(Class<T> type, UnaryOperator<T> decorator) {
+        serviceMaker.decorate(type, service -> decorator.apply(type.cast(service)));
     }
 
     @Override

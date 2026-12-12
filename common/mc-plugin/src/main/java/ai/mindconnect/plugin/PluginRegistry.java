@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import ai.mindconnect.plugin.hook.AfterHook;
 import ai.mindconnect.plugin.hook.AroundHook;
@@ -49,6 +50,18 @@ public interface PluginRegistry extends AutoCloseable {
      * elsewhere. Of two defaults for one type the first stays.
      */
     <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
+
+    /**
+     * Wraps the service of {@code type} the registry hands out, whoever provides it — {@link #provide} or
+     * {@link #provideDefault}, before or after this call — so that {@link #get}, {@link #find},
+     * {@link #supplier} and every factory that asks for the type get the wrapped one. The wrapper is applied
+     * once, when the service is made; a service made already is made again. Several decorators of one type
+     * nest in the order they are registered, the first innermost: like a service, a decorator has no
+     * {@linkplain Ordered order}. Decorating a type nobody provides provides nothing.
+     *
+     * @param decorator takes the service as provided, or as the decorators before it wrapped it
+     */
+    <T> void decorate(Class<T> type, UnaryOperator<T> decorator);
 
     /** The service of the given type; missing is an error, and so is one whose factory needs it itself. */
     <T> T get(Class<T> type);
