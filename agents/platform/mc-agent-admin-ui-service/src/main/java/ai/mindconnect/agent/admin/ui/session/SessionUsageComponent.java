@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.session;
 
 import ai.mindconnect.agent.admin.ui.common.UsageText;
 import ai.mindconnect.llm.management.domain.LlmCostText;
-import ai.mindconnect.agent.admin.service.SessionCost;
+import ai.mindconnect.agent.api.service.SessionCost;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiColumn;

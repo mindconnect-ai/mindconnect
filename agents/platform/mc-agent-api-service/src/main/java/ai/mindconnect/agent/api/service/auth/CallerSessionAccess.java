@@ -1,10 +1,7 @@
-package ai.mindconnect.agent.admin.service;
+package ai.mindconnect.agent.api.service.auth;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 
 import java.util.Optional;
 
