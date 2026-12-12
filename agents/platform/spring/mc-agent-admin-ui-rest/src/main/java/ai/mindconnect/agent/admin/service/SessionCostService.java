@@ -11,7 +11,6 @@ import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.domain.LlmCost;
 import ai.mindconnect.llm.management.domain.LlmUsage;
-import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -29,7 +28,6 @@ import java.util.Optional;
  * screens ask for it on demand — one session's dialog, one agent's total on a click — and never
  * for every row of a list.
  */
-@Service
 public class SessionCostService {
 
     private final SessionService sessionService;

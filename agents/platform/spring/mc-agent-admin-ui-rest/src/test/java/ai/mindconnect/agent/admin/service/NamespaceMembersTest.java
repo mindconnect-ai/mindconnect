@@ -12,6 +12,8 @@ import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -29,7 +31,7 @@ class NamespaceMembersTest {
     private static final UserId MALLORY = UserId.of("mallory");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final NamespaceMembers members = new NamespaceMembers(namespaces, new DefaultUserService(new InMemoryUserRepository()), ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class));
+    private final NamespaceMembers members = new NamespaceMembers(namespaces, new DefaultUserService(new InMemoryUserRepository()), ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), Optional::empty);
 
     NamespaceMembersTest() {
         namespaces.create("acme", "ACME", ALICE);

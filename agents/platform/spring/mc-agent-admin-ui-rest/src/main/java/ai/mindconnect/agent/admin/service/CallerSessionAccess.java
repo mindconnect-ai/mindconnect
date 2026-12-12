@@ -5,7 +5,6 @@ import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
@@ -15,7 +14,6 @@ import java.util.Optional;
  * namespace — not for every user of the open default namespace ({@link
  * Oversight}). A request without a caller sees no session.
  */
-@Component
 public class CallerSessionAccess {
 
     private final SessionAccess sessionAccess;

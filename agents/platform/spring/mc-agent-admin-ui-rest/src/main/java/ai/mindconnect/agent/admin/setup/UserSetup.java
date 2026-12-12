@@ -5,9 +5,9 @@ import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -28,17 +28,16 @@ import java.util.stream.Collectors;
  * <p>Failure is never fatal: a check that throws is logged and skipped. A
  * user must be able to sign in to an installation whose mail server is down.
  */
-@Service
 public class UserSetup {
 
     private static final Logger log = LoggerFactory.getLogger(UserSetup.class);
 
     private final List<SetupCheck> checks;
     /** Absent on a host that keeps no notifications — then there is nothing to raise into and the pass is skipped. */
-    private final ObjectProvider<NotificationService> notifications;
+    private final Supplier<Optional<NotificationService>> notifications;
 
-    public UserSetup(ObjectProvider<SetupCheck> checks, ObjectProvider<NotificationService> notifications) {
-        this.checks = checks.orderedStream().toList();
+    public UserSetup(List<SetupCheck> checks, Supplier<Optional<NotificationService>> notifications) {
+        this.checks = List.copyOf(checks);
         this.notifications = Objects.requireNonNull(notifications, "notifications");
     }
 
@@ -49,7 +48,7 @@ public class UserSetup {
      */
     public int run(UserId user) {
         Objects.requireNonNull(user, "user");
-        NotificationService notificationService = this.notifications.getIfAvailable();
+        NotificationService notificationService = this.notifications.get().orElse(null);
         if (notificationService == null || checks.isEmpty()) {
             return 0;
         }

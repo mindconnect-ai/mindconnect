@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
+import java.util.Optional;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.scope.TenantScope;
@@ -48,8 +50,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -142,7 +142,7 @@ class NamespaceSeedingTest {
                 ns -> decisions.computeIfAbsent(ns, n -> new InMemoryExtensionActivationRepository()));
         ExtensionService extensions = new DefaultExtensionService(new ExtensionRegistry(List.of(crmExtension())), activations);
 
-        NamespaceSeeder seeder = new NamespaceSeeder(new BundledSeeds(mapper, "classpath*:seed-test/", new JsonMapperFactory(List.of(new LlmJsonModule()))),
+        NamespaceSeeder seeder = new NamespaceSeeder(new BundledSeeds(mapper, "classpath*:seed-test/", InitialDataPatternResolver::resolve, new JsonMapperFactory(List.of(new LlmJsonModule()))),
                 llm, agents, skills, workflows, installed, extensions) {
             @Override
             public Report installMissing(Namespace namespace) {
@@ -152,7 +152,7 @@ class NamespaceSeedingTest {
         };
         seeding = new NamespaceSeeding(seeder, provider(ScopeSupplier.class, scope),
                 provider(NamespaceService.class, namespaces));
-        seeding.afterSingletonsInstantiated();
+        seeding.seedOnFirstUse();
         runs.set(0);
     }
 
@@ -198,10 +198,8 @@ class NamespaceSeedingTest {
                         List.of("crm-notes"), List.of("crm-flow")))), "test");
     }
 
-    private static <T> ObjectProvider<T> provider(Class<T> type, T bean) {
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        if (bean != null) beans.addBean(type.getSimpleName(), bean);
-        return beans.getBeanProvider(type);
+    private static <T> Supplier<Optional<T>> provider(Class<T> type, T bean) {
+        return () -> Optional.ofNullable(bean);
     }
 
     /**

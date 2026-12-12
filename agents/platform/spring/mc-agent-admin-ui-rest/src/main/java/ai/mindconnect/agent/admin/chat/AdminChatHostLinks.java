@@ -3,7 +3,6 @@ package ai.mindconnect.agent.admin.chat;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.ChatHostLinks;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -16,7 +15,6 @@ import java.util.List;
  * here and not in the chat module — a standalone chat app publishes no such
  * bean and renders none of them.
  */
-@Component
 public class AdminChatHostLinks implements ChatHostLinks {
 
     @Override

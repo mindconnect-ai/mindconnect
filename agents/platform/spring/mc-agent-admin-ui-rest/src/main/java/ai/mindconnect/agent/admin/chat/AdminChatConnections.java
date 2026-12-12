@@ -8,7 +8,6 @@ import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -35,7 +34,6 @@ import java.util.concurrent.TimeoutException;
  * most {@link #TIMEOUT}. A test still running then keeps what was stored: a
  * slow server is not a refused sign-in. Nothing is tested in the background.
  */
-@Component
 public class AdminChatConnections implements ChatConnections {
 
     private static final Logger log = LoggerFactory.getLogger(AdminChatConnections.class);

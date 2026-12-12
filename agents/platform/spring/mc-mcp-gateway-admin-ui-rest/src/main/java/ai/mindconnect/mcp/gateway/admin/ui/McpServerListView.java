@@ -6,8 +6,8 @@ import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
-import org.springframework.web.util.UriUtils;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -52,8 +52,8 @@ final class McpServerListView {
             if (accessDialog != null) {
                 // By the display name: the name the tool check asks the grants about.
                 item.action(UiAction.secondary("access", "Access").icon("lock").dispatch("GET",
-                        accessDialog.path() + "/" + UriUtils.encodePathSegment(registration.displayName(),
-                                StandardCharsets.UTF_8)));
+                        accessDialog.path() + "/" + URLEncoder.encode(registration.displayName(),
+                                StandardCharsets.UTF_8).replace("+", "%20")));
             }
             list.item(item.action(UiAction.danger("delete", "Delete").icon("delete")
                     .confirm("Delete MCP server '" + registration.displayName() + "'?")

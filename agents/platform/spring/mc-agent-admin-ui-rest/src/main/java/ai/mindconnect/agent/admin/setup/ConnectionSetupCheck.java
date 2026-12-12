@@ -4,7 +4,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationLevel;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Objects;
@@ -19,7 +18,6 @@ import java.util.Objects;
  * request. The key carries the provider, so the notice disappears by itself
  * as soon as anything is attached.
  */
-@Component
 public class ConnectionSetupCheck implements SetupCheck {
 
     /** Every key this check raises: {@code setup.connection.email}. */

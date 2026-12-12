@@ -54,6 +54,16 @@ class McpServerListViewAccessTest {
     }
 
     @Test
+    void the_display_name_is_one_path_segment_however_it_is_spelt() {
+        McpServerRegistration named = new McpServerRegistration(McpServerId.of("team"), "Team/Ü Tools", null, true,
+                "team", new McpTarget.Process(List.of("/bin/echo"), Map.of()), null);
+        UiList list = new McpServerListView(List.of(named), new SilentGateway(), false,
+                new McpServerAccessDialog("/admin/api/access/mcp-servers")).render();
+
+        assertThat(json(list)).contains("\"/admin/api/access/mcp-servers/Team%2F%C3%9C%20Tools\"");
+    }
+
+    @Test
     void without_the_dialog_a_row_offers_no_access_button() {
         assertThat(rowActions(null)).extracting(UiAction::getId).containsExactly("delete");
     }

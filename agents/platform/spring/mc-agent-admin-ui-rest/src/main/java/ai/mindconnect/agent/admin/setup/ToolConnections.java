@@ -13,9 +13,8 @@ import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.UserCredentials;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Service;
 
+import java.util.function.Supplier;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,18 +31,17 @@ import java.util.Set;
  * answers empty rather than failing, so the profile page renders a sentence
  * instead of an error.
  */
-@Service
 public class ToolConnections {
 
     private static final Logger log = LoggerFactory.getLogger(ToolConnections.class);
 
-    private final ObjectProvider<ToolRegistry> tools;
-    private final ObjectProvider<ConnectionService> connections;
-    private final ObjectProvider<OAuthConnections> oauth;
+    private final Supplier<Optional<ToolRegistry>> tools;
+    private final Supplier<Optional<ConnectionService>> connections;
+    private final Supplier<Optional<OAuthConnections>> oauth;
 
     /** @param oauth {@code null} for no OAuth side: a test then runs on the token as stored */
-    public ToolConnections(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections,
-                           ObjectProvider<OAuthConnections> oauth) {
+    public ToolConnections(Supplier<Optional<ToolRegistry>> tools, Supplier<Optional<ConnectionService>> connections,
+                           Supplier<Optional<OAuthConnections>> oauth) {
         this.tools = Objects.requireNonNull(tools, "tools");
         this.connections = Objects.requireNonNull(connections, "connections");
         this.oauth = oauth;
@@ -51,7 +49,7 @@ public class ToolConnections {
 
     /** What the classpath asks to be connected, one entry per provider. */
     public List<ConnectionSpec> specs() {
-        ToolRegistry registry = tools.getIfAvailable();
+        ToolRegistry registry = tools.get().orElse(null);
         return registry == null ? List.of() : registry.connectionSpecs();
     }
 
@@ -61,7 +59,7 @@ public class ToolConnections {
 
     /** How to try a connection of {@code provider} out, if its source offers a way. */
     public Optional<ConnectionTester> tester(String provider) {
-        ToolRegistry registry = tools.getIfAvailable();
+        ToolRegistry registry = tools.get().orElse(null);
         return registry == null ? Optional.empty() : registry.connectionTesterOf(provider);
     }
 
@@ -78,7 +76,7 @@ public class ToolConnections {
     public Optional<ConnectionTest> test(Connection connection) {
         ConnectionTester tester = tester(connection.provider()).orElse(null);
         if (tester == null) return Optional.empty();
-        OAuthConnections renew = oauth == null ? null : oauth.getIfAvailable();
+        OAuthConnections renew = oauth == null ? null : oauth.get().orElse(null);
         Connection subject = renew == null ? connection : renew.ensureFresh(connection);
         ConnectionTest verdict = run(tester, subject);
         record(connection, verdict);
@@ -168,18 +166,18 @@ public class ToolConnections {
 
     /** True when this host can store a connection at all. */
     public boolean available() {
-        return connections.getIfAvailable() != null;
+        return connections.get().isPresent();
     }
 
     /** What {@code user} has attached for {@code provider}, their default first. */
     public List<Connection> of(UserId user, String provider) {
-        ConnectionService service = connections.getIfAvailable();
+        ConnectionService service = connections.get().orElse(null);
         return service == null ? List.of() : service.getConnections(user, provider);
     }
 
     /** Empty on a host without a store. */
     public Optional<ConnectionService> service() {
-        return Optional.ofNullable(connections.getIfAvailable());
+        return connections.get();
     }
 
     /**

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -14,8 +15,6 @@ import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashSet;
 import java.util.Objects;
@@ -36,7 +35,6 @@ import java.util.Set;
  * up, and nothing to tell the caller about who else exists on this
  * installation.
  */
-@Service
 public class NamespaceMembers {
 
     private final NamespaceService namespaceService;
@@ -44,10 +42,10 @@ public class NamespaceMembers {
     /** Where the members are changed: checked and audited as the access plugin says, where it is installed. */
     private final ManagementRuntime runtime;
     /** Told when a namespace is gone; absent on a host that seeds nothing. */
-    private final ObjectProvider<NamespaceSeeding> seeding;
+    private final Supplier<Optional<NamespaceSeeding>> seeding;
 
     public NamespaceMembers(NamespaceService namespaceService, UserService userService, ManagementRuntime runtime,
-                            ObjectProvider<NamespaceSeeding> seeding) {
+                            Supplier<Optional<NamespaceSeeding>> seeding) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = Objects.requireNonNull(userService, "userService");
         this.runtime = Objects.requireNonNull(runtime, "runtime");
@@ -125,7 +123,7 @@ public class NamespaceMembers {
     public void delete(Namespace namespace, UserId actor) {
         Set<Email> listed = namespaceService.findNamespace(namespace).map(NamespaceMembers::everyone).orElse(Set.of());
         namespaceService.delete(namespace, actor);
-        seeding.ifAvailable(seeded -> seeded.deleted(namespace));
+        seeding.get().ifPresent(seeded -> seeded.deleted(namespace));
         forget(namespace, listed);
     }
 

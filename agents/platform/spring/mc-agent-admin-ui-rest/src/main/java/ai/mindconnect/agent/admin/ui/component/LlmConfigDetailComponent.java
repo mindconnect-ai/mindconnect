@@ -6,8 +6,8 @@ import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiLink;
-import org.springframework.web.util.UriUtils;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -68,7 +68,7 @@ public final class LlmConfigDetailComponent implements UiComponent {
             detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
             // No form to carry the "Access" field: who may pick it opens in a dialog.
             detail.action(UiAction.secondary("access", "Access").icon("lock").dispatch("GET", "/admin/api/access/"
-                    + "llm-configs/" + UriUtils.encodePathSegment(config.name(), StandardCharsets.UTF_8)));
+                    + "llm-configs/" + URLEncoder.encode(config.name(), StandardCharsets.UTF_8).replace("+", "%20")));
         } else {
             detail.action(UiAction.primary("edit", "Edit").icon("edit")
                     .dispatch("GET", "/admin/api/llm-configs/" + config.id().value() + "/edit"));

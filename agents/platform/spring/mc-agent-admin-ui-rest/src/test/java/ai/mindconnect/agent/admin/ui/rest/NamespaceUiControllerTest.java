@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.admin.ui.service.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.service.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.service.TestAccess;
@@ -21,10 +20,10 @@ import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.port.in.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.util.Optional;
 import java.time.Instant;
 import java.util.Map;
 
@@ -61,7 +60,7 @@ class NamespaceUiControllerTest {
     private NamespaceUiController controller(Namespace current, HostNamespaces hosts, String host,
                                              PersonalNamespace own) {
         NamespaceMembers members = new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
-                new StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class));
+                Optional::empty);
         NamespaceUiService service = new NamespaceUiService(namespaces, userStore, users, members, own,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
         return new NamespaceUiController(service, namespaces, users, hosts, own);

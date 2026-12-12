@@ -8,7 +8,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +25,6 @@ import java.util.Optional;
  * nobody granted. A name that is taken, by a brand or by anybody else's
  * namespace, is left alone rather than fought over: then there is no offer.
  */
-@Service
 public class PersonalNamespace {
 
     private static final Logger log = LoggerFactory.getLogger(PersonalNamespace.class);

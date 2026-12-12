@@ -124,7 +124,7 @@ class ExtensionApiRouteTest {
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
         ExtensionPageAdvice advice = new ExtensionPageAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none(), none(), none(),
+                new BuildInfo(null, null, null, null), Optional.empty(), none(), none(), none(), none(),
                 new BrandingProperties(), none(), none(), none(), none()), extensions);
 
         UiPage onApi = UiPage.of("/api/scheduler/jobs", UiStack.of("body"));

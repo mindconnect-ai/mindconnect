@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.admin.setup.UserTools;
 import ai.mindconnect.agent.admin.ui.service.ApiTokenUiService;
@@ -33,7 +32,6 @@ import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -63,11 +61,10 @@ class ProfileUiControllerTest {
             Namespace.DEFAULT);
 
     private ProfileUiController controller(Namespace current) {
-        StaticListableBeanFactory none = new StaticListableBeanFactory();
-        ToolConnections connections = new ToolConnections(none.getBeanProvider(ToolRegistry.class),
-                none.getBeanProvider(ConnectionService.class), null);
-        UserTools userTools = new UserTools(none.getBeanProvider(ToolRegistry.class),
-                none.getBeanProvider(UserToolService.class), connections, none.getBeanProvider(ToolRepository.class));
+        ToolConnections connections = new ToolConnections(Optional::empty,
+                Optional::empty, null);
+        UserTools userTools = new UserTools(Optional::empty,
+                Optional::empty, connections, Optional::empty);
         NamespaceOffer offer = new NamespaceOffer(namespaces, HostNamespaces.none(), ScopeSupplier.fixed(current),
                 () -> null);
         ProfileUiService profile = new ProfileUiService(users, offer,
@@ -77,7 +74,7 @@ class ProfileUiControllerTest {
                 new UserMemoryUiService(Optional::empty, Optional::empty), UserTimeZone.system());
         ProfileNamespaceUiService profileNamespaces = new ProfileNamespaceUiService(namespaces,
                 new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
-                        none.getBeanProvider(NamespaceSeeding.class)), offer, users);
+                        Optional::empty), offer, users);
         return new ProfileUiController(profile, profileNamespaces);
     }
 

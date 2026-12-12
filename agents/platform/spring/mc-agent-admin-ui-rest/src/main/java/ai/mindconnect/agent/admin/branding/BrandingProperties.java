@@ -2,8 +2,6 @@ package ai.mindconnect.agent.admin.branding;
 
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.namespace.domain.Email;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -67,8 +65,6 @@ import java.util.Map;
  * and a bare file name ({@code acme.svg}), which is taken to be a file in
  * {@link #getAssetsDir() assets-dir} and served at {@code /branding/**}.
  */
-@Component
-@ConfigurationProperties(prefix = "mindconnect.branding")
 public class BrandingProperties extends BrandingVariant {
 
     /** The heading when nothing is configured. */

@@ -8,18 +8,15 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.workflow.domain.WorkflowData;
-import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +46,6 @@ import java.util.Optional;
  * derived from its entity type and name, so the UI can round-trip an "apply"
  * request without holding server-side state between calls.
  */
-@Service
 public class MigrationService {
 
     private static final Logger log = LoggerFactory.getLogger(MigrationService.class);
@@ -115,16 +111,16 @@ public class MigrationService {
                             WorkflowDataRepository workflowDataRepository,
                             ObjectMapper objectMapper,
                             Optional<SecretCipher> encryption,
-                            JsonMapperFactory json) {
+                            BundledSeeds seeds) {
         this.llmConfigRepository = llmConfigRepository;
         this.agentManagement = agentManagement;
         this.skillRepository = skillRepository;
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
         this.encryption = encryption.orElseGet(SecretCipher::noEncryption);
-        this.seeds = new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, json);
+        this.seeds = seeds;
         this.agentFieldMapper = new AgentFieldMapper(objectMapper);
-        this.workflowMapper = WorkflowObjectMapperFactory.create(json);
+        this.workflowMapper = seeds.workflowMapper();
     }
 
     public List<PendingMigration> pending() {

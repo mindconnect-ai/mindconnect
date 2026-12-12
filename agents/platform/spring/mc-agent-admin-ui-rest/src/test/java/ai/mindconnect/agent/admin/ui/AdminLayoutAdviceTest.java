@@ -24,7 +24,7 @@ class AdminLayoutAdviceTest {
 
     private static AdminLayoutAdvice advice() {
         return new AdminLayoutAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(Optional.empty(), Optional.empty()), Optional.empty(), none(), none(), none(), none(),
+                new BuildInfo(null, null, null, null), Optional.empty(), none(), none(), none(), none(),
                 new BrandingProperties(), none(), none(), none(), none()));
     }
 

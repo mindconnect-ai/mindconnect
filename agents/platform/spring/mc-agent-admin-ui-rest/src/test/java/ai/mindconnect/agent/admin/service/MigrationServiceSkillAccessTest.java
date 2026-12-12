@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -63,11 +64,13 @@ class MigrationServiceSkillAccessTest {
     };
     private final SkillRepository skills = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
             managersManage);
+    private final ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final MigrationService service = new MigrationService(new InMemoryLlmConfigRepository(TenantScope.local()),
             new RepositoryAgentManagement(new InMemoryAgentRepository(scope)), skills,
             new InMemoryWorkflowDataRepository(),
-            new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES),
-            Optional.empty(), new JsonMapperFactory(List.of(new LlmJsonModule())));
+            mapper,
+            Optional.empty(), new BundledSeeds(mapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+                    new JsonMapperFactory(List.of(new LlmJsonModule()))));
 
     private <T> T as(UserId user, Callable<T> body) throws Exception {
         return scope.callIn(Scope.of(TEST, user), body);

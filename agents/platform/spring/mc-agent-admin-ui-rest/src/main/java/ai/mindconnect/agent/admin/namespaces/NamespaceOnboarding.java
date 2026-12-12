@@ -10,7 +10,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
@@ -46,7 +45,6 @@ import java.util.Objects;
  * {@link PersonalNamespace}: arriving under another address is no reason to
  * have another namespace.
  */
-@Service
 public class NamespaceOnboarding {
 
     private static final Logger log = LoggerFactory.getLogger(NamespaceOnboarding.class);

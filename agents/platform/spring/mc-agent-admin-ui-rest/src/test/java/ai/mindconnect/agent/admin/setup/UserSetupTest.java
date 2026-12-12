@@ -7,8 +7,9 @@ import ai.mindconnect.user.domain.NotificationLevel;
 import ai.mindconnect.user.port.in.NotificationService;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 
+import java.util.function.Supplier;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,14 +63,14 @@ class UserSetupTest {
 
     @Test
     void a_check_that_throws_does_not_keep_anybody_from_signing_in() {
-        UserSetup setup = new UserSetup(provider(List.of(new Exploding())), provider(notifications));
+        UserSetup setup = new UserSetup(List.of(new Exploding()), provider(notifications));
 
         assertThat(setup.run(ALICE)).isZero();
     }
 
     @Test
     void a_host_without_notifications_does_the_checks_no_harm() {
-        UserSetup setup = new UserSetup(provider(List.<SetupCheck>of(new Missing("mail-host"))),
+        UserSetup setup = new UserSetup(List.<SetupCheck>of(new Missing("mail-host")),
                 provider((NotificationService) null));
 
         assertThat(setup.run(ALICE)).isZero();
@@ -78,7 +79,7 @@ class UserSetupTest {
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private UserSetup setup(SetupCheck check) {
-        return new UserSetup(provider(List.of(check)), provider(notifications));
+        return new UserSetup(List.of(check), provider(notifications));
     }
 
     /** Reports one notice per name still in {@link #missing}. */
@@ -106,17 +107,9 @@ class UserSetupTest {
         }
     }
 
-    /** The one ObjectProvider method these classes use; Spring supplies the real thing. */
-    private static <T> ObjectProvider<T> provider(T value) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return value; }
-        };
+    /** What a host hands out: {@code value}, empty for null. */
+    private static <T> Supplier<Optional<T>> provider(T value) {
+        return () -> Optional.ofNullable(value);
     }
 
-    private static <T> ObjectProvider<T> provider(List<T> values) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return values.isEmpty() ? null : values.get(0); }
-            @Override public java.util.stream.Stream<T> orderedStream() { return values.stream(); }
-        };
-    }
 }

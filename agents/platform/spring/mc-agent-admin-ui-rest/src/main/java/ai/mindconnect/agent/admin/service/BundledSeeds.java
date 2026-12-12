@@ -4,7 +4,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.initialdata.SeedReader;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.initialdata.InitialData;
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.workflow.domain.WorkflowData;
@@ -18,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * The records the classpath ships under {@code initial-data/} — in every jar,
@@ -71,6 +71,8 @@ public final class BundledSeeds {
     }
 
     private final String location;
+    /** Finds the entries of a pattern like {@code classpath*:initial-data/agents/*.json}. */
+    private final Function<String, List<InitialData>> resolver;
     private final SeedReader reader;
     /** Workflows name their step types: read with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
@@ -78,10 +80,13 @@ public final class BundledSeeds {
     /**
      * @param location where the kind folders are, ending in {@code /} —
      *                 {@link #CLASSPATH}, or another root a test ships
+     * @param resolver the entries a location pattern finds, as the host's class path scanning answers
      */
-    public BundledSeeds(ObjectMapper objectMapper, String location, JsonMapperFactory json) {
+    public BundledSeeds(ObjectMapper objectMapper, String location, Function<String, List<InitialData>> resolver,
+                        JsonMapperFactory json) {
         Objects.requireNonNull(objectMapper, "objectMapper");
         this.location = location.endsWith("/") ? location : location + "/";
+        this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.reader = new SeedReader(objectMapper, this::entriesAt);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }
@@ -134,8 +139,13 @@ public final class BundledSeeds {
         return Optional.empty();
     }
 
+    /** The mapper the workflows are read with: diff and merge them with the same one. */
+    public ObjectMapper workflowMapper() {
+        return workflowMapper;
+    }
+
     private List<InitialData> entriesAt(String pattern) {
-        return InitialDataPatternResolver.resolve(location + pattern);
+        return resolver.apply(location + pattern);
     }
 
     private Optional<WorkflowData> readWorkflow(InitialData entry) {

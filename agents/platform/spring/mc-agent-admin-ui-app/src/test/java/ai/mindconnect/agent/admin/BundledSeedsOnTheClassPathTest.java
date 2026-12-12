@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.agent.admin.service.BundledSeeds;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
@@ -27,7 +28,8 @@ class BundledSeedsOnTheClassPathTest {
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule())
             .registerModule(new JavaTimeModule())
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-    private final BundledSeeds seeds = new BundledSeeds(mapper, BundledSeeds.CLASSPATH, new JsonMapperFactory(List.of(new LlmJsonModule())));
+    private final BundledSeeds seeds = new BundledSeeds(mapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+            new JsonMapperFactory(List.of(new LlmJsonModule())));
 
     @Test
     void the_app_finds_its_own_seeds_and_the_common_ones() {

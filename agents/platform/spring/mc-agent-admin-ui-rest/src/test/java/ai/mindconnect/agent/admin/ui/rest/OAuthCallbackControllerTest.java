@@ -47,7 +47,7 @@ class OAuthCallbackControllerTest {
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final OAuthProviderRepository providers = new InMemoryOAuthProviderRepository();
     private final OAuthCallbackController controller = new OAuthCallbackController(
-            new ToolConnections(provider(registry()), provider(service), null),
+            new ToolConnections(() -> Optional.of(registry()), () -> Optional.of(service), null),
             provider(new OAuthConnections(service, providers, new OAuthFlow(new ObjectMapper()))));
 
     {

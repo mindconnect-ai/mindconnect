@@ -3,7 +3,6 @@ package ai.mindconnect.agent.admin.ui.service;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.service.NamespaceMembers;
-import ai.mindconnect.agent.admin.service.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
@@ -17,7 +16,6 @@ import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.service.DefaultUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.util.Map;
 import java.util.Optional;
@@ -58,7 +56,7 @@ class NamespaceUiServiceTest {
 
     private NamespaceUiService service(Namespace current, HostNamespaces hosts, String host, PersonalNamespace own) {
         NamespaceMembers members = new NamespaceMembers(namespaces, users, TestAccess.runtime(namespaces),
-                new StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class));
+                Optional::empty);
         return new NamespaceUiService(namespaces, userStore, users, members, own,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
     }

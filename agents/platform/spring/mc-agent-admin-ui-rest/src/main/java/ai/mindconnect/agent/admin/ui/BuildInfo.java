@@ -1,45 +1,47 @@
 package ai.mindconnect.agent.admin.ui;
 
-import org.springframework.boot.info.BuildProperties;
-import org.springframework.boot.info.GitProperties;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.Optional;
 
 /**
  * What this server build is, for the version label in the sidebar and the
  * About dialog. Everything comes out of the jar (build-info, git.properties,
  * CHANGELOG.md); an IDE run has none of them, so there is no label.
  */
-@Component
 public class BuildInfo {
 
     private static final DateTimeFormatter MINUTE_UTC =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
-    private final BuildProperties build;
-    private final GitProperties git;
+    private final String version;
+    private final Instant time;
+    private final String commit;
+    private final String branch;
     private final String changelog;
 
-    public BuildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
-        this.build = build.orElse(null);
-        this.git = git.orElse(null);
+    /**
+     * @param version the build's version; null when nothing was packaged, as in a run from the IDE
+     * @param commit  the short commit id; null without git.properties
+     */
+    public BuildInfo(String version, Instant time, String commit, String branch) {
+        this.version = version;
+        this.time = time;
+        this.commit = commit;
+        this.branch = branch;
         this.changelog = readChangelog();
     }
 
     /** False for a run straight from the IDE, where nothing was packaged. */
     public boolean isKnown() {
-        return build != null;
+        return version != null;
     }
 
     public String version() {
-        return build == null ? null : build.getVersion();
+        return version;
     }
 
     /**
@@ -56,17 +58,15 @@ public class BuildInfo {
     }
 
     public String builtAt() {
-        if (build == null) return null;
-        Instant time = build.getTime();
         return time == null ? null : MINUTE_UTC.format(time);
     }
 
     public String commit() {
-        return git == null ? null : git.getShortCommitId();
+        return commit;
     }
 
     public String branch() {
-        return git == null ? null : git.getBranch();
+        return branch;
     }
 
     /**
@@ -78,10 +78,10 @@ public class BuildInfo {
     }
 
     private static String readChangelog() {
-        ClassPathResource resource = new ClassPathResource("META-INF/CHANGELOG.md");
-        if (!resource.exists()) return null;
-        try {
-            return resource.getContentAsString(StandardCharsets.UTF_8);
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader == null) loader = BuildInfo.class.getClassLoader();
+        try (InputStream in = loader.getResourceAsStream("META-INF/CHANGELOG.md")) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             return null;
         }

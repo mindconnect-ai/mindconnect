@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import java.util.function.Supplier;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -314,10 +315,8 @@ class TaskMonitorTest {
         return new CurrentUsers(Optional::empty, false, user);
     }
 
-    /** An ObjectProvider that hands out {@code value}, null for none. */
-    static <T> org.springframework.beans.factory.ObjectProvider<T> provider(T value) {
-        return new org.springframework.beans.factory.ObjectProvider<>() {
-            @Override public T getIfAvailable() { return value; }
-        };
+    /** What a host hands out: {@code value}, empty for null. */
+    static <T> Supplier<Optional<T>> provider(T value) {
+        return () -> Optional.ofNullable(value);
     }
 }

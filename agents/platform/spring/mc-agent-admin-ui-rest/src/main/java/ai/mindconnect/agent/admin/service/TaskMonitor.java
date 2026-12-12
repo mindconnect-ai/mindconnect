@@ -18,12 +18,11 @@ import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
-import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -58,7 +57,6 @@ import ai.mindconnect.plugin.PluginRegistry;
  *       has one owner. Cancel is allowed for that user only.</li>
  * </ul>
  */
-@Component
 public class TaskMonitor implements TaskListener {
 
     private static final Logger log = LoggerFactory.getLogger(TaskMonitor.class);
@@ -157,21 +155,20 @@ public class TaskMonitor implements TaskListener {
     /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
                        PluginRegistry registry,
-                       org.springframework.beans.factory.ObjectProvider<ScopeSupplier> scope,
-                       org.springframework.beans.factory.ObjectProvider<NamespaceService> namespaces,
+                       Supplier<Optional<ScopeSupplier>> scope,
+                       Supplier<Optional<NamespaceService>> namespaces,
                        Oversight oversight,
                        CurrentUsers callers) {
         this.queue = queue;
         this.registry = registry;
-        this.scope = scope.getIfAvailable();
-        this.namespaceService = namespaces.getIfAvailable();
+        this.scope = scope.get().orElse(null);
+        this.namespaceService = namespaces.get().orElse(null);
         this.oversight = oversight;
         this.callers = callers;
         queue.addListener(this);
     }
 
-    @PreDestroy
-    void shutdown() {
+    public void shutdown() {
         scheduler.shutdownNow();
     }
 
@@ -335,7 +332,7 @@ public class TaskMonitor implements TaskListener {
      * holds every task, whoever's work looks it up; what a viewer is shown of it is {@link #seenBy}'s to say.
      */
     private <T> Optional<T> inScopeOf(TaskRecord task, Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing,
-                                      java.util.function.Supplier<Optional<T>> body) {
+                                      Supplier<Optional<T>> body) {
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             Optional<SessionTask> stamped = SessionTask.of(task).filter(known -> known.namespace() != null);
             if (stamped.isEmpty()) return bound.isBound() ? bound.callAsSystem(body) : body.get();

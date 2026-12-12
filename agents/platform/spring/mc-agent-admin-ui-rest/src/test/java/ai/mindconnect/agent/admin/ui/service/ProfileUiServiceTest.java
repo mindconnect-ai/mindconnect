@@ -28,7 +28,6 @@ import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.user.service.UserTimeZones;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -58,12 +57,11 @@ class ProfileUiServiceTest {
     private final ProfileUiService service = service(true, UserTimeZone.system());
 
     private ProfileUiService service(boolean authEnabled, UserTimeZone userTimeZone) {
-        StaticListableBeanFactory none = new StaticListableBeanFactory();
-        ToolConnections connections = new ToolConnections(none.getBeanProvider(ToolRegistry.class),
-                none.getBeanProvider(ConnectionService.class), null);
-        UserTools userTools = new UserTools(none.getBeanProvider(ToolRegistry.class),
-                none.getBeanProvider(UserToolService.class), connections,
-                none.getBeanProvider(ai.mindconnect.agent.tool.port.out.ToolRepository.class));
+        ToolConnections connections = new ToolConnections(Optional::empty,
+                Optional::empty, null);
+        UserTools userTools = new UserTools(Optional::empty,
+                Optional::empty, connections,
+                Optional::empty);
         return new ProfileUiService(users,
                 new NamespaceOffer(namespaces, HostNamespaces.none(), ScopeSupplier.fixed(Namespace.DEFAULT), () -> null),
                 new ApiTokenUiService(tokens, Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://mc.example.test",

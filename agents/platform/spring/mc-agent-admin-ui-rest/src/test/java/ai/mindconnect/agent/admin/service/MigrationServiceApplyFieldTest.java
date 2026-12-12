@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.agent.management.initialdata.FieldChange;
@@ -45,13 +46,15 @@ class MigrationServiceApplyFieldTest {
     @BeforeEach
     void setUp() {
         llmConfigs = new InMemoryLlmConfigRepository(TenantScope.local());
+        ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         service = new MigrationService(
                 llmConfigs,
                 new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test")))),
                 new InMemorySkillRepository(ScopeSupplier.local()),
                 new InMemoryWorkflowDataRepository(),
-                new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES),
-                Optional.empty(), new JsonMapperFactory(List.of(new LlmJsonModule())));
+                mapper,
+                Optional.empty(), new BundledSeeds(mapper, BundledSeeds.CLASSPATH, InitialDataPatternResolver::resolve,
+                        new JsonMapperFactory(List.of(new LlmJsonModule()))));
     }
 
     private LlmConfig stored() {

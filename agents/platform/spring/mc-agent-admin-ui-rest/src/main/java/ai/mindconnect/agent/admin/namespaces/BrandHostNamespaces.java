@@ -4,7 +4,6 @@ import ai.mindconnect.agent.admin.branding.Branding;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
-import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashSet;
 import java.util.Objects;
@@ -18,7 +17,6 @@ import java.util.Set;
  * <p>This is the whole of "the address bar decides" — the scope binding asks,
  * the branding knows, and neither module has to learn about the other.
  */
-@Component
 public class BrandHostNamespaces implements HostNamespaces {
 
     private final BrandingProperties branding;

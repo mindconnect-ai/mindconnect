@@ -15,8 +15,8 @@ import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
 import ai.mindconnect.user.domain.NotificationLevel;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,7 +80,7 @@ class ConnectionSetupCheckTest {
     void a_host_that_keeps_no_connections_asks_for_none() {
         // Nowhere to attach one: a notice would be a request nobody can fulfil.
         ToolConnections without = new ToolConnections(provider(registry(EMAIL)), provider((ConnectionService) null), null);
-        UserSetup setup = new UserSetup(provider(List.of(new ConnectionSetupCheck(without))),
+        UserSetup setup = new UserSetup(List.of(new ConnectionSetupCheck(without)),
                 provider(notifications));
 
         assertThat(setup.run(ALICE)).isZero();
@@ -97,7 +97,7 @@ class ConnectionSetupCheckTest {
 
     private UserSetup setup(ConnectionSpec... specs) {
         ToolConnections connections = new ToolConnections(provider(registry(specs)), provider(service), null);
-        return new UserSetup(provider(List.of(new ConnectionSetupCheck(connections))), provider(notifications));
+        return new UserSetup(List.of(new ConnectionSetupCheck(connections)), provider(notifications));
     }
 
     private static ToolRegistry registry(ConnectionSpec... specs) {
@@ -110,16 +110,9 @@ class ConnectionSetupCheckTest {
         };
     }
 
-    private static <T> ObjectProvider<T> provider(T value) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return value; }
-        };
+    /** What a host hands out: {@code value}, empty for null. */
+    private static <T> Supplier<Optional<T>> provider(T value) {
+        return () -> Optional.ofNullable(value);
     }
 
-    private static <T> ObjectProvider<T> provider(List<T> values) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return values.isEmpty() ? null : values.get(0); }
-            @Override public java.util.stream.Stream<T> orderedStream() { return values.stream(); }
-        };
-    }
 }

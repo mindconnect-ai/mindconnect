@@ -17,8 +17,8 @@ import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 
+import java.util.function.Supplier;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -176,9 +176,8 @@ class ToolConnectionsArrivalTest {
         return new ToolConnections(provider(registry), provider(service), null);
     }
 
-    private static <T> ObjectProvider<T> provider(T value) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return value; }
-        };
+    /** What a host hands out: {@code value}, empty for null. */
+    private static <T> Supplier<Optional<T>> provider(T value) {
+        return () -> Optional.ofNullable(value);
     }
 }

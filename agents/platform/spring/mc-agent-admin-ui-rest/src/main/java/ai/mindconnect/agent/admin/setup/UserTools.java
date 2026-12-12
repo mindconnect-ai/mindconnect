@@ -10,9 +10,8 @@ import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Service;
 
+import java.util.function.Supplier;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,30 +28,29 @@ import java.util.Set;
  * offer, without a {@link UserToolService} nothing to store. Then the tab says
  * so rather than failing.
  */
-@Service
 public class UserTools {
 
-    private final ObjectProvider<ToolRegistry> tools;
-    private final ObjectProvider<UserToolService> userTools;
+    private final Supplier<Optional<ToolRegistry>> tools;
+    private final Supplier<Optional<UserToolService>> userTools;
     private final ToolConnections connections;
     /** Which tools users may add: the namespace's tool settings, else the read-only default. */
     private final UserToolPolicy policy;
 
-    public UserTools(ObjectProvider<ToolRegistry> tools, ObjectProvider<UserToolService> userTools,
-                     ToolConnections connections, ObjectProvider<ToolRepository> toolSettings) {
+    public UserTools(Supplier<Optional<ToolRegistry>> tools, Supplier<Optional<UserToolService>> userTools,
+                     ToolConnections connections, Supplier<Optional<ToolRepository>> toolSettings) {
         this.tools = Objects.requireNonNull(tools, "tools");
         this.userTools = Objects.requireNonNull(userTools, "userTools");
         this.connections = Objects.requireNonNull(connections, "connections");
-        this.policy = UserToolPolicy.of(() -> Optional.ofNullable(toolSettings.getIfAvailable()));
+        this.policy = UserToolPolicy.of(toolSettings);
     }
 
     /** True when this host can keep a user's own tools at all. */
     public boolean available() {
-        return userTools.getIfAvailable() != null;
+        return userTools.get().isPresent();
     }
 
     public Optional<UserToolService> service() {
-        return Optional.ofNullable(userTools.getIfAvailable());
+        return userTools.get();
     }
 
     /** What {@code user} keeps, by the name it appears under. */
@@ -71,7 +69,7 @@ public class UserTools {
      * offering them would produce a tool that never resolves.
      */
     public Map<String, Set<String>> catalogue() {
-        ToolRegistry registry = tools.getIfAvailable();
+        ToolRegistry registry = tools.get().orElse(null);
         if (registry == null) {
             return Map.of();
         }
@@ -88,7 +86,7 @@ public class UserTools {
 
     /** The same catalogue as things to pick whole: groups, subgroups, connections, single tools. */
     public ToolBundles bundles() {
-        ToolRegistry registry = tools.getIfAvailable();
+        ToolRegistry registry = tools.get().orElse(null);
         Set<String> known = new java.util.HashSet<>();
         catalogue().values().forEach(known::addAll);
         return registry == null ? ToolBundles.none() : ToolBundles.of(registry, known::contains);
@@ -107,7 +105,7 @@ public class UserTools {
 
     /** The account a tool runs on, if it runs on one. */
     public Optional<ConnectionSpec> connectionSpecOf(String toolName) {
-        ToolRegistry registry = tools.getIfAvailable();
+        ToolRegistry registry = tools.get().orElse(null);
         if (registry == null) return Optional.empty();
         if (!ToolBundles.isSet(toolName)) return registry.connectionSpecOf(toolName);
         // A set runs on one kind of account only when every member does.
