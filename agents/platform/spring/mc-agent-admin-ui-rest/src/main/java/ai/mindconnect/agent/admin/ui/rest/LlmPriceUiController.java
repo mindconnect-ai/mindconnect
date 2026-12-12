@@ -16,14 +16,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(LlmConfigUiService.API)
 public class LlmPriceUiController {
 
-    private final LlmPriceUiService prices;
+    private final LlmPriceUiService pricing;
 
-    public LlmPriceUiController(LlmPriceUiService prices) {
-        this.prices = prices;
+    public LlmPriceUiController(LlmPriceUiService pricing) {
+        this.pricing = pricing;
     }
 
     @GetMapping("/{id}/prices")
     public UiNode section(@PathVariable("id") String configId) {
-        return prices.section(configId);
+        return pricing.section(configId);
     }
 }

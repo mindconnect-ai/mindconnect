@@ -49,10 +49,10 @@ public class LlmUiServiceConfig {
 
     /** The configs the application's configuration states are found in the runtime's registry, if there is one. */
     @Bean
-    LlmConfigUiService llmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService prices,
+    LlmConfigUiService llmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing,
                                           LlmModelCatalogs models, DefinitionAccess access,
                                           ObjectProvider<PluginRegistry> registry) {
-        return new LlmConfigUiService(llmConfigService, prices, models, access,
+        return new LlmConfigUiService(llmConfigService, pricing, models, access,
                 () -> registry.stream().findFirst().flatMap(found -> found.find(ReadOnlyLlmConfigRepository.class)));
     }
 

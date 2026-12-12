@@ -42,17 +42,17 @@ public class LlmConfigUiService {
 
     private final LlmConfigService llmConfigService;
     /** The Pricing section under a config. */
-    private final LlmPriceUiService prices;
+    private final LlmPriceUiService pricing;
     private final LlmModelCatalogs models;
     /** The form's "Access" field. */
     private final DefinitionAccess access;
     private final Supplier<Optional<ReadOnlyLlmConfigRepository>> configured;
 
     /** @param configured the configs the application's configuration states, if the runtime has any */
-    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService prices, LlmModelCatalogs models,
+    public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing, LlmModelCatalogs models,
                               DefinitionAccess access, Supplier<Optional<ReadOnlyLlmConfigRepository>> configured) {
         this.llmConfigService = llmConfigService;
-        this.prices = prices;
+        this.pricing = pricing;
         this.models = models;
         this.access = access;
         this.configured = configured;
@@ -90,7 +90,7 @@ public class LlmConfigUiService {
         }
         return llmConfigService.findConfig(configId)
                 .map(c -> withAccess(new LlmConfigFormPage(c, llmConfigService.getConfigs(),
-                        models.choicesFor(c)).pricing(prices.pricing(c)).render(), c));
+                        models.choicesFor(c)).pricing(pricing.pricing(c)).render(), c));
     }
 
     @UiPost
@@ -157,7 +157,7 @@ public class LlmConfigUiService {
     }
 
     private UiPage detailPage(LlmConfig config) {
-        return new LlmConfigDetailPage(config, prices.pricing(config), fromConfiguration().contains(config.id()))
+        return new LlmConfigDetailPage(config, pricing.pricing(config), fromConfiguration().contains(config.id()))
                 .render();
     }
 }
