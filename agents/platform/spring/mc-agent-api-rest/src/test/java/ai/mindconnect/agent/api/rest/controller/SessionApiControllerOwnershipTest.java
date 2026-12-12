@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
@@ -78,8 +79,9 @@ class SessionApiControllerOwnershipTest {
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 sessionTurns, frameStream, sessions.runtime(), compaction, opener,
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                new SessionAccess(sessions.runtime(), oversight), new ObjectMapper(), null);
+                new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER, null);
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
     }
 

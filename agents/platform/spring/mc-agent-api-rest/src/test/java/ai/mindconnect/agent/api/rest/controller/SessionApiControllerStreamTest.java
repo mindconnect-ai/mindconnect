@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.config.HostJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -144,8 +145,9 @@ class SessionApiControllerStreamTest {
                 mock(ChatOpening.class),
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
-                mock(SessionAccess.class), new ObjectMapper().findAndRegisterModules(), null);
+                mock(SessionAccess.class), HostJson.MAPPER, null);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         callers.actAs("alice");
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +51,7 @@ class RunningTurnApiControllerTest {
         var controller = new RunningTurnApiController(sessionTurns, sessions.runtime(),
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
         alices = sessions.openOn("a1", "alice").id();
         callers.actAs("alice");

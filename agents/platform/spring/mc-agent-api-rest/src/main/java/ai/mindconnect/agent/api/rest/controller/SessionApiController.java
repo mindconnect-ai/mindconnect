@@ -15,6 +15,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
@@ -443,13 +444,15 @@ public class SessionApiController {
         return emitter;
     }
 
-    @Operation(tags = "Sessions", summary = "Load the session's message history")
+    @Operation(tags = "Sessions", summary = "Load the session's message history",
+            description = "Every message with its place (sequence), when it was kept (sentAt), how long "
+                    + "producing it took (durationMillis) and its tokens; the message itself as a session "
+                    + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/history")
-    public List<SessionMessageResponse> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public List<ManagedMessage> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.READ);
         log.info("GET /api/sessions/{}/history", sessionId);
-        List<SessionMessageResponse> history = management.getMessages(id).stream()
-                .map(SessionMessageResponse::of).toList();
+        List<ManagedMessage> history = management.getMessages(id);
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
         return history;
     }

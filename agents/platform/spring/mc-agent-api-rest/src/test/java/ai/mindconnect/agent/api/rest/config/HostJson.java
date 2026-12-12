@@ -1,0 +1,31 @@
+package ai.mindconnect.agent.api.rest.config;
+
+import java.util.List;
+
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.springframework.http.converter.ByteArrayHttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.ResourceHttpMessageConverter;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+
+/** The mapper as a host makes it — the runtime's modules, {@code java.time} as text, then {@link ApiJsonConfig}. */
+public final class HostJson {
+
+    public static final ObjectMapper MAPPER = new ApiJsonConfig().apiJsonMapperCustomizer().customize(
+            new JsonMapperFactory(List.of(new IdJsonModule())).builder().addModule(new JavaTimeModule())
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)).build();
+
+    private HostJson() {
+    }
+
+    /** For a stand-alone MockMvc: bytes and text as Spring reads them, JSON as the host writes it. */
+    public static HttpMessageConverter<?>[] converters() {
+        return new HttpMessageConverter<?>[] {new ByteArrayHttpMessageConverter(), new StringHttpMessageConverter(),
+                new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(MAPPER)};
+    }
+}
