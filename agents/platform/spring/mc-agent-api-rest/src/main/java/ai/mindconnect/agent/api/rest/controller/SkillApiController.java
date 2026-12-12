@@ -42,11 +42,11 @@ public class SkillApiController {
             + "files (READ_ONLY); the body is {error, code}.";
 
     private final SkillService skillService;
-    private final MergePatch patches;
+    private final MergePatch mergePatch;
 
     public SkillApiController(SkillService skillService, ObjectMapper json) {
         this.skillService = skillService;
-        this.patches = new MergePatch(json);
+        this.mergePatch = new MergePatch(json);
     }
 
     @Operation(summary = "List skills",
@@ -80,7 +80,7 @@ public class SkillApiController {
                     + "`directory`, `createdAt`, `updatedAt` and `version` are the store's and ignored." + REFUSALS)
     @PostMapping
     public Skill create(@RequestBody JsonNode body) {
-        return skillService.create(patches.apply(SkillService.draft(), body, Skill.class));
+        return skillService.create(mergePatch.apply(SkillService.draft(), body, Skill.class));
     }
 
     @Operation(summary = "Change a skill",
@@ -92,7 +92,8 @@ public class SkillApiController {
                     + "store's and ignored." + REFUSALS)
     @PatchMapping("/{id}")
     public Skill update(@PathVariable String id, @RequestBody JsonNode patch, @CurrentUser UserId caller) {
-        return skillService.update(SkillId.of(id), MergePatch.version(patch), patches.of(patch, Skill.class), caller);
+        return skillService.update(SkillId.of(id), MergePatch.version(patch),
+                mergePatch.of(patch, Skill.class), caller);
     }
 
     @Operation(summary = "Delete a skill", description = "A stored skill; one of the caller's files is deleted where "

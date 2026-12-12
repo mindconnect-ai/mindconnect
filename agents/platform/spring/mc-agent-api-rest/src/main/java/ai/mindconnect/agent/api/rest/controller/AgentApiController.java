@@ -37,11 +37,11 @@ public class AgentApiController {
             + "storedVersion); the body is {error, code}.";
 
     private final AgentService agentService;
-    private final MergePatch patches;
+    private final MergePatch mergePatch;
 
     public AgentApiController(AgentService agentService, ObjectMapper json) {
         this.agentService = agentService;
-        this.patches = new MergePatch(json);
+        this.mergePatch = new MergePatch(json);
     }
 
     @Operation(summary = "List agents")
@@ -63,7 +63,7 @@ public class AgentApiController {
                     + "ignored." + REFUSALS)
     @PostMapping
     public ManagedAgent create(@RequestBody JsonNode body) {
-        return agentService.create(patches.read(body, ManagedAgent.class));
+        return agentService.create(mergePatch.read(body, ManagedAgent.class));
     }
 
     @Operation(summary = "Change an agent",
@@ -75,7 +75,8 @@ public class AgentApiController {
                     + "agent as stored. `id`, `createdAt` and `updatedAt` are the store's and ignored." + REFUSALS)
     @PatchMapping("/{agentId}")
     public ManagedAgent update(@PathVariable String agentId, @RequestBody JsonNode patch) {
-        return agentService.update(AgentId.of(agentId), MergePatch.version(patch), patches.of(patch, ManagedAgent.class));
+        return agentService.update(AgentId.of(agentId), MergePatch.version(patch),
+                mergePatch.of(patch, ManagedAgent.class));
     }
 
     @Operation(summary = "Duplicate an agent",
