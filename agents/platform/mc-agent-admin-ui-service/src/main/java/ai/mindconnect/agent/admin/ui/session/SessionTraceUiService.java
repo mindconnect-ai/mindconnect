@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiPath;
@@ -19,7 +20,6 @@ import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -120,12 +120,7 @@ public class SessionTraceUiService {
             history = List.of();
         }
         var card = new RoundtripCardComponent(trace, RoundtripCardComponent.indexToolResults(history), json);
-        var dlg = UiDialog.of(card.title(), null, card.render());
-        dlg.setId(TRACE_DIALOG_ID);
-        dlg.withCssClass("sui-dialog--wide");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(TRACE_DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dlg));
+        return DialogPatch.openWide(TRACE_DIALOG_ID, card.title(), card.render());
     }
 
     /** A session the caller may not look into is answered like a missing one. */

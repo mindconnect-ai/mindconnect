@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.admin.service.TaskMonitor.TaskCount;
 import ai.mindconnect.agent.admin.service.TaskMonitor.Snapshot;
@@ -36,7 +37,6 @@ public final class TaskMonitorComponent {
     public static final String BODY_ID = "task-monitor-body";
 
     public static final String OPEN_URL = "/admin/api/tasks";
-    public static final String CLOSE_URL = "/admin/api/tasks/close";
 
     private TaskMonitorComponent() { }
 
@@ -71,7 +71,7 @@ public final class TaskMonitorComponent {
         body.child(activeTree(snapshot, userId));
         body.child(recentList(snapshot));
         body.child(UiAction.secondary("task-monitor-close", "Close").icon("close")
-                .dispatch("POST", CLOSE_URL));
+                .onClick(DialogPatch.close(DIALOG_ID)));
         return body;
     }
 

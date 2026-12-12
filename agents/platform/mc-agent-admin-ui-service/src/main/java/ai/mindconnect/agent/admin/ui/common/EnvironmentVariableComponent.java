@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.common;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.ui.model.UiAction;
@@ -63,9 +64,9 @@ public final class EnvironmentVariableComponent {
 
     /**
      * The form that adds (or replaces) one variable; {@code error} keeps it open with the
-     * reason. {@code target} is where the form posts, {@code close} what the cancel action calls.
+     * reason. {@code target} is where the form posts, {@code dialogId} the dialog Cancel closes.
      */
-    public static UiForm form(String formId, String error, String target, String close) {
+    public static UiForm form(String formId, String error, String target, String dialogId) {
         UiForm form = UiForm.of(formId, null)
                 .field(UiField.text("name", "Name", null).asEditable().asRequired()
                         .placeholder("e.g. OPENAI_API_KEY")
@@ -75,7 +76,7 @@ public final class EnvironmentVariableComponent {
                 .action(UiAction.primary(formId + "-save", "Save").icon("key-round")
                         .dispatch("POST", target, formId))
                 .action(UiAction.secondary(formId + "-cancel", "Cancel")
-                        .dispatch("POST", close));
+                        .onClick(DialogPatch.close(dialogId)));
         if (error != null) {
             form.error(error);
         }

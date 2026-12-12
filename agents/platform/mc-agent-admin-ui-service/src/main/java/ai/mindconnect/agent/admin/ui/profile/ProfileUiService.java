@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -10,8 +11,6 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -101,7 +100,7 @@ public class ProfileUiService {
 
     @UiGet("/environment/new")
     public UiPatch newVariable() {
-        return dialog("Add variable", ProfilePage.environmentForm(null));
+        return DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null));
     }
 
     /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
@@ -113,7 +112,7 @@ public class ProfileUiService {
         try {
             updated = userService.putVariable(id, name, body.str("value"));
         } catch (IllegalArgumentException e) {
-            return dialog("Add variable", ProfilePage.environmentForm(e.getMessage()));
+            return DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(e.getMessage()));
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
@@ -132,16 +131,5 @@ public class ProfileUiService {
                         : UiToast.error("You have no variable called " + name + ".").title("Nothing removed"));
     }
 
-    @UiPost("/environment/dialog/close")
-    public UiPatch closeVariableDialog() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID));
-    }
 
-    private static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(ENVIRONMENT_DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

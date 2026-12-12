@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
@@ -103,11 +102,6 @@ class SignedOutCallerTest {
     @Test
     void aNewGroupAsksForASignIn() throws Exception {
         mvc.perform(get("/admin/api/namespaces/acme/groups/new")).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void closingTheGroupDialogDoesNot() throws Exception {
-        mvc.perform(post("/admin/api/namespaces/acme/groups/dialog/close")).andExpect(status().isOk());
     }
 
     private static ManagedAgent agent() {

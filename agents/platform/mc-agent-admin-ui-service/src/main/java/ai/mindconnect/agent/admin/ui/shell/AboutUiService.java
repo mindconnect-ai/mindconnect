@@ -1,13 +1,11 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import ai.mindconnect.agent.admin.ui.route.AboutRoutes;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
@@ -32,17 +30,9 @@ public class AboutUiService {
 
     @UiGet
     public UiPatch open() {
-        UiDialog dialog = UiDialog.of(info.isKnown() ? "Version " + info.version() : "About", null, body());
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open(DIALOG_ID, info.isKnown() ? "Version " + info.version() : "About", body());
     }
 
-    @UiPost("/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
-    }
 
     private UiStack body() {
         var build = UiDetail.of("about-build", "This server");
@@ -61,7 +51,7 @@ public class AboutUiService {
                 ? UiMarkdown.of("about-changelog", section)
                 : UiText.of("This build carries no changelog."));
         stack.child(UiAction.secondary("about-close", "Close").icon("close")
-                .dispatch("POST", AboutRoutes.CLOSE.url()));
+                .onClick(DialogPatch.close(DIALOG_ID)));
         return stack;
     }
 }

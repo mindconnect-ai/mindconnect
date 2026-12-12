@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
@@ -80,10 +81,7 @@ public class StoredFileUiService {
         if (file == null) {
             return UiPatch.of().toast(UiToast.error("There is no file '" + id + "'."));
         }
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(FileUsageDialogComponent.ID))
-                .patch(UiPatch.Operation.append("sui-dialogs",
-                        new FileUsageDialogComponent(file, fileUsage.of(caller)).render()));
+        return DialogPatch.open(new FileUsageDialogComponent(file, fileUsage.of(caller)).render());
     }
 
     /** Only the uploader deletes a file — the Files API's rule; a file without a creator stays. */

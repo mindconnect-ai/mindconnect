@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -105,7 +106,7 @@ public class MemoryAdminUiService {
         return Row.parse(row)
                 .filter(r -> visible(r.userId()))
                 .flatMap(r -> store.get().read(r.userId(), r.agentId(), r.name()))
-                .map(entry -> UserMemoryComponent.dialog(entry.name(),
+                .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(),
                         UserMemoryComponent.detail(entry, agentNames())))
                 .orElseGet(MemoryAdminUiService::notFound);
     }

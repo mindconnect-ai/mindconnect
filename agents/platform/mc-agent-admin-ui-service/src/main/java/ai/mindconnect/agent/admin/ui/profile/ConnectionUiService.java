@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -15,8 +16,6 @@ import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.schema.Schema;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
@@ -62,7 +61,7 @@ public class ConnectionUiService {
     @UiGet("/{provider}/new")
     public UiPatch newConnection(String provider) {
         return toolConnectionService.spec(provider)
-                .map(spec -> dialog("Connect " + spec.title(),
+                .map(spec -> DialogPatch.open(DIALOG_ID, "Connect " + spec.title(),
                         ConnectionListComponent.form(spec, null, null)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(provider)));
     }
@@ -71,7 +70,7 @@ public class ConnectionUiService {
     public UiPatch edit(@UiValue UserId me, String id) {
         return found(me, id)
                 .map(connection -> toolConnectionService.spec(connection.provider())
-                        .map(spec -> dialog("Edit " + connection.label(),
+                        .map(spec -> DialogPatch.open(DIALOG_ID, "Edit " + connection.label(),
                                 ConnectionListComponent.form(spec, connection, null)))
                         .orElseGet(() -> UiPatch.of().toast(unknownProvider(connection.provider()))))
                 .orElseGet(() -> UiPatch.of().toast(gone()));
@@ -93,7 +92,7 @@ public class ConnectionUiService {
                     + "the provider. Edit it to change its password.").title("Nothing to reconnect"));
         }
         return toolConnectionService.spec(stored.provider())
-                .map(spec -> dialog("Reconnect " + stored.label(), ConnectionListComponent.reconnect(spec, stored)))
+                .map(spec -> DialogPatch.open(DIALOG_ID, "Reconnect " + stored.label(), ConnectionListComponent.reconnect(spec, stored)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
     }
 
@@ -111,7 +110,7 @@ public class ConnectionUiService {
         Map<String, String> values = values(spec, raw);
         List<String> missing = missing(spec, values, Set.of());
         if (!missing.isEmpty()) {
-            return dialog("Connect " + spec.title(), ConnectionListComponent.form(spec, null, needed(missing)));
+            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null, needed(missing)));
         }
         try {
             Connection created = service.add(me, provider, label, values, secretFields(spec));
@@ -121,7 +120,7 @@ public class ConnectionUiService {
                     "\"" + created.label() + "\" is connected. Tools refer to it as " + created.key() + ".",
                     spec.title() + " connected"));
         } catch (IllegalArgumentException e) {
-            return dialog("Connect " + spec.title(), ConnectionListComponent.form(spec, null, e.getMessage()));
+            return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null, e.getMessage()));
         }
     }
 
@@ -151,14 +150,14 @@ public class ConnectionUiService {
         // A blank secret means "keep the stored one", so it is not missing here.
         List<String> missing = missing(spec, values, secretFields(spec));
         if (!missing.isEmpty()) {
-            return dialog("Edit " + stored.label(), ConnectionListComponent.form(spec, stored, needed(missing)));
+            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored, needed(missing)));
         }
         try {
             service.update(me, stored.id(), body.str("label"), values, secretFields(spec));
             Connection saved = found(me, id).orElse(stored);
             return refreshed(me, spec).toast(tested(saved, "Saved.", saved.label()));
         } catch (IllegalArgumentException e) {
-            return dialog("Edit " + stored.label(), ConnectionListComponent.form(spec, stored, e.getMessage()));
+            return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored, e.getMessage()));
         }
     }
 
@@ -206,10 +205,6 @@ public class ConnectionUiService {
                 .title("Removed"));
     }
 
-    @UiPost("/dialog/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
-    }
 
     private UiPatch refreshed(UserId user, ConnectionSpec spec) {
         return UiPatch.of()
@@ -274,13 +269,6 @@ public class ConnectionUiService {
         return ToolConnectionService.secretFields(spec.form().map(Acquisition.Form::schema).orElse(null));
     }
 
-    private static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 
     private static UiToast unknownProvider(String provider) {
         return UiToast.error("No installed tool asks for a \"" + provider + "\" connection.")

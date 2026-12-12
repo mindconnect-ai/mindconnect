@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -12,8 +13,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.credentials.domain.Connection;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NewUserTool;
@@ -56,7 +55,7 @@ public class UserToolUiService {
             return UiPatch.of().toast(UiToast.info("This installation offers no tools to add.")
                     .title("Nothing to add"));
         }
-        return dialog("Add tools", UserToolListComponent.pickForm(bundles, null));
+        return DialogPatch.open(DIALOG_ID, "Add tools", UserToolListComponent.pickForm(bundles, null));
     }
 
     /** One single tool gets the full form; a set or several picks land as one row per pick. */
@@ -66,16 +65,16 @@ public class UserToolUiService {
         List<String> picks = new FormBody(raw).strList("picks").stream()
                 .filter(key -> bundles.find(key).isPresent()).toList();
         if (picks.isEmpty()) {
-            return dialog("Add tools", UserToolListComponent.pickForm(bundles, "Pick something from the list."));
+            return DialogPatch.open(DIALOG_ID, "Add tools", UserToolListComponent.pickForm(bundles, "Pick something from the list."));
         }
         if (picks.size() == 1 && !ToolBundles.isSet(picks.get(0))) {
             String toolName = bundles.expand(picks).get(0);
-            return dialog("Add " + toolName, UserToolListComponent.form(toolName,
+            return DialogPatch.open(DIALOG_ID, "Add " + toolName, UserToolListComponent.form(toolName,
                     userToolAccount.connectionSpecOf(toolName), userToolAccount.connectionsFor(me, toolName), null, null));
         }
         List<String> names = picks.stream().map(this::nameOf).toList();
         Optional<ConnectionSpec> shared = sharedSpec(names);
-        return dialog("Add to your account", UserToolListComponent.bundleForm(names, bundles, shared,
+        return DialogPatch.open(DIALOG_ID, "Add to your account", UserToolListComponent.bundleForm(names, bundles, shared,
                 shared.isPresent() ? userToolAccount.connectionsFor(me, names.get(0)) : List.of(), null));
     }
 
@@ -167,7 +166,7 @@ public class UserToolUiService {
                             "\"" + created.effectiveName() + "\" is in your chats from the next message on.")
                     .title("Tool added"));
         } catch (IllegalArgumentException e) {
-            return dialog("Add " + toolName, UserToolListComponent.form(toolName,
+            return DialogPatch.open(DIALOG_ID, "Add " + toolName, UserToolListComponent.form(toolName,
                     userToolAccount.connectionSpecOf(toolName), userToolAccount.connectionsFor(me, toolName),
                     null, e.getMessage()));
         }
@@ -176,7 +175,7 @@ public class UserToolUiService {
     @UiGet("/{id}/edit")
     public UiPatch edit(@UiValue UserId me, String id) {
         return userToolAccount.find(me, UserToolId.of(id))
-                .map(tool -> dialog("Edit " + rowName(tool), UserToolListComponent.form(
+                .map(tool -> DialogPatch.open(DIALOG_ID, "Edit " + rowName(tool), UserToolListComponent.form(
                         tool.toolName(), userToolAccount.connectionSpecOf(tool.toolName()),
                         userToolAccount.connectionsFor(me, tool.toolName()), tool, null, userToolAccount.bundles())))
                 .orElseGet(() -> UiPatch.of().toast(gone()));
@@ -202,7 +201,7 @@ public class UserToolUiService {
             }
             return refreshed(me).toast(UiToast.success("Saved.").title(stored.effectiveName()));
         } catch (IllegalArgumentException e) {
-            return dialog("Edit " + stored.effectiveName(), UserToolListComponent.form(
+            return DialogPatch.open(DIALOG_ID, "Edit " + stored.effectiveName(), UserToolListComponent.form(
                     stored.toolName(), userToolAccount.connectionSpecOf(stored.toolName()),
                     userToolAccount.connectionsFor(me, stored.toolName()), stored, e.getMessage()));
         }
@@ -231,10 +230,6 @@ public class UserToolUiService {
                 .title("Removed"));
     }
 
-    @UiPost("/dialog/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
-    }
 
     /**
      * The account the form chose, as a pinned parameter. Empty means "follow my
@@ -280,13 +275,6 @@ public class UserToolUiService {
         }).toList();
     }
 
-    private static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 
     private static UiToast gone() {
         return UiToast.info("That tool is not in your account any more.").title("Nothing to change");

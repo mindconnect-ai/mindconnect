@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
@@ -11,9 +12,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
-import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.user.port.in.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -73,7 +71,7 @@ public class NamespaceUiController {
     public ResponseEntity<Object> create(@CurrentUser UserId user, @RequestBody Map<String, Object> raw,
                                          HttpServletRequest request) {
         if (!personal.mayCreate(user)) {
-            return ResponseEntity.ok(dialog(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
+            return ResponseEntity.ok(DialogPatch.open(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
                     NamespaceListPage.createForm(NamespaceUiService.NOT_A_CREATOR)));
         }
         FormBody body = new FormBody(raw);
@@ -82,7 +80,7 @@ public class NamespaceUiController {
             created = namespaceService.create(body.str("id"), body.str("displayName"), user,
                     hostNamespaceResolver.namespaceOf(request.getServerName()).orElse(null));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.ok(dialog(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
+            return ResponseEntity.ok(DialogPatch.open(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
                     NamespaceListPage.createForm(e.getMessage())));
         }
         NamespaceSelection.select(request, created.id());
@@ -117,11 +115,4 @@ public class NamespaceUiController {
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
     }
 
-    private static UiPatch dialog(String id, String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(id);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(id))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -16,7 +17,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -56,7 +56,7 @@ public class NamespaceGroupUiService {
         } catch (AccessDeniedException e) {
             return refused(id);
         }
-        return dialog("New group in " + id, form(id, null, Set.of(), null));
+        return DialogPatch.open(DIALOG_ID, "New group in " + id, form(id, null, Set.of(), null));
     }
 
     @UiGet("/{group}/edit")
@@ -69,7 +69,7 @@ public class NamespaceGroupUiService {
         } catch (DomainException e) {
             return UiPatch.of().toast(UiToast.error("'" + id + "' has no group " + group + ".").title("No such group"));
         }
-        return dialog("Members of " + group, form(id, group, emails(found), null));
+        return DialogPatch.open(DIALOG_ID, "Members of " + group, form(id, group, emails(found), null));
     }
 
     /** Makes the group or replaces its members; a refused name or address keeps the dialog open with the reason. */
@@ -89,7 +89,7 @@ public class NamespaceGroupUiService {
         } catch (AccessDeniedException e) {
             return refused(id);
         } catch (IllegalArgumentException | DomainException e) {
-            return dialog(isNew ? "New group in " + id : "Members of " + group,
+            return DialogPatch.open(DIALOG_ID, isNew ? "New group in " + id : "Members of " + group,
                     form(id, isNew ? null : group, Set.of(), e.getMessage()));
         }
         return changed(access, id).patch(UiPatch.Operation.remove(DIALOG_ID))
@@ -111,11 +111,6 @@ public class NamespaceGroupUiService {
         }
     }
 
-    /** {@code id} only because the class's path names the namespace: the dialog closes whichever it is. */
-    @UiPost("/dialog/close")
-    public UiPatch closeDialog(String id) {
-        return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
-    }
 
     /** The namespace of the path seen by the caller, whichever namespace the request itself works in. */
     private AccessService access(UserId me, String id) {
@@ -147,7 +142,7 @@ public class NamespaceGroupUiService {
 
     private static UiForm form(String id, String group, Set<Email> members, String error) {
         return NamespaceGroupComponent.form(FORM_ID, group, members, error, NamespaceGroupRoutes.save(FORM_ID, id),
-                NamespaceGroupRoutes.closeDialog(id));
+                DialogPatch.close(DIALOG_ID));
     }
 
     private static UiPatch refused(String id) {
@@ -155,11 +150,4 @@ public class NamespaceGroupUiService {
                 .title("Not yours to configure"));
     }
 
-    private static UiPatch dialog(String title, UiForm body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.credentials.domain.Connection;
@@ -171,7 +172,7 @@ final class ConnectionListComponent {
                         "/admin/oauth/authorize/" + spec.provider() + "?connection=" + connection.id().value(),
                         acquisitionLabel).icon("link"))
                 .child(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(ConnectionUiService.DIALOG_ID)));
     }
 
     private static UiAction addAction(ConnectionSpec spec, Acquisition acquisition) {
@@ -214,7 +215,7 @@ final class ConnectionListComponent {
         form.action(UiAction.primary(FORM_ID + "-save", editing == null ? "Connect" : "Save").icon("link")
                         .dispatch("POST", target, FORM_ID))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(ConnectionUiService.DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }

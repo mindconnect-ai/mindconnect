@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -17,7 +18,6 @@ import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -179,10 +179,6 @@ public class ToolCatalogUiService {
         return settingsDialog(name, "Reset — the tool describes itself again.");
     }
 
-    @UiPost("/settings-dialog/close")
-    public UiPatch closeSettingsDialog() {
-        return UiPatch.of().patch(UiPatch.Operation.remove("tool-settings-dialog"));
-    }
 
     private UiPatch settingsDialog(String name, String message) {
         ToolSettings settings = toolRepository.get()
@@ -217,26 +213,13 @@ public class ToolCatalogUiService {
 
         var component = new ToolSettingsComponent(name, settings, sourceDescription,
                 sourceParameters, message);
-        UiDialog dialog = UiDialog.of(component.title(), null, component.render());
-        dialog.setId("tool-settings-dialog");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("tool-settings-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open("tool-settings-dialog", component.title(), component.render());
     }
 
-    /** Backs the Close button of both tool-test dialogs (catalog and agent tools). */
-    @UiPost("/test-dialog/close")
-    public UiPatch closeTestDialog() {
-        return UiPatch.of().patch(UiPatch.Operation.remove("tool-test-dialog"));
-    }
 
     private UiPatch toolTestDialog(String name, String previousJson, ToolTestService.Result result) {
         var component = new ToolCatalogTestComponent(name, toolRegistry, previousJson, result, json);
-        UiDialog dialog = UiDialog.of(component.title(), null, component.render());
-        dialog.setId("tool-test-dialog");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("tool-test-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open("tool-test-dialog", component.title(), component.render());
     }
 
     private static ToolCatalogComponent.Entry entryFromDefinition(ToolDefinition def) {

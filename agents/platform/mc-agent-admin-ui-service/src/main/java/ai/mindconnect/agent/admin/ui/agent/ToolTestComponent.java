@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigTestComponent;
-import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.admin.ui.route.AgentToolTestRoutes;
 import ai.mindconnect.agent.admin.service.ToolTestService;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -72,7 +72,7 @@ public final class ToolTestComponent implements UiComponent {
                     .onClick(AgentToolTestRoutes.runToolTest(id(), agent.id().value(), ToolBindingId.ofOrRandom(tool).value())))
             // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
-                    .onClick(ToolCatalogRoutes.closeTestDialog()));
+                    .onClick(DialogPatch.close("tool-test-dialog")));
 
         var stack = UiStack.of(id() + "-stack").child(form);
         if (result != null) stack.child(renderResult());

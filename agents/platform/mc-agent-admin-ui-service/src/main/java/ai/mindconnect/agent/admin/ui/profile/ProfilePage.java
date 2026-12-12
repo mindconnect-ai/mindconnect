@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.InviteFormComponent;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
@@ -321,7 +322,7 @@ class ProfilePage extends AdminPage {
     /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
     public static UiForm environmentForm(String error) {
         return EnvironmentVariableComponent.form(ENVIRONMENT_FORM_ID, error, API + "/environment",
-                API + "/environment/dialog/close");
+                ProfileUiService.ENVIRONMENT_DIALOG_ID);
     }
 
     /**
@@ -364,7 +365,7 @@ class ProfilePage extends AdminPage {
         String id = ns.id().value();
         return InviteFormComponent.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .dispatch("POST", API + "/namespaces/dialog/close"));
+                        .onClick(DialogPatch.close(ProfileNamespaceUiService.INVITE_DIALOG_ID)));
     }
 
     /** The form of the "New token" dialog; {@code error} is shown above the fields when set. */
@@ -382,7 +383,7 @@ class ProfilePage extends AdminPage {
                 .action(UiAction.primary("create", "Create token").icon("key-round")
                         .dispatch("POST", API + "/tokens", NEW_TOKEN_FORM_ID))
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .dispatch("POST", API + "/tokens/dialog/close"));
+                        .onClick(DialogPatch.close(ApiTokenUiService.CREATE_DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }
@@ -404,7 +405,7 @@ class ProfilePage extends AdminPage {
             form.content(authOffNote("api-token-auth-off"));
         }
         return form.action(UiAction.primary("done", "Done")
-                .dispatch("POST", API + "/tokens/dialog/close"));
+                .onClick(DialogPatch.close(ApiTokenUiService.SECRET_DIALOG_ID)));
     }
 
     private static UiNode authOffNote(String id) {

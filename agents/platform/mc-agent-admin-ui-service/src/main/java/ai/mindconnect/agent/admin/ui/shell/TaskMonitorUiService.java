@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.service.TaskMonitor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -7,7 +8,6 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
@@ -28,18 +28,10 @@ public class TaskMonitorUiService {
 
     @UiGet
     public UiPatch open(@UiValue UserId user) {
-        UiDialog dialog = UiDialog.of("Task queue", null,
+        return DialogPatch.open(TaskMonitorComponent.DIALOG_ID, "Task queue",
                 TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, scope.namespace()), user.value()));
-        dialog.setId(TaskMonitorComponent.DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(TaskMonitorComponent.DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    @UiPost("/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(TaskMonitorComponent.DIALOG_ID));
-    }
 
     /**
      * The caller's own tasks only. The board is not re-sent here: the stream

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiQuery;
@@ -17,7 +18,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 
@@ -76,12 +76,7 @@ public class SessionUsageUiService {
                 new SessionUsageComponent("agent-usage-" + agentId.value(),
                         "Your " + listed.size() + " sessions of " + agent.definition().name()
                                 + ", with their sub-agents", cost));
-        UiDialog dialog = UiDialog.of("Usage and cost", null, page.getNode());
-        dialog.setId(AGENT_DIALOG_ID);
-        dialog.withCssClass("sui-dialog--wide");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(AGENT_DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.openWide(AGENT_DIALOG_ID, "Usage and cost", page.getNode());
     }
 
     private static UiPage page(String path, SessionUsageComponent component) {

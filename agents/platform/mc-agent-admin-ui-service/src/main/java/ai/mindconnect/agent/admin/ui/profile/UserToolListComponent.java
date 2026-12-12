@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.credentials.domain.Connection;
@@ -131,7 +132,7 @@ final class UserToolListComponent {
                 .action(UiAction.primary(PICK_FORM_ID + "-next", "Continue").icon("arrow-right")
                         .dispatch("POST", API + "/new", PICK_FORM_ID))
                 .action(UiAction.secondary(PICK_FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }
@@ -158,7 +159,7 @@ final class UserToolListComponent {
         form.action(UiAction.primary(FORM_ID + "-save", "Add").icon("add")
                         .dispatch("POST", API + "/add-many", FORM_ID))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }
@@ -205,7 +206,7 @@ final class UserToolListComponent {
         form.action(UiAction.primary(FORM_ID + "-save", editingExisting ? "Save" : "Add").icon("add")
                         .dispatch("POST", target, FORM_ID))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(UserToolUiService.DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }

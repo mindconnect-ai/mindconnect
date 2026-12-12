@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -49,19 +49,11 @@ public class NotificationUiService {
     public UiPatch open(@UiValue UserId id) {
         var list = notifications().open(id);
         notifications().markAllRead(id);
-        UiDialog dialog = UiDialog.of("Notifications", null,
-                NotificationComponent.body(list, clock.instant()));
-        dialog.setId(NotificationComponent.DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(NotificationComponent.DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog))
+        return DialogPatch.open(NotificationComponent.DIALOG_ID, "Notifications",
+                        NotificationComponent.body(list, clock.instant()))
                 .patch(UiPatch.Operation.replace(NotificationComponent.BADGE_ID, badge(id)));
     }
 
-    @UiPost("/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(NotificationComponent.DIALOG_ID));
-    }
 
     @UiPost("/{id}/dismiss")
     public UiPatch dismiss(String id, @UiValue UserId me) {

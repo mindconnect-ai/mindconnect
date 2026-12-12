@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceLanding;
@@ -15,8 +16,6 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.port.in.UserService;
@@ -63,7 +62,7 @@ public class ProfileNamespaceUiService {
         }
         return namespaceService.findNamespace(namespace)
                 .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
-                .map(ns -> dialog("Invite into " + ns.label(), ProfilePage.inviteForm(ns, null)))
+                .map(ns -> DialogPatch.open(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' invites.")
                         .title("Not yours to invite into")));
     }
@@ -81,7 +80,7 @@ public class ProfileNamespaceUiService {
         } catch (IllegalArgumentException e) {
             return namespaceService.findNamespace(namespace)
                     .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
-                    .map(ns -> dialog("Invite into " + ns.label(), ProfilePage.inviteForm(ns, e.getMessage())))
+                    .map(ns -> DialogPatch.open(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, e.getMessage())))
                     .orElseGet(() -> UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
                             .toast(UiToast.error(e.getMessage()).title("Not invited")));
         }
@@ -93,10 +92,6 @@ public class ProfileNamespaceUiService {
                 .toast(NamespaceUiService.invited(invitee, role, id));
     }
 
-    @UiPost("/dialog/close")
-    public UiPatch closeInviteDialog() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID));
-    }
 
     /** Leaving the current namespace lands the caller in the one the address serves. */
     public NamespaceLanding leave(UserId me, String id) {
@@ -142,11 +137,4 @@ public class ProfileNamespaceUiService {
                 .toast(toast));
     }
 
-    private static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(INVITE_DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

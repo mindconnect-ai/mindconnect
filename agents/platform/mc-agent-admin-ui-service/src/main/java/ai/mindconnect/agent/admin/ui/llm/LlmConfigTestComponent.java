@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -61,7 +62,7 @@ public final class LlmConfigTestComponent implements UiComponent {
                         .dispatch("POST", "/admin/api/llm-configs/" + config.id().value() + "/test", id()))
                 // Close only removes the overlay, so the page state behind it survives.
                 .action(UiAction.secondary("close", "Close").icon("close")
-                        .dispatch("POST", "/admin/api/llm-configs/test-dialog/close"));
+                        .onClick(DialogPatch.close(LlmConfigTestUiService.DIALOG_ID)));
 
         var stack = UiStack.of(id() + "-stack").child(form);
         if (result != null) stack.child(renderResult());
@@ -88,7 +89,7 @@ public final class LlmConfigTestComponent implements UiComponent {
         var actions = UiForm.of(id(), null)
                 .action(UiAction.primary("record", "Record").icon("mic").onClick(record))
                 .action(UiAction.secondary("close", "Close").icon("close")
-                        .dispatch("POST", "/admin/api/llm-configs/test-dialog/close"));
+                        .onClick(DialogPatch.close(LlmConfigTestUiService.DIALOG_ID)));
 
         var stack = UiStack.of(id() + "-stack")
                 .child(upload)
@@ -115,7 +116,7 @@ public final class LlmConfigTestComponent implements UiComponent {
                         .hint("Spoken with the config's model and voice — the audio plays right here."))
                 .action(UiAction.primary("speak", "Speak").icon("volume-2").onClick(speak))
                 .action(UiAction.secondary("close", "Close").icon("close")
-                        .dispatch("POST", "/admin/api/llm-configs/test-dialog/close"));
+                        .onClick(DialogPatch.close(LlmConfigTestUiService.DIALOG_ID)));
         var stack = UiStack.of(id() + "-stack")
                 .child(form)
                 .child(UiText.of(id() + "-speech-status", "Speak sends the text and plays the answer.")

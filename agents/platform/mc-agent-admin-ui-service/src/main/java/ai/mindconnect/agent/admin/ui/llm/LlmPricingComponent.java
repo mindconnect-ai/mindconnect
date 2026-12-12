@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceList;
@@ -151,7 +152,7 @@ final class LlmPricingComponent {
                 .action(UiAction.primary(FORM_ID + "-save", isNew ? "Add" : "Save").icon("check")
                         .dispatch("POST", target, FORM_ID))
                 .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
-                        .dispatch("POST", "/admin/api/llm-configs/prices/dialog/close"));
+                        .onClick(DialogPatch.close(DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }

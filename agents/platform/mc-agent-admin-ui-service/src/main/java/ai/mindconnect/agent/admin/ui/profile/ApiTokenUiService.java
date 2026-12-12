@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -7,8 +8,6 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.ApiToken;
@@ -62,7 +61,7 @@ public class ApiTokenUiService {
 
     @UiGet("/new")
     public UiPatch newToken() {
-        return dialog(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(null));
+        return DialogPatch.open(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(null));
     }
 
     /** Swaps the form dialog for the one that shows the secret; a refused name or expiry keeps the form open. */
@@ -73,20 +72,14 @@ public class ApiTokenUiService {
         try {
             issued = apiTokenService.issue(me, body.str("name"), expiry(body.str("expiresIn")));
         } catch (IllegalArgumentException e) {
-            return dialog(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(e.getMessage()));
+            return DialogPatch.open(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(e.getMessage()));
         }
-        return dialog(SECRET_DIALOG_ID, "API token \"" + issued.token().name() + "\" created",
+        return DialogPatch.open(SECRET_DIALOG_ID, "API token \"" + issued.token().name() + "\" created",
                         ProfilePage.secretView(issued.secret(), baseUrl.get(), authEnabled))
                 .patch(UiPatch.Operation.remove(CREATE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.TOKENS_ID, ProfilePage.tokenTable(apiTokenService.list(me))));
     }
 
-    @UiPost("/dialog/close")
-    public UiPatch closeDialog() {
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(CREATE_DIALOG_ID))
-                .patch(UiPatch.Operation.remove(SECRET_DIALOG_ID));
-    }
 
     @UiDelete("/{id}")
     public UiPatch revoke(@UiValue UserId me, String id) {
@@ -119,11 +112,4 @@ public class ApiTokenUiService {
         return clock.instant().plus(lifetime);
     }
 
-    private static UiPatch dialog(String id, String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(id);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(id))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

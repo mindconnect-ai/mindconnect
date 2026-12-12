@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.namespace.domain.Email;
@@ -201,7 +202,7 @@ public final class NamespaceListPage extends AdminPage {
                 .action(UiAction.primary("create", "Create and switch").icon("add")
                         .dispatch("POST", API, CREATE_FORM_ID))
                 .action(UiAction.secondary("cancel", "Cancel")
-                        .dispatch("POST", API + "/dialog/close"));
+                        .onClick(DialogPatch.close(NamespaceUiService.CREATE_DIALOG_ID)));
         if (error != null) {
             form.error(error);
         }

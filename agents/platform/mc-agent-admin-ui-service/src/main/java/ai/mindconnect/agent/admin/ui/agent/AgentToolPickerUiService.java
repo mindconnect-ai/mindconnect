@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -18,7 +19,6 @@ import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
 import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,11 +62,7 @@ public class AgentToolPickerUiService {
     /** A patch over the page, so the tool table behind it stays. */
     @UiGet
     public UiPatch toolPickerDialog(String id, @UiValue UserId user) {
-        UiDialog dialog = UiDialog.of("Tools", null, picker(agent(id), user));
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open(DIALOG_ID, "Tools", picker(agent(id), user));
     }
 
     @UiPost

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.service.ToolTestService;
 import ai.mindconnect.agent.admin.ui.agent.ToolTestComponent;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -67,7 +68,7 @@ final class ToolCatalogTestComponent implements UiComponent {
                     .dispatch("POST", "/admin/api/tools/" + toolName + "/test", id()))
             // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
-                    .dispatch("POST", "/admin/api/tools/test-dialog/close"));
+                    .onClick(DialogPatch.close("tool-test-dialog")));
 
         var stack = UiStack.of(id() + "-stack").child(form);
         if (result != null) stack.child(renderResult());

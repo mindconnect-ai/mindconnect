@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -99,7 +100,7 @@ final class ToolSettingsComponent implements UiComponent {
                         .confirm("Drop all settings for '" + toolName + "'?")
                         .dispatch("DELETE", "/admin/api/tools/" + toolName + "/settings"))
                 .action(UiAction.secondary("close", "Close").icon("close")
-                        .dispatch("POST", "/admin/api/tools/settings-dialog/close"));
+                        .onClick(DialogPatch.close("tool-settings-dialog")));
 
         UiStack stack = UiStack.of(id() + "-stack").child(form);
         if (message != null) {

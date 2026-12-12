@@ -132,7 +132,6 @@ class GeneratedRoutesTest {
         assertThat(SessionTraceRoutes.traceRow("s1").getUrl())
                 .isEqualTo("/admin/api/sessions/s1/traces/" + UiRoute.ROW_ID);
         assertThat(SessionTraceRoutes.TRACES_TABLE.path()).isEqualTo("/admin/api/sessions/{sessionId}/traces/table");
-        assertThat(ToolCatalogRoutes.closeTestDialog().getUrl()).isEqualTo("/admin/api/tools/test-dialog/close");
     }
 
     @Test

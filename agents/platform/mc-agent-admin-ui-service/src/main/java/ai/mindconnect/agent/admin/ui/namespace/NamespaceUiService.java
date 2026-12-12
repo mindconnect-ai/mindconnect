@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.service.NamespaceMemberService;
@@ -15,9 +16,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiForm;
-import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -101,7 +100,7 @@ public class NamespaceUiService {
         if (!personal.mayCreate(me)) {
             return UiPatch.of().toast(UiToast.error(NOT_A_CREATOR).title("Not created"));
         }
-        return dialog(CREATE_DIALOG_ID, "New namespace", NamespaceListPage.createForm(null));
+        return DialogPatch.open(CREATE_DIALOG_ID, "New namespace", NamespaceListPage.createForm(null));
     }
 
     /**
@@ -117,12 +116,6 @@ public class NamespaceUiService {
                         .title("Not created"))));
     }
 
-    @UiPost("/dialog/close")
-    public UiPatch closeDialog() {
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(CREATE_DIALOG_ID))
-                .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID));
-    }
 
     /** Opens the "Add variable" dialog for {@code id}; its admins set variables, anyone else is told so. */
     @UiGet("/{id}/environment/new")
@@ -130,7 +123,7 @@ public class NamespaceUiService {
         Namespace namespace = new Namespace(id);
         return namespaceService.findNamespace(namespace)
                 .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
-                .map(ns -> dialog(ENVIRONMENT_DIALOG_ID, "Add variable to " + ns.label(), environmentForm(id, null)))
+                .map(ns -> DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable to " + ns.label(), environmentForm(id, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' sets its variables.")
                         .title("Not yours to configure")));
     }
@@ -145,7 +138,7 @@ public class NamespaceUiService {
         try {
             updated = namespaceService.putVariable(namespace, me, name, body.str("value"));
         } catch (IllegalArgumentException e) {
-            return dialog(ENVIRONMENT_DIALOG_ID, "Add variable to " + id, environmentForm(id, e.getMessage()));
+            return DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable to " + id, environmentForm(id, e.getMessage()));
         }
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
@@ -177,7 +170,7 @@ public class NamespaceUiService {
 
     private static UiForm environmentForm(String id, String error) {
         return EnvironmentVariableComponent.form(ENVIRONMENT_FORM_ID, error,
-                NamespaceListPage.API + "/" + id + "/environment", NamespaceListPage.API + "/dialog/close");
+                NamespaceListPage.API + "/" + id + "/environment", ENVIRONMENT_DIALOG_ID);
     }
 
     @UiPost("/{id}/members")
@@ -272,11 +265,4 @@ public class NamespaceUiService {
         return UiToast.success("Namespace '" + id + "' and everything in it are gone.").title("Deleted");
     }
 
-    private static UiPatch dialog(String id, String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(id);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(id))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 }

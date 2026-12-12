@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiPath;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -18,7 +19,6 @@ import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,12 +62,7 @@ public class SessionUiService {
      * re-rendered, so scroll position and stream state survive.
      */
     static UiPatch sessionDialog(String title, UiPage inner) {
-        var dlg = UiDialog.of(title, null, inner.getNode());
-        dlg.setId("session-dialog");
-        dlg.withCssClass("sui-dialog--wide");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("session-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dlg));
+        return DialogPatch.openWide("session-dialog", title, inner.getNode());
     }
 
     /** Without {@code seq} the whole page, or the dialog; with it a patch of only the detail pane. Page or patch. */

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
@@ -12,7 +13,6 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 
 import java.io.IOException;
@@ -96,10 +96,6 @@ public class LlmConfigTestUiService {
     public record SpeechAnswer(UiPatch dialog, byte[] audio, String contentType, String meta) {
     }
 
-    @UiPost("/test-dialog/close")
-    public UiPatch closeTestDialog() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
-    }
 
     private LlmConfig config(String id) {
         return llmConfigService.findConfig(LlmConfigId.of(id))
@@ -122,10 +118,6 @@ public class LlmConfigTestUiService {
     /** {@code result} is null for the initial open. */
     private UiPatch testPatch(LlmConfig c, String message, LlmConfigTestService.Result result) {
         var component = new LlmConfigTestComponent(c, effectiveType(c), message, result);
-        UiDialog dialog = UiDialog.of(component.title(), null, component.render());
-        dialog.setId(DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open(DIALOG_ID, component.title(), component.render());
     }
 }

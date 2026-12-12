@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 
 import ai.mindconnect.agent.admin.ui.llm.LlmPricingComponent.Draft;
@@ -16,7 +17,6 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
@@ -89,7 +89,7 @@ public class LlmPriceUiService {
     @UiGet("/{id}/prices/new")
     public UiPatch newPrice(String id) {
         LlmConfig c = config(id);
-        return dialog("Add price: " + c.name(), LlmPricingComponent.form(c, Draft.empty(today(), currentModel(c)),
+        return DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Add price: " + c.name(), LlmPricingComponent.form(c, Draft.empty(today(), currentModel(c)),
                 LlmPricingComponent.api(c), true, null));
     }
 
@@ -104,7 +104,7 @@ public class LlmPriceUiService {
     public UiPatch edit(String id, String priceId) {
         LlmConfig c = config(id);
         return ownPrice(c, priceId)
-                .map(p -> dialog("Edit price: " + c.name(), LlmPricingComponent.form(c, Draft.of(p, currentModel(c)),
+                .map(p -> DialogPatch.open(LlmPricingComponent.DIALOG_ID, "Edit price: " + c.name(), LlmPricingComponent.form(c, Draft.of(p, currentModel(c)),
                         LlmPricingComponent.api(c) + "/" + p.id().value(), false, null)))
                 .orElseGet(() -> refreshed(c).toast(gone()));
     }
@@ -129,10 +129,6 @@ public class LlmPriceUiService {
                 + stored.get().period() + " is gone.").title("Price removed"));
     }
 
-    @UiPost("/prices/dialog/close")
-    public UiPatch close() {
-        return UiPatch.of().patch(UiPatch.Operation.remove(LlmPricingComponent.DIALOG_ID));
-    }
 
     private UiPatch save(LlmConfig config, LlmPriceId id, Map<String, Object> raw, boolean isNew) {
         FormBody body = new FormBody(raw);
@@ -151,7 +147,7 @@ public class LlmPriceUiService {
                     + price.period() + " of " + price.model() + " is saved.")
                     .title(isNew ? "Price added" : "Price saved"));
         } catch (IllegalArgumentException e) {
-            return dialog(title, LlmPricingComponent.form(config, draft, target, isNew, e.getMessage()));
+            return DialogPatch.open(LlmPricingComponent.DIALOG_ID, title, LlmPricingComponent.form(config, draft, target, isNew, e.getMessage()));
         }
     }
 
@@ -172,13 +168,6 @@ public class LlmPriceUiService {
                         LlmPricingComponent.table(config, llmPriceService.getPrices(config.name()), today())));
     }
 
-    private static UiPatch dialog(String title, UiNode body) {
-        UiDialog dialog = UiDialog.of(title, null, body);
-        dialog.setId(LlmPricingComponent.DIALOG_ID);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(LlmPricingComponent.DIALOG_ID))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
-    }
 
     private LocalDate today() {
         return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);

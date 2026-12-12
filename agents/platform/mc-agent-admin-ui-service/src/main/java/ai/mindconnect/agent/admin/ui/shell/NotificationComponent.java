@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiStack;
@@ -75,7 +76,7 @@ public final class NotificationComponent {
                     .dispatch("POST", API + "/dismiss-all"));
         }
         actionStack.child(UiAction.secondary(BODY_ID + "-close", "Close").icon("close")
-                .dispatch("POST", API + "/close"));
+                .onClick(DialogPatch.close(DIALOG_ID)));
         body.child(actionStack);
         return body;
     }

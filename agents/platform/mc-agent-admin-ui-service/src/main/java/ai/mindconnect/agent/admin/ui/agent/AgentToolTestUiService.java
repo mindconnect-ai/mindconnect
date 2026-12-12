@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.admin.service.ToolTestService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -14,7 +15,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -63,11 +63,7 @@ public class AgentToolTestUiService {
     private UiPatch toolTestDialog(ManagedAgent agent, ToolBinding tool, String previousJson,
                                    ToolTestService.Result result) {
         var component = new ToolTestComponent(agent, tool, toolRegistry, previousJson, result, json);
-        UiDialog dialog = UiDialog.of(component.title(), null, component.render());
-        dialog.setId("tool-test-dialog");
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove("tool-test-dialog"))
-                .patch(UiPatch.Operation.append("sui-dialogs", dialog));
+        return DialogPatch.open("tool-test-dialog", component.title(), component.render());
     }
 
     private ManagedAgent agent(String idValue) {
