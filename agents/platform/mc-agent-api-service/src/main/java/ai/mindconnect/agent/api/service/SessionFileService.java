@@ -31,6 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -157,7 +160,7 @@ public class SessionFileService {
      * directory once that is empty. The originals in the file store stay: other chats and the Files
      * API may refer to them.
      */
-    public void deleted(SessionId sessionId, ai.mindconnect.agent.UserId userId) {
+    public void deleted(SessionId sessionId, UserId userId) {
         VectorStoreService vectorStoreService = storesProvider.get().orElse(null);
         if (vectorStoreService != null) {
             String storeName = vectorStoreService.chatStoreName(sessionId);
@@ -296,6 +299,53 @@ public class SessionFileService {
         if (toolActivation != null) {
             toolActivation.activate(sessionId, List.of("file_read", "file_list"));
         }
+    }
+
+    /**
+     * Stores the content as the caller's file and attaches it to the session ({@link #attach}): an
+     * upload of the chat and of the REST API alike.
+     */
+    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content,
+                               UserId owner) throws java.io.IOException {
+        return attach(sessionId, fileStore.save(name, contentType, content, owner.value()));
+    }
+
+    /**
+     * What a message says: its text, then the stored files sent with it as parts ({@link #partOf}).
+     *
+     * @throws IllegalArgumentException for a message without text and without a file
+     */
+    public List<ContentPart> message(String text, List<ContentPart> files) {
+        String said = text == null ? "" : text;
+        if (said.isBlank() && files.isEmpty()) {
+            throw new IllegalArgumentException("A chat message needs text or at least one part");
+        }
+        List<ContentPart> parts = new java.util.ArrayList<>();
+        parts.add(new ContentPart.Text(said));
+        parts.addAll(files);
+        return parts;
+    }
+
+    /**
+     * A stored file as a part of a message: {@code image} for the picture, {@code file} (or
+     * {@code document}) for the document. A file the caller may not read is unknown here, like an id
+     * that was never uploaded: sending it to the model would hand its content to the caller.
+     *
+     * @throws IllegalArgumentException for no id, an unknown or unreadable file, or another kind
+     */
+    public ContentPart partOf(String fileId, String kind, UserId caller) {
+        if (fileId == null || fileId.isBlank()) {
+            throw new IllegalArgumentException("A part needs a fileId — upload via POST /api/files first");
+        }
+        StoredFile stored = fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(caller.value()))
+                .orElseThrow(() -> new IllegalArgumentException("Unknown fileId '" + fileId
+                        + "' — upload via POST /api/files first"));
+        ContentPart.MediaSource source = new ContentPart.MediaSource.FileId(stored.id().value());
+        return switch (kind == null ? "" : kind.toLowerCase(java.util.Locale.ROOT)) {
+            case "image" -> new ContentPart.Image(source, ContentPart.Image.Detail.AUTO, stored.name());
+            case "file", "document" -> new ContentPart.Document(source, stored.name());
+            default -> throw new IllegalArgumentException("Unknown part kind '" + kind + "' — use image or file");
+        };
     }
 
     /**

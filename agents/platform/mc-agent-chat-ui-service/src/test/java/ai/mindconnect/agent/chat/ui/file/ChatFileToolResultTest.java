@@ -68,7 +68,7 @@ class ChatFileToolResultTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
-        service = new ChatFileUiService(null, null, management, new SessionOwnership(registry), null);
+        service = new ChatFileUiService(null, management, new SessionOwnership(registry), null);
     }
 
     @Test

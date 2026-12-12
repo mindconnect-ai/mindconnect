@@ -10,8 +10,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -42,15 +40,13 @@ public class ChatFileUiService {
 
     private static final String TEXT = "text/plain;charset=UTF-8";
 
-    private final FileStore fileStore;
     private final SessionFileService sessionFileService;
     private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
     private final ChatComposer composer;
 
-    public ChatFileUiService(FileStore fileStore, SessionFileService sessionFileService,
+    public ChatFileUiService(SessionFileService sessionFileService,
                              SessionManagement sessionManagement, SessionOwnership ownership, ChatComposer composer) {
-        this.fileStore = fileStore;
         this.sessionFileService = sessionFileService;
         this.sessionManagement = sessionManagement;
         this.ownership = ownership;
@@ -73,11 +69,10 @@ public class ChatFileUiService {
         }
         UiPatch patch = UiPatch.of();
         for (UiUploadedFile file : files) {
-            StoredFile stored;
+            SessionFileService.AttachResult result;
             try (InputStream content = file.content().open()) {
-                stored = fileStore.save(file.name(), file.contentType(), content, user.value());
+                result = sessionFileService.upload(chat, file.name(), file.contentType(), content, user);
             }
-            SessionFileService.AttachResult result = sessionFileService.attach(chat, stored);
             patch.toast(result.success()
                     ? UiToast.success(result.message()).title("File attached")
                     : UiToast.error(result.message()).title("Attach failed"));

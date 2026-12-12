@@ -15,13 +15,11 @@ import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
 import ai.mindconnect.agent.chat.ui.turn.ConversationFactory;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
-import ai.mindconnect.agent.chat.ui.workingdir.ChatDirectoryChoice;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.chat.ui.stream.ActiveStreams;
 import ai.mindconnect.agent.chat.ui.stream.SessionStreams;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -65,8 +63,6 @@ public final class ChatUiFixture {
         ChatAgentEdit agentEdit = new ChatAgentEdit(sessionManagement, agentManagement, setup, defaultChat);
         ChatToolChoice toolChoice = new ChatToolChoice(agentEdit, composer, setup, agentManagement,
                 new SubAgentTest(sessionManagement, sessionTurns, registry));
-        ChatDirectoryChoice directoryChoice = new ChatDirectoryChoice(
-                new WorkingDirBrowser(WorkingDirPolicy.unrestricted()), sessionManagement, composer);
         ConversationFactory conversationFactory = new ConversationFactory(sessionManagement, registry, json,
                 activeStreams, sessionStreams, files, setup);
         ChatShellPage shellPage = new ChatShellPage(sessionManagement, agentManagement, conversationFactory,

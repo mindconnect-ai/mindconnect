@@ -1,13 +1,14 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
-import java.nio.file.Path;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.api.service.dto.*;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -20,8 +21,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
@@ -31,8 +31,8 @@ import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.agent.api.service.stream.UserEventFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
-import ai.mindconnect.filestore.domain.FileId;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,12 +44,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * External REST API for the chat sessions on agents: session lifecycle, chat
- * streaming, history and working memory; the agents themselves are {@link AgentApiController}'s.
+ * streaming, history and working memory; the agents themselves are {@link AgentApiController}'s, the
+ * directories {@link SessionDirectoryApiController}'s.
  *
  * <p>Sessions belong to the authenticated caller ({@link CurrentUser}): one is
  * opened for the caller and listed for the caller — for an admin of the
@@ -64,46 +64,28 @@ public class SessionApiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionApiController.class);
 
-    private final WorkingDirPolicy workingDirPolicy;
     private final SessionTurns sessionTurns;
     private final TurnFrameStream frameStream;
-    private final ai.mindconnect.agent.management.port.in.SessionManagement management;
-    private final MemoryCompaction compaction;
+    private final SessionManagement management;
     /** Asked for what only some assemblies have: a service is looked up when it is needed. */
     private final PluginRegistry registry;
     private final ChatOpening chatOpener;
-    private final ai.mindconnect.filestore.port.out.FileStore fileStore;
+    private final SessionFileService sessionFileService;
     private final SessionAccess sessionAccess;
     private final ObjectMapper compactMapper;
-    private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
     private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
-    public SessionApiController(WorkingDirPolicy workingDirPolicy,
-                            SessionTurns sessionTurns,
-                            TurnFrameStream frameStream,
-                            PluginRegistry registry,
-                            MemoryCompaction compaction,
-                            ChatOpening chatOpener,
-                            ai.mindconnect.filestore.port.out.FileStore fileStore,
-                            SessionAccess sessionAccess,
-                            ObjectMapper objectMapper,
-                            @org.springframework.lang.Nullable
-                            ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser) {
-        // A host that defines no browser gets one over the directory
-        // policy — the same tree, without a bean to declare.
-        this.dirBrowser = dirBrowser != null ? dirBrowser
-                : new ai.mindconnect.agent.management.directory.WorkingDirBrowser(workingDirPolicy);
-        this.workingDirPolicy = workingDirPolicy;
+    public SessionApiController(SessionTurns sessionTurns, TurnFrameStream frameStream, PluginRegistry registry,
+                                ChatOpening chatOpener, SessionFileService sessionFileService, SessionAccess sessionAccess,
+                                ObjectMapper objectMapper) {
         this.sessionTurns = sessionTurns;
         this.frameStream = frameStream;
-        this.management = registry.get(ai.mindconnect.agent.management.port.in.SessionManagement.class);
-        this.compaction = compaction;
+        this.management = registry.get(SessionManagement.class);
         this.registry = registry;
         this.chatOpener = chatOpener;
-        this.fileStore = fileStore;
+        this.sessionFileService = sessionFileService;
         this.sessionAccess = sessionAccess;
-        this.compactMapper = objectMapper.copy().disable(
-                com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
+        this.compactMapper = objectMapper.copy().disable(SerializationFeature.INDENT_OUTPUT);
     }
 
     /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
@@ -131,46 +113,6 @@ public class SessionApiController {
                 AgentId.of(req.agentId()), caller, null, req.workingDirectory(), req.additionalDirectories());
         log.info("Session started: {}", opened.id().value());
         return answered(opened);
-    }
-
-    @Operation(tags = "Sessions", summary = "List the directories the caller may work in",
-            description = "One level of the server's tree under `mindconnect.tools.working-dir-root` "
-                    + "(the caller's own root when it carries `{user}`): the directory at `path`, its "
-                    + "parent, its sub-directories. Without `path`, the root. 400 when `path` lies "
-                    + "outside the root or is no directory.")
-    @GetMapping("/directories")
-    public ai.mindconnect.agent.management.directory.WorkingDirBrowser.Listing listDirectories(
-            @RequestParam(required = false) String path, @CurrentUser UserId caller) {
-        return dirBrowser.list(caller.value(), path);
-    }
-
-    @Operation(tags = "Sessions", summary = "Change a session's working directory",
-            description = "Moves the session to another directory: the file tools' base directory, "
-                    + "named in the prompt from the next turn on. Body `{\"workingDirectory\": \"/path\", "
-                    + "\"additionalDirectories\": [\"/other\"]}`; a null or blank workingDirectory clears it, an "
-                    + "absent additionalDirectories keeps the current ones, an empty list clears them. 400 when a "
-                    + "directory does not exist or lies outside `mindconnect.tools.working-dir-root`; "
-                    + "404 when the session is not the caller's.")
-    @PutMapping("/sessions/{sessionId}/working-dir")
-    public SessionSummary changeWorkingDir(@PathVariable String sessionId,
-                                         @RequestBody Map<String, Object> body,
-                                      @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
-        Object dir = body == null ? null : body.get("workingDirectory");
-        String workingDir = dir == null ? null : dir.toString();
-        List<String> additionalDirs = null;
-        if (body != null && body.get("additionalDirectories") instanceof List<?> raw) {
-            additionalDirs = raw.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList();
-        }
-        log.info("PUT /api/sessions/{}/working-dir workingDirectory={} additionalDirectories={}", id, workingDir,
-                additionalDirs);
-        // Clearing counts as a choice too: it would take the chat out of its own directory.
-        workingDirPolicy.requireChoice();
-        ManagedSession current = management.getSession(id);
-        return answered(management.changeDirectories(current.id(), new SessionDirectories(
-                workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
-                additionalDirs == null ? current.directories().additionalDirectories()
-                        : additionalDirs.stream().filter(each -> !each.isBlank()).map(Path::of).toList())));
     }
 
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
@@ -218,7 +160,7 @@ public class SessionApiController {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message);
-        return streamTurn(id, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
+        return streamTurn(id, List.of(new ContentPart.Text(message)));
     }
 
     /** What a model does not read stands in as a placeholder line. */
@@ -238,39 +180,9 @@ public class SessionApiController {
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message,
                 request.parts() == null ? 0 : request.parts().size());
-        List<ai.mindconnect.agent.loop.domain.ContentPart> parts = new java.util.ArrayList<>();
-        parts.add(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message));
-        for (var part : request.parts() == null ? List.<ChatRequest.Part>of()
-                : request.parts()) {
-            parts.add(toPart(part, caller));
-        }
-        if (message.isBlank() && parts.size() == 1) {
-            throw new IllegalArgumentException("A chat message needs text or at least one part");
-        }
-        return streamTurn(id, parts);
-    }
-
-    /**
-     * A file the caller may not read is unknown here, like an id that was
-     * never uploaded: sending it to the model would hand its content to the caller.
-     */
-    private ai.mindconnect.agent.loop.domain.ContentPart toPart(ChatRequest.Part part, UserId caller) {
-        if (part.fileId() == null || part.fileId().isBlank()) {
-            throw new IllegalArgumentException("A part needs a fileId — upload via POST /api/files first");
-        }
-        ai.mindconnect.filestore.domain.StoredFile stored = fileStore.find(FileId.of(part.fileId()))
-                .filter(file -> file.readableBy(caller.value()))
-                .orElseThrow(() -> new IllegalArgumentException("Unknown fileId '" + part.fileId()
-                        + "' — upload via POST /api/files first"));
-        String kind = part.kind() == null ? "" : part.kind().toLowerCase(java.util.Locale.ROOT);
-        return switch (kind) {
-            case "image" -> new ai.mindconnect.agent.loop.domain.ContentPart.Image(new ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId(stored.id().value()),
-                    ai.mindconnect.agent.loop.domain.ContentPart.Image.Detail.AUTO, stored.name());
-            case "file", "document" -> new ai.mindconnect.agent.loop.domain.ContentPart.Document(
-                    new ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId(stored.id().value()), stored.name());
-            default -> throw new IllegalArgumentException(
-                    "Unknown part kind '" + part.kind() + "' — use image or file");
-        };
+        List<ContentPart> files = (request.parts() == null ? List.<ChatRequest.Part>of() : request.parts()).stream()
+                .map(part -> sessionFileService.partOf(part.fileId(), part.kind(), caller)).toList();
+        return streamTurn(id, sessionFileService.message(message, files));
     }
 
     /**
@@ -278,7 +190,7 @@ public class SessionApiController {
      * that waits for an answer ends the stream with an {@code incomplete}
      * frame; the session's stream carries it on once it is answered.
      */
-    private SseEmitter streamTurn(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
+    private SseEmitter streamTurn(SessionId sessionId, List<ContentPart> parts) {
         // No time limit: a turn takes as long as it takes; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
         var following = frameStream.stream(listener -> sessionTurns.submit(sessionId, parts, listener),
@@ -514,7 +426,7 @@ public class SessionApiController {
                                                               @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/compress", sessionId);
-        int compressed = compaction.compact(id);
+        int compressed = registry.get(MemoryCompaction.class).compact(id);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "compressedMessages", compressed));

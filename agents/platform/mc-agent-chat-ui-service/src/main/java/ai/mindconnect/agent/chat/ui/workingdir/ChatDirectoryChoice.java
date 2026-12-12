@@ -1,11 +1,12 @@
 package ai.mindconnect.agent.chat.ui.workingdir;
 
+import ai.mindconnect.agent.api.service.ChatDirectories;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.chat.ui.component.DirectoryPickerComponent;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiForm;
@@ -21,13 +22,15 @@ import java.util.stream.Stream;
 public final class ChatDirectoryChoice {
 
     private final WorkingDirBrowser dirBrowser;
-    private final SessionManagement sessionManagement;
+    private final ChatDirectories chatDirectories;
+    private final SessionDirectoryPolicy directoryPolicy;
     private final ChatComposer composer;
 
-    public ChatDirectoryChoice(WorkingDirBrowser dirBrowser, SessionManagement sessionManagement,
-                               ChatComposer composer) {
+    public ChatDirectoryChoice(WorkingDirBrowser dirBrowser, ChatDirectories chatDirectories,
+                               SessionDirectoryPolicy directoryPolicy, ChatComposer composer) {
         this.dirBrowser = dirBrowser;
-        this.sessionManagement = sessionManagement;
+        this.chatDirectories = chatDirectories;
+        this.directoryPolicy = directoryPolicy;
         this.composer = composer;
     }
 
@@ -46,9 +49,8 @@ public final class ChatDirectoryChoice {
     }
 
     public UiPatch use(ManagedSession session, Map<String, Object> raw) {
-        sessionManagement.changeDirectories(session.id(),
+        var saved = chatDirectories.changeDirectories(session.id(),
                 session.directories().withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
-        var saved = sessionManagement.getSession(session.id());
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ChatShellComponent.DIALOG_ID))
                 .patch(composer.refresh(saved))
@@ -67,18 +69,16 @@ public final class ChatDirectoryChoice {
     public UiPatch add(ManagedSession session, Map<String, Object> raw) {
         String path = pathOf(raw);
         if (path == null) throw new IllegalArgumentException("Type or pick a directory to add first");
-        sessionManagement.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
+        var saved = chatDirectories.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
                 Stream.concat(session.directories().additionalDirectories().stream(), Stream.of(Path.of(path)))
                         .toList()));
-        var saved = sessionManagement.getSession(session.id());
         return redrawnPicker(saved, dirBrowser.list(saved.userId().value(), path))
                 .toast(UiToast.success("Added " + path).title("Additional directories"));
     }
 
     public UiPatch remove(ManagedSession session, String path) {
-        sessionManagement.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
+        var saved = chatDirectories.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
                 session.directories().additionalDirectories().stream().filter(d -> !d.toString().equals(path)).toList()));
-        var saved = sessionManagement.getSession(session.id());
         return redrawnPicker(saved, dirBrowser.list(saved.userId().value(),
                         saved.directories().workingDirectory().map(String::valueOf).orElse(null)))
                 .toast(UiToast.success("Removed " + path).title("Additional directories"));
@@ -91,11 +91,11 @@ public final class ChatDirectoryChoice {
         } catch (RuntimeException e) {
             listing = dirBrowser.list(session.userId().value(), null);
         }
-        return DirectoryPickerComponent.form(session.id(), session, listing);
+        return DirectoryPickerComponent.form(session.id(), session, directoryPolicy.ownDirectory(session), listing);
     }
 
     private UiPatch redrawnPicker(ManagedSession session, WorkingDirBrowser.Listing listing) {
         return UiPatch.of().patch(UiPatch.Operation.replace(DirectoryPickerComponent.ID,
-                DirectoryPickerComponent.form(session.id(), session, listing)));
+                DirectoryPickerComponent.form(session.id(), session, directoryPolicy.ownDirectory(session), listing)));
     }
 }

@@ -14,6 +14,8 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
+import java.util.Optional;
+
 
 /** Chat UI: the working-directory dialog, a folder chooser over what the working-dir policy allows. */
 public final class DirectoryPickerComponent {
@@ -26,7 +28,8 @@ public final class DirectoryPickerComponent {
 
     private DirectoryPickerComponent() {}
 
-    public static UiForm form(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
+    public static UiForm form(SessionId sessionId, ManagedSession session, Optional<String> ownDirectory,
+                              WorkingDirBrowser.Listing listing) {
         var form = UiForm.of(ID, null)
                 .field(UiField.text(PATH_FIELD, "Working directory", listing.current())
                         .asEditable()
@@ -38,7 +41,7 @@ public final class DirectoryPickerComponent {
                                 .onClick(WorkingDirRoutes.goDir(ID, sessionId.value()))))
                 .content(UiStack.of(ID + "-lists").gap(12)
                         .child(folders(sessionId, listing))
-                        .child(additional(sessionId, session, listing)))
+                        .child(additional(sessionId, session, ownDirectory, listing)))
                 .action(UiAction.primary("use", "Use this folder").icon("check")
                         .onClick(WorkingDirRoutes.useDir(ID, sessionId.value())))
                 .action(UiAction.secondary("cancel", "Cancel")
@@ -75,11 +78,17 @@ public final class DirectoryPickerComponent {
         return stack;
     }
 
-    private static UiNode additional(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
+    private static UiNode additional(SessionId sessionId, ManagedSession session, Optional<String> ownDirectory,
+                                     WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + DirectoryLabel.label(listing.current(), sessionId)).icon("add")
                         .onClick(WorkingDirRoutes.addDir(ID, sessionId.value())));
         for (String dir : session.directories().additionalDirectories().stream().map(String::valueOf).toList()) {
+            if (ownDirectory.filter(dir::equals).isPresent()) {
+                list.item(UiList.Item.of(ID + "-x-" + itemId(dir), dir + " — " + DirectoryLabel.SESSION_DIR
+                        + ", kept for the chat's uploads").icon("folder"));
+                continue;
+            }
             list.item(UiList.Item.of(ID + "-x-" + itemId(dir), dir).icon("folder")
                     .action(UiAction.danger("remove", "Remove").icon("remove")
                             .onClick(WorkingDirRoutes.removeDir(sessionId.value(), dir))));

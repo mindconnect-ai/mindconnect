@@ -16,7 +16,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -101,13 +100,14 @@ class AccessOverRestTest {
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(
-                ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 org.mockito.Mockito.mock(SessionTurns.class),
                 org.mockito.Mockito.mock(TurnFrameStream.class),
-                registry, org.mockito.Mockito.mock(MemoryCompaction.class), new ChatOpening(registry),
-                new FilesystemFileStore(dir.resolve("files"), ScopeSupplier.fixed(ACME),
-                        new JsonMapperFactory(List.of(new IdJsonModule()))),
-                new SessionAccess(registry, new Oversight(registry)), new ObjectMapper(), null);
+                registry, new ChatOpening(registry),
+                new ai.mindconnect.agent.api.service.SessionFileService(new FilesystemFileStore(dir.resolve("files"),
+                        ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
+                        java.util.Optional::empty, java.util.Optional::empty, registry, java.util.Optional::empty,
+                        dir.toString(), java.util.Optional::empty, java.util.Optional::empty),
+                new SessionAccess(registry, new Oversight(registry)), new ObjectMapper());
         mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry),
                 AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())

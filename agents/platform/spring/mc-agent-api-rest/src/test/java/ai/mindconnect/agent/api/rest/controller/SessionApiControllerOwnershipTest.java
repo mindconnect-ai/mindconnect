@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.config.HostJson;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
@@ -75,11 +76,9 @@ class SessionApiControllerOwnershipTest {
                         org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> sessions.openOn(call.<ai.mindconnect.agent.AgentId>getArgument(0).value(),
                         call.<UserId>getArgument(1).value()));
-        SessionApiController controller = new SessionApiController(
-                ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
-                sessionTurns, frameStream, sessions.runtime(), compaction, opener,
-                new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER, null);
+        sessions.runtime().provide(MemoryCompaction.class, () -> compaction);
+        SessionApiController controller = new SessionApiController(sessionTurns, frameStream, sessions.runtime(),
+                opener, files(sessions.runtime()), new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER);
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
@@ -289,5 +288,12 @@ class SessionApiControllerOwnershipTest {
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"),
                 delete("/api/sessions/{id}", sessionId));
+    }
+
+    private SessionFileService files(ai.mindconnect.plugin.PluginRegistry registry) {
+        return new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+                new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
+                java.util.Optional::empty, registry, java.util.Optional::empty, dir.toString(),
+                java.util.Optional::empty, java.util.Optional::empty);
     }
 }

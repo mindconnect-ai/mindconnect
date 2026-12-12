@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.config.HostJson;
+import ai.mindconnect.agent.api.service.SessionFileService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -139,13 +140,13 @@ class SessionApiControllerStreamTest {
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
-        SessionApiController controller = new SessionApiController(
-                ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
-                new SessionTurns(registry), new TurnFrameStream(registry), registry, mock(MemoryCompaction.class),
-                mock(ChatOpening.class),
-                new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
-                        new JsonMapperFactory(List.of(new IdJsonModule()))),
-                mock(SessionAccess.class), HostJson.MAPPER, null);
+        SessionApiController controller = new SessionApiController(new SessionTurns(registry),
+                new TurnFrameStream(registry), registry, mock(ChatOpening.class),
+                new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+                        new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
+                        java.util.Optional::empty, registry, java.util.Optional::empty, dir.toString(),
+                        java.util.Optional::empty, java.util.Optional::empty),
+                mock(SessionAccess.class), HostJson.MAPPER);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new ApiErrorAdvice()).build();

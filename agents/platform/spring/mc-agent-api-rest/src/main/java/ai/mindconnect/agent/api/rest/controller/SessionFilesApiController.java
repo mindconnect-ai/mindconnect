@@ -66,11 +66,10 @@ public class SessionFilesApiController {
                                                                @CurrentUser UserId caller)
             throws IOException {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
-        StoredFile stored;
         try (InputStream content = file.getInputStream()) {
-            stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
+            return ResponseEntity.ok(toResponse(sessionFileService.upload(id, file.getOriginalFilename(),
+                    file.getContentType(), content, caller)));
         }
-        return ResponseEntity.ok(toResponse(sessionFileService.attach(id, stored)));
     }
 
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
