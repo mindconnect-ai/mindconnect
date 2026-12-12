@@ -21,7 +21,6 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.service.dto.AnswerDeliveryJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -50,11 +49,11 @@ class SessionTurnsTest {
                 .thenReturn(new AnswerDelivery(List.of(TURN), List.of()));
 
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approve("c1")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t2")));
+                .isEqualTo(new AnswerDelivery(List.of(SUB_TURN), List.of()));
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approveForSession("c2")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1", "t2")));
+                .isEqualTo(new AnswerDelivery(List.of(TURN, SUB_TURN), List.of()));
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.text("q1", "Berlin")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1")));
+                .isEqualTo(new AnswerDelivery(List.of(TURN), List.of()));
     }
 
     @Test
@@ -64,7 +63,7 @@ class SessionTurnsTest {
                 .thenReturn(new AnswerDelivery(List.of(), List.of(new NotDelivered(late, Reason.NOT_WAITING))));
 
         assertThat(sessionTurns.submitResume(SESSION, late))
-                .isEqualTo(AnswerDeliveryJson.notDelivered());
+                .isEqualTo(new AnswerDelivery(List.of(), List.of(new NotDelivered(late, Reason.NOT_WAITING))));
     }
 
     @Test

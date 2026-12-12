@@ -9,6 +9,7 @@ import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -539,14 +540,14 @@ public class SessionApiController {
                     + "the code WRONG_KIND when the question is of the other kind and stays open; 400 "
                     + "for a body that is neither a decision nor a reply, or both.")
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
-    public ResponseEntity<AnswerDeliveryJson> answerInterruption(@PathVariable String sessionId,
-                                                                 @PathVariable String interruptionId,
-                                                                 @RequestBody InterruptionAnswerJson answer,
-                                                                 @CurrentUser UserId caller) {
-        AnswerDeliveryJson delivery = sessionTurns.submitResume(accessible(sessionId, caller, AccessAction.WRITE), answer.answerTo(interruptionId));
-        log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}",
-                sessionId, interruptionId, delivery.delivered());
-        return ResponseEntity.status(delivery.delivered() ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
+    public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,
+                                                             @PathVariable String interruptionId,
+                                                             @RequestBody InterruptionAnswerJson answer,
+                                                             @CurrentUser UserId caller) {
+        AnswerDelivery delivery = sessionTurns.submitResume(accessible(sessionId, caller, AccessAction.WRITE), answer.answerTo(interruptionId));
+        boolean delivered = delivery.notDelivered().isEmpty();
+        log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);
+        return ResponseEntity.status(delivered ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
     }
 
     /** What the session tree waits for, as a client draws it. */

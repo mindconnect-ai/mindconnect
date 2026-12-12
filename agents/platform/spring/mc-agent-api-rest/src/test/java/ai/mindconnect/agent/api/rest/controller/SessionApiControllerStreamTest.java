@@ -191,7 +191,7 @@ class SessionApiControllerStreamTest {
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.delivered").value(true))
+                .andExpect(jsonPath("$.notDelivered.length()").value(0))
                 .andExpect(jsonPath("$.turns[0]").value(liveTurnOf(late)));
         await(stream, content -> content.contains("\"type\":\"done\""));
 
@@ -286,7 +286,7 @@ class SessionApiControllerStreamTest {
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.delivered").value(true))
+                .andExpect(jsonPath("$.notDelivered.length()").value(0))
                 .andExpect(jsonPath("$.turns.length()").value(1));
 
         await(stream, content -> content.contains("\"type\":\"done\""));
@@ -343,7 +343,10 @@ class SessionApiControllerStreamTest {
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Paris\"}"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.delivered").value(false));
+                .andExpect(jsonPath("$.turns.length()").value(0))
+                .andExpect(jsonPath("$.notDelivered[0].answer.interruptionId").value("q1"))
+                .andExpect(jsonPath("$.notDelivered[0].answer.answer.text").value("Paris"))
+                .andExpect(jsonPath("$.notDelivered[0].reason").value("NOT_WAITING"));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "never")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"no\"}"))
                 .andExpect(status().isNotFound());

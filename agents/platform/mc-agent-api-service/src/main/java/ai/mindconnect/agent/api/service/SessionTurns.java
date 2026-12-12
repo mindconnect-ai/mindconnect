@@ -13,7 +13,6 @@ import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.api.service.dto.AnswerDeliveryJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -88,21 +87,19 @@ public class SessionTurns {
      * Answers what a tool call of the session tree asks, and its turn goes on. The answer goes to
      * the turn whose call waits, which is a sub-agent's when one of them asks.
      *
-     * @return the turns that took the answer, or that it was not delivered because nothing waits
-     *         under that id — somebody answered first, the approval time limit rejected the call,
-     *         its turn has ended, or no such call asked
+     * @return the turns that took the answer; or, under {@link AnswerDelivery#notDelivered()}, the answer
+     *         because nothing waits under that id — somebody answered first, the approval time limit
+     *         rejected the call, its turn has ended, or no such call asked
      * @throws ConflictException if the question is of another kind than the answer; it stays open
      */
-    public AnswerDeliveryJson submitResume(SessionId sessionId, InterruptionAnswer answer) {
+    public AnswerDelivery submitResume(SessionId sessionId, InterruptionAnswer answer) {
         AnswerDelivery delivery = registry.get(TurnService.class).submitResume(sessionId, List.of(answer));
-        if (delivery.notDelivered().isEmpty()) {
-            return AnswerDeliveryJson.delivered(delivery.turns());
-        }
-        if (delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
+        if (!delivery.notDelivered().isEmpty()
+                && delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
             throw new ConflictException(ApiError.Code.WRONG_KIND, answer.decidesApproval()
                     ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
                     : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");
         }
-        return AnswerDeliveryJson.notDelivered();
+        return delivery;
     }
 }

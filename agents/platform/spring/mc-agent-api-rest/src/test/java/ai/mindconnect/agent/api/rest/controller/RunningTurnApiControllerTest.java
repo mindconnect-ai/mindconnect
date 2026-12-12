@@ -85,7 +85,8 @@ class RunningTurnApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].kind").value("STEERING"))
-                .andExpect(jsonPath("$[0].text").value("Shorter, please."))
+                .andExpect(jsonPath("$[0].content[0].kind").value("text"))
+                .andExpect(jsonPath("$[0].content[0].text").value("Shorter, please."))
                 .andExpect(jsonPath("$[1].kind").value("FOLLOW_UP"))
                 .andExpect(jsonPath("$[1].turnId").value("t2"));
         mvc.perform(delete("/api/sessions/" + alices.value() + "/waiting-messages/m1"))

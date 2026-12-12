@@ -10,10 +10,10 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.dto.SessionResponse;
-import ai.mindconnect.agent.api.service.dto.WaitingMessageJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -74,11 +74,10 @@ public class RunningTurnApiController {
     @Operation(tags = "Sessions", summary = "List what waits to be taken up",
             description = "Oldest first: the messages said into the running turn that no round has taken "
                     + "yet (STEERING), then the messages sent while a turn ran that wait for their own "
-                    + "turn (FOLLOW_UP).")
+                    + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
-    public List<WaitingMessageJson> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionTurns.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ)).stream()
-                .map(WaitingMessageJson::of).toList();
+    public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
+        return sessionTurns.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ));
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",
