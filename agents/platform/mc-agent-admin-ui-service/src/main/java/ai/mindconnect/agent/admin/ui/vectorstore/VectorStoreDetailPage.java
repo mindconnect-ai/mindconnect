@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -24,7 +23,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
  * test search. Entries and chunks search and page on the server; the
  * search field and the page buttons fetch just their table again.
  */
-final class VectorStoreDetailPage extends AdminPage {
+final class VectorStoreDetailPage {
 
 
     private final String name;
@@ -73,7 +72,6 @@ final class VectorStoreDetailPage extends AdminPage {
         return this;
     }
 
-    @Override
     public UiPage render() {
         UiStack page = UiStack.of("vs-detail").gap(16);
         UiList header = UiList.of("vs-detail-head", name).icon("server");

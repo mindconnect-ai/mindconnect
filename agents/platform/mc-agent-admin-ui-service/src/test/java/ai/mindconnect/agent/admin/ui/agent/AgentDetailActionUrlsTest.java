@@ -46,7 +46,7 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void theDetailHeaderKeepsItsRoutes() throws Exception {
-        String out = json(new AgentDetailComponent(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create()).render());
+        String out = json(new AgentDetailPage(agent(), "u", NO_SESSIONS, null, null, new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/edit\"");
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "\"");
@@ -69,7 +69,7 @@ class AgentDetailActionUrlsTest {
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("bash"))));
 
-        String out = json(new AgentDetailPage(agent, "u", NO_SESSIONS,
+        String out = json(new AgentDetailPage(agent, "u", NO_SESSIONS, null, null,
                 new JsonMapperFactory(List.of()).create()).refreshTools());
 
         assertThat(out).contains("\"title\":\"Tools (2)\"", "\"initialSection\":\"tools\"",

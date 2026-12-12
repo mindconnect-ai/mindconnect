@@ -35,7 +35,7 @@ class AgentListActionUrlsTest {
     /** The whole rendered tree as JSON — triggers included, wherever they sit. */
     private static String renderedJson() throws Exception {
         return new ObjectMapper()
-                .writeValueAsString(new AgentListComponent(List.of(agent()), null).render());
+                .writeValueAsString(new AgentListPage(List.of(agent()), null).render());
     }
 
     @Test

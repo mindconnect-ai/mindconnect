@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
@@ -17,7 +16,7 @@ import java.util.Map;
  * opening a detail dialog with the request, the response and the raw
  * event stream of that call.
  */
-final class TraceListPage extends AdminPage {
+final class TraceListPage {
 
     private final SessionId session;
     private final String agentName;
@@ -36,7 +35,6 @@ final class TraceListPage extends AdminPage {
         this.costs = costs;
     }
 
-    @Override
     public UiPage render() {
         String sessionId = session.value();
         var table = new TraceTableComponent(session, traces).costs(costs).render();

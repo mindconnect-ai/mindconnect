@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
@@ -25,7 +24,7 @@ import java.util.Map;
  * The namespaces the signed-in user may work in, each with its people and
  * their roles, and the way to create a new, empty one: nothing is copied into it.
  */
-public final class NamespaceListPage extends AdminPage {
+public final class NamespaceListPage {
 
     public static final String API = "/admin/api/namespaces";
     public static final String NAVIGATE = "/admin/namespaces";
@@ -63,7 +62,6 @@ public final class NamespaceListPage extends AdminPage {
         return this;
     }
 
-    @Override
     public UiPage render() {
         UiStack root = UiStack.of("namespaces-page").gap(16);
         root.child(UiText.of("namespaces-intro",

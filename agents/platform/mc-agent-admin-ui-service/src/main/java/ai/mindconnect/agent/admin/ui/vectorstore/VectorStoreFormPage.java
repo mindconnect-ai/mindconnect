@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -12,7 +11,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import java.util.List;
 
 /** The form that creates a store from a template, at {@code /admin/vector-stores/stores/new}. */
-final class VectorStoreFormPage extends AdminPage {
+final class VectorStoreFormPage {
 
 
     private final List<String> templates;
@@ -22,7 +21,6 @@ final class VectorStoreFormPage extends AdminPage {
         this.templates = templates;
     }
 
-    @Override
     public UiPage render() {
         List<UiField.Option> templateOptions = templates.stream()
                 .map(name -> UiField.Option.of(name, name)).toList();

@@ -3,10 +3,6 @@ ai.mindconnect.agent.admin.ui.session.SessionTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.agent.ToolTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.session.TraceTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.profile.UserToolListComponent$Row has 2 constructors
-ai.mindconnect.agent.admin.ui.agent.AgentDetailPage has 2 constructors
-ai.mindconnect.agent.admin.ui.agent.AgentListPage has 2 constructors
-ai.mindconnect.agent.admin.ui.llm.LlmConfigFormPage has 2 constructors
-ai.mindconnect.agent.admin.ui.skill.SkillListPage has 2 constructors
 ai.mindconnect.agent.protocol.client.ToolLoop has 2 constructors
 ai.mindconnect.agent.protocol.openai.OpenAiResponsesBackend has 2 constructors
 ai.mindconnect.agent.protocol.runtime.RuntimeBackendException has 2 constructors

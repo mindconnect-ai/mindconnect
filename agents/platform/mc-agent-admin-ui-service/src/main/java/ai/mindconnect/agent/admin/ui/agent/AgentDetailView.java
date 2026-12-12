@@ -84,7 +84,7 @@ public class AgentDetailView {
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
     public AgentDetailPage of(ManagedAgent agent, UserId user) {
-        return new AgentDetailPage(agent, user.value(), sessionManagement, json).memoryTab(memoryTab(agent))
+        return new AgentDetailPage(agent, user.value(), sessionManagement, null, null, json).memoryTab(memoryTab(agent))
                 .asksByDefault(this::asksByDefault)
                 .availability(BoundToolAvailability.of(toolRegistry, PluginTool.names(registry)));
     }

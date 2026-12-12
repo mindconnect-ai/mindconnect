@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.admin.ui.agent.ToolDetailComponent;
-import ai.mindconnect.agent.admin.ui.agent.ToolFormComponent;
+import ai.mindconnect.agent.admin.ui.agent.ToolDetailPage;
+import ai.mindconnect.agent.admin.ui.agent.ToolFormPage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -50,7 +50,7 @@ class AliasedToolSchemaTest {
 
     @Test
     void the_detail_of_an_aliased_sub_agent_tool_shows_its_parameters() throws Exception {
-        String out = new ObjectMapper().writeValueAsString(new ToolDetailComponent(agent(), DELEGATE, NO_TOOLS,
+        String out = new ObjectMapper().writeValueAsString(new ToolDetailPage(agent(), DELEGATE, NO_TOOLS,
                 new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("-schema").contains(parameterOfRunAgent());
@@ -58,7 +58,7 @@ class AliasedToolSchemaTest {
 
     @Test
     void the_form_of_an_aliased_sub_agent_tool_shows_its_parameters() throws Exception {
-        String out = new ObjectMapper().writeValueAsString(new ToolFormComponent(agent(), DELEGATE, NO_TOOLS, Set.of(),
+        String out = new ObjectMapper().writeValueAsString(new ToolFormPage(agent(), DELEGATE, NO_TOOLS, Set.of(),
                 new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("-schema").contains(parameterOfRunAgent());

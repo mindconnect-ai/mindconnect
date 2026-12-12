@@ -4,6 +4,7 @@ import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
 import ai.mindconnect.mcp.gateway.domain.McpTool;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -66,7 +67,11 @@ final class McpServerFormPage {
                 : McpServerListPage.BASE + "/api/" + draft.id();
     }
 
-    UiNode render() {
+    UiPage render() {
+        return UiPage.of(McpServerListPage.BASE + (isNew ? "/new" : "/" + draft.id()), content());
+    }
+
+    private UiNode content() {
         UiForm form = UiForm.of(FORM_ID, title());
 
         UiField id = UiField.text("id", "Id", draft.id())

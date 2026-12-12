@@ -1,28 +1,143 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
+import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
+import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
+import ai.mindconnect.ui.model.UiTrigger;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Read-only catalog of all available runtime tools at {@code /admin/tools}. */
-final class ToolListPage extends AdminPage {
+/**
+ * Read-only catalog of every tool the runtime's
+ * {@link ai.mindconnect.agent.tool.port.out.ToolRegistry} knows: what is
+ * available to wire onto an agent.
+ */
+public final class ToolListPage {
 
-    private final List<ToolCatalogComponent.Entry> entries;
-    private final String query;
-    private final List<UiAction> headerActions;
-
-    public ToolListPage(List<ToolCatalogComponent.Entry> entries, String query,
-                        List<UiAction> headerActions) {
-        this.entries = entries;
-        this.query = query;
-        this.headerActions = headerActions;
+    /** One catalog row; {@code subgroup} is the optional source within the group, an MCP server say. */
+    public record Entry(String group, String subgroup, String name, String description,
+                        Object schema, Object overridesSchema, boolean enabled) {
     }
 
-    @Override
+    private final List<Entry> entries;
+    private final String query;
+    /** Extra header actions a section contributes, e.g. "register an MCP server". */
+    private final List<UiAction> headerActions;
+
+    public ToolListPage(List<Entry> entries, String query, List<UiAction> headerActions) {
+        this.entries = entries;
+        this.query = query;
+        this.headerActions = headerActions == null ? List.of() : headerActions;
+    }
+
+    private String id() {
+        return "tool-catalog";
+    }
+
     public UiPage render() {
-        return UiPage.of("/admin/tools",
-                new ToolCatalogComponent(entries, query, headerActions).render());
+        return UiPage.of("/admin/tools", content());
+    }
+
+    private UiNode content() {
+        return catalogList();
+    }
+
+    private UiForm searchForm() {
+        String formId = "tool-search";
+        UiForm form = UiForm.of(formId, null);
+        form.field(UiField.text("q", "", query)
+                .asEditable()
+                .icon("search")
+                .placeholder("Search name or description…")
+                .onChange(UiTrigger.api("POST", "/admin/api/tools/search", formId)));
+        return form;
+    }
+
+    private UiList catalogList() {
+        var list = UiList.of(id(), "Tools  (" + entries.size() + ")").icon("tools");
+        list.withCssClass("tool-catalog");
+        list.headerExtra(searchForm());
+        headerActions.forEach(list::action);
+
+        if (entries.isEmpty()) {
+            list.item(UiList.Item.of("empty", "No tools registered")
+                    .description("The runtime reported no tools. Check the tool modules on the classpath."));
+            return list;
+        }
+
+        Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
+        for (Entry e : entries) {
+            byGroup.computeIfAbsent(e.group() == null ? ToolFactory.DEFAULT_GROUP : e.group(), g -> new ArrayList<>()).add(e);
+        }
+        byGroup.forEach((group, groupEntries) -> {
+            String gid = CollapsibleGroup.id("tool-group-", group);
+            var groupList = UiList.of(gid + "-list", "");
+            // Tools that name a source are gathered under it: forty tools are a section, not a wall.
+            Map<String, List<Entry>> bySubgroup = new LinkedHashMap<>();
+            for (Entry e : groupEntries) {
+                bySubgroup.computeIfAbsent(e.subgroup(), sg -> new ArrayList<>()).add(e);
+            }
+            bySubgroup.forEach((subgroup, subEntries) -> {
+                if (subgroup == null) {
+                    subEntries.forEach(e -> groupList.item(catalogItem(e)));
+                    return;
+                }
+                String sid = CollapsibleGroup.id(gid + "-", subgroup);
+                var subList = UiList.of(sid + "-list", "");
+                subEntries.forEach(e -> subList.item(catalogItem(e)));
+                groupList.item(CollapsibleGroup.item(sid, subgroup, subEntries.size(), subList));
+            });
+            list.item(CollapsibleGroup.item(gid, CollapsibleGroup.displayGroup(group), groupEntries.size(), groupList));
+        });
+        return list;
+    }
+
+    private static UiList.Item catalogItem(Entry e) {
+        var content = UiStack.of("tool-content-" + e.name()).gap(10);
+        content.child(UiMarkdown.of("tool-md-" + e.name(), toolBody(e))
+                .<UiMarkdown>withCssClass("task-card-body"));
+        UiNode schemaTable = ToolSchemaTableComponent.render("tool-schema-" + e.name(), e.schema());
+        UiNode overridesTable = ToolSchemaTableComponent.render("tool-ov-" + e.name(),
+                e.overridesSchema(), "Config Overrides");
+        if (schemaTable != null) content.child(schemaTable);
+        if (overridesTable != null) content.child(overridesTable);
+        content.child(UiAction.primary("test-" + e.name(), "Test")
+                .dispatch("GET", "/admin/api/tools/" + e.name() + "/test"));
+        content.child(UiAction.secondary("settings-" + e.name(), "Settings").icon("tools")
+                .dispatch("GET", "/admin/api/tools/" + e.name() + "/settings"));
+        content.child(UiAction.secondary("access-" + e.name(), "Access").icon("lock")
+                .dispatch("GET", AccessRoutes.DIALOG.url("tools", e.name())));
+        return UiList.Item.of("tool-" + e.name(), e.name())
+                .content(content)
+                // Client-controlled: the user's toggle survives any re-render.
+                .collapsibleClient(summary(e), "tool-sum-" + e.name());
+    }
+
+    /** A switched-off tool says so here: this line is all one sees before opening the row. */
+    private static String summary(Entry e) {
+        String d = e.description() == null ? "" : e.description().strip();
+        int nl = d.indexOf('\n');
+        if (nl >= 0) d = d.substring(0, nl).strip();
+        if (d.length() > 100) d = d.substring(0, 100) + "…";
+        String head = e.enabled() ? e.name() : e.name() + "  (off)";
+        return d.isBlank() ? head : head + " — " + d;
+    }
+
+    private static String toolBody(Entry e) {
+        if (e.description() != null && !e.description().isBlank()) {
+            return e.description().strip();
+        }
+        return "_No description._";
     }
 }

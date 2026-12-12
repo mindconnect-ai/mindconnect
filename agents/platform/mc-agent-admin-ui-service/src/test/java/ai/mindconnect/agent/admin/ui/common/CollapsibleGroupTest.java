@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.common;
 
-import ai.mindconnect.agent.admin.ui.tool.ToolCatalogComponent;
 import ai.mindconnect.ui.model.UiList;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +22,6 @@ class CollapsibleGroupTest {
     void capitalize_raises_the_first_letter_only() {
         assertThat(CollapsibleGroup.capitalize("workflow")).isEqualTo("Workflow");
         assertThat(CollapsibleGroup.capitalize("")).isEmpty();
-        assertThat(ToolCatalogComponent.displayGroup(" ")).isEqualTo("General");
+        assertThat(CollapsibleGroup.displayGroup(" ")).isEqualTo("General");
     }
 }

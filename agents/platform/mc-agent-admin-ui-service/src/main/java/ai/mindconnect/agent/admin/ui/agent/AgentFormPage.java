@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.model.UiPage;
@@ -8,7 +7,7 @@ import ai.mindconnect.ui.model.UiPage;
 /**
  * Agent create/edit form, one page for both modes.
  */
-final class AgentFormPage extends AdminPage {
+final class AgentFormPage {
 
     private final ManagedAgent agent;
     private final LlmConfigService llmConfigService;
@@ -35,7 +34,6 @@ final class AgentFormPage extends AdminPage {
         this.skillRepository = skillRepository;
     }
 
-    @Override
     public UiPage render() {
         String url = agent == null
                 ? "/admin/agents/new"

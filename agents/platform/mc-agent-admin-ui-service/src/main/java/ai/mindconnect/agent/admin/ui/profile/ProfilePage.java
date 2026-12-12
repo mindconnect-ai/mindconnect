@@ -5,7 +5,6 @@ import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.InviteFormComponent;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.Actor;
@@ -41,7 +40,7 @@ import java.util.Map;
  * only its start. Without authentication the page says so, because a token
  * that seems to work there proves nothing about the installation it is meant for.
  */
-class ProfilePage extends AdminPage {
+class ProfilePage {
 
     /** The token table — replaced in place after a token is created or revoked. */
     public static final String TOKENS_ID = "api-tokens";
@@ -163,7 +162,6 @@ class ProfilePage extends AdminPage {
         return this;
     }
 
-    @Override
     public UiPage render() {
         UiDetail details = UiDetail.of("profile-user", title()).icon("user-round")
                 .field(UiField.text("userId", "User id", userId.value()))

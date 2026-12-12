@@ -169,7 +169,7 @@ class AgentFormUntouchedTest {
                 .withOverrides(Map.of("params", Map.of("count", 3))).withDescription("Search.\nThe web.")
                 .withMetadata("note", "kept although no field shows it").withNeedsApproval(true);
         ManagedAgent agent = agent(ModelSettings.of("default"), Map.of());
-        UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
+        UiNode toolForm = new ToolFormPage(agent, stored, registry, Set.of(), json).render().getNode();
 
         ToolBinding saved = new AgentForm(json).tool(stored, toolForm, new FormBody(untouched(toolForm)));
 
@@ -181,7 +181,7 @@ class AgentFormUntouchedTest {
         ToolRegistry registry = (binding, caller) -> Optional.empty();
         ToolBinding stored = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("count", 3)));
         ManagedAgent agent = agent(ModelSettings.of("default"), Map.of());
-        UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
+        UiNode toolForm = new ToolFormPage(agent, stored, registry, Set.of(), json).render().getNode();
         Map<String, Object> body = untouched(toolForm);
         body.put("overrides", "{ not json");
 

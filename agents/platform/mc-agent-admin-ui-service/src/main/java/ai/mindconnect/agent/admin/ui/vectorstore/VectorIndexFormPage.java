@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -22,7 +21,7 @@ import java.util.Optional;
  * The form of one index: a new one, or an existing one to edit. A built-in
  * index opens as the host defines it; saving it moves it for this namespace.
  */
-final class VectorIndexFormPage extends AdminPage {
+final class VectorIndexFormPage {
 
     /** The index uses the database the application has — no URL, user or password to give. */
     public static final String SYSTEM_DATABASE = "system";
@@ -42,7 +41,6 @@ final class VectorIndexFormPage extends AdminPage {
         this.systemDatabase = systemDatabase;
     }
 
-    @Override
     public UiPage render() {
         boolean isNew = info == null;
         IndexDefinition index = isNew ? null : info.definition();

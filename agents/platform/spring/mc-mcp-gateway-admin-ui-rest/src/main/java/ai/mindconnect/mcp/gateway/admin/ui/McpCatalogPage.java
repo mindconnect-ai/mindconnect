@@ -1,7 +1,7 @@
 package ai.mindconnect.mcp.gateway.admin.ui;
 
-import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
 import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -35,7 +35,11 @@ final class McpCatalogPage {
         this.results = results;
     }
 
-    UiNode render() {
+    UiPage render() {
+        return UiPage.of(McpServerListPage.BASE + "/catalog", content());
+    }
+
+    private UiNode content() {
         UiForm search = UiForm.of(FORM_ID, null);
         search.field(UiField.text("q", "", query)
                 .asEditable()

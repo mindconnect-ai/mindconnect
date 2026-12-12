@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.registry.admin.ui;
 
 import ai.mindconnect.agent.registry.domain.RegistrySource;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -24,7 +25,11 @@ final class RegistrySourceFormPage {
         this.error = error;
     }
 
-    UiNode render() {
+    UiPage render() {
+        return UiPage.of(RegistryListPage.BASE + (isNew ? "/new" : "/" + draft.id() + "/edit"), content());
+    }
+
+    private UiNode content() {
         UiForm form = UiForm.of(FORM_ID, isNew ? "Add registry" : "Registry " + draft.name());
 
         form.field(UiField.text("repository", "Repository", draft.repository())

@@ -29,7 +29,7 @@ class McpServerListPageAccessTest {
             "GitHub Tools", null, true, "github", new McpTarget.Process(List.of("/bin/echo"), Map.of()), null);
 
     private static List<UiAction> rowActions(McpServerAccessDialog dialog) {
-        UiList list = new McpServerListPage(List.of(GITHUB), new SilentGateway(), false, dialog).render();
+        UiList list = (UiList) new McpServerListPage(List.of(GITHUB), new SilentGateway(), false, dialog).render().getNode();
         return list.getItems().getFirst().getActions();
     }
 
@@ -57,8 +57,8 @@ class McpServerListPageAccessTest {
     void the_display_name_is_one_path_segment_however_it_is_spelt() {
         McpServerRegistration named = new McpServerRegistration(McpServerId.of("team"), "Team/Ü Tools", null, true,
                 "team", new McpTarget.Process(List.of("/bin/echo"), Map.of()), null);
-        UiList list = new McpServerListPage(List.of(named), new SilentGateway(), false,
-                new McpServerAccessDialog("/admin/api/access/mcp-servers")).render();
+        UiList list = (UiList) new McpServerListPage(List.of(named), new SilentGateway(), false,
+                new McpServerAccessDialog("/admin/api/access/mcp-servers")).render().getNode();
 
         assertThat(json(list)).contains("\"/admin/api/access/mcp-servers/Team%2F%C3%9C%20Tools\"");
     }

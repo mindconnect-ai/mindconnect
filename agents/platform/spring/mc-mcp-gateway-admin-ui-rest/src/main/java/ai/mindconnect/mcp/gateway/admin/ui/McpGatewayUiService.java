@@ -60,8 +60,7 @@ public class McpGatewayUiService {
 
     @UiGet("/api")
     public UiPage list() {
-        return UiPage.of(McpServerListPage.BASE,
-                new McpServerListPage(admin.all(), gateway, catalog != null, accessDialog).render());
+        return new McpServerListPage(admin.all(), gateway, catalog != null, accessDialog).render();
     }
 
     /** The catalog screen; the search field posts back here. */
@@ -102,21 +101,18 @@ public class McpGatewayUiService {
         McpServerDraft draft = new McpServerDraft(entry.id(), entry.title(), entry.description(),
                 true, ToolNamePrefix.suggest(entry.id(), entry.toolNames()),
                 mcpTargetForm.toJson(entry.target()));
-        return UiPage.of(McpServerListPage.BASE + "/new",
-                new McpServerFormPage(draft, true, null, null, entry, mcpTargetForm).render());
+        return new McpServerFormPage(draft, true, null, null, entry, mcpTargetForm).render();
     }
 
     private UiPage catalogPage(String query) {
         List<McpCatalogEntry> results = catalog == null ? List.of() : catalog.search(query, 40);
         String name = catalog == null ? "none" : catalog.name();
-        return UiPage.of(McpServerListPage.BASE + "/catalog",
-                new McpCatalogPage(name, query, results).render());
+        return new McpCatalogPage(name, query, results).render();
     }
 
     @UiGet("/api/new")
     public UiPage newServer() {
-        return UiPage.of(McpServerListPage.BASE + "/new",
-                new McpServerFormPage(McpServerDraft.empty(mcpTargetForm), true, null, null, null, mcpTargetForm).render());
+        return new McpServerFormPage(McpServerDraft.empty(mcpTargetForm), true, null, null, null, mcpTargetForm).render();
     }
 
     /** The form of a new server at its own address. */
@@ -128,9 +124,8 @@ public class McpGatewayUiService {
     @UiGet("/{id}")
     public UiPage edit(String id) {
         return serverIdOf(id).flatMap(admin::findById)
-                .map(registration -> UiPage.of(McpServerListPage.BASE + "/" + id,
-                        new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null, null,
-                                admin.discovery(registration.id()), mcpTargetForm).render()))
+                .map(registration -> new McpServerFormPage(McpServerDraft.of(registration, mcpTargetForm), false, null, null, null,
+                                admin.discovery(registration.id()), mcpTargetForm).render())
                 .orElseGet(this::list);
     }
 
@@ -194,8 +189,7 @@ public class McpGatewayUiService {
             // The same form again, with the message and everything still in it.
             McpServerDraft draft = form.draft();
             boolean isNew = form.isNew();
-            return UiPage.of(McpServerListPage.BASE + (isNew ? "/new" : "/" + draft.id()),
-                    new McpServerFormPage(draft, isNew, null, e.getMessage(), null, mcpTargetForm).render());
+            return new McpServerFormPage(draft, isNew, null, e.getMessage(), null, mcpTargetForm).render();
         }
     }
 
@@ -292,7 +286,7 @@ public class McpGatewayUiService {
         UiPatch patch(McpProbeResult probe, String error) {
             McpServerDraft draft = draft();
             return UiPatch.of().patch(UiPatch.Operation.replace(McpServerFormPage.STACK_ID,
-                    new McpServerFormPage(draft, isNew(), probe, error, null, mcpTargetForm).render()));
+                    new McpServerFormPage(draft, isNew(), probe, error, null, mcpTargetForm).render().getNode()));
         }
 
         String str(String key) {

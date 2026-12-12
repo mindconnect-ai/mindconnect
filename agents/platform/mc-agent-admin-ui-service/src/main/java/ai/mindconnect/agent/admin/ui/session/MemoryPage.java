@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.ui.model.UiAction;
@@ -14,7 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * Working-memory inspector: the system prompt and every windowed message as a
  * master list, the selected entry in a detail pane that row clicks replace.
  */
-final class MemoryPage extends AdminPage {
+final class MemoryPage {
 
     private final SessionId sessionId;
     private final String agentName;
@@ -31,7 +30,6 @@ final class MemoryPage extends AdminPage {
         this.master = new MemoryMasterListComponent(sessionId, memory);
     }
 
-    @Override
     public UiPage render() {
         String sessionId = this.sessionId.value();
 
@@ -62,7 +60,7 @@ final class MemoryPage extends AdminPage {
     /** {@link MemoryMasterListComponent#SYS_PROMPT_SEQ} selects the system prompt. */
     public UiPatch selectEntry(int seq) {
         var detail = new MemoryDetailSectionComponent(memory, seq, json);
-        return patch(UiPatch.Operation.replace(MemoryDetailSectionComponent.DETAIL_ID, detail.render()));
+        return UiPatch.of().patch(UiPatch.Operation.replace(MemoryDetailSectionComponent.DETAIL_ID, detail.render()));
     }
 
     /** " — 1,234 / 200,000 tok (0.6%)"; without the second figure for a model whose window is not known. */

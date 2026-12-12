@@ -64,7 +64,7 @@ public class LlmConfigUiService {
 
     @UiGet("/new")
     public UiPage newForm() {
-        return withAccess(new LlmConfigFormPage(null, llmConfigService.getConfigs()).render(), null);
+        return withAccess(new LlmConfigFormPage(null, llmConfigService.getConfigs(), LlmConfigFormComponent.ModelChoice.none()).render(), null);
     }
 
     @UiGet("/{id}")

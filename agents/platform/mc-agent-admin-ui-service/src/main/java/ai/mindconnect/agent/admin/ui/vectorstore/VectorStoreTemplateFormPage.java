@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -19,7 +18,7 @@ import java.util.List;
  * properties, so it opens as an unnamed copy: name the copy and it becomes a
  * template of its own.
  */
-final class VectorStoreTemplateFormPage extends AdminPage {
+final class VectorStoreTemplateFormPage {
 
     public static final String BUILT_IN_NOTE = "'" + VectorStoreTemplate.DEFAULT
             + "' is the built-in template: it follows the mindconnect.vector-store.* properties "
@@ -45,7 +44,6 @@ final class VectorStoreTemplateFormPage extends AdminPage {
         this.indexes = indexes;
     }
 
-    @Override
     public UiPage render() {
         VectorStoreTemplate t = template;
         boolean isNew = t == null || builtIn;

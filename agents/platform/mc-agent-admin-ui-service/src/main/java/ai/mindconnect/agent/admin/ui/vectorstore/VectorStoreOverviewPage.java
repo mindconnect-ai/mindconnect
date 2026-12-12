@@ -3,7 +3,6 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.api.service.FileUsageService.FileUsage;
 import ai.mindconnect.agent.api.service.VectorStoreContents.StoreSummary;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -29,7 +28,7 @@ import java.util.stream.Collectors;
  * The vector stores overview at {@code /admin/vector-stores}: templates,
  * indexes, stores and the caller's stored files, one tab each.
  */
-final class VectorStoreOverviewPage extends AdminPage {
+final class VectorStoreOverviewPage {
 
     public static final String HEADER_ID = "vs-header";
 
@@ -60,7 +59,6 @@ final class VectorStoreOverviewPage extends AdminPage {
         this.tab = tab;
     }
 
-    @Override
     public UiPage render() {
         UiTable templateTable = templatesTable();
         UiTable instances = storesTable();

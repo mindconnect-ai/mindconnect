@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
-import ai.mindconnect.agent.admin.ui.tool.ToolCatalogComponent;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -83,7 +83,7 @@ public final class AgentFormComponent implements UiComponent {
         all.forEach(other -> groupNames.add(AgentSetting.group(other)));
         if (!isNew) groupNames.add(AgentSetting.group(agent));
         List<UiField.Option> groupOptions = groupNames.stream()
-                .map(g -> UiField.Option.of(g, ToolCatalogComponent.displayGroup(g)))
+                .map(g -> UiField.Option.of(g, CollapsibleGroup.displayGroup(g)))
                 .toList();
 
         List<String> reviewers = isNew ? List.of() : ResponseReviewPlugin.reviewersOf(definition);

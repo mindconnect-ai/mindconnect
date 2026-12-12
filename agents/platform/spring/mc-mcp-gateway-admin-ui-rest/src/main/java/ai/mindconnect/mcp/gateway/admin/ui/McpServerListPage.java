@@ -4,6 +4,7 @@ import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 
@@ -35,7 +36,11 @@ final class McpServerListPage {
         this.accessDialog = accessDialog;
     }
 
-    UiList render() {
+    UiPage render() {
+        return UiPage.of(BASE, content());
+    }
+
+    private UiList content() {
         UiList list = UiList.of("mcp-server-list", "MCP Servers")
                 .icon("plug")
                 .action(UiAction.primary("create", "Register MCP Server").icon("add")

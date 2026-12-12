@@ -232,7 +232,7 @@ public class AgentUiService {
     @UiDelete("/{id}")
     public UiPage delete(String id) {
         agentService.delete(AgentId.of(id));
-        return new AgentListPage(agentService.getAgents()).render();
+        return new AgentListPage(agentService.getAgents(), null).render();
     }
 
     private ManagedAgent find(String idValue) {

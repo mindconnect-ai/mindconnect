@@ -41,13 +41,12 @@ public class RegistryUiService {
 
     @UiGet("/api")
     public UiPage list() {
-        return UiPage.of(RegistryListPage.BASE, new RegistryListPage(registry.sources()).render());
+        return new RegistryListPage(registry.sources()).render();
     }
 
     @UiGet("/api/new")
     public UiPage newSource() {
-        return UiPage.of(RegistryListPage.BASE + "/new",
-                new RegistrySourceFormPage(RegistrySourceDraft.empty(), true, null).render());
+        return new RegistrySourceFormPage(RegistrySourceDraft.empty(), true, null).render();
     }
 
     /** The form of a new registry at its own address. */
@@ -59,8 +58,7 @@ public class RegistryUiService {
     @UiGet("/api/{id}/edit")
     public UiPage edit(String id) {
         return source(id)
-                .map(source -> UiPage.of(RegistryListPage.BASE + "/" + id + "/edit",
-                        new RegistrySourceFormPage(RegistrySourceDraft.of(source), false, null).render()))
+                .map(source -> new RegistrySourceFormPage(RegistrySourceDraft.of(source), false, null).render())
                 .orElseGet(this::list);
     }
 
@@ -73,8 +71,7 @@ public class RegistryUiService {
             registry.saveSource(draft.toSource(existing));
         } catch (RuntimeException e) {
             log.warn("Saving the registry '{}' failed: {}", draft.repository(), e.getMessage());
-            return UiPage.of(RegistryListPage.BASE + (existing == null ? "/new" : "/" + draft.id() + "/edit"),
-                    new RegistrySourceFormPage(draft, existing == null, message(e)).render());
+            return new RegistrySourceFormPage(draft, existing == null, message(e)).render();
         }
         return list();
     }

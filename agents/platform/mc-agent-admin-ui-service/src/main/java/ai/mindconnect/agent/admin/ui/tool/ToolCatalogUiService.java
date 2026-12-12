@@ -87,7 +87,7 @@ public class ToolCatalogUiService {
 
     @UiGet
     public UiPage list(@UiQuery String q) {
-        var byName = new LinkedHashMap<String, ToolCatalogComponent.Entry>();
+        var byName = new LinkedHashMap<String, ToolListPage.Entry>();
 
         // Every tool that exists, switched off ones too: the Settings dialog
         // hangs off a row, so a disabled tool needs one to be switched back on.
@@ -105,7 +105,7 @@ public class ToolCatalogUiService {
             byName.putIfAbsent(def.name(), entryFromDefinition(def));
         }
 
-        List<ToolCatalogComponent.Entry> entries = new ArrayList<>(byName.values());
+        List<ToolListPage.Entry> entries = new ArrayList<>(byName.values());
         if (q != null && !q.isBlank()) {
             String needle = q.toLowerCase();
             entries.removeIf(e -> !(e.name().toLowerCase().contains(needle)
@@ -113,10 +113,10 @@ public class ToolCatalogUiService {
         }
         // Subgroup nulls first, so tools without a source stay at the top of
         // their group rather than after the collapsible sections.
-        entries.sort(Comparator.comparing(ToolCatalogComponent.Entry::group)
-                .thenComparing(ToolCatalogComponent.Entry::subgroup,
+        entries.sort(Comparator.comparing(ToolListPage.Entry::group)
+                .thenComparing(ToolListPage.Entry::subgroup,
                         Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing(ToolCatalogComponent.Entry::name));
+                .thenComparing(ToolListPage.Entry::name));
         return new ToolListPage(entries, q, registerActions()).render();
     }
 
@@ -222,13 +222,13 @@ public class ToolCatalogUiService {
         return DialogPatch.open("tool-test-dialog", component.title(), component.render());
     }
 
-    private static ToolCatalogComponent.Entry entryFromDefinition(ToolDefinition def) {
-        return new ToolCatalogComponent.Entry("agents", null, def.name(), def.description(),
+    private static ToolListPage.Entry entryFromDefinition(ToolDefinition def) {
+        return new ToolListPage.Entry("agents", null, def.name(), def.description(),
                 def.parametersSchema(), null, true);
     }
 
     /** A tool that cannot resolve (its dependencies are unavailable) still gets a row, without schema details. */
-    private ToolCatalogComponent.Entry describe(String group, String name, boolean enabled) {
+    private ToolListPage.Entry describe(String group, String name, boolean enabled) {
         ToolBinding ref = ToolBinding.of(name);
         Object overrides = toolRegistry.overridesSchema(name);
         String subgroup = toolRegistry.subgroupOf(name);
@@ -239,13 +239,13 @@ public class ToolCatalogUiService {
             var resolved = registry.resolve(ref, Optional.empty());
             if (resolved.isPresent()) {
                 ToolDefinition tool = resolved.get().definition();
-                return new ToolCatalogComponent.Entry(group, subgroup, name, tool.description(),
+                return new ToolListPage.Entry(group, subgroup, name, tool.description(),
                         tool.parametersSchema(), overrides, enabled);
             }
         } catch (Exception e) {
             log.debug("Tool '{}' could not be resolved for catalog: {}", name, e.getMessage());
         }
-        return new ToolCatalogComponent.Entry(group, subgroup, name, null, null, overrides, enabled);
+        return new ToolListPage.Entry(group, subgroup, name, null, null, overrides, enabled);
     }
 
     /** Read in one go: the settings are one document, not one per tool. */

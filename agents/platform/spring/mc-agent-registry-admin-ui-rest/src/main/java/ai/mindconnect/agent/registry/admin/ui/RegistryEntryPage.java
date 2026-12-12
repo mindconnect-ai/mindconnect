@@ -6,6 +6,7 @@ import ai.mindconnect.agent.registry.domain.RegistryIndex;
 import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
 import ai.mindconnect.ui.model.UiField;
@@ -82,7 +83,11 @@ final class RegistryEntryPage {
         this.error = error;
     }
 
-    UiNode render() {
+    UiPage render() {
+        return UiPage.of(RegistryListPage.BASE + "/" + source.id().value() + "/entry/" + entry.id(), content());
+    }
+
+    private UiNode content() {
         String base = RegistryListPage.BASE + "/api/" + source.id().value();
         UiDetail detail = details();
         List<UiAction> actions = actions(base);

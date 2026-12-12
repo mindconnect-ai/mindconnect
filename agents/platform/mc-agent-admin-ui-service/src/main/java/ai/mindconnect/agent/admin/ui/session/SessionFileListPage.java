@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.admin.ui.common.AdminPage;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -41,7 +40,7 @@ import java.util.UUID;
  * dialog. A file opens in a viewer that takes the tree's place, so the tree
  * keeps its open folders.
  */
-class SessionFileListPage extends AdminPage {
+class SessionFileListPage {
 
     /** Entries rendered before folders stop being filled up front. */
     static final int EAGER_ENTRIES = 300;
@@ -72,7 +71,6 @@ class SessionFileListPage extends AdminPage {
         this.sessionFileBrowser = sessionFileBrowser;
     }
 
-    @Override
     public UiPage render() {
         UiNode body;
         List<Path> roots = sessionFileBrowser.roots();

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.registry.admin.ui;
 
 import ai.mindconnect.agent.registry.domain.RegistrySource;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 
@@ -24,7 +25,11 @@ final class RegistryListPage {
         this.sources = sources;
     }
 
-    UiList render() {
+    UiPage render() {
+        return UiPage.of(BASE, content());
+    }
+
+    private UiList content() {
         UiList list = UiList.of("registry-list", "Registries")
                 .icon("box")
                 .action(UiAction.primary("add", "Add registry").icon("add")

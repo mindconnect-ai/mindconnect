@@ -36,6 +36,12 @@ public final class CollapsibleGroup {
         return label + "  (" + count + ")";
     }
 
+    /** Groups are lowercase machine namespaces ({@code workflow}, {@code gmail}); capitalize for display. */
+    public static String displayGroup(String group) {
+        if (group == null || group.isBlank()) return "General";
+        return capitalize(group);
+    }
+
     /** The first letter upper case: machine names such as {@code workflow} or {@code score} for display. */
     public static String capitalize(String text) {
         return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);

@@ -35,7 +35,7 @@ class ExtensionListActionUrlsTest {
     private static String json(ExtensionService.Status status, List<ExtensionRegistry.Problem> problems,
                                List<ClasspathAudit.UnmanagedJar> unmanaged) throws Exception {
         return new ObjectMapper().writeValueAsString(
-                new ExtensionListComponent(List.of(status), problems, unmanaged, Map.of(), false).render());
+                new ExtensionListPage(List.of(status), problems, new ExtensionListPage.Classpath(unmanaged, Map.of()), false).render());
     }
 
     @Test
@@ -57,9 +57,9 @@ class ExtensionListActionUrlsTest {
                 List.of(new ContributionChecker.Check("ai.acme.CrmTools", false, "not on the classpath")),
                 List.of(),
                 List.of(new ContributionChecker.Check("acme_*", true, "3 tools")));
-        String json = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
-                List.of(new ExtensionService.Status(ACME, true, Optional.empty())), List.of(), List.of(),
-                Map.of("acme-crm", report), false).render());
+        String json = new ObjectMapper().writeValueAsString(new ExtensionListPage(
+                List.of(new ExtensionService.Status(ACME, true, Optional.empty())), List.of(),
+                new ExtensionListPage.Classpath(List.of(), Map.of("acme-crm", report)), false).render());
 
         assertThat(json).contains("acme_* ✓ 3 tools").contains("ai.acme.CrmTools ✗ not on the classpath")
                 .contains("not everything declared was found");
@@ -92,8 +92,8 @@ class ExtensionListActionUrlsTest {
         var brandDecision = BrandActivation.of("erni", ExtensionId.of("acme-crm"), false, false, UserId.of("david"));
         var status = new ExtensionService.Status(ACME, false, ExtensionService.Origin.BRAND, Optional.empty(),
                 Optional.of(brandDecision), Optional.of("erni"));
-        String json = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
-                List.of(status), List.of(), List.of(), Map.of(), true).render());
+        String json = new ObjectMapper().writeValueAsString(new ExtensionListPage(
+                List.of(status), List.of(), new ExtensionListPage.Classpath(List.of(), Map.of()), true).render());
 
         assertThat(json).contains("\"url\":\"/admin/extensions/acme-crm/brand/enable\"")
                 .contains("\"url\":\"/admin/extensions/acme-crm/brand/lock\"")
@@ -101,8 +101,8 @@ class ExtensionListActionUrlsTest {
                 .contains("\"url\":\"/admin/extensions/acme-crm/enable\"")   // the namespace may still override
                 .contains("as decided for the brand erni").contains("For the brand erni");
 
-        String elsewhere = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
-                List.of(status), List.of(), List.of(), Map.of(), false).render());
+        String elsewhere = new ObjectMapper().writeValueAsString(new ExtensionListPage(
+                List.of(status), List.of(), new ExtensionListPage.Classpath(List.of(), Map.of()), false).render());
         assertThat(elsewhere).doesNotContain("/brand/");
     }
 
@@ -110,15 +110,15 @@ class ExtensionListActionUrlsTest {
     void a_locked_brand_decision_and_the_operator_s_list_take_the_namespace_s_switch_away() throws Exception {
         var locked = new ExtensionService.Status(ACME, false, ExtensionService.Origin.BRAND_LOCKED, Optional.empty(),
                 Optional.of(BrandActivation.of("erni", ExtensionId.of("acme-crm"), false, true, null)), Optional.of("erni"));
-        String json = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
-                List.of(locked), List.of(), List.of(), Map.of(), true).render());
+        String json = new ObjectMapper().writeValueAsString(new ExtensionListPage(
+                List.of(locked), List.of(), new ExtensionListPage.Classpath(List.of(), Map.of()), true).render());
         assertThat(json).doesNotContain("/acme-crm/enable\"").doesNotContain("/acme-crm/disable\"")
                 .contains("locked for the brand erni").contains("/brand/unlock");
 
         var operator = new ExtensionService.Status(ACME, false, ExtensionService.Origin.OPERATOR, Optional.empty(),
                 Optional.empty(), Optional.of("erni"));
-        String off = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
-                List.of(operator), List.of(), List.of(), Map.of(), true).render());
+        String off = new ObjectMapper().writeValueAsString(new ExtensionListPage(
+                List.of(operator), List.of(), new ExtensionListPage.Classpath(List.of(), Map.of()), true).render());
         assertThat(off).doesNotContain("/acme-crm/enable\"").doesNotContain("/brand/")
                 .contains("switched off by the operator");
     }

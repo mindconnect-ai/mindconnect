@@ -160,13 +160,11 @@ public class RegistryCatalogUiService {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
             log.warn("Reading the registry {} failed: {}", source.coordinates(), e.getMessage());
-            return UiPage.of(RegistryListPage.BASE + "/" + id,
-                    new RegistryUnreadablePage(source, RegistryUiService.message(e)).render());
+            return new RegistryUnreadablePage(source, RegistryUiService.message(e)).render();
         }
         List<RegistryEntry> entries = index.search(query, type);
-        return UiPage.of(RegistryListPage.BASE + "/" + id,
-                new RegistryBrowsePage(source, index, entries, query, type, registry::status,
-                        outcome).render());
+        return new RegistryBrowsePage(source, index, entries, query, type, registry::status,
+                        outcome).render();
     }
 
     @UiGet("/api/{id}/entry/{entryId}")
@@ -234,8 +232,7 @@ public class RegistryCatalogUiService {
         try {
             index = registry.index(source.id());
         } catch (RuntimeException e) {
-            return UiPage.of(RegistryListPage.BASE + "/" + id,
-                    new RegistryUnreadablePage(source, RegistryUiService.message(e)).render());
+            return new RegistryUnreadablePage(source, RegistryUiService.message(e)).render();
         }
         Optional<RegistryEntry> entry = index.find(entryId);
         if (entry.isEmpty()) {
@@ -252,9 +249,8 @@ public class RegistryCatalogUiService {
                 contentsError = RegistryUiService.message(e);
             }
         }
-        return UiPage.of(RegistryListPage.BASE + "/" + id + "/entry/" + entryId,
-                new RegistryEntryPage(source, index, entry.get(), registry::status,
-                        contents, contentsError, excluded, report, error).render());
+        return new RegistryEntryPage(source, index, entry.get(), registry::status,
+                        contents, contentsError, excluded, report, error).render();
     }
 
     /** A form value as text, or null when it was not sent at all. */

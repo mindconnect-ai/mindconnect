@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.registry.admin.ui;
 
 import ai.mindconnect.agent.registry.domain.RegistrySource;
+import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
@@ -22,7 +23,11 @@ final class RegistryUnreadablePage {
         this.reason = reason;
     }
 
-    UiNode render() {
+    UiPage render() {
+        return UiPage.of(RegistryListPage.BASE + "/" + source.id().value(), content());
+    }
+
+    private UiNode content() {
         String base = RegistryListPage.BASE + "/api/" + source.id().value();
         return UiList.of("registry-unreadable", source.name())
                 .icon("box")

@@ -58,7 +58,7 @@ public class SkillUiService {
     /** Switched-off and file-shadowed stored skills included: this is where they are switched back on or deleted. */
     @UiGet
     public UiPage list(@UiValue UserId user) {
-        return new SkillListPage(skillService.getSkills(user)).render();
+        return new SkillListPage(skillService.getSkills(user), null).render();
     }
 
     @UiPost("/search")
