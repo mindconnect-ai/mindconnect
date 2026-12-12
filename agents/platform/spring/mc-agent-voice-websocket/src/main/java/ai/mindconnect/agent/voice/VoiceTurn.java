@@ -2,6 +2,7 @@ package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -13,11 +14,11 @@ import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agentrest.service.TurnFrameStream;
 import ai.mindconnect.agentrest.stream.TurnFrame;
-import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -39,27 +40,15 @@ final class VoiceTurn implements Runnable {
     private static final Set<String> PAUSES = Set.of("tool_call_started", "sub_agent_started",
             "interruption_requested");
 
-    /** What the caller said: recorded audio, or typed text. */
-    record Input(byte[] audio, String filename, String contentType, String text) {
-
-        static Input ofAudio(byte[] audio, String format) {
-            String extension = format == null || format.isBlank() ? "webm" : format;
-            return new Input(audio, "speech." + extension, "audio/" + extension, null);
-        }
-
-        static Input ofText(String text) {
-            return new Input(null, null, null, text);
-        }
-    }
-
     private final VoiceContext context;
     private final SessionId sessionId;
-    private final Input input;
+    private final VoiceInput input;
     private final String language;
     private final boolean speak;
     private final VoiceOutput output;
     private final SentenceSplitter splitter = new SentenceSplitter();
-    private final Speaker speaker;
+    private final String voice;
+    private volatile Speaker speaker;
     private volatile Subscription following;
     private volatile TurnId turnId;
     private volatile boolean cancelled;
@@ -69,15 +58,21 @@ final class VoiceTurn implements Runnable {
     private volatile String failure;
     /** Set by {@link #resume}: the frames' thread empties the splitter before the next text. */
     private volatile boolean dropPending;
+    /** What the turn asked aloud and waits for an answer to by voice; {@code null} while it asks nothing. */
+    private volatile Interruption asking;
+    private volatile AnswerQuestionByVoice answering;
+    /** For an answer: whether it reached a question that still waited. */
+    private volatile boolean delivered;
 
-    VoiceTurn(VoiceContext context, SessionId sessionId, Input input, String language, String voice, boolean speak,
-              VoiceOutput output) {
+    VoiceTurn(VoiceContext context, SessionId sessionId, VoiceInput input, String language, String voice,
+              boolean speak, VoiceOutput output) {
         this.context = context;
         this.sessionId = sessionId;
         this.input = input;
         this.language = language;
         this.speak = speak;
         this.output = output;
+        this.voice = voice;
         this.speaker = new Speaker(context, sessionId, voice, output);
     }
 
@@ -85,6 +80,7 @@ final class VoiceTurn implements Runnable {
     public void run() {
         try {
             speaker.speakIn(context.scope().get());
+            if (input.answer() != null && goOn()) return;
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
@@ -112,6 +108,44 @@ final class VoiceTurn implements Runnable {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
             output.send(new VoiceEvent.TurnDone());
         }
+    }
+
+    /**
+     * Hears the waiting turn first, then hands it the answer, and speaks how it goes on. An answer that
+     * reaches nothing — answered elsewhere meanwhile — lets go of the turn and returns {@code false}: what
+     * was said is then a turn of its own.
+     */
+    private boolean goOn() throws InterruptedException {
+        TurnService turnService = context.registry().get(TurnService.class);
+        following = context.frameStream().stream(listener -> {
+            turnId = input.waitingTurn();
+            delivered = input.deliver(turnService, sessionId, listener);
+        }, new Sink());
+        if (!delivered) {
+            following.close();
+            following = null;
+            turnId = null;
+            return false;
+        }
+        output.send(new VoiceEvent.Answered());
+        speaker.send();
+        if (!cancelled) finish();
+        return true;
+    }
+
+    /** What the turn asked aloud and waits for an answer to by voice; empty while it asks nothing. */
+    Optional<Interruption> asking() {
+        return Optional.ofNullable(asking);
+    }
+
+    /** The session's turn this one followed; {@code null} before it was submitted. */
+    TurnId turnId() {
+        return turnId;
+    }
+
+    /** How the agent takes an answer by voice, as it was when the turn asked. */
+    AnswerQuestionByVoice answering() {
+        return answering;
     }
 
     /** What was said, as the session's turn marked as one that came by voice ({@link VoiceTurnMetadata}). */
@@ -194,32 +228,46 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        String text = transcribed(context, input, language);
+        String text = input.transcribed(context, language);
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
         return text;
     }
 
-    /** What was said: the typed text, or the recording transcribed with the speech-to-text config. */
-    static String transcribed(VoiceContext context, Input input, String language) {
-        if (input.text() != null) return input.text();
-        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), input.audio(),
-                input.filename(), input.contentType(), language, null);
-        return context.transcription().transcribe(request).text();
-    }
-
-    private void finish() {
+    private void finish() throws InterruptedException {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<InterruptionJson> open = context.sessionTurns().open(sessionId).stream()
-                    .map(InterruptionJson::of).toList();
-            output.send(new VoiceEvent.Incomplete(turnId.value(), open));
+            List<Interruption> open = context.sessionTurns().open(sessionId);
+            boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
+            AnswerQuestionByVoice setting = answerable ? AnswerQuestionByVoice.ofSession(context.registry(), sessionId) : AnswerQuestionByVoice.of();
+            boolean byVoice = setting.enabled();
+            output.send(new VoiceEvent.Incomplete(turnId.value(), open.stream().map(InterruptionJson::of).toList(),
+                    byVoice));
+            if (byVoice) ask(open.getFirst(), setting);
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));
         }
         output.send(new VoiceEvent.TurnDone());
+    }
+
+    /** Asks {@code question} aloud; the next utterance of the conversation is its answer. */
+    private void ask(Interruption question, AnswerQuestionByVoice setting) throws InterruptedException {
+        answering = setting;
+        asking = question;
+        say(setting.question(question));
+    }
+
+    /** Says {@code text} aloud, after everything the turn said; nothing without speech. */
+    void say(String text) throws InterruptedException {
+        if (!speak || cancelled) return;
+        Speaker saying = new Speaker(context, sessionId, voice, output);
+        speaker = saying;
+        saying.speakIn(context.scope().get());
+        saying.add(text);
+        saying.end();
+        saying.send();
     }
 
     /** The turn's frames as the conversation's events: the answer's tokens, its done frame, how it ended. */

@@ -326,10 +326,20 @@ export function installVoiceConversation(bus) {
                 c.expectAudio = c.state.accepting ? (event.contentType || "audio/mpeg") : null;
                 break;
             case "incomplete":
-                // The agent asks: the user answers the card in the chat, so nothing is heard meanwhile.
+                // The agent asks. Asked aloud, the next utterance is the answer: listen on. Otherwise the
+                // user answers the card in the chat, so nothing is heard meanwhile.
+                if (event.answerByVoice) {
+                    c.state.accepting = true;
+                    break;
+                }
                 c.state.waiting = true;
                 c.detector.reset();
                 disarm(c);
+                break;
+            case "answered":
+                // What the user said answered the question: the turn goes on and is spoken.
+                c.state.turnOpen = true;
+                c.state.accepting = true;
                 break;
             case "turn_done":
                 c.state.turnOpen = false;

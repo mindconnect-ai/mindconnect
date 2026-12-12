@@ -5,6 +5,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
@@ -67,7 +69,7 @@ public final class VoiceConversation {
         log.info("Voice conversation open: session {} for {} (speech {})", sessionId, user, speak ? "on" : "off");
         output.send(new VoiceEvent.Ready(sessionId.value(), speak));
         if (command.message() != null && !command.message().isBlank()) {
-            run(VoiceTurn.Input.ofText(command.message()));
+            run(VoiceInput.ofText(command.message()));
         }
     }
 
@@ -93,12 +95,12 @@ public final class VoiceConversation {
             output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "No audio arrived for this turn"));
             return;
         }
-        run(VoiceTurn.Input.ofAudio(audio, start == null ? null : start.inputFormat()));
+        run(VoiceInput.ofAudio(audio, start == null ? null : start.inputFormat()));
     }
 
     public synchronized void text(String text) {
         if (text == null || text.isBlank()) return;
-        run(VoiceTurn.Input.ofText(text));
+        run(VoiceInput.ofText(text));
     }
 
     /** Stops speaking the running turn's answer so far; the turn goes on ({@link VoiceTurn#hush}). */
@@ -126,12 +128,17 @@ public final class VoiceConversation {
      * Says the input into the conversation's turn while it runs; otherwise starts a turn for it. Steering
      * needs the words first, so the recording is transcribed on a thread of its own.
      */
-    private void run(VoiceTurn.Input input) {
+    private void run(VoiceInput input) {
         if (sessionId == null) {
             output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
         VoiceTurn running = turn;
+        if (running != null && running.asking().isPresent()) {
+            Thread.ofVirtual().name("voice-answer-" + sessionId.value())
+                    .start(() -> context.scope().runIn(scope, () -> answer(running, input)));
+            return;
+        }
         if (running != null && running.running()) {
             Thread.ofVirtual().name("voice-steer-" + sessionId.value())
                     .start(() -> context.scope().runIn(scope, () -> steer(running, input)));
@@ -144,29 +151,76 @@ public final class VoiceConversation {
      * Says what was heard into {@code running}; one that ended meanwhile gets a turn of its own after it.
      * Nothing heard changes nothing: the turn goes on, and so does its voice.
      */
-    private void steer(VoiceTurn running, VoiceTurn.Input input) {
-        String text;
-        try {
-            text = VoiceTurn.transcribed(context, input, language());
-        } catch (RuntimeException e) {
-            log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
+    private void steer(VoiceTurn running, VoiceInput input) {
+        String text = heard(input);
+        if (text == null) {
             running.resume();
             return;
         }
-        if (text == null || text.isBlank()) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
-            running.resume();
-            return;
-        }
-        if (input.text() == null) output.send(new VoiceEvent.Transcript(text.strip()));
-        if (running.steer(List.of(new ContentPart.Text(text.strip()))) == Steering.ACCEPTED) {
+        if (running.steer(List.of(new ContentPart.Text(text))) == Steering.ACCEPTED) {
             output.send(new VoiceEvent.Steered());
             return;
         }
         synchronized (this) {
-            if (turn == running) startTurn(VoiceTurn.Input.ofText(text.strip()));
+            if (turn == running) startTurn(VoiceInput.ofText(text));
         }
+    }
+
+    /**
+     * Takes what was heard as the answer to what {@code waiting} asked aloud ({@link AnswerQuestionByVoice}).
+     * Nothing heard changes nothing: the question stays open. An answer to an approval that is neither yes
+     * nor no is said to be not understood, and the question stays open; one asked while the question was
+     * answered elsewhere is a turn of its own.
+     */
+    private void answer(VoiceTurn waiting, VoiceInput input) {
+        String text = heard(input);
+        if (text == null) return;
+        Interruption question = waiting.asking().orElseThrow();
+        InterruptionAnswer answer = waiting.answering().answer(question, text);
+        if (answer == null && stillOpen(question)) {
+            try {
+                waiting.say(waiting.answering().notUnderstood());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return;
+        }
+        synchronized (this) {
+            if (turn != waiting) {
+                run(VoiceInput.ofText(text));
+            } else if (answer == null) {
+                startTurn(VoiceInput.ofText(text));
+            } else {
+                // The waiting turn goes on with the answer: it is not cancelled, the new one follows it.
+                turn = null;
+                startTurn(VoiceInput.ofAnswer(text, waiting.turnId(), answer));
+            }
+        }
+    }
+
+    private boolean stillOpen(Interruption question) {
+        return context.sessionTurns().open(sessionId).stream().anyMatch(open -> open.id().equals(question.id()));
+    }
+
+    /**
+     * What {@code input} says, stripped, told as the transcript where it was spoken; {@code null}, told as
+     * nothing heard, where it says nothing or could not be transcribed.
+     */
+    private String heard(VoiceInput input) {
+        String text;
+        try {
+            text = input.transcribed(context, language());
+        } catch (RuntimeException e) {
+            log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
+            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
+            return null;
+        }
+        if (text == null || text.isBlank()) {
+            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+            return null;
+        }
+        if (input.text() == null) output.send(new VoiceEvent.Transcript(text.strip()));
+        return text.strip();
     }
 
     private String language() {
@@ -174,7 +228,7 @@ public final class VoiceConversation {
     }
 
     /** Starts a turn on its own thread; a turn of this conversation that has not ended is cancelled first. */
-    private void startTurn(VoiceTurn.Input input) {
+    private void startTurn(VoiceInput input) {
         cancelTurn();
         VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speak, output);
         turn = next;
