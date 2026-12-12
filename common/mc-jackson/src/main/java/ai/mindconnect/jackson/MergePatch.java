@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
@@ -24,7 +25,8 @@ import java.util.function.UnaryOperator;
  * result is read back as the value's type, so what that type refuses is refused: a member it does not know (a
  * typo does not vanish), a value of the wrong type. A refusal is {@link DomainException} INVALID.
  *
- * <p>The same reading takes a value whole ({@link #read}): a list or a map left out is empty.
+ * <p>The same reading takes a value whole ({@link #read}): a list or a map left out is empty, a number or a
+ * flag left out is 0 or {@code false}, an optional value left out is empty.
  */
 public final class MergePatch {
 
@@ -33,8 +35,7 @@ public final class MergePatch {
     /** @param json the host's mapper, whose modules write and read the values as the API shows them */
     public MergePatch(ObjectMapper json) {
         this.json = json.copy()
-                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         // A list or a map left out, or removed by a patch, is an empty one.
         for (Class<?> type : List.of(List.class, Set.class, Collection.class, Map.class)) {
             this.json.configOverride(type).setSetterInfo(JsonSetter.Value.forValueNulls(Nulls.AS_EMPTY));
@@ -59,8 +60,7 @@ public final class MergePatch {
         try {
             return json.treeToValue(body, type);
         } catch (UnrecognizedPropertyException e) {
-            throw DomainException.invalid(type.getSimpleName() + " has no field '" + e.getPropertyName()
-                    + "' (at " + path(e) + ")");
+            throw DomainException.invalid(type.getSimpleName() + " has no field '" + path(e) + "'");
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw DomainException.invalid("Not a valid " + type.getSimpleName() + ": " + reason(e));
         }
@@ -95,9 +95,17 @@ public final class MergePatch {
         return result;
     }
 
-    private static String path(JsonProcessingException e) {
-        return e instanceof com.fasterxml.jackson.databind.JsonMappingException mapping
-                ? mapping.getPathReference().replaceAll("^[^\\[]*", "") : "";
+    /** Where in the value: {@code definition.tools[0].nmae}. */
+    private static String path(JsonMappingException e) {
+        StringBuilder path = new StringBuilder();
+        for (JsonMappingException.Reference step : e.getPath()) {
+            if (step.getFieldName() != null) {
+                path.append(path.isEmpty() ? "" : ".").append(step.getFieldName());
+            } else if (step.getIndex() >= 0) {
+                path.append('[').append(step.getIndex()).append(']');
+            }
+        }
+        return path.toString();
     }
 
     /** What the type said, rather than where Jackson was. */

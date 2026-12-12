@@ -108,7 +108,8 @@ class AccessOverRestTest {
                 new FilesystemFileStore(dir.resolve("files"), ScopeSupplier.fixed(ACME),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
                 new SessionAccess(registry, new Oversight(registry)), new ObjectMapper(), null);
-        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry)))
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry),
+                AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();
@@ -156,7 +157,7 @@ class AccessOverRestTest {
         actAs(BOB);
 
         mvc.perform(get("/api/agents")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.contains("helper")));
+                .andExpect(jsonPath("$[*].definition.name", Matchers.contains("helper")));
         mvc.perform(get("/api/agents/" + bankBot.id().value())).andExpect(status().isNotFound());
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + bankBot.id().value() + "\"}"))
@@ -168,7 +169,7 @@ class AccessOverRestTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/agents")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("helper", "bank_bot")));
+                .andExpect(jsonPath("$[*].definition.name", Matchers.containsInAnyOrder("helper", "bank_bot")));
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + bankBot.id().value() + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(ALICE.value()));

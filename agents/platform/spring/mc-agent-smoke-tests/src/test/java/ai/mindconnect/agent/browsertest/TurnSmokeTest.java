@@ -53,7 +53,7 @@ class TurnSmokeTest extends RunningApplication {
     @Test
     void at_the_round_cap_the_turn_closes_with_an_answer_without_tools_and_says_so() throws Exception {
         String agent = api.createAgent("capped", SmokeTools.ECHO);
-        api.updateAgent(agent, Map.of("maxIterations", 3));
+        api.updateAgent(agent, Map.of("maxRounds", 3));
         String session = api.openSession(agent);
         try (SseStream turn = api.chat(session, script("loop smoke_echo {\"text\":\"again\"}"))) {
             turn.awaitClosed();

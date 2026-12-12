@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
-import ai.mindconnect.agent.api.service.AgentEdit;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.admin.ui.view.AgentSetting;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -12,15 +16,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.ui.model.UiNode;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
- * Reads the agent form and the tool form: what was submitted, as the edit of
- * the agent or the tool to save. What an edit means for the stored agent is
- * {@link ai.mindconnect.agent.api.service.AgentService}'s business; this only
- * says which field feeds which setting.
+ * Reads the agent form and the tool form: what was submitted, as the change of
+ * the agent or the tool to save, in the runtime's own terms. The rules every
+ * agent keeps are {@link ai.mindconnect.agent.api.service.AgentService}'s
+ * business; this only says which field feeds which setting.
  */
 public final class AgentForm {
 
@@ -31,46 +38,62 @@ public final class AgentForm {
     }
 
     /**
-     * What the user changed in the form, as an {@link AgentEdit}: each field whose sent value differs from what
-     * {@code shown} — the form as rendered — held for it. Every other field is left out, so the agent keeps it
-     * exactly, whatever the form could show of it; the tools are not the form's.
+     * What the user changed in the form, as a change of the stored agent: each field whose sent value differs
+     * from what {@code shown} — the form as rendered — held for it is set, in the runtime's own terms. Every other
+     * setting is left as stored, whatever the form could show of it; the tools are not the form's. A value the
+     * runtime refuses — a blank name or model — is refused where the change is made.
      *
      * @throws IllegalArgumentException for a changed memory setting that is no JSON object
      */
-    public AgentEdit edit(UiNode shown, FormBody body) {
+    public UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
         Set<String> changed = FormChanges.changed(shown, body);
-        AgentEdit edit = AgentEdit.none();
-        if (changed.contains("name")) edit = edit.withName(text(body, "name"));
-        if (changed.contains("description")) edit = edit.withDescription(text(body, "description"));
-        if (changed.contains("systemPrompt")) edit = edit.withSystemPrompt(text(body, "systemPrompt"));
-        // The name of an LLM configuration is the model's name to the gateway; blank is none, which is refused.
-        if (changed.contains("llmConfigName")) edit = edit.withLlmConfigName(text(body, "llmConfigName"));
-        if (changed.contains("maxIterations")) edit = edit.withMaxIterations(body.numOrNull("maxIterations"));
-        if (changed.contains(AgentFormComponent.MAX_TOOL_RESULT_CHARS)) {
-            // Blank is the default page: no entry, so a later default reaches this agent too.
-            Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
-            edit = edit.withMaxToolResultChars(page != null && page > 0 ? page : 0);
-        }
-        if (changed.contains(AgentFormComponent.MEMORY_CONFIG)) {
-            edit = edit.withMemory(memory(text(body, AgentFormComponent.MEMORY_CONFIG)));
-        }
-        if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
-            edit = edit.withSkills(new AgentEdit.Skills(
-                    AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)), body.strList("skills")));
-        }
-        if (changed.contains("subAgents")) edit = edit.withSubAgents(body.strList("subAgents"));
-        if (changed.contains(AgentMetadata.CALLABLE)) {
-            edit = edit.withCallable(Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
-        }
-        if (changed.contains("responseReviewers")) edit = edit.withResponseReviewers(body.strList("responseReviewers"));
-        // Blank is none: the default rubric, symbol and greeting.
-        if (changed.contains("group")) edit = edit.withGroup(machineName(body, "group"));
-        if (changed.contains("icon")) edit = edit.withIcon(machineName(body, "icon"));
-        if (changed.contains("welcomeMessage")) {
-            String message = text(body, "welcomeMessage");
-            edit = edit.withWelcomeMessage(message.isBlank() ? "" : message);
-        }
-        return edit;
+        // Read before the change runs, so that a malformed field is refused before anything is saved.
+        Map<String, Object> memory = changed.contains(AgentFormComponent.MEMORY_CONFIG)
+                ? memory(text(body, AgentFormComponent.MEMORY_CONFIG)) : null;
+        return agent -> {
+            AgentDefinition definition = agent.definition();
+            if (changed.contains("name")) definition = definition.withName(text(body, "name"));
+            if (changed.contains("description")) definition = definition.withDescription(text(body, "description"));
+            if (changed.contains("systemPrompt")) definition = definition.withInstructions(text(body, "systemPrompt"));
+            // Another model, the rest of the model settings kept; blank is none, which the runtime refuses.
+            if (changed.contains("llmConfigName")) definition = definition.withModel(text(body, "llmConfigName"));
+            Integer rounds = body.numOrNull("maxIterations");
+            if (changed.contains("maxIterations") && rounds != null) definition = definition.withMaxRounds(rounds);
+            if (changed.contains(AgentFormComponent.MAX_TOOL_RESULT_CHARS)) {
+                // Blank is the default page: no entry, so a later default reaches this agent too.
+                Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
+                definition = definition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS,
+                        page != null && page > 0 ? page : null);
+            }
+            if (memory != null) {
+                // Blank is none: the default, a later default included.
+                definition = definition.withMetadata(MemoryPlugin.MEMORY, memory.isEmpty() ? null : memory);
+            }
+            if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
+                definition = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
+                    case AgentSetting.ALL -> definition.withEverySkill();
+                    case AgentSetting.NONE -> definition.withSkills(List.of());
+                    default -> definition.withSkills(body.strList("skills"));
+                };
+            }
+            if (changed.contains("subAgents")) definition = definition.withSubAgents(body.strList("subAgents"));
+            if (changed.contains(AgentMetadata.CALLABLE)) {
+                definition = AgentMetadata.withCallable(definition, Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
+            }
+            if (changed.contains("responseReviewers")) {
+                definition = ResponseReviewPlugin.withReviewers(definition, body.strList("responseReviewers"));
+            }
+            // Blank is none: the default rubric, symbol and greeting.
+            return agent.withDefinition(definition).shownAs(
+                    changed.contains("group") ? nonEmpty(machineName(body, "group")) : agent.group(),
+                    changed.contains("icon") ? nonEmpty(machineName(body, "icon")) : agent.icon(),
+                    changed.contains("welcomeMessage") ? nonEmpty(text(body, "welcomeMessage").isBlank() ? ""
+                            : text(body, "welcomeMessage")) : agent.welcomeMessage());
+        };
+    }
+
+    private static Optional<String> nonEmpty(String value) {
+        return Optional.of(value).filter(given -> !given.isEmpty());
     }
 
     private static String machineName(FormBody body, String field) {

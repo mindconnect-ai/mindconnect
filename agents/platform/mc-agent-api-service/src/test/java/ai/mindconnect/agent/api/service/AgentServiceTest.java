@@ -7,7 +7,6 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -15,7 +14,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
-import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.common.DomainException;
@@ -28,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** What an edit means for a stored agent, and the rules the tools of every agent keep: for the API and the screens alike. */
+/** The rules every agent keeps whoever changes it, and what of it is the store's: for the API and the screens alike. */
 class AgentServiceTest {
 
     private static final Path AREA = Path.of("/data/test").toAbsolutePath();
@@ -50,12 +48,12 @@ class AgentServiceTest {
                 .shownAs(Optional.of("research"), Optional.of("telescope"), Optional.of("Hello")));
     }
 
-    private ManagedAgent update(ManagedAgent agent, AgentEdit edit) {
-        return service.update(agent.id(), edit);
+    private ManagedAgent update(ManagedAgent agent, java.util.function.UnaryOperator<AgentDefinition> change) {
+        return service.update(agent.id(), null, stored -> stored.withDefinition(change.apply(stored.definition())));
     }
 
-    private static AgentTool tool(String name) {
-        return new AgentTool(null, name, null, null, null, null, null, null);
+    private ManagedAgent withTools(ManagedAgent agent, ToolBinding... tools) {
+        return update(agent, definition -> definition.withToolBindings(tools));
     }
 
     private static void assertCode(ThrowingCallable call, String code) {
@@ -63,69 +61,46 @@ class AgentServiceTest {
     }
 
     @Test
-    void aFieldLeftOutKeepsWhatIsStored() {
+    void anAgentIsShownWithoutTheIdItsDefinitionCarriesForTheTools() {
         ManagedAgent stored = scout();
 
-        ManagedAgent same = update(stored, AgentEdit.none());
-
-        assertThat(same.definition()).isEqualTo(stored.definition());
-        assertThat(List.of(same.group(), same.icon(), same.welcomeMessage()))
-                .isEqualTo(List.of(stored.group(), stored.icon(), stored.welcomeMessage()));
+        assertThat(agents.findAgentById(stored.id()).orElseThrow().definition().metadata())
+                .containsKey(AgentDefinition.AGENT_ID);
+        assertThat(service.getAgent(stored.id()).definition().metadata()).doesNotContainKey(AgentDefinition.AGENT_ID);
+        assertThat(service.getAgents()).allSatisfy(agent ->
+                assertThat(agent.definition().metadata()).doesNotContainKey(AgentDefinition.AGENT_ID));
+        assertThat(update(stored, definition -> definition.withMetadata(AgentDefinition.AGENT_ID, "forged"))
+                .definition().metadata()).doesNotContainKey(AgentDefinition.AGENT_ID);
+        assertThat(agents.findAgentById(stored.id()).orElseThrow().definition().metadata())
+                .containsEntry(AgentDefinition.AGENT_ID, stored.id().value());
     }
 
     @Test
-    void theEmptyValueClearsAField() {
-        ManagedAgent stored = update(scout(), AgentEdit.none().withMaxToolResultChars(5000)
-                .withMemory(Map.of("strategy", "window")).withResponseReviewers(List.of("critic"))
-                .withTools(List.of(tool("bash"))));
+    void whatTheStoreOwnsOfANewAgentIsTheStores_andItIsActiveUnlessItSaysOtherwise() {
+        ManagedAgent given = new ManagedAgent(AgentId.of("mine"), AgentDefinition.of("scout", "small"), Optional.empty(),
+                Optional.empty(), Optional.empty(), null, Optional.of(java.time.Instant.EPOCH), Optional.empty(), 42);
 
-        Agent cleared = Agent.of(update(stored, AgentEdit.none().withDescription("").withSystemPrompt("")
-                .withWelcomeMessage("").withGroup("").withIcon("").withMaxToolResultChars(0).withMemory(Map.of())
-                .withSubAgents(List.of()).withResponseReviewers(List.of()).withTools(List.of())));
+        ManagedAgent created = service.create(given);
 
-        assertThat(cleared.description()).isEmpty();
-        assertThat(cleared.systemPrompt()).isEmpty();
-        assertThat(cleared.welcomeMessage()).isNull();
-        assertThat(cleared.group()).isNull();
-        assertThat(cleared.icon()).isNull();
-        assertThat(cleared.maxToolResultChars()).isNull();
-        assertThat(cleared.memory()).isNull();
-        assertThat(cleared.subAgents()).isEmpty();
-        assertThat(cleared.responseReviewers()).isEmpty();
-        assertThat(cleared.tools()).isEmpty();
-    }
-
-    @Test
-    void anotherModelKeepsTheRestOfTheModelSettings() {
-        ManagedAgent stored = agents.create(ManagedAgent.of(AgentDefinition.of("scout", "small")
-                .withModelSettings(ModelSettings.of("small").withTemperature(0.2).withReasoningEffort("high"))));
-
-        ModelSettings settings = update(stored, AgentEdit.none().withLlmConfigName("large")).definition().modelSettings();
-
-        assertThat(settings).isEqualTo(ModelSettings.of("large").withTemperature(0.2).withReasoningEffort("high"));
-    }
-
-    @Test
-    void aNewAgentWithoutAModelRunsOnTheDefault_andWithoutADefaultIsRefused() {
-        assertCode(() -> service.create(AgentEdit.none().withName("scout")), "INVALID");
-
-        registry.provide(DefaultModel.class, () -> new DefaultModel("house"));
-        ManagedAgent created = service.create(AgentEdit.none().withName("scout").withDescription("Finds things."));
-
-        assertThat(created.definition().modelSettings().model()).isEqualTo("house");
-        assertThat(created.definition().description()).isEqualTo("Finds things.");
+        assertThat(created.id()).isNotEqualTo(AgentId.of("mine"));
+        assertThat(created.createdAt()).isPresent().isNotEqualTo(Optional.of(java.time.Instant.EPOCH));
         assertThat(created.version()).isEqualTo(1);
+        assertThat(created.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
+        assertThat(service.create(given.withDefinition(AgentDefinition.of("draft", "small"))
+                .withStatus(ManagedAgent.Status.DRAFT)).status()).isEqualTo(ManagedAgent.Status.DRAFT);
     }
 
     @Test
-    void aNameAModelAndTheIterationsCannotBeCleared() {
+    void aValueTheRuntimeRefusesIsInvalid_andChangesNothing() {
         ManagedAgent stored = scout();
 
-        assertCode(() -> service.create(AgentEdit.none().withLlmConfigName("small")), "INVALID");
-        assertCode(() -> update(stored, AgentEdit.none().withName(" ")), "INVALID");
-        assertCode(() -> update(stored, AgentEdit.none().withLlmConfigName("")), "INVALID");
-        assertCode(() -> update(stored, AgentEdit.none().withMaxIterations(0)), "INVALID");
-        assertCode(() -> update(stored, AgentEdit.none().withMaxToolResultChars(-1)), "INVALID");
+        assertCode(() -> update(stored, definition -> definition.withName(" ")), "INVALID");
+        assertCode(() -> update(stored, definition -> definition.withModel("")), "INVALID");
+        assertCode(() -> update(stored, definition -> definition.withMaxRounds(0)), "INVALID");
+        assertCode(() -> update(stored, definition -> definition.withMetadata("maxResultChars", -1)), "INVALID");
+        assertCode(() -> service.update(stored.id(), null, agent -> agent.withStatus(null)), "INVALID");
+        assertCode(() -> service.create(ManagedAgent.of(AgentDefinition.of("poet", "small").withMaxRounds(0))),
+                "INVALID");
         assertThat(agents.findAgentById(stored.id())).contains(stored);
     }
 
@@ -133,39 +108,30 @@ class AgentServiceTest {
     void aMemorySettingNoTurnCouldRunWithIsInvalid() {
         ManagedAgent stored = scout();
 
-        assertCode(() -> update(stored, AgentEdit.none().withMemory(Map.of("strategy", "forget-everything"))), "INVALID");
-        assertThat(Agent.of(update(stored, AgentEdit.none().withMemory(Map.of("strategy", "window")))).memory())
-                .isEqualTo(Map.of("strategy", "window"));
-    }
-
-    @Test
-    void skillsWithoutAModeAreInvalid() {
-        ManagedAgent stored = scout();
-
-        assertCode(() -> update(stored, AgentEdit.none().withSkills(new AgentEdit.Skills(null, List.of("release")))),
-                "INVALID");
-        assertThat(update(stored, AgentEdit.none().withSkills(new AgentEdit.Skills("specific", List.of("release"))))
-                .definition().skills()).contains(List.of("release"));
-        assertThat(update(stored, AgentEdit.none().withSkills(new AgentEdit.Skills("NONE", null)))
-                .definition().skills()).contains(List.of());
-        assertThat(update(stored, AgentEdit.none().withSkills(new AgentEdit.Skills("ALL", null)))
-                .definition().skills()).isEmpty();
+        assertCode(() -> update(stored, definition -> definition.withMetadata("memory",
+                Map.of("strategy", "forget-everything"))), "INVALID");
+        assertCode(() -> update(stored, definition -> definition.withMetadata("memory", "window")), "INVALID");
+        assertThat(update(stored, definition -> definition.withMetadata("memory", Map.of("strategy", "window")))
+                .definition().metadata()).containsEntry("memory", Map.of("strategy", "window"));
     }
 
     @Test
     void aToolPathOutsideTheNamespacesDirectoryIsInvalid_aToolStoredSoBeforeIsLeftAlone() {
-        AgentTool outside = new AgentTool(null, "read", null, Map.of("baseDir", "/"), null, null, null, null);
-        AgentTool inside = new AgentTool(null, "read", null, Map.of("baseDir", AREA.resolve("docs").toString()),
-                null, null, null, null);
+        ToolBinding outside = ToolBinding.of("read").withOverrides(Map.of("baseDir", "/"));
+        ToolBinding inside = ToolBinding.of("read").withOverrides(Map.of("baseDir", AREA.resolve("docs").toString()));
         ManagedAgent stored = scout();
 
-        assertCode(() -> update(stored, AgentEdit.none().withTools(List.of(outside))), "INVALID");
-        assertThat(update(stored, AgentEdit.none().withTools(List.of(inside))).definition().tools()).hasSize(1);
+        assertCode(() -> withTools(stored, outside), "INVALID");
+        assertCode(() -> service.create(ManagedAgent.of(AgentDefinition.of("poet", "small").withToolBindings(outside))),
+                "INVALID");
+        assertThat(withTools(stored, inside).definition().tools()).hasSize(1);
 
         ManagedAgent old = agents.update(stored.id(), agent -> agent.withDefinition(agent.definition()
-                .withToolBindings(outside.toBinding())));
+                .withToolBindings(ToolBindingId.entry(outside))));
         ManagedAgent added = service.changeTools(old.id(), null, tools -> append(tools, ToolBinding.of("bash")));
         assertThat(added.definition().tools()).extracting(ToolBinding::name).containsExactly("read", "bash");
+        assertThat(update(added, definition -> definition.withDescription("Still reads /.")).definition().tools())
+                .hasSize(2);
     }
 
     private static List<ToolBinding> append(List<ToolBinding> tools, ToolBinding tool) {
@@ -178,7 +144,7 @@ class AgentServiceTest {
     void twoToolsOfOneNameAreInvalid_twoStoredSoBeforeAreLeftAlone() {
         ManagedAgent stored = scout();
 
-        assertCode(() -> update(stored, AgentEdit.none().withTools(List.of(tool("bash"), tool("bash")))), "INVALID");
+        assertCode(() -> withTools(stored, ToolBinding.of("bash"), ToolBinding.of("bash")), "INVALID");
         assertCode(() -> service.changeTools(stored.id(), null, tools -> List.of(ToolBinding.of("bash"),
                 ToolBinding.of("bash"))), "INVALID");
 
@@ -190,10 +156,8 @@ class AgentServiceTest {
 
     @Test
     void aBareBindingOfAToolThePluginsOfferIsDropped_aShapedOneStays() {
-        ManagedAgent stored = scout();
-
-        ManagedAgent saved = update(stored, AgentEdit.none().withTools(List.of(tool("remember"), tool("bash"),
-                new AgentTool(null, "remember", null, null, null, null, true, null))));
+        ManagedAgent saved = withTools(scout(), ToolBinding.of("remember"), ToolBinding.of("bash"),
+                ToolBinding.of("remember").withNeedsApproval(true));
 
         assertThat(saved.definition().tools()).extracting(ToolBinding::name).containsExactly("bash", "remember");
         assertThat(saved.definition().tools().get(1).needsApproval()).isTrue();
@@ -202,10 +166,9 @@ class AgentServiceTest {
     @Test
     void everyToolIsGivenAnId_andAnIdSentIsKept() {
         ManagedAgent stored = scout();
-        AgentTool named = new AgentTool("t-1", "grep", null, null, null, null, null, null);
+        ToolBinding named = ToolBinding.of("grep").withMetadata(ToolBindingId.METADATA_KEY, "t-1");
 
-        List<ToolBinding> tools = update(stored, AgentEdit.none().withTools(List.of(tool("bash"), named)))
-                .definition().tools();
+        List<ToolBinding> tools = withTools(stored, ToolBinding.of("bash"), named).definition().tools();
 
         assertThat(tools).allSatisfy(tool -> assertThat(tool.metadata()).containsKey(ToolBindingId.METADATA_KEY));
         assertThat(ToolBindingId.ofOrRandom(tools.get(1))).isEqualTo(ToolBindingId.of("t-1"));
@@ -214,28 +177,20 @@ class AgentServiceTest {
     }
 
     @Test
-    void theToolsAsReadComeBackAsTheyWere() {
-        ManagedAgent stored = update(scout(), AgentEdit.none().withTools(List.of(
-                new AgentTool(null, "web_read", "Reads one page.", Map.of("fixedParameters", Map.of("site", "a.org")),
-                        true, true, true, 4000), tool("bash"))));
-
-        ManagedAgent again = update(stored, AgentEdit.none().withTools(Agent.of(stored).tools()));
-
-        assertThat(again.definition().tools()).isEqualTo(stored.definition().tools());
-        assertThat(Agent.of(again).tools()).isEqualTo(Agent.of(stored).tools());
-    }
-
-    @Test
-    void aVersionGivenMustBeTheStoredOne_withoutOneTheEditIsMadeToTheAgentAsStored() {
+    void aVersionGivenMustBeTheStoredOne_withoutOneTheChangeIsMadeToTheAgentAsStored() {
         ManagedAgent stored = scout();
-        update(stored, AgentEdit.none().withDescription("Finds more."));
+        update(stored, definition -> definition.withDescription("Finds more."));
 
-        assertThatThrownBy(() -> update(stored, AgentEdit.none().withVersion(stored.version()).withIcon("map")))
+        assertThatThrownBy(() -> service.update(stored.id(), stored.version(),
+                agent -> agent.shownAs(agent.group(), Optional.of("map"), agent.welcomeMessage())))
                 .isInstanceOf(StaleVersionException.class);
-        ManagedAgent changed = update(stored, AgentEdit.none().withIcon("map"));
+        ManagedAgent changed = service.update(stored.id(), null,
+                agent -> agent.shownAs(agent.group(), Optional.of("map"), agent.welcomeMessage()));
         assertThat(changed.version()).isEqualTo(3);
         assertThat(changed.definition().description()).isEqualTo("Finds more.");
-        assertThat(update(stored, AgentEdit.none().withVersion(3L).withIcon("globe")).icon()).contains("globe");
+        assertThat(service.update(stored.id(), 3L,
+                agent -> agent.shownAs(agent.group(), Optional.of("globe"), agent.welcomeMessage())).icon())
+                .contains("globe");
     }
 
     @Test
@@ -243,7 +198,7 @@ class AgentServiceTest {
         AgentId missing = AgentId.of("missing");
 
         assertCode(() -> service.getAgent(missing), "NOT_FOUND");
-        assertCode(() -> service.update(missing, AgentEdit.none()), "NOT_FOUND");
+        assertCode(() -> service.update(missing, null, agent -> agent), "NOT_FOUND");
         assertCode(() -> service.copy(missing), "NOT_FOUND");
         assertCode(() -> service.delete(missing), "NOT_FOUND");
     }

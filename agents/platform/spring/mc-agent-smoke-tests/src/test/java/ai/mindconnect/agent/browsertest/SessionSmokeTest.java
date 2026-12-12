@@ -124,7 +124,7 @@ class SessionSmokeTest extends RunningApplication {
         }
         assertThat(api.session(session).path("agentOutdated").isNull()).isTrue();
 
-        api.updateAgent(agent, Map.of("systemPrompt", "You are a changed smoke test agent."));
+        api.updateAgent(agent, Map.of("instructions", "You are a changed smoke test agent."));
 
         assertThat(api.session(session).path("agentOutdated").asText()).isEqualTo("AGENT_CHANGED");
         assertThat(api.startOnCurrentAgent(session)).isEqualTo(200);

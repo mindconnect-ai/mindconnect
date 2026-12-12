@@ -12,8 +12,8 @@ import ai.mindconnect.agent.admin.ui.component.AgentFormComponent;
 import ai.mindconnect.agent.admin.ui.page.AgentFormPage;
 import ai.mindconnect.agent.admin.ui.page.AgentListPage;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.AgentEdit;
 import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The agent screens: the list, the form, the detail screen and what they save. Ids are their plain values.
@@ -148,7 +149,9 @@ public class AgentUiService {
         ManagedAgent created;
         try {
             // Compared with the form of a new agent: what the user left as shown stays as it starts.
-            created = agentService.create(edit(formComponent(null).render(), body));
+            ManagedAgent fresh = ManagedAgent.of(AgentDefinition.of(name,
+                    model == null || model.isBlank() ? defaultModel() : model));
+            created = agentService.create(apply(edit(formComponent(null).render(), body), fresh));
         } catch (DomainException e) {
             if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
             throw e;
@@ -173,25 +176,34 @@ public class AgentUiService {
         if (model != null && model.isBlank()) {
             return UiResponse.patch(VersionedForms.noModel("Agent"));
         }
-        // A form without a version is one that checks nothing: it saves over what is stored now.
-        AgentEdit edit = edit(formComponent(existing).render(), body).withVersion(VersionedForms.version(body));
+        UnaryOperator<ManagedAgent> change = edit(formComponent(existing).render(), body);
         try {
-            ManagedAgent saved = agentService.update(existing.id(), edit);
+            // A form without a version is one that checks nothing: it saves over what is stored now.
+            ManagedAgent saved = agentService.update(existing.id(), VersionedForms.version(body), change);
             // A rename took the grants along already; the form says who may use it now.
             access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
         } catch (DomainException e) {
-            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", edit.name()));
+            if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", body.str("name")));
             throw e;
         }
     }
 
     /** What the user changed in the form {@code shown}. */
-    private AgentEdit edit(UiNode shown, FormBody body) {
+    private UnaryOperator<ManagedAgent> edit(UiNode shown, FormBody body) {
         try {
             return form.edit(shown, body);
+        } catch (IllegalArgumentException e) {
+            throw DomainException.invalid(e.getMessage());
+        }
+    }
+
+    /** {@code agent} as {@code change} makes it; a value the runtime refuses is INVALID, as the service says it. */
+    private static ManagedAgent apply(UnaryOperator<ManagedAgent> change, ManagedAgent agent) {
+        try {
+            return change.apply(agent);
         } catch (IllegalArgumentException e) {
             throw DomainException.invalid(e.getMessage());
         }

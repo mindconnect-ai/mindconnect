@@ -31,26 +31,26 @@ final class ApiClient {
         this.base = "http://127.0.0.1:" + port;
     }
 
-    /** A new agent on the default config, with these tools and nothing else; its name is made unique. */
+    /** A new agent on the smoke tests' scripted model, with these tools and nothing else; its name is made unique. */
     String createAgent(String name, String... tool) {
-        JsonNode agent = send("POST", "/api/agents", Map.of("name", name + "-" + UUID.randomUUID().toString()
-                .substring(0, 8), "systemPrompt", "You are a smoke test agent."));
-        String id = idOf(agent);
         List<Map<String, Object>> tools = new ArrayList<>();
         for (String each : tool) {
             tools.add(Map.of("name", each));
         }
-        send("PUT", "/api/agents/" + id + "/tools", Map.of("tools", tools));
-        return id;
+        JsonNode agent = send("POST", "/api/agents", Map.of("definition", Map.of(
+                "name", name + "-" + UUID.randomUUID().toString().substring(0, 8),
+                "instructions", "You are a smoke test agent.",
+                "modelSettings", Map.of("model", "scripted"), "maxRounds", 20, "tools", tools)));
+        return idOf(agent);
     }
 
     String agentName(String agentId) {
-        return send("GET", "/api/agents/" + agentId, null).path("name").asText();
+        return send("GET", "/api/agents/" + agentId, null).path("definition").path("name").asText();
     }
 
-    /** A partial update of the agent: the fields of {@code PUT /api/agents/{id}}. */
-    JsonNode updateAgent(String agentId, Map<String, Object> change) {
-        return send("PUT", "/api/agents/" + agentId, change);
+    /** A change of the agent's definition, as a merge patch of {@code PATCH /api/agents/{id}}. */
+    JsonNode updateAgent(String agentId, Map<String, Object> definitionChange) {
+        return send("PATCH", "/api/agents/" + agentId, Map.of("definition", definitionChange));
     }
 
     String openSession(String agentId) {
