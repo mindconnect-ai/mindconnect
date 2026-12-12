@@ -10,17 +10,14 @@ import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
@@ -34,11 +31,10 @@ import java.util.Optional;
  * {@code /mcp-gateway/api} — the same split the workflow admin uses, so a
  * host's layout advice can wrap the pages and leave the rest alone.
  */
-@RestController
-@RequestMapping(McpServerListView.BASE)
-public class McpGatewayUiController {
+@UiEndpoint(name = "McpGateway", value = McpServerListView.BASE)
+public class McpGatewayUiService {
 
-    private static final Logger log = LoggerFactory.getLogger(McpGatewayUiController.class);
+    private static final Logger log = LoggerFactory.getLogger(McpGatewayUiService.class);
 
     private final McpRegistryAdmin admin;
     private final McpGateway gateway;
@@ -48,7 +44,7 @@ public class McpGatewayUiController {
     /** Null when the host serves no dialog of who may use a server. */
     private final McpServerAccessDialog accessDialog;
 
-    public McpGatewayUiController(McpRegistryAdmin admin, McpGateway gateway, McpCatalog catalog,
+    public McpGatewayUiService(McpRegistryAdmin admin, McpGateway gateway, McpCatalog catalog,
                                   JsonMapperFactory json, McpServerAccessDialog accessDialog) {
         this.admin = admin;
         this.gateway = gateway;
@@ -57,25 +53,31 @@ public class McpGatewayUiController {
         this.accessDialog = accessDialog;
     }
 
-    @GetMapping
+    @UiGet
     public UiPage page() {
         return list();
     }
 
-    @GetMapping("/api")
+    @UiGet("/api")
     public UiPage list() {
         return UiPage.of(McpServerListView.BASE,
                 new McpServerListView(admin.all(), gateway, catalog != null, accessDialog).render());
     }
 
     /** The catalog screen; the search field posts back here. */
-    @GetMapping({"/api/catalog", "/catalog"})
+    @UiGet("/api/catalog")
     public UiPage catalog() {
         return catalogPage(null);
     }
 
-    @PostMapping("/api/catalog")
-    public UiPage searchCatalog(@RequestBody Map<String, Object> body) {
+    /** The catalog screen at its own address. */
+    @UiGet("/catalog")
+    public UiPage catalogScreen() {
+        return catalogPage(null);
+    }
+
+    @UiPost("/api/catalog")
+    public UiPage searchCatalog(Map<String, Object> body) {
         Object q = body.get("q");
         return catalogPage(q == null ? null : q.toString());
     }
@@ -85,8 +87,8 @@ public class McpGatewayUiController {
      * saved — the entry's required environment variables arrive empty, and
      * an operator fills them in, tests, and decides.
      */
-    @GetMapping("/api/catalog/{entryId}")
-    public UiPage takeOver(@PathVariable String entryId) {
+    @UiGet("/api/catalog/{entryId}")
+    public UiPage takeOver(String entryId) {
         if (catalog == null) {
             return list();
         }
@@ -111,14 +113,20 @@ public class McpGatewayUiController {
                 new McpCatalogView(name, query, results).render());
     }
 
-    @GetMapping({"/api/new", "/new"})
+    @UiGet("/api/new")
     public UiPage newServer() {
         return UiPage.of(McpServerListView.BASE + "/new",
                 new McpServerFormView(McpServerDraft.empty(mcpTargetForm), true, null, null, null, mcpTargetForm).render());
     }
 
-    @GetMapping("/{id}")
-    public UiPage edit(@PathVariable String id) {
+    /** The form of a new server at its own address. */
+    @UiGet("/new")
+    public UiPage newServerScreen() {
+        return newServer();
+    }
+
+    @UiGet("/{id}")
+    public UiPage edit(String id) {
         return serverIdOf(id).flatMap(admin::findById)
                 .map(registration -> UiPage.of(McpServerListView.BASE + "/" + id,
                         new McpServerFormView(McpServerDraft.of(registration, mcpTargetForm), false, null, null, null,
@@ -148,18 +156,17 @@ public class McpGatewayUiController {
      * navigating away from a form the operator is still filling in would
      * throw the answer away together with everything typed.
      */
-    @PostMapping("/api/probe")
-    public UiPatch probe(@RequestBody Map<String, Object> body) {
-        return probe(null, body);
+    @UiPost("/api/probe")
+    public UiPatch probe(Map<String, Object> body) {
+        return probeServer(null, body);
     }
 
     /**
      * The variant for an existing server: its id comes from the URL, because
      * the form shows it read-only and a read-only field is not submitted.
      */
-    @PostMapping("/api/{id}/probe")
-    public UiPatch probe(@PathVariable(required = false) String id,
-                         @RequestBody Map<String, Object> body) {
+    @UiPost("/api/{id}/probe")
+    public UiPatch probeServer(String id, Map<String, Object> body) {
         Form form = new Form(body, id);
         try {
             McpProbeResult result = admin.probe(form.toRegistration());
@@ -169,14 +176,14 @@ public class McpGatewayUiController {
         }
     }
 
-    @PostMapping("/api/save")
-    public UiPage save(@RequestBody Map<String, Object> body) {
-        return save(null, body);
+    @UiPost("/api/save")
+    public UiPage save(Map<String, Object> body) {
+        return saveServer(null, body);
     }
 
-    @PostMapping("/api/{id}/save")
-    public UiPage save(@PathVariable(required = false) String id,
-                       @RequestBody Map<String, Object> body) {
+    /** The variant for an existing server, whose id comes from the URL as for {@link #probeServer}. */
+    @UiPost("/api/{id}/save")
+    public UiPage saveServer(String id, Map<String, Object> body) {
         Form form = new Form(body, id);
         try {
             McpServerRegistration registration = form.toRegistration();
@@ -196,16 +203,16 @@ public class McpGatewayUiController {
      * Forgets what was discovered and reads it again right away, so the
      * answer is on screen instead of appearing at some later lookup.
      */
-    @PostMapping("/api/{id}/refresh")
-    public UiPage refresh(@PathVariable String id) {
+    @UiPost("/api/{id}/refresh")
+    public UiPage refresh(String id) {
         McpServerId server = McpServerId.of(id);
         admin.refresh(server);
         gateway.tools(server);             // ask now, not at some later lookup
         return edit(id);
     }
 
-    @DeleteMapping("/api/{id}")
-    public UiPage delete(@PathVariable String id) {
+    @UiDelete("/api/{id}")
+    public UiPage delete(String id) {
         admin.delete(McpServerId.of(id));
         return list();
     }

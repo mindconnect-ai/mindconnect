@@ -24,7 +24,7 @@ public class RegistryAdminAutoConfiguration {
     @Bean
     @ConditionalOnBean(RegistryService.class)
     @ConditionalOnMissingBean
-    public RegistryUiController registryUiController(RegistryService registry) {
-        return new RegistryUiController(registry);
+    public RegistryUiService registryUiService(RegistryService registry) {
+        return new RegistryUiService(registry);
     }
 }

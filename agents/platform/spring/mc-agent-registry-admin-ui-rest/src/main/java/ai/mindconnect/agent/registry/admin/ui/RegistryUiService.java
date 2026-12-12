@@ -8,17 +8,15 @@ import ai.mindconnect.agent.registry.domain.RegistryItemType;
 import ai.mindconnect.agent.registry.domain.RegistrySource;
 import ai.mindconnect.agent.registry.domain.RegistrySourceId;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
+import ai.mindconnect.ui.endpoint.UiBody;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.model.UiPage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Locale;
@@ -34,44 +32,49 @@ import java.util.Set;
  * {@code /registry/api} — the split the MCP gateway and the workflow admin
  * use, so a host's layout advice can wrap the pages and leave the rest alone.
  */
-@RestController
-@RequestMapping(RegistryListView.BASE)
-public class RegistryUiController {
+@UiEndpoint(name = "Registry", value = RegistryListView.BASE)
+public class RegistryUiService {
 
-    private static final Logger log = LoggerFactory.getLogger(RegistryUiController.class);
+    private static final Logger log = LoggerFactory.getLogger(RegistryUiService.class);
 
     private final RegistryService registry;
 
-    public RegistryUiController(RegistryService registry) {
+    public RegistryUiService(RegistryService registry) {
         this.registry = registry;
     }
 
-    @GetMapping
+    @UiGet
     public UiPage page() {
         return list();
     }
 
-    @GetMapping("/api")
+    @UiGet("/api")
     public UiPage list() {
         return UiPage.of(RegistryListView.BASE, new RegistryListView(registry.sources()).render());
     }
 
-    @GetMapping({"/api/new", "/new"})
+    @UiGet("/api/new")
     public UiPage newSource() {
         return UiPage.of(RegistryListView.BASE + "/new",
                 new RegistrySourceFormView(RegistrySourceDraft.empty(), true, null).render());
     }
 
-    @GetMapping("/api/{id}/edit")
-    public UiPage edit(@PathVariable String id) {
+    /** The form of a new registry at its own address. */
+    @UiGet("/new")
+    public UiPage newSourceScreen() {
+        return newSource();
+    }
+
+    @UiGet("/api/{id}/edit")
+    public UiPage edit(String id) {
         return source(id)
                 .map(source -> UiPage.of(RegistryListView.BASE + "/" + id + "/edit",
                         new RegistrySourceFormView(RegistrySourceDraft.of(source), false, null).render()))
                 .orElseGet(this::list);
     }
 
-    @PostMapping("/api/save")
-    public UiPage save(@RequestBody Map<String, Object> body) {
+    @UiPost("/api/save")
+    public UiPage save(Map<String, Object> body) {
         RegistrySourceDraft draft = RegistrySourceDraft.fromForm(body);
         RegistrySource existing = draft.id() == null ? null
                 : source(draft.id()).orElse(null);
@@ -85,29 +88,29 @@ public class RegistryUiController {
         return list();
     }
 
-    @DeleteMapping("/api/{id}")
-    public UiPage delete(@PathVariable String id) {
+    @UiDelete("/api/{id}")
+    public UiPage delete(String id) {
         sourceId(id).ifPresent(registry::deleteSource);
         return list();
     }
 
-    @GetMapping("/{id}")
-    public UiPage browsePage(@PathVariable String id) {
+    @UiGet("/{id}")
+    public UiPage browsePage(String id) {
         return browse(id, null, null);
     }
 
-    @GetMapping("/api/{id}")
-    public UiPage browse(@PathVariable String id) {
+    @UiGet("/api/{id}")
+    public UiPage browse(String id) {
         return browse(id, null, null);
     }
 
-    @PostMapping("/api/{id}/search")
-    public UiPage search(@PathVariable String id, @RequestBody Map<String, Object> body) {
+    @UiPost("/api/{id}/search")
+    public UiPage search(String id, Map<String, Object> body) {
         return browse(id, text(body.get("q")), typeOf(body.get("type")));
     }
 
-    @PostMapping("/api/{id}/refresh")
-    public UiPage refresh(@PathVariable String id) {
+    @UiPost("/api/{id}/refresh")
+    public UiPage refresh(String id) {
         sourceId(id).ifPresent(registry::refresh);
         return browse(id, null, null);
     }
@@ -121,10 +124,10 @@ public class RegistryUiController {
      * the registry. A package imported from here brings everything it lists
      * that is new; leaving members out is what its Contents tab is for.
      */
-    @PostMapping("/api/{id}/install/{entryId}")
-    public UiPage install(@PathVariable String id, @PathVariable String entryId,
-                          @RequestParam(defaultValue = "SKIP_EXISTING") String mode,
-                          @RequestBody(required = false) Map<String, Object> body) {
+    @UiPost("/api/{id}/install/{entryId}")
+    public UiPage install(String id, String entryId,
+                          @UiQuery(fallback = "SKIP_EXISTING") String mode,
+                          @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = source(id);
         if (found.isEmpty()) {
             return list();
@@ -152,9 +155,9 @@ public class RegistryUiController {
      * was drawn, and the store may have moved since. Recomputing means the
      * import does what the label promises at the moment it is pressed.
      */
-    @PostMapping("/api/{id}/install-group/{kind}")
-    public UiPage installGroup(@PathVariable String id, @PathVariable String kind,
-                               @RequestBody(required = false) Map<String, Object> body) {
+    @UiPost("/api/{id}/install-group/{kind}")
+    public UiPage installGroup(String id, String kind,
+                               @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = source(id);
         if (found.isEmpty()) {
             return list();
@@ -217,8 +220,8 @@ public class RegistryUiController {
                         outcome).render());
     }
 
-    @GetMapping("/api/{id}/entry/{entryId}")
-    public UiPage entry(@PathVariable String id, @PathVariable String entryId) {
+    @UiGet("/api/{id}/entry/{entryId}")
+    public UiPage entry(String id, String entryId) {
         // Nobody has chosen yet: the view unticks what something else still uses.
         return entryPage(id, entryId, null, null, null);
     }
@@ -232,10 +235,10 @@ public class RegistryUiController {
      * <p>For a package the body is its Contents tab: an unticked Import box
      * leaves that entry out.
      */
-    @PostMapping("/api/{id}/import/{entryId}")
-    public UiPage importEntry(@PathVariable String id, @PathVariable String entryId,
-                              @RequestParam(defaultValue = "SKIP_EXISTING") String mode,
-                              @RequestBody(required = false) Map<String, Object> body) {
+    @UiPost("/api/{id}/import/{entryId}")
+    public UiPage importEntry(String id, String entryId,
+                              @UiQuery(fallback = "SKIP_EXISTING") String mode,
+                              @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = source(id);
         if (found.isEmpty()) {
             return list();
@@ -254,9 +257,9 @@ public class RegistryUiController {
      * Removes a package: deletes the entries included on its Contents tab that
      * are here, and shows what happened on the same page.
      */
-    @PostMapping("/api/{id}/remove/{entryId}")
-    public UiPage removeEntry(@PathVariable String id, @PathVariable String entryId,
-                              @RequestBody(required = false) Map<String, Object> body) {
+    @UiPost("/api/{id}/remove/{entryId}")
+    public UiPage removeEntry(String id, String entryId,
+                              @UiBody(required = false) Map<String, Object> body) {
         Optional<RegistrySource> found = source(id);
         if (found.isEmpty()) {
             return list();

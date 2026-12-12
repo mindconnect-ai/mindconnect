@@ -33,8 +33,8 @@ class McpServerPrefixIsFixedTest {
 
 
     private final FakeAdmin admin = new FakeAdmin();
-    private final McpGatewayUiController controller =
-            new McpGatewayUiController(admin, new SilentGateway(), null, new JsonMapperFactory(List.of()), null);
+    private final McpGatewayUiService controller =
+            new McpGatewayUiService(admin, new SilentGateway(), null, new JsonMapperFactory(List.of()), null);
 
     private static McpTarget target() {
         return new McpTarget.Process(List.of("/bin/echo", "hi"), Map.of());
@@ -58,7 +58,7 @@ class McpServerPrefixIsFixedTest {
 
     @Test
     void a_new_registration_takes_the_prefix_from_the_form() {
-        controller.save(null, body("gmail"));
+        controller.save(body("gmail"));
 
         assertThat(admin.saved).singleElement()
                 .satisfies(r -> assertThat(r.toolNamePrefix()).isEqualTo("gmail"));
@@ -72,7 +72,7 @@ class McpServerPrefixIsFixedTest {
         admin.store(new McpServerRegistration(McpServerId.of("gmail"), "Gmail", null, true, "gmail",
                 target(), null));
 
-        Object page = controller.save("gmail", body(null));
+        Object page = controller.saveServer("gmail", body(null));
 
         assertThat(json(page)).doesNotContain("required");
         assertThat(admin.saved).singleElement()
@@ -87,7 +87,7 @@ class McpServerPrefixIsFixedTest {
         admin.store(new McpServerRegistration(McpServerId.of("gmail"), "Gmail", null, true, "gmail",
                 target(), null));
 
-        String page = json(controller.save("gmail", body("googlemail")));
+        String page = json(controller.saveServer("gmail", body("googlemail")));
 
         assertThat(page).contains("fixed after creation");
         assertThat(page).contains("'gmail'").contains("'googlemail'");
@@ -99,7 +99,7 @@ class McpServerPrefixIsFixedTest {
         admin.store(new McpServerRegistration(McpServerId.of("gmail"), "Gmail", null, true, "gmail",
                 target(), null));
 
-        assertThat(json(controller.save("gmail", body("gmail")))).doesNotContain("fixed after creation");
+        assertThat(json(controller.saveServer("gmail", body("gmail")))).doesNotContain("fixed after creation");
         assertThat(admin.saved).hasSize(1);
     }
 

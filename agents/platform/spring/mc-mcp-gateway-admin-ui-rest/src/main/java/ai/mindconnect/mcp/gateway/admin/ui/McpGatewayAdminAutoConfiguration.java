@@ -30,11 +30,11 @@ public class McpGatewayAdminAutoConfiguration {
     @Bean
     @ConditionalOnBean({McpRegistryAdmin.class, McpGateway.class})
     @ConditionalOnMissingBean
-    public McpGatewayUiController mcpGatewayUiController(McpRegistryAdmin admin, McpGateway gateway,
+    public McpGatewayUiService mcpGatewayUiService(McpRegistryAdmin admin, McpGateway gateway,
                                                          ObjectProvider<McpCatalog> catalog,
                                                          JsonMapperFactory json,
                                                          ObjectProvider<McpServerAccessDialog> accessDialog) {
-        return new McpGatewayUiController(admin, gateway, catalog.getIfAvailable(), json,
+        return new McpGatewayUiService(admin, gateway, catalog.getIfAvailable(), json,
                 accessDialog.getIfAvailable());
     }
 }

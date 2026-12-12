@@ -15,6 +15,8 @@ import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.List;
+
 
 /**
  * What the screens' endpoints — the {@code @UiEndpoint} services, which the adapter of
@@ -26,8 +28,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class UiEndpointConfig {
 
-    /** The package of the services whose endpoints are the admin screens. */
-    private static final String SCREENS = AccessUiService.class.getPackageName();
+    /**
+     * The packages of the services whose endpoints are the admin screens: this module's, and those of the
+     * embedded MCP gateway and registry screens, named as strings since this module must not depend on them.
+     */
+    public static final List<String> SCREENS = List.of(AccessUiService.class.getPackageName(),
+            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui");
 
     /**
      * The caller, as the controllers' {@code @CurrentUser}: worked out when an endpoint asks for it, and then a
@@ -44,11 +50,17 @@ public class UiEndpointConfig {
      */
     @Bean
     UiEndpointFilter adminLayout(AdminLayoutFactory layoutFactory) {
-        return UiEndpointFilter.inPackage(SCREENS, (request, next) -> {
+        return UiEndpointFilter.of(UiEndpointConfig::isScreen, (request, next) -> {
             UiResponse response = next.handle(request);
             return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page()))
                     : response;
         });
+    }
+
+    /** Whether the endpoints of {@code type} are admin screens, which get the admin shell. */
+    public static boolean isScreen(Class<?> type) {
+        return SCREENS.stream().anyMatch(screens -> type.getPackageName().equals(screens)
+                || type.getPackageName().startsWith(screens + "."));
     }
 
     @Bean

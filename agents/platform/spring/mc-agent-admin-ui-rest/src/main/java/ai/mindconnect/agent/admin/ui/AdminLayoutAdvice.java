@@ -15,8 +15,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
  * decides, for the screens' endpoints as well.
  */
 @ControllerAdvice(basePackages = {"ai.mindconnect.agent.admin.ui.rest",
-        "ai.mindconnect.agent.chat.ui.rest", "ai.mindconnect.workflow.admin",
-        "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui"})
+        "ai.mindconnect.agent.chat.ui.rest", "ai.mindconnect.workflow.admin"})
 public class AdminLayoutAdvice implements ResponseBodyAdvice<Object> {
 
     /** Root-node id used by {@link AdminLayout#withLayout}; marks a wrapped page. */
