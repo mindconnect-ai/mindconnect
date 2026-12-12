@@ -1,56 +1,33 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.api.service.AgentService;
-import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.admin.ui.agent.AgentDetailLoader;
-import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
-import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
-import ai.mindconnect.agent.admin.ui.session.MemoryAdminUiService;
-import ai.mindconnect.agent.admin.ui.namespace.NamespaceGroupUiService;
-import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
-import ai.mindconnect.agent.api.service.auth.Oversight;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
-import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.plugin.PluginRegistry;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.Optional;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * Admin UI: makes the UI services the screens' endpoints call; optional beans are looked up at
- * each use.
+ * Admin UI: makes the UI services through the {@link UiServiceRegistrar}, the sign-in they show and
+ * the access dialogs other modules' screens open.
  */
 @Configuration
+@Import(UiServiceRegistrar.class)
 public class UiServiceConfig {
 
     @Bean
-    DefinitionAccess definitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
-        return new DefinitionAccess(access, namespaceService, scope);
-    }
-
-    @Bean
-    AgentDetailLoader agentDetailLoader(PluginRegistry registry, ObjectProvider<MemoryAdminUiService> memory,
-                                        JsonMapperFactory json, ToolRegistry toolRegistry) {
-        return new AgentDetailLoader(registry, () -> Optional.ofNullable(memory.getIfAvailable()), json, toolRegistry);
-    }
-
-    @Bean
-    AccessUiService accessUiService(DefinitionAccess access) {
-        return new AccessUiService(access);
+    UiRequestCustomizer signInOfTheRequest() {
+        return (http, request) -> {
+            if (http.getUserPrincipal() instanceof Authentication signedIn
+                    && signedIn.getPrincipal() instanceof OidcUser user) {
+                request.value(ProfileUiService.SIGN_IN_NAME, user.getFullName());
+                request.value(ProfileUiService.SIGN_IN_EMAIL, user.getEmail());
+            }
+        };
     }
 
     @Bean
@@ -61,32 +38,5 @@ public class UiServiceConfig {
     @Bean
     public static WorkflowAccessDialog workflowAccessDialog() {
         return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
-    }
-
-    @Bean
-    NamespaceGroupUiService namespaceGroupUiService(AccessService access, NamespaceService namespaceService) {
-        return new NamespaceGroupUiService(access, namespaceService);
-    }
-
-    @Bean
-    AgentUiService agentUiService(AgentService agentService, LlmConfigService llmConfigService,
-                                  ObjectMapper objectMapper, ObjectProvider<SkillRepository> skillRepository,
-                                  AgentDetailLoader detail, DefinitionAccess access) {
-        return new AgentUiService(agentService, llmConfigService, objectMapper,
-                () -> Optional.ofNullable(skillRepository.getIfAvailable()), detail, access);
-    }
-
-    @Bean
-    SkillUiService skillUiService(SkillService skillService, DefinitionAccess access) {
-        return new SkillUiService(skillService, access);
-    }
-
-    @Bean
-    MemoryAdminUiService memoryAdminUiService(ObjectProvider<PluginRegistry> registry, Oversight oversight,
-                                              CurrentUsers currentUsers) {
-        Optional<PluginRegistry> found = registry.stream().findFirst();
-        Optional<UserMemoryService> memory = found.flatMap(plugins -> plugins.find(UserMemoryService.class));
-        Optional<AgentManagement> agentManagement = found.flatMap(plugins -> plugins.find(AgentManagement.class));
-        return new MemoryAdminUiService(() -> memory, () -> agentManagement, oversight, currentUsers::current);
     }
 }

@@ -11,6 +11,7 @@ import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
@@ -53,15 +54,15 @@ public class MemoryAdminUiService {
     private final Supplier<Optional<UserMemoryService>> memoryIfAvailable;
     private final Supplier<Optional<AgentManagement>> agentManagement;
     private final Oversight oversight;
-    private final Supplier<Optional<UserId>> signedInCaller;
+    private final CurrentUsers currentUsers;
 
     public MemoryAdminUiService(Supplier<Optional<UserMemoryService>> memoryIfAvailable,
                                 Supplier<Optional<AgentManagement>> agentManagement,
-                                Oversight oversight, Supplier<Optional<UserId>> signedInCaller) {
+                                Oversight oversight, CurrentUsers currentUsers) {
         this.memoryIfAvailable = memoryIfAvailable;
         this.agentManagement = agentManagement;
         this.oversight = oversight;
-        this.signedInCaller = signedInCaller;
+        this.currentUsers = currentUsers;
     }
 
     @UiGet
@@ -73,7 +74,7 @@ public class MemoryAdminUiService {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
-        if (!signedInCaller.get().map(oversight::overseesOthers).orElse(false)) {
+        if (!currentUsers.current().map(oversight::overseesOthers).orElse(false)) {
             body.child(UiText.of("admin-memory-own",
                     "You see only your own entries: until this namespace names its admins, nobody sees "
                     + "what agents remember about other users."));
@@ -164,14 +165,14 @@ public class MemoryAdminUiService {
     }
 
     private List<MemoryEntry> visibleEntries() {
-        Optional<UserId> asking = signedInCaller.get();
+        Optional<UserId> asking = currentUsers.current();
         List<MemoryEntry> all = memoryIfAvailable.get().orElseThrow().listAll();
         if (asking.isPresent() && oversight.overseesOthers(asking.get())) return all;
         return all.stream().filter(e -> asking.map(e.userId()::equals).orElse(false)).toList();
     }
 
     private boolean visible(UserId owner) {
-        return signedInCaller.get().map(asking -> oversight.sees(asking, owner)).orElse(false);
+        return currentUsers.current().map(asking -> oversight.sees(asking, owner)).orElse(false);
     }
 
     private static Optional<MemoryReach> memoryReachOfWriteTool(List<ToolBinding> tools) {

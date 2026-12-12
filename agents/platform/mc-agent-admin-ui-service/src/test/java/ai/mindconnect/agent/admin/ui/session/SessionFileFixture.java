@@ -3,6 +3,7 @@ package ai.mindconnect.agent.admin.ui.session;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.directory.UserHome;
@@ -66,6 +67,7 @@ public final class SessionFileFixture {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.start();
-        return new SessionFileUiService(new SessionOwnership(registry), caller, UserHome.none(), Optional::empty);
+        return new SessionFileUiService(new SessionOwnership(registry),
+                new CurrentUsers(() -> Optional.of(caller::get), true, "nobody"), UserHome.none(), Optional::empty);
     }
 }
