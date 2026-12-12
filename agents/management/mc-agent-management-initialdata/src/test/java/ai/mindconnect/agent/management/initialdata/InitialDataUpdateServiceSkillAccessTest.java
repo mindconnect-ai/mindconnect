@@ -5,6 +5,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
@@ -62,7 +63,15 @@ class InitialDataUpdateServiceSkillAccessTest {
         }
     };
     private final SkillRepository skills = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
-            managersManage);
+            managersManage, new AccessGrantFollower() {
+                @Override
+                public void renamed(AccessResource from, AccessResource to) {
+                }
+
+                @Override
+                public void deleted(AccessResource what) {
+                }
+            });
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final InitialDataUpdateService service = new InitialDataUpdateService(new InMemoryLlmConfigRepository(TenantScope.local()),
             new RepositoryAgentManagement(new InMemoryAgentRepository(scope)), skills,

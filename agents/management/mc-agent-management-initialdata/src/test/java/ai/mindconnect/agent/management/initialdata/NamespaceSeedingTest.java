@@ -21,9 +21,6 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
-import ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository;
-import ai.mindconnect.namespace.access.check.AccessCheckedLlmConfigRepository;
-import ai.mindconnect.namespace.access.check.AccessCheckedWorkflowRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
 import ai.mindconnect.extension.adapter.memory.InMemoryInstalledSeedRepository;
@@ -123,18 +120,14 @@ class NamespaceSeedingTest {
     private void restart() {
         scope = ThreadBoundScopeSupplier.strict();
         // Checked as the access plugin checks the registry's, by a guard that lets the system alone manage.
-        llm = new AccessCheckedLlmConfigRepository(perNamespace(LlmConfigRepository.class,
-                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))),
-                systemManages());
+        llm = checked(LlmConfigRepository.class, perNamespace(LlmConfigRepository.class,
+                ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))));
         AgentManagement agents = checked(AgentManagement.class, perNamespace(AgentManagement.class,
                 ns -> agentStores.computeIfAbsent(ns, n -> agentStore())));
-        skills = new AccessCheckedSkillRepository(perNamespace(SkillRepository.class,
-                ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))),
-                systemManages());
-        workflows = new AccessCheckedWorkflowRepository(perNamespace(
-                WorkflowDataRepository.class,
-                ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())),
-                systemManages());
+        skills = checked(SkillRepository.class, perNamespace(SkillRepository.class,
+                ns -> skillStores.computeIfAbsent(ns, n -> new InMemorySkillRepository(ScopeSupplier.local()))));
+        workflows = checked(WorkflowDataRepository.class, perNamespace(WorkflowDataRepository.class,
+                ns -> workflowStores.computeIfAbsent(ns, n -> new InMemoryWorkflowDataRepository())));
         InstalledSeedRepository installed = perNamespace(InstalledSeedRepository.class,
                 ns -> ledgers.computeIfAbsent(ns, n -> new InMemoryInstalledSeedRepository()));
         ExtensionActivationRepository activations = perNamespace(ExtensionActivationRepository.class,
