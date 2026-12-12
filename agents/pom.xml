@@ -173,6 +173,7 @@
         <module>platform/spring/mc-mcp-gateway-admin-ui-rest</module>
         <module>platform/mc-agent-api-service</module>
         <module>platform/mc-agent-ui-shared</module>
+        <module>platform/mc-agent-admin-ui-service</module>
         <module>platform/spring/mc-agent-api-rest</module>
         <module>platform/spring/mc-agent-security</module>
         <module>platform/spring/mc-agent-api-responses-rest</module>
