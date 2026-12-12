@@ -31,15 +31,12 @@ import java.util.Map;
  * one the user works in. {@link NamespaceUiService} decides; this makes the namespace the browser session's and
  * answers with a redirect to the agents list rather than a patch: the whole shell has to be rendered again in the
  * new namespace, and the SPA follows the redirect to a fresh page. The rest of the screen is the UI service's.
- *
- * <p>Creating a namespace stays here whole: whether the user may create one is asked only here
- * ({@code NamespaceCreatorPolicy}), not by {@link NamespaceService#create}.
+
  */
 @RestController
 @RequestMapping(NamespaceListPage.API)
 public class NamespaceUiController {
 
-    /** Where a switch lands: the agents of the namespace just entered. */
     static final URI AFTER_SWITCH = URI.create("/admin/api/agents");
 
     private final NamespaceUiService namespaceUiService;
@@ -63,21 +60,13 @@ public class NamespaceUiController {
         return answer(request, namespaceUiService.switchTo(me, id));
     }
 
-    /**
-     * Creates the namespace as one of this address's brand, makes it the session's, and lands on its
-     * (empty) agents list.
-     */
     @PostMapping
     public ResponseEntity<Object> create(@CurrentUser UserId user, @RequestBody Map<String, Object> raw,
                                          HttpServletRequest request) {
-        if (!personal.mayCreate(user)) {
-            return ResponseEntity.ok(DialogPatch.open(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
-                    NamespaceListPage.createForm(NamespaceUiService.NOT_A_CREATOR)));
-        }
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
-            created = namespaceService.create(body.str("id"), body.str("displayName"), user,
+            created = personal.create(user, body.str("id"), body.str("displayName"),
                     hostNamespaceResolver.namespaceOf(request.getServerName()).orElse(null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(DialogPatch.open(NamespaceUiService.CREATE_DIALOG_ID, "New namespace",
@@ -105,10 +94,6 @@ public class NamespaceUiController {
         return answer(request, namespaceUiService.delete(me, id));
     }
 
-    /**
-     * A namespace entered becomes this browser session's, and the browser is sent to its agents; anything else is
-     * shown as it is. The profile answers its leave and delete the same way.
-     */
     static ResponseEntity<Object> answer(HttpServletRequest request, NamespaceLanding landing) {
         if (landing.entered() == null) return ResponseEntity.ok(landing.shown());
         NamespaceSelection.select(request, landing.entered());

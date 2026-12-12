@@ -40,8 +40,6 @@ public class NamespaceUiService {
     public static final String CREATE_DIALOG_ID = "namespace-create-dialog";
     static final String ENVIRONMENT_DIALOG_ID = "namespace-environment-dialog";
     static final String ENVIRONMENT_FORM_ID = "namespace-environment-form";
-    public static final String NOT_A_CREATOR = "Creating namespaces is not open to you here: whoever runs this"
-            + " installation decides who may.";
 
     private final NamespaceService namespaceService;
     private final UserRepository userRepository;
@@ -92,7 +90,7 @@ public class NamespaceUiService {
     @UiGet("/new")
     public UiPatch newNamespace(@UiValue UserId me) {
         if (!personal.mayCreate(me)) {
-            return UiPatch.of().toast(UiToast.error(NOT_A_CREATOR).title("Not created"));
+            return UiPatch.of().toast(UiToast.error(PersonalNamespace.NOT_A_CREATOR).title("Not created"));
         }
         return DialogPatch.open(CREATE_DIALOG_ID, "New namespace", NamespaceListPage.createForm(null));
     }
