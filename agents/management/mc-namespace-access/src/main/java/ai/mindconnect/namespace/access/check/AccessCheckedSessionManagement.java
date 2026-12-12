@@ -46,7 +46,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * @param agentRepository   the stored agents, where a stored agent is looked up for the check, whoever may
      *                          read it; asked for only then
      * @param guard             the installation's guard, looked up at each call; none checks nothing
-     * @param scope             whose user a spec that names nobody is opened for
+     * @param scope             whose user the current work runs for
      */
     AccessCheckedSessionManagement(SessionManagement sessionManagement, Supplier<AgentRepository> agentRepository,
                                    Supplier<Optional<AccessGuard>> guard, ScopeSupplier scope) {
@@ -67,14 +67,14 @@ final class AccessCheckedSessionManagement implements SessionManagement {
     }
 
     /**
-     * Opens the spec, on an agent the current work may {@link AccessAction#USE use}. A spec that names nobody
-     * or the program's {@link SessionSpec#LOCAL_USER} is opened for the scope's user, where it has one; one
-     * for another user only where the current work may write that user's sessions.
+     * Opens the spec, on an agent the current work may {@link AccessAction#USE use}; one for another user than
+     * the scope's only where the current work may write that user's sessions. A spec that names nobody is the
+     * scope's user's, as the management opens it ({@link SessionSpec#onBehalfOf}).
      */
     @Override
     public ManagedSession createSession(SessionSpec sessionSpec) {
         UserId user = scope.get().user();
-        SessionSpec spec = forUser(user, sessionSpec);
+        SessionSpec spec = sessionSpec.onBehalfOf(user);
         if (user != null && !user.equals(spec.userId())) {
             requireAccess(AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()));
         }
@@ -247,14 +247,6 @@ final class AccessCheckedSessionManagement implements SessionManagement {
 
     private void requireAccess(AccessAction action, AccessResource what) {
         guard.get().ifPresent(found -> found.require(action, what));
-    }
-
-    /** {@code spec} for {@code user}, where there is one and the spec names nobody or the program's local user. */
-    private static SessionSpec forUser(UserId user, SessionSpec spec) {
-        if (user == null || (spec.userId() != null && !SessionSpec.LOCAL_USER.equals(spec.userId()))) {
-            return spec;
-        }
-        return new SessionSpec(user, spec.parentId(), spec.agent(), spec.metadata(), spec.source());
     }
 
     private static AccessResource.Session resource(ManagedSession session) {

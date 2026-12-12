@@ -60,8 +60,8 @@ class SkillTest {
                 .as("a space is not a name the model can pass to the tool")
                 .isNull();
 
-        assertThatThrownBy(() -> Skill.create("My Skill", "d", "i", List.of()).validated())
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> Skill.create("My Skill", "d", "i", List.of()).validatedAmong(List.of()))
+                .isInstanceOf(ai.mindconnect.common.DomainException.class)
                 .as("the name is reported as it was normalised, with the rule it broke")
                 .hasMessageContaining("my skill")
                 .hasMessageContaining("lower-case letters, digits and dashes");

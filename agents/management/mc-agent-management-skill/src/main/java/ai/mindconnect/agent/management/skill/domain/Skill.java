@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.skill.domain;
 
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.TestOnly;
 import java.time.Instant;
 import java.util.List;
@@ -90,11 +91,24 @@ public record Skill(
         return name != null && NAME.matcher(name).matches();
     }
 
-    /** Refuses a skill whose name no model could type; returns it unchanged otherwise. */
-    public Skill validated() {
+    /**
+     * Refuses a skill whose name no model could type ({@link DomainException} INVALID), or that another of the
+     * {@code stored} skills has whatever its case (NAME_TAKEN): the runtime finds skills by name ignoring case,
+     * so a second one would never be reached. Every stored skill counts, and the refusal names none of them.
+     * Returns it unchanged otherwise.
+     *
+     * @param stored every skill of the store it is saved into, as the store holds them
+     */
+    public Skill validatedAmong(List<Skill> stored) {
+        if (name == null || name.isEmpty()) {
+            throw DomainException.invalid("A skill needs a name");
+        }
         if (!hasValidName()) {
-            throw new IllegalArgumentException("Skill name '" + name + "' is not usable: use lower-case "
-                    + "letters, digits and dashes, starting with a letter or digit, at most 64 characters");
+            throw DomainException.invalid("'" + name + "' cannot be used as a name here: use lower-case "
+                    + "letters, digits and dashes, starting with a letter or digit, at most 64 characters.");
+        }
+        if (stored.stream().anyMatch(other -> other.name().equalsIgnoreCase(name) && !other.id().equals(id))) {
+            throw DomainException.nameTaken("Skill", name);
         }
         return this;
     }

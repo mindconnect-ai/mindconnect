@@ -55,6 +55,18 @@ public record SessionSpec(
     }
 
     /**
+     * This spec for {@code user}, the user the current work runs for, where the spec names nobody or the
+     * program's {@link #LOCAL_USER}: a session opened by a request is its user's. Unchanged for no user — the
+     * system's work opens what it asked for — and for a spec that names a user of its own.
+     */
+    public SessionSpec onBehalfOf(UserId user) {
+        if (user == null || (userId != null && !LOCAL_USER.equals(userId))) {
+            return this;
+        }
+        return new SessionSpec(user, parentId, agent, metadata, source);
+    }
+
+    /**
      * A fork of {@code source}: a session of the same user, agent and metadata, such as the working
      * directory, under the same parent, that starts with everything said so far in {@code source}
      * and goes on on its own. The names of the source's sub-agent sessions stay behind, since the

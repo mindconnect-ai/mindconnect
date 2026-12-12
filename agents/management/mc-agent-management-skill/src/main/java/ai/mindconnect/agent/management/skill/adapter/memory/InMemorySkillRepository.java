@@ -40,7 +40,7 @@ public class InMemorySkillRepository implements SkillRepository {
 
     @Override
     public Skill save(Skill skill) {
-        Skill valid = skill.validated();
+        Skill valid = skill.validatedAmong(findAll());
         return skills.of(scope.namespace()).compute(valid.id(), (id, current) -> valid.withVersion(Versions.next(
                 current == null ? null : current.version(), valid.version(), "Skill", id.value())));
     }

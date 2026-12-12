@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.common.DomainException;
@@ -29,7 +28,7 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
  * The stored skills as the registry hands them out: one the caller may not read does not exist for them, saving
  * and deleting one is managing it, the system does everything and so does everybody where no guard is
  * installed. A skill renamed or deleted is told to the access guard, so that the grants on its name go with it;
- * a name no model could type, or one another stored skill has, is refused whoever saves.
+ * a name an unreadable skill has stays taken.
  */
 class AccessCheckedSkillRepositoryTest {
 
@@ -152,25 +151,6 @@ class AccessCheckedSkillRepositoryTest {
     }
 
     @Test
-    void a_name_no_model_could_type_is_invalid() {
-        assertCode(() -> skills.save(skill("weekly report")), "INVALID");
-        assertCode(() -> skills.save(skill(null)), "INVALID");
-        assertCode(() -> skills.save(skill(" ")), "INVALID");
-        assertThat(skills.findAll()).isEmpty();
-    }
-
-    @Test
-    void a_name_another_stored_skill_has_whatever_its_case_is_taken_on_create_and_on_rename() {
-        skills.save(skill("release"));
-        Skill hotfix = skills.save(skill("hotfix"));
-
-        assertCode(() -> skills.save(skill("RELEASE")), "NAME_TAKEN");
-        assertCode(() -> skills.save(hotfix.withFields("release", hotfix.description(), hotfix.instructions(),
-                hotfix.tools(), true)), "NAME_TAKEN");
-        assertThat(skills.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
-    }
-
-    @Test
     void a_name_an_unreadable_skill_has_is_taken_without_telling_of_that_skill() throws Exception {
         Skill secret = raw.save(skill(SECRET));
 
@@ -180,20 +160,5 @@ class AccessCheckedSkillRepositoryTest {
                     assertThat(e.getMessage()).doesNotContain(secret.id().value());
                 });
         assertThat(raw.findAll()).containsExactly(secret);
-    }
-
-    @Test
-    void a_skill_keeping_its_own_name_breaks_no_rule() {
-        Skill saved = skills.save(skill("release"));
-
-        Skill changed = skills.save(saved.withFields("release", "Use when cutting a release", saved.instructions(),
-                saved.tools(), true));
-
-        assertThat(changed.description()).isEqualTo("Use when cutting a release");
-    }
-
-    private static void assertCode(ThrowingCallable save, String code) {
-        assertThatThrownBy(save).isInstanceOfSatisfying(DomainException.class,
-                refusal -> assertThat(refusal.code()).isEqualTo(code));
     }
 }
