@@ -24,9 +24,7 @@ public final class ChatAttachmentsComponent {
 
     private ChatAttachmentsComponent() {}
 
-    /** Each attach dialog shows only its own kind, so each kind is its own panel with a stable id. */
     public enum Kind {
-        /** Everything that is not a picture. */
         DOCUMENTS("chat-attachments", "Documents"),
         IMAGES("chat-attachments-images", "Images");
 
@@ -38,7 +36,6 @@ public final class ChatAttachmentsComponent {
             this.title = title;
         }
 
-        /** The target attach and remove patches replace. */
         public String panelId() {
             return panelId;
         }
@@ -52,12 +49,6 @@ public final class ChatAttachmentsComponent {
         }
     }
 
-    /**
-     * Rendered even when empty, so attach/delete patches always have a target.
-     *
-     * @param files  the session's attached files, in attach order — all of them; the kind picks its own
-     * @param chunks attached file's id → searchable chunks, for the files that were indexed
-     */
     public static UiNode node(SessionId sessionId, Kind kind, List<SessionAttachment> files, Map<String, Long> chunks) {
         var panel = UiStack.of(kind.panelId()).gap(4);
         files = kind.of(files);
@@ -94,13 +85,6 @@ public final class ChatAttachmentsComponent {
         return f.isPdf() ? "document with the next message · " + search : search;
     }
 
-    /**
-     * The attach drop-zone of the "+" dialog ({@code ChatFileUiService#attachDialog}).
-     *
-     * @param imagesOnly narrows the file chooser to pictures; a courtesy to the
-     *                   file dialog, not a rule, since the pipeline tells an image
-     *                   from a document by its media type
-     */
     public static ai.mindconnect.ui.model.UiUpload attachZone(
             SessionId sessionId, boolean imagesOnly) {
         var zone = ai.mindconnect.ui.model.UiUpload

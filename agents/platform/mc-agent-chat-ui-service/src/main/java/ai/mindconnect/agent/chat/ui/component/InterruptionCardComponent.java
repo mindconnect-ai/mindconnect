@@ -20,28 +20,12 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 /**
  * The card of what a tool call asks a person: whether the tool may run, with the buttons that
  * decide it, or any other question, with a field for the reply in words.
- *
- * <p>One card for every open question — a root tool call or a sub-agent's —
- * because the answer is a plain dispatch identified by the call id alone and
- * the turn's open interruptions know the rest. The card itself is the question's:
- * its ids differ between two questions of one call.
- *
- * <p>Static by nature: a card is built from a question, not from a session's
- * state, and both the historic render and the live stream need the same one.
  */
 public final class InterruptionCardComponent {
 
     private InterruptionCardComponent() {
     }
 
-    /**
-     * @param json              what the card folds away, pretty-printed: for an approval the
-     *                          arguments the tool runs with, its binding's fixed ones in, for any
-     *                          other question its details
-     * @param time              when the question was asked
-     * @param askingSessionName the sub-agent session whose call waits, as the chat's agent knows it
-     *                          ({@code operator-1}); {@code null} when the chat's own agent asks
-     */
     public static UiList.Item card(SessionId sessionId, Interruption question, String json, String time,
                                    String askingSessionName) {
         String asker = askingSessionName == null ? "The agent"
@@ -51,11 +35,6 @@ public final class InterruptionCardComponent {
                 : reply(sessionId, question, json, time, asker);
     }
 
-    /**
-     * One decision on an approval. The three buttons differ in exactly two
-     * values — whether it is a yes, and whether it is remembered. Passing them as
-     * arguments also hands the encoding of the id to the URI builder.
-     */
     private static UiTrigger decision(SessionId sessionId, String interruptionId, boolean approved, boolean remember) {
         return TurnRoutes.INTERRUPTION_ANSWERED.to(sessionId.value()).query("interruptionId", interruptionId)
                 .query("approved", approved).query("remember", remember).trigger();
@@ -64,12 +43,8 @@ public final class InterruptionCardComponent {
     private static UiList.Item approval(SessionId sessionId, Interruption question, String argsJson, String time,
                                         String asker) {
         String id = InterruptionListComponent.key(question);
-        // Buttons live IN the card body (a plain stack renders them as real,
-        // always-visible buttons — item.action() would make them hover icons);
-        // the arguments fold away behind their own collapsible row.
         var intro = UiMarkdown.of("interruption-intro-" + id,
                 asker + " wants to run **`" + question.call().toolName() + "`**.");
-        // "Reject" answers this one call; a rule that denies a tool is something else.
         List<UiAction> choices = new ArrayList<>(List.of(
                 UiAction.danger("interruption-deny-" + id, "Reject")
                         .onClick(decision(sessionId, question.id(), false, false)),
@@ -86,7 +61,6 @@ public final class InterruptionCardComponent {
                 .content(body(id, intro, folded(id, "Parameters", argsJson), buttons));
     }
 
-    /** The question in words where the call asks one, else what it asks as data, and the field the reply is written in. */
     private static UiList.Item reply(SessionId sessionId, Interruption question, String detailsJson, String time,
                                      String asker) {
         String id = InterruptionListComponent.key(question);

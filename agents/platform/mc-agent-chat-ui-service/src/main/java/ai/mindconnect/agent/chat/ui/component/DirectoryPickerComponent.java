@@ -16,7 +16,6 @@ import ai.mindconnect.ui.model.UiText;
 
 import java.util.Optional;
 
-
 /** Chat UI: the working-directory dialog, a folder chooser over what the working-dir policy allows. */
 public final class DirectoryPickerComponent {
 

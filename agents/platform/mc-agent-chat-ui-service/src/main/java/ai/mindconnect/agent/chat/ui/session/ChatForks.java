@@ -23,7 +23,6 @@ final class ChatForks {
     private ChatForks() {
     }
 
-    /** By the chat each was branched off, the branches of the tree the shown chat stands in, oldest first. */
     static Map<SessionId, List<ManagedSession>> around(SessionManagement sessionManagement, ManagedSession shown) {
         Set<SessionId> seen = new HashSet<>();
         ManagedSession root = shown;
@@ -51,7 +50,6 @@ final class ChatForks {
         return branches;
     }
 
-    /** A session under another that no sub-agent's call opened. */
     private static boolean isBranch(ManagedSession session) {
         return session.parentId().isPresent() && !session.metadata().containsKey(Session.PARENT_TOOL_CALL_ID);
     }

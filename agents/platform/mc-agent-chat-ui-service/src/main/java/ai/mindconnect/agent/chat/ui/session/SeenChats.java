@@ -15,10 +15,6 @@ import java.util.stream.Collectors;
  * enough to tell a conversation started elsewhere — in another tab, over the
  * REST API — from one the user has already looked at. Kept in the HTTP
  * session; immutable, so the new value is stored back after every change.
- *
- * @param since when this browser session first showed a chat; chats started
- *              before it are not new to it
- * @param shown ids of the chats it has had on screen
  */
 record SeenChats(Instant since, Set<String> shown) implements Serializable {
 
@@ -37,7 +33,6 @@ record SeenChats(Instant since, Set<String> shown) implements Serializable {
         return new SeenChats(since, more);
     }
 
-    /** The chats started after this browser session began that it has not had on screen. */
     Set<SessionId> unseen(List<ManagedSession> chats) {
         return chats.stream()
                 .filter(chat -> chat.createdAt() != null && chat.createdAt().isAfter(since))

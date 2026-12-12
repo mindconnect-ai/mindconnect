@@ -21,49 +21,24 @@ import static ai.mindconnect.agent.ui.shared.SessionViewTextFormatter.DT_FMT;
  * The conversation list of a chat page: the message history interleaved with
  * the task cards rebuilt from persisted tool calls, plus the patches a
  * streaming turn applies to it.
- *
- * <p>APPENDs carry a single-item wrapper {@code UiList}, whose items the
- * renderer moves into the existing {@code <ul>} so the header is not
- * duplicated.
  */
 public final class MessageListComponent implements UiComponent {
 
-    /**
-     * What only the runtime knows of a session's stored messages: the sub-agent cards, with their
-     * nested trees, for a parent tool call, whether the turn that made a call is under way, and
-     * whether a turn was cancelled.
-     */
     @FunctionalInterface
     public interface StoredCallReader {
-        /**
-         * @param parentToolCallId the parent's tool-call id that spawned the sub-agent(s)
-         * @param inputJson        the {@code run_agent(s)} call's pretty-printed arguments, or null
-         * @param resultText       what the parent received as the call's result, or null while it has none
-         * @return empty when the call spawned no sub-sessions
-         */
         List<TaskCardComponent> cardsFor(String parentToolCallId, String inputJson, String resultText);
 
-        /**
-         * Whether the turn that wrote this message of tool calls is the session's turn under way: only
-         * its calls without a result still run. None is, where nobody says so.
-         */
         default boolean underWay(TurnMessage message) {
             return false;
         }
 
-        /**
-         * Whether the turn that wrote this message was cancelled: the list says so under what the
-         * turn left. None was, where nobody says so.
-         */
         default boolean cancelled(TurnMessage message) {
             return false;
         }
 
-        /** Historic sub-agent calls fall back to a flat card. */
         StoredCallReader NONE = (id, in, out) -> List.of();
     }
 
-    /** What the header's badge says of a chat that changed its copy of the agent. */
     public static final String CHANGED_IN_SESSION = "changed in this chat";
 
     private final SessionId sessionId;
@@ -72,12 +47,9 @@ public final class MessageListComponent implements UiComponent {
     private final WorkingMemory memory;
     private final StoredCallReader callReader;
     private final ObjectMapper json;
-    /** Set for a sub-agent session. */
     private SessionId parentSessionId;
     private String sessionTitle;
-    /** Whether this chat changed its copy of the agent since it began. */
     private boolean changedInSession;
-    /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
@@ -91,29 +63,21 @@ public final class MessageListComponent implements UiComponent {
         this.callReader = callReader != null ? callReader : StoredCallReader.NONE;
     }
 
-    /** {@code null} or blank for an untitled chat: the agent's name leads instead. */
     public MessageListComponent withSessionTitle(String sessionTitle) {
         this.sessionTitle = sessionTitle;
         return this;
     }
 
-    /** The badge then says so: the agent's name alone would claim the agent's own settings. */
     public MessageListComponent withChangedInSession(boolean changedInSession) {
         this.changedInSession = changedInSession;
         return this;
     }
 
-    /** {@code null} for a top-level session. */
     public MessageListComponent withParentSession(SessionId parentSessionId) {
         this.parentSessionId = parentSessionId;
         return this;
     }
 
-    /**
-     * Lives on this component because the header is re-rendered by every
-     * {@code replaceAll()} during a turn; a menu attached anywhere else would
-     * vanish the first time the agent answered.
-     */
     public MessageListComponent withOverflow(ai.mindconnect.ui.model.UiMenuButton menu) {
         this.overflow = menu;
         return this;
@@ -124,26 +88,18 @@ public final class MessageListComponent implements UiComponent {
         return SessionOwnership.channelOf(sessionId);
     }
 
-    /** The conversation alone: the history draws no question, open or answered ({@link InterruptionListComponent}). */
     @Override
     public UiList render() {
-        // The title leads and the agent follows as a badge: with the history a
-        // closed drawer, the header is the only place that says which chat you
-        // are in. An untitled chat falls back to the agent's name.
         String agentName = agent == null ? "Chat" : agent.definition().name();
         boolean titled = sessionTitle != null && !sessionTitle.isBlank();
         var list = UiList.of(id(), titled ? sessionTitle : agentName);
         list.icon(agent == null ? "chat" : ChatAgent.icon(agent));
         list.withCssClass("chat-container");
-        // chat-ui.js owns the click: the drawer is client state. An icon
-        // action carries no cssClass, so the id is what the stylesheet holds on to.
         list.action(ai.mindconnect.ui.model.UiAction.icon("chat-history", "Chats")
                 .icon("panel-left-open"));
         var tools = ai.mindconnect.ui.model.UiStack.of(id() + "-tools")
                 .direction(ai.mindconnect.ui.model.UiStack.Direction.HORIZONTAL)
                 .<ai.mindconnect.ui.model.UiStack>withCssClass("chat-header-tools");
-        // Untitled, the header already names the agent; the badge then only
-        // says "changed in this chat", where the header would otherwise claim the agent's settings.
         String badge = titled
                 ? (changedInSession ? agentName + " · " + CHANGED_IN_SESSION : agentName)
                 : (changedInSession ? CHANGED_IN_SESSION : null);
@@ -169,33 +125,26 @@ public final class MessageListComponent implements UiComponent {
             return list;
         }
 
-        // The tool cards of a turn go before its answer: user, tools, answer.
         long prevAgentSeq = -1;
         TurnMessage previous = null;
         for (ManagedMessage m : chatMessages) {
             boolean isUser = m.message().type() == TurnMessage.Type.USER;
-            // Before a user message too: a turn that was cancelled or failed has
-            // tool calls but no answer, and its cards belong above the next question.
             List<TaskCardComponent> tasks = toolCallHistory().buildHistoricTaskCards(sorted, prevAgentSeq, m.sequence());
             for (TaskCardComponent t : tasks) {
                 list.item(((UiList) t.render()).getItems().get(0));
             }
-            // Under all a cancelled turn left, above the turn after it.
             if (previous != null && !java.util.Objects.equals(previous.turnId(), m.message().turnId())
                     && callReader.cancelled(previous)) {
                 list.item(ToolCallHistory.cancelledNotice(previous.turnId()));
             }
             previous = m.message();
             if (!isUser) {
-                // The thought sits above the answer, after the tools, as it did while streaming.
                 Thoughts.of(m).ifPresent(thought ->
                         list.item(((UiList) Thoughts.card(m, thought).render()).getItems().get(0)));
             }
             list.item(messageItem(m, isUser));
             prevAgentSeq = m.sequence();
         }
-        // The in-flight turn's cards have no answer yet; without them a
-        // mid-turn rebuild would make the running cards vanish.
         for (TaskCardComponent t : toolCallHistory().buildHistoricTaskCards(sorted, prevAgentSeq, Integer.MAX_VALUE)) {
             list.item(((UiList) t.render()).getItems().get(0));
         }
@@ -205,10 +154,6 @@ public final class MessageListComponent implements UiComponent {
         return list;
     }
 
-    /**
-     * A failed turn must say so in the chat, not just stop the spinner. Not
-     * persisted: the failure lives on the task record.
-     */
     public UiPatch.Operation appendErrorNotice(String message) {
         String id = "turn-error-" + System.nanoTime();
         var wrapper = UiList.of(id + "-wrapper", null);
@@ -219,30 +164,18 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /**
-     * That a turn was cancelled, said under what is drawn of it while its calls are not all closed
-     * in the store: the item {@link #render()} ends the turn with ({@link ToolCallHistory#cancelledNotice}).
-     */
     public UiPatch.Operation appendCancelledNotice(UiList.Item notice) {
         var wrapper = UiList.of(notice.getId() + "-wrapper", null);
         wrapper.item(notice);
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /** Rebuilds the list from persisted history once a turn ends, swapping the live cards for the stored ones. */
     public UiPatch.Operation replaceAll() {
         return UiPatch.Operation.replace(id(), render());
     }
 
-    /** The look of what a sub-agent said into this chat: not the user's bubble. */
     public static final String SUB_AGENT_CSS = "bot-message sub-agent-message";
 
-    /**
-     * A message said while the page is open: the user's, or a sub-agent's into the running turn. The
-     * temporary id only matters until the {@link #replaceAll()} at the end of the turn.
-     *
-     * @param body the bubble's markdown, see {@link MessageComponent#userBubble}
-     */
     public UiPatch.Operation appendSaid(String speaker, String body, String css) {
         String tempId = "user-msg-" + System.currentTimeMillis();
         String time = DT_FMT.format(java.time.Instant.now());
@@ -253,7 +186,6 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /** The streaming target; token deltas REPLACE its body ({@link #replaceBotPending}). */
     public UiPatch.Operation appendBotPending(String pendingId, String agentName) {
         String time = DT_FMT.format(java.time.Instant.now());
         var wrapper = UiList.of("bot-pending-wrapper", null);
@@ -263,11 +195,6 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /**
-     * Distinct from the item's id: a REPLACE resolves the outermost match, so
-     * a shared id would swap the whole {@code <li>}. Same convention as the
-     * persisted messages.
-     */
     private static String pendingBodyId(String pendingId) {
         return "msg-" + pendingId;
     }
@@ -278,15 +205,6 @@ public final class MessageListComponent implements UiComponent {
                         .<UiMarkdown>withCssClass("bot-message"));
     }
 
-    /**
-     * The typing bubble that stands in for the reply until the first token. A
-     * {@link ai.mindconnect.ui.model.UiSpinner} underneath, for
-     * {@code role="status"} and its accessible name; the row carries the id,
-     * so a REMOVE takes the whole row.
-     *
-     * <p>Not a list item: placed after the list, it stays at the bottom however
-     * many cards a tool call appends above it.
-     */
     public static ai.mindconnect.ui.model.UiNode typingIndicator(String typingId) {
         var uiSpinner = new ai.mindconnect.ui.model.UiSpinner();
         uiSpinner.setTitle("The assistant is typing");
@@ -295,7 +213,6 @@ public final class MessageListComponent implements UiComponent {
                 .withCssClass("chat-typing-row");
     }
 
-    /** Targets the body alone, so the reader's open/closed choice survives every delta. */
     public UiPatch.Operation replaceThinkingBody(String nodeId, String cumulativeText) {
         return UiPatch.Operation.replace(TaskCardComponent.bodyId(nodeId),
                 TaskCardComponent.thinkingBody(nodeId, cumulativeText));
@@ -305,7 +222,6 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), card.render());
     }
 
-    /** @param childListId the sub-agent card's nested list ({@link TaskCardComponent#childListId(String)}) */
     public UiPatch.Operation appendTaskCardInto(String childListId, TaskCardComponent card) {
         return UiPatch.Operation.append(childListId, card.render());
     }
@@ -325,10 +241,6 @@ public final class MessageListComponent implements UiComponent {
         }
     }
 
-    /**
-     * Every card across the whole history, for a sub-session's nested tree:
-     * a sub-session has no user turns to interleave with.
-     */
     public List<TaskCardComponent> allHistoricTaskCards() {
         List<ManagedMessage> sorted = history.stream()
                 .sorted(Comparator.comparingLong(ManagedMessage::sequence))
@@ -336,15 +248,10 @@ public final class MessageListComponent implements UiComponent {
         return toolCallHistory().buildHistoricTaskCards(sorted, Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
 
-    /** {@code null} when there is none. */
     public String lastAssistantText() {
         return lastAssistantMessage().map(m -> m.message().text()).orElse(null);
     }
 
-    /**
-     * For a sub-agent's nested tree, which is built from task cards and never
-     * runs {@link #render()}.
-     */
     public java.util.Optional<TaskCardComponent> lastAssistantThinkingCard() {
         return lastAssistantMessage().flatMap(m -> Thoughts.of(m).map(thought -> Thoughts.card(m, thought)));
     }

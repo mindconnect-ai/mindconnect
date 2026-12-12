@@ -15,10 +15,8 @@ import java.util.Optional;
  */
 final class Thoughts {
 
-    /** Metadata of a tool-call message: the model's thinking blocks, each with its text. */
     private static final String THINKING_BLOCKS = "llm.thinkingBlocks";
 
-    /** One thought: its text and, when recorded, how long the model took over it. */
     record Thought(String text, Long durationMs) { }
 
     private Thoughts() {
@@ -45,7 +43,6 @@ final class Thoughts {
         return sb.isEmpty() ? Optional.empty() : Optional.of(new Thought(sb.toString(), null));
     }
 
-    /** The card for a persisted thought; {@code nodeId} is stable per message so live patches can land on it. */
     static TaskCardComponent card(ManagedMessage m, Thought thought) {
         return TaskCardComponent.historicThinking("task-think-" + m.id(), thought.text(), thought.durationMs());
     }

@@ -21,16 +21,11 @@ import java.util.Optional;
  */
 public final class ChatAgent {
 
-    /** The symbol of an agent that names none. */
     public static final String DEFAULT_ICON = "bot";
 
     private ChatAgent() {
     }
 
-    /**
-     * The agent the chat's next turn runs on: the chat's copy, under the id
-     * and the looks of the stored agent it was taken from.
-     */
     public static ManagedAgent effective(SessionManagement sessionManagement, AgentManagement agentManagement, ManagedSession chat) {
         AgentDefinition agentDefinition = sessionManagement.findAgent(chat.id()).orElseThrow(() -> DomainException.notFound(
                 "AgentDefinition", chat.agentId().map(id -> id.value()).orElse(chat.id().value())));
@@ -44,11 +39,6 @@ public final class ChatAgent {
                 origin.flatMap(ManagedAgent::welcomeMessage), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 
-    /**
-     * The agent with its id in its definition, where the tools read whose
-     * agent calls them — for a definition a chat keeps for itself, which no
-     * agent management writes.
-     */
     public static ManagedAgent identified(ManagedAgent agent) {
         if (agent.id() == null) {
             return agent;
@@ -57,12 +47,10 @@ public final class ChatAgent {
                 .withMetadata(AgentDefinition.AGENT_ID, agent.id().value()));
     }
 
-    /** {@code null} for an agent without one. */
     public static AgentId id(ManagedAgent agent) {
         return agent == null ? null : agent.id();
     }
 
-    /** The rubric of an agent that names none. */
     public static final String DEFAULT_GROUP = "general";
 
     public static String group(ManagedAgent agent) {
@@ -73,7 +61,6 @@ public final class ChatAgent {
         return agent.icon().filter(icon -> !icon.isBlank()).orElse(DEFAULT_ICON);
     }
 
-    /** The name of the LLM configuration the agent runs on; {@code null} for the installation's default. */
     public static String model(ManagedAgent agent) {
         return agent.definition().modelSettings().model();
     }
@@ -82,7 +69,6 @@ public final class ChatAgent {
         return agent.definition().subAgents();
     }
 
-    /** Keeps the rest of the model settings: a temperature is not the model's. */
     public static AgentDefinition withPromptAndModel(AgentDefinition definition, String prompt, String model) {
         return definition.withInstructions(prompt).withModel(model);
     }

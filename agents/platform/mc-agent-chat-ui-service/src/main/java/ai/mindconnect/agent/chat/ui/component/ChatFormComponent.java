@@ -30,17 +30,11 @@ import ai.mindconnect.agent.SessionId;
  * model is asked again; "Send after this turn" (and Alt+Enter, in
  * {@code chat-ui.js}) sends it as the next turn instead, and Stop stands beside
  * them. Branch off is there in both states.
- *
- * <p>The switch between the states is a MERGE ({@link #toStreaming},
- * {@link #toIdle}) that never touches the fields, so what the user has typed
- * survives it whether or not the textarea has focus: a REPLACE only keeps the
- * value of the focused control.
  */
 public final class ChatFormComponent implements UiComponent {
 
     private final SessionId sessionId;
     private final AgentId agentId;
-    /** A page rendered during a live turn must show Stop, not a Send that would interfere. */
     private final boolean streaming;
 
     public ChatFormComponent(SessionId sessionId, AgentId agentId, boolean streaming) {
@@ -54,7 +48,6 @@ public final class ChatFormComponent implements UiComponent {
         return formId(sessionId);
     }
 
-    /** For a control outside the form that has to name the form it submits. */
     public static String formId(SessionId sessionId) {
         return "chat-form-" + sessionId.value();
     }
@@ -67,7 +60,6 @@ public final class ChatFormComponent implements UiComponent {
     private int documentCount;
     private int imageCount;
 
-    /** The file count goes on the "+", so it is visible while typing. */
     public ChatFormComponent withAttachments(java.util.List<SessionAttachment> attachments) {
         this.imageCount = attachments == null ? 0
                 : (int) attachments.stream().filter(SessionAttachment::isImage).count();
@@ -78,13 +70,6 @@ public final class ChatFormComponent implements UiComponent {
     private int toolCount;
     private int subAgentCount;
 
-    /**
-     * Puts the tool and sub-agent counts on the "+" menu's entries; the tool
-     * count is the Tools picker's "on" count, not every binding the agent carries.
-     *
-     * @param agent        the chat's effective agent
-     * @param offeredTools every tool name the registry can hand out here
-     */
     public ChatFormComponent withAgentCounts(ManagedAgent agent,
                                              java.util.Collection<String> offeredTools) {
         this.toolCount = ToolPickerComponent.onCount(agent, offeredTools);
@@ -96,11 +81,6 @@ public final class ChatFormComponent implements UiComponent {
         return new ChatPlusMenuComponent.Counts(documentCount, imageCount, toolCount, subAgentCount);
     }
 
-    /**
-     * The "+" menu rides in the form's content rather than in the action
-     * footer, because the footer renders {@code UiAction}s and a menu is a
-     * node; the stylesheet parks it in the card's bottom-left corner.
-     */
     private ai.mindconnect.ui.model.UiNode plusMenu() {
         return ChatPlusMenuComponent.menu(sessionId, counts());
     }
@@ -114,29 +94,17 @@ public final class ChatFormComponent implements UiComponent {
         return this;
     }
 
-    /** {@code null} for the server's default. */
     private String workingDir;
 
     private boolean dirChoice = true;
 
-    /**
-     * On a shared server ({@code mindconnect.working-dirs.choice: false})
-     * every chat works in its own directory, so there is no folder button.
-     */
     public ChatFormComponent withDirChoice(boolean allowed) {
         this.dirChoice = allowed;
         return this;
     }
 
-    /** Where a voice conversation is opened; {@code null} on a server without one, which shows no button. */
     private String voicePath;
 
-    /**
-     * Offers a voice conversation in this chat: a server with a voice module
-     * serves its WebSocket for the browser at {@code webSocketPath}.
-     *
-     * @param webSocketPath {@code null} or blank for none
-     */
     public ChatFormComponent withVoice(String webSocketPath) {
         this.voicePath = webSocketPath == null || webSocketPath.isBlank() ? null : webSocketPath;
         return this;
@@ -147,7 +115,6 @@ public final class ChatFormComponent implements UiComponent {
         return this;
     }
 
-    /** Sits beside the model: where the chat works is as much its setting as what it runs on. */
     private UiAction dirAction() {
         String label = workingDir == null ? "Directory" : DirectoryLabel.label(workingDir, sessionId);
         return UiAction.secondary("dir", label).icon("folder")
@@ -159,20 +126,10 @@ public final class ChatFormComponent implements UiComponent {
         return mergeInto(streamingForm(), json);
     }
 
-    /** A message typed during the turn is still in the textarea afterwards. */
     public UiPatch.Operation toIdle(ObjectMapper json) {
         return mergeInto(idleForm(), json);
     }
 
-    /**
-     * A MERGE that turns the rendered form into {@code target}, fields
-     * excepted. Every differing part is named, empty lists included: a merge
-     * only writes what it carries.
-     *
-     * <p>The nodes go in as JSON trees: a node that is only an {@code Object}
-     * to Jackson is written without its {@code type}, and the client has no
-     * renderer for it.
-     */
     private UiPatch.Operation mergeInto(UiForm target, ObjectMapper json) {
         var attributes = new java.util.LinkedHashMap<String, Object>();
         attributes.put("cssClass", target.getCssClass());
@@ -190,16 +147,9 @@ public final class ChatFormComponent implements UiComponent {
                 .toList();
     }
 
-    /**
-     * Shared so anything that refills the textarea (dictation) patches the
-     * same field rather than a lookalike.
-     *
-     * @param value what the field starts with; {@code null} for empty
-     */
     public static UiField messageField(String value) {
         return UiField.textarea("message", "Message", value)
                 .asEditable().asRequired()
-                // The label stays for the accessible name; the placeholder is what the composer shows.
                 .placeholder("Ask anything \u2026")
                 .submitOnEnter();
     }
@@ -226,22 +176,15 @@ public final class ChatFormComponent implements UiComponent {
                         .<UiAction>withCssClass("chat-model-btn"))
                 .action(UiAction.icon("send", "Send").icon("send")
                         .style(UiAction.Style.PRIMARY)
-                        // A plain dispatch: the output comes back on the session stream every client reads.
                         .onClick(TurnRoutes.chatStream(id(), sessionId.value())));
         return form.<UiForm>withCssClass("chat-form");
     }
 
-    /** In both states: a chat branches off whether or not a turn runs in it. */
     private UiAction branchOffAction() {
         return UiAction.icon("branch-off", "Branch off").icon("git-branch")
                 .onClick(ChatSessionRoutes.branchOff(sessionId.value()));
     }
 
-    /**
-     * The microphone; its trigger runs in {@code audio-recorder.js}. The form
-     * id travels as the payload so the recording carries whatever was already
-     * typed.
-     */
     private UiAction recordAction() {
         var trigger = ai.mindconnect.ui.model.UiTrigger.invoke("mc-record-audio", id());
         trigger.setUrl(DictationRoutes.TRANSCRIBE.url(sessionId.value()));
@@ -250,13 +193,6 @@ public final class ChatFormComponent implements UiComponent {
                 .<UiAction>withCssClass("chat-record-btn");
     }
 
-    /**
-     * A spoken back-and-forth with the agent in this chat; its trigger runs in
-     * {@code voice-conversation.js}, which keeps the conversation open across
-     * turns. The URL is the WebSocket and names the session the conversation
-     * talks in; the form id travels as the payload so the script finds the
-     * composer it reports in.
-     */
     private UiAction voiceAction() {
         var trigger = ai.mindconnect.ui.model.UiTrigger.invoke("mc-voice-conversation", id());
         trigger.setUrl(voicePath + "?sessionId=" + sessionId.value());
@@ -265,15 +201,6 @@ public final class ChatFormComponent implements UiComponent {
                 .<UiAction>withCssClass("chat-voice-btn");
     }
 
-    /**
-     * Send is the primary action, so it is what Enter fires: a submitted form fires its primary
-     * action, and without one it would pick the first action it has, Branch off. A turn that ended
-     * meanwhile takes nothing: the steer endpoint then sends the message as the next turn.
-     *
-     * <p>The "+", the microphone, the directory and the model are left out:
-     * nothing about the chat changes while a turn runs. A voice conversation
-     * stays: it goes on across turns, and this is where it is ended.
-     */
     private UiForm streamingForm() {
         String channelId = SessionOwnership.channelOf(sessionId);
         UiForm form = UiForm.of(id(), null)

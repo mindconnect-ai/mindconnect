@@ -27,7 +27,6 @@ public final class AgentChangedNotice {
     private AgentChangedNotice() {
     }
 
-    /** Empty while the chat's agent is as the chat took it, and for a chat on no stored agent. */
     public static Optional<UiNode> of(ManagedSession session) {
         SessionAgent agent = session.agent().orElse(null);
         if (agent == null || agent.outdated().isEmpty()) {

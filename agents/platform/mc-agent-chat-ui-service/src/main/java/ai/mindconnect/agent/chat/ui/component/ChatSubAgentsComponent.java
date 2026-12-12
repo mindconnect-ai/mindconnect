@@ -14,26 +14,16 @@ import ai.mindconnect.ui.model.UiText;
 import java.util.List;
 import java.util.Set;
 
-
 /**
  * The agents this chat can hand work to, as the picker behind the composer's
  * "+ &rarr; Sub-agents".
- *
- * <p>Switching the first one on is all it takes to delegate: the runtime gives
- * a chat with sub-agents the delegation tools and takes them away again when
- * the last one goes off.
  */
 public final class ChatSubAgentsComponent {
 
     private ChatSubAgentsComponent() {}
 
-    /** Stable, so a toggle can REPLACE it in place. */
     public static final String BODY_ID = "chat-subagents-body";
 
-    /**
-     * @param agents   the agents this chat could be given, in registry order
-     * @param selected the ones it may call, by name
-     */
     public static UiNode node(SessionId sessionId, List<ManagedAgent> agents, Set<String> selected) {
         var body = UiStack.of(BODY_ID).gap(12);
 
@@ -69,7 +59,6 @@ public final class ChatSubAgentsComponent {
         return body;
     }
 
-    /** An agent's sub-agents are named as typed; the lookup ignores case, so does this. */
     private static boolean isOn(Set<String> selected, ManagedAgent agent) {
         return selected.stream().anyMatch(agent.definition().name()::equalsIgnoreCase);
     }
@@ -82,7 +71,6 @@ public final class ChatSubAgentsComponent {
         return ToolPickerComponent.displayGroup(ChatAgent.group(agent));
     }
 
-    /** Sends one message straight to the agent, not through this chat, so delegation need not be on. */
     private static UiAction test(SessionId sessionId, ManagedAgent agent) {
         return UiAction.secondary("test-" + ToolPickerComponent.slug(agent.definition().name()), "Test")
                 .icon("flash")

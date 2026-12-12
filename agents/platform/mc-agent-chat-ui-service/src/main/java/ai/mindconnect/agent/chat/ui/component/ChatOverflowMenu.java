@@ -26,7 +26,6 @@ public final class ChatOverflowMenu {
             items.add(UiMenuItem.link("parent", "Parent session",
                     "/chat/sessions/" + session.parentId().orElseThrow().value()).icon("arrow-up"));
         }
-        // A deleted agent has no page to go back to.
         boolean deleted = session.agent().flatMap(SessionAgent::outdated)
                 .filter(SessionAgent.Outdated.AGENT_DELETED::equals).isPresent();
         if (!deleted && session.agentId().isPresent()) {
@@ -39,7 +38,6 @@ public final class ChatOverflowMenu {
             items.add(UiMenuItem.of(tool.id(), tool.label()).icon(tool.icon())
                     .onClick(UiTrigger.api("GET", tool.url())));
         }
-        // Always: a chat branches off whether or not a turn runs in it.
         items.add(UiMenuItem.of("chat-branch-off", "Branch off").icon("git-branch")
                 .onClick(ChatSessionRoutes.branchOff(sessionId.value())));
         UiMenuButton button = UiMenuButton.of("chat-overflow");

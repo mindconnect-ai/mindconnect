@@ -18,16 +18,10 @@ import ai.mindconnect.agent.SessionId;
  * One message in the conversation: who said it, when, what it cost in tokens,
  * and — for the user's own messages — the two actions that rewrite history
  * from that point (regenerate, delete-from-here).
- *
- * <p>Its own component so a list is not the only thing that can show a
- * message: a trace view, a sub-agent card or a search result can render the
- * same bubble without inheriting the list's machinery.
  */
 public final class MessageComponent {
 
-    /** On a message inserted for the user: the tool that did. */
     private static final String INSERTED_BY = "insertedBy";
-    /** On such a message: the name of the file it shows again. */
     private static final String ATTACHMENT = "attachment";
 
     private final SessionId sessionId;
@@ -53,12 +47,6 @@ public final class MessageComponent {
         return userBubble(sessionId, m.message());
     }
 
-    /**
-     * Built from the message itself, so the bubble shown the moment a turn is
-     * sent matches the one the stored message renders later. The attachment
-     * line and the round-cap note of an answer are rendering only; the stored
-     * text is what was said.
-     */
     public static String userBubble(SessionId sessionId, ai.mindconnect.agent.loop.domain.TurnMessage message) {
         List<String> attached = names(message, AttachmentPlugin.ANNOUNCED);
         List<String> removed = names(message, AttachmentPlugin.DETACHED);
@@ -87,7 +75,6 @@ public final class MessageComponent {
                 ? names.stream().map(String::valueOf).toList() : List.of();
     }
 
-    /** The thumbnail opens the original in a new tab: the renderer gives every link {@code target="_blank"}. */
     private static void image(StringBuilder out, SessionId sessionId, String fileId, String name) {
         String url = contentUrl(sessionId, fileId);
         out.append("\n\n[![").append(MarkdownText.safe(markdownSafe(name))).append("](")
@@ -98,18 +85,15 @@ public final class MessageComponent {
         out.append("\n\n").append(icon("file-text")).append(" *").append(MarkdownText.safe(markdownSafe(name))).append("*");
     }
 
-    /** Where the chat serves a file it holds, inline — see {@code ChatFileContentController}. */
     private static String contentUrl(SessionId sessionId, String fileId) {
         return "/chat/api/sessions/" + sessionId.value() + "/chat-files/"
                 + java.net.URLEncoder.encode(fileId, java.nio.charset.StandardCharsets.UTF_8) + "/content";
     }
 
-    /** Raw HTML passes through markdown; safe because the name is a sprite id, never user input. */
     private static String icon(String name) {
         return "<svg class=\"sui-icon\" aria-hidden=\"true\"><use href=\"/sui/icons.svg#" + name + "\"></use></svg>";
     }
 
-    /** A file name inside markdown link syntax: brackets and parentheses would end it early. */
     private static String markdownSafe(String name) {
         return name == null ? "" : name.replaceAll("[\\[\\]()*_`]", "");
     }
@@ -134,14 +118,12 @@ public final class MessageComponent {
         if (isUser) {
             item.action(UiAction.icon("regen-" + m.id(), "Regenerate").icon("refresh-cw")
                     .confirm("Delete the response(s) after this message and generate a new one?")
-                    // Plain dispatch: the regenerated turn streams on the session's stream.
                     .onClick(TurnRoutes.regenerate(sessionId.value(), seq)));
         }
 
         return item.action(deleteFromHere(m));
     }
 
-    /** Not the user's: no regenerating from it, and its sender on the speaker line. */
     private UiList.Item subAgentItem(ManagedMessage m, SubAgentMessage said) {
         String label = said.speaker() + "  [" + timeFormat.format(m.sentAt()) + "]";
         return UiList.Item.of(m.id(), label)
@@ -150,17 +132,12 @@ public final class MessageComponent {
                 .action(deleteFromHere(m));
     }
 
-    /** Sub-agent sessions are not cleaned up. */
     private UiAction deleteFromHere(ManagedMessage m) {
         return UiAction.icon("delete-" + m.id(), "Delete from here").icon("trash-2")
                 .style(UiAction.Style.DANGER)
                 .confirm("Delete this message and all following messages?")
                 .onClick(TurnRoutes.deleteMessages(sessionId.value(), (long) m.sequence(), (long) Integer.MAX_VALUE));
     }
-    /**
-     * An attachment shown to the assistant again is not the user's message,
-     * and the picture is already in the bubble it came with: one muted line.
-     */
     private UiList.Item reshownItem(ManagedMessage m) {
         Object name = m.message().metadata().get(ATTACHMENT);
         String line = icon("repeat") + " *" + markdownSafe(MarkdownText.safe(name == null ? "attachment" : name.toString()))
@@ -169,7 +146,6 @@ public final class MessageComponent {
                 .content(UiMarkdown.of("msg-" + m.id(), line).withCssClass("reshown-message"));
     }
 
-    /** " · 42 tok" for a single message; empty when not counted. */
     private String messageTokenSuffix(ManagedMessage m) {
         int t = m.tokens().orElse(0);
         if (t <= 0) return "";

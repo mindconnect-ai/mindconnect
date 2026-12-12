@@ -15,27 +15,18 @@ import ai.mindconnect.ui.model.UiText;
 import java.util.List;
 import java.util.stream.Collectors;
 
-
 /**
  * Body of the "Test &lt;agent&gt;" dialog behind a sub-agent's Test button: a
  * message, Send, and — once sent — what the agent answered or why it did not.
- *
- * <p>The form stays mounted under the answer, so a tweaked message is one Send
- * away.
  */
 public class ChatSubAgentTestComponent {
 
-    /**
-     * @param outcome how the test ended, in a word
-     * @param text    the agent's answer, what it asked, or what went wrong
-     */
     public record Result(boolean ok, String outcome, String text, long durationMs) {
 
         public static Result answered(String text, long durationMs) {
             return new Result(true, "✓ Answered", text, durationMs);
         }
 
-        /** The agent asks before it goes on, which ends the test: nobody answers it here. */
         public static Result asked(List<Interruption> questions, long durationMs) {
             return new Result(false, "? Asked", questions.stream().map(Result::words).collect(Collectors.joining(" "))
                     + " A test cannot be answered, so it ended there. In a chat the agent waits for the answer.", durationMs);
@@ -54,17 +45,12 @@ public class ChatSubAgentTestComponent {
         }
     }
 
-    /** Stable, so Send can REPLACE it in place. */
     public static final String BODY_ID = "chat-subagent-test-body";
 
     public static String formId(SessionId sessionId) {
         return "chat-subagent-test-" + sessionId.value();
     }
 
-    /**
-     * @param message the message last sent, kept in the field; {@code null} for none
-     * @param result  the answer to it; {@code null} before the first Send
-     */
     public static UiNode node(SessionId sessionId, ManagedAgent agent, String message, Result result) {
         var form = UiForm.of(formId(sessionId), null)
                 .field(UiField.textarea("message", "Message", message == null ? "" : message)

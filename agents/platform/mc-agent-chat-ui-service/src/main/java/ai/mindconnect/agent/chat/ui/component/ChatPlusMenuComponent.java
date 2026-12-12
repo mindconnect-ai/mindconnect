@@ -8,7 +8,6 @@ import ai.mindconnect.ui.model.UiMenuButton;
 import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiText;
 
-
 /** Chat UI: the composer's "+" menu for files, images, tools and sub-agents, with their counts as badges. */
 public final class ChatPlusMenuComponent {
 

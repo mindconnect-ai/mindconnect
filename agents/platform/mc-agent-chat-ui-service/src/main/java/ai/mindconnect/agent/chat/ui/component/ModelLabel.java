@@ -10,10 +10,6 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
  * nobody anything; {@code gpt-5.1} does. An alias is followed to the config
  * it delegates to, and that config's model is shown, its placeholders
  * resolved as a call resolves them.
- *
- * <p>Falls back to the config's own name when there is nothing better to
- * say — no llmConfigService, no such config, a broken or circular alias, a
- * config without a model, or a placeholder nothing resolves.
  */
 public final class ModelLabel {
 

@@ -16,11 +16,6 @@ import java.util.List;
  * One tool-call, thinking, reviewer or sub-agent card, rendered as a
  * collapsible {@code <details>} list item. Running, done and failed differ in
  * header and body; every card renders client-collapsed.
- *
- * <p><b>Sub-agent cards build a real tree:</b> the body holds a nested
- * {@link UiList} with a stable id ({@link #childListId(String)}) that the
- * sub-agent's own cards are appended into, so the DOM mirrors the call
- * hierarchy and patches resolve by id at any depth.
  */
 public final class TaskCardComponent implements UiComponent {
 
@@ -28,7 +23,6 @@ public final class TaskCardComponent implements UiComponent {
     private final String headerLabel;
     private final UiNode body;
     private final boolean open;
-    /** When set, the {@code <summary>} text is wrapped in a span with this id so it can be REPLACEd alone. */
     private final String summaryId;
 
     public TaskCardComponent(String nodeId, String headerLabel,
@@ -53,12 +47,10 @@ public final class TaskCardComponent implements UiComponent {
                 open);
     }
 
-    /** What a patch that grows the body alone REPLACEs. */
     public static String bodyId(String nodeId) {
         return nodeId + "-md";
     }
 
-    /** The sub-agent card's summary span: the marker stays visible while collapsed. */
     public static String summaryId(String taskId) {
         return "subsummary-" + taskId;
     }
@@ -68,63 +60,33 @@ public final class TaskCardComponent implements UiComponent {
         return nodeId;
     }
 
-    /**
-     * Derived from the task id alone, so the streaming handler can APPEND a
-     * child card without holding the card object.
-     */
     public static String childListId(String subAgentTaskId) {
         return "subtasks-" + subAgentTaskId;
     }
 
-    /**
-     * A single-item {@link UiList} wrapper, which APPEND on the message list
-     * takes directly. A card already on the page is updated with
-     * {@link #updateInPlace()}, never by REPLACEing its {@code <li>} with this.
-     */
     @Override
     public UiList render() {
         var wrapper = UiList.of("task-wrapper-" + nodeId, null);
-        // Client-collapsed: the morpher leaves `open` alone, so a live update
-        // cannot snap a card the user opened back shut.
         var item = UiList.Item.of(nodeId, "").content(body)
                 .collapsibleClient(headerLabel, summaryNodeId());
         wrapper.item(item);
         return wrapper;
     }
 
-    /** Every card has one, so a live update can swap the header alone. */
     public String summaryNodeId() {
         return summaryId != null ? summaryId : nodeId + "-summary";
     }
 
-    /**
-     * Summary and body, each REPLACEd on its own id. Not a REPLACE of the
-     * {@code <li>}: morphing a list item into the wrapper list would put a
-     * framed list inside the conversation, and the {@code <details>} keeps a
-     * card the reader opened open.
-     */
     public List<UiPatch.Operation> updateInPlace() {
         return List.of(
                 UiPatch.Operation.replace(summaryNodeId(), UiText.of(summaryNodeId(), headerLabel)),
                 UiPatch.Operation.replace(body.getId(), body));
     }
 
-    /**
-     * @param output           the result, or the error when the call failed
-     * @param fullResultUrl    where the whole output is downloaded; {@code null}
-     *                         when there is nowhere
-     * @param approvalTimedOut whether the call failed because nobody answered its approval within
-     *                         the time limit
-     */
     public record ToolOutcome(String output, long durationMs, boolean failed, String fullResultUrl,
                               boolean approvalTimedOut) {
     }
 
-    /**
-     * @param taskId   the durable session id the card is keyed on
-     * @param inputJson the {@code run_agent} call's arguments, or {@code null}
-     *                  when not known
-     */
     public record SubAgentCall(String nodeId, String agentName, String taskId, String inputJson) {
     }
 
@@ -135,9 +97,6 @@ public final class TaskCardComponent implements UiComponent {
                 true);
     }
 
-    /**
-     * @param inputJson the call's arguments as {@link #prettyJson} prints them
-     */
     public static TaskCardComponent finishedTool(String nodeId, String toolName, String inputJson,
                                                  ToolOutcome outcome) {
         return new TaskCardComponent(nodeId,
@@ -148,10 +107,6 @@ public final class TaskCardComponent implements UiComponent {
                 false);
     }
 
-    /**
-     * Reviewers run after the answer is on screen; without this card the chat
-     * would sit on "thinking" with nothing to show for it.
-     */
     public static TaskCardComponent runningReviewer(String nodeId, String reviewerName) {
         return new TaskCardComponent(nodeId,
                 runningReviewerHeader(reviewerName),
@@ -167,11 +122,6 @@ public final class TaskCardComponent implements UiComponent {
                 false);
     }
 
-    /**
-     * A reasoning model's thoughts, as a collapsed card whose header moves
-     * while the model thinks, so the reader sees something happen before the
-     * first token. REPLACEd on {@link #bodyId} while the thought streams.
-     */
     public static UiMarkdown thinkingBody(String nodeId, String text) {
         return UiMarkdown.of(bodyId(nodeId), text == null || text.isBlank() ? "…" : MarkdownText.safe(text))
                 .<UiMarkdown>withCssClass("task-card-body thinking-card-body");
@@ -185,13 +135,10 @@ public final class TaskCardComponent implements UiComponent {
         return new TaskCardComponent(nodeId, doneThinkingHeader(durationMs), thinkingBody(nodeId, text), false);
     }
 
-    /** @param durationMs {@code null} when none was recorded */
     public static TaskCardComponent historicThinking(String nodeId, String text, Long durationMs) {
         String header = durationMs != null ? doneThinkingHeader(durationMs) : historicThinkingHeader();
         return new TaskCardComponent(nodeId, header, thinkingBody(nodeId, text), false);
     }
-
-    // The same markers as a tool's, so the words line up with the tool names around them.
 
     private static String runningThinkingHeader() {
         return RUNNING_MARKER + "thinking…";
@@ -206,24 +153,16 @@ public final class TaskCardComponent implements UiComponent {
         return DONE_MARKER + "thought";
     }
 
-    /** Append target for the sub-agent's final answer. */
     public static String stackId(String taskId) {
         return childListId(taskId) + "-stack";
     }
 
-    /** Opens in a new tab, without SPA interception. */
     public static UiLink openSessionLink(String subSessionId) {
         return UiLink.external("open-sub-" + subSessionId,
                 "/chat/sessions/" + subSessionId,
                 "↗ Open sub-agent session");
     }
 
-    /**
-     * Built once and never REPLACEd wholesale while running: that would morph
-     * the nested list back to empty and wipe the children appended live.
-     * Later patches target the summary span ({@link #summaryId}) and the body
-     * stack ({@link #stackId}).
-     */
     public static TaskCardComponent runningSubAgent(SubAgentCall call) {
         var stack = UiStack.of(stackId(call.taskId()));
         stack.child(openSessionLink(call.taskId()));
@@ -258,13 +197,6 @@ public final class TaskCardComponent implements UiComponent {
         return new TaskCardComponent(nodeId, header, body, false);
     }
 
-    /**
-     * Keyed on the sub-session id like the live card, so a reload mid-run
-     * produces identical nodes and the run's further live patches still land.
-     *
-     * @param outcome the answer the sub-agent gave, or {@code null} while it
-     *                is still running
-     */
     public static TaskCardComponent historicSubAgent(SubAgentCall call, UiList childList, ToolOutcome outcome) {
         String taskId = call.taskId();
         var stack = UiStack.of(stackId(taskId));
@@ -280,14 +212,12 @@ public final class TaskCardComponent implements UiComponent {
             stack.child(UiMarkdown.of("subanswer-" + taskId, MarkdownText.safe(answer))
                     .<UiMarkdown>withCssClass("sub-agent-answer bot-message"));
         }
-        // A sub-session's history keeps no duration of the run, so the stored card shows none.
         String header = running         ? runningSubAgentHeader(call.agentName())
                 : outcome.failed()      ? failedSubAgentHeader(call.agentName())
                 :                         historicSubAgentHeader(call.agentName());
         return new TaskCardComponent(call.nodeId(), header, stack, running, summaryId(taskId));
     }
 
-    /** ⧖ takes the text colour and lines up with ✓, so a run of cards lines up. */
     static final String RUNNING_MARKER = "⧖ ";
 
     static final String DONE_MARKER = "✓ ";
@@ -300,7 +230,6 @@ public final class TaskCardComponent implements UiComponent {
         return RUNNING_MARKER + reviewerName + " — reviewing…";
     }
 
-    /** The marks the reader already knows from tool cards. */
     public static String reviewerVerdictHeader(String reviewerName, String verdict) {
         String mark = switch (verdict) {
             case "PASSED" -> "✓";
@@ -319,13 +248,6 @@ public final class TaskCardComponent implements UiComponent {
         return "✗ " + toolName + "  (" + durationMs + " ms)";
     }
 
-    /**
-     * A call that was not approved never ran: no failure mark, no duration. It says who did not
-     * approve it — the user, or nobody within the approval time limit.
-     *
-     * @param approvalTimedOut whether the call's approval was answered by the time limit, as its
-     *                         stored question says ({@code TurnMessage.interruptionTimedOut()})
-     */
     public static String failedToolHeader(String toolName, long durationMs, String output, boolean approvalTimedOut) {
         if (approvalTimedOut) {
             return "⊘ " + toolName + "  (approval timed out)";
@@ -333,10 +255,6 @@ public final class TaskCardComponent implements UiComponent {
         return isRefusal(output) ? "⊘ " + toolName + "  (not approved)" : failedToolHeader(toolName, durationMs);
     }
 
-    /**
-     * Whether a failed call's output is the refusal of its approval — the user's own, or the automatic one
-     * of the same call asked again in the turn. Read from the refusal's own wording, so the two cannot drift.
-     */
     static boolean isRefusal(String output) {
         return output != null && output.startsWith(REFUSAL_START);
     }
@@ -369,14 +287,8 @@ public final class TaskCardComponent implements UiComponent {
         return taskCardBody(inputJsonOrText, output, null);
     }
 
-    /** A page that drew a whole long output would carry megabytes for a card nobody opens. */
     static final int SHOWN_OUTPUT_CHARS = 10_000;
 
-    /**
-     * @param fullOutputUrl where the whole output is downloaded; {@code null}
-     *                      when there is nowhere, and the card only says that
-     *                      it was shortened
-     */
     public static String taskCardBody(String inputJsonOrText, String output, String fullOutputUrl) {
         StringBuilder md = new StringBuilder();
         if (inputJsonOrText != null && !inputJsonOrText.isBlank()) {
@@ -397,7 +309,6 @@ public final class TaskCardComponent implements UiComponent {
         return md.toString();
     }
 
-    /** Falls back to toString on errors. */
     public static String prettyJson(Object value, ObjectMapper json) {
         if (value == null) return "";
         try {

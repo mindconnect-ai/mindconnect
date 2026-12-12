@@ -8,7 +8,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatSubAgentTestComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatSubAgentsComponent;
-import ai.mindconnect.agent.chat.ui.component.ChatToolPickerComponent;
+import ai.mindconnect.agent.chat.ui.route.ChatToolRoutes;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -97,8 +97,11 @@ public final class ChatToolChoice {
 
     private UiNode toolsPicker(ManagedSession session) {
         var byGroup = setup.toolOffer().byGroup();
-        return ChatToolPickerComponent.node(session.id(), byGroup,
-                ToolPickerComponent.states(agentEdit.effective(session)), setup.toolOffer().subgroups(byGroup),
+        String id = session.id().value();
+        return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agentEdit.effective(session)),
+                setup.toolOffer().subgroups(byGroup),
+                (tool, state) -> ChatToolRoutes.setTool(id, tool, state),
+                (group, state) -> ChatToolRoutes.setToolGroup(id, group, state),
                 setup.connectionChipComponent().forPicker(session.userId(), byGroup));
     }
 

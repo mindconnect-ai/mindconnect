@@ -21,8 +21,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * The chat conversation — the {@link MessageListComponent} and the
  * {@link ChatFormComponent} composer — and one {@code UiPatch} method per
  * event of a streaming turn.
- *
- * <p>Short-lived: built from the latest model per request, no caches.
  */
 public final class ChatPage {
 
@@ -40,12 +38,6 @@ public final class ChatPage {
     private final ChatFormComponent    chatForm;
     private final ObjectMapper json;
 
-    /**
-     * @param streaming    whether the agent is mid-turn: the composer then shows Stop
-     * @param callReader {@link MessageListComponent.StoredCallReader#NONE}
-     *                     for flat sub-agent cards
-     * @param json         the mapper the components write with
-     */
     public ChatPage(ManagedSession session, ManagedAgent agent,
                     List<ManagedMessage> history, WorkingMemory memory,
                     boolean streaming,
@@ -64,7 +56,6 @@ public final class ChatPage {
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null));
     }
 
-    /** So the "+" menu's Tools badge counts what the Tools picker counts. */
     public ChatPage withOfferedTools(java.util.Collection<String> offeredTools) {
         this.chatForm.withAgentCounts(agent, offeredTools);
         return this;
@@ -75,7 +66,6 @@ public final class ChatPage {
         return this;
     }
 
-    /** @param webSocketPath where the browser opens a voice conversation; {@code null} for none */
     public ChatPage withVoice(String webSocketPath) {
         this.chatForm.withVoice(webSocketPath);
         return this;
@@ -87,7 +77,6 @@ public final class ChatPage {
         return this;
     }
 
-    /** The streams the client should re-attach to; {@code null} when nothing streams, which keeps the JSON clean. */
     private java.util.List<UiPage.ActiveStream> activeStreams;
 
     public ChatPage withActiveStreams(java.util.List<UiPage.ActiveStream> streams) {
@@ -109,15 +98,6 @@ public final class ChatPage {
         return sessionId;
     }
 
-    /**
-     * Just the conversation, so a host can put it in its own shell.
-     *
-     * @param questions       the open questions of the session tree, below the messages
-     * @param waitingMessages what the user said that no turn has taken up yet, above the composer
-     *                        ({@code WaitingMessagesComponent})
-     * @param connectionBadge over the composer: what stands between the agent's tools and
-     *                        their accounts ({@code ConnectionChipComponent#badge}); null for nothing
-     */
     public UiSection renderContent(UiList questions, UiList waitingMessages,
                                    ai.mindconnect.ui.model.UiNode connectionBadge) {
         var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null);
@@ -138,7 +118,6 @@ public final class ChatPage {
                 .withCssClass("chat-conversation");
     }
 
-    /** The typing bubble is appended here, after the message list ({@link #streamStart}). */
     private String scrollPaneId() {
         return "chat-scroll-" + session.id().value();
     }
@@ -147,49 +126,30 @@ public final class ChatPage {
         return activeStreams == null ? java.util.List.of() : activeStreams;
     }
 
-    /** The list as stored now: after a message deletion, or for a turn whose beginning nobody drew. */
     public UiPatch headerOnly() {
         return patch(messageListComponent.replaceAll());
     }
 
-    /**
-     * The composer's streaming state and the typing bubble. The typing bubble
-     * sits after the list, so task cards appended during the thinking phase
-     * land above it; it goes on the first token, while the turn waits for an
-     * answer, and at the end of the turn.
-     */
     public UiPatch streamStart(String typingId) {
         return patch(chatForm.toStreaming(json), appendTyping(typingId));
     }
 
-    /** A turn that waits for an answer is not typing. */
     public UiPatch streamWaiting(String typingId) {
         return patch(removeTyping(typingId));
     }
 
-    /** A message of the user: the one a turn opens with, or one that entered the running turn. */
     public UiPatch userSaid(String userBubble) {
         return patch(messageListComponent.appendSaid("You", userBubble, "user-message"));
     }
 
-    /**
-     * A sub-agent's message that entered the running turn, drawn as the history draws it.
-     *
-     * @param bubble its markdown, see {@code SubAgentMessage#bubble}
-     */
     public UiPatch steeredBySubAgent(String speaker, String bubble) {
         return patch(messageListComponent.appendSaid(speaker, bubble, MessageListComponent.SUB_AGENT_CSS));
     }
 
-    /**
-     * The typing bubble alone: for a turn that works again after a wait, and for the catch-up of a
-     * client joining before the first token, since the rendered page never contains it.
-     */
     public UiPatch streamTyping(String typingId) {
         return patch(appendTyping(typingId));
     }
 
-    /** The typing bubble gives way to the streaming-reply placeholder. */
     public UiPatch streamFirstToken(String pendingId, String typingId) {
         return patch(
                 removeTyping(typingId),
@@ -200,7 +160,6 @@ public final class ChatPage {
         return UiPatch.Operation.append(scrollPaneId(), MessageListComponent.typingIndicator(typingId));
     }
 
-    /** A no-op for a client that does not show the bubble. */
     private static UiPatch.Operation removeTyping(String typingId) {
         return UiPatch.Operation.remove(typingId);
     }
@@ -213,7 +172,6 @@ public final class ChatPage {
         return patch(messageListComponent.appendTaskCard(card));
     }
 
-    /** Builds the sub-agent tree live. */
     public UiPatch streamTaskStartInto(String childListId, TaskCardComponent card) {
         return patch(messageListComponent.appendTaskCardInto(childListId, card));
     }
@@ -226,10 +184,6 @@ public final class ChatPage {
         return patch(messageListComponent.replaceTaskCard(card).toArray(UiPatch.Operation[]::new));
     }
 
-    /**
-     * Two targeted ops instead of a card REPLACE, which would morph the nested
-     * child list back to empty and wipe the streamed children.
-     */
     public UiPatch streamSubAgentDone(ai.mindconnect.ui.model.UiNode statusNode,
                                       String stackId, ai.mindconnect.ui.model.UiNode answerNode) {
         return patch(
@@ -237,23 +191,14 @@ public final class ChatPage {
                 UiPatch.Operation.append(stackId, answerNode));
     }
 
-    /**
-     * The typing bubble lives outside the list, so it is removed by name: a
-     * turn that ends without a single token still has it.
-     */
     public UiPatch streamDone(String typingId) {
         return patch(chatForm.toIdle(json), messageListComponent.replaceAll(), removeTyping(typingId));
     }
 
-    /** The live partial state stays visible; the next page load rebuilds from history. */
     public UiPatch streamError(String message, String typingId) {
         return patch(removeTyping(typingId), messageListComponent.appendErrorNotice(message), chatForm.toIdle(json));
     }
 
-    /**
-     * The end of a cancelled turn whose calls are not all closed in the store yet: the note the stored
-     * list will carry, on what is drawn. The list as stored follows with the results that close them.
-     */
     public UiPatch streamCancelled(String typingId, ai.mindconnect.ui.model.UiList.Item notice) {
         return patch(removeTyping(typingId), messageListComponent.appendCancelledNotice(notice), chatForm.toIdle(json));
     }

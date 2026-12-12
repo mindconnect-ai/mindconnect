@@ -7,10 +7,6 @@ import ai.mindconnect.ui.model.UiNode;
 /**
  * How full the context window is: a compact bar plus a readout, for the
  * conversation header's extra slot.
- *
- * <p>Tints warning at 75% and error at 90% — the point where a long chat
- * starts losing its early turns to compression, which is worth seeing before
- * it happens rather than after.
  */
 public final class TokenUsageComponent implements UiComponent {
 
@@ -27,13 +23,11 @@ public final class TokenUsageComponent implements UiComponent {
         return idPrefix + ":tok";
     }
 
-    /** The bar, or {@code null} when there is nothing to show. */
     @Override
     public UiNode render() {
         return tokenUsageBar(memory);
     }
 
-    /** The readout on its own, for a title suffix. */
     public String suffix() {
         return tokenUsageSuffix(memory);
     }
@@ -61,7 +55,6 @@ public final class TokenUsageComponent implements UiComponent {
         return wrap;
     }
 
-    /** " — 1,234 / 200,000 tok (0.6%)" or empty when no memory snapshot. */
     private String tokenUsageSuffix(WorkingMemory memory) {
         if (memory == null) return "";
         int used = memory.totalTokens();

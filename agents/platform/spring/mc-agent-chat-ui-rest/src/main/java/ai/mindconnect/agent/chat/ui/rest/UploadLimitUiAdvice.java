@@ -16,9 +16,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
  * An upload above the multipart limits, as the UI shows it: a toast that names
  * the limits. The client applies a {@link UiPatch} only from a 2xx response, so
  * UI routes answer 200; the API routes ({@code /api/**}) keep their 413.
- *
- * <p>Highest precedence: the exception is thrown before any controller is
- * chosen, so a package-restricted advice would not apply to it.
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)

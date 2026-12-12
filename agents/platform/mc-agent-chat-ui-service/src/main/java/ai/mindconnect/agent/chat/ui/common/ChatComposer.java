@@ -21,7 +21,6 @@ import ai.mindconnect.ui.model.UiStack;
  */
 public final class ChatComposer {
 
-
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final SessionFileService sessionFileService;

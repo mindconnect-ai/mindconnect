@@ -7,7 +7,6 @@ import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 
-
 /** Chat UI: the form that renames a chat, saved to the chat or closed without a change. */
 public final class ChatRenameComponent {
 

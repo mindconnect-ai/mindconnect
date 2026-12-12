@@ -18,7 +18,6 @@ import ai.mindconnect.ui.model.UiPatch;
  */
 public final class WaitingMessagesComponent {
 
-    /** How much of a message the line shows. */
     private static final int SHOWN = 80;
 
     private WaitingMessagesComponent() {
@@ -31,7 +30,6 @@ public final class WaitingMessagesComponent {
         return list;
     }
 
-    /** Makes the page show exactly these messages, whatever it showed. */
     public static UiPatch replace(SessionId chat, List<WaitingMessage> waitingMessages) {
         return UiPatch.of().patch(UiPatch.Operation.replace(id(chat), render(chat, waitingMessages)));
     }
