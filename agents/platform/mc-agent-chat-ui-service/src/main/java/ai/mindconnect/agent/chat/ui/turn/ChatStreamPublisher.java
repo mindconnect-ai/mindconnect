@@ -44,20 +44,21 @@ public final class ChatStreamPublisher {
 
     private final PluginRegistry registry;
     private final SessionManagement sessionManagement;
-    private final RunningTurnStreamRegistry runningTurnStreams;
-    private final ChatStreamBusRegistry streamBuses;
+    private final RunningTurnStreamRegistry runningTurnStreamRegistry;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final SessionTurnService sessionTurnService;
     private final ChatConversationLoader conversationLoader;
     private final ObjectMapper objectMapper;
     private final SessionService sessionService;
 
-    public ChatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement, RunningTurnStreamRegistry runningTurnStreams,
-                      ChatStreamBusRegistry streamBuses, SessionTurnService sessionTurnService,
+    public ChatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement,
+                               RunningTurnStreamRegistry runningTurnStreamRegistry,
+                      ChatStreamBusRegistry streamBusRegistry, SessionTurnService sessionTurnService,
                       ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
         this.registry = registry;
         this.sessionManagement = sessionManagement;
-        this.runningTurnStreams = runningTurnStreams;
-        this.streamBuses = streamBuses;
+        this.runningTurnStreamRegistry = runningTurnStreamRegistry;
+        this.streamBusRegistry = streamBusRegistry;
         this.sessionTurnService = sessionTurnService;
         this.conversationLoader = conversationLoader;
         this.objectMapper = objectMapper;
@@ -66,13 +67,13 @@ public final class ChatStreamPublisher {
 
     public void watchSessions() {
         var turnService = registry.get(TurnService.class);
-        streamBuses.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
+        streamBusRegistry.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
                 .map(chat -> new ChatSessionTreeWatcher(sessionService, turnService, chat, publisherOf(chat)))
                 .orElse(null));
     }
 
     public String publish(SessionId chat, UiPatch patch) {
-        return publish(streamBuses.bus(SessionOwnership.channelOf(chat)), patch);
+        return publish(streamBusRegistry.bus(SessionOwnership.channelOf(chat)), patch);
     }
 
     String publish(StreamBus bus, UiPatch patch) {
@@ -105,7 +106,7 @@ public final class ChatStreamPublisher {
     }
 
     void release(RunningTurnStreamRegistry.Handle handle) {
-        runningTurnStreams.deregister(handle);
+        runningTurnStreamRegistry.deregister(handle);
     }
 
     static UiPatch userSaid(ChatConversationComponent view, SessionId chat, TurnMessage message) {
@@ -135,7 +136,7 @@ public final class ChatStreamPublisher {
             public void attached(UiEventSink page, List<Interruption> open) {
                 UiPatch replacement = InterruptionListComponent.replace(chat,
                         conversationLoader.interruptionCards(chat, open));
-                streamBuses.find(SessionOwnership.channelOf(chat)).ifPresent(bus ->
+                streamBusRegistry.find(SessionOwnership.channelOf(chat)).ifPresent(bus ->
                         publishPatch(json -> bus.publishTo(page, "patch", json), replacement));
             }
 
@@ -147,7 +148,7 @@ public final class ChatStreamPublisher {
             }
 
             private void publish(UiPatch patch) {
-                streamBuses.find(SessionOwnership.channelOf(chat)).ifPresent(bus -> ChatStreamPublisher.this.publish(bus, patch));
+                streamBusRegistry.find(SessionOwnership.channelOf(chat)).ifPresent(bus -> ChatStreamPublisher.this.publish(bus, patch));
             }
         };
     }
@@ -162,9 +163,9 @@ public final class ChatStreamPublisher {
         String channelId = SessionOwnership.channelOf(chat);
         var handle = new RunningTurnStreamRegistry.Handle(channelId, turn, ChatConversationLoader.agentLabel(agent),
                 "/chat/sessions/" + chat.value(), Instant.now(), () -> sessionTurnService.cancel(chat));
-        runningTurnStreams.register(handle);
-        streamBuses.turnStarted(channelId);
-        TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBuses, objectMapper, chat, turn, handle,
+        runningTurnStreamRegistry.register(handle);
+        streamBusRegistry.turnStarted(channelId);
+        TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBusRegistry, objectMapper, chat, turn, handle,
                 conversationLoader.load(session, agent));
         if (late) {
             var turns = registry.get(TurnService.class);

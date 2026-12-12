@@ -46,7 +46,7 @@ final class TurnPatchPublisher implements TurnListener {
     private static final AtomicLong LIVE_NODE_SEQ = new AtomicLong(System.currentTimeMillis());
 
     private final ChatStreamPublisher streamPublisher;
-    private final ChatStreamBusRegistry streamBuses;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final ObjectMapper objectMapper;
     private final SessionId chat;
     private final TurnId turn;
@@ -66,10 +66,11 @@ final class TurnPatchPublisher implements TurnListener {
     private boolean waiting;
     private boolean heardStretch = true;
 
-    TurnPatchPublisher(ChatStreamPublisher streamPublisher, ChatStreamBusRegistry streamBuses, ObjectMapper objectMapper, SessionId chat,
+    TurnPatchPublisher(ChatStreamPublisher streamPublisher, ChatStreamBusRegistry streamBusRegistry,
+                       ObjectMapper objectMapper, SessionId chat,
                 TurnId turn, RunningTurnStreamRegistry.Handle handle, ChatConversationComponent view) {
         this.streamPublisher = streamPublisher;
-        this.streamBuses = streamBuses;
+        this.streamBusRegistry = streamBusRegistry;
         this.objectMapper = objectMapper;
         this.chat = chat;
         this.turn = turn;
@@ -78,7 +79,7 @@ final class TurnPatchPublisher implements TurnListener {
         this.channelId = handle.channelId();
         this.typingId = "bot-typing-" + chat.value() + "-" + turnKey;
         this.pendingId = "bot-pending-" + chat.value() + "-" + turnKey;
-        this.bus = streamBuses.bus(channelId);
+        this.bus = streamBusRegistry.bus(channelId);
     }
 
     static String liveNodeKey() {
@@ -107,7 +108,7 @@ final class TurnPatchPublisher implements TurnListener {
     void begin() {
         publish(view.streamStart(typingId));
         publish(streamPublisher.waitingList(chat));
-        streamBuses.rememberBubble(channelId, streamPublisher.json(view.streamTyping(typingId)));
+        streamBusRegistry.rememberBubble(channelId, streamPublisher.json(view.streamTyping(typingId)));
     }
 
     void join(List<TurnMessage> written) {
@@ -155,10 +156,10 @@ final class TurnPatchPublisher implements TurnListener {
                 }
                 reply.append(delta.text());
                 if (!replying) {
-                    streamBuses.rememberBubble(channelId, publish(view.streamFirstToken(pendingId, typingId)));
+                    streamBusRegistry.rememberBubble(channelId, publish(view.streamFirstToken(pendingId, typingId)));
                     replying = true;
                 }
-                streamBuses.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
+                streamBusRegistry.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
             }
         }
     }
@@ -174,7 +175,7 @@ final class TurnPatchPublisher implements TurnListener {
             if (message.type() == TurnMessage.Type.USER) {
                 publish(ChatStreamPublisher.userSaid(view, chat, message));
             } else if (message.type() == TurnMessage.Type.TOOL_CALL) {
-                streamBuses.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
+                streamBusRegistry.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
             }
             drawToolMessage(message, null);
         }
@@ -185,7 +186,7 @@ final class TurnPatchPublisher implements TurnListener {
         waiting = true;
         if (!replying) {
             publish(view.streamWaiting(typingId));
-            streamBuses.rememberBubble(channelId, null);
+            streamBusRegistry.rememberBubble(channelId, null);
         }
     }
 
@@ -193,7 +194,7 @@ final class TurnPatchPublisher implements TurnListener {
         if (!waiting) return;
         waiting = false;
         if (!replying) {
-            streamBuses.rememberBubble(channelId, publish(view.streamTyping(typingId)));
+            streamBusRegistry.rememberBubble(channelId, publish(view.streamTyping(typingId)));
         }
     }
 
@@ -279,7 +280,7 @@ final class TurnPatchPublisher implements TurnListener {
             log.error("Drawing the end of turn {} failed", turn.value(), e);
         } finally {
             bus.publish("done", "");
-            streamBuses.turnEnded(channelId);
+            streamBusRegistry.turnEnded(channelId);
         }
     }
 
@@ -371,13 +372,13 @@ final class TurnPatchPublisher implements TurnListener {
         if (!thinking.open()) {
             thinking.start();
             thinking.append(text);
-            streamBuses.rememberCard(channelId, thinking.nodeId(), publish(appendCard(thinking.scope(),
+            streamBusRegistry.rememberCard(channelId, thinking.nodeId(), publish(appendCard(thinking.scope(),
                     TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
             return;
         }
         if (thinking.append(text)) {
             publish(view.streamThinking(thinking.nodeId(), thinking.text()));
-            streamBuses.rememberCard(channelId, thinking.nodeId(), streamPublisher.json(appendCard(thinking.scope(),
+            streamBusRegistry.rememberCard(channelId, thinking.nodeId(), streamPublisher.json(appendCard(thinking.scope(),
                     TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
         }
     }
@@ -388,9 +389,9 @@ final class TurnPatchPublisher implements TurnListener {
         TaskCardComponent done = thinking.close();
         publish(view.streamTaskUpdate(done));
         if (keepForJoiners) {
-            streamBuses.rememberCard(channelId, nodeId, streamPublisher.json(appendCard(thinking.scope(), done)));
+            streamBusRegistry.rememberCard(channelId, nodeId, streamPublisher.json(appendCard(thinking.scope(), done)));
         } else {
-            streamBuses.forgetCard(channelId, nodeId);
+            streamBusRegistry.forgetCard(channelId, nodeId);
         }
     }
 

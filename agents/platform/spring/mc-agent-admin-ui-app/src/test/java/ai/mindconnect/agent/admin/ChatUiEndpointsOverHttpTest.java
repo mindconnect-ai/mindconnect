@@ -72,7 +72,7 @@ class ChatUiEndpointsOverHttpTest {
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
     @Autowired SessionFileService sessionFiles;
-    @Autowired RunningTurnStreamRegistry runningTurnStreams;
+    @Autowired RunningTurnStreamRegistry runningTurnStreamRegistry;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;
 
@@ -172,8 +172,8 @@ class ChatUiEndpointsOverHttpTest {
         AtomicBoolean stopped = new AtomicBoolean();
         var ownHandle = new RunningTurnStreamRegistry.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
         var foreignHandle = new RunningTurnStreamRegistry.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
-        runningTurnStreams.register(ownHandle);
-        runningTurnStreams.register(foreignHandle);
+        runningTurnStreamRegistry.register(ownHandle);
+        runningTurnStreamRegistry.register(foreignHandle);
         try {
             String listed = rest.getForObject("/chat/streams", String.class);
             assertThat(listed).contains(own).doesNotContain(foreign);
@@ -183,8 +183,8 @@ class ChatUiEndpointsOverHttpTest {
                     .getStatusCode().value()).isEqualTo(204);
             assertThat(stopped).isTrue();
         } finally {
-            runningTurnStreams.deregister(ownHandle);
-            runningTurnStreams.deregister(foreignHandle);
+            runningTurnStreamRegistry.deregister(ownHandle);
+            runningTurnStreamRegistry.deregister(foreignHandle);
         }
     }
 

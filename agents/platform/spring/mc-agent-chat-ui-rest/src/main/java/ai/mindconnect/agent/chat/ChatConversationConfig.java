@@ -24,19 +24,19 @@ class ChatConversationConfig {
 
     @Bean
     ChatConversationLoader conversationLoader(SessionManagement sessionManagement, PluginRegistry registry,
-                                            ObjectMapper objectMapper, RunningTurnStreamRegistry runningTurnStreams,
-                                            ChatStreamBusRegistry streamBuses, SessionFileService sessionFileService,
+                                            ObjectMapper objectMapper, RunningTurnStreamRegistry runningTurnStreamRegistry,
+                                            ChatStreamBusRegistry streamBusRegistry, SessionFileService sessionFileService,
                                             ChatSetup setup) {
-        return new ChatConversationLoader(sessionManagement, registry, objectMapper, runningTurnStreams, streamBuses,
+        return new ChatConversationLoader(sessionManagement, registry, objectMapper, runningTurnStreamRegistry, streamBusRegistry,
                 sessionFileService, setup);
     }
 
     @Bean
     ChatShellPage chatShellPage(SessionManagement sessionManagement, PluginRegistry registry,
-                                ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBuses,
+                                ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBusRegistry,
                                 SessionTurnService sessionTurnService, ChatSetup setup) {
         return new ChatShellPage(sessionManagement, registry.get(AgentManagement.class), conversationLoader,
-                streamBuses, sessionTurnService, setup);
+                streamBusRegistry, sessionTurnService, setup);
     }
 
     @Bean
@@ -46,10 +46,10 @@ class ChatConversationConfig {
 
     @Bean
     ChatStreamPublisher chatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement,
-                                            RunningTurnStreamRegistry runningTurnStreams,
-                                            ChatStreamBusRegistry streamBuses, SessionTurnService sessionTurnService,
+                                            RunningTurnStreamRegistry runningTurnStreamRegistry,
+                                            ChatStreamBusRegistry streamBusRegistry, SessionTurnService sessionTurnService,
                                             ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
-        var streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses,
+        var streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreamRegistry, streamBusRegistry,
                 sessionTurnService, conversationLoader, objectMapper);
         streamPublisher.watchSessions();
         return streamPublisher;
@@ -57,9 +57,9 @@ class ChatConversationConfig {
 
     @Bean
     ChatTurnControl chatTurnControl(SessionManagement sessionManagement, SessionTurnService sessionTurnService,
-                                    ChatStreamBusRegistry streamBuses,
+                                    ChatStreamBusRegistry streamBusRegistry,
                                     ChatConversationLoader conversationLoader, ChatStreamPublisher streamPublisher) {
-        return new ChatTurnControl(sessionManagement, sessionTurnService, streamBuses, conversationLoader,
+        return new ChatTurnControl(sessionManagement, sessionTurnService, streamBusRegistry, conversationLoader,
                 streamPublisher);
     }
 }

@@ -119,7 +119,7 @@ class ChatTurnDrawingTest {
     private final CountDownLatch holdMayFinish = new CountDownLatch(1);
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
-    private final ChatStreamBusRegistry streamBuses = new ChatStreamBusRegistry();
+    private final ChatStreamBusRegistry streamBusRegistry = new ChatStreamBusRegistry();
     private ManagementRuntime runtime;
     private final UiSession uiSession = UiSession.inMemory();
     private ChatUiFixture fixture;
@@ -165,7 +165,7 @@ class ChatTurnDrawingTest {
         var sessionTurnService = new SessionTurnService(registry);
         var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
         fixture = new ChatUiFixture(registry, sessionTurnService, mock(SessionStarter.class),
-                runtime.in(Scope.local()).sessionManagement(), json, streamBuses,
+                runtime.in(Scope.local()).sessionManagement(), json, streamBusRegistry,
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
         turn = fixture.turn;
         turnActions = fixture.runningTurn;
@@ -242,7 +242,7 @@ class ChatTurnDrawingTest {
 
         assertThat(reloaded).contains(runningCard()).contains("slow — running").contains("chat-form--streaming")
                 .doesNotContain("interruption-c1");
-        assertThat(streamBuses.catchUp(SessionOwnership.channelOf(chat)).orElseThrow().bubblePatch())
+        assertThat(streamBusRegistry.catchUp(SessionOwnership.channelOf(chat)).orElseThrow().bubblePatch())
                 .as("a page joining now gets the typing bubble").contains("chat-typing");
     }
 
@@ -257,7 +257,7 @@ class ChatTurnDrawingTest {
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
         Page page = attach();
-        streamBuses.pageAttached(SessionOwnership.channelOf(chat), page.sink);
+        streamBusRegistry.pageAttached(SessionOwnership.channelOf(chat), page.sink);
 
         page.waitFor(frame -> frame.contains("chat-form--streaming"));
         page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
@@ -574,7 +574,7 @@ class ChatTurnDrawingTest {
         int secondAt = page.frames.size();
 
         Page second = attach();
-        streamBuses.pageAttached(SessionOwnership.channelOf(chat), second.sink);
+        streamBusRegistry.pageAttached(SessionOwnership.channelOf(chat), second.sink);
         second.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
 
         turn.answerInterruption(chat.value(), "c1", true, false, null, ALICE);
@@ -844,7 +844,7 @@ class ChatTurnDrawingTest {
 
     private Page attach() {
         Page page = new Page();
-        streamBuses.bus(SessionOwnership.channelOf(chat)).attach(page.sink, 0);
+        streamBusRegistry.bus(SessionOwnership.channelOf(chat)).attach(page.sink, 0);
         return page;
     }
 

@@ -114,8 +114,8 @@ public class ApiServiceConfig {
     @Bean(initMethod = "start")
     TranscriptionJobService transcriptionJobService(TaskQueue queue, FileStore fileStore,
                                                     ObjectProvider<LlmTranscriptionGateway> transcription,
-                                                    TranscriptionChannelRegistry channels, ObjectMapper objectMapper) {
-        return new TranscriptionJobService(queue, fileStore, optional(transcription), channels, objectMapper);
+                                                    TranscriptionChannelRegistry channelRegistry, ObjectMapper objectMapper) {
+        return new TranscriptionJobService(queue, fileStore, optional(transcription), channelRegistry, objectMapper);
     }
 
     /** An optional bean, looked up at each use. */

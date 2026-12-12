@@ -150,7 +150,7 @@ public class TaskMonitor implements TaskListener {
     private final Oversight oversight;
 
     /** Who asks for the badge's numbers. */
-    private final CurrentCaller callers;
+    private final CurrentCaller currentCaller;
 
     /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
@@ -158,13 +158,13 @@ public class TaskMonitor implements TaskListener {
                        Supplier<Optional<ScopeSupplier>> scope,
                        Supplier<Optional<NamespaceService>> namespaces,
                        Oversight oversight,
-                       CurrentCaller callers) {
+                       CurrentCaller currentCaller) {
         this.queue = queue;
         this.registry = registry;
         this.scope = scope.get().orElse(null);
         this.namespaceService = namespaces.get().orElse(null);
         this.oversight = oversight;
-        this.callers = callers;
+        this.currentCaller = currentCaller;
         queue.addListener(this);
     }
 
@@ -215,7 +215,7 @@ public class TaskMonitor implements TaskListener {
      * who submitted them, and everyone's where they oversee others; null counts every namespace.
      */
     public TaskCount taskCount(ai.mindconnect.agent.scope.Namespace namespace) {
-        Optional<UserId> caller = callers.current();
+        Optional<UserId> caller = currentCaller.current();
         if (caller.isEmpty()) return new TaskCount(0, 0);
         return taskCountOf(namespace, oversees(caller.get(), namespace) ? null : caller.get());
     }

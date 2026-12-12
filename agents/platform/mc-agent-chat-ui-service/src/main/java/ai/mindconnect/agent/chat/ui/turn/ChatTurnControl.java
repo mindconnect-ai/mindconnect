@@ -30,16 +30,16 @@ public final class ChatTurnControl {
 
     private final SessionManagement sessionManagement;
     private final SessionTurnService sessionTurnService;
-    private final ChatStreamBusRegistry streamBuses;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final ChatConversationLoader conversationLoader;
     private final ChatStreamPublisher streamPublisher;
 
     public ChatTurnControl(SessionManagement sessionManagement, SessionTurnService sessionTurnService,
-                           ChatStreamBusRegistry streamBuses, ChatConversationLoader conversationLoader,
+                           ChatStreamBusRegistry streamBusRegistry, ChatConversationLoader conversationLoader,
                            ChatStreamPublisher streamPublisher) {
         this.sessionManagement = sessionManagement;
         this.sessionTurnService = sessionTurnService;
-        this.streamBuses = streamBuses;
+        this.streamBusRegistry = streamBusRegistry;
         this.conversationLoader = conversationLoader;
         this.streamPublisher = streamPublisher;
     }
@@ -104,7 +104,7 @@ public final class ChatTurnControl {
     }
 
     private void submit(SessionId sessionId, List<ContentPart> input) {
-        streamBuses.bus(SessionOwnership.channelOf(sessionId));
+        streamBusRegistry.bus(SessionOwnership.channelOf(sessionId));
         sessionTurnService.submit(sessionId, input, TurnListener.NOBODY);
     }
 }

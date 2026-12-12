@@ -31,17 +31,17 @@ public final class ChatShellPage {
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final ChatConversationLoader conversationLoader;
-    private final ChatStreamBusRegistry streamBuses;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final SessionTurnService sessionTurnService;
     private final ChatSetup setup;
 
     public ChatShellPage(SessionManagement sessionManagement, AgentManagement agentManagement,
-                         ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBuses,
+                         ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBusRegistry,
                          SessionTurnService sessionTurnService, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
         this.conversationLoader = conversationLoader;
-        this.streamBuses = streamBuses;
+        this.streamBusRegistry = streamBusRegistry;
         this.sessionTurnService = sessionTurnService;
         this.setup = setup;
     }
@@ -50,7 +50,7 @@ public final class ChatShellPage {
                        SeenChats seen) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
-        List<Interruption> open = streamBuses.watch(SessionOwnership.channelOf(chatId))
+        List<Interruption> open = streamBusRegistry.watch(SessionOwnership.channelOf(chatId))
                 .map(ChatSessionTreeWatcher::drawOpen).orElseGet(() -> sessionTurnService.getOpenInterruptions(chatId));
         var chat = conversationLoader.load(session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()

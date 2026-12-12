@@ -42,13 +42,13 @@ public class DictationUiService {
 
     private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
     private final SessionOwnership ownership;
-    private final RunningTurnStreamRegistry runningTurnStreams;
+    private final RunningTurnStreamRegistry runningTurnStreamRegistry;
 
     public DictationUiService(Supplier<Optional<LlmTranscriptionGateway>> transcription, SessionOwnership ownership,
-                              RunningTurnStreamRegistry runningTurnStreams) {
+                              RunningTurnStreamRegistry runningTurnStreamRegistry) {
         this.transcription = transcription;
         this.ownership = ownership;
-        this.runningTurnStreams = runningTurnStreams;
+        this.runningTurnStreamRegistry = runningTurnStreamRegistry;
     }
 
     @UiPost("/transcribe")
@@ -79,7 +79,7 @@ public class DictationUiService {
             return toast(UiToast.error("The model heard nothing in the recording.").title("Nothing recognised"));
         }
         log.info("Dictated {} characters into session {}", spoken.length(), chat);
-        if (runningTurnStreams.findHandle(SessionOwnership.channelOf(chat)).isPresent()) {
+        if (runningTurnStreamRegistry.findHandle(SessionOwnership.channelOf(chat)).isPresent()) {
             return toast(UiToast.info(spoken).title("Heard while the agent was answering").sticky());
         }
         return UiResponse.patch(UiPatch.of().patch(UiPatch.Operation.replace(

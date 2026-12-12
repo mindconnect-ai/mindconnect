@@ -33,12 +33,12 @@ import org.springframework.context.annotation.Import;
 public class ChatUiAutoConfiguration {
 
     @Bean
-    ChatStreamBusRegistry streamBuses() {
+    ChatStreamBusRegistry streamBusRegistry() {
         return new ChatStreamBusRegistry();
     }
 
     @Bean
-    RunningTurnStreamRegistry runningTurnStreams() {
+    RunningTurnStreamRegistry runningTurnStreamRegistry() {
         return new RunningTurnStreamRegistry();
     }
 
@@ -67,8 +67,8 @@ public class ChatUiAutoConfiguration {
 
     @Bean
     ChatComposer chatComposer(SessionManagement sessionManagement, PluginRegistry registry,
-                              SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreams, ChatSetup setup) {
+                              SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreamRegistry, ChatSetup setup) {
         return new ChatComposer(sessionManagement, registry.get(AgentManagement.class), sessionFileService,
-                runningTurnStreams, setup);
+                runningTurnStreamRegistry, setup);
     }
 }

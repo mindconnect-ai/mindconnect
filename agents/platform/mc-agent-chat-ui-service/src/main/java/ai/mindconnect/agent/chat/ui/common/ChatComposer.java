@@ -24,15 +24,15 @@ public final class ChatComposer {
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final SessionFileService sessionFileService;
-    private final RunningTurnStreamRegistry runningTurnStreams;
+    private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final ChatSetup setup;
 
     public ChatComposer(SessionManagement sessionManagement, AgentManagement agentManagement,
-                        SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreams, ChatSetup setup) {
+                        SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreamRegistry, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
         this.sessionFileService = sessionFileService;
-        this.runningTurnStreams = runningTurnStreams;
+        this.runningTurnStreamRegistry = runningTurnStreamRegistry;
         this.setup = setup;
     }
 
@@ -42,7 +42,7 @@ public final class ChatComposer {
 
     public UiPatch.Operation refresh(ManagedSession session) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
-        boolean streaming = runningTurnStreams.findHandle(SessionOwnership.channelOf(session.id())).isPresent();
+        boolean streaming = runningTurnStreamRegistry.findHandle(SessionOwnership.channelOf(session.id())).isPresent();
         var form = new ChatFormComponent(session.id(), ChatAgent.id(agent), streaming)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(session.id()))

@@ -46,9 +46,9 @@ public class AdminServiceConfig {
 
     @Bean(destroyMethod = "shutdown")
     TaskMonitor taskMonitor(LocalTaskQueue queue, PluginRegistry registry, ObjectProvider<ScopeSupplier> scope,
-                            ObjectProvider<NamespaceService> namespaces, Oversight oversight, CurrentCaller callers) {
+                            ObjectProvider<NamespaceService> namespaces, Oversight oversight, CurrentCaller currentCaller) {
         return new TaskMonitor(queue, registry, () -> Optional.ofNullable(scope.getIfAvailable()),
-                () -> Optional.ofNullable(namespaces.getIfAvailable()), oversight, callers);
+                () -> Optional.ofNullable(namespaces.getIfAvailable()), oversight, currentCaller);
     }
 
     @Bean

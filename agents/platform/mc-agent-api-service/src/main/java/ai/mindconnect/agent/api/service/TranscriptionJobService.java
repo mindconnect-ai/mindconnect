@@ -60,16 +60,16 @@ public class TranscriptionJobService {
     private final TaskQueue queue;
     private final FileStore fileStore;
     private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
-    private final TranscriptionChannelRegistry channels;
+    private final TranscriptionChannelRegistry channelRegistry;
     private final ObjectMapper objectMapper;
 
     public TranscriptionJobService(TaskQueue queue, FileStore fileStore,
                                    Supplier<Optional<LlmTranscriptionGateway>> transcription,
-                                   TranscriptionChannelRegistry channels, ObjectMapper objectMapper) {
+                                   TranscriptionChannelRegistry channelRegistry, ObjectMapper objectMapper) {
         this.queue = queue;
         this.fileStore = fileStore;
         this.transcription = transcription;
-        this.channels = channels;
+        this.channelRegistry = channelRegistry;
         this.objectMapper = objectMapper;
     }
 
@@ -109,7 +109,7 @@ public class TranscriptionJobService {
         // The id is ours before the queue has it, so "queued" is on the
         // channel before a worker can publish "running".
         String taskId = "task_" + UUID.randomUUID();
-        channels.publish(taskId, TranscriptionEvent.status("queued"));
+        channelRegistry.publish(taskId, TranscriptionEvent.status("queued"));
         queue.submit(TaskSubmission.of(TYPE, payload).withId(taskId).withMaxAttempts(MAX_ATTEMPTS));
 
         log.info("Transcription job {} queued ({} bytes, file {})", taskId, audio.length, stored.id());
@@ -221,7 +221,7 @@ public class TranscriptionJobService {
             return transcribe(ctx);
         } catch (Exception e) {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            channels.publish(taskId, TranscriptionEvent.failed(reason));
+            channelRegistry.publish(taskId, TranscriptionEvent.failed(reason));
             log.warn("Transcription job {} failed on attempt {} of {}: {}",
                     taskId, ctx.task().attempt(), ctx.task().maxAttempts(), reason);
             throw e;
@@ -236,7 +236,7 @@ public class TranscriptionJobService {
         String taskId = ctx.task().id();
         Map<String, Object> payload = ctx.task().payload();
         FileId fileId = FileId.of(string(payload, "fileId"));
-        channels.publish(taskId, TranscriptionEvent.status("running"));
+        channelRegistry.publish(taskId, TranscriptionEvent.status("running"));
 
         LlmTranscriptionGateway speech = transcription.get().orElse(null);
         if (speech == null) {
@@ -257,9 +257,9 @@ public class TranscriptionJobService {
                 string(payload, "language"), string(payload, "prompt"));
         // The transcript goes onto the channel as it forms, so a watcher reads along.
         LlmTranscriptionResult result = speech.transcribe(request,
-                fragment -> channels.publish(taskId, TranscriptionEvent.delta(fragment)));
+                fragment -> channelRegistry.publish(taskId, TranscriptionEvent.delta(fragment)));
 
-        channels.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));
+        channelRegistry.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));
         log.info("Transcription job {} done ({} characters)", taskId,
                 result.text() == null ? 0 : result.text().length());
         return TaskOutcome.done(objectMapper.writeValueAsString(result));

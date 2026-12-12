@@ -38,8 +38,8 @@ public final class ChatConversationLoader {
     private final SessionManagement sessionManagement;
     private final PluginRegistry registry;
     private final ObjectMapper objectMapper;
-    private final RunningTurnStreamRegistry runningTurnStreams;
-    private final ChatStreamBusRegistry streamBuses;
+    private final RunningTurnStreamRegistry runningTurnStreamRegistry;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final SessionFileService sessionFileService;
     private final ChatSetup setup;
     private final AgentManagement agentManagement;
@@ -47,13 +47,13 @@ public final class ChatConversationLoader {
     private final InterruptionCardFactory interruptionCardFactory;
 
     public ChatConversationLoader(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper,
-                               RunningTurnStreamRegistry runningTurnStreams, ChatStreamBusRegistry streamBuses,
+                               RunningTurnStreamRegistry runningTurnStreamRegistry, ChatStreamBusRegistry streamBusRegistry,
                                SessionFileService sessionFileService, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.registry = registry;
         this.objectMapper = objectMapper;
-        this.runningTurnStreams = runningTurnStreams;
-        this.streamBuses = streamBuses;
+        this.runningTurnStreamRegistry = runningTurnStreamRegistry;
+        this.streamBusRegistry = streamBusRegistry;
         this.sessionFileService = sessionFileService;
         this.setup = setup;
         this.agentManagement = registry.get(AgentManagement.class);
@@ -73,7 +73,7 @@ public final class ChatConversationLoader {
         var history = sessionManagement.getMessages(session.id());
         var memory = safeMemorySnapshot(session.id());
         String channelId = SessionOwnership.channelOf(session.id());
-        var handleOpt = runningTurnStreams.findHandle(channelId);
+        var handleOpt = runningTurnStreamRegistry.findHandle(channelId);
         var page = new ChatConversationComponent(session, agent, history, memory, handleOpt.isPresent(),
                 subAgentCardFactory.reader(session.id(), handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
@@ -82,7 +82,7 @@ public final class ChatConversationLoader {
         page.withAttachments(sessionFileService.attachments(session.id()));
         page.withDirChoice(setup.dirChoice());
         page.withVoice(setup.voicePath());
-        long lastSeq = streamBuses.lastSeq(channelId);
+        long lastSeq = streamBusRegistry.lastSeq(channelId);
         String agentLabel = agentLabel(agent);
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(List.of(UiPage.ActiveStream.of(
@@ -98,7 +98,7 @@ public final class ChatConversationLoader {
         Set<SessionId> running = new HashSet<>();
         for (var s : sessions) {
             SessionId id = s.id();
-            if (runningTurnStreams.findHandle(SessionOwnership.channelOf(id)).isPresent()) running.add(id);
+            if (runningTurnStreamRegistry.findHandle(SessionOwnership.channelOf(id)).isPresent()) running.add(id);
         }
         return running;
     }

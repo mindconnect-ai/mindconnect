@@ -48,13 +48,13 @@ public class TranscriptionApiController {
     private static final int MAX_WAIT_SECONDS = 60;
 
     private final TranscriptionJobService transcriptionJobService;
-    private final TranscriptionChannelRegistry channels;
+    private final TranscriptionChannelRegistry channelRegistry;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannelRegistry channels,
+    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannelRegistry channelRegistry,
                                       ObjectMapper objectMapper) {
         this.transcriptionJobService = transcriptionJobService;
-        this.channels = channels;
+        this.channelRegistry = channelRegistry;
         this.objectMapper = objectMapper;
     }
 
@@ -131,7 +131,7 @@ public class TranscriptionApiController {
             return ResponseEntity.ok(emitter);
         }
 
-        Subscription subscription = channels.subscribe(taskId,
+        Subscription subscription = channelRegistry.subscribe(taskId,
                 lastSeq == null ? 0 : lastSeq,
                 event -> {
                     send(emitter, event.value());

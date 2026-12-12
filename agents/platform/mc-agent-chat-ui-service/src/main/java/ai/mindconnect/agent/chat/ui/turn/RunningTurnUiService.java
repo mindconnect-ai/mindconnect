@@ -35,15 +35,15 @@ public class RunningTurnUiService {
     private static final Logger log = LoggerFactory.getLogger(RunningTurnUiService.class);
 
     private final SessionTurnService sessionTurnService;
-    private final ChatStreamBusRegistry streamBuses;
+    private final ChatStreamBusRegistry streamBusRegistry;
     private final SessionOwnership ownership;
     private final ChatStreamPublisher streamPublisher;
     private final ChatTurnControl turnControl;
 
-    public RunningTurnUiService(SessionTurnService sessionTurnService, ChatStreamBusRegistry streamBuses, SessionOwnership ownership,
+    public RunningTurnUiService(SessionTurnService sessionTurnService, ChatStreamBusRegistry streamBusRegistry, SessionOwnership ownership,
                                 ChatStreamPublisher streamPublisher, ChatTurnControl turnControl) {
         this.sessionTurnService = sessionTurnService;
-        this.streamBuses = streamBuses;
+        this.streamBusRegistry = streamBusRegistry;
         this.ownership = ownership;
         this.streamPublisher = streamPublisher;
         this.turnControl = turnControl;
@@ -85,7 +85,7 @@ public class RunningTurnUiService {
         List<ContentPart> content = List.of(new ContentPart.Text(text));
         boolean steered = steer && sessionTurnService.steer(chat, content) == Steering.ACCEPTED;
         if (!steered) {
-            streamBuses.bus(SessionOwnership.channelOf(chat));
+            streamBusRegistry.bus(SessionOwnership.channelOf(chat));
             sessionTurnService.submit(chat, content, TurnListener.NOBODY);
         }
         log.info("Chat {}: message {}", chat.value(), steered ? "said into the running turn" : "sent as a turn of its own");
