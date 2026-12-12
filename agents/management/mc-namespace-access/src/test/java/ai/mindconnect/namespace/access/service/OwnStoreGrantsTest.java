@@ -23,6 +23,7 @@ import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.namespace.access.check.AccessCheck;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.vectorstore.domain.StoreScope;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
@@ -58,6 +59,7 @@ class OwnStoreGrantsTest {
         registry.provide(LlmEmbeddingGateway.class, () -> request -> List.of());
         registry.provide(LlmConfigRepository.class, () -> new NoConfigs());
         ScopedAccessGuard.hookInto(registry);
+        AccessCheck.install(registry);
         registry.install(new VectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
         stores.saveDefinition(VectorStoreDefinition.fromTemplate(DAVES_STORE, VectorStoreTemplate.of("default",

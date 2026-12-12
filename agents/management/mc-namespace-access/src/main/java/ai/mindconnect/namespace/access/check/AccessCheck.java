@@ -2,6 +2,7 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -26,12 +27,23 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
  */
 public final class AccessCheck {
 
+    private static final AccessGrantFollower UNFOLLOWED = new AccessGrantFollower() {
+        @Override
+        public void renamed(AccessResource from, AccessResource to) {
+        }
+
+        @Override
+        public void deleted(AccessResource what) {
+        }
+    };
+
     private AccessCheck() {
     }
 
     public static void install(PluginRegistry registry) {
         Supplier<AccessGuard> guard = registry.supplier(AccessGuard.class);
-        Supplier<AccessGrantFollower> follower = registry.supplier(AccessGrantFollower.class);
+        // Without a follower nothing outlives a rename or a delete, as there are no grants to carry along.
+        Supplier<AccessGrantFollower> follower = () -> registry.find(AccessGrantFollower.class).orElse(UNFOLLOWED);
         registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard.get(),
                 follower.get()));
         registry.decorate(SessionManagement.class, sessions -> new AccessCheckedSessionManagement(sessions,
