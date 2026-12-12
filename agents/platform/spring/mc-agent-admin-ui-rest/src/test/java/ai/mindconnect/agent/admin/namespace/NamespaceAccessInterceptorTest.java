@@ -160,6 +160,9 @@ class NamespaceAccessInterceptorTest {
         assertThat(call("POST", "/api/sessions/s-1/chat").getStatus()).isEqualTo(200);
         assertThat(call("POST", "/v1/responses").getStatus()).isEqualTo(200);
         assertThat(call("/api/llm-configs").getStatus()).isEqualTo(403);
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/api/voice")).as("a voice conversation in a session")
+                .isTrue();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chat/voice")).isTrue();
         assertThat(call("/api/memoriesx").getStatus()).as("only the memory's own route").isEqualTo(403);
         assertThat(call("/api/sessionsx").getStatus()).as("only the sessions' own route").isEqualTo(403);
     }

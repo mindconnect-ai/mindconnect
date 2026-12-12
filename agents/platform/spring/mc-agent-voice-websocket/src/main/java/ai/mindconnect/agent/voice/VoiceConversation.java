@@ -126,13 +126,16 @@ public final class VoiceConversation {
 
     /**
      * Says the input into the conversation's turn while it runs; otherwise starts a turn for it. Steering
-     * needs the words first, so the recording is transcribed on a thread of its own.
+     * needs the words first, so the recording is transcribed on a thread of its own. Each input asks again
+     * whether the caller may still write in the session, as {@link #start} did, so that one who lost it
+     * since neither starts a turn, nor steers one, nor answers its question; refused as there, thrown.
      */
     private void run(VoiceInput input) {
         if (sessionId == null) {
             output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
+        context.scope().runIn(scope, () -> context.sessionAccess().require(sessionId, user, AccessAction.WRITE));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
             Thread.ofVirtual().name("voice-answer-" + sessionId.value())

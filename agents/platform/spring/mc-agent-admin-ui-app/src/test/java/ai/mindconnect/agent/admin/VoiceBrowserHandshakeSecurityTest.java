@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.domain.NamespaceRole;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,14 +27,16 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * With authentication on, the chat page's voice WebSocket is a request of the UI like any other: its
  * handshake (a GET, so no CSRF token) passes on the login session and reaches the WebSocket handler,
- * from the page's own origin only. The API's endpoint stays bearer-only: the same session gets nowhere
- * there.
+ * from the page's own origin only, for a member of the namespace — an admin or not; no MVC interceptor
+ * sees a handshake, the scope binding in front of it turns away who is no member. The API's endpoint stays
+ * bearer-only: the same session gets nowhere there.
  *
  * <p>The handshake below lacks its key on purpose: the handler then answers 400 after the security
  * chain, the user check and the origin check have let it through, where a real upgrade would need a
@@ -64,6 +71,7 @@ class VoiceBrowserHandshakeSecurityTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired NamespaceService namespaces;
 
     @Test
     void the_login_session_opens_the_browser_path() throws Exception {
@@ -89,6 +97,24 @@ class VoiceBrowserHandshakeSecurityTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void a_member_who_is_no_admin_talks_and_who_is_no_member_is_turned_away() throws Exception {
+        Namespace acme = new Namespace("voice-acme");
+        if (namespaces.findNamespace(acme).isEmpty()) {
+            namespaces.create(acme.value(), "Acme", UserId.of("ann"));
+            namespaces.invite(acme, UserId.of("ann"), namespaces.address("bob"), NamespaceRole.USER);
+        }
+
+        mvc.perform(handshake("/chat/voice", "http://localhost").header("X-Mindconnect-Namespace", acme.value())
+                        .session(signedIn("bob")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(handshake("/chat/voice", "http://localhost").header("X-Mindconnect-Namespace", acme.value())
+                        .session(signedIn("carol")))
+                .andExpect(status().isForbidden());
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chat/voice")).isTrue();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/api/voice")).isTrue();
+    }
+
     /** A WebSocket handshake, all but its key. */
     private static MockHttpServletRequestBuilder handshake(String path, String origin) {
         return get(path)
@@ -100,7 +126,11 @@ class VoiceBrowserHandshakeSecurityTest {
 
     /** What the OIDC login leaves in the session. */
     private static MockHttpSession signedIn() {
-        var idToken = OidcIdToken.withTokenValue("test").subject("ann").claim("preferred_username", "ann")
+        return signedIn("ann");
+    }
+
+    private static MockHttpSession signedIn(String name) {
+        var idToken = OidcIdToken.withTokenValue("test").subject(name).claim("preferred_username", name)
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600)).build();
         var user = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), idToken);
         var session = new MockHttpSession();

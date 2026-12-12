@@ -16,7 +16,9 @@ import java.util.function.Predicate;
 
 /**
  * Admin UI namespaces: lets a plain member of the current namespace reach only the open routes
- * (chat, own account, shell, extension routes opened to users); admins pass.
+ * (chat, voice, own account, shell, extension routes opened to users); admins pass. The voice WebSockets
+ * ({@code /chat/voice}, {@code /api/voice}) are listed for what they are, open to members; their handshakes
+ * pass no interceptor, the scope binding admits members only.
  */
 public class NamespaceAccessInterceptor implements HandlerInterceptor {
 
@@ -24,7 +26,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
             "/chat", "/admin/sessions", "/admin/profile", "/admin/namespaces",
             "/admin/connections", "/admin/oauth", "/admin/user-tools", "/admin/notifications",
             "/admin/about", "/admin/stream", "/admin/tasks",
-            "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories",
+            "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories", "/api/voice",
             "GET /api/agents", "/v1/responses", "/v1/files",
             "/admin/logout", "/logout", "/login",
             "/no-access", "/error", "/favicon.ico",
