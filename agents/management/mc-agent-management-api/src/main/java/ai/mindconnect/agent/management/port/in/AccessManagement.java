@@ -22,7 +22,12 @@ public interface AccessManagement {
     /** The namespace's groups by name, each with its members by e-mail. */
     Map<String, Set<Email>> getGroups();
 
-    /** Makes {@code group} of exactly {@code members}, or replaces the members it had. */
+    /**
+     * Makes {@code group} of exactly {@code members}, or replaces the members it had. A bare name is qualified
+     * with the installation's domain, as an invitation is.
+     *
+     * @throws IllegalArgumentException for a member that is no e-mail address
+     */
     void setGroupMembers(String group, Set<Email> members);
 
     /** Deletes {@code group}; the grants that named it name it no longer. */
@@ -33,11 +38,14 @@ public interface AccessManagement {
 
     /**
      * Restricts {@code what} to {@code grantees} and the managers: {@code group:<name>} and {@code user:<email>}
-     * entries, replacing the grant on the same name and action. A name with {@code *} stands for every
-     * definition of the kind it matches, as {@code AccessResource.Tool.of("bank_*")}.
+     * entries — a bare name qualified as an invitation's is — replacing the {@code USE} grant on the same name.
+     * A name with {@code *} stands for every definition of the kind it matches, as
+     * {@code AccessResource.Tool.of("bank_*")}. Grants with another action, stored earlier, stay in force.
      *
-     * @throws IllegalArgumentException for a session or a namespace, which are no definitions, or an entry
-     *                                  that names nobody
+     * @param action {@code USE}, which reading comes with, or null for it; managing is the managers' alone
+     * @throws IllegalArgumentException for a session or a namespace, which are no definitions, an entry that
+     *                                  names nobody, another action than {@code USE}, or the open default
+     *                                  namespace, where everyone manages and a grant would restrict nobody
      */
     void setGrants(AccessResource what, Set<String> grantees, AccessAction action);
 

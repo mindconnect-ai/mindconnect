@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.service;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.admin.ui.rest.UiServiceConfig;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -93,6 +94,26 @@ class AccessUiServiceTest {
 
         assertThat(dialog).contains("Also restricted by").contains("bank_* → group:support")
                 .contains("\"value\":\"EVERYONE\"");
+    }
+
+    @Test
+    void aStoredGrantOfAnotherActionIsANoteThatSaysEveryoneTakesItAway_notPartOfThePicker() throws Exception {
+        namespaces.changeAccess(ACME, ns -> ns.withGrant(new AccessGrant(AccessGrant.Kind.SKILL, "release",
+                Set.of("user:bob@local"), AccessAction.MANAGE)));
+
+        String dialog = json(service.dialog("skills", "release"));
+
+        assertThat(dialog).contains("Also granted").contains("MANAGE → user:bob@local")
+                .contains("takes them away too").contains("\"value\":\"EVERYONE\"");
+    }
+
+    @Test
+    void theOpenDefaultNamespaceHasNoAccessField_asEveryoneManagesIt() throws Exception {
+        AccessUiService inTheOpen = new AccessUiService(TestAccess.definitionAccess(namespaces,
+                () -> Scope.of(Namespace.DEFAULT, caller)));
+
+        assertThat(json(inTheOpen.dialog("tools", "web_search"))).doesNotContain("accessWho")
+                .contains("Open to everyone");
     }
 
     @Test

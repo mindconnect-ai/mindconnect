@@ -36,6 +36,7 @@ public class DefinitionAccess {
     static final String MODE = "access";
     static final String WHO = "accessWho";
     static final String NOTE = "accessNote";
+    static final String OTHERS = "accessOthers";
     static final String EVERYONE = "EVERYONE";
     static final String SELECTED = "SELECTED";
 
@@ -91,8 +92,16 @@ public class DefinitionAccess {
         return !fields.isEmpty();
     }
 
-    /** The fields for a form of id {@code formId}; empty for a caller who may not manage the namespace. */
+    /**
+     * The fields for a form of id {@code formId}; empty for a caller who may not manage the namespace, and in the
+     * open default namespace, where everyone manages and a grant would restrict nobody. The picker shows who may
+     * use the definition by its exact name; grants on a pattern of names, and stored grants of another action,
+     * are a note beside it, which says what choosing everyone takes away.
+     */
     List<UiField> fields(AccessResource what, String formId) {
+        if (openToEveryone()) {
+            return List.of();
+        }
         Map<String, Set<Email>> groups;
         List<AccessGrant> grants;
         try {
@@ -103,15 +112,20 @@ public class DefinitionAccess {
         }
         String name = what == null ? null : AccessGrant.nameOf(what);
         Set<String> picked = new TreeSet<>();
+        boolean restricted = false;
         List<String> patterns = new ArrayList<>();
+        List<String> others = new ArrayList<>();
         for (AccessGrant grant : grants) {
-            if (grant.name().equals(name)) {
+            String who = String.join(", ", new TreeSet<>(grant.grantees()));
+            if (!grant.name().equals(name)) {
+                patterns.add(grant.name() + " → " + who);
+            } else if (grant.action() == AccessAction.USE) {
+                restricted = true;
                 picked.addAll(grant.grantees());
             } else {
-                patterns.add(grant.name() + " → " + String.join(", ", new TreeSet<>(grant.grantees())));
+                others.add(grant.action() + " → " + who);
             }
         }
-        boolean restricted = grants.stream().anyMatch(grant -> grant.name().equals(name));
         String mode = restricted ? SELECTED : EVERYONE;
         List<UiField> fields = new ArrayList<>();
         fields.add(UiField.select(MODE, "Access", mode, List.of(
@@ -122,11 +136,21 @@ public class DefinitionAccess {
                         + "everybody else's lists.")
                 .onChange(AccessRoutes.whoField(formId)));
         fields.add(whoField(mode, List.copyOf(picked), groups));
+        if (!others.isEmpty()) {
+            fields.add(UiField.text(OTHERS, "Also granted", String.join("; ", others))
+                    .hint("Grants of another action on this name, kept from before; choosing everyone takes them "
+                            + "away too."));
+        }
         if (!patterns.isEmpty()) {
             fields.add(UiField.text(NOTE, "Also restricted by", String.join("; ", patterns))
                     .hint("Grants on a pattern of names; change them through the REST API (/api/access)."));
         }
         return fields;
+    }
+
+    /** Whether the request's namespace is the open default one, where everyone manages: nothing to restrict. */
+    boolean openToEveryone() {
+        return scope.namespace().equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen();
     }
 
     /** The picker as the form now asks for it: shown for {@link #SELECTED}, hidden but kept otherwise. */

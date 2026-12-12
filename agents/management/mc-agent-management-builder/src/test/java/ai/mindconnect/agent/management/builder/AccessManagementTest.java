@@ -32,6 +32,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
+import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.plugin.Plugin;
 
@@ -213,6 +214,65 @@ class AccessManagementTest {
                 anna.sessionManagement().changeAgent(writing.sessionId(), writer.withModel("premium"));
                 assertThat(writing.ask("Hello?")).isEqualTo("Answered.");
             }
+        }
+    }
+
+    @Test
+    void a_grant_gives_use_alone_while_one_stored_with_another_action_stays_readable_and_in_force() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            String anna = AccessGrant.user(runtime.namespaceService().actor(ANNA).email());
+            assertThatThrownBy(() -> carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of(anna),
+                    AccessAction.MANAGE)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("USE");
+
+            // As an earlier version stored it.
+            runtime.namespaceService().changeAccess(ACME, ns -> ns.withGrant(AccessGrant.on(
+                    AccessResource.Agent.of("helpdesk"), Set.of(anna), AccessAction.MANAGE)));
+
+            carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of(anna), AccessAction.USE);
+
+            assertThat(carols.getGrants(AccessResource.Agent.of("helpdesk"))).extracting(AccessGrant::action)
+                    .containsExactlyInAnyOrder(AccessAction.MANAGE, AccessAction.USE);
+            var annas = runtime.in(Scope.of(ACME, ANNA)).agentManagement();
+            runtime.in(Scope.of(ACME, CAROL)).agentManagement().create(ManagedAgent.of(AgentDefinition.of(
+                    "helpdesk", "any").withDescription("Helps.").withInstructions("You help.")));
+            ManagedAgent helpdesk = annas.findAgentByName("helpdesk").orElseThrow();
+            annas.update(helpdesk.id(), agent -> agent.withDefinition(agent.definition().withDescription("Helps more.")));
+            assertThat(annas.findAgentByName("helpdesk").orElseThrow().definition().description())
+                    .as("the stored MANAGE grant lets Anna change it").isEqualTo("Helps more.");
+        }
+    }
+
+    @Test
+    void a_bare_name_among_grantees_and_members_is_qualified_as_an_invitation_is_and_a_non_address_refused() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var dave = runtime.namespaceService().address("dave");
+
+            carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("user:dave"), AccessAction.USE);
+            carols.setGroupMembers("support", Set.of(Email.of("dave")));
+
+            assertThat(carols.getGrants(AccessResource.Agent.of("helpdesk"))).singleElement()
+                    .satisfies(grant -> assertThat(grant.grantees()).containsExactly(AccessGrant.user(dave)));
+            assertThat(carols.getGroups()).containsEntry("support", Set.of(dave));
+            assertThatThrownBy(() -> carols.setGrants(AccessResource.Agent.of("helpdesk"),
+                    Set.of("user:not an address"), AccessAction.USE)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> carols.setGroupMembers("support",
+                    Set.of(Email.of("not an address"))))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void the_open_default_namespace_takes_no_grant_as_everyone_manages_it() {
+        try (ManagementRuntime runtime = runtime()) {
+            Namespace open = runtime.namespaceService().defaultNamespace();
+            assertThat(runtime.namespaceService().defaultIsOpen()).isTrue();
+            AccessManagement annas = runtime.in(Scope.of(open, ANNA)).accessManagement();
+
+            assertThatThrownBy(() -> annas.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"),
+                    AccessAction.USE)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("open");
+            annas.clearGrants(AccessResource.Agent.of("helpdesk"));
         }
     }
 

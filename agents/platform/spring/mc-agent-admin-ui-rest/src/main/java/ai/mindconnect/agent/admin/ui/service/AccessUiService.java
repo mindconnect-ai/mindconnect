@@ -39,6 +39,10 @@ public class AccessUiService {
     @UiGet("/{kind}/{name}")
     public UiPatch dialog(String kind, String name) {
         AccessResource what = DefinitionAccess.resource(kind, name);
+        if (access.openToEveryone()) {
+            return UiPatch.of().toast(UiToast.info("This namespace is open: everyone in it manages it, so there is "
+                    + "nobody to keep " + name + " from.").title("Open to everyone"));
+        }
         List<UiField> fields = access.fields(what, FORM_ID);
         if (fields.isEmpty()) {
             return refused();

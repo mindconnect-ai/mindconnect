@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
@@ -44,9 +46,11 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     @Override
     public void setGroupMembers(String group, Set<Email> members) {
+        Set<Email> addresses = new LinkedHashSet<>();
+        members.forEach(member -> addresses.add(namespaces().address(member.value())));
         change(AccessResource.Namespace.of(scope.get().namespace().value()),
-                "group " + group + " = " + new TreeSet<>(members.stream().map(Email::value).toList()),
-                ns -> ns.withGroup(group, members));
+                "group " + group + " = " + new TreeSet<>(addresses.stream().map(Email::value).toList()),
+                ns -> ns.withGroup(group, addresses));
     }
 
     @Override
@@ -65,14 +69,39 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     @Override
     public void setGrants(AccessResource what, Set<String> grantees, AccessAction action) {
-        AccessGrant grant = AccessGrant.on(what, grantees, action);
-        change(what, action + " for " + new TreeSet<>(grant.grantees()), ns -> ns.withGrant(grant));
+        if (action != null && action != AccessAction.USE) {
+            throw new IllegalArgumentException("A grant gives USE, which reading comes with; " + action
+                    + " is the namespace's managers' alone");
+        }
+        Namespace where = scope.get().namespace();
+        if (where.equals(namespaces().defaultNamespace()) && namespaces().defaultIsOpen()) {
+            throw new IllegalArgumentException("The default namespace '" + where.value() + "' is open: everyone "
+                    + "manages it, so a grant would restrict nobody");
+        }
+        AccessGrant grant = AccessGrant.on(what, addressed(grantees), AccessAction.USE);
+        change(what, AccessAction.USE + " for " + new TreeSet<>(grant.grantees()), ns -> ns.withGrant(grant));
     }
 
     @Override
     public void clearGrants(AccessResource what) {
         AccessGrant probe = AccessGrant.on(what, Set.of(), AccessAction.USE);
         change(what, "open to every member", ns -> ns.withoutGrants(probe.kind(), probe.name()));
+    }
+
+    /** {@code grantees} with every {@code user:} entry an address, a bare name qualified as invitations do. */
+    private Set<String> addressed(Set<String> grantees) {
+        Set<String> entries = new LinkedHashSet<>();
+        for (String entry : grantees == null ? Set.<String>of() : grantees) {
+            String value = entry == null ? "" : entry.strip();
+            entries.add(value.startsWith(AccessGrant.USER) && value.length() > AccessGrant.USER.length()
+                    ? AccessGrant.user(namespaces().address(value.substring(AccessGrant.USER.length())))
+                    : value);
+        }
+        return entries;
+    }
+
+    private NamespaceService namespaces() {
+        return runtime.get(NamespaceService.class);
     }
 
     private void change(AccessResource what, String change, UnaryOperator<NamespaceDefinition> edit) {
