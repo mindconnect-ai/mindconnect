@@ -7,14 +7,11 @@ import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.api.service.TranscriptionChannels;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
 import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -49,12 +46,6 @@ public class ApiServiceConfig {
     @Bean
     AgentService agentService(PluginRegistry registry) {
         return new AgentService(registry);
-    }
-
-    /** On the skills as the application's beans hold them, so that a host's own guard on writing them applies too. */
-    @Bean
-    SkillService skillService(SkillRepository skillRepository, ObjectProvider<UserSkillDirectory> userSkillDirectory) {
-        return new SkillService(skillRepository, optional(userSkillDirectory));
     }
 
     @Bean
