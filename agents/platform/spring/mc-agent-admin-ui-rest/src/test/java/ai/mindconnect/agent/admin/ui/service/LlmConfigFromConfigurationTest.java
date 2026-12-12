@@ -7,7 +7,9 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -80,8 +82,9 @@ class LlmConfigFromConfigurationTest {
         assertThat(detail).contains("from the application's configuration (read-only)", "••••••••")
                 .doesNotContain("${OPENAI_API_KEY}");
         assertThat(config).doesNotContain("\"id\":\"edit\"", "\"id\":\"delete\"").contains("\"id\":\"test\"");
-        assertThat(json.writeValueAsString(controller.editForm(configured.id().value()).orElseThrow()))
-                .as("the edit form is the read-only detail").isEqualTo(detail);
+        assertThat(withoutColumnIds(json.valueToTree(controller.editForm(configured.id().value()).orElseThrow())))
+                .as("the edit form is the read-only detail")
+                .isEqualTo(withoutColumnIds(json.readTree(detail)));
     }
 
     @Test
@@ -122,6 +125,15 @@ class LlmConfigFromConfigurationTest {
         LlmConfig opus = configs.findByName("opus").orElseThrow();
         assertThat(json.writeValueAsString(controller.editForm(opus.id().value()).orElseThrow()))
                 .contains("\"value\":\"SELECTED\"");
+    }
+
+    /** A column's id is drawn afresh at each rendering; two renderings of the same screen differ only there. */
+    private static JsonNode withoutColumnIds(JsonNode node) {
+        if (node instanceof ObjectNode object && object.has("dataKey")) {
+            object.remove("id");
+        }
+        node.forEach(LlmConfigFromConfigurationTest::withoutColumnIds);
+        return node;
     }
 
     private static int count(String text, String part) {
