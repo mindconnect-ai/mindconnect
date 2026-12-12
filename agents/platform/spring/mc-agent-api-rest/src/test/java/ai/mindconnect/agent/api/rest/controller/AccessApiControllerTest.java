@@ -25,12 +25,17 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.namespace.domain.NamespaceRole;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 
-/** The JSON face of {@link AccessManagement}: what it keeps, and 403 and 400 for what it refuses. */
+/** The JSON face of {@link AccessService}: what it keeps, and 403, 404 and 400 for what it refuses. */
 class AccessApiControllerTest {
 
     /** A namespace kept in memory; {@code manager} false refuses every call, as the policy does a user. */
@@ -45,6 +50,22 @@ class AccessApiControllerTest {
                 throw new AccessDeniedException(new AccessPrincipal(null, new Namespace("acme"), Set.of()),
                         AccessAction.MANAGE, AccessResource.Namespace.of("acme"));
             }
+        }
+
+        @Override
+        public Map<Email, NamespaceRole> getMembers() {
+            manage();
+            return Map.of();
+        }
+
+        @Override
+        public void setMember(Email member, NamespaceRole role) {
+            manage();
+        }
+
+        @Override
+        public void deleteMember(Email member) {
+            manage();
         }
 
         @Override
@@ -87,24 +108,37 @@ class AccessApiControllerTest {
     }
 
     private final KeptAccess access = new KeptAccess();
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController((ScopedManagement)
-            Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ScopedManagement.class},
-                    (proxy, method, args) -> method.getName().equals("accessManagement") ? access : null))).build();
+    private final ManagementRuntime runtime = (ManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {ManagementRuntime.class}, (proxy, method, args) -> Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[] {ScopedManagement.class},
+                    (scoped, call, none) -> call.getName().equals("accessManagement") ? access : null));
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(
+                    new AccessService(runtime, () -> Scope.of(new Namespace("acme"), UserId.of("carol")))))
+            .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test
     void a_manager_sets_a_group_and_restricts_an_agent_to_it_and_opens_it_again() throws Exception {
         mvc.perform(put("/api/access/groups/support").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"members\":[\"Anna@Acme.example\"]}")).andExpect(status().isNoContent());
+                .content("{\"members\":[\"Anna@Acme.example\"]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("support"))
+                .andExpect(jsonPath("$.members[0]").value("anna@acme.example"));
         mvc.perform(put("/api/access/grants/agents/helpdesk").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isNoContent());
+                .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].grantees[0]").value("group:support"));
 
         mvc.perform(get("/api/access/groups")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.support[0]").value("anna@acme.example"));
+                .andExpect(jsonPath("$[0].name").value("support"))
+                .andExpect(jsonPath("$[0].members[0]").value("anna@acme.example"));
+        mvc.perform(get("/api/access/groups/support")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0]").value("anna@acme.example"));
         mvc.perform(get("/api/access/grants/agents/helpdesk")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].grantees[0]").value("group:support"))
                 .andExpect(jsonPath("$[0].action").value("USE"));
         mvc.perform(delete("/api/access/grants/agents/helpdesk")).andExpect(status().isNoContent());
         mvc.perform(delete("/api/access/groups/support")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/access/groups/support")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/access/groups/support")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/access/grants/agents/helpdesk")).andExpect(status().isNoContent());
 
         assertThat(access.namespace.grants()).isEmpty();
         assertThat(access.namespace.groups()).isEmpty();
@@ -113,9 +147,9 @@ class AccessApiControllerTest {
     @Test
     void an_llm_config_is_granted_by_its_name_and_a_workflow_by_its_id() throws Exception {
         mvc.perform(put("/api/access/grants/llm-configs/opus").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isNoContent());
+                .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isOk());
         mvc.perform(put("/api/access/grants/workflows/payroll").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"grantees\":[\"group:hr\"]}")).andExpect(status().isNoContent());
+                .content("{\"grantees\":[\"group:hr\"]}")).andExpect(status().isOk());
 
         mvc.perform(get("/api/access/grants/llm-configs/opus")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].kind").value("LLM_CONFIG"))

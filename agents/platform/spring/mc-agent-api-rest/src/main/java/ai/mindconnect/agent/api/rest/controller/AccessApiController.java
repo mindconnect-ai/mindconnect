@@ -1,36 +1,27 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import java.util.List;
+
+import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.agent.api.service.GrantEdit;
+import ai.mindconnect.agent.api.service.Group;
+import ai.mindconnect.agent.api.service.GroupEdit;
 import ai.mindconnect.namespace.domain.AccessGrant;
-import ai.mindconnect.namespace.domain.Email;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Collectors;
-
 /**
- * The groups of the request's namespace and the grants on its definitions, as
- * {@link AccessManagement} keeps them: for the namespace's managers and the installation's admins
- * alone (403 for anyone else).
+ * The groups of the request's namespace and the grants on its definitions, as {@link AccessService} keeps
+ * them: for the namespace's managers alone (403 for anyone else). Refusals are answered by {@link ApiErrorAdvice}.
  */
 @Tag(name = "Access", description = "Groups of the namespace, and who may use which agent, tool, MCP server, "
         + "vector store, skill, LLM config or workflow. A definition without grants is open to every member; one with grants is for "
@@ -40,50 +31,36 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/access")
 public class AccessApiController {
 
-    /** The members of a group, by e-mail. */
-    public record GroupRequest(Set<String> members) {}
+    private final AccessService access;
 
-    /** Who may, as {@code group:<name>} and {@code user:<email>}, and what; {@code USE} when left out. */
-    public record GrantRequest(Set<String> grantees, AccessAction action) {}
-
-    private final ScopedManagement management;
-
-    public AccessApiController(ScopedManagement management) {
-        this.management = management;
-    }
-
-    @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<String> denied(AccessDeniedException e) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> refused(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(e.getMessage());
+    public AccessApiController(AccessService access) {
+        this.access = access;
     }
 
     @Operation(summary = "List the groups", description = "Each group of the namespace with its members' addresses.")
     @GetMapping("/groups")
-    public Map<String, Set<String>> groups() {
-        Map<String, Set<String>> groups = new LinkedHashMap<>();
-        access().getGroups().forEach((group, members) -> groups.put(group,
-                members.stream().map(Email::value).collect(Collectors.toCollection(TreeSet::new))));
-        return groups;
+    public List<Group> groups() {
+        return access.getGroups();
+    }
+
+    @Operation(summary = "Read a group", description = "404 for a group the namespace does not have.")
+    @GetMapping("/groups/{group}")
+    public Group group(@PathVariable String group) {
+        return access.getGroup(group);
     }
 
     @Operation(summary = "Set a group's members", description = "Makes the group, or replaces its members.")
     @PutMapping("/groups/{group}")
-    public ResponseEntity<Void> setGroupMembers(@PathVariable String group, @RequestBody GroupRequest request) {
-        Set<String> members = request.members() == null ? Set.of() : request.members();
-        access().setGroupMembers(group, members.stream().map(Email::of).collect(Collectors.toSet()));
-        return ResponseEntity.noContent().build();
+    public Group putGroup(@PathVariable String group, @RequestBody GroupEdit edit) {
+        return access.putGroup(group, edit);
     }
 
-    @Operation(summary = "Delete a group", description = "The grants that named the group name it no longer.")
+    @Operation(summary = "Delete a group", description = "The grants that named the group name it no longer; 404 "
+            + "for a group the namespace does not have.")
     @DeleteMapping("/groups/{group}")
-    public ResponseEntity<Void> deleteGroup(@PathVariable String group) {
-        access().deleteGroup(group);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGroup(@PathVariable String group) {
+        access.deleteGroup(group);
     }
 
     @Operation(summary = "List the grants on a definition",
@@ -93,42 +70,23 @@ public class AccessApiController {
                     + "own; a workflow's restricts its chat tool workflow_<id>.")
     @GetMapping("/grants/{kind}/{name}")
     public List<AccessGrant> grants(@PathVariable String kind, @PathVariable String name) {
-        return access().getGrants(resource(kind, name));
+        return access.getGrants(AccessService.resource(kind, name));
     }
 
     @Operation(summary = "Restrict a definition",
             description = "Only the groups and people named — and the managers — may use and see it. A name with * "
-                    + "stands for every definition of the kind it matches.")
+                    + "stands for every definition of the kind it matches. Answers the grants that cover it now.")
     @PutMapping("/grants/{kind}/{name}")
-    public ResponseEntity<Void> setGrants(@PathVariable String kind, @PathVariable String name,
-                                          @RequestBody GrantRequest request) {
-        access().setGrants(resource(kind, name), request.grantees() == null ? Set.of() : request.grantees(),
-                request.action() == null ? AccessAction.USE : request.action());
-        return ResponseEntity.noContent().build();
+    public List<AccessGrant> putGrant(@PathVariable String kind, @PathVariable String name,
+                                      @RequestBody GrantEdit edit) {
+        return access.putGrant(AccessService.resource(kind, name), edit);
     }
 
-    @Operation(summary = "Open a definition", description = "Takes the grants on the name away: every member may again.")
+    @Operation(summary = "Open a definition", description = "Takes the grants on the name away: every member may "
+            + "again. A definition without grants stays as it is.")
     @DeleteMapping("/grants/{kind}/{name}")
-    public ResponseEntity<Void> clearGrants(@PathVariable String kind, @PathVariable String name) {
-        access().clearGrants(resource(kind, name));
-        return ResponseEntity.noContent().build();
-    }
-
-    private AccessManagement access() {
-        return management.accessManagement();
-    }
-
-    private static AccessResource resource(String kind, String name) {
-        return switch (kind) {
-            case "agents" -> AccessResource.Agent.of(name);
-            case "tools" -> AccessResource.Tool.of(name);
-            case "mcp-servers" -> AccessResource.McpServer.of(name);
-            case "vector-stores" -> AccessResource.VectorStore.of(name);
-            case "skills" -> AccessResource.Skill.of(name);
-            case "llm-configs" -> AccessResource.LlmConfig.of(name);
-            case "workflows" -> AccessResource.Workflow.of(name);
-            default -> throw new IllegalArgumentException("No kind of definition '" + kind
-                    + "': agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows");
-        };
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGrants(@PathVariable String kind, @PathVariable String name) {
+        access.deleteGrants(AccessService.resource(kind, name));
     }
 }
