@@ -17,10 +17,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import java.util.List;
 import java.util.Map;
 
-/**
- * A dialog over the files tab: the file's chats (each opens the chat) and
- * stores (each opens the store).
- */
+/** Vector stores screen, Files tab: the dialog listing a file's chats and stores. */
 final class FileUsageDialogComponent implements UiComponent {
 
     public static final String ID = "vs-file-usage-dialog";

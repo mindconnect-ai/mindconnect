@@ -7,22 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The sidebar entries the extension manifests declare, so an extension needs
- * no {@link AdminMenuContribution} bean for a plain link. A plain user of the
- * namespace gets an entry only when its {@code roles} name {@code USER}.
- *
- * <p>Not a contribution bean: these come after the beans' entries, so a bean's
- * entry wins over a manifest's with the same id.
+ * Admin shell: the sidebar entries the extension manifests declare, after those of the
+ * contribution beans.
  */
 public final class ExtensionMenuContribution {
 
     private ExtensionMenuContribution() {
     }
 
-    /**
-     * The entries for these extensions as they stand: the plain links first, then each grouped entry
-     * as a group of its own, which the layout merges with the others of the same id.
-     */
     public static List<AdminMenuContribution.Entry> entries(List<ExtensionService.Status> statuses, boolean admin) {
         List<AdminMenuContribution.Entry> links = new ArrayList<>();
         List<AdminMenuContribution.Entry> grouped = new ArrayList<>();

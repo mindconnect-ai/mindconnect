@@ -28,9 +28,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
-/**
- * Vector stores screen: the overview with its tabs, the stores made from templates and their contents.
- */
+/** Vector stores screen: the overview with its tabs, the stores and their contents. */
 @UiEndpoint(name = "VectorStore", value = VectorStoreUiService.PAGE, routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreUiService {
 

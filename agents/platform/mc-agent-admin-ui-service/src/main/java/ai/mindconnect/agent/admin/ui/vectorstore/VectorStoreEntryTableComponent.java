@@ -17,10 +17,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/**
- * What a store lists, filtered by a search (name, id or type), one page of
- * it. The search field and the page buttons fetch just this table again.
- */
+/** Vector store detail page, Entries tab: one page of what the store lists, filtered by a search. */
 final class VectorStoreEntryTableComponent implements UiComponent {
 
     public static final String ID = "vs-entries";

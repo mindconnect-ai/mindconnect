@@ -18,24 +18,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The form of one index: a new one, or an existing one to edit. A built-in
- * index opens as the host defines it; saving it moves it for this namespace.
+ * Vector stores screen, Indexes tab: the form of a new or existing index, its fields swapped by
+ * kind and database.
  */
 final class VectorIndexFormPage {
 
-    /** The index uses the database the application has — no URL, user or password to give. */
     public static final String SYSTEM_DATABASE = "system";
-    /** The index names a database of its own by JDBC URL. */
     public static final String OWN_DATABASE = "own";
-
 
     private final IndexView info;
     private final Optional<String> systemDatabase;
 
-    /**
-     * @param info           the index to edit; {@code null} for a new one
-     * @param systemDatabase where the application's own database is; empty when it runs without one
-     */
     public VectorIndexFormPage(IndexView info, Optional<String> systemDatabase) {
         this.info = info;
         this.systemDatabase = systemDatabase;
@@ -53,8 +46,6 @@ final class VectorIndexFormPage {
                 .field(UiField.select("kind", "Kind", (isNew ? IndexKind.PGVECTOR : index.kind()).wireName(), List.of(
                         UiField.Option.of(IndexKind.PGVECTOR.wireName(), "Postgres (pgvector)"),
                         UiField.Option.of(IndexKind.FILE.wireName(), "Files"))).asEditable()
-                        // Switching the kind swaps the fields below: a table and a database for
-                        // pgvector, a directory for files.
                         .onChange(VectorIndexRoutes.kindFields("vs-index-form")))
                 .content(pgvectorGroup(!isNew && !index.isPgvector(), isNew ? null : index.table().orElse(null),
                         isNew || index.url().isEmpty() ? SYSTEM_DATABASE : OWN_DATABASE, systemDatabase))
@@ -70,11 +61,6 @@ final class VectorIndexFormPage {
                 : VectorIndexRoutes.EDIT_FORM.url(index.name()), form);
     }
 
-    /**
-     * The kind or the database select changed: show the fields that now apply, keeping what was typed.
-     *
-     * @param passwordSet whether a password is stored for the index the form names
-     */
     public static UiPatch kindFields(FormBody body, boolean passwordSet, Optional<String> systemDatabase) {
         boolean pgvector = !IndexKind.FILE.wireName().equals(body.str("kind"));
         String database = OWN_DATABASE.equals(body.str("database")) ? OWN_DATABASE : SYSTEM_DATABASE;
@@ -100,7 +86,6 @@ final class VectorIndexFormPage {
                         .hint(systemDatabase.map(where -> "The application's database is " + where + ".")
                                 .orElse("The application runs without Postgres: an index on its database falls "
                                         + "back to files — give it a database of its own."))
-                        // Only a database of its own asks for URL, user and password.
                         .onChange(VectorIndexRoutes.kindFields("vs-index-form")));
         return hide ? group.hidden() : group;
     }

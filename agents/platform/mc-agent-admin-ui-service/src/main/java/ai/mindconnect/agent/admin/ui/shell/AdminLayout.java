@@ -26,9 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds the shared admin-ui chrome (header, side navigation, content) as a
- * semantic-ui {@link UiAppShell}, so no layout CSS lives on our side. Created
- * per request, so the shell reflects who is signed in.
+ * Admin shell: builds the header, side navigation and content of every admin page as a semantic-ui
+ * app shell, per request.
  */
 public final class AdminLayout {
 

@@ -20,7 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * "Test tool" dialog of the tool catalog and of an agent's tools: the input schema, the arguments and the result.
+ * Tool catalog and agent tool screens: the "Test tool" dialog with input schema, arguments and
+ * result.
  */
 public final class ToolTestComponent implements UiComponent {
 

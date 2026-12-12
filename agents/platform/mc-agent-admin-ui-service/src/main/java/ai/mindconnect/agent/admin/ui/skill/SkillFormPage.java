@@ -11,11 +11,7 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
-/**
- * Create/edit form for a stored skill ({@code null} for new). The description
- * is the one line the model sees before loading the skill, so its hint asks
- * for WHEN to use it.
- */
+/** Skills screen: the create/edit form of a stored skill. */
 final class SkillFormPage {
 
     private final Skill skill;

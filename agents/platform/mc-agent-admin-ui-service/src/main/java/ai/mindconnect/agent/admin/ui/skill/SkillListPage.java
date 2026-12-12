@@ -12,11 +12,8 @@ import ai.mindconnect.ui.model.UiList;
 import java.util.List;
 
 /**
- * The skills this installation can offer, stored ones first and the files a
- * user or a project keeps after them.
- *
- * <p>A file-borne skill has no actions: it is edited where it lies, and a
- * Delete button would promise something the admin UI must not do.
+ * Skills screen: the skills this installation can offer, stored ones first, then file-borne ones
+ * without actions.
  */
 public final class SkillListPage {
 

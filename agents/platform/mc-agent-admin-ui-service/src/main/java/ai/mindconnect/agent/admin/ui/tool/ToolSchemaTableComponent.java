@@ -9,19 +9,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * A tool's JSON-Schema parameters as a readable table rather than raw schema JSON.
- */
+/** Tool catalog and agent tool screens: a tool's JSON-Schema parameters as a readable table. */
 public final class ToolSchemaTableComponent {
 
     private ToolSchemaTableComponent() {}
 
-    /** The parameters table, or {@code null} when the schema has no properties to show. */
     public static UiNode render(String id, Object schemaObject) {
         return render(id, schemaObject, "Parameters");
     }
 
-    /** Same, with a caller-chosen table title (e.g. "Config Overrides"). */
     public static UiNode render(String id, Object schemaObject, String title) {
         if (!(schemaObject instanceof Map<?, ?> schema)
                 || !(schema.get("properties") instanceof Map<?, ?> properties)
@@ -47,7 +43,6 @@ public final class ToolSchemaTableComponent {
         return table;
     }
 
-    /** {@code string (a | b)}, {@code array<string>}, {@code string (path)}, … */
     private static String typeOf(Object specObject) {
         if (!(specObject instanceof Map<?, ?> spec)) {
             return "";
@@ -65,7 +60,6 @@ public final class ToolSchemaTableComponent {
         return format.isEmpty() ? type : type + " (" + format + ")";
     }
 
-    /** {@code string (a | b), default: none} — defaults matter for overrides. */
     private static String typeWithDefault(Object specObject) {
         String type = typeOf(specObject);
         if (specObject instanceof Map<?, ?> spec && spec.get("default") != null) {

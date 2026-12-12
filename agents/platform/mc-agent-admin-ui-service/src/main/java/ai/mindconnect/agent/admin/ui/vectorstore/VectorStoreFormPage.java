@@ -10,13 +10,11 @@ import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.List;
 
-/** The form that creates a store from a template, at {@code /admin/vector-stores/stores/new}. */
+/** Vector stores screen: the form that creates a store from a template. */
 final class VectorStoreFormPage {
-
 
     private final List<String> templates;
 
-    /** @param templates the names of the templates a store can be created from */
     public VectorStoreFormPage(List<String> templates) {
         this.templates = templates;
     }

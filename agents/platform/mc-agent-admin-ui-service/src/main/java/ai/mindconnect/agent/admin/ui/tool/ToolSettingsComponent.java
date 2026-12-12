@@ -18,33 +18,26 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Body of the "Settings" modal for one tool: switch it off, let users add it
- * to their own chats, and say what it and its parameters should tell the model.
- *
- * <p>The source's own text sits beside every field, read-only: that makes
- * replacing safe, since an operator sees what they replace and notices when
- * the source has moved on.
+ * Tool catalog screen: the "Settings" dialog of one tool, switched off, addable by users, and its
+ * description overrides beside the source's text.
  */
 final class ToolSettingsComponent implements UiComponent {
 
-    /** The field that says whether users may add the tool to their own chats. */
     public static final String USERS_MAY_ADD = "usersMayAdd";
 
     private final String toolName;
     private final ToolSettings settings;
-    /** What the tool says about itself, before any override. */
     private final String sourceDescription;
-    /** parameter name → the source's description (may be blank). */
-    private final Map<String, String> sourceParameters;
+    private final Map<String, String> sourceDescriptionByParameter;
     private final String message;
 
     public ToolSettingsComponent(String toolName, ToolSettings settings,
-                                 String sourceDescription, Map<String, String> sourceParameters,
+                                 String sourceDescription, Map<String, String> sourceDescriptionByParameter,
                                  String message) {
         this.toolName = toolName;
         this.settings = settings == null ? ToolSettings.none() : settings;
         this.sourceDescription = sourceDescription;
-        this.sourceParameters = sourceParameters == null ? Map.of() : sourceParameters;
+        this.sourceDescriptionByParameter = sourceDescriptionByParameter == null ? Map.of() : sourceDescriptionByParameter;
         this.message = message;
     }
 
@@ -83,16 +76,15 @@ final class ToolSettingsComponent implements UiComponent {
                 .hint("Empty means: use the text above. This is what the model reads when it "
                         + "decides whether to call the tool."));
 
-        // Source parameters plus stored ones: saving replaces the whole map, so what is not rendered is lost.
-        Set<String> parameters = new LinkedHashSet<>(sourceParameters.keySet());
-        parameters.addAll(settings.parameterDescriptions().keySet());
-        parameters.forEach(parameter -> {
+        Set<String> sourceAndStoredParameters = new LinkedHashSet<>(sourceDescriptionByParameter.keySet());
+        sourceAndStoredParameters.addAll(settings.parameterDescriptions().keySet());
+        sourceAndStoredParameters.forEach(parameter -> {
             String current = settings.parameterDescriptions().get(parameter);
-            String sourceText = sourceParameters.get(parameter);
+            String sourceText = sourceDescriptionByParameter.get(parameter);
             form.field(UiField.textarea(parameterField(parameter),
                             "Parameter \"" + parameter + "\"", current)
                     .asEditable()
-                    .hint(hintFor(parameter, sourceText)));
+                    .hint(whatEmptyingMeans(parameter, sourceText)));
         });
 
         form.action(UiAction.primary("save", "Save").icon("save")
@@ -112,12 +104,8 @@ final class ToolSettingsComponent implements UiComponent {
         return stack;
     }
 
-    /**
-     * What emptying this field would mean. An override for a parameter the
-     * tool no longer has is named, or it would sit in the store forever unexplained.
-     */
-    private String hintFor(String parameter, String sourceText) {
-        if (!sourceParameters.containsKey(parameter)) {
+    private String whatEmptyingMeans(String parameter, String sourceText) {
+        if (!sourceDescriptionByParameter.containsKey(parameter)) {
             return "The tool has no such parameter (any more) — this override does nothing. "
                     + "Empty the field to drop it.";
         }
@@ -126,24 +114,21 @@ final class ToolSettingsComponent implements UiComponent {
                 : "Empty means: \"" + sourceText + "\"";
     }
 
-    /** Whether users may add {@code toolName}: what was stored, else the installation's read-only default. */
     public static boolean usersMayAdd(String toolName, ToolSettings settings) {
         return settings.usersMayAdd() != null ? settings.usersMayAdd() : UserToolPolicy.DEFAULT.contains(toolName);
     }
 
-    /** Parameter fields travel under a prefix so the controller can tell them apart. */
     public static String parameterField(String parameter) {
         return "param." + parameter;
     }
 
-    /** The parameter descriptions out of a submitted form, by parameter name. */
     public static Map<String, String> parametersFrom(Map<String, Object> body) {
-        Map<String, String> parameters = new LinkedHashMap<>();
+        Map<String, String> submittedDescriptionByParameter = new LinkedHashMap<>();
         body.forEach((key, value) -> {
             if (key.startsWith("param.") && value != null && !value.toString().isBlank()) {
-                parameters.put(key.substring("param.".length()), value.toString().trim());
+                submittedDescriptionByParameter.put(key.substring("param.".length()), value.toString().trim());
             }
         });
-        return parameters;
+        return submittedDescriptionByParameter;
     }
 }

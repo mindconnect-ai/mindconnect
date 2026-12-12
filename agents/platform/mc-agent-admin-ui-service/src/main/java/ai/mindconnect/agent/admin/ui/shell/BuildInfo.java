@@ -7,11 +7,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
-/**
- * What this server build is, for the version label in the sidebar and the
- * About dialog. Everything comes out of the jar (build-info, git.properties,
- * CHANGELOG.md); an IDE run has none of them, so there is no label.
- */
+/** Admin shell: what this server build is, for the sidebar's version label and the About dialog. */
 public class BuildInfo {
 
     private static final DateTimeFormatter MINUTE_UTC =
@@ -23,10 +19,6 @@ public class BuildInfo {
     private final String branch;
     private final String changelog;
 
-    /**
-     * @param version the build's version; null when nothing was packaged, as in a run from the IDE
-     * @param commit  the short commit id; null without git.properties
-     */
     public BuildInfo(String version, Instant time, String commit, String branch) {
         this.version = version;
         this.time = time;
@@ -35,7 +27,6 @@ public class BuildInfo {
         this.changelog = readChangelog();
     }
 
-    /** False for a run straight from the IDE, where nothing was packaged. */
     public boolean isKnown() {
         return version != null;
     }
@@ -44,10 +35,6 @@ public class BuildInfo {
         return version;
     }
 
-    /**
-     * Short, to fit the sidebar: {@code v0.3.1} for a release,
-     * {@code 0.3.1-SNAPSHOT · dd8d540} for a snapshot; the branch only in the dialog.
-     */
     public String label() {
         String version = version();
         if (version == null) return null;
@@ -69,12 +56,8 @@ public class BuildInfo {
         return branch;
     }
 
-    /**
-     * {@code [<version>]} for a release, {@code [Unreleased]} for a snapshot;
-     * null when the jar carries no changelog.
-     */
     public String changelogSection() {
-        return changelog == null || version() == null ? null : section(changelog, version());
+        return changelog == null || version() == null ? null : changelogSectionOf(changelog, version());
     }
 
     private static String readChangelog() {
@@ -87,14 +70,12 @@ public class BuildInfo {
         }
     }
 
-    /** One section of a Keep-a-Changelog file; the heading line is kept. */
-    static String section(String changelog, String version) {
+    static String changelogSectionOf(String changelog, String version) {
         String heading = version.endsWith("-SNAPSHOT") ? "## [Unreleased]" : "## [" + version + "]";
-        String out = between(changelog, heading);
-        // A release built by hand still has [Unreleased]: the release workflow does the renaming.
+        String out = headingAndBodyUntilNextVersion(changelog, heading);
         if (out.isEmpty() && !version.endsWith("-SNAPSHOT")) {
             heading = "## [Unreleased]";
-            out = between(changelog, heading);
+            out = headingAndBodyUntilNextVersion(changelog, heading);
         }
         if (out.isEmpty()) return heading + "\n\nNo such section in the changelog this build carries.";
         if (out.lines().skip(1).allMatch(String::isBlank)) {
@@ -103,8 +84,7 @@ public class BuildInfo {
         return out.strip();
     }
 
-    /** The heading line and everything up to the next version heading; empty when absent. */
-    private static String between(String changelog, String heading) {
+    private static String headingAndBodyUntilNextVersion(String changelog, String heading) {
         StringBuilder out = new StringBuilder();
         boolean inside = false;
         for (String line : changelog.split("\\R")) {

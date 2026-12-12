@@ -33,10 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/**
- * Catalog of every tool the runtime can provide, so an operator can see what
- * is available without opening an agent; its test and settings dialogs.
- */
+/** Tool catalog screen: every tool the runtime can provide, with its test and settings dialogs. */
 @UiEndpoint(name = "ToolCatalog", value = "/admin/api/tools", routes = "ai.mindconnect.agent.admin.ui.route")
 public class ToolCatalogUiService {
 

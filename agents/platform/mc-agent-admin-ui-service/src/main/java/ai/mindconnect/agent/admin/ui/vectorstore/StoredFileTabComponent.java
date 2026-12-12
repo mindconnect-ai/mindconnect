@@ -16,15 +16,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The files tab of the vector stores overview: the file store's raw uploads, addressed by id and independent of any
- * store, with where each is used and an upload into the store.
+ * Vector stores screen, Files tab: the stored files the caller may read, where each is used, and
+ * the upload.
  */
 final class StoredFileTabComponent implements UiComponent {
 
     private final List<StoredFile> files;
     private final FileUsage fileUsage;
 
-    /** @param files the stored files the caller may read */
     public StoredFileTabComponent(List<StoredFile> files, FileUsage fileUsage) {
         this.files = files;
         this.fileUsage = fileUsage;
@@ -61,7 +60,7 @@ final class StoredFileTabComponent implements UiComponent {
                     "size", FileUsageDialogComponent.readableSize(f.size()),
                     "created", f.createdAt() == null ? "" : f.createdAt().toString()
                             .replace("T", " ").substring(0, 16),
-                    "used", usedIn(f.id().value())));
+                    "used", usageSummary(f.id().value())));
         }
         var upload = UiUpload
                 .of("vs-files-upload", "Upload to file store")
@@ -74,8 +73,7 @@ final class StoredFileTabComponent implements UiComponent {
                 .child(table).child(upload);
     }
 
-    /** "2 chats · 1 store", or a dash for a file nothing lists. */
-    private String usedIn(String fileId) {
+    private String usageSummary(String fileId) {
         int c = fileUsage.chatsOf(fileId).size();
         int s = fileUsage.storesOf(fileId).size();
         if (c == 0 && s == 0) return "—";

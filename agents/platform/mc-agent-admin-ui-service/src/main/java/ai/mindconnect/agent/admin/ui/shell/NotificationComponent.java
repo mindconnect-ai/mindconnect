@@ -14,9 +14,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The notification bell in the header and its panel. Shaped like
- * {@link TaskMonitorComponent}: fixed ids, replaced in place. Rendered per page,
- * not streamed, because it changes only when the user acts.
+ * Admin shell: the notification bell in the header and its panel, with fixed ids replaced in
+ * place.
  */
 public final class NotificationComponent {
 

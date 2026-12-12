@@ -12,8 +12,8 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
 /**
- * The task manager behind the header's task badge. While it is open the user
- * stream keeps it current, so there is no refresh button and nothing to poll.
+ * Admin shell: the task manager dialog behind the header's task badge, and cancelling the caller's
+ * own tasks.
  */
 @UiEndpoint(name = "TaskMonitor", value = TaskMonitorComponent.OPEN_URL, routes = "ai.mindconnect.agent.admin.ui.route")
 public class TaskMonitorUiService {
@@ -32,11 +32,6 @@ public class TaskMonitorUiService {
                 TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, scope.namespace()), user.value()));
     }
 
-
-    /**
-     * The caller's own tasks only. The board is not re-sent here: the stream
-     * delivers the resulting snapshot to every tab, this one included.
-     */
     @UiPost("/{taskId}/cancel")
     public UiPatch cancel(String taskId, @UiValue UserId user) {
         TaskMonitor.CancelResult result = monitor.cancel(taskId, user.value());

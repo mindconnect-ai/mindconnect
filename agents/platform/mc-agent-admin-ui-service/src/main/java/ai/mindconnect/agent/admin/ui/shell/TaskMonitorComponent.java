@@ -25,9 +25,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The task manager's header badge and dialog body. Both are addressed by fixed
- * ids, so one {@link #livePatch} updates the badge on every page and the dialog
- * when open; on a closed dialog the client drops the REPLACE.
+ * Admin shell: the task manager's header badge and dialog body, updated in place by the live patch
+ * on every page.
  */
 public final class TaskMonitorComponent {
 

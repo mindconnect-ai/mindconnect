@@ -19,10 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * The chunks of a store's entries — of one entry when one is chosen — whose
- * text contains the search, one page of them, as the index has them.
- */
+/** Vector store detail page, Chunks tab: one page of the chunks whose text contains the search. */
 final class VectorStoreChunkTableComponent implements UiComponent {
 
     public static final String ID = "vs-chunks";

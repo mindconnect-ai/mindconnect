@@ -25,8 +25,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * The vector stores overview at {@code /admin/vector-stores}: templates,
- * indexes, stores and the caller's stored files, one tab each.
+ * Vector stores screen: the overview at /admin/vector-stores with the Templates, Indexes, Stores
+ * and Files tabs.
  */
 final class VectorStoreOverviewPage {
 
@@ -40,13 +40,6 @@ final class VectorStoreOverviewPage {
     private final FileUsage fileUsage;
     private final String tab;
 
-    /**
-     * @param indexes            every index the namespace can use; ignored when they could not be listed
-     * @param indexesUnavailable why the indexes could not be listed; {@code null} when they could
-     * @param stores             the stores the caller may see
-     * @param files              the stored files the caller may read
-     * @param tab                the tab that opens — after an action, the one it happened in
-     */
     public VectorStoreOverviewPage(List<VectorStoreTemplate> templates, List<IndexView> indexes,
                                    String indexesUnavailable, List<StoreSummary> stores, List<StoredFile> files,
                                    FileUsage fileUsage, String tab) {
@@ -66,7 +59,6 @@ final class VectorStoreOverviewPage {
 
         UiList header = header(tab);
 
-        // Each tab click fetches the header whose action fits that tab.
         UiSection tabSection = UiSection.of("vs-page", null);
         tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
                 .onClick(VectorStoreRoutes.header("templates")));
@@ -82,11 +74,6 @@ final class VectorStoreOverviewPage {
         return UiPage.of(VectorStoreRoutes.LIST.url(), page);
     }
 
-    /**
-     * A UiList with no items on purpose: it renders the same icon, title and
-     * action bar as the other screens, which UiSection cannot. The action
-     * follows the active tab; Files has none.
-     */
     public static UiList header(String tab) {
         UiList header = UiList.of(HEADER_ID, "Vector Stores").icon("database");
         String active = tab == null ? "templates" : tab;
@@ -155,7 +142,6 @@ final class VectorStoreOverviewPage {
         return table;
     }
 
-    /** Every index the namespace can use: where it lives, which templates name it. */
     private UiNode indexesTable() {
         if (indexesUnavailable != null) {
             return UiText.of("vs-indexes", "The indexes cannot be listed: " + indexesUnavailable)

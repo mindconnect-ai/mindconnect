@@ -13,10 +13,8 @@ import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import java.util.List;
 
 /**
- * The form of one template: a new one, or an existing one to edit. The
- * built-in template is not a file but the {@code mindconnect.vector-store.*}
- * properties, so it opens as an unnamed copy: name the copy and it becomes a
- * template of its own.
+ * Vector stores screen, Templates tab: the form of a new or existing template, the built-in one
+ * opening as an unnamed copy.
  */
 final class VectorStoreTemplateFormPage {
 
@@ -24,18 +22,11 @@ final class VectorStoreTemplateFormPage {
             + "' is the built-in template: it follows the mindconnect.vector-store.* properties "
             + "(embedding config: mindconnect.vector-store.embedding-config) and cannot be changed here.";
 
-
     private final VectorStoreTemplate template;
     private final boolean builtIn;
     private final List<String> embeddingConfigs;
     private final List<String> indexes;
 
-    /**
-     * @param template         the template to edit; {@code null} for a new one
-     * @param builtIn          whether {@code template} is the built-in one, opened as a copy
-     * @param embeddingConfigs the names of the LLM configs an embedding config can be chosen from
-     * @param indexes          the names of the indexes a template can keep its chunks in
-     */
     public VectorStoreTemplateFormPage(VectorStoreTemplate template, boolean builtIn, List<String> embeddingConfigs,
                                        List<String> indexes) {
         this.template = template;
@@ -54,7 +45,6 @@ final class VectorStoreTemplateFormPage {
                 .field(UiField.text("name", "Name", isNew ? null : t.name()).asEditable()
                         .hint(builtIn ? BUILT_IN_NOTE + " Give this copy a name to save it as a template of your own."
                                 : "Unique template name, e.g. knowledge or chat-uploads"))
-                // The version this form was opened with (0 for new): the save is refused if it changed since.
                 .field(UiField.hidden("version",
                         isNew ? "0" : t.version().map(String::valueOf).orElse("0")))
                 .field(UiField.select("embeddingConfig", "Embedding Config",

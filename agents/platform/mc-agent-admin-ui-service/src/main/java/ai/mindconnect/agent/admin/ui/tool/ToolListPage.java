@@ -18,11 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Read-only catalog of every tool the runtime's
- * {@link ai.mindconnect.agent.tool.port.out.ToolRegistry} knows: what is
- * available to wire onto an agent.
- */
+/** Tool catalog screen: the read-only list of every tool the tool registry knows. */
 public final class ToolListPage {
 
     public static final String NAVIGATE = "/admin/tools";

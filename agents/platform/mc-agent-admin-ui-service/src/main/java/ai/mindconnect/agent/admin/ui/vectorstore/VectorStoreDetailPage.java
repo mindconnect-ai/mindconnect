@@ -17,14 +17,8 @@ import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.ui.model.UiUpload;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 
-/**
- * The store: its settings, an upload when it has an ingestion workflow, and
- * three tabs — the entries it lists, the chunks they were cut into, and a
- * test search. Entries and chunks search and page on the server; the
- * search field and the page buttons fetch just their table again.
- */
+/** Vector store detail page: settings, upload, and the Entries, Chunks and Search tabs. */
 final class VectorStoreDetailPage {
-
 
     private final String name;
     private final VectorStoreDefinition definition;
@@ -37,12 +31,6 @@ final class VectorStoreDetailPage {
     private UiNode searchResult;
     private String message;
 
-    /**
-     * @param index      the index the store's chunks are kept in
-     * @param location   where that index is, or why that cannot be said
-     * @param entryTable the entries tab's table, or what stands in its place
-     * @param chunkTable the chunks tab's table, or what stands in its place
-     */
     public VectorStoreDetailPage(String name, VectorStoreDefinition definition, String index, String location,
                                  UiNode entryTable, UiNode chunkTable) {
         this.name = name;
@@ -53,20 +41,17 @@ final class VectorStoreDetailPage {
         this.chunkTable = chunkTable;
     }
 
-    /** The tab that opens; the entries tab when none is named. */
     public VectorStoreDetailPage opening(String tab) {
         this.tab = tab;
         return this;
     }
 
-    /** The test search that was just run: its query stays in the field, its result shows under it. */
     public VectorStoreDetailPage searched(String lastQuery, UiNode searchResult) {
         this.lastQuery = lastQuery;
         this.searchResult = searchResult;
         return this;
     }
 
-    /** What an upload came to, shown above the tabs. */
     public VectorStoreDetailPage saying(String message) {
         this.message = message;
         return this;

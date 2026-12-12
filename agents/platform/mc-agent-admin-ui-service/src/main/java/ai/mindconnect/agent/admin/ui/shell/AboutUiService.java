@@ -12,8 +12,8 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
 /**
- * The About dialog behind the version label at the foot of the sidebar: what
- * build this is and what it changes.
+ * Admin shell: the About dialog behind the sidebar's version label, what build this is and what it
+ * changes.
  */
 @UiEndpoint(name = "About", value = AboutUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class AboutUiService {
@@ -32,7 +32,6 @@ public class AboutUiService {
     public UiPatch open() {
         return DialogPatch.open(DIALOG_ID, info.isKnown() ? "Version " + info.version() : "About", body());
     }
-
 
     private UiStack body() {
         var build = UiDetail.of("about-build", "This server");

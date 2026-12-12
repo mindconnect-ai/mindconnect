@@ -18,10 +18,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * The templates tab of the vector stores screen: the policies — embedding
- * config, index, ingestion workflow — stores are created from.
- */
+/** Vector stores screen, Templates tab: the endpoints of the templates stores are created from. */
 @UiEndpoint(name = "VectorStoreTemplate", value = "/admin/vector-stores/templates",
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreTemplateUiService {

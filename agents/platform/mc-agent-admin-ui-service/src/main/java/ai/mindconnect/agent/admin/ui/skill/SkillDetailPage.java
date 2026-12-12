@@ -13,12 +13,8 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 
 /**
- * One skill, read-only: what the model is told about it, and the
- * instructions it gets when it loads it. Edit and Delete only for a stored
- * skill — one read off disk is edited in its file.
- *
- * <p>Instructions render as Markdown in their own card: a detail field would
- * flatten them into one run-on paragraph.
+ * Skills screen: one skill, read-only, with what the model is told and its instructions as
+ * Markdown.
  */
 final class SkillDetailPage {
 

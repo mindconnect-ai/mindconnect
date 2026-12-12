@@ -24,9 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The files tab of the vector stores screen: the stored files the Files API
- * gives the signed-in user — their own and those stored before creators were
- * recorded. Only a file's uploader deletes it.
+ * Vector stores screen, Files tab: the endpoints that list, upload, show and delete the user's
+ * stored files.
  */
 @UiEndpoint(name = "StoredFile", value = StoredFileUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class StoredFileUiService {

@@ -6,8 +6,8 @@ import ai.mindconnect.ui.model.UiIFrame;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
- * The "API" section: the runtime's REST API in the bundled Swagger UI, embedded
- * so it lives inside the admin shell instead of being a bare page.
+ * Admin shell, "API" section: the runtime's REST API in the bundled Swagger UI, embedded in the
+ * admin shell.
  */
 @UiEndpoint(name = "ApiExplorer", value = ApiExplorerUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class ApiExplorerUiService {

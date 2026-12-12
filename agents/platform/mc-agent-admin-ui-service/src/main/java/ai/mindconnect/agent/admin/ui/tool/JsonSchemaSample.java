@@ -8,10 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Generates an example JSON payload from a JSON-Schema {@code Map} (the shape
- * returned by {@code Tool.parametersSchema()}). Used to pre-fill the tool-test
- * arguments box with a skeleton the admin can edit, instead of an empty
- * {@code {}}. Best-effort and intentionally simple.
+ * Tool test dialog: generates an example JSON payload from a tool's parameter schema to prefill
+ * the arguments box.
  */
 final class JsonSchemaSample {
 
@@ -19,10 +17,6 @@ final class JsonSchemaSample {
 
     private JsonSchemaSample() {}
 
-    /**
-     * Returns a pretty-printed example JSON object for {@code schema}, or
-     * {@code "{}\n"} when the schema is null/empty or has no properties.
-     */
     static String example(Map<String, Object> schema, ObjectMapper json) {
         Object value = sample(schema, 0);
         if (!(value instanceof Map<?, ?> m) || m.isEmpty()) {
@@ -44,7 +38,7 @@ final class JsonSchemaSample {
         if (enumVals instanceof List<?> l && !l.isEmpty()) return l.get(0);
         if (enumVals instanceof Object[] a && a.length > 0) return a[0];
 
-        String type = asType(schema.get("type"));
+        String type = firstTypeOfStringOrArray(schema.get("type"));
         return switch (type == null ? "" : type) {
             case "object" -> objectSample(schema, depth);
             case "array" -> arraySample(schema, depth);
@@ -76,8 +70,7 @@ final class JsonSchemaSample {
         return out;
     }
 
-    /** JSON-Schema {@code type} can be a string or an array of strings. */
-    private static String asType(Object type) {
+    private static String firstTypeOfStringOrArray(Object type) {
         if (type instanceof String s) return s;
         if (type instanceof List<?> l && !l.isEmpty()) return String.valueOf(l.get(0));
         if (type instanceof Object[] a && a.length > 0) return String.valueOf(a[0]);

@@ -18,17 +18,8 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The notification panel behind the header's bell. Everything here acts on
- * the caller's own notices: an id that is not theirs is answered like one that
- * does not exist.
- *
- * <p>Opening the panel marks what is in it as read — that is what opening it
- * means — so the bell loses its count in the same patch that shows the list.
- * Dismissing keeps the entry but takes it off the list; see
- * {@link ai.mindconnect.user.domain.Notification}.
- *
- * <p>The service is looked up per call: a host may define it after this one.
- * Without it the panel is not found.
+ * Admin shell: the notification panel behind the bell, opening, dismissing and acting on the
+ * caller's own notices.
  */
 @UiEndpoint(name = "Notification", value = NotificationComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NotificationUiService {
@@ -40,24 +31,22 @@ public class NotificationUiService {
         this.notifications = notifications;
     }
 
-    /** @throws DomainException NOT_FOUND on a host without notifications */
-    private NotificationService notifications() {
+    private NotificationService notificationsOrNotFound() {
         return notifications.get().orElseThrow(() -> DomainException.notFound("Notifications", "panel"));
     }
 
     @UiGet
     public UiPatch open(@UiValue UserId id) {
-        var list = notifications().open(id);
-        notifications().markAllRead(id);
+        var list = notificationsOrNotFound().open(id);
+        notificationsOrNotFound().markAllRead(id);
         return DialogPatch.open(NotificationComponent.DIALOG_ID, "Notifications",
                         NotificationComponent.body(list, clock.instant()))
                 .patch(UiPatch.Operation.replace(NotificationComponent.BADGE_ID, badge(id)));
     }
 
-
     @UiPost("/{id}/dismiss")
     public UiPatch dismiss(String id, @UiValue UserId me) {
-        boolean dismissed = notifications().dismiss(me, NotificationId.of(id));
+        boolean dismissed = notificationsOrNotFound().dismiss(me, NotificationId.of(id));
         UiPatch patch = redraw(me);
         return dismissed ? patch
                 : patch.toast(UiToast.info("That notification is already gone.").title("Nothing to dismiss"));
@@ -65,25 +54,21 @@ public class NotificationUiService {
 
     @UiPost("/dismiss-all")
     public UiPatch dismissAll(@UiValue UserId me) {
-        int count = notifications().dismissAll(me);
+        int count = notificationsOrNotFound().dismissAll(me);
         return redraw(me).toast(count == 0
                 ? UiToast.info("There was nothing on the list.").title("Nothing to dismiss")
                 : UiToast.success(count == 1 ? "One notification dismissed."
                         : count + " notifications dismissed.").title("List cleared"));
     }
 
-    /**
-     * A notice cleared because its condition went away disappears on the next
-     * sign-in, so this redraw is only ever about what the user just did.
-     */
     private UiPatch redraw(UserId user) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(NotificationComponent.BODY_ID,
-                        NotificationComponent.body(notifications().open(user), clock.instant())))
+                        NotificationComponent.body(notificationsOrNotFound().open(user), clock.instant())))
                 .patch(UiPatch.Operation.replace(NotificationComponent.BADGE_ID, badge(user)));
     }
 
     private UiNode badge(UserId user) {
-        return NotificationComponent.badge(notifications().unreadCount(user), notifications().hasActionRequired(user));
+        return NotificationComponent.badge(notificationsOrNotFound().unreadCount(user), notificationsOrNotFound().hasActionRequired(user));
     }
 }

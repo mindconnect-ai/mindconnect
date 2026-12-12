@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.vectorstore.domain.StoreScope;
 
-/** A store's scope as the vector store screens show it: {@code GLOBAL}, or {@code SESSION}/{@code AGENT} and whose. */
+/** Vector stores screen: a store's scope as shown, GLOBAL or SESSION/AGENT and whose. */
 final class StoreScopeLabel {
 
     private StoreScopeLabel() {

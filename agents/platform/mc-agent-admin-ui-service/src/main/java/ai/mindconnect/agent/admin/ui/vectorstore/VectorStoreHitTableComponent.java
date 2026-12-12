@@ -13,7 +13,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Search hits as a table: score, provenance, every metadata key, text. */
+/**
+ * Vector store detail page, Search tab: the search hits as a table of score, provenance, metadata
+ * and text.
+ */
 final class VectorStoreHitTableComponent implements UiComponent {
 
     public static final String ID = "vs-search-result";
@@ -24,7 +27,6 @@ final class VectorStoreHitTableComponent implements UiComponent {
         this.hits = hits;
     }
 
-    /** What stands in the table's place when the search itself failed. */
     public static UiNode failed(String reason) {
         return UiText.of(ID, "Search failed: " + reason).withCssClass("task-card-body");
     }
@@ -39,15 +41,14 @@ final class VectorStoreHitTableComponent implements UiComponent {
         if (hits.isEmpty()) {
             return UiText.of(ID, "No results (store empty, or all hits below Min Score).");
         }
-        // Metadata keys vary per chunk: the columns are the union.
-        Set<String> metaKeys = new TreeSet<>();
-        hits.forEach(h -> metaKeys.addAll(h.metadata().keySet()));
+        Set<String> metadataKeysOfAllHits = new TreeSet<>();
+        hits.forEach(h -> metadataKeysOfAllHits.addAll(h.metadata().keySet()));
 
         UiTable table = UiTable.of(ID, "Results (" + hits.size() + ")").stackOnMobile(true)
                 .column(UiTable.Column.text("rank", "#"))
                 .column(UiTable.Column.text("score", "Score"))
                 .column(UiTable.Column.text("chunk", "Chunk"));
-        for (String key : metaKeys) {
+        for (String key : metadataKeysOfAllHits) {
             table.column(UiTable.Column.text("m-" + key, CollapsibleGroup.capitalize(key)));
         }
         table.column(UiTable.Column.text("text", "Text"));
@@ -59,7 +60,7 @@ final class VectorStoreHitTableComponent implements UiComponent {
             row.put("rank", String.valueOf(rank++));
             row.put("score", String.format("%.3f", hit.score()));
             row.put("chunk", hit.metadata().getOrDefault("file", hit.entityId()) + " #" + hit.ordinal());
-            for (String key : metaKeys) {
+            for (String key : metadataKeysOfAllHits) {
                 row.put("m-" + key, hit.metadata().getOrDefault(key, ""));
             }
             row.put("text", firstChars(hit.text()));
