@@ -121,7 +121,7 @@ class BrandingHtmlTest {
 
     @Test
     void the_shipped_spa_shell_carries_the_anchors() throws IOException {
-        String shell = resource("static/index.html");
+        String shell = resource("shell/index.html");
 
         assertThat(shell).contains("data-default-theme=\"");
         assertThat(shell).contains("<title>");
@@ -134,7 +134,7 @@ class BrandingHtmlTest {
 
     @Test
     void the_shipped_login_page_carries_the_anchors() throws IOException {
-        String login = resource("static/login.html");
+        String login = resource("shell/login.html");
 
         assertThat(login).contains("<h1 id=\"brand-title\">");
         assertThat(BrandingHtml.apply(login, branding(), "Sign in — ACME Assistants"))

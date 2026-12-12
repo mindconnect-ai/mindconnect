@@ -98,6 +98,8 @@ class AdminUiEndpointsOverHttpTest {
     private static final Namespace ACME = new Namespace("acme");
     private static final String REFUSING = "/admin/api/test/refusing";
     private static final String CSRF = "test-csrf-token";
+    private static final String CONTROLLER_SCREEN = "/admin/test/controller-screen";
+    private static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
     private static final AtomicReference<Path> DATA = new AtomicReference<>();
 
     @DynamicPropertySource
@@ -125,6 +127,15 @@ class AdminUiEndpointsOverHttpTest {
                 SCOPE_SEEN.set(scope.namespace());
                 return next.handle(request);
             };
+        }
+
+        /** A screen an annotated controller still serves, as an extension's are; found by the component scan. */
+        @org.springframework.web.bind.annotation.RestController
+        static class ControllerScreen {
+            @org.springframework.web.bind.annotation.GetMapping(CONTROLLER_SCREEN)
+            ai.mindconnect.ui.model.UiPage screen() {
+                return ai.mindconnect.ui.model.UiPage.of(CONTROLLER_SCREEN, ai.mindconnect.ui.model.UiText.of("jobs"));
+            }
         }
 
         @Bean
@@ -176,6 +187,66 @@ class AdminUiEndpointsOverHttpTest {
     void theSameUrlFilterStillForwardsTheScreensAddress() throws Exception {
         mvc.perform(inAcme(get("/admin/agents")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(forwardedUrl("/admin/api/agents"));
+    }
+
+    @Test
+    void aBrowserLoadingAScreenGetsTheBrandedShell_theAppGetsThePage() throws Exception {
+        MockHttpSession session = signedIn("ann");
+        for (String screen : List.of("/admin/api/agents", "/chat/api", "/mcp-gateway", CONTROLLER_SCREEN)) {
+            mvc.perform(inAcme(get(screen)).session(session).header(HttpHeaders.ACCEPT, BROWSER))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                    .andExpect(content().string(containsString("/js/app.js")))
+                    .andExpect(content().string(containsString("<title>")));
+        }
+        mvc.perform(inAcme(get(CONTROLLER_SCREEN)).session(session).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("page"));
+    }
+
+    @Test
+    void theEntryAddressesAnswerSignedOut() throws Exception {
+        mvc.perform(get("/").header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/chat"));
+        for (String login : List.of("/login", "/login.html")) {
+            mvc.perform(get(login).header(HttpHeaders.ACCEPT, BROWSER))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                    .andExpect(content().string(containsString("<title>Sign in \u2014 ")))
+                    .andExpect(content().string(containsString("id=\"brand-title\"")));
+        }
+        mvc.perform(get("/admin/agents").header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
+        mvc.perform(get("/auth/callback").header(HttpHeaders.ACCEPT, "text/html"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
+    }
+
+    @Test
+    void theNoAccessPageIsA403InTheBrandingWithTheReloginNote() throws Exception {
+        mvc.perform(get("/no-access").session(signedIn("bob")).header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("Sorry \u2014 you are not registered here.")))
+                .andExpect(content().string(containsString("<title>No access \u2014 ")))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.startsWith("mc-relogin=1; Path=/; Max-Age=600;"),
+                                containsString("HttpOnly"), containsString("SameSite=Lax")))));
+        mvc.perform(get("/no-access").header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void creatingAPersonalNamespaceNeedsASignInAndTheCsrfToken() throws Exception {
+        mvc.perform(post("/no-access/personal").session(signedIn("bob")))
+                .andExpect(status().isForbidden());
+        mvc.perform(withCsrf(post("/no-access/personal")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(withCsrf(post("/no-access/personal")).session(signedIn("bob")))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/"));
     }
 
     @Test

@@ -8,6 +8,7 @@ import ai.mindconnect.agent.admin.ui.extension.ExtensionUiService;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
 import ai.mindconnect.agent.admin.ui.migration.MigrationUiService;
 import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
+import ai.mindconnect.agent.admin.ui.namespace.FormToken;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.shell.AboutUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
@@ -23,12 +24,13 @@ import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.web.csrf.CsrfToken;
 
 import java.util.List;
 
 /**
- * Admin UI: the Spring side of the @UiEndpoint services, the caller, the admin shell around a
- * screen and the answer to a refusal.
+ * Admin UI: the Spring side of the @UiEndpoint services, the caller, the form token, the admin shell
+ * around a screen and the answer to a refusal.
  */
 @Configuration
 public class UiEndpointConfig {
@@ -44,6 +46,12 @@ public class UiEndpointConfig {
     @Bean
     UiRequestCustomizer callerOfTheRequest(CurrentUsers currentUsers) {
         return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(currentUsers));
+    }
+
+    @Bean
+    UiRequestCustomizer formTokenOfTheRequest() {
+        return (http, request) -> request.value(FormToken.class, () -> http.getAttribute(CsrfToken.class.getName())
+                instanceof CsrfToken token ? new FormToken(token.getParameterName(), token.getToken()) : null);
     }
 
     @Bean

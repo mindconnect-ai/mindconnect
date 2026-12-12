@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.namespaces;
 
+import ai.mindconnect.agent.admin.ui.namespace.NoAccessUiService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.security.SecurityCurrentUserResolver;
 import jakarta.servlet.FilterChain;
@@ -20,11 +21,11 @@ import java.util.Objects;
  */
 public class NamespaceOnboardingFilter extends OncePerRequestFilter {
 
-    public static final String NO_ACCESS = "/no-access";
+    public static final String NO_ACCESS = NoAccessUiService.PAGE;
 
     static final String ONBOARDED_SESSION_ATTRIBUTE = "mindconnect.namespace.onboarded";
 
-    public static final String RELOGIN_COOKIE = "mc-relogin";
+    public static final String RELOGIN_COOKIE = NoAccessUiService.RELOGIN_COOKIE;
 
     private static final List<String> OPEN_WITHOUT_NAMESPACE = List.of(
             NO_ACCESS, "/admin/logout", "/logout", "/login", "/login.html", "/error",

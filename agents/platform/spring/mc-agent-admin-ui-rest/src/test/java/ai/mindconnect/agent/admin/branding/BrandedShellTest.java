@@ -3,8 +3,6 @@ package ai.mindconnect.agent.admin.branding;
 import ai.mindconnect.ui.assets.SuiAsset;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.List;
 
@@ -16,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * end of the head, and an extension's default rule would beat a branding rule
  * of the same weight.
  */
-class BrandingShellControllerTest {
+class BrandedShellTest {
 
     @Test
     void extension_stylesheets_come_before_the_branding_ones_so_branding_still_wins() {
@@ -24,11 +22,8 @@ class BrandingShellControllerTest {
         properties.setStylesheets(List.of("/branding/acme.css"));
         SuiAssetRegistry registry = new SuiAssetRegistry(getClass().getClassLoader(),
                 List.of(() -> List.of(SuiAsset.css("probe.css", "/sui-ext/probe/probe.css"))));
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("suiAssetRegistry", registry);
 
-        String html = new BrandingShellController(properties, beans.getBeanProvider(SuiAssetRegistry.class))
-                .index(new MockHttpServletRequest()).getBody();
+        String html = new BrandedShell(properties, registry).index("localhost");
 
         assertThat(html).contains("href=\"/sui-ext/probe/probe.css\" data-sui-asset=\"probe.css\"");
         assertThat(html.indexOf("/sui-ext/probe/probe.css")).isLessThan(html.indexOf("/branding/acme.css"));
@@ -37,10 +32,19 @@ class BrandingShellControllerTest {
 
     @Test
     void without_a_registry_the_shell_is_served_as_before() {
-        String html = new BrandingShellController(new BrandingProperties(), null)
-                .index(new MockHttpServletRequest()).getBody();
+        String html = new BrandedShell(new BrandingProperties(), null).index("localhost");
 
         assertThat(html).doesNotContain("data-sui-asset");
         assertThat(html).contains("/js/app.js");
+    }
+
+    @Test
+    void the_login_page_wears_the_name_of_the_installation() {
+        BrandingProperties properties = new BrandingProperties();
+        properties.setTitle("ACME Assistants");
+
+        assertThat(new BrandedShell(properties, null).login("localhost"))
+                .contains("<title>Sign in — ACME Assistants</title>")
+                .contains("<h1 id=\"brand-title\">ACME Assistants</h1>");
     }
 }
