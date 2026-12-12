@@ -24,17 +24,17 @@ public final class ModelListingProbe {
             + " Save it first, or type the key itself to list the models.";
 
     private final ProviderModelCatalog catalog;
-    private final SecretResolver secrets;
+    private final SecretResolver secretResolver;
 
-    public ModelListingProbe(ProviderModelCatalog catalog, SecretResolver secrets) {
+    public ModelListingProbe(ProviderModelCatalog catalog, SecretResolver secretResolver) {
         this.catalog = catalog;
-        this.secrets = secrets;
+        this.secretResolver = secretResolver;
     }
 
     public ModelListing<ProviderModelCatalog.Model> stored(LlmConfig config) {
         LlmConfig resolved;
         try {
-            resolved = secrets.resolve(probe(config.provider(), config.baseUrl(), config.apiKey()));
+            resolved = secretResolver.resolve(probe(config.provider(), config.baseUrl(), config.apiKey()));
         } catch (RuntimeException undecryptableKey) {
             return ModelListing.unavailable(config.baseUrl(), undecryptableKey.getMessage());
         }

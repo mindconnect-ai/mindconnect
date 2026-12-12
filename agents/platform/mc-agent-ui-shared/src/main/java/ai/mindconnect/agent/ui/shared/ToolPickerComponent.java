@@ -49,9 +49,9 @@ public final class ToolPickerComponent {
                               Map<String, ToolState> toolStatesByName, Map<String, String> subgroupByToolName,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick,
-                              ConnectionChipComponent.ForPicker connectionChips) {
+                              ConnectionChipComponent.ForPicker connectionChipForPicker) {
         var body = UiStack.of(BODY_ID).gap(12);
-        Map<String, UiNode> chipRowByGroup = connectionChips.chipsByGroup();
+        Map<String, UiNode> chipRowByGroup = connectionChipForPicker.chipsByGroup();
 
         var toolNamesShown = offered(toolNamesByGroup);
         long on = count(toolNamesShown, toolStatesByName, ToolState.ON);
@@ -89,9 +89,9 @@ public final class ToolPickerComponent {
         });
         body.child(groups);
 
-        if (connectionChips.recheck() != null) {
+        if (connectionChipForPicker.recheck() != null) {
             UiText connectionCheckAutoClickedByChatUiJs = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
-            connectionCheckAutoClickedByChatUiJs.setOnClick(connectionChips.recheck());
+            connectionCheckAutoClickedByChatUiJs.setOnClick(connectionChipForPicker.recheck());
             body.child(connectionCheckAutoClickedByChatUiJs.hidden());
         }
 
