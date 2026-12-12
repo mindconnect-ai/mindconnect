@@ -19,12 +19,18 @@
         with Jackson's defaults, the modules it is given, unknown properties
         ignored and ConventionJsonModule built in (a record of one String with a
         static of(String) is its plain value, an enum with wireName()/fromWire(String)
-        its wire name, an Optional its value or null). Jackson databind and its
+        its wire name, an Optional its value or null), and MergePatch, a JSON
+        Merge Patch (RFC 7386) laid over a value. Jackson databind and its
         Optional support, nothing else; a host built from plugins
         takes mc-jackson-plugin with it.
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
