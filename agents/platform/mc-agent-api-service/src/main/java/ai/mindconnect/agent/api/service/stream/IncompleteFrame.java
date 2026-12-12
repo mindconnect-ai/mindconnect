@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.api.service.stream;
 
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 
 import java.util.List;
 
@@ -10,9 +10,9 @@ import java.util.List;
  * {@code POST /api/sessions/{id}/interruptions/{interruptionId}/answer} answers one of them; the
  * session's stream carries the turn on.
  */
-public record IncompleteFrame(String type, String turnId, List<InterruptionJson> interruptions) {
+public record IncompleteFrame(String type, String turnId, List<Interruption> interruptions) {
 
-    public static IncompleteFrame of(String turnId, List<InterruptionJson> interruptions) {
+    public static IncompleteFrame of(String turnId, List<Interruption> interruptions) {
         return new IncompleteFrame("incomplete", turnId, List.copyOf(interruptions));
     }
 }

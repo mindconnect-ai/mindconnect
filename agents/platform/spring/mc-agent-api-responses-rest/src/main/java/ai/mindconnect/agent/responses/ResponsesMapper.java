@@ -8,7 +8,6 @@ import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.responses.wire.ResponseDto;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -175,8 +174,8 @@ public final class ResponsesMapper {
             // own says it, in the words of the interruptions resource.
             case ConversationItem.InterruptionRequest asked -> new ResponseDto.OutputItemDto(
                     null, "interruption_request", null, null, null, null, null, null, null, null,
-                    new InterruptionJson(asked.requestId(), asked.kind(), asked.toolName(), asked.details(),
-                            null, null, null));
+                    new ResponseDto.InterruptionRequestDto(asked.requestId(), asked.kind(), asked.toolName(),
+                            asked.details()));
 
             default -> null;
         };

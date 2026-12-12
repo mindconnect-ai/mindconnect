@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.voice.protocol;
 
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -54,7 +54,7 @@ public sealed interface VoiceEvent {
      * The turn waits for answers to {@code interruptions} — a tool approval, a question to the user —
      * which a voice conversation cannot give, as the REST chat stream's {@code incomplete} frame says it.
      */
-    record Incomplete(String turnId, List<InterruptionJson> interruptions) implements VoiceEvent {
+    record Incomplete(String turnId, List<Interruption> interruptions) implements VoiceEvent {
         public String type() { return "incomplete"; }
     }
 

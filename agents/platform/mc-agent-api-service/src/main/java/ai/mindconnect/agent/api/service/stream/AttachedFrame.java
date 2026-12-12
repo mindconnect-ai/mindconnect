@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.service.stream;
 
 import java.util.List;
 
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 
 /**
  * The first frame of every session stream: where the buffer starts and ends,
@@ -14,5 +14,5 @@ import ai.mindconnect.agent.api.service.dto.InterruptionJson;
  * learns for what without having been there when they were asked.
  */
 public record AttachedFrame(String type, long firstBufferedSeq, long latestSeq,
-                            String liveTurnId, Integer liveRun, List<InterruptionJson> interruptions) {
+                            String liveTurnId, Integer liveRun, List<Interruption> interruptions) {
 }

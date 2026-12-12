@@ -8,7 +8,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
@@ -191,8 +191,7 @@ final class VoiceTurn implements Runnable {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<InterruptionJson> open = context.sessionTurns().open(sessionId).stream()
-                    .map(InterruptionJson::of).toList();
+            List<Interruption> open = context.sessionTurns().open(sessionId);
             output.send(new VoiceEvent.Incomplete(turnId.value(), open));
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));

@@ -15,7 +15,8 @@ import ai.mindconnect.agent.session.view.TurnEventView.InterruptionRequested;
 class InterruptionRequestedTest {
 
     private static InterruptionRequested asked(String kind, Map<String, Object> details) {
-        return new InterruptionRequested("c1", kind, "bash", details, SessionId.of("s1"), TurnId.of("t1"));
+        return new InterruptionRequested(new Interruption(TurnId.of("t1"), SessionId.of("s1"), kind,
+                ai.mindconnect.agent.loop.domain.ToolCall.of("c1", "bash", Map.of()), details, null, null));
     }
 
     @Test

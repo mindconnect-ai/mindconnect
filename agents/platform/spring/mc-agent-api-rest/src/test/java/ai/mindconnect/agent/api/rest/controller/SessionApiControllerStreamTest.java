@@ -175,7 +175,7 @@ class SessionApiControllerStreamTest {
         await(turn, content -> content.contains("\"type\":\"incomplete\""));
         awaitClosed(turn);
         assertThat(contentOf(turn)).as("the turn stream ends where its turn waits")
-                .contains("\"type\":\"interruption_requested\"").contains("\"interruption\":{\"id\":\"c1\"")
+                .contains("\"type\":\"interruption_requested\"").contains("\"call\":{\"callId\":\"c1\"")
                 .contains("\"kind\":\"tool_approval\"").contains("\"forSession\":false")
                 .doesNotContain("\"type\":\"done\"");
         await(stream, content -> content.contains("\"type\":\"interruption_requested\""));
@@ -184,7 +184,7 @@ class SessionApiControllerStreamTest {
         MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("afterSeq", lastSeq(stream)))
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
-        assertThat(contentOf(late)).contains("\"interruptions\":[{\"id\":\"c1\"")
+        assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{", "\"callId\":\"c1\"")
                 .as("whether allowing it for the session counts").contains("\"forSession\":false")
                 .containsPattern("\"liveTurnId\":\"[^\"]+\"");
 
@@ -267,17 +267,18 @@ class SessionApiControllerStreamTest {
         awaitClosed(turn);
 
         assertThat(contentOf(turn)).as("asked on the turn's stream, with what a client draws and answers")
-                .containsSubsequence("\"type\":\"interruption_requested\"", "\"interruption\":{\"id\":\"q1\"",
-                        "\"kind\":\"user_input\"", "\"toolName\":\"ask_user\"", "\"question\":\"Which city?\"")
+                .containsSubsequence("\"type\":\"interruption_requested\"", "\"interruption\":{",
+                        "\"kind\":\"user_input\"", "\"callId\":\"q1\"", "\"toolName\":\"ask_user\"",
+                        "\"question\":\"Which city?\"")
                 .as("and listed where the stream ends")
-                .containsSubsequence("\"type\":\"incomplete\"", "\"interruptions\":[{\"id\":\"q1\"",
+                .containsSubsequence("\"type\":\"incomplete\"", "\"interruptions\":[{", "\"callId\":\"q1\"",
                         "\"question\":\"Which city?\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value("q1"))
+                .andExpect(jsonPath("$[0].call.callId").value("q1"))
                 .andExpect(jsonPath("$[0].kind").value("user_input"))
-                .andExpect(jsonPath("$[0].toolName").value("ask_user"))
+                .andExpect(jsonPath("$[0].call.toolName").value("ask_user"))
                 .andExpect(jsonPath("$[0].details.question").value("Which city?"))
                 .andExpect(jsonPath("$[0].sessionId").value(id))
                 .andExpect(jsonPath("$[0].turnId").isNotEmpty())
@@ -324,8 +325,8 @@ class SessionApiControllerStreamTest {
         MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id))
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
-        assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{\"id\":\"c1\"",
-                "\"kind\":\"tool_approval\"", "{\"id\":\"q1\"", "\"kind\":\"user_input\"");
+        assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{",
+                "\"kind\":\"tool_approval\"", "\"callId\":\"c1\"", "\"kind\":\"user_input\"", "\"callId\":\"q1\"");
     }
 
     @Test
@@ -397,7 +398,7 @@ class SessionApiControllerStreamTest {
     private List<String> openIds(String sessionId) throws Exception {
         String listed = contentOf(mvc.perform(get("/api/sessions/{id}/interruptions", sessionId)).andReturn());
         List<String> ids = new java.util.ArrayList<>();
-        new ObjectMapper().readTree(listed).forEach(open -> ids.add(open.path("id").asText()));
+        new ObjectMapper().readTree(listed).forEach(open -> ids.add(open.path("call").path("callId").asText()));
         return ids;
     }
 

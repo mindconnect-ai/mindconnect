@@ -123,12 +123,11 @@ class TurnEventViewMapperTest {
                 Map.of(Interruption.QUESTION, "Which city?")).inTurn(TURN);
 
         assertThat(view(own(new TurnStreamEvent.MessageWritten(approval))))
-                .contains(new TurnEventView.InterruptionRequested("b1", Interruption.TOOL_APPROVAL, "bash",
-                        Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true),
-                        SESSION, TURN));
+                .contains(asked(TURN, SESSION, Interruption.TOOL_APPROVAL, "b1", "bash",
+                        Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true)));
         assertThat(view(own(new TurnStreamEvent.MessageWritten(question))))
-                .contains(new TurnEventView.InterruptionRequested("q1", Interruption.USER_INPUT, "ask_user",
-                        Map.of(Interruption.QUESTION, "Which city?"), SESSION, TURN));
+                .contains(asked(TURN, SESSION, Interruption.USER_INPUT, "q1", "ask_user",
+                        Map.of(Interruption.QUESTION, "Which city?")));
     }
 
     @Test
@@ -137,8 +136,8 @@ class TurnEventViewMapperTest {
                 Map.of(Interruption.QUESTION, "Which city?")).inTurn(SUB_TURN);
 
         assertThat(view(sub(new TurnStreamEvent.MessageWritten(question))))
-                .contains(new TurnEventView.InterruptionRequested("q1", Interruption.USER_INPUT, "ask_user",
-                        Map.of(Interruption.QUESTION, "Which city?"), CHILD, SUB_TURN));
+                .contains(asked(SUB_TURN, CHILD, Interruption.USER_INPUT, "q1", "ask_user",
+                        Map.of(Interruption.QUESTION, "Which city?")));
     }
 
     @Test
@@ -195,5 +194,11 @@ class TurnEventViewMapperTest {
 
     private static TurnEvent sub(StreamEvent event) {
         return TurnEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
+    }
+
+    private static TurnEventView.InterruptionRequested asked(TurnId turn, SessionId session, String kind, String callId,
+                                                            String toolName, Map<String, Object> details) {
+        return new TurnEventView.InterruptionRequested(new Interruption(turn, session, kind,
+                ai.mindconnect.agent.loop.domain.ToolCall.of(callId, toolName, Map.of()), details, null, null));
     }
 }

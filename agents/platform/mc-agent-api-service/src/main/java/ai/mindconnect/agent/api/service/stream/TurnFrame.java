@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.api.service.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
@@ -24,7 +24,7 @@ public record TurnFrame(String type, String text,
                         String error, String subSessionId,
                         TurnFrame inner,
                         Long inputTokens, Long outputTokens,
-                        Integer roundCap, InterruptionJson interruption, String interruptionId) {
+                        Integer roundCap, Interruption interruption, String interruptionId) {
 
     /**
      * The view as the frame a client reads. {@code depth} is 1 for a sub-agent: every one is shown
@@ -39,7 +39,7 @@ public record TurnFrame(String type, String text,
                     toolCallStarted(call.callId(), call.toolName(), call.arguments());
             case TurnEventView.ToolCallResult result -> toolCallResult(result);
             case TurnEventView.ToolCallFailed failed -> toolCallFailed(failed);
-            case TurnEventView.InterruptionRequested asked -> interruptionRequested(InterruptionJson.of(asked));
+            case TurnEventView.InterruptionRequested asked -> interruptionRequested(asked.interruption());
             case TurnEventView.InterruptionResolved resolved ->
                     interruptionResolved(resolved.interruptionId(), resolved.resolution().name());
             case TurnEventView.TurnUsage usage -> turnUsage(usage.inputTokens(), usage.outputTokens());
@@ -126,11 +126,11 @@ public record TurnFrame(String type, String text,
 
     /**
      * A tool call asks a person and waits for the answer: {@code interruption} is the question as
-     * {@code GET /api/sessions/{id}/interruptions} lists it — its {@code id}, which the answer
+     * {@code GET /api/sessions/{id}/interruptions} lists it — its call, whose {@code callId} the answer
      * names, its {@code kind} and {@code details}, and the session and turn that wait, a
      * sub-agent's when one asks, possibly one running in the background.
      */
-    private static TurnFrame interruptionRequested(InterruptionJson interruption) {
+    private static TurnFrame interruptionRequested(Interruption interruption) {
         return new TurnFrame("interruption_requested", null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, interruption, null);
     }

@@ -8,6 +8,7 @@ import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ChatOpening;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
@@ -523,8 +524,8 @@ public class SessionApiController {
                     + "is asked, so a client that connects later (or reattaches after a restart) "
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
-    public List<InterruptionJson> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<InterruptionJson> open = openInterruptions(accessible(sessionId, caller, AccessAction.READ));
+    public List<Interruption> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
+        List<Interruption> open = openInterruptions(accessible(sessionId, caller, AccessAction.READ));
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
@@ -553,10 +554,8 @@ public class SessionApiController {
     }
 
     /** What the session tree waits for, as a client draws it. */
-    private List<InterruptionJson> openInterruptions(SessionId sessionId) {
-        return sessionTurns.open(sessionId).stream()
-                .map(InterruptionJson::of)
-                .toList();
+    private List<Interruption> openInterruptions(SessionId sessionId) {
+        return sessionTurns.open(sessionId);
     }
 
     @jakarta.annotation.PreDestroy

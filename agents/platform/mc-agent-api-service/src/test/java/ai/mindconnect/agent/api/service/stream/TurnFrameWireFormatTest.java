@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
@@ -50,7 +52,7 @@ class TurnFrameWireFormatTest {
     private static final TurnMessage QUESTION = TurnMessage.interruption("c7", "ask_user", Interruption.USER_INPUT,
             Map.of(Interruption.QUESTION, "Why?")).inTurn(TURN);
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create();
 
     @Test
     void every_runtime_event_becomes_the_frame_the_golden_file_holds() throws IOException {
