@@ -156,6 +156,19 @@ class AgentsArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
             .as("Levels: the admin UI's services and routes know neither Spring nor servlets");
 
+    /**
+     * The platform modules outside agents/platform/spring are the delivery without a web framework: what the
+     * screens and the API do, served by the Spring modules and, later, by another framework. They know neither
+     * Spring nor servlets, nor a class of a Spring module — that would bring Spring back through the side door.
+     */
+    @ArchTest
+    static final ArchRule neutralPlatformKnowsNoSpringPlatform = noClasses()
+            .that(inModuleDirectory("agents/platform/").and(DescribedPredicate.not(inModuleDirectory(PLATFORM_SPRING))))
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
+            .orShould().dependOnClassesThat(inModuleDirectory(PLATFORM_SPRING))
+            .as("Levels: no platform module outside agents/platform/spring depends on Spring, servlets or a module"
+                    + " of agents/platform/spring");
+
     /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
     @ArchTest
     static void springExceptionsStillUseSpring(JavaClasses classes) {
