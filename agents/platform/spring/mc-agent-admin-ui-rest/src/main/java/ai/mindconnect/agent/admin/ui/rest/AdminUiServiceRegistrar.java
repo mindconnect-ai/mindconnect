@@ -14,10 +14,12 @@ import ai.mindconnect.agent.ui.shared.UiServiceFactory;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.port.in.ExtensionService;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiEndpointBinding;
 import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.ListableBeanFactory;
@@ -32,6 +34,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,7 +42,8 @@ import java.util.ServiceLoader;
 
 /**
  * Admin UI: makes every admin UI service a bean that the {@link UiServiceFactory} builds from its
- * constructor; what only Spring can make is among the factory's values.
+ * constructor; what only Spring can make, and the LLM configs and workflows as the host hands them to its doors
+ * (filtered by what the caller may read), are among the factory's values.
  */
 public class AdminUiServiceRegistrar implements ImportBeanDefinitionRegistrar, BeanFactoryAware {
 
@@ -78,14 +82,19 @@ public class AdminUiServiceRegistrar implements ImportBeanDefinitionRegistrar, B
     private Map<Class<?>, Object> values() {
         boolean authEnabled = beanFactory.getBean(Environment.class)
                 .getProperty("mindconnect.auth.enabled", Boolean.class, false);
-        return Map.of(Clock.class, Clock.systemUTC(),
+        Map<Class<?>, Object> values = new HashMap<>(Map.of(Clock.class, Clock.systemUTC(),
                 BuildInfo.class, beanFactory.getBean(BuildInfo.class),
                 NamespaceOffer.class, new NamespaceOffer(beanFactory.getBean(NamespaceService.class),
                         beanFactory.getBean(HostNamespaceResolver.class), beanFactory.getBean(ScopeSupplier.class),
                         AdminUiServiceRegistrar::currentHost),
                 ApiTokenUiService.class, new ApiTokenUiService(beanFactory.getBean(ApiTokenService.class),
                         Clock.systemUTC(), AdminUiServiceRegistrar::baseUrl, authEnabled),
-                ExtensionUiService.class, extensionUiService());
+                ExtensionUiService.class, extensionUiService()));
+        for (Class<?> door : List.of(LlmConfigService.class, WorkflowDataRepository.class)) {
+            Optional.ofNullable(beanFactory.getBeanProvider(door).getIfAvailable())
+                    .ifPresent(exported -> values.put(door, exported));
+        }
+        return values;
     }
 
     private ExtensionUiService extensionUiService() {

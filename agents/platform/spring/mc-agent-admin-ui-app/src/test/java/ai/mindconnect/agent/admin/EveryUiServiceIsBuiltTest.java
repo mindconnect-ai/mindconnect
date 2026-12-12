@@ -1,5 +1,12 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigFormUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigTestUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
+import ai.mindconnect.agent.admin.ui.llm.LlmPriceUiService;
+import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreTemplateUiService;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.ui.endpoint.UiEndpointBinding;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,5 +65,19 @@ class EveryUiServiceIsBuiltTest {
         }
         assertThat(bound).isGreaterThanOrEqualTo(45);
         assertThat(missing).as("UI services that could not be built").isEmpty();
+    }
+
+    /** The LLM configs reach the admin screens as they reach the REST doors: only those the caller may read. */
+    @Test
+    void the_llm_screens_get_the_llm_configs_the_doors_get() {
+        LlmConfigService doors = context.getBean(LlmConfigService.class);
+
+        assertThat(doors.getClass().getSimpleName()).isEqualTo("ReadCheckedLlmConfigService");
+        for (Class<?> screen : List.of(LlmConfigUiService.class, LlmConfigFormUiService.class,
+                LlmConfigTestUiService.class, LlmPriceUiService.class, AgentUiService.class,
+                VectorStoreTemplateUiService.class)) {
+            assertThat(context.getBean(screen)).as(screen.getSimpleName())
+                    .extracting("llmConfigService").isSameAs(doors);
+        }
     }
 }
