@@ -60,10 +60,18 @@ public sealed interface VoiceEvent {
 
     /**
      * The turn waits for answers to {@code interruptions} — a tool approval, a question to the user —
-     * which a voice conversation cannot give, as the REST chat stream's {@code incomplete} frame says it.
+     * as the REST chat stream's {@code incomplete} frame says it. With {@code answerByVoice} the agent
+     * asks the first of them aloud and takes the next utterance as the answer, so the client listens on;
+     * without it they are answered in the chat.
      */
-    record Incomplete(String turnId, List<InterruptionJson> interruptions) implements VoiceEvent {
+    record Incomplete(String turnId, List<InterruptionJson> interruptions, boolean answerByVoice)
+            implements VoiceEvent {
         public String type() { return "incomplete"; }
+    }
+
+    /** What was just said answered the question the turn waited for; the turn goes on and is spoken. */
+    record Answered() implements VoiceEvent {
+        public String type() { return "answered"; }
     }
 
     /** The turn is over; the client may listen again. */

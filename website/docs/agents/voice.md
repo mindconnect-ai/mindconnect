@@ -92,7 +92,8 @@ turn says carries the type and fields of the
 | `token` | `text` | A fragment of the answer as it forms. |
 | `speech` | `seq`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `seq` counts from 1 within a turn. |
 | `done` | `text`, `verdict`, `reason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it. `text` is the whole answer, the authority over the tokens. |
-| `incomplete` | `turnId`, `interruptions` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. |
+| `incomplete` | `turnId`, `interruptions`, `answerByVoice` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. With `answerByVoice` the agent asks the first of them aloud and the next utterance answers it ([answering by voice](#answering-by-voice)); keep listening. |
+| `answered` | | The last utterance answered what the turn waited for: the turn goes on, and what it says now is spoken. |
 | `turn_done` | | The turn is over; the client may listen again. |
 | `error` | `code`, `message` | Something went wrong. `code` is stable: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
 
@@ -199,12 +200,15 @@ the microphone (which only dictates into the input). Press it, allow the
 microphone, and talk: each pause after speaking ends an utterance, which goes
 to the agent as a turn of the open chat. The answer is drawn in the chat as a
 typed turn's would be, and spoken sentence by sentence. Talking while the agent
-speaks silences it, and what you say goes into its turn, as a message typed into
+speaks — louder and longer than for a new utterance (`playbackThreshold`,
+`bargeInMs` in the page's `TUNING`) — silences it, and what you say goes into its turn, as a message typed into
 a running turn does; the turn is not cancelled. While the agent waits for an approval or an answer, the
-conversation stops listening; answer the card in the chat and it listens again
-once the turn has gone on. What the agent says after the answer is drawn in
-the chat but not spoken. Ending the conversation while the agent waits cancels
-that turn, as a `bye` does.
+conversation asks it aloud and keeps listening when the agent [answers by
+voice](#answering-by-voice); the card in the chat stays, and whichever answer
+comes first counts. Otherwise the conversation stops listening; answer the card
+in the chat and it listens again once the turn has gone on. What the agent says
+after a card's answer is drawn in the chat but not spoken. Ending the
+conversation while the agent waits cancels that turn, as a `bye` does.
 Press the button again, or open another chat, to end it. The button shows
 what it does (listening, hearing you, speaking, waiting for your answer), and
 so does the input's placeholder.
@@ -231,6 +235,19 @@ so a hook of the runtime can tell a voice turn wherever it runs;
 
 ## Limits and behaviour
 
+- **Unsure transcripts are nothing heard.** Speech-to-text models make up
+  sentences out of noise ("Untertitel der Amara.org-Community"). Where the
+  model says how sure it is, a transcript below
+  `mindconnect.voice.min-confidence` (0.3) counts as nothing heard
+  (`NOTHING_HEARD`): no turn starts, a running turn is not steered and its
+  voice goes on, a question asked aloud stays open. The server logs each
+  discarded transcript at INFO with its confidence. A Whisper model (OpenAI's
+  `whisper-1`, Groq's, a local faster-whisper) is asked for `verbose_json`,
+  and the confidence is the mean over its segments of
+  `(1 - no_speech_prob) × exp(avg_logprob)`; a `gpt-4o…-transcribe` model is
+  asked for its token log probabilities, and the confidence is `exp` of their
+  mean. A speech-to-text config that sets its own `response_format`, or
+  another model, gives no confidence, and every transcript counts.
 - **One turn at a time.** A new utterance or text while the conversation's
   turn runs goes into that turn, as the typed chat steers one. The words the
   agent wrote between `hush` and taking up the utterance are not spoken. An
@@ -242,11 +259,11 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   cancels the conversation's turn. That differs from the REST chat, where a
   turn runs on when the client goes away. Only the voice turn is cancelled:
   a typed turn of the same session is left alone.
-- **No approvals.** A voice conversation cannot answer an approval or a
-  question to the user. A turn that waits for one ends with `incomplete`,
-  and the next utterance, text or `cancel` cancels it, unless it was
-  answered elsewhere, such as in the typed chat, and runs on there. Agents
-  meant for voice should not need approvals.
+- **Approvals by voice only where the agent says so.** Without
+  [answering by voice](#answering-by-voice), a turn that waits for an
+  approval or a question ends with `incomplete`, and the next utterance,
+  text or `cancel` cancels it, unless it was answered elsewhere, such as in
+  the typed chat, and runs on there.
 - **Utterance size.** One utterance may carry up to
   `mindconnect.voice.max-utterance-bytes` (10 MiB by default). A recording
   that grows past it gets `UTTERANCE_TOO_LONG` once; the rest of it is
@@ -257,6 +274,54 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   their own. One they may not see is `NOT_FOUND`, one they may see but not
   write in `FORBIDDEN`, as the REST API answers them. An agent the policy
   does not let them use is `FORBIDDEN` too. The connection stays open.
+
+## Answering by voice {#answering-by-voice}
+
+An agent can let the voice conversation ask what its turn waits for aloud and
+take the next utterance as the answer. It is off unless the agent's metadata
+says so, under `voice.answerQuestionByVoice`:
+
+```json
+"voice": {
+  "answerQuestionByVoice": {
+    "enabled": true,
+    "approvalQuestion": "Darf ich {tool} ausführen? Ja oder nein?",
+    "yesWords": ["ja", "okay", "mach das"],
+    "noWords": ["nein", "stopp", "lass das"],
+    "notUnderstood": "Das habe ich nicht verstanden. Ja oder nein?"
+  }
+}
+```
+
+Only `enabled` is needed; what is left out is the built-in default (the
+sentences above, yes and no words in German and English). The setting is read
+from the agent as the session took it.
+
+- **What is asked.** A tool approval is asked with `approvalQuestion`,
+  `{tool}` replaced by the tool's name spoken as words (`delete_file` as
+  "delete file"); a question to the user is asked as the agent wrote it.
+  Other kinds — a hand-off to a colleague, a login — are not asked aloud:
+  while one of them is open, the conversation behaves as without the
+  setting.
+- **How an approval is decided.** By fixed words, no model. What was said is
+  lowercased, every character that is not a letter or digit becomes a space.
+  It is a **yes** when it starts with a yes word, contains no no word and has
+  at most 6 words; a **no** when it starts with a no word and has at most 6
+  words; anything else is not understood. A yes approves the call once
+  ("always allow" is not offered by voice), a no refuses it with what was
+  said as the note. Not understood, the agent says `notUnderstood` and keeps
+  waiting. A transcript the speech-to-text model made up out of noise does not
+  start with a yes word, so it never approves.
+- **A question to the user** is answered by whatever was said.
+- **Nothing heard** (`NOTHING_HEARD`) changes nothing: the question stays open.
+- **What follows is spoken.** Once answered (`answered`), the conversation
+  follows the turn as it goes on and speaks it. When it asks again, the next
+  question is asked the same way, one after another; a sub-agent's questions
+  too, since the answer goes to whatever turn waits for it.
+- **Answered elsewhere.** The card in the chat stays. When it was answered
+  there first, an utterance meant as the answer reaches nothing and is taken
+  as a turn of its own instead.
+- `cancel` and `bye` still cancel the waiting turn.
 
 ## Settings
 
@@ -269,6 +334,7 @@ so a hook of the runtime can tell a voice turn wherever it runs;
 | `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |
 | `mindconnect.voice.max-utterance-bytes` | `10485760` | Largest utterance |
+| `mindconnect.voice.min-confidence` | `0.3` | How sure the transcription must be (0 to 1) for an utterance to count; raise it when noise still gets through, lower it when short answers are lost. `0` takes every transcript |
 | `mindconnect.voice.allowed-origins` | *(none)* | Origin patterns allowed to connect to `path` from a browser. Empty means same-origin only; server-side clients send no origin and are always let through. `browser-path` is always same-origin only. |
 
 ## In code

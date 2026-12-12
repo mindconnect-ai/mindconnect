@@ -47,7 +47,7 @@ class VoiceWebSocketHandlerTest {
     private final WebSocketSession session = session();
     private final VoiceWebSocketHandler handler = new VoiceWebSocketHandler(new VoiceContext(
             null, new RefusingChatOpening(), new HiddenSessionAccess(), null, null, null, null, null,
-            ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024)), JSON);
+            ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE)), JSON);
 
     @BeforeEach
     void connect() {

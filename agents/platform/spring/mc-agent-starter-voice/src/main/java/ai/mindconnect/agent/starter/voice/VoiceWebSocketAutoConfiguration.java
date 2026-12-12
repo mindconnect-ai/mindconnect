@@ -83,8 +83,10 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     @Bean
     public VoiceConfig voiceConfig(@Value("${mindconnect.voice.speech-to-text:speech-to-text}") String stt,
                                        @Value("${mindconnect.voice.text-to-speech:text-to-speech}") String tts,
-                                       @Value("${mindconnect.voice.language:de}") String language) {
-        return new VoiceConfig(stt, tts, language, maxUtteranceBytes);
+                                       @Value("${mindconnect.voice.language:de}") String language,
+                                       @Value("${mindconnect.voice.min-confidence:" + VoiceConfig.MIN_CONFIDENCE
+                                               + "}") double minConfidence) {
+        return new VoiceConfig(stt, tts, language, maxUtteranceBytes, minConfidence);
     }
 
     @Bean
