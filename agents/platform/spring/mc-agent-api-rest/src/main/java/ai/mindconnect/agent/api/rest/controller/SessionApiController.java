@@ -121,13 +121,14 @@ public class SessionApiController {
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
                     + "the returned id addresses chat, history, memory and file endpoints. Body "
-                    + "{agentId} — a userId still sent by an older client is ignored.")
+                    + "{agentId, workingDirectory?, additionalDirectories?} — a userId still sent by an older "
+                    + "client is ignored.")
     @PostMapping("/sessions")
-    public SessionResponse startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
-        log.info("POST /api/sessions agentId={} user={} workingDir={}",
-                req.agentId(), caller, req.workingDir());
+    public SessionSummary startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
+        log.info("POST /api/sessions agentId={} user={} workingDirectory={}",
+                req.agentId(), caller, req.workingDirectory());
         ManagedSession opened = chatOpener.open(
-                AgentId.of(req.agentId()), caller, null, req.workingDir(), req.additionalDirs());
+                AgentId.of(req.agentId()), caller, null, req.workingDirectory(), req.additionalDirectories());
         log.info("Session started: {}", opened.id().value());
         return answered(opened);
     }
@@ -145,23 +146,24 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Change a session's working directory",
             description = "Moves the session to another directory: the file tools' base directory, "
-                    + "named in the prompt from the next turn on. Body `{\"workingDir\": \"/path\", "
-                    + "\"additionalDirs\": [\"/other\"]}`; a null or blank workingDir clears it, an absent "
-                    + "additionalDirs keeps the current ones, an empty list clears them. 400 when a "
+                    + "named in the prompt from the next turn on. Body `{\"workingDirectory\": \"/path\", "
+                    + "\"additionalDirectories\": [\"/other\"]}`; a null or blank workingDirectory clears it, an "
+                    + "absent additionalDirectories keeps the current ones, an empty list clears them. 400 when a "
                     + "directory does not exist or lies outside `mindconnect.tools.working-dir-root`; "
                     + "404 when the session is not the caller's.")
     @PutMapping("/sessions/{sessionId}/working-dir")
-    public SessionResponse changeWorkingDir(@PathVariable String sessionId,
+    public SessionSummary changeWorkingDir(@PathVariable String sessionId,
                                          @RequestBody Map<String, Object> body,
                                       @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
-        Object dir = body == null ? null : body.get("workingDir");
+        Object dir = body == null ? null : body.get("workingDirectory");
         String workingDir = dir == null ? null : dir.toString();
         List<String> additionalDirs = null;
-        if (body != null && body.get("additionalDirs") instanceof List<?> raw) {
+        if (body != null && body.get("additionalDirectories") instanceof List<?> raw) {
             additionalDirs = raw.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList();
         }
-        log.info("PUT /api/sessions/{}/working-dir workingDir={} additionalDirs={}", id, workingDir, additionalDirs);
+        log.info("PUT /api/sessions/{}/working-dir workingDirectory={} additionalDirectories={}", id, workingDir,
+                additionalDirs);
         // Clearing counts as a choice too: it would take the chat out of its own directory.
         workingDirPolicy.requireChoice();
         ManagedSession current = management.getSession(id);
@@ -172,8 +174,8 @@ public class SessionApiController {
     }
 
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
-    private SessionResponse answered(ManagedSession session) {
-        return SessionResponse.of(session, registry.find(TurnService.class)
+    private SessionSummary answered(ManagedSession session) {
+        return SessionSummary.of(session, registry.find(TurnService.class)
                 .flatMap(turnService -> turnService.findUnfinishedTurn(session.id())));
     }
 
@@ -184,7 +186,7 @@ public class SessionApiController {
                     + "session keeps the agent's definition as it was when it began. 404 when the session is "
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
-    public SessionResponse getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public SessionSummary getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
         return answered(management.getSession(accessible(sessionId, caller, AccessAction.READ)));
     }
 
@@ -192,11 +194,11 @@ public class SessionApiController {
             description = "With all=true an admin of the namespace gets every user's sessions of the "
                     + "agent; anyone else gets their own, all or not.")
     @GetMapping("/sessions")
-    public List<SessionResponse> getSessions(@RequestParam String agentId,
+    public List<SessionSummary> getSessions(@RequestParam String agentId,
                                               @RequestParam(defaultValue = "false") boolean all,
                                               @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} all={} user={}", agentId, all, caller);
-        List<SessionResponse> sessions = sessionAccess
+        List<SessionSummary> sessions = sessionAccess
                 .getSessions(caller, AgentId.of(agentId), all).stream()
                 .map(this::answered).toList();
         log.info("Found {} session(s)", sessions.size());

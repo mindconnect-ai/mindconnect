@@ -14,7 +14,8 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
 /**
  * A session as the REST API answers with it: who owns it, which agent it
  * runs, where it works. Not the agent's definition — that is asked for under
- * {@code /agents}.
+ * {@code /agents} — and not the server's own paths of it: what a client may read of a
+ * {@code ManagedSession}, keyed by its Java names.
  *
  * @param parentId the session that opened this one; {@code null} for a chat
  * @param agentId    the stored agent it runs; {@code null} for a session on a definition of its own
@@ -29,12 +30,13 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
  * @param agentChangedInSession whether the session's copy was changed in the session — its model,
  *                   prompt, tools or sub-agents — since it began
  */
-public record SessionResponse(String id, String userId, String parentId, String agentId, String title, String type,
-                              String status, String workingDir, List<String> additionalDirs, Instant createdAt,
-                              String turnId, String turnStatus, String agentOutdated, boolean agentChangedInSession) {
+public record SessionSummary(String id, String userId, String parentId, String agentId, String title, String type,
+                             String status, String workingDirectory, List<String> additionalDirectories,
+                             Instant createdAt,
+                             String turnId, String turnStatus, String agentOutdated, boolean agentChangedInSession) {
 
-    public static SessionResponse of(ManagedSession session, Optional<Turn> running) {
-        return new SessionResponse(session.id().value(),
+    public static SessionSummary of(ManagedSession session, Optional<Turn> running) {
+        return new SessionSummary(session.id().value(),
                 session.userId() == null ? null : session.userId().value(),
                 session.parentId().map(SessionId::value).orElse(null),
                 session.agentId().map(AgentId::value).orElse(null),

@@ -2,8 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.dto.TranscriptionJobResponse;
-import ai.mindconnect.agent.api.service.dto.TranscriptionJobResult;
+import ai.mindconnect.agent.api.service.dto.TranscriptionJob;
 import ai.mindconnect.agent.api.service.TranscriptionChannels;
 import ai.mindconnect.agent.api.service.TranscriptionEvent;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
@@ -65,7 +64,7 @@ public class TranscriptionApiController {
                     + "'model' names an LLM config of type SPEECH_TO_TEXT — an alias of that name "
                     + "is followed; omitted, the config named 'speech-to-text' serves.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<TranscriptionJobResponse> submit(
+    public ResponseEntity<TranscriptionJob> submit(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "model", required = false) String model,
             @RequestParam(value = "language", required = false) String language,
@@ -84,12 +83,7 @@ public class TranscriptionApiController {
 
         log.info("POST /api/transcriptions file=\"{}\" ({} bytes) → job {}, recording {}",
                 filename, file.getSize(), job.taskId(), job.fileId());
-        return ResponseEntity.accepted().body(new TranscriptionJobResponse(
-                job.taskId(), "queued",
-                "/api/transcriptions/" + job.taskId(),
-                "/api/transcriptions/" + job.taskId() + "/events",
-                TranscriptionChannels.channelId(job.taskId()),
-                job.fileId(), fileUrl(job.fileId())));
+        return ResponseEntity.accepted().body(TranscriptionJob.queued(job.taskId(), job.fileId()));
     }
 
     @Operation(tags = "Transcriptions", summary = "Fetch a transcription job",
@@ -97,7 +91,7 @@ public class TranscriptionApiController {
                     + "request for up to that many seconds (max 60) until the job ends — a caller "
                     + "who wants the synchronous feel without polling.")
     @GetMapping("/{taskId}")
-    public ResponseEntity<TranscriptionJobResult> result(
+    public ResponseEntity<TranscriptionJob> result(
             @PathVariable String taskId,
             @RequestParam(value = "wait", required = false) Integer wait,
             @CurrentUser UserId caller) {
@@ -160,11 +154,14 @@ public class TranscriptionApiController {
         return TranscriptionJobService.requesterOf(task).map(caller::equals).orElse(true);
     }
 
-    private TranscriptionJobResult describe(TaskRecord task) {
+    private TranscriptionJob describe(TaskRecord task) {
         LlmTranscriptionResult result = transcriptionJobService.resultOf(task).orElse(null);
-        return new TranscriptionJobResult(
+        return new TranscriptionJob(
                 task.id(),
                 task.status().name().toLowerCase(java.util.Locale.ROOT),
+                TranscriptionJob.resultUrl(task.id()),
+                TranscriptionJob.eventsUrl(task.id()),
+                TranscriptionChannels.channelId(task.id()),
                 result == null ? null : result.text(),
                 result == null ? null : result.language(),
                 result == null ? null : result.durationSeconds(),
@@ -172,15 +169,9 @@ public class TranscriptionApiController {
                 result == null ? 0 : result.outputTokens(),
                 task.failure() == null ? null : task.failure().message(),
                 TranscriptionJobService.recordingOf(task).orElse(null),
-                TranscriptionJobService.recordingOf(task).map(TranscriptionApiController::fileUrl)
-                        .orElse(null),
+                TranscriptionJobService.recordingOf(task).map(TranscriptionJob::fileUrl).orElse(null),
                 task.submittedAt(),
                 task.endedAt());
-    }
-
-    /** Where a stored recording is fetched, and deleted. */
-    private static String fileUrl(String fileId) {
-        return fileId == null ? null : "/api/files/" + fileId;
     }
 
     /** The job's current state as one event, for a client that attached late. */

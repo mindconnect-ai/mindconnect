@@ -18,7 +18,7 @@ import ai.mindconnect.agent.api.service.SessionFixture;
  * A client that opens while a turn runs has heard none of its events: the
  * session itself has to say that it is busy.
  */
-class SessionResponseTest {
+class SessionSummaryTest {
 
     private final ManagedSession session = new SessionFixture().open("alice", null);
 
@@ -26,7 +26,7 @@ class SessionResponseTest {
     void a_session_with_a_turn_underway_names_it_and_where_it_stands() {
         Turn asking = new Turn(TurnId.of("t1"), Optional.empty(), session.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
 
-        SessionResponse answered = SessionResponse.of(session, Optional.of(asking));
+        SessionSummary answered = SessionSummary.of(session, Optional.of(asking));
 
         assertThat(answered.turnId()).isEqualTo("t1");
         assertThat(answered.turnStatus()).isEqualTo("INTERRUPTED");
@@ -34,7 +34,7 @@ class SessionResponseTest {
 
     @Test
     void a_session_says_whether_its_agent_changed_since_it_began_and_whether_it_changed_its_copy() {
-        assertThat(SessionResponse.of(session, Optional.empty()))
+        assertThat(SessionSummary.of(session, Optional.empty()))
                 .satisfies(fresh -> assertThat(fresh.agentOutdated()).isNull())
                 .satisfies(fresh -> assertThat(fresh.agentChangedInSession()).isFalse());
 
@@ -43,7 +43,7 @@ class SessionResponseTest {
                         Optional.of(SessionAgent.Outdated.AGENT_CHANGED))),
                 session.title(), session.type(), session.status(), session.directories(), session.createdAt(),
                 session.metadata());
-        SessionResponse answered = SessionResponse.of(outdated, Optional.empty());
+        SessionSummary answered = SessionSummary.of(outdated, Optional.empty());
 
         assertThat(answered.agentOutdated()).isEqualTo("AGENT_CHANGED");
         assertThat(answered.agentChangedInSession()).isTrue();
@@ -51,7 +51,7 @@ class SessionResponseTest {
 
     @Test
     void an_idle_session_names_no_turn() {
-        SessionResponse answered = SessionResponse.of(session, Optional.empty());
+        SessionSummary answered = SessionSummary.of(session, Optional.empty());
 
         assertThat(answered.turnId()).isNull();
         assertThat(answered.turnStatus()).isNull();

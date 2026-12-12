@@ -13,7 +13,7 @@ import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.dto.SessionResponse;
+import ai.mindconnect.agent.api.service.dto.SessionSummary;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.SessionTurns;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -96,10 +96,10 @@ public class RunningTurnApiController {
                     + "a running turn goes along with its message and the steps it has finished, and runs "
                     + "on only in this session.")
     @PostMapping("/fork-as-child")
-    public SessionResponse forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
         ManagedSession forked = management.forkAsChild(accessible(sessionId, caller, AccessAction.WRITE));
         log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
-        return SessionResponse.of(forked, Optional.empty());
+        return SessionSummary.of(forked, Optional.empty());
     }
 
     /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
