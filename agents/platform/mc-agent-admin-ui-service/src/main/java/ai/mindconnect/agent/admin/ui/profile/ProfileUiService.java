@@ -10,6 +10,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -30,6 +31,8 @@ import java.util.Map;
 public class ProfileUiService {
 
     public static final String API = "/admin/api/profile";
+    public static final String SIGN_IN_NAME = "signInName";
+    public static final String SIGN_IN_EMAIL = "signInEmail";
     static final String ENVIRONMENT_DIALOG_ID = "profile-environment-dialog";
     static final String ENVIRONMENT_FORM_ID = "profile-environment-form";
 
@@ -53,7 +56,9 @@ public class ProfileUiService {
         this.userTimeZone = userTimeZone;
     }
 
-    public UiPage page(UserId id, String displayName, String email, String section, String connected) {
+    @UiGet
+    public UiPage page(@UiValue UserId id, @UiValue(SIGN_IN_NAME) String displayName,
+                       @UiValue(SIGN_IN_EMAIL) String email, @UiQuery String section, @UiQuery String connected) {
         NamespaceService namespaceService = offer.namespaceService();
         UiPage page = new ProfilePage(
                 new ProfilePage.Account(id, namespaceService.actor(id), userService.findUser(id).orElse(null),

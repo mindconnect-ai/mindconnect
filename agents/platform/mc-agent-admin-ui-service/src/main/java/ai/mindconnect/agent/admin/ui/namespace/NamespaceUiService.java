@@ -15,6 +15,7 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
@@ -27,16 +28,13 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The namespaces screen and the header switcher. What the signed-in user may switch to, invite into or change is
- * the {@link NamespaceService}'s answer, not a permission of the screen; the screen only chooses between a dialog
- * and the reason why not.
- *
- * <p>A switch, a namespace of one's own, and leaving or deleting the namespace one works in land in another
- * namespace ({@link NamespaceLanding}): the whole shell is rendered again there, which the web layer does.
+ * Namespaces screen and header switcher: switching, creating, leaving and deleting namespaces, their members and
+ * variables. Entering another namespace answers with a navigation to the agents list, whose shell is drawn anew.
  */
 @UiEndpoint(name = "Namespace", value = NamespaceListPage.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NamespaceUiService {
 
+    public static final String AFTER_SWITCH = "/admin/api/agents";
     public static final String CREATE_DIALOG_ID = "namespace-create-dialog";
     static final String ENVIRONMENT_DIALOG_ID = "namespace-environment-dialog";
     static final String ENVIRONMENT_FORM_ID = "namespace-environment-form";
@@ -67,7 +65,8 @@ public class NamespaceUiService {
                 personal.offer(me, brand).orElse(null)).mayCreate(personal.mayCreate(me)).render();
     }
 
-    public NamespaceLanding switchTo(UserId me, String id) {
+    @UiPost("/switch/{id}")
+    public UiResponse switchTo(@UiValue UserId me, String id) {
         Namespace target;
         try {
             target = new Namespace(id);
@@ -83,8 +82,8 @@ public class NamespaceUiService {
         return enter(me, target);
     }
 
-    private static NamespaceLanding notSwitched(String reason) {
-        return NamespaceLanding.show(UiPatch.of().toast(UiToast.error(reason).title("Not switched")));
+    private static UiResponse notSwitched(String reason) {
+        return UiResponse.patch(UiPatch.of().toast(UiToast.error(reason).title("Not switched")));
     }
 
     @UiGet("/new")
@@ -95,10 +94,24 @@ public class NamespaceUiService {
         return DialogPatch.open(CREATE_DIALOG_ID, "New namespace", NamespaceListPage.createForm(null));
     }
 
-    public NamespaceLanding createPersonal(UserId me) {
+    @UiPost
+    public UiResponse create(@UiValue UserId me, Map<String, Object> raw) {
+        FormBody body = new FormBody(raw);
+        NamespaceDefinition created;
+        try {
+            created = personal.create(me, body.str("id"), body.str("displayName"), offer.brand().orElse(null));
+        } catch (IllegalArgumentException e) {
+            return UiResponse.patch(DialogPatch.open(CREATE_DIALOG_ID, "New namespace",
+                    NamespaceListPage.createForm(e.getMessage())));
+        }
+        return enter(me, created.id());
+    }
+
+    @UiPost("/personal")
+    public UiResponse createPersonal(@UiValue UserId me) {
         return personal.create(me, offer.brand().orElse(null))
                 .map(created -> enter(me, created.id()))
-                .orElseGet(() -> NamespaceLanding.show(page(me).toast(UiToast.error(
+                .orElseGet(() -> UiResponse.page(page(me).toast(UiToast.error(
                         "There is no namespace of your own to create here: you have one, or its name is taken.")
                         .title("Not created"))));
     }
@@ -194,42 +207,44 @@ public class NamespaceUiService {
         return page(me).toast(done);
     }
 
-    public NamespaceLanding leave(UserId me, String id) {
-        return leave(me, id, toast -> page(me).toast(toast));
+    @UiPost("/{id}/leave")
+    public UiResponse leave(@UiValue UserId me, String id) {
+        return leave(me, id, toast -> UiResponse.page(page(me).toast(toast)));
     }
 
-    public NamespaceLanding leave(UserId me, String id, Function<UiToast, Object> screenWith) {
+    public UiResponse leave(UserId me, String id, Function<UiToast, UiResponse> screenWith) {
         Namespace namespace = new Namespace(id);
         try {
             namespaceMemberService.leave(namespace, me);
         } catch (IllegalArgumentException e) {
-            return NamespaceLanding.show(screenWith.apply(UiToast.error(e.getMessage()).title("Not left")));
+            return screenWith.apply(UiToast.error(e.getMessage()).title("Not left"));
         }
         return afterLeaving(me, namespace, () -> screenWith.apply(
                 UiToast.success("You are no longer a member of '" + id + "'.").title("Left")));
     }
 
-    public NamespaceLanding delete(UserId me, String id) {
-        return delete(me, id, toast -> page(me).toast(toast));
+    @UiDelete("/{id}")
+    public UiResponse delete(@UiValue UserId me, String id) {
+        return delete(me, id, toast -> UiResponse.page(page(me).toast(toast)));
     }
 
-    public NamespaceLanding delete(UserId me, String id, Function<UiToast, Object> screenWith) {
+    public UiResponse delete(UserId me, String id, Function<UiToast, UiResponse> screenWith) {
         Namespace namespace = new Namespace(id);
         try {
             namespaceMemberService.delete(namespace, me);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return NamespaceLanding.show(screenWith.apply(UiToast.error(e.getMessage()).title("Not deleted")));
+            return screenWith.apply(UiToast.error(e.getMessage()).title("Not deleted"));
         }
         return afterLeaving(me, namespace, () -> screenWith.apply(
                 UiToast.success("Namespace '" + id + "' and everything in it are gone.").title("Deleted")));
     }
 
-    private NamespaceLanding afterLeaving(UserId me, Namespace left, Supplier<Object> shown) {
-        return left.equals(offer.current()) ? enter(me, offer.landing()) : NamespaceLanding.show(shown.get());
+    private UiResponse afterLeaving(UserId me, Namespace left, Supplier<UiResponse> shown) {
+        return left.equals(offer.current()) ? enter(me, offer.landing()) : shown.get();
     }
 
-    private NamespaceLanding enter(UserId me, Namespace namespace) {
+    private UiResponse enter(UserId me, Namespace namespace) {
         userService.selectNamespace(me, namespace);
-        return NamespaceLanding.enter(namespace);
+        return UiResponse.navigate(AFTER_SWITCH);
     }
 }

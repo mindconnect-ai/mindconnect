@@ -16,12 +16,15 @@ import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.user.port.in.ApiTokenService;
 import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Clock;
@@ -29,7 +32,8 @@ import java.util.Optional;
 
 /**
  * Makes the UI services of the signed-in user's profile and of what they keep in their own account: connections,
- * tools, variables, API tokens, their namespaces, and what agents remember about them.
+ * tools, variables, API tokens, their namespaces, and what agents remember about them; and the name and address
+ * the sign-in gave, for the profile page.
  */
 @Configuration
 public class AccountUiServiceConfig {
@@ -79,5 +83,16 @@ public class AccountUiServiceConfig {
         } catch (IllegalStateException outsideARequest) {
             return "https://<host>";
         }
+    }
+
+    @Bean
+    UiRequestCustomizer signInOfTheRequest() {
+        return (http, request) -> {
+            if (http.getUserPrincipal() instanceof Authentication signedIn
+                    && signedIn.getPrincipal() instanceof OidcUser user) {
+                request.value(ProfileUiService.SIGN_IN_NAME, user.getFullName());
+                request.value(ProfileUiService.SIGN_IN_EMAIL, user.getEmail());
+            }
+        };
     }
 }

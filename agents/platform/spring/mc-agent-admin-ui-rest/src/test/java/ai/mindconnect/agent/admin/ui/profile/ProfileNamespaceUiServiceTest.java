@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.profile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.admin.ui.namespace.NamespaceLanding;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
@@ -137,17 +137,17 @@ class ProfileNamespaceUiServiceTest {
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         users.selectNamespace(UserId.of("bob"), ACME);
 
-        assertThat(json(service.leave(UserId.of("alice"), "acme").shown())).contains("Not left").contains("creator");
-        assertThat(json(service.delete(UserId.of("bob"), "acme").shown())).contains("Not deleted")
+        assertThat(json(shown(service.leave(UserId.of("alice"), "acme")))).contains("Not left").contains("creator");
+        assertThat(json(shown(service.delete(UserId.of("bob"), "acme")))).contains("Not deleted")
                 .contains("Only the creator");
 
-        assertThat(json(service.leave(UserId.of("bob"), "acme").shown())).contains("Left");
+        assertThat(json(shown(service.leave(UserId.of("bob"), "acme")))).contains("Left");
         assertThat(namespaces.canAccess(UserId.of("bob"), ACME)).isFalse();
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(Namespace.DEFAULT);
 
-        assertThat(json(service.delete(UserId.of("alice"), "acme").shown())).contains("Deleted");
+        assertThat(json(shown(service.delete(UserId.of("alice"), "acme")))).contains("Deleted");
         assertThat(namespaces.findNamespace(ACME)).isEmpty();
-        assertThat(json(service.delete(UserId.of("alice"), Namespace.DEFAULT.value()).shown())).contains("Not deleted");
+        assertThat(json(shown(service.delete(UserId.of("alice"), Namespace.DEFAULT.value())))).contains("Not deleted");
     }
 
     @Test
@@ -156,9 +156,9 @@ class ProfileNamespaceUiServiceTest {
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         users.selectNamespace(UserId.of("bob"), ACME);
 
-        NamespaceLanding landing = service(namespaces, ACME).leave(UserId.of("bob"), "acme");
+        UiResponse landing = service(namespaces, ACME).leave(UserId.of("bob"), "acme");
 
-        assertThat(landing.entered()).isEqualTo(Namespace.DEFAULT);
+        assertThat(navigated(landing)).isTrue();
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(Namespace.DEFAULT);
     }
 
@@ -167,7 +167,7 @@ class ProfileNamespaceUiServiceTest {
     void deletingANamespaceRedrawsTheVariablesTab() throws Exception {
         namespaces.create("acme", "ACME Corp", UserId.of("alice"));
 
-        String answer = json(service.delete(UserId.of("alice"), "acme").shown());
+        String answer = json(shown(service.delete(UserId.of("alice"), "acme")));
 
         assertThat(answer).contains("\"" + ProfilePage.NAMESPACE_ENVIRONMENT_ID + "\"")
                 .doesNotContain("Variables of ACME Corp")
@@ -180,7 +180,7 @@ class ProfileNamespaceUiServiceTest {
         NamespaceService closed = closed();
         closed.create("acme", null, UserId.of("alice"));
 
-        String answer = json(service(closed, Namespace.DEFAULT).delete(UserId.of("alice"), "acme").shown());
+        String answer = json(shown(service(closed, Namespace.DEFAULT).delete(UserId.of("alice"), "acme")));
 
         assertThat(answer).contains("Deleted")
                 .contains("\"" + ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent.namespaceTableId(
@@ -189,5 +189,17 @@ class ProfileNamespaceUiServiceTest {
 
     private static String json(Object node) throws Exception {
         return new ObjectMapper().findAndRegisterModules().writeValueAsString(node);
+    }
+
+    private static boolean navigated(UiResponse answer) {
+        return answer instanceof UiResponse.Navigate;
+    }
+
+    private static Object shown(UiResponse answer) {
+        return switch (answer) {
+            case UiResponse.Page page -> page.page();
+            case UiResponse.Patch patch -> patch.patch();
+            default -> answer;
+        };
     }
 }

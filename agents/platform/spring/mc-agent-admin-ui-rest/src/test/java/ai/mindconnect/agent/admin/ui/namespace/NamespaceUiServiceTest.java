@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.namespace;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.api.service.NamespaceMemberService;
@@ -70,9 +71,9 @@ class NamespaceUiServiceTest {
     void aMemberSwitchesAndTheChoiceIsRememberedOnTheUser() {
         namespaces.create("acme", null, UserId.of("alice"));
 
-        NamespaceLanding landing = service.switchTo(UserId.of("alice"), "acme");
+        UiResponse landing = service.switchTo(UserId.of("alice"), "acme");
 
-        assertThat(landing.entered()).isEqualTo(ACME);
+        assertThat(navigated(landing)).isTrue();
         assertThat(users.activeNamespace(UserId.of("alice"))).contains(ACME);
     }
 
@@ -80,14 +81,14 @@ class NamespaceUiServiceTest {
     void aNonMemberAndAnUnknownIdAreBothRefused_soNobodyLearnsWhichNamespacesExist() throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
 
-        NamespaceLanding foreign = service.switchTo(UserId.of("bob"), "acme");
-        NamespaceLanding unknown = service.switchTo(UserId.of("bob"), "nope");
-        NamespaceLanding malformed = service.switchTo(UserId.of("bob"), "Not An Id");
+        UiResponse foreign = service.switchTo(UserId.of("bob"), "acme");
+        UiResponse unknown = service.switchTo(UserId.of("bob"), "nope");
+        UiResponse malformed = service.switchTo(UserId.of("bob"), "Not An Id");
 
-        assertThat(foreign.entered()).isNull();
-        assertThat(json(foreign.shown())).contains("Not switched").contains("'acme' is not one of your namespaces");
-        assertThat(json(unknown.shown())).contains("Not switched").contains("'nope' is not one of your namespaces");
-        assertThat(json(malformed.shown())).contains("Not switched");
+        assertThat(navigated(foreign)).isFalse();
+        assertThat(json(shown(foreign))).contains("Not switched").contains("'acme' is not one of your namespaces");
+        assertThat(json(shown(unknown))).contains("Not switched").contains("'nope' is not one of your namespaces");
+        assertThat(json(shown(malformed))).contains("Not switched");
         assertThat(users.activeNamespace(UserId.of("bob"))).isEmpty();
     }
 
@@ -97,11 +98,11 @@ class NamespaceUiServiceTest {
         namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
         namespaces.create("elsewhere", null, UserId.of("alice"));
 
-        NamespaceLanding refused = underBrand(BRAND).switchTo(UserId.of("alice"), "elsewhere");
+        UiResponse refused = underBrand(BRAND).switchTo(UserId.of("alice"), "elsewhere");
 
-        assertThat(refused.entered()).isNull();
-        assertThat(json(refused.shown())).contains("Not switched").contains("This address does not serve 'elsewhere'");
-        assertThat(underBrand(BRAND).switchTo(UserId.of("alice"), "brand").entered()).isEqualTo(BRAND);
+        assertThat(navigated(refused)).isFalse();
+        assertThat(json(shown(refused))).contains("Not switched").contains("This address does not serve 'elsewhere'");
+        assertThat(navigated(underBrand(BRAND).switchTo(UserId.of("alice"), "brand"))).isTrue();
     }
 
     @Test
@@ -210,9 +211,9 @@ class NamespaceUiServiceTest {
         namespaces.create("team", "Team", UserId.of("alice"), BRAND);
         namespaces.invite(new Namespace("team"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
 
-        NamespaceLanding landing = underBrand(new Namespace("team")).leave(user("bob"), "team");
+        UiResponse landing = underBrand(new Namespace("team")).leave(user("bob"), "team");
 
-        assertThat(landing.entered()).isEqualTo(BRAND);
+        assertThat(navigated(landing)).isTrue();
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(BRAND);
     }
 
@@ -221,17 +222,17 @@ class NamespaceUiServiceTest {
         namespaces.create("acme", null, UserId.of("alice"));
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
 
-        assertThat(json(service.leave(user("alice"), "acme").shown())).contains("Not left").contains("creator");
-        assertThat(json(service.delete(user("bob"), "acme").shown())).contains("Not deleted")
+        assertThat(json(shown(service.leave(user("alice"), "acme")))).contains("Not left").contains("creator");
+        assertThat(json(shown(service.delete(user("bob"), "acme")))).contains("Not deleted")
                 .contains("Only the creator");
 
-        NamespaceLanding left = service.leave(user("bob"), "acme");
-        assertThat(left.entered()).isNull();
-        assertThat(json(left.shown())).contains("You are no longer a member of 'acme'.");
+        UiResponse left = service.leave(user("bob"), "acme");
+        assertThat(navigated(left)).isFalse();
+        assertThat(json(shown(left))).contains("You are no longer a member of 'acme'.");
 
-        NamespaceLanding deleted = service.delete(user("alice"), "acme");
-        assertThat(deleted.entered()).isNull();
-        assertThat(json(deleted.shown())).contains("Namespace 'acme' and everything in it are gone.");
+        UiResponse deleted = service.delete(user("alice"), "acme");
+        assertThat(navigated(deleted)).isFalse();
+        assertThat(json(shown(deleted))).contains("Namespace 'acme' and everything in it are gone.");
         assertThat(namespaces.findNamespace(ACME)).isEmpty();
     }
 
@@ -247,9 +248,9 @@ class NamespaceUiServiceTest {
         assertThat(json(service.page(user("stranger")))).as("somebody in no namespace is offered nothing")
                 .doesNotContain("Create a namespace of your own");
 
-        NamespaceLanding created = service.createPersonal(user("bob"));
+        UiResponse created = service.createPersonal(user("bob"));
 
-        assertThat(created.entered()).isEqualTo(new Namespace("bob"));
+        assertThat(navigated(created)).isTrue();
         assertThat(namespaces.findNamespace(new Namespace("bob"))).get().satisfies(ns -> {
             assertThat(ns.admins()).containsExactly(namespaces.address("bob"));
             assertThat(ns.brand()).isNull();
@@ -257,9 +258,9 @@ class NamespaceUiServiceTest {
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(new Namespace("bob"));
         assertThat(json(service.page(user("bob")))).as("who has one is offered nothing")
                 .doesNotContain("Create a namespace of your own");
-        NamespaceLanding again = service.createPersonal(user("bob"));
-        assertThat(again.entered()).isNull();
-        assertThat(json(again.shown())).contains("Not created");
+        UiResponse again = service.createPersonal(user("bob"));
+        assertThat(navigated(again)).isFalse();
+        assertThat(json(shown(again))).contains("Not created");
     }
 
     /** At a brand's address the offer and the click are the brand's: its id in front, and it belongs to the brand. */
@@ -292,5 +293,17 @@ class NamespaceUiServiceTest {
 
     private static String json(Object node) throws Exception {
         return new ObjectMapper().findAndRegisterModules().writeValueAsString(node);
+    }
+
+    private static boolean navigated(UiResponse answer) {
+        return answer instanceof UiResponse.Navigate;
+    }
+
+    private static Object shown(UiResponse answer) {
+        return switch (answer) {
+            case UiResponse.Page page -> page.page();
+            case UiResponse.Patch patch -> patch.patch();
+            default -> answer;
+        };
     }
 }

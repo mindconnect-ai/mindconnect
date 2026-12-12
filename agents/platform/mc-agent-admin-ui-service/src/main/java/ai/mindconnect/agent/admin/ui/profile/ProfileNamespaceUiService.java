@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.ui.namespace.NamespaceLanding;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.scope.Namespace;
@@ -9,9 +8,11 @@ import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
@@ -74,12 +75,14 @@ public class ProfileNamespaceUiService {
                 .toast(invited);
     }
 
-    public NamespaceLanding leave(UserId me, String id) {
-        return namespaceUiService.leave(me, id, toast -> namespacesTab(me, toast));
+    @UiPost("/{id}/leave")
+    public UiResponse leave(@UiValue UserId me, String id) {
+        return namespaceUiService.leave(me, id, toast -> UiResponse.patch(namespacesTab(me, toast)));
     }
 
-    public NamespaceLanding delete(UserId me, String id) {
-        return namespaceUiService.delete(me, id, toast -> namespacesTab(me, toast));
+    @UiDelete("/{id}")
+    public UiResponse delete(@UiValue UserId me, String id) {
+        return namespaceUiService.delete(me, id, toast -> UiResponse.patch(namespacesTab(me, toast)));
     }
 
     private UiPatch namespacesTab(UserId me, UiToast toast) {
