@@ -16,11 +16,11 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Opens a session on a stored agent for a user, in the directories asked for.
  */
-public class ChatOpening {
+public class SessionStarter {
 
     private final PluginRegistry registry;
 
-    public ChatOpening(PluginRegistry registry) {
+    public SessionStarter(PluginRegistry registry) {
         this.registry = registry;
     }
 
@@ -29,7 +29,7 @@ public class ChatOpening {
      * @param workingDirectory {@code null} for the directory the installation gives the chat
      * @throws IllegalArgumentException for an agent that does not exist or a directory the user may not have
      */
-    public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
+    public ManagedSession startSession(AgentId agent, UserId user, String type, String workingDirectory,
                                List<String> additionalDirectories) {
         SessionManagement sessionManagement = registry.get(SessionManagement.class);
         ManagedAgent stored = registry.get(AgentManagement.class).findAgentById(agent)

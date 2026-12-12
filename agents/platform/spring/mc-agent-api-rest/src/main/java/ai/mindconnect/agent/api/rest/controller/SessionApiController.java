@@ -4,9 +4,9 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.api.service.dto.*;
 import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -65,25 +65,25 @@ public class SessionApiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionApiController.class);
 
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final TurnFrameStream frameStream;
     private final SessionManagement management;
     /** Asked for what only some assemblies have: a service is looked up when it is needed. */
     private final PluginRegistry registry;
-    private final ChatOpening chatOpener;
+    private final SessionStarter sessionStarter;
     private final SessionFileService sessionFileService;
     private final SessionAccess sessionAccess;
     private final ObjectMapper compactMapper;
     private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
-    public SessionApiController(SessionTurns sessionTurns, TurnFrameStream frameStream, PluginRegistry registry,
-                                ChatOpening chatOpener, SessionFileService sessionFileService, SessionAccess sessionAccess,
+    public SessionApiController(SessionTurnService sessionTurnService, TurnFrameStream frameStream, PluginRegistry registry,
+                                SessionStarter sessionStarter, SessionFileService sessionFileService, SessionAccess sessionAccess,
                                 ObjectMapper objectMapper) {
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.frameStream = frameStream;
         this.management = registry.get(SessionManagement.class);
         this.registry = registry;
-        this.chatOpener = chatOpener;
+        this.sessionStarter = sessionStarter;
         this.sessionFileService = sessionFileService;
         this.sessionAccess = sessionAccess;
         this.compactMapper = objectMapper.copy().disable(SerializationFeature.INDENT_OUTPUT);
@@ -109,7 +109,7 @@ public class SessionApiController {
     public SessionSummary startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
         log.info("POST /api/sessions agentId={} user={} workingDirectory={}",
                 req.agentId(), caller, req.workingDirectory());
-        ManagedSession opened = chatOpener.open(
+        ManagedSession opened = sessionStarter.startSession(
                 AgentId.of(req.agentId()), caller, null, req.workingDirectory(), req.additionalDirectories());
         log.info("Session started: {}", opened.id().value());
         return answered(opened);
@@ -173,14 +173,14 @@ public class SessionApiController {
     @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter submitWithParts(@PathVariable String sessionId,
-                                      @RequestBody ChatRequest request,
+                                      @RequestBody SubmitTurnRequest request,
                                       @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
         String message = request.message() == null ? "" : request.message();
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message,
                 request.parts() == null ? 0 : request.parts().size());
-        List<ContentPart> files = (request.parts() == null ? List.<ChatRequest.Part>of() : request.parts()).stream()
+        List<ContentPart> files = (request.parts() == null ? List.<SubmitTurnRequest.Part>of() : request.parts()).stream()
                 .map(part -> sessionFileService.partOf(part.fileId(), part.kind(), caller)).toList();
         return streamTurn(id, sessionFileService.message(message, files));
     }
@@ -193,7 +193,7 @@ public class SessionApiController {
     private SseEmitter streamTurn(SessionId sessionId, List<ContentPart> parts) {
         // No time limit: a turn takes as long as it takes; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
-        var following = frameStream.stream(listener -> sessionTurns.submit(sessionId, parts, listener),
+        var following = frameStream.stream(listener -> sessionTurnService.submit(sessionId, parts, listener),
                 sinkTo(emitter, sessionId));
         heartbeat.keep(emitter, following::close);
         return emitter;
@@ -294,7 +294,7 @@ public class SessionApiController {
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancel(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        boolean cancelled = sessionTurns.cancel(accessible(sessionId, caller, AccessAction.WRITE));
+        boolean cancelled = sessionTurnService.cancel(accessible(sessionId, caller, AccessAction.WRITE));
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -473,7 +473,7 @@ public class SessionApiController {
                                                              @RequestBody Map<String, Object> answer,
                                                              @CurrentUser UserId caller) {
         SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
-        AnswerDelivery delivery = sessionTurns.submitResume(id, InterruptionAnswer.of(interruptionId, answer));
+        AnswerDelivery delivery = sessionTurnService.submitResume(id, InterruptionAnswer.of(interruptionId, answer));
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);
         return ResponseEntity.status(delivered ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
@@ -481,7 +481,7 @@ public class SessionApiController {
 
     /** What the session tree waits for, as a client draws it. */
     private List<Interruption> openInterruptions(SessionId sessionId) {
-        return sessionTurns.getOpenInterruptions(sessionId);
+        return sessionTurnService.getOpenInterruptions(sessionId);
     }
 
     @jakarta.annotation.PreDestroy

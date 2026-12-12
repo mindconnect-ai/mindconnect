@@ -32,7 +32,7 @@ import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillReposit
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.scope.TenantScope;
@@ -65,7 +65,7 @@ class SignedOutCallerTest {
     @BeforeEach
     void setUp() {
         CurrentUserResolver noCaller = Optional::empty;
-        CurrentUsers nobody = new CurrentUsers(() -> Optional.of(noCaller), true, "dev");
+        CurrentCaller nobody = new CurrentCaller(() -> Optional.of(noCaller), true, "dev");
 
         SkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
         var skills = new SkillUiService(new SkillService(repository, () -> Optional.of(UserSkillDirectory.of("off"))),

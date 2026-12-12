@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.ChatDirectoryChange;
+import ai.mindconnect.agent.api.service.SessionDirectoryChange;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
@@ -34,7 +34,7 @@ class SessionDirectoryApiControllerTest {
 
     private MockMvc mvc(WorkingDirPolicy policy) {
         SessionDirectoryApiController controller = new SessionDirectoryApiController(
-                new ChatDirectoryChange(policy, sessions.runtime()),
+                new SessionDirectoryChange(policy, sessions.runtime()),
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())), sessions.runtime(),
                 new WorkingDirBrowser(policy));
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())

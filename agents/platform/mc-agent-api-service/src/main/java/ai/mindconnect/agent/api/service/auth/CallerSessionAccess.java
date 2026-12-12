@@ -14,15 +14,15 @@ import java.util.Optional;
 public class CallerSessionAccess {
 
     private final SessionAccess sessionAccess;
-    private final CurrentUsers currentUsers;
+    private final CurrentCaller currentCaller;
 
-    public CallerSessionAccess(SessionAccess sessionAccess, CurrentUsers currentUsers) {
+    public CallerSessionAccess(SessionAccess sessionAccess, CurrentCaller currentCaller) {
         this.sessionAccess = sessionAccess;
-        this.currentUsers = currentUsers;
+        this.currentCaller = currentCaller;
     }
 
     /** The session, if the caller owns it or oversees others in its namespace; else empty, as for a missing one. */
     public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId) {
-        return currentUsers.current().flatMap(caller -> sessionAccess.ownedOrAdministered(sessionId, caller));
+        return currentCaller.current().flatMap(caller -> sessionAccess.ownedOrAdministered(sessionId, caller));
     }
 }

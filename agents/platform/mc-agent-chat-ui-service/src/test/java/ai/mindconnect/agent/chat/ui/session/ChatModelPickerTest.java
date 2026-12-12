@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -104,7 +104,7 @@ class ChatModelPickerTest {
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
-        fixture = new ChatUiFixture(registry, new SessionTurns(registry), mock(ChatOpening.class),
+        fixture = new ChatUiFixture(registry, new SessionTurnService(registry), mock(SessionStarter.class),
                 sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
                 new ChatStreamBusRegistry(), configs);
     }

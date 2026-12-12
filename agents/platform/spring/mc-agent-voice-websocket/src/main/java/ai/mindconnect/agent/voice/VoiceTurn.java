@@ -87,7 +87,7 @@ final class VoiceTurn implements Runnable {
                 output.send(new VoiceEvent.TurnDone());
                 return;
             }
-            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(sessionId,
+            following = context.frameStream().stream(listener -> turnId = context.sessionTurnService().submit(sessionId,
                     List.of(new ContentPart.Text(message)), listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
@@ -140,7 +140,7 @@ final class VoiceTurn implements Runnable {
      */
     private void tellIfQueued() {
         TurnId submitted = turnId;
-        if (context.sessionTurns().findUnfinishedTurn(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
+        if (context.sessionTurnService().findUnfinishedTurn(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
             output.send(new VoiceEvent.Queued(submitted.value()));
         }
     }
@@ -191,7 +191,7 @@ final class VoiceTurn implements Runnable {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<Interruption> open = context.sessionTurns().getOpenInterruptions(sessionId);
+            List<Interruption> open = context.sessionTurnService().getOpenInterruptions(sessionId);
             output.send(new VoiceEvent.Incomplete(turnId.value(), open));
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));

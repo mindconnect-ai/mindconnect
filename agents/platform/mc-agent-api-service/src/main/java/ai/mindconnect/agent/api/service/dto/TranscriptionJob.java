@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.service.dto;
 
 import java.time.Instant;
 
-import ai.mindconnect.agent.api.service.TranscriptionChannels;
+import ai.mindconnect.agent.api.service.TranscriptionChannelRegistry;
 
 /**
  * A transcription job as the API answers with it, on submitting and on polling: its id and status,
@@ -44,7 +44,7 @@ public record TranscriptionJob(
 
     /** The job as it is answered on submitting: queued, nothing read yet. */
     public static TranscriptionJob queued(String id, String fileId) {
-        return new TranscriptionJob(id, "queued", resultUrl(id), eventsUrl(id), TranscriptionChannels.channelId(id),
+        return new TranscriptionJob(id, "queued", resultUrl(id), eventsUrl(id), TranscriptionChannelRegistry.channelId(id),
                 null, null, null, 0, 0, null, fileId, fileUrl(fileId), null, null);
     }
 

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.api.rest.auth;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +16,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.List;
 
 /**
- * Resolves {@link CurrentUser} parameters from {@link CurrentUsers}, and keeps
+ * Resolves {@link CurrentUser} parameters from {@link CurrentCaller}, and keeps
  * them out of the OpenAPI description — a client does not send the caller, it
  * authenticates as the caller.
  */
@@ -27,24 +27,24 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
         SpringDocUtils.getConfig().addAnnotationsToIgnore(CurrentUser.class);
     }
 
-    private final CurrentUsers currentUsers;
+    private final CurrentCaller currentCaller;
 
-    public CurrentUserWebConfig(CurrentUsers currentUsers) {
-        this.currentUsers = currentUsers;
+    public CurrentUserWebConfig(CurrentCaller currentCaller) {
+        this.currentCaller = currentCaller;
     }
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-        resolvers.add(new Resolver(currentUsers));
+        resolvers.add(new Resolver(currentCaller));
     }
 
     /**
      * The authenticated caller, or the {@code 401} of the request as a {@link ResponseStatusException}: what every
      * Spring endpoint that asks for the caller answers, whatever advice it has.
      */
-    public static UserId requireCaller(CurrentUsers currentUsers) {
+    public static UserId requireCaller(CurrentCaller currentCaller) {
         try {
-            return currentUsers.require();
+            return currentCaller.require();
         } catch (RequestRefusedException e) {
             throw new ResponseStatusException(RequestRefusedAdvice.statusOf(e.reason()), e.getMessage());
         }
@@ -53,10 +53,10 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
     /** Public for standalone MockMvc setups, which register argument resolvers by hand. */
     public static class Resolver implements HandlerMethodArgumentResolver {
 
-        private final CurrentUsers currentUsers;
+        private final CurrentCaller currentCaller;
 
-        public Resolver(CurrentUsers currentUsers) {
-            this.currentUsers = currentUsers;
+        public Resolver(CurrentCaller currentCaller) {
+            this.currentCaller = currentCaller;
         }
 
         @Override
@@ -68,7 +68,7 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
         @Override
         public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                       NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-            return requireCaller(currentUsers);
+            return requireCaller(currentCaller);
         }
     }
 }

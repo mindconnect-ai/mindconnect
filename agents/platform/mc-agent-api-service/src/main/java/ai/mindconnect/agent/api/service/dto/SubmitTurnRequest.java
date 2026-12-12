@@ -9,7 +9,7 @@ import java.util.List;
  * {@code image} or {@code file}; the file's name, media type and size come
  * from the store.
  */
-public record ChatRequest(String message, List<Part> parts) {
+public record SubmitTurnRequest(String message, List<Part> parts) {
 
     public record Part(String kind, String fileId) {}
 }

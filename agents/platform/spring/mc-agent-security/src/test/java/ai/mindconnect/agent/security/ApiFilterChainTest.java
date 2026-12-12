@@ -6,7 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
@@ -204,8 +204,8 @@ class ApiFilterChainTest {
 
         /** The caller as the security layer resolves it, as the REST API makes it. */
         @Bean
-        CurrentUsers currentUsers(CurrentUserResolver resolver) {
-            return new CurrentUsers(() -> java.util.Optional.of(resolver), false, "mc_user");
+        CurrentCaller currentCaller(CurrentUserResolver resolver) {
+            return new CurrentCaller(() -> java.util.Optional.of(resolver), false, "mc_user");
         }
 
         @Bean

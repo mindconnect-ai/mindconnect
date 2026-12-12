@@ -6,7 +6,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -43,28 +43,28 @@ public final class DefaultChat {
 
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
-    private final ChatOpening chatOpener;
+    private final SessionStarter sessionStarter;
     private final PluginRegistry registry;
     private final ChatSetup setup;
 
-    public DefaultChat(AgentManagement agentManagement, SessionManagement sessionManagement, ChatOpening chatOpener,
+    public DefaultChat(AgentManagement agentManagement, SessionManagement sessionManagement, SessionStarter sessionStarter,
                        PluginRegistry registry, ChatSetup setup) {
         this.agentManagement = agentManagement;
         this.sessionManagement = sessionManagement;
-        this.chatOpener = chatOpener;
+        this.sessionStarter = sessionStarter;
         this.registry = registry;
         this.setup = setup;
     }
 
     public ManagedSession open(UserId user) {
         return agentManagement.findAgentByName(ManagedAgent.DEFAULT_CHAT_AGENT)
-                .map(agent -> chatOpener.open(ChatAgent.id(agent), user, null, null, List.of()))
+                .map(agent -> sessionStarter.startSession(ChatAgent.id(agent), user, null, null, List.of()))
                 .orElseGet(() -> sessionManagement.createSession(SessionSpec.of(user, fallbackAgent())));
     }
 
     public Optional<ManagedSession> open(AgentId agentId, UserId user, String type) {
         return agentManagement.findAgentById(agentId)
-                .map(agent -> chatOpener.open(agentId, user, type, null, List.of()));
+                .map(agent -> sessionStarter.startSession(agentId, user, type, null, List.of()));
     }
 
     public List<LlmConfig> pickableConfigs(String current) {

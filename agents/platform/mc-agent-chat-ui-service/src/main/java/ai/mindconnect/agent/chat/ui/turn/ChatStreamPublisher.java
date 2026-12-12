@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.StreamBus;
@@ -46,19 +46,19 @@ public final class ChatStreamPublisher {
     private final SessionManagement sessionManagement;
     private final RunningTurnStreamRegistry runningTurnStreams;
     private final ChatStreamBusRegistry streamBuses;
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final ChatConversationLoader conversationLoader;
     private final ObjectMapper objectMapper;
     private final SessionService sessionService;
 
     public ChatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement, RunningTurnStreamRegistry runningTurnStreams,
-                      ChatStreamBusRegistry streamBuses, SessionTurns sessionTurns,
+                      ChatStreamBusRegistry streamBuses, SessionTurnService sessionTurnService,
                       ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
         this.registry = registry;
         this.sessionManagement = sessionManagement;
         this.runningTurnStreams = runningTurnStreams;
         this.streamBuses = streamBuses;
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.conversationLoader = conversationLoader;
         this.objectMapper = objectMapper;
         this.sessionService = registry.get(SessionService.class);
@@ -89,7 +89,7 @@ public final class ChatStreamPublisher {
     }
 
     UiPatch waitingList(SessionId chat) {
-        return WaitingMessagesComponent.replace(chat, sessionTurns.getWaitingMessages(chat));
+        return WaitingMessagesComponent.replace(chat, sessionTurnService.getWaitingMessages(chat));
     }
 
     UUID callerOf(SessionId subSession) {
@@ -161,7 +161,7 @@ public final class ChatStreamPublisher {
         var agent = conversationLoader.agentOf(session);
         String channelId = SessionOwnership.channelOf(chat);
         var handle = new RunningTurnStreamRegistry.Handle(channelId, turn, ChatConversationLoader.agentLabel(agent),
-                "/chat/sessions/" + chat.value(), Instant.now(), () -> sessionTurns.cancel(chat));
+                "/chat/sessions/" + chat.value(), Instant.now(), () -> sessionTurnService.cancel(chat));
         runningTurnStreams.register(handle);
         streamBuses.turnStarted(channelId);
         TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBuses, objectMapper, chat, turn, handle,

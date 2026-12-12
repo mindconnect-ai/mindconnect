@@ -16,9 +16,9 @@ import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
 import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
@@ -47,7 +47,7 @@ public final class ChatUiFixture {
     public final ChatTurnControl turnControl;
     public final SessionOwnership ownership;
 
-    public ChatUiFixture(PluginRegistry registry, SessionTurns sessionTurns, ChatOpening chatOpener,
+    public ChatUiFixture(PluginRegistry registry, SessionTurnService sessionTurnService, SessionStarter sessionStarter,
                   SessionManagement sessionManagement, ObjectMapper json, ChatStreamBusRegistry streamBuses,
                   LlmConfigService llmConfigService) {
         ToolRegistry toolRegistry = mock(ToolRegistry.class);
@@ -60,26 +60,26 @@ public final class ChatUiFixture {
                 new ConnectionChipComponent(toolRegistry, ChatConnectionSource.NONE),
                 new ChatToolCatalog(toolRegistry, registry));
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, files, runningTurnStreams, setup);
-        DefaultChat defaultChat = new DefaultChat(agentManagement, sessionManagement, chatOpener, registry, setup);
+        DefaultChat defaultChat = new DefaultChat(agentManagement, sessionManagement, sessionStarter, registry, setup);
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup, defaultChat);
         ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement,
-                new SubAgentTest(sessionManagement, sessionTurns, registry));
+                new SubAgentTest(sessionManagement, sessionTurnService, registry));
         ChatConversationLoader conversationLoader = new ChatConversationLoader(sessionManagement, registry, json,
                 runningTurnStreams, streamBuses, files, setup);
         ChatShellPage shellPage = new ChatShellPage(sessionManagement, agentManagement, conversationLoader,
-                streamBuses, sessionTurns, setup);
+                streamBuses, sessionTurnService, setup);
         ChatSessionLifecycle lifecycle = new ChatSessionLifecycle(sessionManagement, defaultChat);
-        ChatStreamPublisher streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses, sessionTurns,
+        ChatStreamPublisher streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses, sessionTurnService,
                 conversationLoader, json);
         streamPublisher.watchSessions();
-        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurns, streamBuses,
+        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurnService, streamBuses,
                 conversationLoader, streamPublisher);
         this.ownership = ownership;
         this.turnControl = turnControl;
         this.chatSession = new ChatSessionUiService(ownership, shellPage, lifecycle, agentCopyEditor, sessionManagement);
         this.chatSettings = new ChatSettingsUiService(ownership, agentCopyEditor, shellPage, lifecycle);
         this.turn = new TurnUiService(ownership, turnControl);
-        this.runningTurn = new RunningTurnUiService(sessionTurns, streamBuses, ownership, streamPublisher, turnControl);
+        this.runningTurn = new RunningTurnUiService(sessionTurnService, streamBuses, ownership, streamPublisher, turnControl);
     }
 
     public static Object body(UiResponse response) {

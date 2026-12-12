@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * <p>The channel id is a name, not a permission: the endpoint that serves the
  * stream checks who may read it.
  */
-public final class TranscriptionChannels {
+public final class TranscriptionChannelRegistry {
 
     /** An idle job's channel is worth nothing after this; the result is in the task. */
     private static final Duration IDLE_EVICTION = Duration.ofMinutes(30);

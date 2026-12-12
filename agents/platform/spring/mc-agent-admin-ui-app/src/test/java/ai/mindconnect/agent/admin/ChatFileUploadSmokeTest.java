@@ -5,7 +5,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
@@ -84,7 +84,7 @@ class ChatFileUploadSmokeTest {
     @Autowired TestRestTemplate rest;
     @Autowired AgentManagement agents;
     @Autowired SessionManagement sessions;
-    @Autowired ChatOpening chats;
+    @Autowired SessionStarter sessionStarter;
     @Autowired SessionFileService sessionFiles;
     @Autowired ThreadBoundScopeSupplier scope;
 
@@ -119,7 +119,7 @@ class ChatFileUploadSmokeTest {
         // else's, and with authentication off every request runs as the dev
         // user (mindconnect.auth.dev-user, mc_user by default).
         ManagedAgent agent = agents.getAgents().stream().findFirst().orElseThrow();
-        ManagedSession session = chats.open(agent.id(),
+        ManagedSession session = sessionStarter.startSession(agent.id(),
                 UserId.of("mc_user"), null, null, java.util.List.of());
 
         String text = "Mindconnect upload smoke test.\n"

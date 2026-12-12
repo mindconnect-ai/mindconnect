@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.api.service.auth;
 
 /**
- * A request refused before it does anything: nobody is signed in ({@link CurrentUsers#require}), or the session
+ * A request refused before it does anything: nobody is signed in ({@link CurrentCaller#require}), or the session
  * it names is not the caller's to see or to change ({@link SessionAccess#require}). The web layer answers it as
  * its status — 401, 404, 403 — with the message as the reason.
  */

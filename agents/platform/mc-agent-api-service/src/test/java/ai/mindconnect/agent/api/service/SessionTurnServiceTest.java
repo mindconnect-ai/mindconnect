@@ -27,7 +27,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 
 /** A session's turn is addressed by the session, what a tool call asks by that call. */
-class SessionTurnsTest {
+class SessionTurnServiceTest {
 
     private static final SessionId SESSION = SessionId.of("s1");
     private static final TurnId TURN = TurnId.of("t1");
@@ -36,7 +36,7 @@ class SessionTurnsTest {
 
     private final TurnService turns = mock(TurnService.class);
     private final SessionManagement management = mock(SessionManagement.class);
-    private final SessionTurns sessionTurns = new SessionTurns(runtimeWith(turns, management));
+    private final SessionTurnService sessionTurnService = new SessionTurnService(runtimeWith(turns, management));
 
     @Test
     void an_answer_is_given_in_the_session_under_its_tool_call_and_names_the_turns_that_took_it() {
@@ -47,11 +47,11 @@ class SessionTurnsTest {
         when(turns.submitResume(SESSION, List.of(InterruptionAnswer.text("q1", "Berlin"))))
                 .thenReturn(new AnswerDelivery(List.of(TURN), List.of()));
 
-        assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approve("c1")))
+        assertThat(sessionTurnService.submitResume(SESSION, InterruptionAnswer.approve("c1")))
                 .isEqualTo(new AnswerDelivery(List.of(SUB_TURN), List.of()));
-        assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approveForSession("c2")))
+        assertThat(sessionTurnService.submitResume(SESSION, InterruptionAnswer.approveForSession("c2")))
                 .isEqualTo(new AnswerDelivery(List.of(TURN, SUB_TURN), List.of()));
-        assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.text("q1", "Berlin")))
+        assertThat(sessionTurnService.submitResume(SESSION, InterruptionAnswer.text("q1", "Berlin")))
                 .isEqualTo(new AnswerDelivery(List.of(TURN), List.of()));
     }
 
@@ -61,7 +61,7 @@ class SessionTurnsTest {
         when(turns.submitResume(SESSION, List.of(late)))
                 .thenReturn(new AnswerDelivery(List.of(), List.of(new NotDelivered(late, Reason.NOT_WAITING))));
 
-        assertThat(sessionTurns.submitResume(SESSION, late))
+        assertThat(sessionTurnService.submitResume(SESSION, late))
                 .isEqualTo(new AnswerDelivery(List.of(), List.of(new NotDelivered(late, Reason.NOT_WAITING))));
     }
 
@@ -71,7 +71,7 @@ class SessionTurnsTest {
         when(turns.submitResume(SESSION, List.of(words)))
                 .thenReturn(new AnswerDelivery(List.of(), List.of(new NotDelivered(words, Reason.WRONG_KIND))));
 
-        assertThatThrownBy(() -> sessionTurns.submitResume(SESSION, words))
+        assertThatThrownBy(() -> sessionTurnService.submitResume(SESSION, words))
                 .isInstanceOfSatisfying(ConflictException.class,
                         conflict -> assertThat(conflict.code()).isEqualTo(ApiError.Code.WRONG_KIND));
         verify(turns, never()).getOpenInterruptions(SESSION);
@@ -82,15 +82,15 @@ class SessionTurnsTest {
         Interruption background = asked(SUB_TURN, SUB_SESSION, "b1");
         when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(background));
 
-        assertThat(sessionTurns.getOpenInterruptions(SESSION)).containsExactly(background);
+        assertThat(sessionTurnService.getOpenInterruptions(SESSION)).containsExactly(background);
     }
 
     @Test
     void a_session_without_a_running_turn_has_nothing_to_cancel() {
         when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
-        assertThat(sessionTurns.cancel(SESSION)).isFalse();
-        assertThat(sessionTurns.getOpenInterruptions(SESSION)).isEmpty();
+        assertThat(sessionTurnService.cancel(SESSION)).isFalse();
+        assertThat(sessionTurnService.getOpenInterruptions(SESSION)).isEmpty();
     }
 
     @Test
@@ -102,8 +102,8 @@ class SessionTurnsTest {
         when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.of(running), Optional.empty());
         when(turns.steer(TURN, said)).thenReturn(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
 
-        assertThat(sessionTurns.steer(SESSION, said)).isEqualTo(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
-        assertThat(sessionTurns.steer(SESSION, said))
+        assertThat(sessionTurnService.steer(SESSION, said)).isEqualTo(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
+        assertThat(sessionTurnService.steer(SESSION, said))
                 .isEqualTo(ai.mindconnect.agent.session.domain.Steering.TURN_NOT_RUNNING);
     }
 

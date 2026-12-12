@@ -66,8 +66,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -140,8 +140,8 @@ class SessionApiControllerStreamTest {
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
-        SessionApiController controller = new SessionApiController(new SessionTurns(registry),
-                new TurnFrameStream(registry), registry, mock(ChatOpening.class),
+        SessionApiController controller = new SessionApiController(new SessionTurnService(registry),
+                new TurnFrameStream(registry), registry, mock(SessionStarter.class),
                 new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
                         java.util.Optional::empty, registry, java.util.Optional::empty, dir.toString(),

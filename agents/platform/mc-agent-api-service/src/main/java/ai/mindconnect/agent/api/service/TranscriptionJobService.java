@@ -60,12 +60,12 @@ public class TranscriptionJobService {
     private final TaskQueue queue;
     private final FileStore fileStore;
     private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
-    private final TranscriptionChannels channels;
+    private final TranscriptionChannelRegistry channels;
     private final ObjectMapper objectMapper;
 
     public TranscriptionJobService(TaskQueue queue, FileStore fileStore,
                                    Supplier<Optional<LlmTranscriptionGateway>> transcription,
-                                   TranscriptionChannels channels, ObjectMapper objectMapper) {
+                                   TranscriptionChannelRegistry channels, ObjectMapper objectMapper) {
         this.queue = queue;
         this.fileStore = fileStore;
         this.transcription = transcription;

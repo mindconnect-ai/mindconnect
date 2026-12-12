@@ -12,7 +12,7 @@ import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -46,14 +46,14 @@ public class ResponsesApiConfiguration {
 
     /**
      * The backend, acting for the authenticated caller of each request
-     * ({@link CurrentUsers}). With a file store and the chat's attach service,
+     * ({@link CurrentCaller}). With a file store and the chat's attach service,
      * a file part lands on the session the way a chat upload does.
      */
     @Bean
     @ConditionalOnMissingBean
-    public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentUsers currentUsers,
+    public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentCaller currentCaller,
                                                        org.springframework.beans.factory.ObjectProvider<SessionFileService> sessionFiles) {
-        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentUsers));
+        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentCaller));
         var store = registry.find(ai.mindconnect.filestore.port.out.FileStore.class);
         var attach = sessionFiles.getIfAvailable();
         if (store.isEmpty() || attach == null) {

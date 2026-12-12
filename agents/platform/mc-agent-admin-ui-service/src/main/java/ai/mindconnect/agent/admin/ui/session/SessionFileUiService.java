@@ -8,7 +8,7 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -64,14 +64,14 @@ public class SessionFileUiService {
     }
 
     private final SessionOwnership ownership;
-    private final CurrentUsers currentUsers;
+    private final CurrentCaller currentCaller;
     private final UserHome userHome;
     private final Supplier<Optional<WorkspaceProvider>> environmentServerWorkspaces;
 
-    public SessionFileUiService(SessionOwnership ownership, CurrentUsers currentUsers, UserHome userHome,
+    public SessionFileUiService(SessionOwnership ownership, CurrentCaller currentCaller, UserHome userHome,
                                 Supplier<Optional<WorkspaceProvider>> environmentServerWorkspaces) {
         this.ownership = ownership;
-        this.currentUsers = currentUsers;
+        this.currentCaller = currentCaller;
         this.userHome = userHome;
         this.environmentServerWorkspaces = environmentServerWorkspaces;
     }
@@ -164,7 +164,7 @@ public class SessionFileUiService {
     }
 
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {
-        UserId asking = currentUsers.current().orElse(null);
+        UserId asking = currentCaller.current().orElse(null);
         if (asking == null) return Optional.empty();
         return ownership.owned(sessionId, asking)
                 .map(session -> {

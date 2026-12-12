@@ -4,7 +4,7 @@ import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatSessionTreeWatcher;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
@@ -32,17 +32,17 @@ public final class ChatShellPage {
     private final AgentManagement agentManagement;
     private final ChatConversationLoader conversationLoader;
     private final ChatStreamBusRegistry streamBuses;
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final ChatSetup setup;
 
     public ChatShellPage(SessionManagement sessionManagement, AgentManagement agentManagement,
                          ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBuses,
-                         SessionTurns sessionTurns, ChatSetup setup) {
+                         SessionTurnService sessionTurnService, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
         this.conversationLoader = conversationLoader;
         this.streamBuses = streamBuses;
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.setup = setup;
     }
 
@@ -51,7 +51,7 @@ public final class ChatShellPage {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
         List<Interruption> open = streamBuses.watch(SessionOwnership.channelOf(chatId))
-                .map(ChatSessionTreeWatcher::drawOpen).orElseGet(() -> sessionTurns.getOpenInterruptions(chatId));
+                .map(ChatSessionTreeWatcher::drawOpen).orElseGet(() -> sessionTurnService.getOpenInterruptions(chatId));
         var chat = conversationLoader.load(session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);
@@ -62,7 +62,7 @@ public final class ChatShellPage {
                 sessions, session, agent.definition().name(),
                 chat.renderContent(InterruptionListComponent.render(chatId,
                                 conversationLoader.interruptionCards(chatId, open)),
-                        WaitingMessagesComponent.render(chatId, sessionTurns.getWaitingMessages(chatId)),
+                        WaitingMessagesComponent.render(chatId, sessionTurnService.getWaitingMessages(chatId)),
                         connectionBadge), agentIcons())
                 .withBranches(branches)
                 .withActivity(conversationLoader.runningSessions(listed))

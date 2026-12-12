@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -217,7 +217,7 @@ class AdminUiEndpointsOverHttpTest {
     @Autowired FileStore fileStore;
     @Autowired ScopeSupplier scope;
     @Autowired AgentManagement agents;
-    @Autowired ChatOpening chats;
+    @Autowired SessionStarter sessionStarter;
     /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
     @MockitoBean SessionTraceUiService traces;
 
@@ -437,7 +437,7 @@ class AdminUiEndpointsOverHttpTest {
         Path big = Files.createDirectories(work.resolve("big"));
         for (int i = 0; i <= SessionFileBrowser.MAX_ARCHIVE_FILES; i++) Files.writeString(big.resolve("f" + i), "x");
         ManagedSession opened = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
-                () -> chats.open(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
+                () -> sessionStarter.startSession(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
                         work.toString(), List.of()));
         String files = "/admin/sessions/" + opened.id().value() + "/files";
         String root = work.toRealPath().toString();

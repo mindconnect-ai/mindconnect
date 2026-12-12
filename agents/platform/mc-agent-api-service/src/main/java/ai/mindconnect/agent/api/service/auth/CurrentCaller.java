@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * without a way to tell who is calling must close the API, not open it to a
  * default user.
  */
-public class CurrentUsers {
+public class CurrentCaller {
 
     private final Supplier<Optional<CurrentUserResolver>> resolver;
     private final boolean authEnabled;
@@ -26,7 +26,7 @@ public class CurrentUsers {
      * @param authEnabled {@code mindconnect.auth.enabled}
      * @param devUser     {@code mindconnect.auth.dev-user}: who calls while authentication is off and no resolver says
      */
-    public CurrentUsers(Supplier<Optional<CurrentUserResolver>> resolver, boolean authEnabled, String devUser) {
+    public CurrentCaller(Supplier<Optional<CurrentUserResolver>> resolver, boolean authEnabled, String devUser) {
         this.resolver = resolver;
         this.authEnabled = authEnabled;
         this.devUser = UserId.of(devUser);

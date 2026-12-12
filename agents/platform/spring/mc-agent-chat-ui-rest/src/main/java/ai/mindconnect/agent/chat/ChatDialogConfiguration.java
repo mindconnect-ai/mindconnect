@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.chat;
 
-import ai.mindconnect.agent.api.service.ChatDirectoryChange;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionDirectoryChange;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.directory.ChatDirectoryDialog;
@@ -24,9 +24,9 @@ import org.springframework.context.annotation.Configuration;
 class ChatDialogConfiguration {
 
     @Bean
-    DefaultChat defaultChat(PluginRegistry registry, SessionManagement sessionManagement, ChatOpening chatOpener,
+    DefaultChat defaultChat(PluginRegistry registry, SessionManagement sessionManagement, SessionStarter sessionStarter,
                             ChatSetup setup) {
-        return new DefaultChat(registry.get(AgentManagement.class), sessionManagement, chatOpener, registry, setup);
+        return new DefaultChat(registry.get(AgentManagement.class), sessionManagement, sessionStarter, registry, setup);
     }
 
     @Bean
@@ -36,8 +36,8 @@ class ChatDialogConfiguration {
     }
 
     @Bean
-    SubAgentTest subAgentTest(SessionManagement sessionManagement, SessionTurns sessionTurns, PluginRegistry registry) {
-        return new SubAgentTest(sessionManagement, sessionTurns, registry);
+    SubAgentTest subAgentTest(SessionManagement sessionManagement, SessionTurnService sessionTurnService, PluginRegistry registry) {
+        return new SubAgentTest(sessionManagement, sessionTurnService, registry);
     }
 
     @Bean
@@ -48,10 +48,10 @@ class ChatDialogConfiguration {
 
     @Bean
     ChatDirectoryDialog chatDirectoryDialog(ObjectProvider<WorkingDirBrowser> dirBrowser, ChatSetup setup,
-                                            ChatDirectoryChange chatDirectoryChange, PluginRegistry registry,
+                                            SessionDirectoryChange sessionDirectoryChange, PluginRegistry registry,
                                             ChatComposer composer) {
         return new ChatDirectoryDialog(dirBrowser.getIfAvailable(() -> new WorkingDirBrowser(setup.workingDirPolicy())),
-                chatDirectoryChange,
+                sessionDirectoryChange,
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted), composer);
     }
 }

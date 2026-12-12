@@ -3,7 +3,7 @@ package ai.mindconnect.agent.chat.ui.turn;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.component.WaitingMessagesComponent;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -34,15 +34,15 @@ public class RunningTurnUiService {
 
     private static final Logger log = LoggerFactory.getLogger(RunningTurnUiService.class);
 
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final ChatStreamBusRegistry streamBuses;
     private final SessionOwnership ownership;
     private final ChatStreamPublisher streamPublisher;
     private final ChatTurnControl turnControl;
 
-    public RunningTurnUiService(SessionTurns sessionTurns, ChatStreamBusRegistry streamBuses, SessionOwnership ownership,
+    public RunningTurnUiService(SessionTurnService sessionTurnService, ChatStreamBusRegistry streamBuses, SessionOwnership ownership,
                                 ChatStreamPublisher streamPublisher, ChatTurnControl turnControl) {
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.streamBuses = streamBuses;
         this.ownership = ownership;
         this.streamPublisher = streamPublisher;
@@ -68,7 +68,7 @@ public class RunningTurnUiService {
     @UiDelete("/waiting-messages/{messageId}")
     public UiResponse withdrawMessage(String sessionId, String messageId, @UiValue UserId user) {
         return OwnedChat.answer(ownership, sessionId, user, session -> {
-            boolean withdrawn = sessionTurns.withdrawMessage(session.id(), messageId);
+            boolean withdrawn = sessionTurnService.withdrawMessage(session.id(), messageId);
             log.info("Chat {}: waiting message {} withdrawn={}", sessionId, messageId, withdrawn);
             showWaiting(session.id());
             return UiResponse.patch(UiPatch.of());
@@ -83,10 +83,10 @@ public class RunningTurnUiService {
 
     private UiResponse said(SessionId chat, String text, boolean steer) {
         List<ContentPart> content = List.of(new ContentPart.Text(text));
-        boolean steered = steer && sessionTurns.steer(chat, content) == Steering.ACCEPTED;
+        boolean steered = steer && sessionTurnService.steer(chat, content) == Steering.ACCEPTED;
         if (!steered) {
             streamBuses.bus(SessionOwnership.channelOf(chat));
-            sessionTurns.submit(chat, content, TurnListener.NOBODY);
+            sessionTurnService.submit(chat, content, TurnListener.NOBODY);
         }
         log.info("Chat {}: message {}", chat.value(), steered ? "said into the running turn" : "sent as a turn of its own");
         showWaiting(chat);
@@ -94,6 +94,6 @@ public class RunningTurnUiService {
     }
 
     private void showWaiting(SessionId chat) {
-        streamPublisher.publish(chat, WaitingMessagesComponent.replace(chat, sessionTurns.getWaitingMessages(chat)));
+        streamPublisher.publish(chat, WaitingMessagesComponent.replace(chat, sessionTurnService.getWaitingMessages(chat)));
     }
 }

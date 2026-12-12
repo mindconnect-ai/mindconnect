@@ -30,7 +30,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 
 /**
  * A running turn over REST: what a message said into it became is the caller's to read, what waits
@@ -41,13 +41,13 @@ class RunningTurnApiControllerTest {
 
     private final TestCallers callers = new TestCallers();
     private final SessionFixture sessions = new SessionFixture();
-    private final SessionTurns sessionTurns = mock(SessionTurns.class);
+    private final SessionTurnService sessionTurnService = mock(SessionTurnService.class);
     private MockMvc mvc;
     private SessionId alices;
 
     @BeforeEach
     void setUp() {
-        var controller = new RunningTurnApiController(sessionTurns,
+        var controller = new RunningTurnApiController(sessionTurnService,
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
@@ -59,7 +59,7 @@ class RunningTurnApiControllerTest {
     @Test
     void a_steered_message_answers_what_became_of_it_and_falls_back_to_nothing() throws Exception {
         List<ContentPart> said = List.of(new ContentPart.Text("Use the other file."));
-        when(sessionTurns.steer(alices, said)).thenReturn(Steering.ACCEPTED, Steering.TURN_NOT_RUNNING);
+        when(sessionTurnService.steer(alices, said)).thenReturn(Steering.ACCEPTED, Steering.TURN_NOT_RUNNING);
 
         mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
                         .content("Use the other file."))
@@ -68,17 +68,17 @@ class RunningTurnApiControllerTest {
                         .content("Use the other file."))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("TURN_NOT_RUNNING"));
-        org.mockito.Mockito.verify(sessionTurns, org.mockito.Mockito.never()).submit(any(), any(), any());
+        org.mockito.Mockito.verify(sessionTurnService, org.mockito.Mockito.never()).submit(any(), any(), any());
     }
 
     @Test
     void what_waits_is_listed_oldest_first_and_taken_back_by_its_id() throws Exception {
-        when(sessionTurns.getWaitingMessages(alices)).thenReturn(List.of(
+        when(sessionTurnService.getWaitingMessages(alices)).thenReturn(List.of(
                 new WaitingMessage("m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"),
                         List.of(new ContentPart.Text("Shorter, please.")), Instant.parse("2026-12-06T10:00:00Z")),
                 new WaitingMessage("t2", WaitingMessage.Kind.FOLLOW_UP, TurnId.of("t2"),
                         List.of(new ContentPart.Text("Then mail it.")), Instant.parse("2026-12-06T10:00:01Z"))));
-        when(sessionTurns.withdrawMessage(alices, "m1")).thenReturn(true);
+        when(sessionTurnService.withdrawMessage(alices, "m1")).thenReturn(true);
 
         mvc.perform(get("/api/sessions/" + alices.value() + "/waiting-messages"))
                 .andExpect(status().isOk())
@@ -103,6 +103,6 @@ class RunningTurnApiControllerTest {
         mvc.perform(get("/api/sessions/" + alices.value() + "/waiting-messages")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/" + alices.value() + "/waiting-messages/m1")).andExpect(status().isNotFound());
 
-        verifyNoInteractions(sessionTurns);
+        verifyNoInteractions(sessionTurnService);
     }
 }

@@ -5,8 +5,8 @@ import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
@@ -54,8 +54,8 @@ class SessionApiControllerOwnershipTest {
 
     private final SessionFixture sessions = new SessionFixture();
     /** No turn runs in these tests: what reaches the services behind the controller is all that is looked at. */
-    private final SessionTurns sessionTurns =
-            org.mockito.Mockito.mock(SessionTurns.class);
+    private final SessionTurnService sessionTurnService =
+            org.mockito.Mockito.mock(SessionTurnService.class);
     private final TurnFrameStream frameStream =
             org.mockito.Mockito.mock(TurnFrameStream.class);
     private final ai.mindconnect.agent.management.port.in.SessionManagement management = sessions.management();
@@ -69,15 +69,15 @@ class SessionApiControllerOwnershipTest {
     }
 
     private MockMvc mvcWith(Oversight oversight) {
-        ChatOpening opener =
-                org.mockito.Mockito.mock(ChatOpening.class);
-        org.mockito.Mockito.when(opener.open(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+        SessionStarter opener =
+                org.mockito.Mockito.mock(SessionStarter.class);
+        org.mockito.Mockito.when(opener.startSession(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> sessions.openOn(call.<ai.mindconnect.agent.AgentId>getArgument(0).value(),
                         call.<UserId>getArgument(1).value()));
         sessions.runtime().provide(MemoryCompaction.class, () -> compaction);
-        SessionApiController controller = new SessionApiController(sessionTurns, frameStream, sessions.runtime(),
+        SessionApiController controller = new SessionApiController(sessionTurnService, frameStream, sessions.runtime(),
                 opener, files(sessions.runtime()), new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER);
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
@@ -182,7 +182,7 @@ class SessionApiControllerOwnershipTest {
             mvc.perform(request).andExpect(status().isNotFound());
         }
 
-        org.mockito.Mockito.verifyNoInteractions(sessionTurns, frameStream, compaction);
+        org.mockito.Mockito.verifyNoInteractions(sessionTurnService, frameStream, compaction);
         // Asked whose session it is, and nothing else.
         org.mockito.Mockito.verify(management, org.mockito.Mockito.atLeastOnce())
                 .findSession(org.mockito.ArgumentMatchers.any());
@@ -213,7 +213,7 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.compressedMessages").value(0));
         mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
 
-        org.mockito.Mockito.verify(sessionTurns).getOpenInterruptions(SessionId.of(alices));
+        org.mockito.Mockito.verify(sessionTurnService).getOpenInterruptions(SessionId.of(alices));
         org.mockito.Mockito.verify(compaction).compact(SessionId.of(alices));
         assertThat(sessionsOf("alice")).isEmpty();
     }
@@ -249,7 +249,7 @@ class SessionApiControllerOwnershipTest {
     void a_message_a_guard_refuses_is_a_bad_request_with_the_reason() throws Exception {
         String alices = sessions.openOn(AGENT, "alice").id().value();
         callers.actAs("alice");
-        org.mockito.Mockito.when(sessionTurns.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(sessionTurnService.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new ai.mindconnect.agent.session.domain.TurnRefusedException("no account numbers"));
         // The stream sets the turn going with its listener, as the real one does.
         org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))

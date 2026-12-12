@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
@@ -162,9 +162,9 @@ class ChatTurnDrawingTest {
                 .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        var sessionTurns = new SessionTurns(registry);
+        var sessionTurnService = new SessionTurnService(registry);
         var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
-        fixture = new ChatUiFixture(registry, sessionTurns, mock(ChatOpening.class),
+        fixture = new ChatUiFixture(registry, sessionTurnService, mock(SessionStarter.class),
                 runtime.in(Scope.local()).sessionManagement(), json, streamBuses,
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
         turn = fixture.turn;
@@ -252,7 +252,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         slowMayFinish.countDown();
-        new SessionTurns(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
+        new SessionTurnService(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
         eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 

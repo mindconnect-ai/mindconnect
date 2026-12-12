@@ -18,7 +18,7 @@ import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.service.RepositorySessionManagement;
@@ -281,7 +281,7 @@ class TaskMonitorTest {
         var oversight = new Oversight(withNamespaces);
         var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
         CurrentUserResolver resolver = () -> Optional.of(asking.get());
-        var callers = new CurrentUsers(() -> Optional.of(resolver), true, "nobody");
+        var callers = new CurrentCaller(() -> Optional.of(resolver), true, "nobody");
         TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(acme)),
                 provider(null), provider(null), oversight, callers);
         try {
@@ -313,8 +313,8 @@ class TaskMonitorTest {
             };
 
     /** The caller of every request: {@code user}. */
-    static CurrentUsers caller(String user) {
-        return new CurrentUsers(Optional::empty, false, user);
+    static CurrentCaller caller(String user) {
+        return new CurrentCaller(Optional::empty, false, user);
     }
 
     /** What a host hands out: {@code value}, empty for null. */

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat.ui.tool;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.component.ChatSubAgentTestComponent;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -29,12 +29,12 @@ public final class SubAgentTest {
     private static final Duration TIMEOUT = Duration.ofMinutes(3);
 
     private final SessionManagement sessionManagement;
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final PluginRegistry registry;
 
-    public SubAgentTest(SessionManagement sessionManagement, SessionTurns sessionTurns, PluginRegistry registry) {
+    public SubAgentTest(SessionManagement sessionManagement, SessionTurnService sessionTurnService, PluginRegistry registry) {
         this.sessionManagement = sessionManagement;
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.registry = registry;
     }
 
@@ -46,10 +46,10 @@ public final class SubAgentTest {
                     .withDirectories(chat.directories());
             test = sessionManagement.createSession(spec);
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
-            TurnId turn = sessionTurns.submit(test.id(), List.of(new ContentPart.Text(message)), TurnListener.NOBODY);
+            TurnId turn = sessionTurnService.submit(test.id(), List.of(new ContentPart.Text(message)), TurnListener.NOBODY);
             Turn stood = registry.get(TurnService.class).awaitStandstill(turn, TIMEOUT);
             if (!stood.standsStill()) {
-                sessionTurns.cancel(test.id());
+                sessionTurnService.cancel(test.id());
                 return ChatSubAgentTestComponent.Result.failed(
                         "No answer within " + TIMEOUT.toMinutes() + " minutes.", System.currentTimeMillis() - start);
             }
@@ -59,7 +59,7 @@ public final class SubAgentTest {
             return ChatSubAgentTestComponent.Result.answered(stood.answered().text(), System.currentTimeMillis() - start);
         } catch (RuntimeException e) {
             if (Thread.currentThread().isInterrupted()) {
-                if (test != null) sessionTurns.cancel(test.id());
+                if (test != null) sessionTurnService.cancel(test.id());
                 return ChatSubAgentTestComponent.Result.failed("Interrupted", System.currentTimeMillis() - start);
             }
             log.warn("Sub-agent test of '{}' failed: {}", def.definition().name(), e.getMessage());

@@ -8,7 +8,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
@@ -42,15 +42,15 @@ public class VectorStoreUiService {
     private final VectorStoreContents contents;
     private final FileUsageService fileUsage;
     private final FileStore fileStore;
-    private final CurrentUsers currentUsers;
+    private final CurrentCaller currentCaller;
 
     public VectorStoreUiService(VectorStoreManagementService vectorStoreService, VectorStoreContents contents,
-                                FileUsageService fileUsage, FileStore fileStore, CurrentUsers currentUsers) {
+                                FileUsageService fileUsage, FileStore fileStore, CurrentCaller currentCaller) {
         this.vectorStoreService = vectorStoreService;
         this.contents = contents;
         this.fileUsage = fileUsage;
         this.fileStore = fileStore;
-        this.currentUsers = currentUsers;
+        this.currentCaller = currentCaller;
     }
 
     @UiGet
@@ -59,7 +59,7 @@ public class VectorStoreUiService {
     }
 
     public UiPage overview(String openTab) {
-        UserId asking = currentUsers.require();
+        UserId asking = currentCaller.require();
         var readableFiles = fileStore.list().stream().filter(file -> file.readableBy(asking.value())).toList();
         List<IndexView> indexes = List.of();
         String indexesUnavailable = null;
@@ -134,7 +134,7 @@ public class VectorStoreUiService {
                 String fileName = file.name() == null ? "upload.bin" : file.name();
                 try (var content = file.content().open()) {
                     message.append(vectorStoreService.ingestUpload(name, fileName, file.contentType(), content,
-                            currentUsers.require())).append('\n');
+                            currentCaller.require())).append('\n');
                 } catch (Exception e) {
                     message.append(fileName).append(": failed — ").append(e.getMessage()).append('\n');
                 }

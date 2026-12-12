@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.dto.TranscriptionJob;
-import ai.mindconnect.agent.api.service.TranscriptionChannels;
+import ai.mindconnect.agent.api.service.TranscriptionChannelRegistry;
 import ai.mindconnect.agent.api.service.TranscriptionEvent;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.channel.Subscription;
@@ -48,10 +48,10 @@ public class TranscriptionApiController {
     private static final int MAX_WAIT_SECONDS = 60;
 
     private final TranscriptionJobService transcriptionJobService;
-    private final TranscriptionChannels channels;
+    private final TranscriptionChannelRegistry channels;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannels channels,
+    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannelRegistry channels,
                                       ObjectMapper objectMapper) {
         this.transcriptionJobService = transcriptionJobService;
         this.channels = channels;
@@ -161,7 +161,7 @@ public class TranscriptionApiController {
                 task.status().name().toLowerCase(java.util.Locale.ROOT),
                 TranscriptionJob.resultUrl(task.id()),
                 TranscriptionJob.eventsUrl(task.id()),
-                TranscriptionChannels.channelId(task.id()),
+                TranscriptionChannelRegistry.channelId(task.id()),
                 result == null ? null : result.text(),
                 result == null ? null : result.language(),
                 result == null ? null : result.durationSeconds(),

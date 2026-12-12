@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.chat.ui.directory;
 
-import ai.mindconnect.agent.api.service.ChatDirectoryChange;
+import ai.mindconnect.agent.api.service.SessionDirectoryChange;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.chat.ui.component.DirectoryPickerComponent;
@@ -22,14 +22,14 @@ import java.util.stream.Stream;
 public final class ChatDirectoryDialog {
 
     private final WorkingDirBrowser dirBrowser;
-    private final ChatDirectoryChange chatDirectoryChange;
+    private final SessionDirectoryChange sessionDirectoryChange;
     private final SessionDirectoryPolicy directoryPolicy;
     private final ChatComposer composer;
 
-    public ChatDirectoryDialog(WorkingDirBrowser dirBrowser, ChatDirectoryChange chatDirectoryChange,
+    public ChatDirectoryDialog(WorkingDirBrowser dirBrowser, SessionDirectoryChange sessionDirectoryChange,
                                SessionDirectoryPolicy directoryPolicy, ChatComposer composer) {
         this.dirBrowser = dirBrowser;
-        this.chatDirectoryChange = chatDirectoryChange;
+        this.sessionDirectoryChange = sessionDirectoryChange;
         this.directoryPolicy = directoryPolicy;
         this.composer = composer;
     }
@@ -49,7 +49,7 @@ public final class ChatDirectoryDialog {
     }
 
     public UiPatch use(ManagedSession session, Map<String, Object> raw) {
-        var saved = chatDirectoryChange.changeDirectories(session.id(),
+        var saved = sessionDirectoryChange.changeDirectories(session.id(),
                 session.directories().withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(ChatShellComponent.DIALOG_ID))
@@ -69,7 +69,7 @@ public final class ChatDirectoryDialog {
     public UiPatch add(ManagedSession session, Map<String, Object> raw) {
         String path = pathOf(raw);
         if (path == null) throw new IllegalArgumentException("Type or pick a directory to add first");
-        var saved = chatDirectoryChange.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
+        var saved = sessionDirectoryChange.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
                 Stream.concat(session.directories().additionalDirectories().stream(), Stream.of(Path.of(path)))
                         .toList()));
         return redrawnPicker(saved, dirBrowser.list(saved.userId().value(), path))
@@ -77,7 +77,7 @@ public final class ChatDirectoryDialog {
     }
 
     public UiPatch remove(ManagedSession session, String path) {
-        var saved = chatDirectoryChange.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
+        var saved = sessionDirectoryChange.changeDirectories(session.id(), session.directories().withAdditionalDirectories(
                 session.directories().additionalDirectories().stream().filter(d -> !d.toString().equals(path)).toList()));
         return redrawnPicker(saved, dirBrowser.list(saved.userId().value(),
                         saved.directories().workingDirectory().map(String::valueOf).orElse(null)))

@@ -5,7 +5,7 @@ import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
@@ -192,8 +192,8 @@ class MemoryAdminUiServiceTest {
                 callers());
     }
 
-    private CurrentUsers callers() {
-        return new CurrentUsers(() -> Optional.of(() -> Optional.ofNullable(caller.get())), true, "nobody");
+    private CurrentCaller callers() {
+        return new CurrentCaller(() -> Optional.of(() -> Optional.ofNullable(caller.get())), true, "nobody");
     }
 
     private static DefaultNamespaceService openDefault() {

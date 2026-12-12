@@ -6,7 +6,7 @@ import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.api.service.ToolTestService;
 import ai.mindconnect.agent.api.service.TaskMonitor;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -30,8 +30,8 @@ import java.util.Optional;
 public class AdminServiceConfig {
 
     @Bean
-    CallerSessionAccess callerSessionAccess(SessionAccess sessionAccess, CurrentUsers currentUsers) {
-        return new CallerSessionAccess(sessionAccess, currentUsers);
+    CallerSessionAccess callerSessionAccess(SessionAccess sessionAccess, CurrentCaller currentCaller) {
+        return new CallerSessionAccess(sessionAccess, currentCaller);
     }
 
     @Bean
@@ -46,7 +46,7 @@ public class AdminServiceConfig {
 
     @Bean(destroyMethod = "shutdown")
     TaskMonitor taskMonitor(LocalTaskQueue queue, PluginRegistry registry, ObjectProvider<ScopeSupplier> scope,
-                            ObjectProvider<NamespaceService> namespaces, Oversight oversight, CurrentUsers callers) {
+                            ObjectProvider<NamespaceService> namespaces, Oversight oversight, CurrentCaller callers) {
         return new TaskMonitor(queue, registry, () -> Optional.ofNullable(scope.getIfAvailable()),
                 () -> Optional.ofNullable(namespaces.getIfAvailable()), oversight, callers);
     }

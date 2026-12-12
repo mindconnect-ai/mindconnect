@@ -138,6 +138,6 @@ public final class VoiceConversation {
         if (command.agentId() == null || command.agentId().isBlank()) {
             throw new IllegalArgumentException("Name an agentId or a sessionId to continue");
         }
-        return context.chatOpening().open(AgentId.of(command.agentId()), user, null, null, List.of()).id();
+        return context.sessionStarter().startSession(AgentId.of(command.agentId()), user, null, null, List.of()).id();
     }
 }

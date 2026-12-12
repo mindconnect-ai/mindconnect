@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.chat.ui.dictation.DictationUiService;
 import ai.mindconnect.agent.chat.ui.file.ChatFileUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
@@ -57,7 +57,7 @@ class ChatCallerTest {
 
     @Test
     void a_request_without_a_caller_is_answered_with_401() throws Exception {
-        CurrentUsers nobody = new CurrentUsers(Optional::empty, true, "dev");
+        CurrentCaller nobody = new CurrentCaller(Optional::empty, true, "dev");
         var router = new UiRouter().add(ChatStreamBinding.bind(new ChatStreamUiService(null, null, null)));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
                 List.of(new ChatUiEndpointConfig().chatCallerOfTheRequest(nobody)))).build();

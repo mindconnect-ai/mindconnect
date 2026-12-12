@@ -13,7 +13,7 @@ import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +45,7 @@ class VoiceWebSocketHandlerTest {
     private final List<String> closed = new ArrayList<>();
     private final WebSocketSession session = session();
     private final VoiceWebSocketHandler handler = new VoiceWebSocketHandler(new VoiceContext(
-            null, new RefusingChatOpening(), new HiddenSessionAccess(), null, null, null, null, null,
+            null, new RefusingSessionStarter(), new HiddenSessionAccess(), null, null, null, null, null,
             ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024)), JSON);
 
     @BeforeEach
@@ -175,14 +175,14 @@ class VoiceWebSocketHandlerTest {
     }
 
     /** The access policy lets the caller see the agent but not start a session on it. */
-    private static final class RefusingChatOpening extends ChatOpening {
+    private static final class RefusingSessionStarter extends SessionStarter {
 
-        RefusingChatOpening() {
+        RefusingSessionStarter() {
             super(null);
         }
 
         @Override
-        public ManagedSession open(AgentId agent, UserId user, String type, String workingDirectory,
+        public ManagedSession startSession(AgentId agent, UserId user, String type, String workingDirectory,
                                    List<String> additionalDirectories) {
             throw new AccessDeniedException(AccessPrincipal.of(ScopeSupplier.local().get().withUser(user)),
                     AccessAction.USE, AccessResource.Agent.of(agent.value()));

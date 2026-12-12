@@ -5,10 +5,10 @@ import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.ChatOpening;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -88,11 +88,11 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceContext voiceContext(PluginRegistry registry, ChatOpening chatOpening, SessionAccess sessionAccess,
-                                     SessionTurns sessionTurns, TurnFrameStream frameStream,
+    public VoiceContext voiceContext(PluginRegistry registry, SessionStarter sessionStarter, SessionAccess sessionAccess,
+                                     SessionTurnService sessionTurnService, TurnFrameStream frameStream,
                                      LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
                                      LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, chatOpening, sessionAccess, sessionTurns, frameStream, transcription, speech,
+        return new VoiceContext(registry, sessionStarter, sessionAccess, sessionTurnService, frameStream, transcription, speech,
                 llmConfigRepository, scope, config);
     }
 
@@ -102,8 +102,8 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentUsers currentUsers, ScopeSupplier scope) {
-        return new VoiceHandshakeInterceptor(currentUsers, scope);
+    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentCaller currentCaller, ScopeSupplier scope) {
+        return new VoiceHandshakeInterceptor(currentCaller, scope);
     }
 
     /** Tells a page that it may offer a voice conversation, and where it opens one. */

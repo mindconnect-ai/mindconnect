@@ -6,7 +6,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessRule;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -23,7 +23,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.AgentService;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -100,9 +100,9 @@ class AccessOverRestTest {
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(
-                org.mockito.Mockito.mock(SessionTurns.class),
+                org.mockito.Mockito.mock(SessionTurnService.class),
                 org.mockito.Mockito.mock(TurnFrameStream.class),
-                registry, new ChatOpening(registry),
+                registry, new SessionStarter(registry),
                 new ai.mindconnect.agent.api.service.SessionFileService(new FilesystemFileStore(dir.resolve("files"),
                         ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
                         java.util.Optional::empty, java.util.Optional::empty, registry, java.util.Optional::empty,

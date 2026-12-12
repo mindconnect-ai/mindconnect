@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.api.rest.auth;
 
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -20,10 +20,10 @@ import java.util.Optional;
 public class CallerConfig {
 
     @Bean
-    CurrentUsers currentUsers(ObjectProvider<CurrentUserResolver> resolver,
+    CurrentCaller currentCaller(ObjectProvider<CurrentUserResolver> resolver,
                               @Value("${mindconnect.auth.enabled:false}") boolean authEnabled,
                               @Value("${mindconnect.auth.dev-user:mc_user}") String devUser) {
-        return new CurrentUsers(() -> Optional.ofNullable(resolver.getIfAvailable()), authEnabled, devUser);
+        return new CurrentCaller(() -> Optional.ofNullable(resolver.getIfAvailable()), authEnabled, devUser);
     }
 
     @Bean

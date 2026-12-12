@@ -14,24 +14,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The caller comes from the host's resolver; without one there is a dev user
  * only while authentication is off. Sessions open only for their owner.
  */
-class CurrentUsersTest {
+class CurrentCallerTest {
 
-    private static CurrentUsers currentUsers(CurrentUserResolver resolver, boolean authEnabled) {
-        return new CurrentUsers(() -> Optional.ofNullable(resolver), authEnabled, "dev");
+    private static CurrentCaller currentCaller(CurrentUserResolver resolver, boolean authEnabled) {
+        return new CurrentCaller(() -> Optional.ofNullable(resolver), authEnabled, "dev");
     }
 
     @Test
     void theHostsResolverDecides() {
-        assertThat(currentUsers(() -> Optional.of(UserId.of("alice")), true).current())
+        assertThat(currentCaller(() -> Optional.of(UserId.of("alice")), true).current())
                 .contains(UserId.of("alice"));
-        assertThat(currentUsers(Optional::empty, false).current()).isEmpty();
+        assertThat(currentCaller(Optional::empty, false).current()).isEmpty();
     }
 
     @Test
     void withoutAResolverTheDevUserExistsOnlyWhileAuthenticationIsOff() {
-        assertThat(currentUsers(null, false).require()).isEqualTo(UserId.of("dev"));
+        assertThat(currentCaller(null, false).require()).isEqualTo(UserId.of("dev"));
 
-        CurrentUsers closed = currentUsers(null, true);
+        CurrentCaller closed = currentCaller(null, true);
         assertThat(closed.current()).isEmpty();
         assertThatThrownBy(closed::require)
                 .isInstanceOfSatisfying(RequestRefusedException.class,

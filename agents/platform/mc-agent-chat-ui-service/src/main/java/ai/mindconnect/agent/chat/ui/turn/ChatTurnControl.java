@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -29,16 +29,16 @@ public final class ChatTurnControl {
     private static final Logger log = LoggerFactory.getLogger(ChatTurnControl.class);
 
     private final SessionManagement sessionManagement;
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final ChatStreamBusRegistry streamBuses;
     private final ChatConversationLoader conversationLoader;
     private final ChatStreamPublisher streamPublisher;
 
-    public ChatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
+    public ChatTurnControl(SessionManagement sessionManagement, SessionTurnService sessionTurnService,
                            ChatStreamBusRegistry streamBuses, ChatConversationLoader conversationLoader,
                            ChatStreamPublisher streamPublisher) {
         this.sessionManagement = sessionManagement;
-        this.sessionTurns = sessionTurns;
+        this.sessionTurnService = sessionTurnService;
         this.streamBuses = streamBuses;
         this.conversationLoader = conversationLoader;
         this.streamPublisher = streamPublisher;
@@ -58,7 +58,7 @@ public final class ChatTurnControl {
         given.put("text", approved == null ? text : null);
         boolean delivered;
         try {
-            delivered = sessionTurns.submitResume(sessionId, InterruptionAnswer.of(interruptionId, given))
+            delivered = sessionTurnService.submitResume(sessionId, InterruptionAnswer.of(interruptionId, given))
                     .notDelivered().isEmpty();
         } catch (ConflictException otherKind) {
             delivered = false;
@@ -98,13 +98,13 @@ public final class ChatTurnControl {
     }
 
     public boolean cancel(SessionId sessionId) {
-        boolean cancelled = sessionTurns.cancel(sessionId);
+        boolean cancelled = sessionTurnService.cancel(sessionId);
         log.info("DELETE /chat/sessions/{}/chat → cancelled={}", sessionId.value(), cancelled);
         return cancelled;
     }
 
     private void submit(SessionId sessionId, List<ContentPart> input) {
         streamBuses.bus(SessionOwnership.channelOf(sessionId));
-        sessionTurns.submit(sessionId, input, TurnListener.NOBODY);
+        sessionTurnService.submit(sessionId, input, TurnListener.NOBODY);
     }
 }

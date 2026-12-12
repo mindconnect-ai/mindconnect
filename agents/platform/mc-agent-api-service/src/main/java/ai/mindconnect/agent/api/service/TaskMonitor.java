@@ -6,7 +6,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
@@ -150,7 +150,7 @@ public class TaskMonitor implements TaskListener {
     private final Oversight oversight;
 
     /** Who asks for the badge's numbers. */
-    private final CurrentUsers callers;
+    private final CurrentCaller callers;
 
     /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
@@ -158,7 +158,7 @@ public class TaskMonitor implements TaskListener {
                        Supplier<Optional<ScopeSupplier>> scope,
                        Supplier<Optional<NamespaceService>> namespaces,
                        Oversight oversight,
-                       CurrentUsers callers) {
+                       CurrentCaller callers) {
         this.queue = queue;
         this.registry = registry;
         this.scope = scope.get().orElse(null);

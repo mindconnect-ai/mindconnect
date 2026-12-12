@@ -41,7 +41,7 @@ class TranscriptionJobServiceTest {
 
     private LocalTaskQueue queue;
     private StubFileStore files;
-    private TranscriptionChannels channels;
+    private TranscriptionChannelRegistry channels;
     private TranscriptionJobService service;
     private final AtomicReference<String> usedConfig = new AtomicReference<>();
     private volatile LlmTranscriptionGateway gateway;
@@ -50,7 +50,7 @@ class TranscriptionJobServiceTest {
     void setUp() {
         queue = new LocalTaskQueue(new InMemoryTaskStore());
         files = new StubFileStore();
-        channels = new TranscriptionChannels();
+        channels = new TranscriptionChannelRegistry();
         gateway = request -> {
             usedConfig.set(request.configName());
             return new LlmTranscriptionResult("what was said", "english", 1.5, 3, 4);

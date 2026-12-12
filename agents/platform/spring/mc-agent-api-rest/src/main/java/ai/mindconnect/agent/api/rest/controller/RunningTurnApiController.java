@@ -11,7 +11,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  * What a client does with a session while a turn runs in it, beside sending the next message
  * ({@code POST …/chat}, which waits as a follow-up) and cancelling: say something into the running
  * turn, see and take back what waits to be taken up. The turn verbs are the turn service's, by the
- * session ({@link SessionTurns}).
+ * session ({@link SessionTurnService}).
  *
  * <p>Every endpoint answers only the session's owner and the namespace's admins — anyone else's
  * session is a 404, like a missing one ({@link SessionAccess}).
@@ -40,11 +40,11 @@ public class RunningTurnApiController {
 
     private static final Logger log = LoggerFactory.getLogger(RunningTurnApiController.class);
 
-    private final SessionTurns sessionTurns;
+    private final SessionTurnService sessionTurnService;
     private final SessionAccess sessionAccess;
 
-    public RunningTurnApiController(SessionTurns sessionTurns, SessionAccess sessionAccess) {
-        this.sessionTurns = sessionTurns;
+    public RunningTurnApiController(SessionTurnService sessionTurnService, SessionAccess sessionAccess) {
+        this.sessionTurnService = sessionTurnService;
         this.sessionAccess = sessionAccess;
     }
 
@@ -57,7 +57,7 @@ public class RunningTurnApiController {
     @PostMapping("/steer")
     public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message,
                                           @CurrentUser UserId caller) {
-        Steering steering = sessionTurns.steer(accessible(sessionId, caller, AccessAction.WRITE), List.of(new ContentPart.Text(message)));
+        Steering steering = sessionTurnService.steer(accessible(sessionId, caller, AccessAction.WRITE), List.of(new ContentPart.Text(message)));
         log.info("POST /api/sessions/{}/steer → {}", sessionId, steering);
         return steering == Steering.ACCEPTED ? ResponseEntity.noContent().build()
                 : ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -70,7 +70,7 @@ public class RunningTurnApiController {
                     + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
     public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionTurns.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ));
+        return sessionTurnService.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ));
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",
@@ -79,7 +79,7 @@ public class RunningTurnApiController {
     @DeleteMapping("/waiting-messages/{messageId}")
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId,
                                                 @CurrentUser UserId caller) {
-        boolean withdrawn = sessionTurns.withdrawMessage(accessible(sessionId, caller, AccessAction.WRITE), messageId);
+        boolean withdrawn = sessionTurnService.withdrawMessage(accessible(sessionId, caller, AccessAction.WRITE), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }

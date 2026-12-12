@@ -33,7 +33,7 @@ import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceContext;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.common.DomainException;
@@ -142,13 +142,13 @@ class SessionDialogAccessTest {
                 new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry)),
-                currentUsers());
+                currentCaller());
         InMemoryLlmCallTraceRepository traces = traceRepository;
         sessionUiService = new SessionUiService(registry,
                 new TodoListService(new InMemoryTodoListRepository(scope)), access);
         sessionTraceUiService = new SessionTraceUiService(registry, () -> Optional.of(traces), costs, access);
         sessionUsageUiService = new SessionUsageUiService(registry, costs, access);
-        sessionFileUiService = new SessionFileUiService(new SessionOwnership(registry), currentUsers(),
+        sessionFileUiService = new SessionFileUiService(new SessionOwnership(registry), currentCaller(),
                 UserHome.none(), Optional::empty);
     }
 
@@ -264,8 +264,8 @@ class SessionDialogAccessTest {
         return id;
     }
 
-    private CurrentUsers currentUsers() {
+    private CurrentCaller currentCaller() {
         CurrentUserResolver resolver = () -> Optional.ofNullable(caller.get());
-        return new CurrentUsers(() -> Optional.of(resolver), true, "dev");
+        return new CurrentCaller(() -> Optional.of(resolver), true, "dev");
     }
 }

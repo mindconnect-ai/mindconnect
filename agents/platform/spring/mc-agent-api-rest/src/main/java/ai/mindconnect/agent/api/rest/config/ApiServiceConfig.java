@@ -1,13 +1,13 @@
 package ai.mindconnect.agent.api.rest.config;
 
 import ai.mindconnect.agent.api.service.AgentService;
-import ai.mindconnect.agent.api.service.ChatOpening;
+import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurns;
-import ai.mindconnect.agent.api.service.TranscriptionChannels;
+import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.api.service.TranscriptionChannelRegistry;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
 import ai.mindconnect.agent.api.service.VectorStoreManagementService;
@@ -49,13 +49,13 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    SessionTurns sessionTurns(PluginRegistry registry) {
-        return new SessionTurns(registry);
+    SessionTurnService sessionTurnService(PluginRegistry registry) {
+        return new SessionTurnService(registry);
     }
 
     @Bean
-    ChatOpening chatOpening(PluginRegistry registry) {
-        return new ChatOpening(registry);
+    SessionStarter sessionStarter(PluginRegistry registry) {
+        return new SessionStarter(registry);
     }
 
     @Bean
@@ -106,15 +106,15 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    TranscriptionChannels transcriptionChannels() {
-        return new TranscriptionChannels();
+    TranscriptionChannelRegistry transcriptionChannelRegistry() {
+        return new TranscriptionChannelRegistry();
     }
 
     /** {@link TranscriptionJobService#start} registers the queue's worker once the service is made. */
     @Bean(initMethod = "start")
     TranscriptionJobService transcriptionJobService(TaskQueue queue, FileStore fileStore,
                                                     ObjectProvider<LlmTranscriptionGateway> transcription,
-                                                    TranscriptionChannels channels, ObjectMapper objectMapper) {
+                                                    TranscriptionChannelRegistry channels, ObjectMapper objectMapper) {
         return new TranscriptionJobService(queue, fileStore, optional(transcription), channels, objectMapper);
     }
 

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurns;
+import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.turn.ChatStreamPublisher;
@@ -34,9 +34,9 @@ class ChatConversationConfiguration {
     @Bean
     ChatShellPage chatShellPage(SessionManagement sessionManagement, PluginRegistry registry,
                                 ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBuses,
-                                SessionTurns sessionTurns, ChatSetup setup) {
+                                SessionTurnService sessionTurnService, ChatSetup setup) {
         return new ChatShellPage(sessionManagement, registry.get(AgentManagement.class), conversationLoader,
-                streamBuses, sessionTurns, setup);
+                streamBuses, sessionTurnService, setup);
     }
 
     @Bean
@@ -47,19 +47,19 @@ class ChatConversationConfiguration {
     @Bean
     ChatStreamPublisher chatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement,
                                             RunningTurnStreamRegistry runningTurnStreams,
-                                            ChatStreamBusRegistry streamBuses, SessionTurns sessionTurns,
+                                            ChatStreamBusRegistry streamBuses, SessionTurnService sessionTurnService,
                                             ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
         var streamPublisher = new ChatStreamPublisher(registry, sessionManagement, runningTurnStreams, streamBuses,
-                sessionTurns, conversationLoader, objectMapper);
+                sessionTurnService, conversationLoader, objectMapper);
         streamPublisher.watchSessions();
         return streamPublisher;
     }
 
     @Bean
-    ChatTurnControl chatTurnControl(SessionManagement sessionManagement, SessionTurns sessionTurns,
+    ChatTurnControl chatTurnControl(SessionManagement sessionManagement, SessionTurnService sessionTurnService,
                                     ChatStreamBusRegistry streamBuses,
                                     ChatConversationLoader conversationLoader, ChatStreamPublisher streamPublisher) {
-        return new ChatTurnControl(sessionManagement, sessionTurns, streamBuses, conversationLoader,
+        return new ChatTurnControl(sessionManagement, sessionTurnService, streamBuses, conversationLoader,
                 streamPublisher);
     }
 }

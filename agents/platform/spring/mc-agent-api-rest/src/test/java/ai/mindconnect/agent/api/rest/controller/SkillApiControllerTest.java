@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.api.service.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -75,7 +75,7 @@ class SkillApiControllerTest {
                 .setMessageConverters(new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
-                        new CurrentUsers(Optional::empty, false, DEV.value())))
+                        new CurrentCaller(Optional::empty, false, DEV.value())))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }
 

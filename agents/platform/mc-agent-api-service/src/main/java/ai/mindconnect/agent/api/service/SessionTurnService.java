@@ -23,11 +23,11 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * runtime addresses a turn by its own id; this is where the one is looked up
  * from the other.
  */
-public class SessionTurns {
+public class SessionTurnService {
 
     private final PluginRegistry registry;
 
-    public SessionTurns(PluginRegistry registry) {
+    public SessionTurnService(PluginRegistry registry) {
         this.registry = registry;
     }
 

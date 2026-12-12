@@ -17,7 +17,7 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /** A chat is opened on a stored agent; one that does not exist opens nothing. */
-class ChatOpeningTest {
+class SessionStarterTest {
 
     @Test
     void an_agent_that_does_not_exist_is_refused_and_no_session_is_opened() {
@@ -29,7 +29,7 @@ class ChatOpeningTest {
         registry.start();
         org.mockito.Mockito.when(agents.findAgentById(AgentId.of("unknown"))).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new ChatOpening(registry).open(AgentId.of("unknown"), UserId.of("ada"), null, null, List.of()))
+        assertThatThrownBy(() -> new SessionStarter(registry).startSession(AgentId.of("unknown"), UserId.of("ada"), null, null, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(sessions);
     }
