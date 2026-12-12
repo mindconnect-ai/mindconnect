@@ -7,7 +7,9 @@ import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
 import ai.mindconnect.agent.admin.ui.llm.LlmPriceUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreTemplateUiService;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiEndpointBinding;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,10 +19,15 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -78,6 +85,72 @@ class EveryUiServiceIsBuiltTest {
                 VectorStoreTemplateUiService.class)) {
             assertThat(context.getBean(screen)).as(screen.getSimpleName())
                     .extracting("llmConfigService").isSameAs(doors);
+        }
+    }
+
+    /**
+     * No UI service of the admin or the chat — nor any UI part it holds — got the registry's unfiltered LLM
+     * configs or workflows, which the runtime resolves through; the read-checked doors are the host's beans.
+     */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void no_ui_service_holds_the_registrys_unfiltered_llm_configs_or_workflows() {
+        PluginRegistry registry = context.getBean(PluginRegistry.class);
+        List<Object> unfiltered = List.of(registry.get(LlmConfigService.class),
+                registry.get(WorkflowDataRepository.class));
+        assertThat(unfiltered).doesNotContain(context.getBean(LlmConfigService.class),
+                context.getBean(WorkflowDataRepository.class));
+
+        List<String> holding = new ArrayList<>();
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        int chat = 0;
+        for (UiEndpointBinding binding : ServiceLoader.load(UiEndpointBinding.class)) {
+            chat += binding.type().getPackageName().startsWith("ai.mindconnect.agent.chat.ui") ? 1 : 0;
+            collectHolders(context.getBean(binding.type()), binding.type().getSimpleName(), unfiltered, seen, holding);
+        }
+        assertThat(chat).as("the chat's UI services are among them").isPositive();
+        assertThat(holding).as("UI services holding the registry's unfiltered service").isEmpty();
+    }
+
+    private static void collectHolders(Object part, String path, List<Object> unfiltered, Set<Object> seen,
+                                       List<String> holding) {
+        if (!seen.add(part)) {
+            return;
+        }
+        for (Class<?> type = part.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) {
+                    continue;
+                }
+                Object value = read(field, part);
+                if (value == null) {
+                    continue;
+                }
+                String at = path + "." + field.getName();
+                if (unfiltered.stream().anyMatch(service -> service == value)) {
+                    holding.add(at);
+                } else if (uiPart(value)) {
+                    collectHolders(value, at, unfiltered, seen, holding);
+                }
+            }
+        }
+    }
+
+    /** The parts the UI modules make themselves; a service of the runtime may hold what it resolves through. */
+    private static boolean uiPart(Object value) {
+        String name = value.getClass().getName();
+        return name.startsWith("ai.mindconnect.agent.admin.ui.") || name.startsWith("ai.mindconnect.agent.chat.ui.")
+                || name.startsWith("ai.mindconnect.agent.ui.shared.")
+                || name.startsWith("ai.mindconnect.mcp.gateway.admin.ui.")
+                || name.startsWith("ai.mindconnect.agent.registry.admin.ui.");
+    }
+
+    private static Object read(Field field, Object owner) {
+        try {
+            field.setAccessible(true);
+            return field.get(owner);
+        } catch (ReflectiveOperationException | RuntimeException inaccessible) {
+            return null;
         }
     }
 }

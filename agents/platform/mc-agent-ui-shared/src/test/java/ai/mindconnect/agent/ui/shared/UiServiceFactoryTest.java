@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.ui.shared;
 
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +71,16 @@ class UiServiceFactoryTest {
     public static class NeedsMailer {
         public NeedsMailer(Mailer mailer) {
         }
+    }
+
+    public static class Doors {
+        public Doors(LlmConfigService llmConfigService, Optional<WorkflowDataRepository> workflowDataRepository) {
+            this.llmConfigService = llmConfigService;
+            this.workflowDataRepository = workflowDataRepository;
+        }
+
+        final LlmConfigService llmConfigService;
+        final Optional<WorkflowDataRepository> workflowDataRepository;
     }
 
     public static class NeedsFlag {
@@ -149,5 +162,36 @@ class UiServiceFactoryTest {
     void a_parameter_whose_type_says_nothing_is_refused_rather_than_guessed() {
         assertThatThrownBy(() -> factory(Map.of(), Map.of()).get(NeedsFlag.class))
                 .hasMessageContaining(NeedsFlag.class.getName()).hasMessageContaining("'flag'");
+    }
+
+    @Test
+    void the_llm_configs_and_workflows_come_from_the_host_never_from_the_registry() {
+        LlmConfigService unfiltered = stub(LlmConfigService.class);
+        WorkflowDataRepository unfilteredWorkflows = stub(WorkflowDataRepository.class);
+        registry.provide(LlmConfigService.class, () -> unfiltered);
+        registry.provide(WorkflowDataRepository.class, () -> unfilteredWorkflows);
+        LlmConfigService door = stub(LlmConfigService.class);
+        WorkflowDataRepository workflowDoor = stub(WorkflowDataRepository.class);
+
+        Doors built = factory(Map.of(LlmConfigService.class, unfiltered), Map.of(LlmConfigService.class, door,
+                WorkflowDataRepository.class, workflowDoor)).get(Doors.class);
+
+        assertThat(built.llmConfigService).isSameAs(door);
+        assertThat(built.workflowDataRepository).containsSame(workflowDoor);
+    }
+
+    @Test
+    void a_host_without_the_doors_fails_rather_than_handing_out_the_registrys() {
+        registry.provide(LlmConfigService.class, () -> stub(LlmConfigService.class));
+        registry.provide(WorkflowDataRepository.class, () -> stub(WorkflowDataRepository.class));
+
+        assertThatThrownBy(() -> factory(Map.of(), Map.of(LlmConfigService.class, stub(LlmConfigService.class)))
+                .get(Doors.class)).hasMessageContaining(WorkflowDataRepository.class.getName());
+    }
+
+    private static <T> T stub(Class<T> type) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) ->
+                method.getName().equals("equals") ? proxy == args[0] : method.getName().equals("hashCode")
+                        ? System.identityHashCode(proxy) : null));
     }
 }

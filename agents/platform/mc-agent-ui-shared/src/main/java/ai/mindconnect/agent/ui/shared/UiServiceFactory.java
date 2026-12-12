@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.ui.shared;
 
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -13,14 +15,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
  * Admin and chat UI on any host: builds a UI service from its one public constructor, each parameter
- * taken by type from the host's values, the UI services built already, the plugin registry or the host.
+ * taken by type from the host's values, the UI services built already, the plugin registry or the host; the
+ * LLM configs and workflows only from the host, read-checked as it hands them to its doors, never the
+ * registry's unfiltered ones the runtime resolves through.
  */
 public final class UiServiceFactory {
+
+    public static final Set<Class<?>> DOORS = Set.of(LlmConfigService.class, WorkflowDataRepository.class);
 
     private final List<String> uiPackages;
     private final Map<Class<?>, Object> values;
@@ -102,6 +109,10 @@ public final class UiServiceFactory {
     }
 
     private Optional<Object> find(Class<?> type) {
+        if (DOORS.contains(type)) {
+            return Optional.of(host.apply(type).orElseThrow(() -> new IllegalStateException("The host hands out no "
+                    + type.getName() + " to its doors; the registry's is not read-checked")));
+        }
         if (values.containsKey(type)) {
             return Optional.of(values.get(type));
         }
