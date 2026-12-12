@@ -15,14 +15,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The chat page's dialogs and shell: the cards of what a call asks, the settings dialog, the
- * sidebar's New chat, and removing an attachment.
- *
- * <p>The card of an approval is the one worth watching. Its three buttons differ
- * only in two query values; they are arguments, so the builder writes the query
- * and encodes the call's id.
- *
- * <p>URLs carry the bare session id value, never {@code namespace/value}.
+ * Chat UI tests: the URLs behind the chat's dialogs, interruption cards, New chat and attachment removal, built
+ * from the bare session id; dialogs close on the client.
  */
 class ChatDialogActionUrlsTest {
 
@@ -43,7 +37,6 @@ class ChatDialogActionUrlsTest {
         assertThat(out).contains("\"url\":\"" + base + "&approved=true&remember=true\"");
     }
 
-    /** Where an approval for the session would not count (an ask rule), the card does not offer it. */
     @Test
     void aToolThatAsksEveryTimeIsNotOfferedForTheSession() throws Exception {
         String out = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", false), "{}", "12:00", null));
@@ -51,7 +44,6 @@ class ChatDialogActionUrlsTest {
         assertThat(out).contains("Reject").contains("Allow once").doesNotContain("remember=true");
     }
 
-    /** A call id with URL-significant characters must survive as one value. */
     @Test
     void theCallIdIsEncodedByTheBuilder() throws Exception {
         String out = json(InterruptionCardComponent.card(SESSION, approval("call/with space", "bash", true), "{}",
@@ -61,7 +53,6 @@ class ChatDialogActionUrlsTest {
         assertThat(out).contains("interruptionId=call/with%20space&approved=");
     }
 
-    /** A sub-agent session's request, also one in the background, says who asks. */
     @Test
     void anApprovalOfASubAgentSessionNamesThatSession() throws Exception {
         String own = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", true), "{}", "12:00", null));
@@ -72,7 +63,6 @@ class ChatDialogActionUrlsTest {
         assertThat(sub).contains("The sub-agent session **`operator-1`** wants to run **`restart_service`**.");
     }
 
-    /** A question to the user is the same card with its text and a field for the reply, sent as the form's body. */
     @Test
     void aQuestionShowsItsTextAndTakesTheReplyInWords() throws Exception {
         Interruption question = new Interruption(TurnId.of("t-1"), SESSION, Interruption.USER_INPUT,
@@ -91,7 +81,6 @@ class ChatDialogActionUrlsTest {
         assertThat(sub).contains("The sub-agent session **`operator-1`** asks:");
     }
 
-    /** What a tool of its own kind asks has no question in words: the card shows what it asks as data. */
     @Test
     void aQuestionOfAToolsOwnKindShowsItsDetailsAndTakesAReplyInWords() throws Exception {
         Interruption handOff = new Interruption(TurnId.of("t-1"), SESSION, "hand_off",
@@ -119,19 +108,11 @@ class ChatDialogActionUrlsTest {
                 .contains("\"op\":\"REMOVE\",\"targetId\":\"" + ChatShellComponent.DIALOG_ID + "\"");
     }
 
-    /**
-     * Three fields, and the two that left. The tool multiselect and the
-     * tool-search checkbox moved behind the composer's "+", where they are
-     * switches rather than a form — and the dialog says so, because one that
-     * silently loses half its contents teaches people the feature was removed.
-     */
     @Test
     void theSettingsDialogIsTheAgentTheModelAndThePrompt() throws Exception {
         String out = json(new ChatSettingsComponent(SESSION, List.of(), List.of(),
                 "agent-default", null, "You are helpful.").render());
 
-        // A field's id IS its form-control name, so these are the three keys
-        // applySettings reads out of the payload.
         assertThat(out).contains("\"id\":\"agentId\"")
                 .contains("\"id\":\"llmConfigName\"")
                 .contains("\"id\":\"systemPrompt\"");
@@ -143,7 +124,6 @@ class ChatDialogActionUrlsTest {
         assertThat(out).contains("Tools and sub-agents are switched in the composer");
     }
 
-    /** No tabs for three fields — the second tab existed to hold the tool list. */
     @Test
     void theSettingsDialogHasNoTabs() throws Exception {
         assertThat(json(new ChatSettingsComponent(SESSION, List.of(), List.of(), null, null, null)
@@ -164,7 +144,6 @@ class ChatDialogActionUrlsTest {
         assertThat(images).contains("image with the next message");
     }
 
-    /** Upload files lists the documents, Add images the pictures — never each other's. */
     @Test
     void documentsAndImagesAreListedApart() throws Exception {
         String documents = json(ChatAttachmentsComponent.node(SESSION,

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.chat;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
+import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.agent.chat.ui.rest.ChatComposer;
 import ai.mindconnect.agent.chat.ui.rest.ChatSetup;
 import ai.mindconnect.agent.chat.ui.rest.ToolOffer;
@@ -28,11 +29,18 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @ConditionalOnWebApplication
 @Import({ChatDialogConfiguration.class, ChatConversationConfiguration.class})
-@ComponentScan(basePackages = {
-        "ai.mindconnect.agent.chat.ui.rest",
-        "ai.mindconnect.agent.chat.service"
-})
+@ComponentScan(basePackages = "ai.mindconnect.agent.chat.ui.rest")
 public class ChatUiAutoConfiguration {
+
+    @Bean
+    SessionStreams sessionStreams() {
+        return new SessionStreams();
+    }
+
+    @Bean
+    ActiveStreams activeStreams() {
+        return new ActiveStreams();
+    }
 
     @Bean
     SessionOwnership sessionOwnership(PluginRegistry registry) {

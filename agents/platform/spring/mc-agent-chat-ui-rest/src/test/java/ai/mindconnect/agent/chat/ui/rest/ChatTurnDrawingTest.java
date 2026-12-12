@@ -21,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -57,16 +56,12 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.chat.service.RecordingSink;
+import ai.mindconnect.ui.endpoint.UiEventSink;
 
 /**
- * The chat page draws every turn of its session the one way, on a real runtime: a turn that waits
- * for an approval is drawn on through the wait, whoever answers, with the tool that runs after the
- * answer shown running; a page rendered meanwhile shows what the stream shows; a turn nobody watched
- * begin is drawn from what is stored once a page attaches. What a call asks is drawn when it asks,
- * while the calls beside it run on and end with their own results, and stands for as long as the
- * turn service lists it: on the open page and on one rendered meanwhile. What a turn asked goes when
- * the turn is stopped, and a sub-agent in the background is drawn as its own turn stands, its
- * question too, while the chat's turn is over.
+ * Chat UI tests: on a real runtime a chat draws every turn one way — through waits, questions, stops and
+ * background sub-agents — on the open page and on one rendered or attached meanwhile.
  */
 @Timeout(60)
 class ChatTurnDrawingTest {
@@ -92,7 +87,6 @@ class ChatTurnDrawingTest {
     Path dir;
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
-    /** What the helper answers, called as a sub-agent; it is not asked before the test lets it. */
     private final Deque<TurnMessage> helperScript = new ArrayDeque<>();
     private final CountDownLatch helperMayAnswer = new CountDownLatch(1);
     private final ModelGateway model = new ModelGateway() {
@@ -118,17 +112,14 @@ class ChatTurnDrawingTest {
         public void cancel(TurnId requestId) {
         }
     };
-    /** Holds the slow tool until the test lets it finish. */
     private final CountDownLatch slowMayFinish = new CountDownLatch(1);
     private final CountDownLatch slowRuns = new CountDownLatch(1);
-    /** Holds the tool that runs unasked until the test lets it finish. */
     private final CountDownLatch holdMayFinish = new CountDownLatch(1);
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
     private final SessionStreams sessionStreams = new SessionStreams();
     private ManagementRuntime runtime;
     private ChatUiController controller;
-    /** Send, Send after this turn, Take back and Branch off while a turn runs. */
     private RunningTurnUiController turnActions;
     private SessionId chat;
 
@@ -221,7 +212,6 @@ class ChatTurnDrawingTest {
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        // As the REST API or another tab answers: not through this chat's endpoint.
         registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1"))).turns().stream().findFirst();
 
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
@@ -262,7 +252,7 @@ class ChatTurnDrawingTest {
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
         Page page = attach();
-        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), page.emitter);
+        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), page.sink);
 
         page.waitFor(frame -> frame.contains("chat-form--streaming"));
         page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
@@ -277,10 +267,6 @@ class ChatTurnDrawingTest {
                 .anyMatch(frame -> frame.contains("It ran."));
     }
 
-    /**
-     * The call a turn is stopped with is closed in the store, with how long it ran, and the page
-     * draws it from there: what the open page shows is what a page loaded afterwards shows.
-     */
     @Test
     void a_turn_stopped_while_its_tool_runs_shows_the_cancelled_call_the_same_live_and_reloaded() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
@@ -299,7 +285,6 @@ class ChatTurnDrawingTest {
         assertThat(page.since(stoppedAt)).as("the turn's end says it was cancelled and takes Stop away")
                 .anyMatch(frame -> frame.contains(notice) && frame.contains("The turn was cancelled.")
                         && frame.contains("\"cssClass\":\"chat-form\""));
-        // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
         page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(notice)
                 && frame.contains("Cancelled by user before the tool finished"), stoppedAt);
         java.util.regex.Pattern card = java.util.regex.Pattern.compile("✗ slow  \\((\\d+) ms\\)");
@@ -323,13 +308,8 @@ class ChatTurnDrawingTest {
         assertThat(reloaded.indexOf(notice)).as("the note stands under the card").isGreaterThan(reloaded.indexOf("✗ slow"));
     }
 
-    /**
-     * A turn that fails while a call of it runs stops the call and closes it in the store, as a stop
-     * does: the open page is drawn from there, and shows what a page loaded afterwards shows.
-     */
     @Test
     void a_turn_that_fails_while_its_tool_runs_shows_the_closed_call_the_same_live_and_reloaded() throws Exception {
-        // The turn dies starting its second call, as with a queue that is gone, while the first one runs.
         ((ai.mindconnect.taskqueue.local.LocalTaskQueue) registry.get(ai.mindconnect.taskqueue.TaskQueue.class))
                 .addAdvisor(new ai.mindconnect.taskqueue.TaskAdvisor() {
                     @Override
@@ -348,7 +328,6 @@ class ChatTurnDrawingTest {
 
         String reason = "The turn failed before the tool finished: the queue is gone";
         java.util.regex.Pattern card = java.util.regex.Pattern.compile("✗ hold  \\((\\d+) ms\\)");
-        // Whichever is told first, the turn's end or the results that close its calls: the cards say what is stored.
         page.waitFor(frame -> card.matcher(frame).find());
         page.waitFor(frame -> frame.contains("✗ echo"));
         page.waitFor(ChatTurnDrawingTest::isDone);
@@ -367,7 +346,6 @@ class ChatTurnDrawingTest {
                 .anyMatch(frame -> frame.contains("The turn failed:") && frame.contains("the queue is gone"));
     }
 
-    /** Stopped while the model writes, the turn keeps what it said and ends as a done whose status is cancelled. */
     @Test
     void a_turn_stopped_while_the_answer_streams_keeps_it_and_says_it_was_cancelled() throws Exception {
         runtime.close();
@@ -413,7 +391,6 @@ class ChatTurnDrawingTest {
         assertThat(page.since(stoppedAt)).as("the card goes")
                 .anyMatch(frame -> takesAway(frame, "interruption-c1"))
                 .anyMatch(frame -> frame.contains("The turn was cancelled."));
-        // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
         String notice = "turn-cancelled-" + runtime.in(Scope.local()).sessionManagement().getMessages(chat).get(0).message().turnId().value();
         Predicate<String> stored = frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(notice)
                 && frame.contains("Cancelled by user before the tool finished");
@@ -517,10 +494,6 @@ class ChatTurnDrawingTest {
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).as("the first answer counted").isTrue();
     }
 
-    /**
-     * A decision is no answer to a question in words: it is not taken, the question stays open and
-     * its card stays on the page.
-     */
     @Test
     void an_answer_that_is_not_taken_takes_nothing_off_the_page_while_its_question_is_open() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
@@ -596,7 +569,7 @@ class ChatTurnDrawingTest {
         int secondAt = page.frames.size();
 
         Page second = attach();
-        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), second.emitter);
+        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), second.sink);
         second.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
 
         controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
@@ -698,7 +671,6 @@ class ChatTurnDrawingTest {
 
         controller.interruptionAnswered(chat.value(), "h1", true, false, null, ALICE);
 
-        // The sub-agent's turn ends, and its report starts a turn of the chat, which ends too.
         eventually(() -> registry.get(TurnService.class).getSessionStatus(chat)
                 == ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
         assertThat(rendered()).contains(TaskCardComponent.historicSubAgentHeader("helper"))
@@ -824,12 +796,10 @@ class ChatTurnDrawingTest {
         assertThat(registry.get(TurnService.class).findUnfinishedTurn(child)).isEmpty();
     }
 
-    /** The node of the slow call's card, named after the turn that made the call. */
     private String runningCard() {
         return runningCard("c1");
     }
 
-    /** The node of a call's card while it runs. */
     private String runningCard(String callId) {
         return runtime.in(Scope.local()).sessionManagement().getMessages(chat).stream()
                 .map(ai.mindconnect.agent.management.domain.ManagedMessage::message)
@@ -839,7 +809,6 @@ class ChatTurnDrawingTest {
                 .orElse("no call yet");
     }
 
-    /** The chat's page as a browser loads it now. */
     private String rendered() throws IOException {
         return new ObjectMapper().writeValueAsString(controller.getSession(chat.value(), ALICE).getBody());
     }
@@ -852,12 +821,10 @@ class ChatTurnDrawingTest {
         return -1;
     }
 
-    /** Whether the frame takes the card away. */
     private static boolean takesAway(String frame, String card) {
         return frame.contains("\"op\":\"REMOVE\"") && frame.contains(card);
     }
 
-    /** The id of the card that came with this text. */
     private static String cardOf(Page page, String text) {
         String frame = page.since(0).stream().filter(sent -> sent.contains(text)).findFirst().orElseThrow();
         var id = java.util.regex.Pattern.compile("\"id\":\"(interruption-q1[^\"]*)\"").matcher(frame);
@@ -869,27 +836,18 @@ class ChatTurnDrawingTest {
         return frame.startsWith("done|");
     }
 
-    /** A page listening to the chat's stream, as the browser's does. */
     private Page attach() {
         Page page = new Page();
-        sessionStreams.bus(SessionOwnership.channelOf(chat)).attach(page.emitter, 0);
+        sessionStreams.bus(SessionOwnership.channelOf(chat)).attach(page.sink, 0);
         return page;
     }
 
-    /** What reached a page, one frame per event: its name, a bar, its data. */
     private static final class Page {
         final List<String> frames = new CopyOnWriteArrayList<>();
-        final SseEmitter emitter = new SseEmitter(0L) {
+        final RecordingSink sink = new RecordingSink() {
             @Override
-            public void send(SseEventBuilder builder) throws IOException {
-                // Spring splits one event into its id/event/data parts; joined they are the frame.
-                StringBuilder frame = new StringBuilder();
-                for (var part : builder.build()) {
-                    frame.append(part.getData());
-                }
-                java.util.regex.Matcher name = java.util.regex.Pattern.compile("(?m)^event:(.*)$").matcher(frame);
-                java.util.regex.Matcher data = java.util.regex.Pattern.compile("(?s)data:(.*)").matcher(frame);
-                frames.add((name.find() ? name.group(1).strip() : "") + "|" + (data.find() ? data.group(1).strip() : ""));
+            public void send(String event, long id, Object data) {
+                frames.add(event + "|" + UiEventSink.text(data).strip());
             }
         };
 

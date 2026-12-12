@@ -1,9 +1,7 @@
 package ai.mindconnect.agent.chat.service;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -18,56 +16,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class StreamBusTest {
 
-    /** Records what reached the wire; optionally stalls on the way. */
-    private static class RecordingEmitter extends SseEmitter {
-        final List<String> received = new CopyOnWriteArrayList<>();
-        private final long delayMs;
-
-        RecordingEmitter() {
-            this(0);
-        }
-
-        RecordingEmitter(long delayMs) {
-            super(0L);
-            this.delayMs = delayMs;
-        }
-
-        @Override
-        public void send(SseEventBuilder builder) throws IOException {
-            if (delayMs > 0) {
-                try {
-                    Thread.sleep(delayMs);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException(e);
-                }
-            }
-            // Spring splits one event into its id/event/data parts; joining
-            // their payloads back together gives the frame as it goes out.
-            StringBuilder frame = new StringBuilder();
-            for (var part : builder.build()) {
-                frame.append(part.getData());
-            }
-            received.add(frame.toString());
-        }
-    }
-
     private static void eventually(java.util.function.BooleanSupplier condition) throws Exception {
         for (int i = 0; i < 100 && !condition.getAsBoolean(); i++) {
             Thread.sleep(20);
         }
     }
 
-    /**
-     * The reason this class stopped doing its own fan-out. Delivery runs on a
-     * queue per subscriber, so a reader that has stopped draining cannot slow
-     * the producer down — previously every publish waited for the slowest
-     * socket while holding the lock, which also stalled every other reader.
-     */
     @Test
     void aSlowReaderDoesNotHoldUpThePublisher() {
         StreamBus bus = new StreamBus();
-        var slow = new RecordingEmitter(200);
+        var slow = new RecordingSink(200);
         bus.attach(slow, 0);
 
         long start = System.nanoTime();
@@ -76,17 +34,14 @@ class StreamBusTest {
         }
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
-        // Serial delivery would need 20 × 200ms = 4s. A generous ceiling:
-        // the point is the order of magnitude, not the exact figure.
         assertThat(elapsedMs).isLessThan(1_000);
     }
 
-    /** A second client attached later still receives what is published. */
     @Test
     void everyAttachedClientGetsTheEvent() throws Exception {
         StreamBus bus = new StreamBus();
-        var first = new RecordingEmitter();
-        var second = new RecordingEmitter();
+        var first = new RecordingSink();
+        var second = new RecordingSink();
         bus.attach(first, 0);
         bus.attach(second, 0);
 
@@ -98,12 +53,6 @@ class StreamBusTest {
         assertThat(bus.subscriberCount()).isEqualTo(2);
     }
 
-    /**
-     * The replay floor. Patches are APPENDs against a page rendered from
-     * persisted history, so a client that joins a new turn asking for
-     * "everything" must still not be handed the previous turn — it already
-     * shows it, and would show it twice.
-     */
     @Test
     void aFinishedTurnIsNotReplayedIntoANewClient() throws Exception {
         StreamBus bus = new StreamBus();
@@ -112,18 +61,17 @@ class StreamBusTest {
         bus.publish("patch", "turn-1-b");
         bus.publish("done", "");
 
-        bus.startTurn();                       // second turn begins
+        bus.startTurn();
         bus.publish("patch", "turn-2-a");
 
-        var joiner = new RecordingEmitter();
-        bus.attach(joiner, 0);                 // "give me everything you have"
+        var joiner = new RecordingSink();
+        bus.attach(joiner, 0);
 
         eventually(() -> !joiner.received.isEmpty());
         assertThat(joiner.received).hasSize(1);
         assertThat(joiner.received.get(0)).contains("turn-2-a");
     }
 
-    /** A reconnect within the turn still replays what it missed. */
     @Test
     void aReconnectReplaysTheRestOfItsOwnTurn() throws Exception {
         StreamBus bus = new StreamBus();
@@ -133,7 +81,7 @@ class StreamBusTest {
         bus.publish("patch", "b");
         bus.publish("patch", "c");
 
-        var back = new RecordingEmitter();
+        var back = new RecordingSink();
         bus.attach(back, seen);
 
         eventually(() -> back.received.size() >= 2);
@@ -142,18 +90,13 @@ class StreamBusTest {
         assertThat(back.received.get(1)).contains("c");
     }
 
-    /**
-     * A client joining mid-turn is handed the frames that build the reply
-     * bubble before anything live, or the cumulative token patches would
-     * REPLACE a node its DOM does not have.
-     */
     @Test
     void thePreludeArrivesBeforeTheLiveFeed() throws Exception {
         StreamBus bus = new StreamBus();
         bus.startTurn();
         bus.publish("patch", "already-there");
 
-        var joiner = new RecordingEmitter();
+        var joiner = new RecordingSink();
         bus.attach(joiner, bus.lastSeq(),
                 List.of(new StreamBus.Event(0, "patch", "catch-up")));
         bus.publish("patch", "live");
@@ -164,32 +107,30 @@ class StreamBusTest {
         assertThat(joiner.received.get(1)).contains("live");
     }
 
-    /** Detaching stops delivery; the heartbeat has nobody left to reach. */
     @Test
     void detachingStopsDelivery() throws Exception {
         StreamBus bus = new StreamBus();
-        var emitter = new RecordingEmitter();
-        bus.attach(emitter, 0);
+        var sink = new RecordingSink();
+        bus.attach(sink, 0);
         bus.publish("patch", "before");
-        eventually(() -> !emitter.received.isEmpty());
+        eventually(() -> !sink.received.isEmpty());
 
-        bus.detach(emitter);
+        bus.detach(sink);
         bus.publish("patch", "after");
         Thread.sleep(100);
 
         assertThat(bus.subscriberCount()).isZero();
-        assertThat(emitter.received).hasSize(1);
-        assertThat(emitter.received.get(0)).contains("before");
+        assertThat(sink.received).hasSize(1);
+        assertThat(sink.received.get(0)).contains("before");
     }
 
-    /** A write that fails is how a client that went away is noticed. */
     @Test
     void theHeartbeatDropsAClientThatIsGone() {
         StreamBus bus = new StreamBus();
-        var dead = new RecordingEmitter() {
+        var dead = new RecordingSink() {
             @Override
-            public void send(SseEventBuilder builder) throws IOException {
-                throw new IOException("socket closed");
+            public void heartbeat() {
+                goAway();
             }
         };
         bus.attach(dead, 0);
@@ -200,7 +141,6 @@ class StreamBusTest {
         assertThat(bus.subscriberCount()).isZero();
     }
 
-    /** Nothing is lost when a subscriber attaches while events are flowing. */
     @Test
     void attachingUnderLoadLosesNothingAndDuplicatesNothing() throws Exception {
         StreamBus bus = new StreamBus();
@@ -213,15 +153,136 @@ class StreamBusTest {
             latch.countDown();
         });
 
-        var joiner = new RecordingEmitter();
+        var joiner = new RecordingSink();
         bus.attach(joiner, 0);
         assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
         publisher.join();
 
         eventually(() -> joiner.received.size() >= 1);
         Thread.sleep(200);
-        // Whatever arrived must be strictly increasing with no repeats — the
-        // guarantee that lets a client cursor on the sequence.
         assertThat(joiner.received).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void aHeartbeatThatFailsDetachesOnlyThatClient() {
+        StreamBus bus = new StreamBus();
+        var alive = new RecordingSink();
+        var dead = new RecordingSink() {
+            @Override
+            public void heartbeat() {
+                goAway();
+            }
+        };
+        bus.attach(alive, 0);
+        bus.attach(dead, 0);
+
+        bus.ping();
+
+        assertThat(bus.subscriberCount()).isEqualTo(1);
+        assertThat(alive.heartbeats.get()).isEqualTo(1);
+        bus.ping();
+        assertThat(bus.subscriberCount()).isEqualTo(1);
+        assertThat(alive.heartbeats.get()).isEqualTo(2);
+    }
+
+    @Test
+    void aHeartbeatThatThrowsDetachesTheClient() {
+        StreamBus bus = new StreamBus();
+        var broken = new RecordingSink() {
+            @Override
+            public void heartbeat() {
+                throw new IllegalStateException("socket closed");
+            }
+        };
+        bus.attach(broken, 0);
+
+        bus.ping();
+
+        assertThat(bus.subscriberCount()).isZero();
+    }
+
+    @Test
+    void aClientThatGoesAwayIsDetachedAtOnce() throws Exception {
+        StreamBus bus = new StreamBus();
+        var page = new RecordingSink();
+        bus.attach(page, 0);
+
+        page.goAway();
+        bus.publish("patch", "after");
+        Thread.sleep(100);
+
+        assertThat(bus.subscriberCount()).isZero();
+        assertThat(page.received).isEmpty();
+    }
+
+    @Test
+    void aClientGoneDuringThePreludeIsNeverSubscribed() {
+        StreamBus bus = new StreamBus();
+        var page = new RecordingSink() {
+            @Override
+            public void send(String event, long id, Object data) {
+                super.send(event, id, data);
+                goAway();
+            }
+        };
+
+        bus.attach(page, 0, List.of(new StreamBus.Event(0, "patch", "first"), new StreamBus.Event(0, "patch", "second")));
+
+        assertThat(bus.subscriberCount()).isZero();
+        assertThat(page.received).containsExactly("patch|first");
+    }
+
+    @Test
+    void thePreludeThenTheReplayThenTheLiveFeedArriveInOrder() throws Exception {
+        StreamBus bus = new StreamBus();
+        bus.startTurn();
+        bus.publish("patch", "a");
+        long seen = bus.lastSeq();
+        bus.publish("patch", "b");
+        bus.publish("patch", "c");
+
+        var page = new RecordingSink();
+        bus.attach(page, seen, List.of(new StreamBus.Event(0, "patch", "catch-up")));
+        bus.publish("patch", "live");
+
+        eventually(() -> page.received.size() >= 4);
+        assertThat(page.received).containsExactly("patch|catch-up", "patch|b", "patch|c", "patch|live");
+        assertThat(page.ids).containsExactly(0L, seen + 1, seen + 2, seen + 3);
+    }
+
+    @Test
+    void aSecondClientOnTheSameChannelGetsTheSameFrames() throws Exception {
+        StreamBus bus = new StreamBus();
+        bus.startTurn();
+        var first = new RecordingSink();
+        var second = new RecordingSink();
+        bus.attach(first, bus.lastSeq());
+        bus.attach(second, bus.lastSeq());
+
+        bus.publish("patch", "one");
+        bus.publish("done", "");
+        bus.publishTo(first, "patch", "only-first");
+        bus.publish("patch", "two");
+
+        eventually(() -> first.received.size() >= 4 && second.received.size() >= 3);
+        Thread.sleep(50);
+        assertThat(first.received).containsExactly("patch|one", "done|", "patch|only-first", "patch|two");
+        assertThat(second.received).containsExactly("patch|one", "done|", "patch|two");
+        assertThat(second.ids).containsExactly(first.ids.get(0), first.ids.get(1), first.ids.get(3));
+    }
+
+    @Test
+    void closingAllEndsEveryClientsStream() {
+        StreamBus bus = new StreamBus();
+        var first = new RecordingSink();
+        var second = new RecordingSink();
+        bus.attach(first, 0);
+        bus.attach(second, 0);
+
+        bus.closeAll();
+
+        assertThat(bus.subscriberCount()).isZero();
+        assertThat(first.isClosed()).isTrue();
+        assertThat(second.isClosed()).isTrue();
     }
 }

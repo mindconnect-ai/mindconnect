@@ -55,7 +55,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 class ChatModelPickerTest {
 
     private static final UserId ALICE = UserId.of("alice");
-    /** The model nobody may pick, the default pointer included. */
     private static final String PREMIUM = "agent-default";
 
     @TempDir

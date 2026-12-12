@@ -23,11 +23,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.UiEventSink;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Instant;
 import java.util.List;
@@ -132,7 +132,7 @@ public final class ChatDrawer {
             }
 
             @Override
-            public void attached(SseEmitter page, List<Interruption> open) {
+            public void attached(UiEventSink page, List<Interruption> open) {
                 UiPatch replacement = InterruptionListComponent.replace(chat,
                         conversationFactory.interruptionCards(chat, open));
                 sessionStreams.find(SessionOwnership.channelOf(chat)).ifPresent(bus ->

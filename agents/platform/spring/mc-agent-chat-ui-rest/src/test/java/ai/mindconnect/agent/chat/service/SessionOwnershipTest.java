@@ -84,7 +84,6 @@ class SessionOwnershipTest {
         assertThat(ownership.ownedByChannel(channel, user("alice"))).contains(alices);
         assertThat(ownership.ownedByChannel(channel, user("bob"))).isEmpty();
 
-        // Channels that are not a chat's: no session, so nobody owns them.
         assertThat(SessionOwnership.sessionIdOf("msg-list-Not A Session")).isEmpty();
         assertThat(SessionOwnership.sessionIdOf("user-stream")).isEmpty();
         assertThat(SessionOwnership.sessionIdOf(null)).isEmpty();

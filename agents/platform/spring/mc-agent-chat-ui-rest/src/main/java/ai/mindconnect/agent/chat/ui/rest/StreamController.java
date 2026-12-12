@@ -1,15 +1,14 @@
 package ai.mindconnect.agent.chat.ui.rest;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.chat.service.ActiveStreams;
-import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.service.SessionStreams;
 import ai.mindconnect.agent.chat.service.StreamBus;
-import org.springframework.beans.factory.annotation.Autowired;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.UserId;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,29 +17,24 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The chat's streams by channel id: list, look up, cancel, and attach over SSE.
- *
- * <p>A channel is a chat session's, so the endpoints answer only for channels
- * whose session belongs to the caller (see {@link SessionOwnership}).
+ * Chat UI on Spring: the chat's streams under {@code /chat/api/streams} — list, cancel, and attach a page over
+ * SSE with the catch-up of a running turn first — each only for the caller's own chats.
  */
 @RestController
 @RequestMapping("/chat/api/streams")
 public class StreamController {
 
     private final ActiveStreams activeStreams;
-
     private final SessionStreams sessionStreams;
-
     private final SessionOwnership ownership;
 
-    @Autowired
-    public StreamController(ActiveStreams activeStreams,
-                            SessionStreams sessionStreams,
-                            SessionOwnership ownership) {
+    public StreamController(ActiveStreams activeStreams, SessionStreams sessionStreams, SessionOwnership ownership) {
         this.activeStreams = activeStreams;
         this.sessionStreams = sessionStreams;
         this.ownership = ownership;
@@ -55,7 +49,6 @@ public class StreamController {
         return ResponseEntity.ok(streams);
     }
 
-    /** Cooperative: 204 once the cancel is dispatched, 404 if no such stream is registered. */
     @DeleteMapping("/{channelId}")
     public ResponseEntity<Void> cancel(@PathVariable String channelId,
                                        @CurrentUser UserId user) {
@@ -65,10 +58,6 @@ public class StreamController {
                 : ResponseEntity.notFound().build();
     }
 
-    /**
-     * Replays the buffered events after the cursor, then follows the live
-     * feed, so a reloaded page or a second tab sees the running turn.
-     */
     @GetMapping(value = "/{channelId}/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> resume(
             @PathVariable String channelId,
@@ -76,32 +65,35 @@ public class StreamController {
             @RequestParam(name = "from", required = false) Long from,
             @CurrentUser UserId user) {
         if (!owned(channelId, user)) return ResponseEntity.notFound().build();
-        // `from` wins: the renderer knows what its page shows, while the
-        // client appends lastSeq=0 blindly and would replay APPENDs.
         long cursor = from != null ? from : lastSeq;
-
-        // No 404 when nothing is running: a client attaches so that it is
-        // already listening when a turn starts.
         var bus = sessionStreams.bus(channelId);
         var handleOpt = activeStreams.findHandle(channelId);
-
-        // The connection outlives the turns; the heartbeat covers idle time.
         var emitter = new SseEmitter(0L);
-
-        // Commit the response now: on a quiet session the first event is the
-        // heartbeat, 25 s away, and until then the client does not know it
-        // holds this connection.
         try {
             emitter.send(SseEmitter.event().comment("attached"));
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             emitter.completeWithError(e);
             return ResponseEntity.ok().body(emitter);
         }
+        var page = new SseEmitterSink(emitter);
+        try {
+            bus.attach(page, cursor, catchUp(channelId));
+            sessionStreams.pageAttached(channelId, page);
+        } catch (RuntimeException e) {
+            bus.detach(page);
+            throw e;
+        }
+        var headers = new HttpHeaders();
+        headers.add("Sui-Stream-Channel", channelId);
+        headers.add("Sui-Stream-Return-Href",
+                handleOpt.map(ActiveStreams.Handle::returnHref).orElse(""));
+        headers.add("Sui-Stream-Label",
+                handleOpt.map(ActiveStreams.Handle::label).orElse("Agent"));
+        return ResponseEntity.ok().headers(headers).body(emitter);
+    }
 
-        // A client arriving mid-turn has no streaming bubble or live cards in
-        // its DOM, so every cumulative REPLACE would land nowhere; the
-        // catch-up frames create them.
-        var prelude = new java.util.ArrayList<StreamBus.Event>();
+    private List<StreamBus.Event> catchUp(String channelId) {
+        var prelude = new ArrayList<StreamBus.Event>();
         sessionStreams.catchUp(channelId).ifPresent(c -> {
             for (String card : c.cardPatches()) {
                 prelude.add(new StreamBus.Event(0, "patch", card));
@@ -113,25 +105,7 @@ public class StreamController {
                 prelude.add(new StreamBus.Event(0, "patch", c.textPatch()));
             }
         });
-        emitter.onCompletion(() -> bus.detach(emitter));
-        emitter.onError(t -> bus.detach(emitter));
-        emitter.onTimeout(() -> bus.detach(emitter));
-        try {
-            bus.attach(emitter, cursor, prelude);
-            sessionStreams.pageAttached(channelId, emitter);
-        } catch (RuntimeException e) {
-            // The emitter is never handed to the response, so no callback and no failed heartbeat would let go of it.
-            bus.detach(emitter);
-            throw e;
-        }
-
-        var headers = new HttpHeaders();
-        headers.add("Sui-Stream-Channel", channelId);
-        headers.add("Sui-Stream-Return-Href",
-                handleOpt.map(ActiveStreams.Handle::returnHref).orElse(""));
-        headers.add("Sui-Stream-Label",
-                handleOpt.map(ActiveStreams.Handle::label).orElse("Agent"));
-        return ResponseEntity.ok().headers(headers).body(emitter);
+        return prelude;
     }
 
     private boolean owned(String channelId, UserId user) {

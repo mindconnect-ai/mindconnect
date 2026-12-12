@@ -76,6 +76,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-ext-json</artifactId>
         </dependency>
+        <!-- The stream sink the chat's streams write to, whichever transport carries them. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+        </dependency>
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
