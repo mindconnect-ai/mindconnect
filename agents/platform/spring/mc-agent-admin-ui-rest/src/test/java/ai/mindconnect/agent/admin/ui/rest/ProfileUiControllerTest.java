@@ -6,7 +6,9 @@ import ai.mindconnect.agent.admin.setup.ToolConnectionService;
 import ai.mindconnect.agent.admin.setup.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.profile.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.profile.ConnectionUiService;
+import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileNamespaceUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
@@ -56,7 +58,8 @@ class ProfileUiControllerTest {
     private static final Instant NOW = Instant.parse("2026-09-11T12:00:00Z");
     private static final Namespace ACME = new Namespace("acme");
 
-    private final UserService users = new DefaultUserService(new InMemoryUserRepository());
+    private final InMemoryUserRepository userStore = new InMemoryUserRepository();
+    private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
 
@@ -72,9 +75,10 @@ class ProfileUiControllerTest {
                         Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://<host>", true),
                 new ConnectionUiService(connections), new UserToolUiService(userToolAccount),
                 new UserMemoryUiService(Optional::empty, Optional::empty), UserTimeZone.system());
-        ProfileNamespaceUiService profileNamespaces = new ProfileNamespaceUiService(namespaces,
-                new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
-                        Optional::empty), offer, users);
+        ProfileNamespaceUiService profileNamespaces = new ProfileNamespaceUiService(namespaces, offer,
+                new NamespaceUiService(namespaces, userStore, users, new NamespaceMemberService(namespaces, users,
+                        TestAccess.runtime(namespaces), Optional::empty),
+                        new PersonalNamespace(namespaces, users, user -> true), offer));
         return new ProfileUiController(profile, profileNamespaces);
     }
 

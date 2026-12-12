@@ -4,7 +4,9 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceLanding;
+import ai.mindconnect.agent.admin.namespaces.PersonalNamespace;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
@@ -39,7 +41,8 @@ class ProfileNamespaceUiServiceTest {
     private static final Instant NOW = Instant.parse("2026-09-11T12:00:00Z");
     private static final Namespace ACME = new Namespace("acme");
 
-    private final UserService users = new DefaultUserService(new InMemoryUserRepository());
+    private final InMemoryUserRepository userStore = new InMemoryUserRepository();
+    private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             // As the server wires it: a namespace lists addresses, the user store has them.
@@ -49,9 +52,10 @@ class ProfileNamespaceUiServiceTest {
     private ProfileNamespaceUiService service(NamespaceService namespaceService, Namespace current) {
         NamespaceMemberService members = new NamespaceMemberService(namespaceService, users, TestAccess.runtime(namespaceService),
                 Optional::empty);
-        return new ProfileNamespaceUiService(namespaceService, members,
-                new NamespaceOffer(namespaceService, HostNamespaceResolver.none(), ScopeSupplier.fixed(current), () -> null),
-                users);
+        NamespaceOffer offer = new NamespaceOffer(namespaceService, HostNamespaceResolver.none(),
+                ScopeSupplier.fixed(current), () -> null);
+        return new ProfileNamespaceUiService(namespaceService, offer, new NamespaceUiService(namespaceService, userStore,
+                users, members, new PersonalNamespace(namespaceService, users, user -> true), offer));
     }
 
     /** A default namespace that names its admin, and so is closed to everybody else. */

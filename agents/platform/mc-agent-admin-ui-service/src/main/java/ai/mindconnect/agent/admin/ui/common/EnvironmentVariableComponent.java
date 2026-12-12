@@ -1,36 +1,34 @@
 package ai.mindconnect.agent.admin.ui.common;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiTable;
+import ai.mindconnect.ui.model.UiToast;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The variables a {@code ${VAR}} in an LLM config resolves to, of a user or a namespace: a table of
- * names and the form that adds one. Values are secrets and never shown again.
+ * Variables of a user (profile) or a namespace (namespaces screen): the table of names, the add dialog and the
+ * patches after a save or removal. Values are secrets and never shown again.
  */
 public final class EnvironmentVariableComponent {
 
     private EnvironmentVariableComponent() {
     }
 
-    /** The id of the variables table of {@code ns} — replaced in place after a variable is added or removed. */
     public static String namespaceTableId(Namespace ns) {
         return "namespace-" + ns.value() + "-environment";
     }
 
-    /**
-     * What the placeholders in the namespace's LLM configs resolve to, unless a user set their own.
-     *
-     * @param namespacesApi where the namespace endpoints live, {@code /{id}/environment} below it
-     */
     public static UiTable namespaceTable(NamespaceDefinition ns, String namespacesApi) {
         String id = ns.id().value();
         return table(namespaceTableId(ns.id()), "Variables of " + ns.label(), ns.environment().keySet(),
@@ -38,10 +36,6 @@ public final class EnvironmentVariableComponent {
                 "Remove this variable? A config that refers to it falls back to the server's value, if there is one.");
     }
 
-    /**
-     * A table of variables by name. {@code apiBase} takes {@code /new} (the add dialog) and
-     * {@code /{name}} (a DELETE).
-     */
     public static UiTable table(String tableId, String title, Collection<String> names, String apiBase,
                                 String confirm) {
         UiTable table = UiTable.of(tableId, title).stackOnMobile(true).icon("key-round")
@@ -62,11 +56,33 @@ public final class EnvironmentVariableComponent {
         return table;
     }
 
-    /**
-     * The form that adds (or replaces) one variable; {@code error} keeps it open with the
-     * reason. {@code target} is where the form posts, {@code dialogId} the dialog Cancel closes.
-     */
-    public static UiForm form(String formId, String error, String target, String dialogId) {
+    public static UiPatch addDialog(String dialogId, String formId, String title, String target, String error) {
+        return DialogPatch.open(dialogId, title, form(formId, error, target, dialogId));
+    }
+
+    public static String submittedName(FormBody body) {
+        String name = body.str("name");
+        return name == null ? null : name.strip();
+    }
+
+    public static UiPatch saved(String dialogId, String tableId, UiNode table, String effect) {
+        return UiPatch.of()
+                .patch(UiPatch.Operation.remove(dialogId))
+                .patch(UiPatch.Operation.replace(tableId, table))
+                .toast(UiToast.success(effect).title("Variable saved"));
+    }
+
+    public static UiPatch removed(String tableId, UiNode table, String effect) {
+        return UiPatch.of()
+                .patch(UiPatch.Operation.replace(tableId, table))
+                .toast(UiToast.success(effect).title("Variable removed"));
+    }
+
+    public static UiPatch nothingRemoved(String reason) {
+        return UiPatch.of().toast(UiToast.error(reason).title("Nothing removed"));
+    }
+
+    private static UiForm form(String formId, String error, String target, String dialogId) {
         UiForm form = UiForm.of(formId, null)
                 .field(UiField.text("name", "Name", null).asEditable().asRequired()
                         .placeholder("e.g. OPENAI_API_KEY")

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
@@ -31,6 +31,7 @@ public class ProfileUiService {
 
     public static final String API = "/admin/api/profile";
     static final String ENVIRONMENT_DIALOG_ID = "profile-environment-dialog";
+    static final String ENVIRONMENT_FORM_ID = "profile-environment-form";
 
     private final UserService userService;
     private final NamespaceOffer offer;
@@ -38,7 +39,6 @@ public class ProfileUiService {
     private final ConnectionUiService connectionUiService;
     private final UserToolUiService userToolUiService;
     private final UserMemoryUiService userMemoryUiService;
-    /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
     private final UserTimeZone userTimeZone;
 
     public ProfileUiService(UserService userService, NamespaceOffer offer, ApiTokenUiService apiTokenUiService,
@@ -53,12 +53,6 @@ public class ProfileUiService {
         this.userTimeZone = userTimeZone;
     }
 
-    /**
-     * @param displayName the name the sign-in gave; null without one
-     * @param email       the address the sign-in gave; null without one
-     * @param section     the tab to open, {@code connections} for one; null for the first
-     * @param connected   what a sign-in at a provider came back with, shown as a toast; null for none
-     */
     public UiPage page(UserId id, String displayName, String email, String section, String connected) {
         NamespaceService namespaceService = offer.namespaceService();
         UiPage page = new ProfilePage(
@@ -75,7 +69,6 @@ public class ProfileUiService {
         return connected == null || connected.isBlank() ? page : page.toast(UiToast.info(connected).title("Connections"));
     }
 
-    /** Takes effect on the agents' next tool call and prompt. */
     @UiPost("/time-zone")
     public UiPatch saveTimeZone(@UiValue UserId id, Map<String, Object> raw) {
         String wanted = new FormBody(raw).str("timeZone");
@@ -100,36 +93,36 @@ public class ProfileUiService {
 
     @UiGet("/environment/new")
     public UiPatch newVariable() {
-        return DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null));
+        return variableDialog(null);
     }
 
-    /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @UiPost("/environment")
     public UiPatch addVariable(@UiValue UserId id, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
-        String name = body.str("name") == null ? null : body.str("name").strip();
+        String name = EnvironmentVariableComponent.submittedName(body);
         User updated;
         try {
             updated = userService.putVariable(id, name, body.str("value"));
         } catch (IllegalArgumentException e) {
-            return DialogPatch.open(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(e.getMessage()));
+            return variableDialog(e.getMessage());
         }
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID))
-                .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(updated.environment())))
-                .toast(UiToast.success("Configs referring to ${" + name + "} now use your value.").title("Variable saved"));
+        return EnvironmentVariableComponent.saved(ENVIRONMENT_DIALOG_ID, ProfilePage.ENVIRONMENT_ID,
+                ProfilePage.environment(updated.environment()),
+                "Configs referring to ${" + name + "} now use your value.");
     }
 
     @UiDelete("/environment/{name}")
     public UiPatch removeVariable(@UiValue UserId id, String name) {
-        boolean removed = userService.removeVariable(id, name);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.replace(ProfilePage.ENVIRONMENT_ID, ProfilePage.environment(userService.environment(id))))
-                .toast(removed
-                        ? UiToast.success("Configs referring to ${" + name
-                                + "} fall back to the namespace's or the server's value.").title("Variable removed")
-                        : UiToast.error("You have no variable called " + name + ".").title("Nothing removed"));
+        if (!userService.removeVariable(id, name)) {
+            return EnvironmentVariableComponent.nothingRemoved("You have no variable called " + name + ".");
+        }
+        return EnvironmentVariableComponent.removed(ProfilePage.ENVIRONMENT_ID,
+                ProfilePage.environment(userService.environment(id)),
+                "Configs referring to ${" + name + "} fall back to the namespace's or the server's value.");
     }
 
-
+    private static UiPatch variableDialog(String error) {
+        return EnvironmentVariableComponent.addDialog(ENVIRONMENT_DIALOG_ID, ENVIRONMENT_FORM_ID, "Add variable",
+                API + "/environment", error);
+    }
 }

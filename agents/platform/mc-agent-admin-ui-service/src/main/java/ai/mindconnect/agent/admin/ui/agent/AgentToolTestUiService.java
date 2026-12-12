@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.admin.ui.route.AgentToolTestRoutes;
+import ai.mindconnect.agent.admin.ui.tool.ToolTestComponent;
 import ai.mindconnect.agent.api.service.ToolTestService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -31,7 +32,6 @@ public class AgentToolTestUiService {
     private final AgentManagement agentManagement;
     private final ToolRegistry toolRegistry;
     private final ToolTestService toolTestService;
-    /** The mapper the test component writes with, made once rather than on every render. */
     private final ObjectMapper json;
 
     public AgentToolTestUiService(PluginRegistry registry, ToolRegistry toolRegistry, ToolTestService toolTestService,
@@ -42,7 +42,6 @@ public class AgentToolTestUiService {
         this.json = json.create();
     }
 
-    /** A patch over the page, so its state survives opening and closing the dialog. */
     @UiGet("/{toolId}/test")
     public UiPatch testToolDialog(String id, String toolId) {
         ToolBindingId binding = ToolBindingId.of(toolId);
@@ -62,8 +61,11 @@ public class AgentToolTestUiService {
 
     private UiPatch toolTestDialog(ManagedAgent agent, ToolBinding tool, String previousJson,
                                    ToolTestService.Result result) {
-        var component = new ToolTestComponent(agent, tool, toolRegistry, previousJson, result, json);
-        return DialogPatch.open("tool-test-dialog", component.title(), component.render());
+        String toolId = ToolBindingId.ofOrRandom(tool).value();
+        String formId = "tool-test-" + toolId;
+        String shownJson = previousJson == null || previousJson.isBlank() ? "{}\n" : previousJson;
+        return new ToolTestComponent(formId, tool, AgentToolTestRoutes.runToolTest(formId, agent.id().value(), toolId),
+                toolRegistry, shownJson, result, json).dialog();
     }
 
     private ManagedAgent agent(String idValue) {

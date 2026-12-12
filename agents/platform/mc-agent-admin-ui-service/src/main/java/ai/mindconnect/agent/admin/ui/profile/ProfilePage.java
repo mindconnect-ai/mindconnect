@@ -42,20 +42,13 @@ import java.util.Map;
  */
 class ProfilePage {
 
-    /** The token table — replaced in place after a token is created or revoked. */
     public static final String TOKENS_ID = "api-tokens";
-    /** The namespaces table — replaced in place after an invitation. */
     public static final String NAMESPACES_ID = "profile-namespaces";
     static final String INVITE_FORM_ID = "namespace-invite-form";
-    /** The variables table — replaced in place after a variable is added or removed. */
     public static final String ENVIRONMENT_ID = "profile-environment";
-    static final String ENVIRONMENT_FORM_ID = "profile-environment-form";
-    /** The namespace variables tab's content — replaced when a namespace the user administers comes or goes. */
     public static final String NAMESPACE_ENVIRONMENT_ID = "profile-namespace-variables";
-    /** The time zone form — replaced in place after it is saved. */
     public static final String TIME_ZONE_FORM_ID = "profile-time-zone";
 
-    /** What a user of an installation without authentication has to know before trusting a token to protect anything. */
     public static final String AUTH_OFF_NOTE = "Authentication is off on this installation: the API answers every "
             + "request as the dev user, with or without a token. A token only protects anything where "
             + "authentication is on (mindconnect.auth.enabled).";
@@ -82,41 +75,16 @@ class ProfilePage {
     private final List<UserToolListComponent.Row> userTools;
     private final Map<String, java.util.Set<String>> toolCatalogue;
     private final boolean userToolStore;
-    /** Null leaves the time zone form out. */
     private ZoneId timeZone;
-    /** Null leaves the tab out. */
     private UiNode memoryTab;
     private String section;
 
-    /**
-     * Who is signed in, as the Account tab shows it.
-     *
-     * @param me          who the signed-in user is to a namespace — id and the address they are
-     *                    listed under, which the namespace service answers
-     * @param user        the stored user record; null before it was first recorded
-     * @param displayName the name the login carries; null to fall back to the record
-     * @param email       the e-mail the login carries; null to fall back to the record
-     * @param authEnabled whether this installation checks tokens at all
-     */
     public record Account(UserId userId, Actor me, User user, String displayName, String email,
                           List<ApiToken> tokens, boolean authEnabled) { }
 
-    /**
-     * Where the user may work.
-     *
-     * @param all         the default namespace first
-     * @param defaultOpen whether the default namespace still takes every signed-in user
-     */
     public record NamespaceChoice(List<NamespaceDefinition> all, Namespace defaultNamespace, boolean defaultOpen,
                                   Namespace active) { }
 
-    /**
-     * What the user keeps for the installed tools. Empty lists
-     * and {@code false} on a host that has no tools, keeps no connections or no per-user tools.
-     *
-     * @param connectionStore false on a host that keeps no connections; the tab says so
-     * @param userToolStore   false on a host that keeps no per-user tools; the tab says so
-     */
     public record ToolSetup(List<ConnectionListComponent.Card> connections,
                             boolean connectionStore, List<UserToolListComponent.Row> userTools,
                             Map<String, java.util.Set<String>> catalogue, boolean userToolStore) { }
@@ -140,23 +108,16 @@ class ProfilePage {
         this.userToolStore = toolSetup.userToolStore();
     }
 
-    /** The tab to open — {@code connections} for "profile-tab-connections"; null for the first. */
     public ProfilePage section(String tab) {
         this.section = tab == null || tab.isBlank() ? null : tab.strip();
         return this;
     }
 
-    /** What agents remember about the user; {@code null} leaves the tab out. */
     public ProfilePage memoryTab(UiNode memory) {
         this.memoryTab = memory;
         return this;
     }
 
-    /**
-     * With the time zone form in the Account tab.
-     *
-     * @param effective the zone the user's agents work in now: theirs, else the installation's
-     */
     public ProfilePage timeZone(ZoneId effective) {
         this.timeZone = effective;
         return this;
@@ -179,8 +140,6 @@ class ProfilePage {
         if (timeZone != null) {
             account.child(timeZoneForm(user == null ? null : user.timeZone(), timeZone, null));
         }
-        // Tab ids differ from the table ids inside: a tab id becomes its panel's
-        // DOM id, and tables are replaced in place by id.
         UiSection page = UiSection.of("profile", null)
                 .section("profile-tab-account", "Account", account)
                 .section("profile-tab-namespaces", "Namespaces",
@@ -202,14 +161,6 @@ class ProfilePage {
         return UiPage.of(AdminLayout.PROFILE_URL, page);
     }
 
-    /**
-     * The variables of every namespace the user administers, one table each; the open
-     * default namespace has none of its own. The tables are the namespaces screen's, so
-     * changes go through the same endpoints and land on the same ids.
-     *
-     * @param defaultOpen whether the default namespace still takes every signed-in user; a closed one is
-     *                    listed like any other
-     */
     public static UiNode namespaceVariables(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
                                             boolean defaultOpen) {
         UiStack stack = UiStack.of(NAMESPACE_ENVIRONMENT_ID).gap(16);
@@ -232,7 +183,6 @@ class ProfilePage {
         return stack;
     }
 
-    /** The user's tokens, newest first as given, with a revoke action per row. */
     public static UiTable tokenTable(List<ApiToken> tokens) {
         UiTable table = UiTable.of(TOKENS_ID, "API tokens").stackOnMobile(true).icon("key-round")
                 .column(UiTable.Column.text("name", "Name"))
@@ -258,11 +208,6 @@ class ProfilePage {
         return table;
     }
 
-    /**
-     * The user's namespaces with switch, leave and delete on every row; the controller
-     * answers each with the deed or the reason. Invite is offered only to an admin of
-     * one of them: a row action is on every row or on none.
-     */
     public static UiNode namespaces(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
                                     boolean defaultOpen, Namespace active) {
         boolean shapesOne = namespaces.stream()
@@ -301,36 +246,17 @@ class ProfilePage {
         return table;
     }
 
-    /** What the signed-in user is in {@code ns}: its creator, an admin they promoted, or a user. */
     private static String role(NamespaceDefinition ns, Actor me) {
         if (ns.isCreator(me)) return "creator";
         return ns.role(me).map(r -> r == NamespaceRole.ADMIN ? "admin" : "user").orElse("—");
     }
 
-    /**
-     * What {@code ${VAR}} placeholders in LLM configs resolve to for this user, before the
-     * namespace's and the server's values. Names only: a value is never shown again.
-     */
     public static UiNode environment(Map<String, String> environment) {
         return EnvironmentVariableComponent.table(ENVIRONMENT_ID, "Your variables", environment.keySet(),
                 API + "/environment",
                 "Remove this variable? A config that refers to it falls back to the namespace's or the server's value.");
     }
 
-    /** The body of the "Add variable" dialog; {@code error} keeps it open with the reason. */
-    public static UiForm environmentForm(String error) {
-        return EnvironmentVariableComponent.form(ENVIRONMENT_FORM_ID, error, API + "/environment",
-                ProfileUiService.ENVIRONMENT_DIALOG_ID);
-    }
-
-    /**
-     * The zone that gives a time without an offset its meaning for the user's
-     * agents. The current zone is offered even when it is no region id.
-     *
-     * @param chosen    what the user record holds — chosen here or taken from the browser; null when neither
-     * @param effective the zone in force, the installation's when {@code chosen} is null
-     * @param error     why the last save was refused; null otherwise
-     */
     public static UiForm timeZoneForm(String chosen, ZoneId effective, String error) {
         String current = effective.getId();
         List<UiField.Option> options = new java.util.ArrayList<>();
@@ -352,13 +278,11 @@ class ProfilePage {
         return form;
     }
 
-    /** The zone ids a person picks from: Europe/Zurich, America/New_York, … and UTC — not the Etc/ and SystemV/ aliases. */
     private static final java.util.Set<String> REGION_ZONES = java.time.ZoneId.getAvailableZoneIds().stream()
             .filter(id -> id.equals("UTC") || (id.contains("/") && !id.startsWith("Etc/")
                     && !id.startsWith("SystemV/") && Character.isUpperCase(id.charAt(0))))
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
-    /** The body of the invite dialog for {@code ns}; {@code error} keeps it open with the reason. */
     public static UiForm inviteForm(NamespaceDefinition ns, String error) {
         String id = ns.id().value();
         return InviteFormComponent.of(INVITE_FORM_ID, null, error, API + "/namespaces/" + id + "/members")
@@ -366,7 +290,6 @@ class ProfilePage {
                         .onClick(DialogPatch.close(ProfileNamespaceUiService.INVITE_DIALOG_ID)));
     }
 
-    /** The form of the "New token" dialog; {@code error} is shown above the fields when set. */
     public static UiForm newTokenForm(String error) {
         UiForm form = UiForm.of(NEW_TOKEN_FORM_ID, null)
                 .field(UiField.text("name", "Name", null).asEditable().asRequired()
@@ -388,10 +311,7 @@ class ProfilePage {
         return form;
     }
 
-    /** The one view of a new token's secret, with a request that uses it. */
     public static UiNode secretView(String secret, String baseUrl, boolean authEnabled) {
-        // An input, so the value can be selected by hand; semantic-ui has no clipboard
-        // behaviour, so Copy uses the browser-side "mc-copy-field" handler.
         UiForm form = UiForm.of("api-token-secret", null)
                 .field(UiField.text("secret", "Your new token", secret).asEditable()
                         .trailing(UiAction.secondary("copy-secret", "Copy").icon("copy")

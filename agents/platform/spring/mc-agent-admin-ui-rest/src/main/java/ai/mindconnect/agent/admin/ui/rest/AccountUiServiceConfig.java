@@ -6,6 +6,7 @@ import ai.mindconnect.agent.admin.setup.UserToolAccount;
 import ai.mindconnect.agent.admin.ui.profile.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.profile.ConnectionUiService;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileNamespaceUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryUiService;
@@ -43,7 +44,6 @@ public class AccountUiServiceConfig {
         return new UserToolUiService(userToolAccount);
     }
 
-    /** The memory and the agents are found once, in the runtime's registry if there is one. */
     @Bean
     UserMemoryUiService userMemoryUiService(ObjectProvider<PluginRegistry> registry) {
         Optional<PluginRegistry> found = registry.stream().findFirst();
@@ -52,14 +52,12 @@ public class AccountUiServiceConfig {
         return new UserMemoryUiService(() -> memory, () -> agentManagement);
     }
 
-    /** The example request in a new token's dialog points at this installation, as the browser reached it. */
     @Bean
     ApiTokenUiService apiTokenUiService(ApiTokenService apiTokenService,
                                         @Value("${mindconnect.auth.enabled:false}") boolean authEnabled) {
         return new ApiTokenUiService(apiTokenService, Clock.systemUTC(), AccountUiServiceConfig::baseUrl, authEnabled);
     }
 
-    /** The installation's zone until the host's zones are set, as every server's are. */
     @Bean
     ProfileUiService profileUiService(UserService userService, NamespaceOffer offer, ApiTokenUiService apiTokenUiService,
                                       ConnectionUiService connectionUiService, UserToolUiService userToolUiService,
@@ -70,12 +68,11 @@ public class AccountUiServiceConfig {
     }
 
     @Bean
-    ProfileNamespaceUiService profileNamespaceUiService(NamespaceService namespaceService, NamespaceMemberService namespaceMemberService,
-                                                        NamespaceOffer offer, UserService userService) {
-        return new ProfileNamespaceUiService(namespaceService, namespaceMemberService, offer, userService);
+    ProfileNamespaceUiService profileNamespaceUiService(NamespaceService namespaceService, NamespaceOffer offer,
+                                                        NamespaceUiService namespaceUiService) {
+        return new ProfileNamespaceUiService(namespaceService, offer, namespaceUiService);
     }
 
-    /** This installation as the browser reached it; a placeholder off a request. */
     private static String baseUrl() {
         try {
             return ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
