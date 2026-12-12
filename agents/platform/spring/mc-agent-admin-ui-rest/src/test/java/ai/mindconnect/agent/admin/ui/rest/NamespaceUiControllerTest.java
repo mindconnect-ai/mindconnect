@@ -41,7 +41,7 @@ class NamespaceUiControllerTest {
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final PersonalNamespace personal = new PersonalNamespace(namespaces, users, user -> true);
     private final NamespaceUiController controller = new NamespaceUiController(namespaces, userStore, users,
-            new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
+            new NamespaceMembers(namespaces, users, ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
 
     @Test
     void aMemberSwitchesAndTheChoiceIsRememberedOnSessionAndUser() {
@@ -163,7 +163,7 @@ class NamespaceUiControllerTest {
 
     private NamespaceUiController underBrand() {
         return new NamespaceUiController(namespaces, userStore, users,
-                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
+                new NamespaceMembers(namespaces, users, ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
                 ScopeSupplier.fixed(BRAND), BRAND_HOST, personal);
     }
 
@@ -218,7 +218,7 @@ class NamespaceUiControllerTest {
     void the_open_default_namespace_offers_switch_to_unless_it_is_the_current_one() throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
         NamespaceUiController inAcme = new NamespaceUiController(namespaces, userStore, users,
-                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
+                new NamespaceMembers(namespaces, users, ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
                 ScopeSupplier.fixed(ACME), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
         String switchToDefault = "switch-" + Namespace.DEFAULT.value();
 
@@ -253,7 +253,7 @@ class NamespaceUiControllerTest {
         namespaces.create("team", "Team", UserId.of("alice"), BRAND);
         namespaces.invite(new Namespace("team"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         NamespaceUiController inTeam = new NamespaceUiController(namespaces, userStore, users,
-                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
+                new NamespaceMembers(namespaces, users, ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
                 ScopeSupplier.fixed(new Namespace("team")), BRAND_HOST, personal);
         MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/team/leave");
 
@@ -324,7 +324,7 @@ class NamespaceUiControllerTest {
     @Test
     void somebodyTheInstallationDoesNotLetCreateSeesNoNewButton_andIsRefused() throws Exception {
         NamespaceUiController guarded = new NamespaceUiController(namespaces, userStore, users,
-                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
+                new NamespaceMembers(namespaces, users, ai.mindconnect.agent.admin.ui.service.TestAccess.runtime(namespaces), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(NamespaceSeeding.class)),
                 ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(),
                 new PersonalNamespace(namespaces, users, user -> false));
 

@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.admin.service;
 
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
@@ -17,8 +23,9 @@ import java.util.Set;
 
 /**
  * Membership as the screens change it: inviting somebody by e-mail address in a
- * role, promoting, demoting, removing, leaving, deleting the namespace. On top
- * of what the {@link NamespaceService} decides, this keeps the users'
+ * role, promoting, demoting, removing — each through the namespace's
+ * {@link AccessManagement}, which the access policy checks and the audit hears —
+ * leaving, deleting the namespace. On top of that, this keeps the users'
  * remembered choice honest — someone who loses a namespace must not keep it as
  * the one they work in, or their live streams would go on showing it.
  *
@@ -34,22 +41,26 @@ public class NamespaceMembers {
 
     private final NamespaceService namespaceService;
     private final UserService userService;
+    /** Where the members are changed: checked and audited as the access plugin says, where it is installed. */
+    private final ManagementRuntime runtime;
     /** Told when a namespace is gone; absent on a host that seeds nothing. */
     private final ObjectProvider<NamespaceSeeding> seeding;
 
-    public NamespaceMembers(NamespaceService namespaceService, UserService userService,
+    public NamespaceMembers(NamespaceService namespaceService, UserService userService, ManagementRuntime runtime,
                             ObjectProvider<NamespaceSeeding> seeding) {
         this.namespaceService = Objects.requireNonNull(namespaceService, "namespaceService");
         this.userService = Objects.requireNonNull(userService, "userService");
+        this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.seeding = seeding;
     }
 
     /**
-     * Puts {@code email} into {@code namespace} in {@code role}, as {@code inviter}.
+     * Puts {@code email} into {@code namespace} in {@code role}, as {@code inviter}, through the namespace's
+     * {@link AccessManagement}.
      *
-     * <p>Whether the caller is an admin is asked first, and a namespace that
-     * does not exist is refused in the same words: otherwise anybody signed in
-     * could learn which namespaces exist, and who is in them, by inviting.
+     * <p>Whether the caller manages the namespace is asked first, and a namespace that does not exist is
+     * refused in the same words: otherwise anybody signed in could learn which namespaces exist, and who is
+     * in them, by inviting.
      *
      * @return the address as it was listed
      * @throws IllegalArgumentException when {@code inviter} does not shape the namespace, the
@@ -57,34 +68,50 @@ public class NamespaceMembers {
      *                                  address is blank, malformed or already listed
      */
     public Email invite(Namespace namespace, UserId inviter, String email, NamespaceRole role) {
-        NamespaceDefinition ns = namespaceService.isAdmin(inviter, namespace)
-                ? namespaceService.findNamespace(namespace).orElse(null)
-                : null;
-        if (ns == null) {
-            throw new IllegalArgumentException("Only an admin of '" + namespace.value() + "' may invite into it");
-        }
         Email address = address(email);
-        if (ns.admins().contains(address) || ns.users().contains(address)) {
+        AccessManagement access = access(namespace, inviter);
+        if (managed(namespace, "invite into it", access::getMembers).containsKey(address)) {
             throw new IllegalArgumentException("'" + address + "' is already in '" + namespace.value() + "'");
         }
-        namespaceService.invite(namespace, inviter, address, role);
+        managed(namespace, "invite into it", () -> {
+            access.setMember(address, role);
+            return address;
+        });
         return address;
     }
 
     /** {@code actor} makes {@code entry} an admin of the namespace. */
     public void promote(Namespace namespace, UserId actor, String entry) {
-        namespaceService.promote(namespace, actor, address(entry));
+        Email address = address(entry);
+        managed(namespace, "promote", () -> {
+            access(namespace, actor).setMember(address, NamespaceRole.ADMIN);
+            return address;
+        });
     }
 
     /** {@code actor} makes {@code entry} a user again; the creator stays an admin. */
     public void demote(Namespace namespace, UserId actor, String entry) {
-        namespaceService.demote(namespace, actor, address(entry));
+        Email address = address(entry);
+        managed(namespace, "demote", () -> {
+            access(namespace, actor).setMember(address, NamespaceRole.USER);
+            return address;
+        });
     }
 
-    /** {@code actor} removes {@code entry}; that person's remembered choice moves on if it was this namespace. */
+    /**
+     * {@code actor} removes {@code entry}; that person's remembered choice moves on if it was this namespace. A
+     * member removing themselves leaves, which takes no managing.
+     */
     public void remove(Namespace namespace, UserId actor, String entry) {
         Email address = address(entry);
-        namespaceService.removeMember(namespace, actor, address);
+        if (address.equals(namespaceService.actor(actor).email())) {
+            namespaceService.removeMember(namespace, actor, address);
+        } else {
+            managed(namespace, "remove a member", () -> {
+                access(namespace, actor).deleteMember(address);
+                return address;
+            });
+        }
         forget(namespace, Set.of(address));
     }
 
@@ -100,6 +127,20 @@ public class NamespaceMembers {
         namespaceService.delete(namespace, actor);
         seeding.ifAvailable(seeded -> seeded.deleted(namespace));
         forget(namespace, listed);
+    }
+
+    /** The members of {@code namespace} as {@code actor} may change them: checked by the access policy, audited. */
+    private AccessManagement access(Namespace namespace, UserId actor) {
+        return runtime.in(Scope.of(namespace, actor)).accessManagement();
+    }
+
+    /** {@code change}, refused in the same words whether the namespace is missing or not the caller's to shape. */
+    private static <T> T managed(Namespace namespace, String what, Supplier<T> change) {
+        try {
+            return change.get();
+        } catch (AccessDeniedException e) {
+            throw new IllegalArgumentException("Only an admin of '" + namespace.value() + "' may " + what);
+        }
     }
 
     /**
@@ -129,7 +170,7 @@ public class NamespaceMembers {
      * service asks — so an account without a stored address, listed under its id
      * at the installation's domain, is found as well.
      */
-    private void forget(Namespace gone, Set<Email> entries) {
+    public void forget(Namespace gone, Set<Email> entries) {
         if (entries.isEmpty()) return;
         for (User user : userService.getUsers()) {
             if (!entries.contains(namespaceService.actor(user.id()).email())) continue;

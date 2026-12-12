@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessChange;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -20,12 +22,13 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
+import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
  * The {@link AccessManagement} of a scope's namespace: each call asks the installation's access guard, in
- * that scope, for {@code MANAGE} on the namespace; each change is saved through the namespace service and
- * told to the policy, which hands it to its listeners.
+ * that scope, for {@code MANAGE} on the namespace; each change is saved through the namespace service — a
+ * member's by its own rules, as the scope's user — and told to the policy, which hands it to its listeners.
  */
 final class RuntimeAccessManagement implements AccessManagement {
 
@@ -42,6 +45,64 @@ final class RuntimeAccessManagement implements AccessManagement {
         Scope where = scope.get();
         manager(where);
         return namespace(where).groups();
+    }
+
+    @Override
+    public Map<Email, NamespaceRole> getMembers() {
+        Scope where = scope.get();
+        manager(where);
+        return members(namespace(where));
+    }
+
+    @Override
+    public void setMember(Email member, NamespaceRole role) {
+        Email address = namespaces().address(member.value());
+        member(address + " = " + role, (namespaces, where, actor) -> {
+            NamespaceRole now = members(namespaces.findNamespace(where).orElseThrow()).get(address);
+            if (now == null) {
+                namespaces.invite(where, actor, address, role);
+            } else if (now != role) {
+                if (role == NamespaceRole.ADMIN) {
+                    namespaces.promote(where, actor, address);
+                } else {
+                    namespaces.demote(where, actor, address);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void deleteMember(Email member) {
+        Email address = namespaces().address(member.value());
+        member(address + " removed", (namespaces, where, actor) -> {
+            if (members(namespaces.findNamespace(where).orElseThrow()).containsKey(address)) {
+                namespaces.removeMember(where, actor, address);
+            }
+        });
+    }
+
+    /** A change of the members, made by the scope's user as the namespace service has it, then told the policy. */
+    private void member(String change, MemberChange edit) {
+        Scope where = scope.get();
+        AccessPrincipal who = manager(where);
+        if (where.user() == null) {
+            throw new IllegalArgumentException("The members of a namespace are changed by one of its admins");
+        }
+        edit.apply(namespaces(), where.namespace(), where.user());
+        runtime.get(AccessPolicy.class).changed(AccessChange.of(who,
+                AccessResource.Namespace.of(where.namespace().value()), "member " + change));
+    }
+
+    private static Map<Email, NamespaceRole> members(NamespaceDefinition namespace) {
+        Map<Email, NamespaceRole> members = new LinkedHashMap<>();
+        namespace.admins().forEach(admin -> members.put(admin, NamespaceRole.ADMIN));
+        namespace.users().forEach(user -> members.putIfAbsent(user, NamespaceRole.USER));
+        return members;
+    }
+
+    @FunctionalInterface
+    private interface MemberChange {
+        void apply(NamespaceService namespaces, Namespace where, UserId actor);
     }
 
     @Override

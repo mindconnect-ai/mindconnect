@@ -106,6 +106,58 @@ class AccessManagementTest {
     }
 
     @Test
+    void a_manager_invites_promotes_demotes_and_removes_a_member_and_every_change_is_told() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var carol = runtime.namespaceService().actor(CAROL).email();
+            var erin = runtime.namespaceService().address("erin");
+
+            carols.setMember(Email.of("erin"), NamespaceRole.USER);
+            carols.setMember(erin, NamespaceRole.USER);
+            assertThat(carols.getMembers()).containsEntry(erin, NamespaceRole.USER).containsEntry(carol,
+                    NamespaceRole.ADMIN);
+            carols.setMember(erin, NamespaceRole.ADMIN);
+            assertThat(carols.getMembers()).containsEntry(erin, NamespaceRole.ADMIN);
+            carols.setMember(erin, NamespaceRole.USER);
+            carols.deleteMember(erin);
+            carols.deleteMember(erin);
+
+            assertThat(carols.getMembers()).doesNotContainKey(erin);
+            assertThat(changes).extracting(AccessChange::change).containsExactly("member " + erin + " = USER",
+                    "member " + erin + " = USER", "member " + erin + " = ADMIN", "member " + erin + " = USER",
+                    "member " + erin + " removed", "member " + erin + " removed");
+            assertThat(changes).allSatisfy(change -> assertThat(change.who().is(CAROL)).isTrue());
+        }
+    }
+
+    @Test
+    void the_namespace_services_own_rules_hold_the_creator_stays_an_admin() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var carol = runtime.namespaceService().actor(CAROL).email();
+
+            assertThatThrownBy(() -> carols.setMember(carol, NamespaceRole.USER))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> carols.deleteMember(carol)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(carols.getMembers()).containsEntry(carol, NamespaceRole.ADMIN);
+        }
+    }
+
+    @Test
+    void a_member_who_does_not_manage_the_namespace_changes_no_member() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement annas = runtime.in(Scope.of(ACME, ANNA)).accessManagement();
+            var bob = runtime.namespaceService().actor(BOB).email();
+
+            assertThatThrownBy(annas::getMembers).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> annas.setMember(bob, NamespaceRole.ADMIN))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> annas.deleteMember(bob)).isInstanceOf(AccessDeniedException.class);
+            assertThat(changes).isEmpty();
+        }
+    }
+
+    @Test
     void anybody_who_does_not_manage_the_namespace_is_refused() {
         try (ManagementRuntime runtime = runtime()) {
             AccessManagement annas = runtime.in(Scope.of(ACME, ANNA)).accessManagement();

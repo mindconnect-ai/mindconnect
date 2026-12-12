@@ -12,6 +12,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
+import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 import java.lang.reflect.Proxy;
@@ -66,6 +67,39 @@ public final class TestAccess {
     }
 
     private record Management(NamespaceService namespaces, Supplier<Scope> scope) implements AccessManagement {
+
+        @Override
+        public Map<Email, NamespaceRole> getMembers() {
+            NamespaceDefinition ns = namespace();
+            Map<Email, NamespaceRole> members = new java.util.LinkedHashMap<>();
+            ns.admins().forEach(admin -> members.put(admin, NamespaceRole.ADMIN));
+            ns.users().forEach(user -> members.putIfAbsent(user, NamespaceRole.USER));
+            return members;
+        }
+
+        @Override
+        public void setMember(Email member, NamespaceRole role) {
+            Email address = namespaces.address(member.value());
+            NamespaceRole now = getMembers().get(address);
+            Scope where = scope.get();
+            if (now == null) {
+                namespaces.invite(where.namespace(), where.user(), address, role);
+            } else if (now != role) {
+                if (role == NamespaceRole.ADMIN) {
+                    namespaces.promote(where.namespace(), where.user(), address);
+                } else {
+                    namespaces.demote(where.namespace(), where.user(), address);
+                }
+            }
+        }
+
+        @Override
+        public void deleteMember(Email member) {
+            Email address = namespaces.address(member.value());
+            if (getMembers().containsKey(address)) {
+                namespaces.removeMember(scope.get().namespace(), scope.get().user(), address);
+            }
+        }
 
         @Override
         public Map<String, Set<Email>> getGroups() {
