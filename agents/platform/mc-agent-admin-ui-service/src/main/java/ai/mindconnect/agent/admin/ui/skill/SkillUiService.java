@@ -81,11 +81,6 @@ public class SkillUiService {
         return withAccess(new SkillFormPage(skill).render(), skill);
     }
 
-    @UiGet("/{id}/markdown")
-    public UiResponse markdown(String id, @UiValue UserId user) {
-        return UiResponse.text(skillService.getSkill(SkillId.of(id), user).toMarkdown(), "text/markdown");
-    }
-
     @UiPost
     public UiResponse create(Map<String, Object> raw, @UiValue UserId user) {
         var body = new FormBody(raw);

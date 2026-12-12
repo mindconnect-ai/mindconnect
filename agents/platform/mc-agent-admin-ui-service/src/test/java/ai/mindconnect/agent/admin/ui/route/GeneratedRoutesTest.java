@@ -107,7 +107,6 @@ class GeneratedRoutesTest {
                 .isEqualTo("/admin/vector-stores/files/" + UiRoute.ROW_ID);
         assertThat(StoredFileRoutes.DOWNLOAD.url(UiRoute.ROW_ID))
                 .isEqualTo("/admin/vector-stores/files/" + UiRoute.ROW_ID + "/content");
-        assertCalls(SkillRoutes.markdown(name), SkillRoutes.MARKDOWN, "GET", Map.of("id", name));
         assertCalls(SessionFileRoutes.content(name, "/r", "a/b", true), SessionFileRoutes.CONTENT, "GET",
                 Map.of("sessionId", name));
     }

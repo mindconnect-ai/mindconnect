@@ -54,7 +54,7 @@ the names.
 
 ## Taking a skill to a repository
 
-`/admin/api/skills/{id}/markdown` returns any skill as a `SKILL.md` — front
+`/api/skills/{id}/markdown` returns any skill as a `SKILL.md` — front
 matter and body. Put that file under a project's `.mindconnect/skills/` and it
 travels with the code, and the project's version then wins over the stored one
 for sessions working there.

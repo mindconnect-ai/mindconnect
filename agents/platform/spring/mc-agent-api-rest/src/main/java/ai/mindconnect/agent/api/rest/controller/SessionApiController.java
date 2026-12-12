@@ -103,8 +103,7 @@ public class SessionApiController {
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
                     + "the returned id addresses chat, history, memory and file endpoints. Body "
-                    + "{agentId, workingDirectory?, additionalDirectories?} — a userId still sent by an older "
-                    + "client is ignored.")
+                    + "{agentId, workingDirectory?, additionalDirectories?}; the session's user is the caller.")
     @PostMapping("/sessions")
     public SessionSummary startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
         log.info("POST /api/sessions agentId={} user={} workingDirectory={}",

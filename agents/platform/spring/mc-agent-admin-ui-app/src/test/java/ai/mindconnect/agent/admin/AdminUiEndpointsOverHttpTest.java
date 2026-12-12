@@ -252,29 +252,6 @@ class AdminUiEndpointsOverHttpTest {
     }
 
     @Test
-    void aSkillComesAsMarkdown() throws Exception {
-        MockHttpSession session = signedIn("ann");
-        String detail = mvc.perform(withCsrf(inAcme(post("/admin/api/skills"))).session(session)
-                        .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"md-skill\",\"description\":\"A test ä\",\"instructions\":\"Do it\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        var id = java.util.regex.Pattern.compile("/admin/skills/([^\"/?]+)").matcher(detail);
-        assertThat(id.find()).as(detail).isTrue();
-
-        byte[] markdown = "---\nname: md-skill\ndescription: A test ä\n---\n\nDo it\n"
-                .getBytes(StandardCharsets.UTF_8);
-        mvc.perform(inAcme(get("/admin/api/skills/" + id.group(1) + "/markdown")).session(session))
-                .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/markdown;charset=UTF-8"))
-                .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, String.valueOf(markdown.length)))
-                .andExpect(content().bytes(markdown));
-        mvc.perform(inAcme(get("/admin/api/skills/nobody/markdown")).session(session))
-                .andExpect(status().isNotFound())
-                .andExpect(content().string(""));
-    }
-
-    @Test
     void whatCannotBeShownNowIs503WithTheReason() throws Exception {
         when(traces.traces("s1", false)).thenThrow(
                 new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));

@@ -168,7 +168,7 @@ Every user-scoped resource — a session and everything under
 `/api/sessions/{id}`, an uploaded file, a workspace, the user stream, a
 transcription job — belongs to the authenticated caller, and a request for
 someone else's answers 404, exactly like one for an id that does not exist.
-No request names its user: a `userId` an older client still sends is ignored.
+No request names its user: a `userId` in a body is ignored.
 Agents, LLM configs, knowledge-base vector stores and workflows are shared
 configuration, open to every authenticated caller; a chat's upload store
 (`session-…`) answers only to the chat's user. The Admin UI app, which serves

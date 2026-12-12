@@ -120,7 +120,7 @@ Stored skills are created, edited, switched off and deleted there; a skill read
 from a file is shown read-only and edited where it lies. A stored name is
 unique: saving a second skill under a name one already has is refused, since
 an agent looks skills up by name. Every stored skill can be fetched as
-a `SKILL.md` (`/admin/api/skills/{id}/markdown`, or `/api/skills/{id}/markdown`)
+a `SKILL.md` (`/api/skills/{id}/markdown`)
 — drop that file into a repository's `.mindconnect/skills/` and it travels with
 the code.
 
