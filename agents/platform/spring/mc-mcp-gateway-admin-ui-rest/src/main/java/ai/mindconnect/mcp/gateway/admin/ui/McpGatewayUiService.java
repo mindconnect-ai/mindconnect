@@ -48,22 +48,12 @@ public class McpGatewayUiService {
     }
 
     @UiGet
-    public UiPage page() {
-        return list();
-    }
-
-    @UiGet("/api")
     public UiPage list() {
         return new McpServerListPage(admin.all(), gateway, catalogIfOffered != null, accessDialogIfServed).render();
     }
 
-    @UiGet("/api/catalog")
-    public UiPage catalog() {
-        return catalogPage(null);
-    }
-
     @UiGet("/catalog")
-    public UiPage catalogScreen() {
+    public UiPage catalog() {
         return catalogPage(null);
     }
 
@@ -73,7 +63,7 @@ public class McpGatewayUiService {
         return catalogPage(searchText == null ? null : searchText.toString());
     }
 
-    @UiGet("/api/catalog/{entryId}")
+    @UiGet("/catalog/{entryId}")
     public UiPage takeOver(String entryId) {
         if (catalogIfOffered == null) {
             return list();
@@ -97,14 +87,9 @@ public class McpGatewayUiService {
         return new McpCatalogPage(name, query, results).render();
     }
 
-    @UiGet("/api/new")
+    @UiGet("/new")
     public UiPage newServer() {
         return new McpServerFormPage(McpServerDraft.empty(mcpTargetForm), true, null, null, null, mcpTargetForm).render();
-    }
-
-    @UiGet("/new")
-    public UiPage newServerScreen() {
-        return newServer();
     }
 
     @UiGet("/{id}")

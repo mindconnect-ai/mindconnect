@@ -27,26 +27,16 @@ public class RegistryUiService {
     }
 
     @UiGet
-    public UiPage page() {
-        return list();
-    }
-
-    @UiGet("/api")
     public UiPage list() {
         return new RegistryListPage(registry.sources()).render();
     }
 
-    @UiGet("/api/new")
+    @UiGet("/new")
     public UiPage newSource() {
         return new RegistrySourceFormPage(RegistrySourceDraft.empty(), true, null).render();
     }
 
-    @UiGet("/new")
-    public UiPage newSourceScreen() {
-        return newSource();
-    }
-
-    @UiGet("/api/{id}/edit")
+    @UiGet("/{id}/edit")
     public UiPage edit(String id) {
         return source(id)
                 .map(source -> new RegistrySourceFormPage(RegistrySourceDraft.of(source), false, null).render())

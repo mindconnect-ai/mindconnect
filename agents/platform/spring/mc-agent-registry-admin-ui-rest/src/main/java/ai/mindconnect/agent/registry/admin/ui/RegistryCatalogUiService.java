@@ -40,11 +40,6 @@ public class RegistryCatalogUiService {
     }
 
     @UiGet("/{id}")
-    public UiPage browsePage(String id) {
-        return browse(id, null, null);
-    }
-
-    @UiGet("/api/{id}")
     public UiPage browse(String id) {
         return browse(id, null, null);
     }
@@ -141,7 +136,7 @@ public class RegistryCatalogUiService {
                         outcome).render();
     }
 
-    @UiGet("/api/{id}/entry/{entryId}")
+    @UiGet("/{id}/entry/{entryId}")
     public UiPage entry(String id, String entryId) {
         return entryPage(id, entryId, null, null, null);
     }

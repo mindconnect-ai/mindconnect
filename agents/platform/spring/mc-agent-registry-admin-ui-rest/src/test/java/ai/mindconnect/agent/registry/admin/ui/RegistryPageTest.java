@@ -66,7 +66,7 @@ class RegistryPageTest {
 
         assertThat(json).contains("registry-entry-tabs").contains("\"Details\"").contains("\"Contents (2)\"");
         assertThat(json).containsSubsequence("Agents  (1)", "Workflows  (1)");
-        assertThat(json).contains("/registry/api/" + SOURCE.id().value() + "/entry/greeting");
+        assertThat(json).contains("/registry/" + SOURCE.id().value() + "/entry/greeting");
         assertThat(json).contains("\"gone\"");
     }
 
@@ -157,19 +157,20 @@ class RegistryPageTest {
 
     @Test
     void a_row_button_imports_from_the_list_and_sends_the_search_along() throws Exception {
-        String base = "/registry/api/" + SOURCE.id().value();
+        String api = "/registry/api/" + SOURCE.id().value();
+        String page = "/registry/" + SOURCE.id().value();
 
         String json = json(new RegistryBrowsePage(SOURCE, INDEX, List.of(AGENT, CONFIG), "res",
                 RegistryItemType.AGENT, e -> e == AGENT ? HERE : NEW, null).render());
 
         // The import runs from the row, not after a detour via the entry page.
-        assertThat(json).contains(base + "/install/default-llm?mode=SKIP_EXISTING")
-                .contains(base + "/install/researcher?mode=OVERWRITE")
+        assertThat(json).contains(api + "/install/default-llm?mode=SKIP_EXISTING")
+                .contains(api + "/install/researcher?mode=OVERWRITE")
                 .contains("\"payload\":\"registry-browse-search\"");
         // Overwriting asks first; adding what is new does not.
         assertThat(json).contains("Replace what is here with 'researcher'");
         // The row itself still opens the entry.
-        assertThat(json).contains(base + "/entry/researcher");
+        assertThat(json).contains(page + "/entry/researcher");
     }
 
     @Test

@@ -66,7 +66,7 @@ public class ToolCatalogUiService {
             return List.of();
         }
         return List.of(UiAction.primary("register-mcp", "Register MCP Server").icon("plug")
-                .dispatch("GET", "/mcp-gateway/api/new"));
+                .dispatch("GET", "/mcp-gateway/new"));
     }
 
     @UiGet
