@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.component;
 
-/** Opens the component's package-private helpers to the controller tests next door. */
+/** Opens the component's package-private helpers to the tests of the UI services. */
 public final class UserMemoryComponentAccess {
 
     private UserMemoryComponentAccess() {}

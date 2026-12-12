@@ -6,6 +6,7 @@ import ai.mindconnect.agent.admin.setup.ToolConnections;
 import ai.mindconnect.agent.admin.setup.UserTools;
 import ai.mindconnect.agent.admin.ui.component.ConnectionsComponent;
 import ai.mindconnect.agent.admin.ui.page.ProfilePage;
+import ai.mindconnect.agent.admin.ui.service.UserMemoryUiService;
 import ai.mindconnect.agent.admin.ui.service.UserToolUiService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -74,7 +75,7 @@ public class ProfileUiController {
     private UserTools userToolsUi;
     private UserToolUiService userToolUiService;
     /** Null leaves the "Memory" tab out. */
-    private UserMemoryUiController memoryUi;
+    private UserMemoryUiService memoryUi;
     /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
     private UserTimeZone userTimeZone;
     private Clock clock = Clock.systemUTC();
@@ -103,7 +104,7 @@ public class ProfileUiController {
                        org.springframework.beans.factory.ObjectProvider<UserTools> userTools,
                        org.springframework.beans.factory.ObjectProvider<UserToolUiService> userToolRows,
                        org.springframework.beans.factory.ObjectProvider<UserTimeZone> userTimeZone,
-                       org.springframework.beans.factory.ObjectProvider<UserMemoryUiController> memoryUi) {
+                       org.springframework.beans.factory.ObjectProvider<UserMemoryUiService> memoryUi) {
         this.toolConnections = toolConnections.getIfAvailable();
         this.userToolsUi = userTools.getIfAvailable();
         this.userToolUiService = userToolRows.getIfAvailable();

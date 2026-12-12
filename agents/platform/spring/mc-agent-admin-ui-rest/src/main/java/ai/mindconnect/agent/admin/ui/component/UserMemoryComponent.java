@@ -47,7 +47,9 @@ public final class UserMemoryComponent {
 
     /**
      * {@code GET <api>/{id}} opens an entry, {@code DELETE} removes it;
-     * {@code withUser} adds the user column the admin's page needs.
+     * {@code withUser} adds the user column the admin's page needs, and with it
+     * the user to the row id ({@link Row}); without it the table is one user's
+     * own and its rows name only agent and entry ({@link OwnRow}).
      */
     public static UiTable table(String id, String api, List<MemoryEntry> entries,
                                 Function<AgentId, String> agentName, boolean withUser) {
@@ -71,7 +73,7 @@ public final class UserMemoryComponent {
                         .dispatch("DELETE", api + "/{id}" + query));
         for (MemoryEntry entry : entries) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", Row.of(entry).id());
+            row.put("id", withUser ? Row.of(entry).id() : OwnRow.of(entry).id());
             if (withUser) row.put("user", entry.userId().value());
             row.put("name", entry.name());
             row.put("type", entry.type().wireName());
@@ -145,7 +147,44 @@ public final class UserMemoryComponent {
     }
 
     /**
-     * An entry's address as one URL-safe row id ({@code agentId} null for the
+     * An entry of the signed-in user's own memory as one URL-safe row id
+     * ({@code agentId} null for the shared memory): whose entry it is, is who
+     * asks, so the user is not part of it.
+     */
+    public record OwnRow(AgentId agentId, String name) {
+
+        public static OwnRow of(MemoryEntry entry) {
+            return new OwnRow(entry.agentId(), entry.name());
+        }
+
+        public String id() {
+            return encode((agentId == null ? "" : agentId.value()) + "\n" + name);
+        }
+
+        /** Empty for a token that is not one of ours. */
+        public static Optional<OwnRow> parse(String id) {
+            return decode(id, 2).filter(parts -> !parts[1].isBlank())
+                    .map(parts -> new OwnRow(parts[0].isEmpty() ? null : AgentId.of(parts[0]), parts[1]));
+        }
+    }
+
+    /** No separator character is safe in the parts of a row id, Base64url is. */
+    private static String encode(String raw) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The {@code count} lines of a row id; empty for one that is not ours. */
+    private static Optional<String[]> decode(String id, int count) {
+        try {
+            String[] parts = new String(Base64.getUrlDecoder().decode(id), StandardCharsets.UTF_8).split("\n", -1);
+            return parts.length == count ? Optional.of(parts) : Optional.empty();
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * An entry's address, the user included, as one URL-safe row id ({@code agentId} null for the
      * shared memory): no separator character is safe in the parts, Base64url is.
      */
     public record Row(UserId userId, AgentId agentId, String name) {
@@ -155,21 +194,14 @@ public final class UserMemoryComponent {
         }
 
         public String id() {
-            String raw = userId.value() + "\n" + (agentId == null ? "" : agentId.value()) + "\n" + name;
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+            return encode(userId.value() + "\n" + (agentId == null ? "" : agentId.value()) + "\n" + name);
         }
 
         /** Empty for a token that is not one of ours. */
         public static Optional<Row> parse(String id) {
-            try {
-                String[] parts = new String(Base64.getUrlDecoder().decode(id), StandardCharsets.UTF_8)
-                        .split("\n", -1);
-                if (parts.length != 3 || parts[0].isBlank() || parts[2].isBlank()) return Optional.empty();
-                return Optional.of(new Row(UserId.of(parts[0]),
-                        parts[1].isEmpty() ? null : AgentId.of(parts[1]), parts[2]));
-            } catch (IllegalArgumentException e) {
-                return Optional.empty();
-            }
+            return decode(id, 3).filter(parts -> !parts[0].isBlank() && !parts[2].isBlank())
+                    .map(parts -> new Row(UserId.of(parts[0]),
+                            parts[1].isEmpty() ? null : AgentId.of(parts[1]), parts[2]));
         }
     }
 }

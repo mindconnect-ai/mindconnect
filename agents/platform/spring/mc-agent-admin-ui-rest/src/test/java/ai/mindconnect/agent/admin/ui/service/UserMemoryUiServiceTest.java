@@ -1,7 +1,8 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.component.UserMemoryComponent;
 import ai.mindconnect.agent.admin.ui.component.UserMemoryComponentAccess;
+import ai.mindconnect.agent.admin.ui.component.UserMemoryComponent.OwnRow;
 import ai.mindconnect.agent.admin.ui.component.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -21,15 +22,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The profile's "Memory" tab lists the signed-in user's entries — shared and
  * each agent's, the agent by name — and a user reaches only their own: a row
- * naming somebody else is answered like one that is gone.
+ * names agent and entry, never the user, so it opens the caller's entry or none.
  */
-class UserMemoryUiControllerTest {
+class UserMemoryUiServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-09-26T10:00:00Z");
     private static final UserId ALICE = UserId.of("alice");
@@ -38,7 +40,8 @@ class UserMemoryUiControllerTest {
     private final UserMemoryService memory = new UserMemoryService(new InMemoryUserMemoryRepository(ScopeSupplier.local()));
     private final AgentManagement agents = new RepositoryAgentManagement(
             new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
-    private final UserMemoryUiController controller = new UserMemoryUiController(memory, agents);
+    private final UserMemoryUiService service =
+            new UserMemoryUiService(() -> Optional.of(memory), () -> Optional.of(agents));
 
     @Test
     void theTabListsTheUsersOwnEntriesWithTheAgentByName() throws Exception {
@@ -52,7 +55,7 @@ class UserMemoryUiControllerTest {
                 .withAgentId(secretary).withContent("c"));
         memory.write(NewMemory.of(BOB, "bobs", MemoryType.USER, "Bob's own").withContent("c"));
 
-        String tab = json(controller.tab(ALICE).orElseThrow());
+        String tab = json(service.tab(ALICE).orElseThrow());
 
         assertThat(tab).contains(UserMemoryComponent.PROFILE_TABLE_ID, "Head of purchasing", "Books via Egencia",
                 "Shared by all agents", "Agent: secretary").doesNotContain("Bob's own");
@@ -63,7 +66,7 @@ class UserMemoryUiControllerTest {
         MemoryEntry entry = memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
                 .withContent("Leads **purchasing**.")).entry();
 
-        String patch = json(controller.view(user("alice"), Row.of(entry).id()));
+        String patch = json(service.view(user("alice"), OwnRow.of(entry).id()));
 
         assertThat(patch).contains(UserMemoryComponent.DIALOG_ID, "Leads **purchasing**.");
     }
@@ -74,31 +77,47 @@ class UserMemoryUiControllerTest {
         MemoryEntry entry = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(secretary).withContent("c")).entry();
 
-        String patch = json(controller.delete(user("alice"), Row.of(entry).id()));
+        String patch = json(service.delete(user("alice"), OwnRow.of(entry).id()));
 
         assertThat(patch).contains("Memory deleted", UserMemoryComponent.PROFILE_TABLE_ID);
         assertThat(memory.read(ALICE, secretary, "travel")).isEmpty();
     }
 
     @Test
-    void aRowOfSomebodyElseIsAnsweredLikeOneThatIsGone() throws Exception {
+    void aRowOpensOnlyTheCallersOwnEntry() throws Exception {
         MemoryEntry bobs = memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Bob's own")
                 .withContent("c")).entry();
 
-        assertThat(json(controller.view(user("alice"), Row.of(bobs).id()))).contains("Not found")
+        assertThat(json(service.view(user("alice"), OwnRow.of(bobs).id()))).contains("Not found")
                 .doesNotContain("Bob's own");
-        assertThat(json(controller.delete(user("alice"), Row.of(bobs).id()))).contains("Not found");
+        assertThat(json(service.delete(user("alice"), OwnRow.of(bobs).id()))).contains("Not found");
         assertThat(memory.read(BOB, "role")).as("Bob's entry is untouched").isPresent();
-        assertThat(json(controller.delete(user("alice"), "not-a-row"))).contains("Not found");
+        assertThat(json(service.delete(user("alice"), Row.of(bobs).id())))
+                .as("a row id of the admin's page, the user in it, is none of the profile's").contains("Not found");
+        assertThat(json(service.delete(user("alice"), "not-a-row"))).contains("Not found");
     }
 
     @Test
-    void aRowIdCarriesUserAgentAndNameThroughOnePathSegment() {
+    void theProfilesRowIdCarriesAgentAndNameButNotTheUser() throws Exception {
+        MemoryEntry entry = memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
+                .withContent("c")).entry();
+        OwnRow row = new OwnRow(AgentId.of("00000002-0000-0000-0000-000000000012"), "a-b");
+
+        assertThat(row.id()).matches("[A-Za-z0-9_-]+");
+        assertThat(OwnRow.parse(row.id())).contains(row);
+        assertThat(OwnRow.parse(new OwnRow(null, "x").id())).get().extracting(OwnRow::agentId).isNull();
+        assertThat(json(service.tab(ALICE).orElseThrow())).contains(OwnRow.of(entry).id())
+                .doesNotContain(Row.of(entry).id());
+    }
+
+    @Test
+    void theAdminsRowIdCarriesUserAgentAndNameThroughOnePathSegment() {
         Row row = new Row(UserId.of("alice@example.com"), AgentId.of("00000002-0000-0000-0000-000000000012"), "a-b");
 
         assertThat(row.id()).matches("[A-Za-z0-9_-]+");
         assertThat(Row.parse(row.id())).contains(row);
         assertThat(Row.parse(new Row(ALICE, null, "x").id())).get().extracting(Row::agentId).isNull();
+        assertThat(Row.parse(new OwnRow(null, "x").id())).as("a profile's row is none of the admin's").isEmpty();
     }
 
     @Test
@@ -109,7 +128,7 @@ class UserMemoryUiControllerTest {
 
     @Test
     void withoutTheMemoryThereIsNoTab() {
-        assertThat(new UserMemoryUiController((UserMemoryService) null, null).tab(ALICE)).isEmpty();
+        assertThat(new UserMemoryUiService(Optional::empty, Optional::empty).tab(ALICE)).isEmpty();
     }
 
     static ai.mindconnect.agent.UserId user(String name) {
