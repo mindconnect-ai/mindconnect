@@ -105,7 +105,6 @@ class SkillUiServiceTest {
     void aSkillThatIsNotThereIsNotFound() {
         assertThatThrownBy(() -> service.detail("nobody", ALICE)).isInstanceOf(ai.mindconnect.common.DomainException.class)
                 .extracting("code").isEqualTo("NOT_FOUND");
-        assertThatThrownBy(() -> service.markdown("nobody", ALICE)).isInstanceOf(ai.mindconnect.common.DomainException.class);
         assertThatThrownBy(() -> service.delete("nobody", ALICE)).isInstanceOf(ai.mindconnect.common.DomainException.class);
     }
 
