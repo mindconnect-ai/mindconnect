@@ -1,12 +1,15 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.service.MigrationService;
 import ai.mindconnect.agent.admin.service.MigrationService.PendingMigration;
 import ai.mindconnect.agent.admin.ui.component.MigrationListComponent;
 import ai.mindconnect.agent.admin.ui.page.MigrationListPage;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import org.springframework.web.bind.annotation.*;
 
 /**
  * The "Migrations" tab: reviewing and applying bundled initial data that is
@@ -15,23 +18,24 @@ import org.springframework.web.bind.annotation.*;
  * <p>The applies answer with a {@link UiPatch}, not the page: the list stays
  * where it is and only the applied item (or field) leaves it.
  */
-@RestController
-@RequestMapping("/admin/api/migrations")
-public class MigrationUiController {
+@UiEndpoint(name = "Migration", value = MigrationUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+public class MigrationUiService {
+
+    public static final String API = "/admin/api/migrations";
 
     private final MigrationService migrationService;
 
-    public MigrationUiController(MigrationService migrationService) {
+    public MigrationUiService(MigrationService migrationService) {
         this.migrationService = migrationService;
     }
 
-    @GetMapping
+    @UiGet
     public UiPage list() {
         return new MigrationListPage(migrationService.pending()).render();
     }
 
-    @PostMapping("/apply")
-    public UiPatch apply(@RequestParam("id") String id) {
+    @UiPost("/apply")
+    public UiPatch apply(@UiQuery(required = true) String id) {
         PendingMigration applied = find(id);
         if (applied == null) return refreshed();
         migrationService.apply(id);
@@ -40,8 +44,8 @@ public class MigrationUiController {
     }
 
     /** Applies one field of a pending migration; the rest of the stored record is kept. */
-    @PostMapping("/apply-field")
-    public UiPatch applyField(@RequestParam("id") String id, @RequestParam("field") String field) {
+    @UiPost("/apply-field")
+    public UiPatch applyField(@UiQuery(required = true) String id, @UiQuery(required = true) String field) {
         PendingMigration applied = find(id);
         if (applied == null) return refreshed();
         migrationService.applyField(id, field);
@@ -49,7 +53,7 @@ public class MigrationUiController {
                 .afterApply(applied, "Applied '" + field + "' of '" + applied.name() + "'");
     }
 
-    @PostMapping("/apply-all")
+    @UiPost("/apply-all")
     public UiPatch applyAll() {
         migrationService.applyAll();
         return refreshed();

@@ -1,6 +1,10 @@
-package ai.mindconnect.agent.admin.ui.rest;
+package ai.mindconnect.agent.admin.ui.service;
 
 import ai.mindconnect.agent.admin.ui.BuildInfo;
+import ai.mindconnect.agent.admin.ui.route.AboutRoutes;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDetail;
@@ -9,28 +13,25 @@ import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The About dialog behind the version label at the foot of the sidebar: what
  * build this is and what it changes.
  */
-@RestController
-@RequestMapping("/admin/api/about")
-public class AboutUiController {
+@UiEndpoint(name = "About", value = AboutUiService.API, routes = "ai.mindconnect.agent.admin.ui.route")
+public class AboutUiService {
+
+    public static final String API = "/admin/api/about";
 
     static final String DIALOG_ID = "about-dialog";
 
     private final BuildInfo info;
 
-    public AboutUiController(BuildInfo info) {
+    public AboutUiService(BuildInfo info) {
         this.info = info;
     }
 
-    @GetMapping
+    @UiGet
     public UiPatch open() {
         UiDialog dialog = UiDialog.of(info.isKnown() ? "Version " + info.version() : "About", null, body());
         dialog.setId(DIALOG_ID);
@@ -39,7 +40,7 @@ public class AboutUiController {
                 .patch(UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    @PostMapping("/close")
+    @UiPost("/close")
     public UiPatch close() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }
@@ -61,7 +62,7 @@ public class AboutUiController {
                 ? UiMarkdown.of("about-changelog", section)
                 : UiText.of("This build carries no changelog."));
         stack.child(UiAction.secondary("about-close", "Close").icon("close")
-                .dispatch("POST", "/admin/api/about/close"));
+                .dispatch("POST", AboutRoutes.CLOSE.url()));
         return stack;
     }
 }
