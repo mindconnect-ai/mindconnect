@@ -27,4 +27,11 @@ public class RegistryAdminAutoConfiguration {
     public RegistryUiService registryUiService(RegistryService registry) {
         return new RegistryUiService(registry);
     }
+
+    @Bean
+    @ConditionalOnBean(RegistryService.class)
+    @ConditionalOnMissingBean
+    public RegistryCatalogUiService registryCatalogUiService(RegistryService registry, RegistryUiService registryScreen) {
+        return new RegistryCatalogUiService(registry, registryScreen);
+    }
 }
