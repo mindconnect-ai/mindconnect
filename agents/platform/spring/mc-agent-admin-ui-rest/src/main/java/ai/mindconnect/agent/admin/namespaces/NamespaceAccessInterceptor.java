@@ -26,7 +26,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
             "/admin/about", "/admin/stream", "/admin/tasks",
             "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories",
             "GET /api/agents", "/v1/responses", "/v1/files",
-            "/admin/logout", "/logout", "/login", "/login.html",
+            "/admin/logout", "/logout", "/login",
             "/no-access", "/error", "/favicon.ico",
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/webjars/",
             "/.well-known/");

@@ -139,7 +139,6 @@ class AdminUiEndpointsOverHttpTest {
             "GET /admin/about",
             "GET /",
             "GET /login",
-            "GET /login.html",
             "GET /admin/notifications", "POST /admin/notifications/{id}/dismiss",
             "POST /admin/notifications/dismiss-all",
             "GET /admin/tasks", "POST /admin/tasks/{taskId}/cancel",
@@ -298,19 +297,26 @@ class AdminUiEndpointsOverHttpTest {
         mvc.perform(get("/").header(HttpHeaders.ACCEPT, BROWSER))
                 .andExpect(status().isSeeOther())
                 .andExpect(header().string(HttpHeaders.LOCATION, "/chat"));
-        for (String login : List.of("/login", "/login.html")) {
-            mvc.perform(get(login).header(HttpHeaders.ACCEPT, BROWSER))
-                    .andExpect(status().isOk())
-                    .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                    .andExpect(content().string(containsString("<title>Sign in \u2014 ")))
-                    .andExpect(content().string(containsString("id=\"brand-title\"")));
-        }
+        mvc.perform(get("/login").header(HttpHeaders.ACCEPT, BROWSER))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("<title>Sign in \u2014 ")))
+                .andExpect(content().string(containsString("id=\"brand-title\"")));
         mvc.perform(get("/admin/agents").header(HttpHeaders.ACCEPT, BROWSER))
                 .andExpect(status().isFound())
                 .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
         mvc.perform(get("/auth/callback").header(HttpHeaders.ACCEPT, "text/html"))
                 .andExpect(status().isFound())
                 .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
+    }
+
+    @Test
+    void theShellAndTheSignInPageHaveNoFileAddresses() throws Exception {
+        MockHttpSession session = signedIn("ann");
+        for (String file : List.of("/index.html", "/login.html", "/no-access.html")) {
+            mvc.perform(get(file).session(session).header(HttpHeaders.ACCEPT, BROWSER))
+                    .andExpect(status().isNotFound());
+        }
     }
 
     @Test

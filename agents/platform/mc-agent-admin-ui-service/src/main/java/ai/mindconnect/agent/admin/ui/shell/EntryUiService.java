@@ -38,11 +38,6 @@ public class EntryUiService {
         return UiResponse.html(shell.login(request.host()));
     }
 
-    @UiGet("/login.html")
-    public UiResponse loginPage(UiRequest request) {
-        return login(request);
-    }
-
     @UiGet("/auth/callback")
     public UiResponse authCallback(UiRequest request) {
         return UiResponse.html(shell.index(request.host()));

@@ -85,7 +85,7 @@ public class SecurityConfig {
                                  "/js/**", "/css/**",
                                  "/sui/**", "/sui-ext/**",
                                  // Where users start or restart the OAuth flow.
-                                 "/login", "/login.html",
+                                 "/login",
                                  // The login page wears the installation's logo and stylesheet.
                                  "/branding/**",
                                  // Public keys of the on-behalf tokens for the virtual environment server.

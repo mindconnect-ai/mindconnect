@@ -80,7 +80,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
      * refusing it would answer "why can I not get in" with a blank error page.
      */
     static final java.util.List<String> WITHOUT_A_NAMESPACE = java.util.List.of(
-            "/no-access", "/admin/logout", "/logout", "/login", "/login.html", "/error",
+            "/no-access", "/admin/logout", "/logout", "/login", "/error",
             "/favicon.ico", "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/",
             "/webjars/", "/.well-known/");
 

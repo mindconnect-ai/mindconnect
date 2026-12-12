@@ -28,7 +28,7 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
     public static final String RELOGIN_COOKIE = NoAccessUiService.RELOGIN_COOKIE;
 
     private static final List<String> OPEN_WITHOUT_NAMESPACE = List.of(
-            NO_ACCESS, "/admin/logout", "/logout", "/login", "/login.html", "/error",
+            NO_ACCESS, "/admin/logout", "/logout", "/login", "/error",
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/favicon.ico",
             "/.well-known/");
 
