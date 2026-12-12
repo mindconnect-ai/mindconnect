@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
@@ -33,9 +34,12 @@ public final class AccessService {
         this.scope = scope;
     }
 
-    /** The same, in {@code namespace} — as a path names it — for the same caller. */
-    public AccessService in(Namespace namespace) {
-        return new AccessService(runtime, () -> scope.get().withNamespace(namespace));
+    /**
+     * The same in {@code namespace}, as a path names it, for {@code caller}: a screen that lists other namespaces
+     * than the one the request works in changes them through this.
+     */
+    public AccessService in(Namespace namespace, UserId caller) {
+        return new AccessService(runtime, () -> scope.get().withNamespace(namespace).withUser(caller));
     }
 
     /** Every group of the namespace, by name. */

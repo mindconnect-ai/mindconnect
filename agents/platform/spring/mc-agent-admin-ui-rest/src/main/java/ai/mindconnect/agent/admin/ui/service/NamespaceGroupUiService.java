@@ -9,10 +9,11 @@ import ai.mindconnect.agent.admin.ui.route.NamespaceGroupRoutes;
 import ai.mindconnect.agent.admin.ui.component.NamespaceGroups;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.agent.api.service.Group;
+import ai.mindconnect.agent.api.service.GroupEdit;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -22,15 +23,16 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * The groups of a namespace on the namespaces screen. The screen lists namespaces other than the one the
- * request works in, so every call works in the namespace of the path, on behalf of the caller, through the
- * runtime's {@link AccessManagement}: it asks the caller to manage that namespace and tells each change to
- * the audit, as the REST API's does.
+ * request works in, so every call works in the namespace of the path, on behalf of the caller, through
+ * {@link AccessService}: it asks the caller to manage that namespace and tells each change to the audit, as
+ * the REST API does.
  */
 @UiEndpoint(name = "NamespaceGroup", value = "/admin/api/namespaces/{id}/groups",
         routes = "ai.mindconnect.agent.admin.ui.route")
@@ -39,15 +41,13 @@ public class NamespaceGroupUiService {
     static final String DIALOG_ID = "namespace-group-dialog";
     static final String FORM_ID = "namespace-group-form";
 
-    private final ManagementRuntime runtime;
+    private final AccessService access;
     private final NamespaceService namespaceService;
-    private final ScopeSupplier scope;
 
-    public NamespaceGroupUiService(ManagementRuntime runtime, NamespaceService namespaceService,
-                                   ScopeSupplier scope) {
-        this.runtime = runtime;
+    /** @param access the groups of the request's namespace, and through {@link AccessService#in} of any other */
+    public NamespaceGroupUiService(AccessService access, NamespaceService namespaceService) {
+        this.access = access;
         this.namespaceService = namespaceService;
-        this.scope = scope;
     }
 
     @UiGet("/new")
@@ -62,17 +62,15 @@ public class NamespaceGroupUiService {
 
     @UiGet("/{group}/edit")
     public UiPatch edit(@UiValue UserId me, String id, String group) {
-        Map<String, Set<Email>> groups;
+        Group found;
         try {
-            groups = access(me, id).getGroups();
+            found = access(me, id).getGroup(group);
         } catch (AccessDeniedException e) {
             return refused(id);
-        }
-        Set<Email> members = groups.get(group);
-        if (members == null) {
+        } catch (DomainException e) {
             return UiPatch.of().toast(UiToast.error("'" + id + "' has no group " + group + ".").title("No such group"));
         }
-        return dialog("Members of " + group, form(id, group, members, null));
+        return dialog("Members of " + group, form(id, group, emails(found), null));
     }
 
     /** Makes the group or replaces its members; a refused name or address keeps the dialog open with the reason. */
@@ -80,18 +78,18 @@ public class NamespaceGroupUiService {
     public UiPatch save(@UiValue UserId me, String id, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         String group = body.str("name") == null ? null : body.str("name").strip();
-        AccessManagement access = access(me, id);
+        AccessService access = access(me, id);
         boolean isNew;
         try {
-            isNew = !access.getGroups().containsKey(group);
+            isNew = access.getGroups().stream().noneMatch(found -> found.name().equals(group));
         } catch (AccessDeniedException e) {
             return refused(id);
         }
         try {
-            access.setGroupMembers(group, members(body.str("members")));
+            access.putGroup(group, new GroupEdit(members(body.str("members"))));
         } catch (AccessDeniedException e) {
             return refused(id);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | DomainException e) {
             return dialog(isNew ? "New group in " + id : "Members of " + group,
                     form(id, isNew ? null : group, Set.of(), e.getMessage()));
         }
@@ -102,14 +100,14 @@ public class NamespaceGroupUiService {
 
     @UiDelete("/{group}")
     public UiPatch delete(@UiValue UserId me, String id, String group) {
-        AccessManagement access = access(me, id);
+        AccessService access = access(me, id);
         try {
             access.deleteGroup(group);
             return changed(access, id).toast(UiToast.success("Group " + group + " is gone; grants no longer name it.")
                     .title("Group deleted"));
         } catch (AccessDeniedException e) {
             return refused(id);
-        } catch (IllegalArgumentException e) {
+        } catch (DomainException e) {
             return UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not deleted"));
         }
     }
@@ -121,23 +119,31 @@ public class NamespaceGroupUiService {
     }
 
     /** The namespace of the path seen by the caller, whichever namespace the request itself works in. */
-    private AccessManagement access(UserId me, String id) {
-        return runtime.in(scope.get().withNamespace(new Namespace(id)).withUser(me)).accessManagement();
+    private AccessService access(UserId me, String id) {
+        return access.in(new Namespace(id), me);
     }
 
     /** Addresses separated by commas, semicolons, blanks or line breaks; a bare name gets the installation's domain. */
-    private Set<Email> members(String text) {
-        Set<Email> members = new LinkedHashSet<>();
+    private Set<String> members(String text) {
+        Set<String> members = new LinkedHashSet<>();
         if (text == null) return members;
         Arrays.stream(text.split("[,;\\s]+")).filter(entry -> !entry.isBlank())
-                .forEach(entry -> members.add(namespaceService.address(entry)));
+                .forEach(entry -> members.add(namespaceService.address(entry).value()));
         return members;
     }
 
-    private static UiPatch changed(AccessManagement access, String id) {
+    private static Set<Email> emails(Group group) {
+        Set<Email> members = new LinkedHashSet<>();
+        group.members().forEach(member -> members.add(Email.of(member)));
+        return members;
+    }
+
+    private static UiPatch changed(AccessService access, String id) {
         Namespace namespace = new Namespace(id);
+        Map<String, Set<Email>> groups = new LinkedHashMap<>();
+        access.getGroups().forEach(group -> groups.put(group.name(), emails(group)));
         return UiPatch.of().patch(UiPatch.Operation.replace(NamespaceGroups.tableId(namespace),
-                NamespaceGroups.table(namespace, access.getGroups())));
+                NamespaceGroups.table(namespace, groups)));
     }
 
     private static UiForm form(String id, String group, Set<Email> members, String error) {

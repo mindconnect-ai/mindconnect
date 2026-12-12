@@ -4,6 +4,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
+import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
@@ -54,9 +55,14 @@ public final class TestAccess {
                 });
     }
 
+    /** The access service of the REST API and the screens, over {@link #runtime}. */
+    public static AccessService accessService(NamespaceService namespaces, Supplier<Scope> scope) {
+        return new AccessService(runtime(namespaces), scope);
+    }
+
     /** The definition access the forms use, in the namespace and for the user of {@code scope}. */
     public static DefinitionAccess definitionAccess(NamespaceService namespaces, ScopeSupplier scope) {
-        return new DefinitionAccess(scoped(namespaces, scope), namespaces, scope);
+        return new DefinitionAccess(accessService(namespaces, scope::get), namespaces, scope);
     }
 
     /** Definition access for a caller who manages nothing: the forms carry no access fields. */

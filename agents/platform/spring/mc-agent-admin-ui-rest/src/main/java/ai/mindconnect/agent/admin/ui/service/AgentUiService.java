@@ -153,7 +153,8 @@ public class AgentUiService {
             if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForms.nameTaken("Agent", name));
             throw e;
         }
-        access.save(AGENTS, name, body);
+        // Under the name it was stored under, which may differ from what the form typed.
+        access.save(AGENTS, created.definition().name(), body);
         return UiResponse.page(detail(created.id().value(), null, null, user));
     }
 

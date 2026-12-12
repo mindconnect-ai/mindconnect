@@ -3,6 +3,8 @@ package ai.mindconnect.agent.admin.ui.service;
 import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiDialog;
@@ -38,7 +40,7 @@ public class AccessUiService {
 
     @UiGet("/{kind}/{name}")
     public UiPatch dialog(String kind, String name) {
-        AccessResource what = DefinitionAccess.resource(kind, name);
+        AccessResource what = AccessService.resource(kind, name);
         if (access.openToEveryone()) {
             return UiPatch.of().toast(UiToast.info("This namespace is open: everyone in it manages it, so there is "
                     + "nobody to keep " + name + " from.").title("Open to everyone"));
@@ -63,10 +65,10 @@ public class AccessUiService {
     public UiPatch save(String kind, String name, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         try {
-            access.save(DefinitionAccess.resource(kind, name), body);
+            access.save(AccessService.resource(kind, name), body);
         } catch (AccessDeniedException e) {
             return refused();
-        } catch (IllegalArgumentException e) {
+        } catch (DomainException e) {
             return UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not saved"));
         }
         String said = DefinitionAccess.SELECTED.equals(body.str(DefinitionAccess.MODE))

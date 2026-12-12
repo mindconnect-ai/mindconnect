@@ -58,7 +58,7 @@ class AccessServiceTest {
 
     @Test
     void a_group_is_put_read_listed_and_deleted_and_a_missing_one_is_not_found() {
-        AccessService acme = service.in(ACME);
+        AccessService acme = service.in(ACME, CAROL);
 
         Group support = acme.putGroup("support", new GroupEdit(Set.of("Ben@Acme.example", "anna@acme.example")));
 
@@ -76,7 +76,7 @@ class AccessServiceTest {
 
     @Test
     void a_grant_is_put_read_and_deleted_and_deleting_none_is_no_change() {
-        AccessService acme = service.in(ACME);
+        AccessService acme = service.in(ACME, CAROL);
 
         List<AccessGrant> grants = acme.putGrant(AccessService.resource("agents", "helpdesk"),
                 new GrantEdit(Set.of("group:support"), null));
@@ -92,7 +92,7 @@ class AccessServiceTest {
 
     @Test
     void what_the_management_refuses_is_invalid_an_unknown_kind_too_and_a_refusal_of_access_stays_one() {
-        AccessService acme = service.in(ACME);
+        AccessService acme = service.in(ACME, CAROL);
 
         assertCode(() -> acme.putGrant(AccessResource.Tool.of("bank_*"), new GrantEdit(Set.of(""), null)), "INVALID");
         assertCode(() -> AccessService.resource("sessions", "x"), "INVALID");

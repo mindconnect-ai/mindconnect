@@ -81,8 +81,8 @@ class SignedOutCallerTest {
                 new CallerSessionAccess(new SessionAccess(registry,
                         new Oversight(registry)), nobody));
         NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-        var groups = new NamespaceGroupUiService(TestAccess.runtime(namespaces), namespaces,
-                ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT)));
+        var groups = new NamespaceGroupUiService(
+                TestAccess.accessService(namespaces, () -> Scope.of(Namespace.DEFAULT)), namespaces);
 
         var router = UiEndpointConfig.refusals(new UiRouter().add(SkillBinding.bind(skills))
                 .add(SessionUsageBinding.bind(usage)).add(NamespaceGroupBinding.bind(groups)));

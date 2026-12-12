@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.service.AccessUiService;
+import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.api.service.SkillService;
 import ai.mindconnect.agent.admin.ui.service.AgentDetailView;
@@ -13,8 +14,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.api.service.auth.CurrentUsers;
 import ai.mindconnect.agent.api.service.auth.Oversight;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -36,9 +35,8 @@ import java.util.Optional;
 public class UiServiceConfig {
 
     @Bean
-    DefinitionAccess definitionAccess(ScopedManagement management, NamespaceService namespaceService,
-                                      ScopeSupplier scope) {
-        return new DefinitionAccess(management, namespaceService, scope);
+    DefinitionAccess definitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
+        return new DefinitionAccess(access, namespaceService, scope);
     }
 
     @Bean
@@ -65,9 +63,8 @@ public class UiServiceConfig {
     }
 
     @Bean
-    NamespaceGroupUiService namespaceGroupUiService(ManagementRuntime runtime, NamespaceService namespaceService,
-                                                    ScopeSupplier scope) {
-        return new NamespaceGroupUiService(runtime, namespaceService, scope);
+    NamespaceGroupUiService namespaceGroupUiService(AccessService access, NamespaceService namespaceService) {
+        return new NamespaceGroupUiService(access, namespaceService);
     }
 
     @Bean

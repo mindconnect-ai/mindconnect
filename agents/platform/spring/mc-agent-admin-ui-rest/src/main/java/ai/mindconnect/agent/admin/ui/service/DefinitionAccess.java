@@ -4,12 +4,12 @@ import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.agent.api.service.GrantEdit;
+import ai.mindconnect.agent.api.service.Group;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.chat.ui.rest.FormBody;
 import ai.mindconnect.namespace.domain.AccessGrant;
-import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -20,7 +20,6 @@ import ai.mindconnect.ui.model.UiStack;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -28,7 +27,7 @@ import java.util.stream.Collectors;
 /**
  * The "Access" field of the forms of agents, tools, MCP servers, vector stores, skills and LLM configs:
  * everyone in the namespace (no grant on the definition's name), or the groups and people picked. It works in the request's
- * namespace through {@link AccessManagement}, which asks the caller to manage it — a caller who may not gets
+ * namespace through {@link AccessService}, which asks the caller to manage it — a caller who may not gets
  * no field — and tells each change to the audit.
  */
 public class DefinitionAccess {
@@ -40,41 +39,25 @@ public class DefinitionAccess {
     static final String EVERYONE = "EVERYONE";
     static final String SELECTED = "SELECTED";
 
-    private final ScopedManagement management;
+    private final AccessService access;
     private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
 
-    public DefinitionAccess(ScopedManagement management, NamespaceService namespaceService, ScopeSupplier scope) {
-        this.management = management;
+    /** @param access the groups and grants of the request's namespace */
+    public DefinitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
+        this.access = access;
         this.namespaceService = namespaceService;
         this.scope = scope;
     }
 
-    /**
-     * The kind of definition a path names — agents, tools, mcp-servers, vector-stores, skills, llm-configs,
-     * workflows (by id) — and its name.
-     */
-    static AccessResource resource(String kind, String name) {
-        return switch (kind) {
-            case "agents" -> AccessResource.Agent.of(name);
-            case "tools" -> AccessResource.Tool.of(name);
-            case "mcp-servers" -> AccessResource.McpServer.of(name);
-            case "vector-stores" -> AccessResource.VectorStore.of(name);
-            case "skills" -> AccessResource.Skill.of(name);
-            case "llm-configs" -> AccessResource.LlmConfig.of(name);
-            case "workflows" -> AccessResource.Workflow.of(name);
-            default -> throw new IllegalArgumentException("No kind of definition '" + kind + "'");
-        };
-    }
-
     /** {@link #addTo(UiPage, AccessResource)} for the definition of {@code kind} named {@code name}, null if new. */
     public boolean addTo(UiPage page, String kind, String name) {
-        return addTo(page, name == null ? null : resource(kind, name));
+        return addTo(page, name == null ? null : AccessService.resource(kind, name));
     }
 
     /** {@link #save(AccessResource, FormBody)} for the definition of {@code kind} named {@code name}. */
     public void save(String kind, String name, FormBody body) {
-        save(resource(kind, name), body);
+        save(AccessService.resource(kind, name), body);
     }
 
     /**
@@ -102,11 +85,11 @@ public class DefinitionAccess {
         if (openToEveryone()) {
             return List.of();
         }
-        Map<String, Set<Email>> groups;
+        List<Group> groups;
         List<AccessGrant> grants;
         try {
-            groups = access().getGroups();
-            grants = what == null ? List.of() : access().getGrants(what);
+            groups = access.getGroups();
+            grants = what == null ? List.of() : access.getGrants(what);
         } catch (AccessDeniedException e) {
             return List.of();
         }
@@ -155,7 +138,7 @@ public class DefinitionAccess {
 
     /** The picker as the form now asks for it: shown for {@link #SELECTED}, hidden but kept otherwise. */
     UiField whoField(FormBody body) {
-        return whoField(body.str(MODE), body.strList(WHO), access().getGroups());
+        return whoField(body.str(MODE), body.strList(WHO), access.getGroups());
     }
 
     /**
@@ -167,23 +150,23 @@ public class DefinitionAccess {
         String mode = body.str(MODE);
         if (mode == null) return;
         if (SELECTED.equals(mode)) {
-            access().setGrants(what, new LinkedHashSet<>(body.strList(WHO)), AccessAction.USE);
+            access.putGrant(what, new GrantEdit(new LinkedHashSet<>(body.strList(WHO)), AccessAction.USE));
         } else {
-            access().clearGrants(what);
+            access.deleteGrants(what);
         }
     }
 
-    private UiField whoField(String mode, List<String> picked, Map<String, Set<Email>> groups) {
+    private UiField whoField(String mode, List<String> picked, List<Group> groups) {
         List<String> ticked = picked == null ? List.of() : picked;
         List<UiField.Option> options = new ArrayList<>();
-        new TreeSet<>(groups.keySet()).forEach(group -> options.add(UiField.Option.of(AccessGrant.group(group),
-                "Group " + group + " (" + groups.get(group).size() + ")")));
+        groups.forEach(group -> options.add(UiField.Option.of(AccessGrant.group(group.name()),
+                "Group " + group.name() + " (" + group.members().size() + ")")));
         Set<String> people = new TreeSet<>();
         namespaceService.findNamespace(scope.namespace()).ifPresent(ns -> {
             ns.admins().forEach(email -> people.add(email.value()));
             ns.users().forEach(email -> people.add(email.value()));
         });
-        groups.values().forEach(members -> members.forEach(email -> people.add(email.value())));
+        groups.forEach(group -> people.addAll(group.members()));
         people.forEach(email -> options.add(UiField.Option.of(AccessGrant.USER + email, email)));
         Set<String> offered = options.stream().map(UiField.Option::getValue).collect(Collectors.toSet());
         ticked.stream().filter(entry -> !offered.contains(entry))
@@ -193,10 +176,6 @@ public class DefinitionAccess {
                 .asEditable()
                 .hint("Groups are kept on the namespaces screen; none ticked leaves it to the managers alone.");
         return SELECTED.equals(mode) ? field : field.<UiField>hidden();
-    }
-
-    private AccessManagement access() {
-        return management.accessManagement();
     }
 
     private static UiForm formIn(UiNode node) {

@@ -156,6 +156,20 @@ class AgentUiServiceTest {
     }
 
     @Test
+    void theAccessOfANewAgentIsSavedUnderTheNameItWasStoredUnder() {
+        service.create(Map.of("name", "Poet", "llmConfigName", "any", "access", "SELECTED",
+                "accessWho", List.of("group:support")), user("alice"));
+        String stored = agents.getAgents().stream().map(agent -> agent.definition().name())
+                .filter(name -> !name.equals("Scout")).findFirst().orElseThrow();
+
+        assertThat(namespaces.findNamespace(new Namespace("test")).orElseThrow().grants())
+                .singleElement().satisfies(grant -> {
+                    assertThat(grant.name()).isEqualTo(stored);
+                    assertThat(grant.grantees()).containsExactly("group:support");
+                });
+    }
+
+    @Test
     void aNewAgentAndACopyAreSavedOnce_withTheirOwnIdInTheirDefinition() {
         service.create(Map.of("name", "Poet", "llmConfigName", "any"), user("alice"));
         ManagedAgent poet = agents.findAgentByName("Poet").orElseThrow();
