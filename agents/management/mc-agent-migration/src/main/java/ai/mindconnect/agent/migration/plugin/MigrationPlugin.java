@@ -18,13 +18,6 @@ import ai.mindconnect.agent.migration.earlier.SessionConversationsMigration;
 import ai.mindconnect.agent.migration.namespace.NamespaceCreatorAndUsersMigration;
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
-import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
-import ai.mindconnect.agent.migration.keys.InlineMediaKeysMigration;
-import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
-import ai.mindconnect.agent.migration.keys.TurnTaskInlineMediaMigration;
-import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
-import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
-import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -60,14 +53,8 @@ public final class MigrationPlugin implements Plugin {
                     registry.get(SessionMessageRepository.class), json, Clock.systemUTC()));
             migrations.add(new NamespaceCreatorAndUsersMigration(
                     registry.find(NamespaceDocuments.class).orElseGet(NamespaceDocuments::none)));
-            StoredDocuments stored = registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none);
-            migrations.add(new StoredKeysMigration(stored));
-            migrations.add(new ToolCallKeysMigration(stored));
-            migrations.add(new WorkflowStepTypesMigration(stored));
-            migrations.add(new FormWindowMemoryMigration(stored));
-            migrations.add(new TurnTaskKeysMigration(stored));
-            migrations.add(new InlineMediaKeysMigration(stored));
-            migrations.add(new TurnTaskInlineMediaMigration(stored));
+            migrations.addAll(StoredDocumentMigrations.of(
+                    registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none)));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });

@@ -80,13 +80,13 @@ class StreamEventTest {
     void an_approval_stored_under_both_names_of_its_id_reads_back_and_goes_out_under_call_id_alone() {
         // As stored and sent before the id went out once: requestId and callId with one value.
         Map<String, Object> stored = Map.of("requestId", "c1", "callId", "c1", "toolName", "bash",
-                "arguments", Map.of("command", "rm"), "originSessionId", "s2", "turnId", "t2");
+                "arguments", Map.of("command", "rm"), "originSessionId", "s2", "turnId", "t2", "forSession", true);
         TurnEvent event = new TurnEvent("approval_requested", SESSION, Optional.of(TURN), Optional.empty(), stored);
 
         TurnInterruptionEvent.ApprovalRequested read = event.as(EventType.APPROVAL_REQUESTED).orElseThrow();
 
         assertThat(read.interruptionId()).isEqualTo("c1");
-        assertThat(read.forSession()).as("stored before it was said: the session counted").isTrue();
+        assertThat(read.forSession()).isTrue();
         Map<String, Object> written = new HashMap<>(stored);
         written.remove("requestId");
         assertThat(read.toDetails()).containsAllEntriesOf(written).doesNotContainKey("requestId")

@@ -8,6 +8,8 @@ import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
 import ai.mindconnect.agent.migration.keys.TurnTaskInlineMediaMigration;
 import ai.mindconnect.agent.migration.keys.TurnTaskKeysMigration;
 import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
+import ai.mindconnect.agent.migration.turn.SteeringContentMigration;
+import ai.mindconnect.agent.migration.turn.TurnTaskOutcomeMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -233,6 +235,42 @@ class PgStoredDocumentsTest {
                  "source": {"kind": "inline", "base64Data": "UklG", "mediaType": "audio/wav"}}]}}""", "{}")).isTrue();
         assertThat(new InlineMediaKeysMigration(local).migrate()).as("a second run").contains("in 0 message(s)");
         assertThat(new TurnTaskInlineMediaMigration(local).migrate()).as("a second run").contains("in 0 turn task(s)");
+    }
+
+    @Test
+    void steering_kept_as_text_and_old_turn_outcomes_are_written_in_the_current_form() {
+        sql.execute("CREATE TABLE mc_session_steering (namespace TEXT NOT NULL, session_id TEXT NOT NULL, doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, session_id))");
+        sql.execute("CREATE TABLE mc_task (id TEXT PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, "
+                + "payload JSONB NOT NULL DEFAULT '{}'::jsonb, state JSONB NOT NULL DEFAULT '{}'::jsonb)");
+        String oldSteering = """
+                {"sessionId": "s1", "waiting": [{"id": "w1", "content": null, "text": "Skip vendor C."}]}""";
+        sql.update("INSERT INTO mc_session_steering (namespace, session_id, doc) VALUES ('local', 's1', ?::jsonb)", oldSteering);
+        sql.update("INSERT INTO mc_session_steering (namespace, session_id, doc) VALUES ('other', 's1', ?::jsonb)", oldSteering);
+        sql.update("INSERT INTO mc_task (id, type, status, state) VALUES ('t1', 'turn', 'COMPLETED', ?::jsonb)", """
+                {"status": "COMPLETED", "outcome": {"status": "COMPLETED", "rounds": 1, "text": "Done."}}""");
+        sql.update("INSERT INTO mc_task (id, type, status, state) VALUES ('t2', 'turn', 'COMPLETED', ?::jsonb)", """
+                {"status": "WAITING", "outcome": {"status": "WAITING_FOR_TOOLS", "rounds": 2, "answer": null}}""");
+        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local")));
+
+        assertThat(new SteeringContentMigration(local).migrate())
+                .isEqualTo("Moved the text of waiting messages into their content in the steering of 1 session(s)");
+        assertThat(new TurnTaskOutcomeMigration(local).migrate())
+                .isEqualTo("Rewrote the outcome of 2 turn task(s) from WAITING_FOR_TOOLS or a text-only answer");
+
+        assertThat(sql.scalar("SELECT doc = ?::jsonb FROM mc_session_steering WHERE namespace = 'local'", Boolean.class, """
+                {"sessionId": "s1", "waiting": [{"id": "w1", "content": [{"kind": "text", "text": "Skip vendor C."}]}]}"""))
+                .isTrue();
+        assertThat(sql.scalar("SELECT doc = ?::jsonb FROM mc_session_steering WHERE namespace = 'other'", Boolean.class,
+                oldSteering)).as("another namespace waits for its own run").isTrue();
+        assertThat(holdsTask("t1", "{}", """
+                {"status": "COMPLETED", "outcome": {"status": "COMPLETED", "rounds": 1,
+                 "answer": {"id": null, "turnId": null, "type": "ASSISTANT", "content": [{"kind": "text", "text": "Done."}],
+                            "toolCalls": [], "metadata": {}}}}""")).isTrue();
+        assertThat(holdsTask("t2", "{}", """
+                {"status": "WAITING", "outcome": {"status": "WAITING", "rounds": 2, "answer": null}}""")).isTrue();
+        assertThat(new SteeringContentMigration(local).migrate()).as("a second run").endsWith("of 0 session(s)");
+        assertThat(new TurnTaskOutcomeMigration(local).migrate()).as("a second run").contains("of 0 turn task(s)");
     }
 
     private boolean holdsTask(String id, String payload, String state) {
