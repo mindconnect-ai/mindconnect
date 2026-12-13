@@ -5,7 +5,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.service.AgentVoiceSetting;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
@@ -172,7 +171,7 @@ class VoiceSpeechConfigTest {
                     String name = (String) args[0];
                     return existing.contains(name) ? Optional.of(LlmConfig.alias(name, "behind")) : Optional.empty();
                 });
-        VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), new SessionTurnService(registry),
+        VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, speech, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);

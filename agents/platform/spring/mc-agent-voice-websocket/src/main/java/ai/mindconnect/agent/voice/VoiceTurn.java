@@ -6,9 +6,10 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
@@ -27,8 +28,10 @@ import java.util.Set;
 /**
  * One exchange: what the caller said (audio or text) goes to the agent as a
  * turn of the session, the answer streams back as tokens, and each finished
- * sentence is spoken while the agent writes on. The turn is started and read
- * like the REST chat endpoint's ({@link TurnFrameStream}); its frames arrive on
+ * sentence is spoken while the agent writes on. The turn is started on the
+ * conversation's session handle and read like the REST chat endpoint's
+ * ({@link TurnFrameStream}); it is steered and cancelled on the handle its
+ * submit returned. Its frames arrive on
  * the runtime's threads, speaking happens on the turn's own, so a slow speech
  * call never holds up the agent; the speech of the next sentences is asked for
  * while one goes out ({@link Speaker}).
@@ -44,6 +47,7 @@ final class VoiceTurn implements Runnable {
             "interruption_requested");
 
     private final VoiceContext context;
+    private final SessionHandle session;
     private final SessionId sessionId;
     private final VoiceInput input;
     private final String language;
@@ -54,7 +58,8 @@ final class VoiceTurn implements Runnable {
     private final AgentVoiceSetting voiceSetting;
     private volatile Speaker speaker;
     private volatile Subscription following;
-    private volatile TurnId turnId;
+    /** The session's turn this one followed: the one it submitted, or the waiting one it answered. */
+    private volatile TurnHandle submitted;
     private volatile boolean cancelled;
     private volatile TurnFrame done;
     private volatile boolean asked;
@@ -65,17 +70,16 @@ final class VoiceTurn implements Runnable {
     /** What the turn asked aloud and waits for an answer to by voice; {@code null} while it asks nothing. */
     private volatile Interruption asking;
     private volatile AnswerQuestionByVoice answering;
-    /** For an answer: whether it reached a question that still waited. */
-    private volatile boolean delivered;
 
     /**
      * @param voiceSetting the configs the turn transcribes and speaks with (its greeting is not the turn's);
      *                     without a text-to-speech one the answer is not spoken
      */
-    VoiceTurn(VoiceContext context, SessionId sessionId, VoiceInput input, String language, String voice,
+    VoiceTurn(VoiceContext context, SessionHandle session, VoiceInput input, String language, String voice,
               AgentVoiceSetting voiceSetting, VoiceOutput output) {
         this.context = context;
-        this.sessionId = sessionId;
+        this.session = session;
+        this.sessionId = session.sessionId();
         this.input = input;
         this.language = language;
         this.speak = voiceSetting.textToSpeech() != null;
@@ -97,9 +101,9 @@ final class VoiceTurn implements Runnable {
                 output.send(new VoiceEvent.TurnDone());
                 return;
             }
-            TurnRequest request = request(message);
-            following = context.frameStream().stream(listener -> turnId = context.sessionTurnService().submit(request,
-                    listener), new Sink());
+            SessionTurnRequest request = request(message);
+            following = context.frameStream().stream(listener -> submitted = session.submit(request, listener),
+                    new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
@@ -125,15 +129,11 @@ final class VoiceTurn implements Runnable {
      * was said is then a turn of its own.
      */
     private boolean goOn() throws InterruptedException {
-        TurnService turnService = context.registry().get(TurnService.class);
-        following = context.frameStream().stream(listener -> {
-            turnId = input.waitingTurn();
-            delivered = input.deliver(turnService, sessionId, listener);
-        }, new Sink());
-        if (!delivered) {
+        following = context.frameStream().stream(listener -> submitted = input.deliver(session, listener)
+                .orElse(null), new Sink());
+        if (submitted == null) {
             following.close();
             following = null;
-            turnId = null;
             return false;
         }
         output.send(new VoiceEvent.Answered());
@@ -149,7 +149,8 @@ final class VoiceTurn implements Runnable {
 
     /** The session's turn this one followed; {@code null} before it was submitted. */
     TurnId turnId() {
-        return turnId;
+        TurnHandle turn = submitted;
+        return turn == null ? null : turn.turnId();
     }
 
     /** How the agent takes an answer by voice, as it was when the turn asked. */
@@ -158,8 +159,8 @@ final class VoiceTurn implements Runnable {
     }
 
     /** What was said, as the session's turn marked as one that came by voice ({@link VoiceTurnMetadata}). */
-    private TurnRequest request(String message) {
-        TurnRequest request = TurnRequest.of(sessionId, List.of(new ContentPart.Text(message)))
+    private SessionTurnRequest request(String message) {
+        SessionTurnRequest request = SessionTurnRequest.text(message)
                 .withMetadata(VoiceTurnMetadata.INPUT_MODE, VoiceTurnMetadata.VOICE);
         return language == null ? request : request.withMetadata(VoiceTurnMetadata.LANGUAGE, language);
     }
@@ -169,7 +170,7 @@ final class VoiceTurn implements Runnable {
      * waiting for an answer, nor cancelled. What is said meanwhile goes into it ({@link #steer}).
      */
     boolean running() {
-        return following != null && turnId != null && !cancelled && !asked && !ended;
+        return following != null && submitted != null && !cancelled && !asked && !ended;
     }
 
     /** Whether the turn has neither ended nor been cancelled: what ending the conversation now would stop. */
@@ -182,9 +183,9 @@ final class VoiceTurn implements Runnable {
      * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.
      */
     Steering steer(List<ContentPart> content) {
-        TurnId running = turnId;
+        TurnHandle running = submitted;
         if (!running()) return Steering.TURN_NOT_RUNNING;
-        return context.registry().get(TurnService.class).steer(running, content);
+        return running.steer(content);
     }
 
     /**
@@ -204,7 +205,7 @@ final class VoiceTurn implements Runnable {
         speaker.resume();
     }
 
-    /** Stops the agent and the speaking; nothing more goes out for this turn. Runs in the conversation's scope. */
+    /** Stops the agent and the speaking; nothing more goes out for this turn. */
     void cancel() {
         cancelled = true;
         if (following != null) stopTurn();
@@ -214,8 +215,8 @@ final class VoiceTurn implements Runnable {
     /** Lets go of the turn, and cancels it while it is still this conversation's ({@link #stillOurs}). */
     private void stopTurn() {
         following.close();
-        TurnId submitted = turnId;
-        if (submitted != null && stillOurs(submitted)) context.registry().get(TurnService.class).cancel(submitted);
+        TurnHandle turn = submitted;
+        if (turn != null && stillOurs(turn)) turn.cancel();
     }
 
     /**
@@ -224,10 +225,10 @@ final class VoiceTurn implements Runnable {
      * Once someone answered it elsewhere — in the typed chat — it goes on as theirs; once it ended there is
      * nothing to stop.
      */
-    private boolean stillOurs(TurnId submitted) {
+    private boolean stillOurs(TurnHandle turn) {
         if (ended) return false;
         if (!asked) return true;
-        return context.registry().get(TurnService.class).findTurn(submitted).map(Turn::waitsForAnswer).orElse(false);
+        return session.findTurn(turn.turnId()).map(TurnHandle::getTurn).map(Turn::waitsForAnswer).orElse(false);
     }
 
     /**
@@ -235,9 +236,9 @@ final class VoiceTurn implements Runnable {
      * running, or one that waits for an answer — rather than leaving it in silence until its turn comes.
      */
     private void tellIfQueued() {
-        TurnId submitted = turnId;
-        if (context.sessionTurnService().findUnfinishedTurn(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
-            output.send(new VoiceEvent.Queued(submitted.value()));
+        TurnId ourTurn = submitted.turnId();
+        if (session.findUnfinishedTurn().map(TurnHandle::turnId).filter(ahead -> !ahead.equals(ourTurn)).isPresent()) {
+            output.send(new VoiceEvent.Queued(ourTurn.value()));
         }
     }
 
@@ -253,11 +254,11 @@ final class VoiceTurn implements Runnable {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<Interruption> open = context.sessionTurnService().getOpenInterruptions(sessionId);
+            List<Interruption> open = session.getOpenInterruptions();
             boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
             AnswerQuestionByVoice setting = answerable ? AnswerQuestionByVoice.ofSession(context.registry(), sessionId) : AnswerQuestionByVoice.of();
             boolean byVoice = setting.enabled();
-            output.send(new VoiceEvent.Incomplete(turnId.value(), open, byVoice));
+            output.send(new VoiceEvent.Incomplete(submitted.turnId().value(), open, byVoice));
             if (byVoice) ask(open.getFirst(), setting);
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));

@@ -15,7 +15,6 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
@@ -427,10 +426,10 @@ class VoiceTurnTest {
             spoken.add(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         };
-        VoiceContext context = new VoiceContext(registry, null, null, new SessionTurnService(registry),
+        VoiceContext context = new VoiceContext(registry, null, null, TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
-        return new VoiceTurn(context, SESSION, input, "de", null,
+        return new VoiceTurn(context, TestSessionHandles.handle(registry, SESSION), input, "de", null,
                 new AgentVoiceSetting("speech-to-text", speak ? "text-to-speech" : null, null), output);
     }
 

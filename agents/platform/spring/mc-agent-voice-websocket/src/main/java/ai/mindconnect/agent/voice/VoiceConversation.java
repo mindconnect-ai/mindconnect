@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
@@ -27,8 +28,9 @@ import java.util.List;
  * explicit cancel or the end of the conversation stops the turn. An agent with a
  * greeting says it when the conversation opens; talking over it, or saying
  * anything, ends it. The scope and user were taken from the
- * handshake; every piece of work runs inside that scope again, because the
- * connection's messages arrive on threads that never saw the request.
+ * handshake; the conversation holds one handle on its session, opened in that
+ * scope, and every other piece of work runs inside that scope again, because
+ * the connection's messages arrive on threads that never saw the request.
  */
 public final class VoiceConversation {
 
@@ -42,6 +44,8 @@ public final class VoiceConversation {
     private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
+    /** The session the conversation talks in, opened in the handshake's scope; closed with the conversation. */
+    private SessionHandle session;
     /** How the session's agent talks, found again for every turn ({@link VoiceContext#voiceSetting}). */
     private volatile AgentVoiceSetting voiceSetting;
     private volatile boolean speak;
@@ -70,6 +74,7 @@ public final class VoiceConversation {
         }
         context.scope().runIn(scope, () -> {
             SessionId opened = openSession(command);
+            session = context.openSession(scope, opened);
             start = command;
             sessionId = opened;
             findVoiceSetting();
@@ -172,6 +177,7 @@ public final class VoiceConversation {
                 (System.nanoTime() - openedAt) / 1_000_000_000L, why,
                 running != null && running.unfinished() ? ", its running turn is cancelled" : "");
         stop();
+        if (session != null) session.close();
     }
 
     private void stop() {
@@ -261,7 +267,7 @@ public final class VoiceConversation {
     }
 
     private boolean stillOpen(Interruption question) {
-        return context.sessionTurnService().getOpenInterruptions(sessionId).stream().anyMatch(open -> open.id().equals(question.id()));
+        return session.getOpenInterruptions().stream().anyMatch(open -> open.id().equals(question.id()));
     }
 
     /**
@@ -296,7 +302,7 @@ public final class VoiceConversation {
         }
         cancelTurn();
         context.scope().runIn(scope, this::findVoiceSetting);
-        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(),
+        VoiceTurn next = new VoiceTurn(context, session, input, language(), start.voice(),
                 speak ? voiceSetting : voiceSetting.withTextToSpeech(null), output);
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
@@ -313,7 +319,7 @@ public final class VoiceConversation {
 
     private void cancelTurn() {
         VoiceTurn running = turn;
-        if (running != null) context.scope().runIn(scope, running::cancel);
+        if (running != null) running.cancel();
         turn = null;
     }
 

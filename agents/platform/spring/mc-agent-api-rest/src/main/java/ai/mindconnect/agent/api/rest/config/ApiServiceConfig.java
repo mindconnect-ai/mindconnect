@@ -6,7 +6,6 @@ import ai.mindconnect.agent.api.service.FileUsageService;
 import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
 import ai.mindconnect.agent.api.service.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.service.TranscriptionChannelRegistry;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.api.service.VectorStoreContents;
@@ -46,11 +45,6 @@ public class ApiServiceConfig {
     @Bean
     AgentService agentService(PluginRegistry registry) {
         return new AgentService(registry);
-    }
-
-    @Bean
-    SessionTurnService sessionTurnService(PluginRegistry registry) {
-        return new SessionTurnService(registry);
     }
 
     @Bean

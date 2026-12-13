@@ -21,7 +21,6 @@ import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -189,7 +188,7 @@ class VoiceConversationSteeringTest {
         LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard).withConfidence(confidence);
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{LlmConfigRepository.class}, (proxy, method, args) -> Optional.empty());
-        VoiceContext context = new VoiceContext(registry, null, access, new SessionTurnService(registry),
+        VoiceContext context = new VoiceContext(registry, null, access, TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, null, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
