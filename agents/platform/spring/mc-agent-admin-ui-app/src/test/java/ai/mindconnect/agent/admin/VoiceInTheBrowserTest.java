@@ -20,6 +20,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.nio.file.Files;
@@ -97,6 +103,25 @@ class VoiceInTheBrowserTest {
         assertThat(refused).isInstanceOf(CompletionException.class)
                 .cause().isInstanceOf(WebSocketHandshakeException.class);
         assertThat(((WebSocketHandshakeException) refused.getCause()).getResponse().statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void the_connection_is_not_compressed_though_the_browser_asks_for_it() throws Exception {
+        try (var socket = new Socket("127.0.0.1", port)) {
+            socket.getOutputStream().write(("GET /chat/voice HTTP/1.1\r\nHost: 127.0.0.1:" + port
+                    + "\r\nOrigin: http://127.0.0.1:" + port + "\r\nUpgrade: websocket\r\nConnection: Upgrade"
+                    + "\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+                    + "\r\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            List<String> answer = new ArrayList<>();
+            for (String line = reader.readLine(); line != null && !line.isEmpty(); line = reader.readLine()) {
+                answer.add(line.toLowerCase(Locale.ROOT));
+            }
+
+            assertThat(answer.getFirst()).startsWith("http/1.1 101");
+            assertThat(answer).noneMatch(line -> line.startsWith("sec-websocket-extensions"));
+        }
     }
 
     private CompletableFuture<WebSocket> connect(String origin, LinkedBlockingQueue<String> frames) {
