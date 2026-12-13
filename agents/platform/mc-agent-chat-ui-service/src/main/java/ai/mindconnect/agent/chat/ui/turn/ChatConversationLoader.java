@@ -57,8 +57,8 @@ public final class ChatConversationLoader {
         this.sessionFileService = sessionFileService;
         this.setup = setup;
         this.agentManagement = runtime.agentManagement();
-        this.subAgentCardFactory = new SubAgentCardFactory(sessionManagement, runtime.turnService(), objectMapper);
-        this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, runtime.sessionService());
+        this.subAgentCardFactory = new SubAgentCardFactory(runtime, objectMapper);
+        this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, sessionManagement);
     }
 
     public ChatConversationComponent load(SessionId chat) {

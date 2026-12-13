@@ -18,6 +18,7 @@ import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,6 +49,7 @@ final class TurnPatchPublisher implements TurnListener {
     private final ChatStreamPublisher streamPublisher;
     private final ChatStreamBusRegistry streamBusRegistry;
     private final ObjectMapper objectMapper;
+    private final SessionHandle chatHandle;
     private final SessionId chat;
     private final TurnId turn;
     private final String channelId;
@@ -67,12 +69,13 @@ final class TurnPatchPublisher implements TurnListener {
     private boolean heardStretch = true;
 
     TurnPatchPublisher(ChatStreamPublisher streamPublisher, ChatStreamBusRegistry streamBusRegistry,
-                       ObjectMapper objectMapper, SessionId chat,
+                       ObjectMapper objectMapper, SessionHandle chatHandle,
                 TurnId turn, RunningTurnStreamRegistry.Handle handle, ChatConversationComponent view) {
         this.streamPublisher = streamPublisher;
         this.streamBusRegistry = streamBusRegistry;
         this.objectMapper = objectMapper;
-        this.chat = chat;
+        this.chatHandle = chatHandle;
+        this.chat = chatHandle.sessionId();
         this.turn = turn;
         this.handle = handle;
         this.view = view;
@@ -107,7 +110,7 @@ final class TurnPatchPublisher implements TurnListener {
 
     void begin() {
         publish(view.streamStart(typingId));
-        publish(streamPublisher.waitingList(chat));
+        publish(streamPublisher.waitingList(chatHandle));
         streamBusRegistry.rememberBubble(channelId, streamPublisher.json(view.streamTyping(typingId)));
     }
 
@@ -167,7 +170,7 @@ final class TurnPatchPublisher implements TurnListener {
     private void ownEvent(StreamEvent event) {
         closeThinking(thinkingFor(null), false);
         if (event instanceof SessionStreamEvent.Steered) {
-            publish(streamPublisher.waitingList(chat));
+            publish(streamPublisher.waitingList(chatHandle));
         }
         if (event instanceof TurnStreamEvent.MessageWritten written) {
             heardStretch = true;
@@ -257,11 +260,11 @@ final class TurnPatchPublisher implements TurnListener {
         streamPublisher.release(handle);
         try {
             for (LiveThinking open : thinkings.values()) closeThinking(open, false);
-            publish(streamPublisher.waitingList(chat));
+            publish(streamPublisher.waitingList(chatHandle));
             switch (ended.status()) {
                 case CANCELLED -> {
                     log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
-                    publish(streamPublisher.callsClosed(chat, turn) ? streamPublisher.storedConversation(chat).streamDone(typingId)
+                    publish(streamPublisher.callsClosed(chatHandle, turn) ? streamPublisher.storedConversation(chat).streamDone(typingId)
                             : view.streamCancelled(typingId, ToolCallHistory.cancelledNotice(turn)));
                 }
                 case FAILED -> {

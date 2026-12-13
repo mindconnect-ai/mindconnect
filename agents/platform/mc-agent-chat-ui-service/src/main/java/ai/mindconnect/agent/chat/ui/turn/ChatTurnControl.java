@@ -2,7 +2,6 @@ package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
-import ai.mindconnect.agent.chat.ui.component.WaitingMessagesComponent;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -122,6 +121,6 @@ public final class ChatTurnControl {
     }
 
     private void showWaiting(ManagedSessionHandle chat) {
-        streamPublisher.publish(chat.sessionId(), WaitingMessagesComponent.replace(chat.sessionId(), chat.getWaitingMessages()));
+        streamPublisher.publish(chat.sessionId(), streamPublisher.waitingList(chat));
     }
 }

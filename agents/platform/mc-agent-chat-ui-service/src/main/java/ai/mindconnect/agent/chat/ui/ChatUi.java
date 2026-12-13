@@ -2,7 +2,6 @@ package ai.mindconnect.agent.chat.ui;
 
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
@@ -87,7 +86,6 @@ public final class ChatUi implements AutoCloseable {
         Optional<AccessGuard> accessGuard = runtime.find(AccessGuard.class);
         Optional<LlmTranscriptionGateway> transcription = runtime.find(LlmTranscriptionGateway.class);
         LlmConfigService llmConfigService = input.llmConfigService();
-        SessionTurnService sessionTurnService = input.sessionTurnService();
         SessionFileService sessionFileService = input.sessionFileService();
         SessionOwnership ownership = input.sessionOwnership();
         ChatConnectionSource connectionSource = input.chatConnectionSource();
@@ -101,7 +99,7 @@ public final class ChatUi implements AutoCloseable {
         ChatConversationLoader conversationLoader = new ChatConversationLoader(chatRuntime, objectMapper,
                 runningTurnStreamRegistry, streamBusRegistry, sessionFileService, setup);
         ChatStreamPublisher streamPublisher = new ChatStreamPublisher(chatRuntime, runningTurnStreamRegistry,
-                streamBusRegistry, sessionTurnService, conversationLoader, objectMapper);
+                streamBusRegistry, conversationLoader, objectMapper);
         ChatTurnControl turnControl = new ChatTurnControl(chatRuntime, streamBusRegistry, conversationLoader,
                 streamPublisher);
 

@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.chat.ui.stream;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -10,11 +9,10 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.ui.endpoint.UiEventSink;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,14 +22,15 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Chat UI: the one listener of a chat's stream — hears the chat's session tree and tells a {@link Publisher} each
- * turn to draw, late from the store if nobody watched it begin, and the open questions the pages must show.
+ * Chat UI: the one listener of a chat's stream — holds a handle on the chat, hears its session tree and tells a
+ * {@link Publisher} each turn to draw, late from the store if nobody watched it begin, and the open questions the
+ * pages must show.
  */
 public final class ChatSessionTreeWatcher implements AutoCloseable {
 
     public interface Publisher {
 
-        TurnListener draw(TurnId turn, boolean late);
+        TurnListener draw(TurnHandle turn, boolean late);
 
         void asked(Interruption question);
 
@@ -44,21 +43,18 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(ChatSessionTreeWatcher.class);
 
-    private final SessionId chat;
-    private final TurnService turnService;
+    private final SessionHandle chat;
     private final Publisher publisher;
-    private final Subscription subscription;
     private final TurnId missed;
     private TurnId drawn;
     private TurnListener drawing;
     private final List<Interruption> shown = new ArrayList<>();
 
-    public ChatSessionTreeWatcher(SessionService sessionService, TurnService turnService, SessionId chat, Publisher publisher) {
+    public ChatSessionTreeWatcher(SessionHandle chat, Publisher publisher) {
         this.chat = chat;
-        this.turnService = turnService;
         this.publisher = publisher;
         synchronized (this) {
-            this.subscription = sessionService.listen(chat, new SessionListener() {
+            chat.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     heard(event);
@@ -83,21 +79,21 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
                 public void session(SessionLifecycleEvent event) {
                 }
             });
-            this.missed = turnService.findUnfinishedTurn(chat).map(Turn::id).orElse(null);
+            this.missed = chat.findUnfinishedTurn().map(TurnHandle::turnId).orElse(null);
         }
     }
 
     private synchronized void heard(TurnEvent event) {
         event.as(EventType.MESSAGE_WRITTEN).map(TurnStreamEvent.MessageWritten::message)
                 .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).ifPresent(question -> questionsChanged());
-        if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
-            if (event.turnId().filter(this::hasEnded).isPresent()) {
-                if (event.is(EventType.MESSAGE_WRITTEN)) {
+        if (drawing == null && event.sessionId().equals(chat.sessionId()) && !event.ofSubAgent() && !event.endsTurn()) {
+            event.turnId().flatMap(chat::findTurn).ifPresent(turn -> {
+                if (!hasEnded(turn)) {
+                    begin(turn);
+                } else if (event.is(EventType.MESSAGE_WRITTEN)) {
                     publisher.redraw();
                 }
-            } else {
-                event.turnId().ifPresent(this::begin);
-            }
+            });
         }
         if (drawing != null) {
             drawing.event(event);
@@ -105,8 +101,8 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
     }
 
     private synchronized void heard(TurnDelta delta) {
-        if (drawing == null && delta.sessionId().equals(chat) && !delta.ofSubAgent() && !hasEnded(delta.turnId())) {
-            begin(delta.turnId());
+        if (drawing == null && delta.sessionId().equals(chat.sessionId()) && !delta.ofSubAgent()) {
+            chat.findTurn(delta.turnId()).filter(turn -> !hasEnded(turn)).ifPresent(this::begin);
         }
         if (drawing != null) {
             drawing.delta(delta);
@@ -134,7 +130,7 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
 
     public synchronized void pageAttached(UiEventSink page) {
         if (drawing == null) {
-            turnService.findUnfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
+            chat.findUnfinishedTurn().ifPresent(this::begin);
         }
         publisher.attached(page, drawOpen());
     }
@@ -143,12 +139,13 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
         try {
             drawOpen();
         } catch (RuntimeException e) {
-            log.warn("The open questions of chat {} could not be drawn; they are with the next look", chat.value(), e);
+            log.warn("The open questions of chat {} could not be drawn; they are with the next look",
+                    chat.sessionId().value(), e);
         }
     }
 
     public synchronized List<Interruption> drawOpen() {
-        List<Interruption> open = turnService.getOpenInterruptions(chat);
+        List<Interruption> open = chat.getOpenInterruptions();
         for (Interruption question : List.copyOf(shown)) {
             if (!holds(open, question)) {
                 publisher.settled(question);
@@ -168,17 +165,17 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
         return questions.stream().anyMatch(other -> Objects.equals(other.messageId(), question.messageId()));
     }
 
-    private boolean hasEnded(TurnId turn) {
-        return turnService.findTurn(turn).filter(found -> found.status().isFinal()).isPresent();
+    private static boolean hasEnded(TurnHandle turn) {
+        return turn.getTurn().status().isFinal();
     }
 
-    private void begin(TurnId turn) {
-        drawn = turn;
-        drawing = publisher.draw(turn, turn.equals(missed));
+    private void begin(TurnHandle turn) {
+        drawn = turn.turnId();
+        drawing = publisher.draw(turn, drawn.equals(missed));
     }
 
     @Override
     public void close() {
-        subscription.close();
+        chat.close();
     }
 }

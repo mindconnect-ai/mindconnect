@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
@@ -16,12 +15,12 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.ui.endpoint.UiEventSink;
 import ai.mindconnect.ui.model.UiPatch;
@@ -31,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -42,31 +42,28 @@ public final class ChatStreamPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(ChatStreamPublisher.class);
 
+    private final ChatRuntime runtime;
     private final SessionManagement sessionManagement;
-    private final SessionService sessionService;
-    private final TurnService turnService;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final ChatStreamBusRegistry streamBusRegistry;
-    private final SessionTurnService sessionTurnService;
     private final ChatConversationLoader conversationLoader;
     private final ObjectMapper objectMapper;
 
     public ChatStreamPublisher(ChatRuntime runtime, RunningTurnStreamRegistry runningTurnStreamRegistry,
-                               ChatStreamBusRegistry streamBusRegistry, SessionTurnService sessionTurnService,
-                               ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
+                               ChatStreamBusRegistry streamBusRegistry, ChatConversationLoader conversationLoader,
+                               ObjectMapper objectMapper) {
+        this.runtime = runtime;
         this.sessionManagement = runtime.sessionManagement();
-        this.sessionService = runtime.sessionService();
-        this.turnService = runtime.turnService();
         this.runningTurnStreamRegistry = runningTurnStreamRegistry;
         this.streamBusRegistry = streamBusRegistry;
-        this.sessionTurnService = sessionTurnService;
         this.conversationLoader = conversationLoader;
         this.objectMapper = objectMapper;
     }
 
     public void watchSessions() {
         streamBusRegistry.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
-                .map(chat -> new ChatSessionTreeWatcher(sessionService, turnService, chat, publisherOf(chat)))
+                .flatMap(runtime::openChatAsSystem)
+                .map(chat -> new ChatSessionTreeWatcher(chat, publisherOf(chat)))
                 .orElse(null));
     }
 
@@ -87,16 +84,17 @@ public final class ChatStreamPublisher {
         }
     }
 
-    UiPatch waitingList(SessionId chat) {
-        return WaitingMessagesComponent.replace(chat, sessionTurnService.getWaitingMessages(chat));
+    UiPatch waitingList(SessionHandle chat) {
+        return WaitingMessagesComponent.replace(chat.sessionId(), chat.getWaitingMessages());
+    }
+
+    boolean callsClosed(SessionHandle chat, TurnId turn) {
+        return TurnHistory.allToolCallDone(chat.findTurn(turn).map(TurnHandle::getMessages).orElse(List.of()));
     }
 
     UUID callerOf(SessionId subSession) {
-        return sessionService.findSession(subSession).flatMap(Session::parentId).map(TurnPatchPublisher::taskOf).orElse(null);
-    }
-
-    boolean callsClosed(SessionId chat, TurnId turn) {
-        return TurnHistory.allToolCallDone(turnService.getMessages(chat, turn));
+        return sessionManagement.findSession(subSession).flatMap(ManagedSession::parentId)
+                .map(TurnPatchPublisher::taskOf).orElse(null);
     }
 
     ChatConversationComponent storedConversation(SessionId chat) {
@@ -113,11 +111,12 @@ public final class ChatStreamPublisher {
                 .orElseGet(() -> view.userSaid(MessageComponent.userBubble(chat, message)));
     }
 
-    private ChatSessionTreeWatcher.Publisher publisherOf(SessionId chat) {
+    private ChatSessionTreeWatcher.Publisher publisherOf(SessionHandle chatHandle) {
+        SessionId chat = chatHandle.sessionId();
         return new ChatSessionTreeWatcher.Publisher() {
             @Override
-            public TurnListener draw(TurnId turn, boolean late) {
-                return drawTurn(chat, turn, late);
+            public TurnListener draw(TurnHandle turn, boolean late) {
+                return drawTurn(chatHandle, turn, late);
             }
 
             @Override
@@ -140,9 +139,7 @@ public final class ChatStreamPublisher {
 
             @Override
             public void redraw() {
-                if (sessionService.findSession(chat).isPresent()) {
-                    publish(storedConversation(chat).headerOnly());
-                }
+                sessionManagement.findSession(chat).ifPresent(session -> publish(conversationLoader.load(session).headerOnly()));
             }
 
             private void publish(UiPatch patch) {
@@ -151,23 +148,28 @@ public final class ChatStreamPublisher {
         };
     }
 
-    private TurnListener drawTurn(SessionId chat, TurnId turn, boolean late) {
-        if (sessionService.findSession(chat).isEmpty()) {
+    private TurnListener drawTurn(SessionHandle chat, TurnHandle turn, boolean late) {
+        Optional<ManagedSession> stored = sessionManagement.findSession(chat.sessionId());
+        if (stored.isEmpty()) {
             return event -> { };
         }
-        var session = sessionManagement.getSession(chat);
-        log.info("Drawing turn {} of session {}{}", turn.value(), chat.value(), late ? ", from what is stored" : "");
+        var session = stored.get();
+        log.info("Drawing turn {} of session {}{}", turn.turnId().value(), session.id().value(),
+                late ? ", from what is stored" : "");
         var agent = conversationLoader.agentOf(session);
-        String channelId = SessionOwnership.channelOf(chat);
-        var handle = new RunningTurnStreamRegistry.Handle(channelId, turn, ChatConversationLoader.agentLabel(agent),
-                "/chat/sessions/" + chat.value(), Instant.now(), () -> sessionTurnService.cancel(chat));
+        String channelId = SessionOwnership.channelOf(session.id());
+        var handle = new RunningTurnStreamRegistry.Handle(channelId, turn.turnId(), ChatConversationLoader.agentLabel(agent),
+                "/chat/sessions/" + session.id().value(), Instant.now(), chat::cancel);
         runningTurnStreamRegistry.register(handle);
         streamBusRegistry.turnStarted(channelId);
-        TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBusRegistry, objectMapper, chat, turn, handle,
-                conversationLoader.load(session, agent));
+        TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBusRegistry, objectMapper, chat, turn.turnId(),
+                handle, conversationLoader.load(session, agent));
         if (late) {
-            drawing.join(turnService.getMessages(chat, turn));
-            turnService.findTurn(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
+            drawing.join(turn.getMessages());
+            Turn standing = turn.getTurn();
+            if (standing.waitsForAnswer()) {
+                drawing.waiting(standing);
+            }
         } else {
             drawing.begin();
         }
