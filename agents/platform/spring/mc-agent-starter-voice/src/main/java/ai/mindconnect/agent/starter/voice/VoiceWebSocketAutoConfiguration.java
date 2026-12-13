@@ -3,6 +3,7 @@ package ai.mindconnect.agent.starter.voice;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
+import ai.mindconnect.agent.voice.websocket.VoiceHandshakeHandler;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
@@ -27,7 +28,6 @@ import org.springframework.core.Ordered;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
-import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
 import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
@@ -126,7 +126,7 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     @Bean
     @ConditionalOnExpression(BROWSER_PATH_SET)
     public WebSocketHandlerMapping browserVoiceHandlerMapping() {
-        var handshake = new WebSocketHttpRequestHandler(handler.getObject(), new DefaultHandshakeHandler());
+        var handshake = new WebSocketHttpRequestHandler(handler.getObject(), new VoiceHandshakeHandler());
         handshake.setHandshakeInterceptors(List.of(interceptor.getObject(), new OriginHandshakeInterceptor()));
         var mapping = new WebSocketHandlerMapping();
         mapping.setUrlMap(Map.of(browserPath, handshake));
@@ -137,7 +137,8 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        var registration = registry.addHandler(handler.getObject(), path).addInterceptors(interceptor.getObject());
+        var registration = registry.addHandler(handler.getObject(), path)
+                .setHandshakeHandler(new VoiceHandshakeHandler()).addInterceptors(interceptor.getObject());
         if (allowedOrigins.length > 0) registration.setAllowedOriginPatterns(allowedOrigins);
     }
 }
