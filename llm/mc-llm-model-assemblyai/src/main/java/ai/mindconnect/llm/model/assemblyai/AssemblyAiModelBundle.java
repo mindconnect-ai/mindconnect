@@ -4,6 +4,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
@@ -13,11 +14,12 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * AssemblyAI as a model bundle: speech-to-text only, for the configs whose provider is
- * {@link #PROVIDER}. The config's model picks the interface: a model of
+ * AssemblyAI as a model bundle: speech-to-text and text-to-speech, for the configs whose provider is
+ * {@link #PROVIDER}. Speech goes through {@link AssemblyAiSpeechModel}. For a transcription the config's
+ * model picks the interface: a model of
  * {@link AssemblyAiSyncTranscriptionModel#MODELS} goes through the one-call Sync STT API, every other one
- * through the pre-recorded API. It has no chat model, and it leaves the transcription of every other provider
- * to the bundle that serves it. {@link #close()} stops the HTTP client of a bundle from
+ * through the pre-recorded API. It has no chat model, and it leaves the transcription and the speech of every
+ * other provider to the bundle that serves them. {@link #close()} stops the HTTP client of a bundle from
  * {@link #create()}; one built on a shared client is closed by the client's owner.
  */
 public final class AssemblyAiModelBundle implements LlmModelBundle {
@@ -28,11 +30,13 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
     private final OkHttpClient http;
     private final AssemblyAiPreRecordedTranscriptionModel preRecordedTranscriptionModel;
     private final AssemblyAiSyncTranscriptionModel syncTranscriptionModel;
+    private final AssemblyAiSpeechModel speechModel;
 
     public AssemblyAiModelBundle(OkHttpClient http, ObjectMapper json) {
         this.http = http;
         this.preRecordedTranscriptionModel = new AssemblyAiPreRecordedTranscriptionModel(http, json, TranscriptPolling.DEFAULT);
         this.syncTranscriptionModel = new AssemblyAiSyncTranscriptionModel(http, json);
+        this.speechModel = new AssemblyAiSpeechModel(http, json);
     }
 
     /** On an HTTP client and a mapper of its own, for a program that has neither. */
@@ -65,6 +69,11 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
     /** The model that serves a config naming {@code model}. */
     public LlmTranscriptionModel transcriptionModelFor(String model) {
         return AssemblyAiSyncTranscriptionModel.serves(model) ? syncTranscriptionModel : preRecordedTranscriptionModel;
+    }
+
+    @Override
+    public Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+        return Map.of(PROVIDER, speechModel);
     }
 
     @Override

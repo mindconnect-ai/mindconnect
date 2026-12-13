@@ -125,13 +125,15 @@ The `StandardLlmModelProvider` enum lists all wired providers: `OPENAI`,
 `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC`,
 `AZURE_OPENAI`, `GOOGLE_GEMINI`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`,
 `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`,
-`FIREWORKS`, `LM_STUDIO`, and `ASSEMBLYAI`, which only transcribes. Each constant also carries the provider's own
+`FIREWORKS`, `LM_STUDIO`, and `ASSEMBLYAI`, which only transcribes and speaks. Each constant also carries the provider's own
 endpoint, so a config may leave `baseUrl` out. AssemblyAI is no OpenAI-compatible API: its
 `AssemblyAiSyncTranscriptionModel` (Sync STT, for the model `universal-3-6-pro`) and
-`AssemblyAiPreRecordedTranscriptionModel` (every other model) live in `mc-llm-model-assemblyai`, and its
-host follows the interface, so the provider has no default base URL. Its `AssemblyAiModelBundle` serves
-them for that provider alone (`LlmModelBundle.transcriptionModelByProvider()`); the gateway sends a
-speech-to-text config of `ASSEMBLYAI` there and every other one to the OpenAI-compatible transcription.
+`AssemblyAiPreRecordedTranscriptionModel` (every other model) and `AssemblyAiSpeechModel` (text to
+speech) live in `mc-llm-model-assemblyai`, and its host follows the interface, so the provider has no
+default base URL. Its `AssemblyAiModelBundle` serves them for that provider alone
+(`LlmModelBundle.transcriptionModelByProvider()`, `speechModelByProvider()`); the gateway sends a
+speech-to-text or text-to-speech config of `ASSEMBLYAI` there and every other one to the OpenAI-compatible
+model.
 The Spring apps take the bundle beside our standard models; with `LlmGatewayBuilder`, add
 `.modelBundle(AssemblyAiModelBundle.create())`. Everything but OpenAI, Anthropic,
 Azure OpenAI and Gemini is served by the OpenAI-compatible chat model, which the apps

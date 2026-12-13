@@ -16,8 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The providers an admin picks from and the providers our models serve are two lists
  * in two modules, since the models know nothing of the management API; the gateway,
- * which knows both, holds them together. A provider that only transcribes (AssemblyAI) has
- * no chat model; its transcription model is in a module of its own.
+ * which knows both, holds them together. A provider that only transcribes and speaks (AssemblyAI) has
+ * no chat model; its transcription and speech models are in a module of its own.
  */
 class StandardProviderModelTest {
 
@@ -37,11 +37,15 @@ class StandardProviderModelTest {
     }
 
     @Test
-    void the_provider_that_only_transcribes_has_its_transcription_model_in_the_assemblyai_bundle() {
+    void the_provider_that_only_transcribes_and_speaks_has_its_models_in_the_assemblyai_bundle() {
         assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.CHAT)).isFalse();
+        assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.EMBEDDING)).isFalse();
         assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.SPEECH_TO_TEXT)).isTrue();
+        assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.TEXT_TO_SPEECH)).isTrue();
         try (AssemblyAiModelBundle bundle = AssemblyAiModelBundle.create()) {
             assertThat(bundle.transcriptionModelByProvider())
+                    .containsOnlyKeys(StandardLlmModelProvider.ASSEMBLYAI.providerId());
+            assertThat(bundle.speechModelByProvider())
                     .containsOnlyKeys(StandardLlmModelProvider.ASSEMBLYAI.providerId());
             assertThat(bundle.chatModel()).isEmpty();
         }

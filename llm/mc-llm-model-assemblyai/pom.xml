@@ -16,7 +16,8 @@
     <packaging>jar</packaging>
     <description>
         Speech-to-text through AssemblyAI: its Sync STT API in one call for the sync
-        model, its pre-recorded API (upload, transcript, waiting for it) for the others. Like the standard models
+        model, its pre-recorded API (upload, transcript, waiting for it) for the others; text-to-speech through
+        its speech API in one call per sentence. Like the standard models
         it receives an endpoint and a resolved request; it knows no stored config.
     </description>
 

@@ -62,7 +62,7 @@ class ProviderModelCatalogTest {
     }
 
     @Test
-    void assemblyAiOffersItsSpeechModelsWithoutAskingAndWithoutAKey() {
+    void assemblyAiOffersItsTranscriptionAndSpeechModelsWithoutAskingAndWithoutAKey() {
         LlmConfig config = LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-stt-3-7")
                 .withType(LlmConfigType.SPEECH_TO_TEXT);
 
@@ -70,10 +70,13 @@ class ProviderModelCatalogTest {
 
         assertThat(listing.available()).isTrue();
         assertThat(listing.baseUrl()).as("the model's interface decides the host").isNull();
-        assertThat(listing.models()).extracting(ProviderModelCatalog.Model::id)
+        assertThat(listing.models()).filteredOn(model -> model.appliesTo(LlmConfigType.SPEECH_TO_TEXT))
+                .extracting(ProviderModelCatalog.Model::id)
                 .containsExactly("universal-3-6-pro", "assemblyai-stt-3-7", "universal-2");
-        assertThat(listing.models()).allMatch(model -> model.appliesTo(LlmConfigType.SPEECH_TO_TEXT)
-                && !model.appliesTo(LlmConfigType.CHAT));
+        assertThat(listing.models()).filteredOn(model -> model.appliesTo(LlmConfigType.TEXT_TO_SPEECH))
+                .extracting(ProviderModelCatalog.Model::id)
+                .containsExactly("assemblyai-tts-1-1", "assemblyai-tts-1");
+        assertThat(listing.models()).noneMatch(model -> model.appliesTo(LlmConfigType.CHAT));
         assertThat(ProviderModelCatalog.needsApiKey(StandardLlmModelProvider.ASSEMBLYAI)).isFalse();
     }
 

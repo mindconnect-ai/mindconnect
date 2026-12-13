@@ -42,13 +42,16 @@ public class ProviderModelCatalog {
      * AssemblyAI publishes no model listing; these are the models its documentation names as current
      * (2026-12): {@code universal-3-6-pro} of the Sync STT API, one call for a short utterance, and the
      * pre-recorded {@code assemblyai-stt-3-7}, the recommended one with 32 languages, and
-     * {@code universal-2} with 99.
+     * {@code universal-2} with 99; for speech {@code assemblyai-tts-1-1}, its default with 25 languages, and
+     * {@code assemblyai-tts-1} with six.
      */
     static final List<Model> ASSEMBLYAI_MODELS = List.of(
             Model.of("universal-3-6-pro", "universal-3-6-pro (sync, for conversations, 34 language codes)",
                     LlmConfigType.SPEECH_TO_TEXT),
             Model.of("assemblyai-stt-3-7", "assemblyai-stt-3-7 (recommended, 32 languages)", LlmConfigType.SPEECH_TO_TEXT),
-            Model.of("universal-2", "universal-2 (99 languages)", LlmConfigType.SPEECH_TO_TEXT));
+            Model.of("universal-2", "universal-2 (99 languages)", LlmConfigType.SPEECH_TO_TEXT),
+            Model.of("assemblyai-tts-1-1", "assemblyai-tts-1-1 (default, 25 languages)", LlmConfigType.TEXT_TO_SPEECH),
+            Model.of("assemblyai-tts-1", "assemblyai-tts-1 (6 languages)", LlmConfigType.TEXT_TO_SPEECH));
 
     private final ModelListingReader reader;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();

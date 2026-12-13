@@ -92,7 +92,9 @@ the names the seed configs use: `OPENAI_API_KEY`, `OPENAI_MODEL`,
 `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`,
 `LM_STUDIO_BASE_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`,
 `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL`, `TEXT_TO_SPEECH_BASE_URL`,
-`TEXT_TO_SPEECH_MODEL`. `*` allows every variable,
+`TEXT_TO_SPEECH_MODEL`, `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`,
+`ASSEMBLYAI_SYNC_BASE_URL`, `ASSEMBLYAI_TTS_BASE_URL`,
+`ASSEMBLYAI_SPEECH_TO_TEXT_MODEL`, `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL`. `*` allows every variable,
 as before. Any other name reads as not set.
 
 An allowed key is still the installation's: whoever may edit an LLM config can
@@ -227,10 +229,12 @@ a chat's copy.
 | `LM_STUDIO_BASE_URL` | `gemma-reader` | Where LM Studio listens (default `http://localhost:1234`) |
 | `SPEECH_TO_TEXT_MODEL` | `speech-to-text` | Override model id (default `whisper-1`) |
 | `SPEECH_TO_TEXT_BASE_URL` | `speech-to-text` | Where the transcription endpoint lives (default `https://api.openai.com`) — point it at Groq or a local Whisper server |
-| `ASSEMBLYAI_API_KEY` | `assemblyai-speech-to-text`, `assemblyai-voice-speech-to-text` | AssemblyAI key |
+| `ASSEMBLYAI_API_KEY` | `assemblyai-speech-to-text`, `assemblyai-voice-speech-to-text`, `assemblyai-text-to-speech` | AssemblyAI key |
 | `ASSEMBLYAI_SYNC_BASE_URL` | `assemblyai-voice-speech-to-text` | AssemblyAI's Sync STT API (default `https://sync.assemblyai.com`); `https://sync.eu.assemblyai.com` processes in the EU |
 | `ASSEMBLYAI_BASE_URL` | `assemblyai-speech-to-text` | AssemblyAI's API (default `https://api.assemblyai.com`); `https://api.eu.assemblyai.com` processes in the EU |
 | `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` | `assemblyai-speech-to-text` | Override model id (default `assemblyai-stt-3-7`) |
+| `ASSEMBLYAI_TTS_BASE_URL` | `assemblyai-text-to-speech` | AssemblyAI's speech API (default `https://tts.us.assemblyai.com`; there is no global host); `https://tts.eu.assemblyai.com` processes in the EU |
+| `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL` | `assemblyai-text-to-speech` | Override model id (default `assemblyai-tts-1-1`) |
 | `TEXT_TO_SPEECH_MODEL` | `text-to-speech` | Override model id (default `gpt-4o-mini-tts`) |
 | `TEXT_TO_SPEECH_BASE_URL` | `text-to-speech` | Where the speech endpoint lives (default `https://api.openai.com`) |
 

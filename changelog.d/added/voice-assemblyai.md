@@ -7,3 +7,5 @@
   The model `universal-3-6-pro` goes through AssemblyAI's Sync STT API instead,
   one call per utterance; `assemblyai-voice-speech-to-text` is seeded with it for
   voice conversations.
+  AssemblyAI also speaks: `assemblyai-text-to-speech` (`assemblyai-tts-1-1`, MP3)
+  can be named per agent or as the voice conversation's `text-to-speech`.

@@ -87,11 +87,12 @@ that one name and keeps every other entry of `voice`, and `null` for a field
 removes it. `AgentSpeechConfig` in `mc-agent-api-service` reads and writes the
 two fields for Java code; its `writeTo` keeps the map's other entries.
 
-### Transcribing with AssemblyAI {#assemblyai}
+### Transcribing and speaking with AssemblyAI {#assemblyai}
 
-Speech-to-text can also go to [AssemblyAI](https://www.assemblyai.com/docs)
-(provider `ASSEMBLYAI`, speech to text only; the answer is still spoken by the
-`text-to-speech` config). The config's model picks AssemblyAI's interface:
+Speech-to-text and text-to-speech can also go to
+[AssemblyAI](https://www.assemblyai.com/docs) (provider `ASSEMBLYAI`, both
+types only). For speaking see [below](#assemblyai-speaking). For transcribing,
+the config's model picks AssemblyAI's interface:
 
 | Seeded config | Model | Interface | For |
 |---|---|---|---|
@@ -127,6 +128,34 @@ OpenAI's. With the pre-recorded models each utterance is uploaded, transcribed
 and waited for (first look after 250 ms, then up to every 3 s); that path is
 built for files and slower per utterance. There the language is sent as
 `language_code`, and without one AssemblyAI detects it.
+
+#### Speaking with AssemblyAI {#assemblyai-speaking}
+
+The seeded config `assemblyai-text-to-speech` speaks with
+`assemblyai-tts-1-1` (25 languages, German among them; `assemblyai-tts-1`
+speaks six). Each sentence is one
+[`POST /v1/speech`](https://www.assemblyai.com/docs/tts/api-reference/http-api/create-speech)
+to `tts.us.assemblyai.com`, which answers with the whole clip as MP3
+(`audio/mpeg`), the format the browser already plays for OpenAI. The installation's
+`text-to-speech` stays OpenAI's until you switch it:
+
+1. Set `ASSEMBLYAI_API_KEY` (as above). AssemblyAI's speech has no global
+   host; for the EU set `ASSEMBLYAI_TTS_BASE_URL` (or the config's Base URL)
+   to `https://tts.eu.assemblyai.com`.
+2. Pick the voice in the config's provider parameters: `voice` is an
+   AssemblyAI voice id such as `aai-magdalena` (German) or `aai-kyla`
+   (English), copied from the voice catalog in AssemblyAI's dashboard;
+   `language` is the language's English name (`german`). Without either,
+   AssemblyAI speaks English with its default voice; with only `language` it
+   takes that language's default voice. `response_format` is `mp3` (default)
+   or `wav`. An OpenAI voice such as `nova` is refused by AssemblyAI.
+3. Name it for one agent in the agent's **Voice** section (**Text to speech**,
+   [per agent](#per-agent)), or for every conversation with
+   `mindconnect.voice.text-to-speech: assemblyai-text-to-speech`, or make
+   `text-to-speech` an alias of it.
+4. Test it in the config's Test dialog first: it speaks the text you enter.
+
+A sentence may have up to 5,000 characters.
 
 ## Connecting
 

@@ -37,6 +37,7 @@ resolve from environment variables), see
 | `assemblyai-speech-to-text` | AssemblyAI, `SPEECH_TO_TEXT` | `assemblyai-stt-3-7` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`, `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` — not used unless `speech-to-text` points at it |
 | `assemblyai-voice-speech-to-text` | AssemblyAI Sync STT, `SPEECH_TO_TEXT` | `universal-3-6-pro` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_SYNC_BASE_URL` — one call per utterance, for the voice conversation once it is pointed there |
 | `text-to-speech` | OpenAI, `TEXT_TO_SPEECH` | `gpt-4o-mini-tts`, voice `nova` | `OPENAI_API_KEY`, `TEXT_TO_SPEECH_BASE_URL`, `TEXT_TO_SPEECH_MODEL` |
+| `assemblyai-text-to-speech` | AssemblyAI, `TEXT_TO_SPEECH` | `assemblyai-tts-1-1` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_TTS_BASE_URL`, `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL` — not used unless an agent, `mindconnect.voice.text-to-speech` or `text-to-speech` points at it |
 
 :::info `agent-default` is the default
 Every bundled agent references **`agent-default`**. It is an alias, not a
@@ -75,7 +76,7 @@ change its `llmConfigName` instead.
 
 | Field | Meaning |
 |-------|---------|
-| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`, or `ASSEMBLYAI` (speech to text only) |
+| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`, or `ASSEMBLYAI` (speech to text and text to speech only) |
 | `model` | Model id. `${VAR:default}` reads an env var with a fallback |
 | `baseUrl` | API endpoint. Optional: each provider knows its own (`LlmModelProvider.defaultBaseUrl()`), so set it only for a proxy, a local server, or an Azure resource |
 | `apiKey` | API key, usually injected from an env var |
