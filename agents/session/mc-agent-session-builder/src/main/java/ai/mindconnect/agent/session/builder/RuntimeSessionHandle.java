@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.session.builder;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
@@ -36,8 +36,9 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * that work in the handle's scope, which asks the access policy before each change
  * ({@link #requireWrite}).
  *
- * <p>The handle is held by its {@link Owner} only from its first listener on, since only then has it
- * something to let go of: one that only asks and submits leaves nothing behind. Whether its owner is
+ * <p>The handle is held by its {@link Owner} only while a listener put through it is in place, since
+ * only then has it something to let go of: one that only asks and submits leaves nothing behind, and
+ * one whose listeners are all gone is let go of again. Whether its owner is
  * closed it asks on each use, so a handle the owner never held is closed with it all the same.
  */
 public class RuntimeSessionHandle implements SessionHandle {
@@ -46,13 +47,14 @@ public class RuntimeSessionHandle implements SessionHandle {
     public interface Owner {
 
         /**
-         * Holds {@code handle} until it or the owner is closed; told once, at the handle's first listener.
+         * Holds {@code handle} until it is let go of or the owner is closed; told when the handle's first
+         * listener is put in place, and again after it had none.
          *
          * @throws IllegalStateException once the owner is closed, after closing the handle
          */
         void hold(SessionHandle handle);
 
-        /** Lets go of {@code handle}, told once it is closed; nothing for one it never held. */
+        /** Lets go of {@code handle}, told once its last listener is gone, closed by its caller, with its turn or with the handle. */
         void letGo(SessionHandle handle);
 
         /** Whether the owner is closed, and with it every handle it made. */
@@ -64,9 +66,9 @@ public class RuntimeSessionHandle implements SessionHandle {
     private final SessionId sessionId;
     private final Function<SessionSpec, ? extends SessionHandle> opener;
     private final Owner owner;
-    private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
+    /** The listeners' places in use; guarded by itself, the owner holds the handle while it is not empty. */
+    private final List<KeptSubscription> subscriptions = new ArrayList<>();
     private final AtomicBoolean open = new AtomicBoolean(true);
-    private final AtomicBoolean held = new AtomicBoolean();
 
     /**
      * @param opener opens a session of the spec and hands out a handle on it, held as this one is:
@@ -179,12 +181,6 @@ public class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
-    public int withdrawAllMessages() {
-        requireWrite();
-        return turnService.withdrawAllMessages(sessionId);
-    }
-
-    @Override
     public List<Session> getSubAgentSessions() {
         requireOpen();
         return sessionService.getSubAgentSessions(sessionId);
@@ -226,33 +222,45 @@ public class RuntimeSessionHandle implements SessionHandle {
     @Override
     public Subscription listen(SessionListener sessionListener) {
         requireOpen();
-        return keep(sessionService.listen(sessionId, sessionListener));
+        return keep(kept -> sessionService.listen(sessionId, sessionListener));
     }
 
     /**
-     * Keeps {@code subscription} until it or the handle is closed, held by the owner from the first one
-     * on: what a listener on the session or on one of its turns is closed with.
+     * Keeps a listener's place until it is closed, the service lets go of it ({@link KeptSubscription#release})
+     * or the handle is closed: what a listener on the session or on one of its turns is closed with. The
+     * owner holds the handle while it keeps one, from the first on, and lets go of it after the last.
      *
-     * @return the subscription to hand out, which lets go of it here as well when closed
+     * @param listen puts the listener in place, given the place handed out for it, and returns the
+     *               service's
+     * @return the place to hand out
      */
-    Subscription keep(Subscription subscription) {
-        if (held.compareAndSet(false, true)) {
-            try {
+    Subscription keep(Function<KeptSubscription, Subscription> listen) {
+        KeptSubscription kept = new KeptSubscription(this::forget);
+        synchronized (subscriptions) {
+            if (subscriptions.isEmpty()) {
                 owner.hold(this);
-            } catch (RuntimeException e) {
-                subscription.close();
-                throw e;
+            }
+            subscriptions.add(kept);
+        }
+        try {
+            kept.placed(listen.apply(kept));
+        } catch (RuntimeException e) {
+            kept.release();
+            throw e;
+        }
+        if (!open.get()) {
+            kept.close();     // closed meanwhile: close() may have missed it
+        }
+        return kept;
+    }
+
+    /** Forgets a place that is gone; the owner lets go of the handle once it keeps none. */
+    private void forget(KeptSubscription kept) {
+        synchronized (subscriptions) {
+            if (subscriptions.remove(kept) && subscriptions.isEmpty()) {
+                owner.letGo(this);
             }
         }
-        subscriptions.add(subscription);
-        if (!open.get() && subscriptions.remove(subscription)) {
-            subscription.close();     // closed meanwhile: close() may have missed it
-        }
-        return () -> {
-            if (subscriptions.remove(subscription)) {
-                subscription.close();
-            }
-        };
     }
 
     @Override
@@ -264,12 +272,11 @@ public class RuntimeSessionHandle implements SessionHandle {
     @Override
     public void close() {
         if (open.compareAndSet(true, false)) {
-            subscriptions.forEach(subscription -> {
-                if (subscriptions.remove(subscription)) {
-                    subscription.close();
-                }
-            });
-            owner.letGo(this);
+            List<KeptSubscription> kept;
+            synchronized (subscriptions) {
+                kept = List.copyOf(subscriptions);
+            }
+            kept.forEach(KeptSubscription::close);     // the last one closed lets go of the handle
         }
     }
 

@@ -87,6 +87,24 @@ class RuntimeSessionHandleTest {
     }
 
     @Test
+    void a_closed_subscription_is_closed_once_and_the_owner_lets_go_of_a_handle_that_keeps_none() {
+        Subscription first = handle.listen(NOBODY);
+        Subscription second = handle.listen(NOBODY);
+
+        first.close();
+        first.close();
+        assertThat(closedSubscriptions).hasSize(1);
+        assertThat(letGo).as("one listener still in place").isEmpty();
+
+        second.close();
+        handle.close();
+
+        assertThat(closedSubscriptions).hasSize(2);
+        assertThat(held).containsExactly(handle);
+        assertThat(letGo).as("after the last listener; closing has nothing more to let go of").containsExactly(handle);
+    }
+
+    @Test
     void a_handle_its_owner_never_held_is_closed_with_the_owner() {
         ownerClosed = true;
 

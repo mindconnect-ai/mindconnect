@@ -17,6 +17,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.common.Facade;
 
 /**
  * One open session, held by a program: its turns are asked and streamed here without naming the
@@ -29,6 +30,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
  *
  * <p>The runtime makes it; a program only holds it.
  */
+@Facade
 public interface SessionHandle extends AutoCloseable {
 
     /**
@@ -102,13 +104,6 @@ public interface SessionHandle extends AutoCloseable {
      */
     boolean withdrawMessage(String messageId);
 
-    /**
-     * As {@link TurnService#withdrawAllMessages}: takes back everything that waits in this session.
-     *
-     * @return how many messages were withdrawn
-     */
-    int withdrawAllMessages();
-
     /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
     List<Session> getSubAgentSessions();
 
@@ -146,8 +141,8 @@ public interface SessionHandle extends AutoCloseable {
 
     /**
      * Hears this session and every session beneath it, as {@link SessionService#listen} says, until the
-     * subscription or the handle is closed. The first listener, here or on a {@link TurnHandle}, is what
-     * the runtime holds the handle for, to close it with itself; a handle that never listens leaves
+     * subscription or the handle is closed. The runtime holds the handle while a listener put here or on
+     * a {@link TurnHandle} is in place, to close it with itself; a handle that listens to nothing leaves
      * nothing behind and needs no {@link #close}.
      */
     Subscription listen(SessionListener sessionListener);

@@ -169,9 +169,8 @@ class SessionAccessTest {
             try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ASSISTANT))) {
                 annasTurn = session.run(SessionTurnRequest.text("Hello?")).id();
                 TurnHandle own = session.findTurn(annasTurn).orElseThrow();
-                assertThat(own.steer(List.of(ContentPart.text("Still there?")))).as("the owner may write")
-                        .isEqualTo(Steering.TURN_NOT_RUNNING);
-                assertThat(session.withdrawAllMessages()).isZero();
+                assertThat(own.steer("Still there?")).as("the owner may write").isEqualTo(Steering.TURN_NOT_RUNNING);
+                assertThat(session.withdrawMessage("none")).isFalse();
             }
             SessionId annas = runtime.in(Scope.of(ACME)).sessionManagement().getSessions().getFirst().id();
 
@@ -184,8 +183,7 @@ class SessionAccessTest {
                 assertThat(session.getOpenInterruptions()).isEmpty();
                 assertThat(session.findUnfinishedTurn()).isEmpty();
                 for (var call : List.<Runnable>of(turn::cancel, () -> turn.steer(List.of(ContentPart.text("Stop."))),
-                        () -> turn.submitResume(List.of()), () -> turn.resume(List.of()),
-                        () -> session.withdrawMessage("any"), session::withdrawAllMessages,
+                        () -> turn.steer("Stop."), () -> session.withdrawMessage("any"),
                         () -> session.submit(SessionTurnRequest.text("Admin here?"), TurnListener.NOBODY))) {
                     assertThatThrownBy(call::run).isInstanceOf(AccessDeniedException.class);
                 }

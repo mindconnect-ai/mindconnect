@@ -4,6 +4,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.common.Facade;
 
 /**
  * One open session of a {@link ManagementRuntime}, held by a program: a {@link SessionHandle} that
@@ -22,6 +23,7 @@ import ai.mindconnect.agent.session.port.in.SessionHandle;
  * out — ask the installation's access policy first, and throw {@code AccessDeniedException} where the
  * scope may not write the session — or, for {@link #delete()}, delete it.
  */
+@Facade
 public interface ManagedSessionHandle extends SessionHandle {
 
     /** The namespace and the user the session was opened in, where everything done here is done. */

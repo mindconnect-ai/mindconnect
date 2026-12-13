@@ -181,13 +181,14 @@ public final class McArchRules {
      * D3: a class with more than 30 methods has more than one responsibility. A
      * record is exempt, its accessors come with its components, and so is a
      * {@code @Facade}, whose methods are what a user can do on its level
-     * ({@link #facadeOnEntryPoint}). The message carries no count, so a frozen
-     * class does not fail again when it shrinks. The rule text stays as it is, it
-     * is the key into the store.
+     * ({@link #facadeOnEntryPoint}), and a class that implements one, directly or
+     * through a superclass or a super-interface: its method count follows from the
+     * facade. The message carries no count, so a frozen class does not fail again
+     * when it shrinks. The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
     static final ArchRule fewMethods = FreezingArchRule.freeze(
-        classes().that().areNotRecords().and().areNotAnnotatedWith(FACADE)
+        classes().that().areNotRecords().and(DescribedPredicate.not(isOrImplementAFacade()))
             .should(haveAtMostMethods(30))
             .as("D3: a class has at most 30 methods"));
 
@@ -196,8 +197,8 @@ public final class McArchRules {
      * interface in a {@code port.in} package of an -api module, a public class named
      * {@code *Builder} in a builder module, or a public class named {@code *Ui} in a
      * {@code -ui-service} module, the assembled UI of one host — so the exemptions
-     * from {@link #fewMethods} and {@link #lowFanOut} are no way around them for
-     * anything else. Not frozen.
+     * from {@link #fewMethods} and {@link #lowFanOut}, which a facade passes on to
+     * what implements it, are no way around them for anything else. Not frozen.
      */
     @ArchTest
     static final ArchRule facadeOnEntryPoint =
@@ -211,7 +212,8 @@ public final class McArchRules {
      * a mapper over one family of nested DTOs depends on one thing. A demo is
      * exempt: it is one class that wires many things on purpose, to show them
      * together. A builder module has a limit of its own ({@link #builderFanOut}),
-     * and so has a {@code @Facade} ({@link #facadeFanOut}).
+     * and so have a {@code @Facade} and a class that implements one
+     * ({@link #facadeFanOut}).
      * An annotation is no coupling and does not count: it marks the class, the
      * class does not call it.
      * The rule text stays as it is, it is the key into the store.
@@ -219,7 +221,7 @@ public final class McArchRules {
     @ArchTest
     static final ArchRule lowFanOut = FreezingArchRule.freeze(
         classes().that(DescribedPredicate.not(IN_DEMO_MODULE)).and(DescribedPredicate.not(IN_BUILDER_MODULE))
-            .and().areNotAnnotatedWith(FACADE)
+            .and(DescribedPredicate.not(isOrImplementAFacade()))
             .should(dependOnAtMostProjectClasses(25))
             .as("D3: a class depends on at most 25 other classes of the project"));
 
@@ -238,17 +240,18 @@ public final class McArchRules {
 
     /**
      * D3: a facade outside a builder module is the one entry point that hands out
-     * everything of its level or of its host's UI ({@link #facadeOnEntryPoint}), so
-     * it may depend on more of the project than others — at most 50, counted as for
-     * {@link #lowFanOut}. A facade in a builder module is held to
+     * everything of its level or of its host's UI ({@link #facadeOnEntryPoint}), and
+     * a class that implements one does what it hands out, so either may depend on
+     * more of the project than others — at most 50, counted as for
+     * {@link #lowFanOut}. In a builder module both are held to
      * {@link #builderFanOut}. Not frozen: there is nothing to tolerate, and a new
      * violation fails at once.
      */
     @ArchTest
     static final ArchRule facadeFanOut =
-        classes().that().areAnnotatedWith(FACADE).and(DescribedPredicate.not(IN_BUILDER_MODULE))
+        classes().that(isOrImplementAFacade()).and(DescribedPredicate.not(IN_BUILDER_MODULE))
             .should(dependOnAtMostProjectClasses(50))
-            .as("D3: a @Facade depends on at most 50 other classes of the project");
+            .as("D3: a @Facade or a class that implements one depends on at most 50 other classes of the project");
 
     /** D4: a suffix like Helper or Manager says the author did not find the role. */
     @ArchTest
@@ -376,6 +379,18 @@ public final class McArchRules {
             return mapperType && (call instanceof JavaConstructorCall
                 || owner.equals(JSON_MAPPER) && call.getName().equals("builder"));
         });
+    }
+
+    /**
+     * A {@code @Facade}, or a class that implements one — directly, through a superclass or through
+     * a super-interface: what {@link #fewMethods}, {@link #lowFanOut} and {@link #facadeFanOut} treat
+     * as a facade.
+     */
+    private static DescribedPredicate<JavaClass> isOrImplementAFacade() {
+        return DescribedPredicate.describe("are a @Facade or implement one", javaClass ->
+            Stream.concat(Stream.of(javaClass), javaClass.getAllRawSuperclasses().stream())
+                .flatMap(type -> Stream.concat(Stream.of(type), type.getAllRawInterfaces().stream()))
+                .anyMatch(type -> type.isAnnotatedWith(FACADE)));
     }
 
     private static DescribedPredicate<JavaMethod> nameNoSupertypeDeclares() {

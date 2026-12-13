@@ -33,6 +33,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
@@ -179,27 +180,23 @@ class SessionHandleTurnTest {
     }
 
     @Test
-    void waiting_messages_are_withdrawn_one_by_one_or_all_at_once() throws Exception {
+    void a_waiting_message_is_withdrawn_once() throws Exception {
         TurnHandle first = session.submit(SessionTurnRequest.text("First."), TurnListener.NOBODY);
         model.nextRequest();
         TurnHandle second = session.submit(SessionTurnRequest.text("Second."), TurnListener.NOBODY);
         session.submit(SessionTurnRequest.text("Third."), TurnListener.NOBODY);
-        session.submit(SessionTurnRequest.text("Fourth."), TurnListener.NOBODY);
-        assertThat(session.getWaitingMessages()).extracting(WaitingMessage::text)
-                .containsExactly("Second.", "Third.", "Fourth.");
+        assertThat(session.getWaitingMessages()).extracting(WaitingMessage::text).containsExactly("Second.", "Third.");
 
         assertThat(session.withdrawMessage(second.turnId().value())).isTrue();
         assertThat(session.withdrawMessage(second.turnId().value())).isFalse();
-        assertThat(session.getWaitingMessages()).extracting(WaitingMessage::text).containsExactly("Third.", "Fourth.");
-        assertThat(session.withdrawAllMessages()).isEqualTo(2);
 
-        assertThat(session.getWaitingMessages()).isEmpty();
-        model.answer("Done first.");
+        assertThat(session.getWaitingMessages()).extracting(WaitingMessage::text).containsExactly("Third.");
+        model.answer("Done first.").answer("Done third.");
         assertThat(first.awaitStandstill().status()).isEqualTo(TurnStatus.COMPLETED);
     }
 
     @Test
-    void a_waiting_turn_is_answered_through_its_handle_and_what_it_asks_is_listed_by_the_session() {
+    void what_a_turn_asks_is_listed_and_answered_by_the_session_and_its_handle_waits_for_it() {
         model.callTool("deploy", Map.of()).answer("Deployed.").callTool("deploy", Map.of()).answer("Again.");
         try (SessionHandle deployer = runtime.openSession(SessionSpec.of(DEPLOYER))) {
             Turn waiting = deployer.run(SessionTurnRequest.text("Deploy."));
@@ -207,7 +204,7 @@ class SessionHandleTurnTest {
             TurnHandle turn = deployer.findUnfinishedTurn().orElseThrow();
             assertThat(turn.turnId()).isEqualTo(waiting.id());
 
-            Turn ended = turn.resume(List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
+            Turn ended = deployer.resume(List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.text()).isEqualTo("Deployed.");
@@ -215,14 +212,15 @@ class SessionHandleTurnTest {
 
             Turn again = deployer.run(SessionTurnRequest.text("Deploy again."));
             TurnHandle next = deployer.findTurn(again.id()).orElseThrow();
-            assertThat(next.submitResume(List.of(InterruptionAnswer.approve(again.interruptions().getFirst().id())))
-                    .turns()).containsExactly(again.id());
+            assertThat(deployer.submitResume(List.of(InterruptionAnswer.approve(again.interruptions().getFirst().id())))
+                    .turns()).containsExactly(next.turnId());
             assertThat(next.awaitStandstill().text()).isEqualTo("Again.");
         }
     }
 
     @Test
-    void a_listener_put_on_a_turn_hears_it_and_is_let_go_with_the_session_handle() throws Exception {
+    void a_listener_put_on_a_turn_hears_it_and_is_let_go_of_by_the_handle_once_the_turn_has_ended() throws Exception {
+        PluginSessionRuntime held = (PluginSessionRuntime) runtime;
         TurnHandle turn = session.submit(SessionTurnRequest.text("Hi"), TurnListener.NOBODY);
         model.nextRequest();
         List<Turn> ended = new CopyOnWriteArrayList<>();
@@ -245,6 +243,41 @@ class SessionHandleTurnTest {
             Thread.sleep(10);
         }
         assertThat(ended).extracting(Turn::id).containsExactly(turn.turnId());
+        while (held.holds(session) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertThat(held.holds(session)).as("the handle keeps nothing for the ended turn").isFalse();
+    }
+
+    @Test
+    void a_closed_turn_subscription_is_let_go_of_by_the_handle_and_the_runtime() throws Exception {
+        PluginSessionRuntime held = (PluginSessionRuntime) runtime;
+        TurnHandle turn = session.submit(SessionTurnRequest.text("Hi"), TurnListener.NOBODY);
+        model.nextRequest();
+        Subscription subscription = turn.listen(event -> { });
+        assertThat(held.holds(session)).isTrue();
+
+        subscription.close();
+        subscription.close();
+
+        assertThat(held.holds(session)).as("it listens to nothing any more").isFalse();
+        turn.listen(event -> { });
+        assertThat(held.holds(session)).as("held again for a new listener").isTrue();
+        model.answer("Hello.");
+        assertThat(turn.awaitStandstill().status()).isEqualTo(TurnStatus.COMPLETED);
+    }
+
+    @Test
+    void a_turn_handle_steers_with_text() throws Exception {
+        TurnHandle turn = session.submit(SessionTurnRequest.text("Compare the vendors."), TurnListener.NOBODY);
+        model.nextRequest();
+
+        assertThat(turn.steer("Skip vendor C.")).isEqualTo(Steering.ACCEPTED);
+        model.answer(TurnMessage.assistant("A, B and C."));
+
+        assertThat(model.nextRequest().userTexts()).containsExactly("Compare the vendors.", "Skip vendor C.");
+        model.answer(TurnMessage.assistant("A and B."));
+        assertThat(turn.awaitStandstill().text()).isEqualTo("A and B.");
     }
 
     @Test
@@ -260,6 +293,7 @@ class SessionHandleTurnTest {
         assertThatThrownBy(turn::cancel).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> turn.listen(TurnListener.NOBODY)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(session::findUnfinishedTurn).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(session::withdrawAllMessages).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> turn.steer("Too late.")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> session.withdrawMessage("any")).isInstanceOf(IllegalStateException.class);
     }
 }

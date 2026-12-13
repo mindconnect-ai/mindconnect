@@ -4,10 +4,8 @@ import java.time.Duration;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 
@@ -21,6 +19,8 @@ import ai.mindconnect.agent.session.domain.Turn;
  * closed, and once it is closed each method that works on the turn throws
  * {@link IllegalStateException}, all but {@link #turnId}. Where the session handle asks before a
  * change, as a managed one asks the access policy, so does each method here that changes the turn.
+ * What a turn asks is answered on the session ({@link SessionHandle#getOpenInterruptions},
+ * {@link SessionHandle#submitResume}, {@link SessionHandle#resume}), not here.
  */
 public interface TurnHandle {
 
@@ -45,7 +45,7 @@ public interface TurnHandle {
 
     /**
      * Hears the turn, as {@link TurnService#listen} says, until the subscription is closed, the turn
-     * ends or the session handle is closed.
+     * ends or the session handle is closed; the session handle lets go of the subscription then.
      */
     Subscription listen(TurnListener listener);
 
@@ -60,12 +60,6 @@ public interface TurnHandle {
      */
     Steering steer(List<ContentPart> content);
 
-    /** As {@link TurnService#submitResume(TurnId, List)}: answers what the turn asks, without waiting. */
-    AnswerDelivery submitResume(List<InterruptionAnswer> answers);
-
-    /**
-     * As {@link TurnService#resume(TurnId, List)}: answers what the turn asks and waits until it stands
-     * still again.
-     */
-    Turn resume(List<InterruptionAnswer> answers);
+    /** {@link #steer(List)} with {@code text} as the one part. */
+    Steering steer(String text);
 }

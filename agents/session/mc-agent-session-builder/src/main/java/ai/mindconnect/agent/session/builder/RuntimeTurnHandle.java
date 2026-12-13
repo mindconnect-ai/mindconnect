@@ -5,12 +5,12 @@ import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -19,7 +19,8 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 /**
  * The {@link TurnHandle} a {@link RuntimeSessionHandle} hands out: every method passes on to the
  * session handle's {@link TurnService}, naming the turn. It asks the session handle whether it is still
- * open, and before a change whether it may write; a listener put on the turn the session handle keeps.
+ * open, and before a change whether it may write; a listener put on the turn the session handle keeps
+ * until it is closed or the turn has ended.
  */
 final class RuntimeTurnHandle implements TurnHandle {
 
@@ -69,7 +70,7 @@ final class RuntimeTurnHandle implements TurnHandle {
     @Override
     public Subscription listen(TurnListener listener) {
         session.requireOpen();
-        return session.keep(turnService.listen(turnId, listener));
+        return session.keep(place -> turnService.listen(turnId, new KeptTurnListener(listener, place, turnId)));
     }
 
     @Override
@@ -85,14 +86,46 @@ final class RuntimeTurnHandle implements TurnHandle {
     }
 
     @Override
-    public AnswerDelivery submitResume(List<InterruptionAnswer> answers) {
-        session.requireWrite();
-        return turnService.submitResume(turnId, answers);
+    public Steering steer(String text) {
+        return steer(List.of(ContentPart.text(text)));
     }
 
-    @Override
-    public Turn resume(List<InterruptionAnswer> answers) {
-        session.requireWrite();
-        return turnService.resume(turnId, answers);
+    /**
+     * The caller's listener, told the place the session handle keeps, which it lets go of when the
+     * turn has ended: the service lets go of the listener then.
+     */
+    private record KeptTurnListener(TurnListener listener, KeptSubscription place, TurnId turnId)
+            implements TurnListener {
+
+        @Override
+        public void listening(TurnId turnId, Subscription ignored) {
+            listener.listening(turnId, place);
+        }
+
+        @Override
+        public void event(TurnEvent event) {
+            listener.event(event);
+        }
+
+        @Override
+        public void delta(TurnDelta delta) {
+            listener.delta(delta);
+        }
+
+        @Override
+        public void waiting(Turn turn) {
+            listener.waiting(turn);
+        }
+
+        @Override
+        public void ended(Turn turn) {
+            try {
+                listener.ended(turn);
+            } finally {
+                if (turn.id().equals(turnId)) {
+                    place.release();
+                }
+            }
+        }
     }
 }
