@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -168,6 +169,8 @@ class VoiceWebSocketHandlerTest {
                     case "getId" -> id;
                     case "getAttributes" -> attributes;
                     case "isOpen" -> true;
+                    case "getExtensions" -> List.of();
+                    case "getHandshakeHeaders" -> new HttpHeaders();
                     case "sendMessage" -> {
                         writer.write((TextMessage) args[0]);
                         yield null;
