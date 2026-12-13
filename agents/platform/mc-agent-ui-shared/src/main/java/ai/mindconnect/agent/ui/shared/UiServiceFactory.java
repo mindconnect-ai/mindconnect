@@ -23,8 +23,7 @@ import java.util.function.Supplier;
  * Admin and chat UI on any host: builds a UI service from its one public constructor, each parameter
  * taken by type from the host's values, the UI services built already, the plugin registry or the host; the
  * LLM configs and workflows only from the host, read-checked as it hands them to its doors, never the
- * registry's unfiltered ones the runtime resolves through. Made with {@link #of}, it has no registry and
- * the values are the host.
+ * registry's unfiltered ones the runtime resolves through.
  */
 public final class UiServiceFactory {
 
@@ -43,10 +42,6 @@ public final class UiServiceFactory {
         this.values = Map.copyOf(values);
         this.registry = registry;
         this.host = host;
-    }
-
-    public static UiServiceFactory of(List<String> uiPackages, Map<Class<?>, Object> values) {
-        return new UiServiceFactory(uiPackages, values, null, type -> Optional.ofNullable(values.get(type)));
     }
 
     public synchronized <T> T get(Class<T> type) {
@@ -125,9 +120,9 @@ public final class UiServiceFactory {
             return Optional.of(get(type));
         }
         if (type == PluginRegistry.class) {
-            return Optional.ofNullable(registry);
+            return Optional.of(registry);
         }
-        Optional<?> provided = registry == null ? Optional.empty() : registry.find(type);
+        Optional<?> provided = registry.find(type);
         return provided.isPresent() ? Optional.of(provided.get()) : host.apply(type);
     }
 

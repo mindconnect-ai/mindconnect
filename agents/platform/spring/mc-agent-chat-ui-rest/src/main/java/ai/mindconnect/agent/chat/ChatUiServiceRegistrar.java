@@ -23,8 +23,15 @@ public class ChatUiServiceRegistrar implements ImportBeanDefinitionRegistrar, Be
     public void registerBeanDefinitions(AnnotationMetadata importingClass, BeanDefinitionRegistry registry) {
         for (Class<?> type : ChatUi.uiServiceTypes()) {
             RootBeanDefinition definition = new RootBeanDefinition(type);
-            definition.setInstanceSupplier(() -> beanFactory.getBean(ChatUi.class).get(type));
+            definition.setInstanceSupplier(() -> uiServiceOf(type));
             registry.registerBeanDefinition(StringUtils.uncapitalize(type.getSimpleName()), definition);
         }
+    }
+
+    private Object uiServiceOf(Class<?> type) {
+        return beanFactory.getBean(ChatUi.class).uiServices().stream()
+                .filter(service -> service.getClass() == type)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("ChatUi builds no " + type.getName()));
     }
 }

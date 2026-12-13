@@ -37,12 +37,12 @@ public final class ChatUiFixture {
         this.chatUi = new ChatUi(new ChatUiInput(runtime, llmConfigService, new SessionTurnService(registry),
                 sessionStarter, mock(SessionFileService.class), mock(SessionDirectoryChange.class),
                 new SessionOwnership(registry), () -> PluginTool.offeredNames(registry), null, null, null, null));
-        this.chatSession = chatUi.get(ChatSessionUiService.class);
-        this.chatSettings = chatUi.get(ChatSettingsUiService.class);
-        this.turn = chatUi.get(TurnUiService.class);
-        this.runningTurn = chatUi.get(RunningTurnUiService.class);
-        this.turnControl = chatUi.get(ChatTurnControl.class);
-        this.streamBusRegistry = chatUi.get(ChatStreamBusRegistry.class);
+        this.chatSession = chatUi.chatSessionUiService();
+        this.chatSettings = chatUi.chatSettingsUiService();
+        this.turn = chatUi.turnUiService();
+        this.runningTurn = chatUi.runningTurnUiService();
+        this.turnControl = chatUi.turnControl();
+        this.streamBusRegistry = chatUi.streamBusRegistry();
     }
 
     public static Object body(UiResponse response) {

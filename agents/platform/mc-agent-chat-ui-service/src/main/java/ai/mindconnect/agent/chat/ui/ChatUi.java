@@ -1,66 +1,52 @@
 package ai.mindconnect.agent.chat.ui;
 
-import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.chat.ui.common.ChatToolCatalog;
+import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
+import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
-import ai.mindconnect.agent.chat.ui.turn.ChatStreamPublisher;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
+import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
+import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
+import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
+import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
-import ai.mindconnect.agent.ui.shared.UiServiceFactory;
-import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.ui.endpoint.UiEndpointBinding;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.ServiceLoader;
 
 /**
- * Chat UI of one host: builds the chat's parts once from what the host hands in and the runtime provides, starts
- * drawing the chats pages listen to, hands out the chat's UI services and stops its streams when closed.
+ * Chat UI of one host: builds the chat's parts and UI services once by hand from what the host hands in and the
+ * runtime provides, starts drawing the chats pages listen to, hands out the UI services and stops the streams when closed.
  */
 public final class ChatUi implements AutoCloseable {
 
     private static final String CHAT_UI = ChatUi.class.getPackageName();
 
-    private final UiServiceFactory factory;
+    private final ChatTurnAssembly turn;
+    private final ChatUiServiceSet uiServiceSet;
 
     public ChatUi(ChatUiInput input) {
+        ChatRuntime chatRuntime = ChatRuntime.of(input.runtime());
+        ChatSetup setup = setup(input);
+        this.turn = ChatTurnAssembly.of(input, chatRuntime, input.runtime().get(ObjectMapper.class), setup);
+        ChatDialogAssembly dialog = ChatDialogAssembly.of(input, chatRuntime, setup, turn);
+        this.uiServiceSet = ChatUiServiceSet.of(input, chatRuntime, turn, dialog);
+        turn.streamPublisher().watchSessions();
+    }
+
+    private static ChatSetup setup(ChatUiInput input) {
         ManagementRuntime runtime = input.runtime();
-        ChatRuntime chatRuntime = ChatRuntime.of(runtime);
-        WorkingDirPolicy workingDirPolicy = runtime.find(WorkingDirPolicy.class).orElseGet(WorkingDirPolicy::unrestricted);
         ToolRegistry toolRegistry = runtime.get(ToolRegistry.class);
-        Map<Class<?>, Object> values = new HashMap<>(input.hostServices());
-        values.put(ChatRuntime.class, chatRuntime);
-        values.put(SessionManagement.class, chatRuntime.sessionManagement());
-        values.put(AgentManagement.class, chatRuntime.agentManagement());
-        values.put(TurnService.class, chatRuntime.turnService());
-        values.put(ObjectMapper.class, runtime.get(ObjectMapper.class));
-        values.put(FileStore.class, runtime.get(FileStore.class));
-        values.put(ToolRegistry.class, toolRegistry);
-        values.put(WorkingDirBrowser.class,
-                runtime.find(WorkingDirBrowser.class).orElseGet(() -> new WorkingDirBrowser(workingDirPolicy)));
-        values.put(SessionDirectoryPolicy.class,
-                runtime.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted));
-        runtime.find(AccessGuard.class).ifPresent(guard -> values.put(AccessGuard.class, guard));
-        runtime.find(LlmTranscriptionGateway.class).ifPresent(speech -> values.put(LlmTranscriptionGateway.class, speech));
-        values.put(ChatSetup.class, new ChatSetup(input.llmConfigService(), input.environment(), input.voicePath(),
-                workingDirPolicy, input.chatHost(), new ConnectionChipComponent(toolRegistry, input.chatConnectionSource()),
-                new ChatToolCatalog(toolRegistry, input.offeredPluginTools())));
-        this.factory = UiServiceFactory.of(List.of(CHAT_UI), values);
-        uiServiceTypes().forEach(factory::get);
-        factory.get(ChatStreamPublisher.class).watchSessions();
+        return new ChatSetup(input.llmConfigService(), input.environment(), input.voicePath(),
+                runtime.find(WorkingDirPolicy.class).orElseGet(WorkingDirPolicy::unrestricted), input.chatHost(),
+                new ConnectionChipComponent(toolRegistry, input.chatConnectionSource()),
+                new ChatToolCatalog(toolRegistry, input.offeredPluginTools()));
     }
 
     public static List<Class<?>> uiServiceTypes() {
@@ -70,12 +56,40 @@ public final class ChatUi implements AutoCloseable {
                 .toList();
     }
 
-    public <T> T get(Class<T> type) {
-        return factory.get(type);
+    public List<Object> uiServices() {
+        return uiServiceSet.all();
+    }
+
+    public ChatSessionUiService chatSessionUiService() {
+        return uiServiceSet.chatSessionUiService();
+    }
+
+    public ChatSettingsUiService chatSettingsUiService() {
+        return uiServiceSet.chatSettingsUiService();
+    }
+
+    public TurnUiService turnUiService() {
+        return uiServiceSet.turnUiService();
+    }
+
+    public RunningTurnUiService runningTurnUiService() {
+        return uiServiceSet.runningTurnUiService();
+    }
+
+    public ChatTurnControl turnControl() {
+        return turn.turnControl();
+    }
+
+    public ChatStreamBusRegistry streamBusRegistry() {
+        return turn.streamBusRegistry();
+    }
+
+    public RunningTurnStreamRegistry runningTurnStreamRegistry() {
+        return turn.runningTurnStreamRegistry();
     }
 
     @Override
     public void close() {
-        factory.get(ChatStreamBusRegistry.class).close();
+        turn.streamBusRegistry().close();
     }
 }

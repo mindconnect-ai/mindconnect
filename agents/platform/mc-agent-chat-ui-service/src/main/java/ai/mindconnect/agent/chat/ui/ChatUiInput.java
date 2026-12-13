@@ -11,7 +11,6 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -31,12 +30,5 @@ public record ChatUiInput(ManagementRuntime runtime, LlmConfigService llmConfigS
         environment = environment == null ? EnvVarResolver.system() : environment;
         chatHost = chatHost == null ? ChatHost.NONE : chatHost;
         chatConnectionSource = chatConnectionSource == null ? ChatConnectionSource.NONE : chatConnectionSource;
-    }
-
-    Map<Class<?>, Object> hostServices() {
-        return Map.of(LlmConfigService.class, llmConfigService, SessionTurnService.class, sessionTurnService,
-                SessionStarter.class, sessionStarter, SessionFileService.class, sessionFileService,
-                SessionDirectoryChange.class, sessionDirectoryChange, SessionOwnership.class, sessionOwnership,
-                ChatConnectionSource.class, chatConnectionSource);
     }
 }

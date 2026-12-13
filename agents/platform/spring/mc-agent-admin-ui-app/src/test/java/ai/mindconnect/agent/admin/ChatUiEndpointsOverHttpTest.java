@@ -173,7 +173,7 @@ class ChatUiEndpointsOverHttpTest {
         AtomicBoolean stopped = new AtomicBoolean();
         var ownHandle = new RunningTurnStreamRegistry.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
         var foreignHandle = new RunningTurnStreamRegistry.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
-        var runningTurnStreamRegistry = chatUi.get(RunningTurnStreamRegistry.class);
+        var runningTurnStreamRegistry = chatUi.runningTurnStreamRegistry();
         runningTurnStreamRegistry.register(ownHandle);
         runningTurnStreamRegistry.register(foreignHandle);
         try {
