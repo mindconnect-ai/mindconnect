@@ -39,12 +39,18 @@ class ChatCallerTest {
             ChatFileUiService.class, TurnUiService.class, RunningTurnUiService.class, DictationUiService.class,
             ChatStreamUiService.class);
 
+    private static final List<Class<? extends java.lang.annotation.Annotation>> ENDPOINT_VERBS = List.of(
+            ai.mindconnect.ui.endpoint.UiGet.class, ai.mindconnect.ui.endpoint.UiPost.class,
+            ai.mindconnect.ui.endpoint.UiPut.class, ai.mindconnect.ui.endpoint.UiDelete.class);
+
     @Test
-    void every_caller_parameter_of_a_ui_service_is_the_requests_caller() {
+    void every_caller_parameter_of_an_endpoint_of_a_ui_service_is_the_requests_caller() {
         List<String> wrong = new ArrayList<>();
         for (Class<?> service : UI_SERVICES) {
             for (Method method : service.getDeclaredMethods()) {
                 if (!java.lang.reflect.Modifier.isPublic(method.getModifiers())) continue;
+                // Only a method with a verb is reachable by a request; the others are called by the host's own code.
+                if (ENDPOINT_VERBS.stream().noneMatch(method::isAnnotationPresent)) continue;
                 for (Parameter parameter : method.getParameters()) {
                     if (parameter.getType().equals(UserId.class) && !parameter.isAnnotationPresent(UiValue.class)) {
                         wrong.add(service.getSimpleName() + "." + method.getName());
