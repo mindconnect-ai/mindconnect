@@ -431,7 +431,7 @@ class VoiceTurnTest {
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceTurn(context, SESSION, input, "de", null,
-                new AgentSpeechConfig("speech-to-text", "text-to-speech"), speak, output);
+                new AgentSpeechConfig("speech-to-text", speak ? "text-to-speech" : null), output);
     }
 
     /**

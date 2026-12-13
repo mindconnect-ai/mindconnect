@@ -252,7 +252,8 @@ public final class VoiceConversation {
         }
         cancelTurn();
         context.scope().runIn(scope, this::findSpeechConfig);
-        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speech, speak, output);
+        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(),
+                speak ? speech : new AgentSpeechConfig(speech.speechToText(), null), output);
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
     }

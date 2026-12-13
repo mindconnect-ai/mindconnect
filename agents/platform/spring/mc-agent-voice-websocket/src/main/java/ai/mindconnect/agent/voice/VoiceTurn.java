@@ -69,16 +69,16 @@ final class VoiceTurn implements Runnable {
     private volatile boolean delivered;
 
     /**
-     * @param speech the configs the turn transcribes and speaks with, both named
-     * @param speak  whether the answer is spoken
+     * @param speech the configs the turn transcribes and speaks with; without a text-to-speech one the
+     *               answer is not spoken
      */
     VoiceTurn(VoiceContext context, SessionId sessionId, VoiceInput input, String language, String voice,
-              AgentSpeechConfig speech, boolean speak, VoiceOutput output) {
+              AgentSpeechConfig speech, VoiceOutput output) {
         this.context = context;
         this.sessionId = sessionId;
         this.input = input;
         this.language = language;
-        this.speak = speak;
+        this.speak = speech.textToSpeech() != null;
         this.output = output;
         this.voice = voice;
         this.speech = speech;
