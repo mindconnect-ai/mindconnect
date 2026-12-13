@@ -3,7 +3,7 @@ package ai.mindconnect.agent.chat.ui.dictation;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
@@ -68,8 +68,8 @@ public class DictationUiService {
 
     private String speechToTextConfig(ManagedSession session) {
         Optional<AgentDefinition> agent = session.agent().map(SessionAgent::definition);
-        return agent.map(definition -> AgentSpeechConfig.ofAgent(definition.metadata()))
-                .orElseGet(AgentSpeechConfig::of)
+        return agent.map(definition -> AgentVoiceSetting.ofAgent(definition.metadata()))
+                .orElseGet(AgentVoiceSetting::of)
                 .speechToTextOr(CONFIG_NAME, agent.map(AgentDefinition::name).orElse(null),
                         llmConfigService::findResolvedConfig);
     }

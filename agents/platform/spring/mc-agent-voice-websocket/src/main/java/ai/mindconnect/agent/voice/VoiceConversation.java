@@ -4,7 +4,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -24,7 +24,9 @@ import java.util.List;
  * an utterance and runs a {@link VoiceTurn} for it — or, while the
  * conversation's turn still runs, says it into that turn, as the typed chat
  * steers. Talking over the agent hushes its voice, not its turn; only an
- * explicit cancel or the end of the conversation stops the turn. The scope and user were taken from the
+ * explicit cancel or the end of the conversation stops the turn. An agent with a
+ * greeting says it when the conversation opens; talking over it, or saying
+ * anything, ends it. The scope and user were taken from the
  * handshake; every piece of work runs inside that scope again, because the
  * connection's messages arrive on threads that never saw the request.
  */
@@ -40,10 +42,12 @@ public final class VoiceConversation {
     private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
-    /** The configs of the session's agent, found again for every turn ({@link VoiceContext#speechConfig}). */
-    private volatile AgentSpeechConfig speech;
+    /** How the session's agent talks, found again for every turn ({@link VoiceContext#voiceSetting}). */
+    private volatile AgentVoiceSetting voiceSetting;
     private volatile boolean speak;
     private VoiceTurn turn;
+    /** Says the agent's greeting as the conversation opens; {@code null} without one, and once it was stopped. */
+    private Speaker greeting;
     /** The recording outgrew one utterance: the rest of it is dropped until it ends or is cancelled. */
     private boolean droppingUtterance;
 
@@ -68,14 +72,47 @@ public final class VoiceConversation {
             SessionId opened = openSession(command);
             start = command;
             sessionId = opened;
-            findSpeechConfig();
+            findVoiceSetting();
         });
         log.info("Voice conversation open: session {} for {} (speech {}, speech-to-text '{}', text-to-speech '{}')",
-                sessionId, user, speak ? "on" : "off", speech.speechToText(), speech.textToSpeech());
+                sessionId, user, speak ? "on" : "off", voiceSetting.speechToText(), voiceSetting.textToSpeech());
         output.send(new VoiceEvent.Ready(sessionId.value(), speak));
         if (command.message() != null && !command.message().isBlank()) {
             run(VoiceInput.ofText(command.message()));
+        } else {
+            greet();
         }
+    }
+
+    /**
+     * Says the agent's greeting, as the agent was found at the start, through the speaker an answer's
+     * sentences take, on a thread of its own: no model call, no turn, nothing stored in the session.
+     * Without speech or a greeting, nothing.
+     */
+    private void greet() {
+        String text = voiceSetting.greeting();
+        if (!speak || text == null) return;
+        Speaker greeter = new Speaker(context, sessionId, start.voice(), voiceSetting.textToSpeech(), output);
+        greeter.speakIn(scope);
+        greeter.add(text);
+        greeter.end();
+        greeting = greeter;
+        log.info("Voice conversation in session {}: speaks the agent's greeting ({} characters)", sessionId,
+                text.length());
+        Thread.ofVirtual().name("voice-greeting-" + sessionId.value()).start(() -> {
+            try {
+                greeter.send();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    /** Stops the greeting where it is; it does not come back. */
+    private void stopGreeting() {
+        Speaker greeter = greeting;
+        greeting = null;
+        if (greeter != null) greeter.cancel();
     }
 
     public synchronized void audio(byte[] chunk) {
@@ -108,8 +145,12 @@ public final class VoiceConversation {
         run(VoiceInput.ofText(text));
     }
 
-    /** Stops speaking the running turn's answer so far; the turn goes on ({@link VoiceTurn#hush}). */
+    /**
+     * Stops speaking the running turn's answer so far; the turn goes on ({@link VoiceTurn#hush}). Stops the
+     * greeting for good.
+     */
     public synchronized void hush() {
+        stopGreeting();
         if (turn != null) turn.hush();
     }
 
@@ -134,6 +175,7 @@ public final class VoiceConversation {
     }
 
     private void stop() {
+        stopGreeting();
         cancelTurn();
         utterance.reset();
         droppingUtterance = false;
@@ -144,12 +186,14 @@ public final class VoiceConversation {
      * needs the words first, so the recording is transcribed on a thread of its own. Each input asks again
      * whether the caller may still write in the session, as {@link #start} did, so that one who lost it
      * since neither starts a turn, nor steers one, nor answers its question; refused as there, thrown.
+     * What is said ends the greeting.
      */
     private void run(VoiceInput input) {
         if (sessionId == null) {
             output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
+        stopGreeting();
         context.scope().runIn(scope, () -> context.sessionAccess().require(sessionId, user, AccessAction.WRITE));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
@@ -227,7 +271,7 @@ public final class VoiceConversation {
     private String heard(VoiceInput input) {
         String text;
         try {
-            text = input.transcribed(context, sessionId, language(), speech.speechToText());
+            text = input.transcribed(context, sessionId, language(), voiceSetting.speechToText());
         } catch (RuntimeException e) {
             log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
             output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
@@ -251,20 +295,20 @@ public final class VoiceConversation {
             log.info("Voice conversation in session {}: a new turn replaces the one still running", sessionId);
         }
         cancelTurn();
-        context.scope().runIn(scope, this::findSpeechConfig);
+        context.scope().runIn(scope, this::findVoiceSetting);
         VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(),
-                speak ? speech : new AgentSpeechConfig(speech.speechToText(), null), output);
+                speak ? voiceSetting : voiceSetting.withTextToSpeech(null), output);
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
     }
 
     /**
-     * The configs of the session's agent as it is now, and whether answers are spoken: only where the
-     * config to speak with exists. In the conversation's scope.
+     * How the session's agent talks as it is now, and whether answers are spoken: only where the config to
+     * speak with exists. In the conversation's scope.
      */
-    private void findSpeechConfig() {
-        speech = context.speechConfig(sessionId);
-        speak = context.llmConfigRepository().findResolvedByName(speech.textToSpeech()).isPresent();
+    private void findVoiceSetting() {
+        voiceSetting = context.voiceSetting(sessionId);
+        speak = context.llmConfigRepository().findResolvedByName(voiceSetting.textToSpeech()).isPresent();
     }
 
     private void cancelTurn() {

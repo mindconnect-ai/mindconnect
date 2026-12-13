@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
@@ -38,21 +38,22 @@ public record VoiceContext(PluginRegistry registry,
                            VoiceConfig config) {
 
     /**
-     * The configs the session's agent transcribes and speaks with, as the session holds the agent now: each
-     * one the agent names and that exists, else the server's default ({@link AgentSpeechConfig}). Asked
-     * again for every turn, since the session may be switched to another agent while the conversation is
-     * open. In the conversation's scope.
+     * How the session's agent talks, as the session holds the agent now: the configs it transcribes and
+     * speaks with, each one the agent names and that exists, else the server's default, and its greeting
+     * ({@link AgentVoiceSetting}). Asked again for every turn, since the session may be switched to another
+     * agent while the conversation is open. In the conversation's scope.
      */
-    AgentSpeechConfig speechConfig(SessionId sessionId) {
+    AgentVoiceSetting voiceSetting(SessionId sessionId) {
         Optional<AgentDefinition> agent = registry.find(SessionManagement.class)
                 .flatMap(sessions -> sessions.findSession(sessionId))
                 .flatMap(ManagedSession::agent)
                 .map(SessionAgent::definition);
-        AgentSpeechConfig named = agent.map(definition -> AgentSpeechConfig.ofAgent(definition.metadata()))
-                .orElseGet(AgentSpeechConfig::of);
+        AgentVoiceSetting named = agent.map(definition -> AgentVoiceSetting.ofAgent(definition.metadata()))
+                .orElseGet(AgentVoiceSetting::of);
         String agentName = agent.map(AgentDefinition::name).orElse(null);
-        return new AgentSpeechConfig(
+        return new AgentVoiceSetting(
                 named.speechToTextOr(config.speechToTextConfig(), agentName, llmConfigRepository::findResolvedByName),
-                named.textToSpeechOr(config.textToSpeechConfig(), agentName, llmConfigRepository::findResolvedByName));
+                named.textToSpeechOr(config.textToSpeechConfig(), agentName, llmConfigRepository::findResolvedByName),
+                named.greeting());
     }
 }

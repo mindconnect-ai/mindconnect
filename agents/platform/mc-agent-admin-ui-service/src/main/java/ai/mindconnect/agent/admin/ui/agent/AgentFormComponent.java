@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Agent screens: the create/edit form of an agent definition, with group, sub-agent and reviewer
- * candidates from all agents, and the voice section with the agent's speech configs.
+ * candidates from all agents, and the voice section with the agent's speech configs and greeting.
  */
 public final class AgentFormComponent implements UiComponent {
 
@@ -200,23 +200,26 @@ public final class AgentFormComponent implements UiComponent {
     }
 
     private UiFieldGroup voiceGroup(List<LlmConfig> configs) {
-        AgentSpeechConfig speech = agent == null ? AgentSpeechConfig.of()
-                : AgentSpeechConfig.ofAgent(definition.metadata());
+        AgentVoiceSetting voice = agent == null ? AgentVoiceSetting.of()
+                : AgentVoiceSetting.ofAgent(definition.metadata());
         return UiFieldGroup.of(id() + "-voice", "Voice")
                 .hint("The LLM configs a voice conversation with this agent transcribes and speaks with; the chat's "
                         + "dictation transcribes with its speech-to-text config too. Default: the installation's")
-                .field(UiField.select(AgentSpeechConfig.SPEECH_TO_TEXT, "Speech to text", orEmpty(speech.speechToText()),
-                                speechOptions(configs, LlmConfigType.SPEECH_TO_TEXT, speech.speechToText()))
+                .field(UiField.select(AgentVoiceSetting.SPEECH_TO_TEXT, "Speech to text", orEmpty(voice.speechToText()),
+                                speechOptions(configs, LlmConfigType.SPEECH_TO_TEXT, voice.speechToText()))
                         .asEditable())
-                .field(UiField.select(AgentSpeechConfig.TEXT_TO_SPEECH, "Text to speech", orEmpty(speech.textToSpeech()),
-                                speechOptions(configs, LlmConfigType.TEXT_TO_SPEECH, speech.textToSpeech()))
-                        .asEditable());
+                .field(UiField.select(AgentVoiceSetting.TEXT_TO_SPEECH, "Text to speech", orEmpty(voice.textToSpeech()),
+                                speechOptions(configs, LlmConfigType.TEXT_TO_SPEECH, voice.textToSpeech()))
+                        .asEditable())
+                .field(UiField.textarea(AgentVoiceSetting.GREETING, "Greeting", orEmpty(voice.greeting()))
+                        .asEditable()
+                        .hint("Spoken when a voice conversation opens, before the user says anything. Empty: none"));
     }
 
     private static List<UiField.Option> speechOptions(List<LlmConfig> configs, LlmConfigType type, String chosen) {
         List<UiField.Option> options = new java.util.ArrayList<>();
         options.add(UiField.Option.of("", "Default"));
-        AgentSpeechConfig.configsOfType(configs, type).forEach(c -> options.add(UiField.Option.of(c.name(), c.label())));
+        AgentVoiceSetting.configsOfType(configs, type).forEach(c -> options.add(UiField.Option.of(c.name(), c.label())));
         if (chosen != null && options.stream().noneMatch(option -> option.getValue().equals(chosen))) {
             options.add(UiField.Option.of(chosen, chosen + " (missing)"));
         }

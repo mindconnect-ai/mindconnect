@@ -28,8 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The agent form's Voice section offers the speech-to-text and text-to-speech configs, aliases that lead
- * to one included, after "Default"; it saves the two names into the agent's voice map and keeps the
- * map's other entries, and a name whose config is gone stays chosen.
+ * to one included, after "Default", and the greeting; it saves the two names and the greeting into the
+ * agent's voice map and keeps the map's other entries, and a name whose config is gone stays chosen.
  */
 class AgentFormVoiceTest {
 
@@ -73,7 +73,8 @@ class AgentFormVoiceTest {
     private ManagedAgent saved(ManagedAgent agent, Map<String, Object> changes) {
         Map<String, Object> body = new HashMap<>(Map.of("name", "scout", "llmConfigName", "chat",
                 "speechToText", String.valueOf(field(agent, "speechToText").getValue()),
-                "textToSpeech", String.valueOf(field(agent, "textToSpeech").getValue())));
+                "textToSpeech", String.valueOf(field(agent, "textToSpeech").getValue()),
+                "greeting", String.valueOf(field(agent, "greeting").getValue())));
         body.putAll(changes);
         return new AgentFormReader(new ObjectMapper()).edit(rendered(agent), new FormBody(body)).apply(agent);
     }
@@ -120,5 +121,29 @@ class AgentFormVoiceTest {
 
         assertThat(changed.definition().metadata().get("voice")).isEqualTo(Map.of(
                 "speechToText", "whisper", "textToSpeech", "deleted-tts"));
+    }
+
+    @Test
+    void the_greeting_is_shown_and_saved_beside_the_other_entries_of_the_voice_map() {
+        ManagedAgent agent = agent(Map.of("textToSpeech", "nova", "greeting", "Hallo!",
+                "phraseAfterSilence", Map.of("enabled", false)));
+
+        assertThat(field(agent, "greeting").getValue()).isEqualTo("Hallo!");
+        assertThat(field(agent(null), "greeting").getValue()).isEqualTo("");
+
+        ManagedAgent changed = saved(agent, Map.of("greeting", "Guten Tag, hier ist Ida."));
+
+        assertThat(changed.definition().metadata().get("voice")).isEqualTo(Map.of("textToSpeech", "nova",
+                "greeting", "Guten Tag, hier ist Ida.", "phraseAfterSilence", Map.of("enabled", false)));
+    }
+
+    @Test
+    void an_emptied_greeting_is_taken_out() {
+        ManagedAgent agent = agent(Map.of("greeting", "Hallo!", "phraseAfterSilence", Map.of("enabled", false)));
+
+        ManagedAgent changed = saved(agent, Map.of("greeting", ""));
+
+        assertThat(changed.definition().metadata().get("voice")).isEqualTo(Map.of(
+                "phraseAfterSilence", Map.of("enabled", false)));
     }
 }

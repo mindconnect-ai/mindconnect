@@ -17,7 +17,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -431,7 +431,7 @@ class VoiceTurnTest {
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceTurn(context, SESSION, input, "de", null,
-                new AgentSpeechConfig("speech-to-text", speak ? "text-to-speech" : null), output);
+                new AgentVoiceSetting("speech-to-text", speak ? "text-to-speech" : null, null), output);
     }
 
     /**

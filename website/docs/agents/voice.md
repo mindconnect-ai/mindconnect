@@ -84,8 +84,45 @@ In the admin UI the agent form has a **Voice** section with both selects
 JSON Merge Patch, so
 `{"definition": {"metadata": {"voice": {"textToSpeech": "tts-calm"}}}}` sets
 that one name and keeps every other entry of `voice`, and `null` for a field
-removes it. `AgentSpeechConfig` in `mc-agent-api-service` reads and writes the
-two fields for Java code; its `writeTo` keeps the map's other entries.
+removes it. `AgentVoiceSetting` in `mc-agent-api-service` reads and writes the
+two fields and the [greeting](#greeting) for Java code; its `writeTo` keeps the
+map's other entries.
+
+### Greeting {#greeting}
+
+An agent can open a voice conversation with a fixed text, set in its metadata
+under `voice` as `greeting`, beside the two configs:
+
+```json
+"voice": {
+  "textToSpeech": "tts-calm",
+  "greeting": "Hallo, hier ist Ida. Was kann ich für dich tun?"
+}
+```
+
+In the admin UI it is the **Greeting** field of the agent form's **Voice**
+section. Blank or absent means no greeting, the default.
+
+The server says it every time a conversation opens: right after `ready`, for
+the session's agent as it is at that moment, with the agent's text-to-speech
+config and the `voice` of `start`. It arrives as answers do, a `speech` frame
+followed by its audio, so a client plays it unchanged. No model is called and
+no turn runs: there is no `token`, `done` or `turn_done`, and nothing is
+stored in the session or shown in the chat. The server logs one INFO line
+with the session and the greeting's length.
+
+There is no greeting when:
+
+- `start` carries a `message`: the agent opens the conversation with its
+  answer to it;
+- speech is off (`ready` says `"speech": false`);
+- the greeting cannot be spoken: the server logs one warning and sends
+  `SPEECH_FAILED`, and the conversation goes on.
+
+The caller can talk over it as over an answer. `hush` stops it for good (a
+`resume` does not bring it back), and so does an utterance, a `text` or a
+`cancel`: what is said starts a turn, and the rest of the greeting is not
+spoken. Closing the connection while it is spoken stops it quietly.
 
 ### Transcribing and speaking with AssemblyAI {#assemblyai}
 
@@ -373,6 +410,9 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   voice go on from the text that comes next; what the hush dropped stays
   dropped. While a typed turn of
   the session runs, an utterance is a turn of its own and waits (`queued`).
+- **A greeting is not a turn.** An agent's [greeting](#greeting) comes as
+  `speech` frames without a turn around them; `hush`, an utterance or a
+  `text` stop it.
 - **The turn ends with the conversation.** A disconnect, `bye` or `cancel`
   cancels the conversation's turn. That differs from the REST chat, where a
   turn runs on when the client goes away. Only the voice turn is cancelled:

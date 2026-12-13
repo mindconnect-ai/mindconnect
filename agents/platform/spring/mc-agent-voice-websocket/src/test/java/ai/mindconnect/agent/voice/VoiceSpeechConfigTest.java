@@ -4,7 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.agent.api.service.AgentSpeechConfig;
+import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -80,7 +80,7 @@ class VoiceSpeechConfigTest {
 
     @Test
     void the_agents_configs_transcribe_and_speak() throws Exception {
-        voiceSetting = Map.of(AgentSpeechConfig.SPEECH_TO_TEXT, "agent-stt", AgentSpeechConfig.TEXT_TO_SPEECH, "agent-tts");
+        voiceSetting = Map.of(AgentVoiceSetting.SPEECH_TO_TEXT, "agent-stt", AgentVoiceSetting.TEXT_TO_SPEECH, "agent-tts");
 
         talk();
 
@@ -99,7 +99,7 @@ class VoiceSpeechConfigTest {
 
     @Test
     void a_config_the_agent_names_that_does_not_exist_is_the_default_and_the_conversation_goes_on() throws Exception {
-        voiceSetting = Map.of(AgentSpeechConfig.SPEECH_TO_TEXT, "deleted-stt", AgentSpeechConfig.TEXT_TO_SPEECH, "deleted-tts");
+        voiceSetting = Map.of(AgentVoiceSetting.SPEECH_TO_TEXT, "deleted-stt", AgentVoiceSetting.TEXT_TO_SPEECH, "deleted-tts");
 
         talk();
 
@@ -110,7 +110,7 @@ class VoiceSpeechConfigTest {
 
     @Test
     void without_a_text_to_speech_config_to_fall_back_on_answers_stay_text() throws Exception {
-        voiceSetting = Map.of(AgentSpeechConfig.TEXT_TO_SPEECH, "deleted-tts");
+        voiceSetting = Map.of(AgentVoiceSetting.TEXT_TO_SPEECH, "deleted-tts");
         existing = Set.of("speech-to-text");
 
         talk();
@@ -122,7 +122,7 @@ class VoiceSpeechConfigTest {
     @Test
     void a_session_switched_to_another_agent_speaks_as_that_one_from_the_next_turn() throws Exception {
         VoiceConversation conversation = talk();
-        voiceSetting = Map.of(AgentSpeechConfig.SPEECH_TO_TEXT, "agent-stt", AgentSpeechConfig.TEXT_TO_SPEECH, "agent-tts");
+        voiceSetting = Map.of(AgentVoiceSetting.SPEECH_TO_TEXT, "agent-stt", AgentVoiceSetting.TEXT_TO_SPEECH, "agent-tts");
         spokenWith.clear();
 
         conversation.audio(new byte[]{1, 2, 3});
@@ -184,7 +184,7 @@ class VoiceSpeechConfigTest {
                 new Class<?>[]{SessionManagement.class}, (proxy, method, args) -> {
                     if (!method.getName().equals("findSession")) throw new UnsupportedOperationException(method.getName());
                     AgentDefinition agent = AgentDefinition.of("assistant", "model")
-                            .withMetadata(AgentSpeechConfig.METADATA_KEY, voiceSetting);
+                            .withMetadata(AgentVoiceSetting.METADATA_KEY, voiceSetting);
                     return Optional.of(new ManagedSession(SESSION, UserId.of("ann"), Optional.empty(),
                             Optional.of(new SessionAgent(agent, false, Optional.empty())), Optional.empty(),
                             ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of()));
