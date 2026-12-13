@@ -34,6 +34,7 @@ resolve from environment variables), see
 | `embeddings` | LM Studio (local), `EMBEDDING` | `text-embedding-nomic-embed-text-v1.5` | none — `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` to override |
 | `openai-embeddings` | OpenAI, `EMBEDDING` | `text-embedding-3-small` | `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL` |
 | `speech-to-text` | OpenAI, `SPEECH_TO_TEXT` | `whisper-1` | `OPENAI_API_KEY`, `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL` |
+| `assemblyai-speech-to-text` | AssemblyAI, `SPEECH_TO_TEXT` | `assemblyai-stt-3-7` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`, `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` — not used unless `speech-to-text` points at it |
 | `text-to-speech` | OpenAI, `TEXT_TO_SPEECH` | `gpt-4o-mini-tts`, voice `nova` | `OPENAI_API_KEY`, `TEXT_TO_SPEECH_BASE_URL`, `TEXT_TO_SPEECH_MODEL` |
 
 :::info `agent-default` is the default
@@ -73,7 +74,7 @@ change its `llmConfigName` instead.
 
 | Field | Meaning |
 |-------|---------|
-| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY` or `FIREWORKS` |
+| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`, or `ASSEMBLYAI` (speech to text only) |
 | `model` | Model id. `${VAR:default}` reads an env var with a fallback |
 | `baseUrl` | API endpoint. Optional: each provider knows its own (`LlmModelProvider.defaultBaseUrl()`), so set it only for a proxy, a local server, or an Azure resource |
 | `apiKey` | API key, usually injected from an env var |

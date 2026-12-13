@@ -282,6 +282,7 @@ final class LlmConfigFormComponent implements UiComponent {
         List<UiField.Option> providerOptions = new ArrayList<>();
         if (provider == null) providerOptions.add(UiField.Option.of("", "— pick a provider —"));
         Arrays.stream(StandardLlmModelProvider.values())
+                .filter(p -> p.serves(configType) || p.name().equals(provider))
                 .map(p -> UiField.Option.of(p.name(), p.label()))
                 .forEach(providerOptions::add);
         String swapUrl = swapUrl(formId, configId);
@@ -347,7 +348,7 @@ final class LlmConfigFormComponent implements UiComponent {
         return UiField.text("model", "Model", model)
                 .asEditable()
                 .hint(type == LlmConfigType.SPEECH_TO_TEXT
-                        ? "e.g. whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe"
+                        ? "e.g. whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe; AssemblyAI: assemblyai-stt-3-7"
                         : "e.g. gpt-4o, gpt-5, claude-sonnet-4-6");
     }
 

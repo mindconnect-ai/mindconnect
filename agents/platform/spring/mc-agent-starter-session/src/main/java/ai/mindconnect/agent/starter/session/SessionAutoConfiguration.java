@@ -83,6 +83,7 @@ import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
+import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
@@ -181,7 +182,8 @@ public class SessionAutoConfiguration {
                     hostBean(context, EnvVarResolver.class)
                             .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
                     // Ours, and the chat models of a provider of the application's own beside them.
-                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(StandardLlmModelBundle.create(),
+                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(
+                            List.of(StandardLlmModelBundle.create(), AssemblyAiModelBundle.create()),
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
                 }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmConfigPlugin(),

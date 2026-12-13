@@ -80,7 +80,11 @@ A fresh installation is seeded with a `speech-to-text` config: OpenAI's
 `whisper-1` behind `${OPENAI_API_KEY}`. Point `SPEECH_TO_TEXT_BASE_URL` at
 Groq or a local Whisper server to use it without an OpenAI key, and
 `SPEECH_TO_TEXT_MODEL` at another model — the seed pins no response format,
-so switching the model cannot collide with one.
+so switching the model cannot collide with one. A second one,
+`assemblyai-speech-to-text`, transcribes with AssemblyAI behind
+`${ASSEMBLYAI_API_KEY}`; nothing uses it until `speech-to-text` is pointed at
+it (see [Voice conversations](../voice.md#assemblyai)). The provider
+`ASSEMBLYAI` is offered for speech-to-text configs only.
 
 It is also seeded with a `text-to-speech` config: OpenAI's `gpt-4o-mini-tts`
 with the voice `nova`, behind the same key. `TEXT_TO_SPEECH_MODEL` and

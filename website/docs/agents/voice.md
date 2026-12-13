@@ -41,6 +41,36 @@ provider for every caller at once. Without a `text-to-speech` config, the
 conversation still works, but answers come as text only. The `ready` frame
 says which of the two it is.
 
+### Transcribing with AssemblyAI {#assemblyai}
+
+Speech-to-text can also go to [AssemblyAI](https://www.assemblyai.com/docs)
+(provider `ASSEMBLYAI`, speech to text only; the answer is still spoken by the
+`text-to-speech` config). A fresh installation is seeded with
+`assemblyai-speech-to-text`, the model `assemblyai-stt-3-7` behind
+`${ASSEMBLYAI_API_KEY}`, but the conversation keeps using `speech-to-text`
+until you switch it:
+
+1. Set `ASSEMBLYAI_API_KEY` in the server's environment (or put the key into
+   the config in the admin UI). For processing in the EU, set
+   `ASSEMBLYAI_BASE_URL` (or the config's Base URL) to
+   `https://api.eu.assemblyai.com`.
+2. Set `mindconnect.voice.speech-to-text` to `assemblyai-speech-to-text`,
+   which moves the voice conversation only. To move every caller of
+   `speech-to-text` (the chat's dictation and the transcription API too),
+   make `speech-to-text` an alias instead: in **LLM Configs** set its
+   **Delegates To** to `assemblyai-speech-to-text`; its OpenAI settings are
+   then no longer used.
+3. Test the config with a recording in the config's Test dialog first.
+
+Each utterance is uploaded (`/v2/upload`), transcribed (`/v2/transcript`) and
+waited for: the first look after 250 ms, then twice as long each time up to
+3 s. AssemblyAI's pre-recorded API is built for files, not for a live turn, so
+expect more delay per utterance than with OpenAI's endpoint. The language of
+the `start` frame (or `mindconnect.voice.language`) is sent as
+`language_code`; without one AssemblyAI detects it, which is unreliable on
+short utterances. The config's model goes into `speech_models`
+(`assemblyai-stt-3-7` or `universal-2`).
+
 ## Connecting
 
 The handshake is an ordinary request under `/api`, so it is authenticated the
@@ -246,8 +276,10 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   and the confidence is the mean over its segments of
   `(1 - no_speech_prob) × exp(avg_logprob)`; a `gpt-4o…-transcribe` model is
   asked for its token log probabilities, and the confidence is `exp` of their
-  mean. A speech-to-text config that sets its own `response_format`, or
-  another model, gives no confidence, and every transcript counts.
+  mean. AssemblyAI gives a `confidence` from 0 to 1 with every transcript,
+  which is taken as it is. A speech-to-text config that sets its own
+  `response_format`, or another model, gives no confidence, and every
+  transcript counts.
 - **One turn at a time.** A new utterance or text while the conversation's
   turn runs goes into that turn, as the typed chat steers one. The words the
   agent wrote between `hush` and taking up the utterance are not spoken. An

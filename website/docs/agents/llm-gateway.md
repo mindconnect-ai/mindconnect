@@ -125,8 +125,13 @@ The `StandardLlmModelProvider` enum lists all wired providers: `OPENAI`,
 `OPENAI_CHAT_COMPLETIONS`, `ANTHROPIC`,
 `AZURE_OPENAI`, `GOOGLE_GEMINI`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`,
 `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`,
-`FIREWORKS`, `LM_STUDIO`. Each constant also carries the provider's own
-endpoint, so a config may leave `baseUrl` out. Everything but OpenAI, Anthropic,
+`FIREWORKS`, `LM_STUDIO`, and `ASSEMBLYAI`, which only transcribes. Each constant also carries the provider's own
+endpoint, so a config may leave `baseUrl` out. AssemblyAI is no OpenAI-compatible API: its
+`AssemblyAiTranscriptionModel` lives in `mc-llm-model-assemblyai`, whose `AssemblyAiModelBundle` serves it
+for that provider alone (`LlmModelBundle.transcriptionModelByProvider()`); the gateway sends a
+speech-to-text config of `ASSEMBLYAI` there and every other one to the OpenAI-compatible transcription.
+The Spring apps take the bundle beside our standard models; with `LlmGatewayBuilder`, add
+`.modelBundle(AssemblyAiModelBundle.create())`. Everything but OpenAI, Anthropic,
 Azure OpenAI and Gemini is served by the OpenAI-compatible chat model, which the apps
 register as the default for the whole enum — so another compatible vendor is
 one enum constant, not new wiring.
