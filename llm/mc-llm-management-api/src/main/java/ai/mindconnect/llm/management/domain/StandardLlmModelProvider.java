@@ -65,11 +65,13 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
             Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION, LlmCapability.DOCUMENTS,
             LlmCapability.AUDIO_INPUT)),
     /**
-     * AssemblyAI, speech-to-text only, through its own pre-recorded API rather than the
-     * OpenAI-compatible one; its model lives in {@code mc-llm-model-assemblyai}. The EU region is
-     * {@code https://api.eu.assemblyai.com}, which a config sets as its base URL.
+     * AssemblyAI, speech-to-text only, through its own APIs rather than the OpenAI-compatible one;
+     * its models live in {@code mc-llm-model-assemblyai}. No default base URL: the config's model
+     * picks the interface, Sync STT ({@code https://sync.assemblyai.com}) or pre-recorded
+     * ({@code https://api.assemblyai.com}), and with it the host. For the EU a config sets
+     * {@code https://sync.eu.assemblyai.com} or {@code https://api.eu.assemblyai.com}.
      */
-    ASSEMBLYAI("https://api.assemblyai.com", Set.of(), SpeechParams.ASSEMBLYAI_TRANSCRIPTION);
+    ASSEMBLYAI(null, Set.of(), SpeechParams.ASSEMBLYAI_TRANSCRIPTION);
 
     private final String defaultBaseUrl;
     private final Set<LlmCapability> defaultCapabilities;
@@ -256,8 +258,9 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
          */
         static final List<AdditionalParamSpec> ASSEMBLYAI_TRANSCRIPTION = List.of(
                 AdditionalParamSpec.text("language", "Language",
-                        "Language code of the speech (de, en, en_us). Leave empty to let AssemblyAI "
-                                + "detect it — on short utterances naming it is more reliable.",
+                        "Language code of the speech (de, en, en_uk). Leave empty to let AssemblyAI "
+                                + "detect it (the sync model universal-3-6-pro then just steers toward none) — "
+                                + "on short utterances naming it is more reliable.",
                         LlmConfigType.SPEECH_TO_TEXT));
 
         /** Both: for the providers that transcribe and speak. */

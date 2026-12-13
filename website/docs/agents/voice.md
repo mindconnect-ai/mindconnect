@@ -45,31 +45,41 @@ says which of the two it is.
 
 Speech-to-text can also go to [AssemblyAI](https://www.assemblyai.com/docs)
 (provider `ASSEMBLYAI`, speech to text only; the answer is still spoken by the
-`text-to-speech` config). A fresh installation is seeded with
-`assemblyai-speech-to-text`, the model `assemblyai-stt-3-7` behind
-`${ASSEMBLYAI_API_KEY}`, but the conversation keeps using `speech-to-text`
-until you switch it:
+`text-to-speech` config). The config's model picks AssemblyAI's interface:
+
+| Seeded config | Model | Interface | For |
+|---|---|---|---|
+| `assemblyai-voice-speech-to-text` | `universal-3-6-pro` | [Sync STT](https://www.assemblyai.com/docs/sync-stt/getting-started/transcribe-a-short-audio-file): one call per utterance | voice conversations |
+| `assemblyai-speech-to-text` | `assemblyai-stt-3-7` (or `universal-2`) | pre-recorded: upload, transcript, waiting for it | long recordings |
+
+Both use `${ASSEMBLYAI_API_KEY}`, and the conversation keeps using
+`speech-to-text` until you switch it:
 
 1. Set `ASSEMBLYAI_API_KEY` in the server's environment (or put the key into
    the config in the admin UI). For processing in the EU, set
-   `ASSEMBLYAI_BASE_URL` (or the config's Base URL) to
-   `https://api.eu.assemblyai.com`.
-2. Set `mindconnect.voice.speech-to-text` to `assemblyai-speech-to-text`,
+   `ASSEMBLYAI_SYNC_BASE_URL` to `https://sync.eu.assemblyai.com` and
+   `ASSEMBLYAI_BASE_URL` to `https://api.eu.assemblyai.com` (or the configs'
+   Base URL). A config without a base URL uses AssemblyAI's default host of
+   its interface.
+2. Set `mindconnect.voice.speech-to-text` to `assemblyai-voice-speech-to-text`,
    which moves the voice conversation only. To move every caller of
    `speech-to-text` (the chat's dictation and the transcription API too),
    make `speech-to-text` an alias instead: in **LLM Configs** set its
-   **Delegates To** to `assemblyai-speech-to-text`; its OpenAI settings are
-   then no longer used.
+   **Delegates To** to `assemblyai-voice-speech-to-text` (or to
+   `assemblyai-speech-to-text` for long files); its OpenAI settings are then
+   no longer used.
 3. Test the config with a recording in the config's Test dialog first.
 
-Each utterance is uploaded (`/v2/upload`), transcribed (`/v2/transcript`) and
-waited for: the first look after 250 ms, then twice as long each time up to
-3 s. AssemblyAI's pre-recorded API is built for files, not for a live turn, so
-expect more delay per utterance than with OpenAI's endpoint. The language of
-the `start` frame (or `mindconnect.voice.language`) is sent as
-`language_code`; without one AssemblyAI detects it, which is unreliable on
-short utterances. The config's model goes into `speech_models`
-(`assemblyai-stt-3-7` or `universal-2`).
+With the sync model each utterance is one `POST /v1/transcribe` to
+`sync.assemblyai.com`, the audio as it was recorded (WebM, M4A, Ogg/Opus and
+others), up to 20 minutes and 30 s of processing. The language of the `start`
+frame (or `mindconnect.voice.language`) is sent as `language_codes`
+(`de`, `en`, `en_uk`, … 34 codes); without one AssemblyAI steers toward no
+language and reports none. Its confidence goes through `min-confidence` like
+OpenAI's. With the pre-recorded models each utterance is uploaded, transcribed
+and waited for (first look after 250 ms, then up to every 3 s); that path is
+built for files and slower per utterance. There the language is sent as
+`language_code`, and without one AssemblyAI detects it.
 
 ## Connecting
 

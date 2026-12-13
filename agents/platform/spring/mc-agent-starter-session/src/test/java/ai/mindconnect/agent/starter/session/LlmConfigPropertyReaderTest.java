@@ -122,6 +122,17 @@ class LlmConfigPropertyReaderTest {
     }
 
     @Test
+    void an_assemblyai_config_needs_no_base_url_since_its_model_picks_the_host() {
+        List<LlmConfig> configs = LlmConfigPropertyReader.read(environment(Map.of(
+                "mindconnect.llm.configs.voice.provider", "assemblyai",
+                "mindconnect.llm.configs.voice.model", "universal-3-6-pro",
+                "mindconnect.llm.configs.voice.type", "speech-to-text")));
+
+        assertThat(configs.get(0).provider()).isEqualTo(StandardLlmModelProvider.ASSEMBLYAI);
+        assertThat(configs.get(0).baseUrl()).isNull();
+    }
+
+    @Test
     void a_missing_field_is_named_by_its_property() {
         assertThatThrownBy(() -> LlmConfigPropertyReader.read(environment(Map.of(
                 "mindconnect.llm.configs.luna.provider", "openai"))))

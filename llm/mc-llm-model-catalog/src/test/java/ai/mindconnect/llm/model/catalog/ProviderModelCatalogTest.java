@@ -69,9 +69,9 @@ class ProviderModelCatalogTest {
         ModelListing<ProviderModelCatalog.Model> listing = catalog.fetch(config);
 
         assertThat(listing.available()).isTrue();
-        assertThat(listing.baseUrl()).isEqualTo("https://api.assemblyai.com");
+        assertThat(listing.baseUrl()).as("the model's interface decides the host").isNull();
         assertThat(listing.models()).extracting(ProviderModelCatalog.Model::id)
-                .containsExactly("assemblyai-stt-3-7", "universal-2");
+                .containsExactly("universal-3-6-pro", "assemblyai-stt-3-7", "universal-2");
         assertThat(listing.models()).allMatch(model -> model.appliesTo(LlmConfigType.SPEECH_TO_TEXT)
                 && !model.appliesTo(LlmConfigType.CHAT));
         assertThat(ProviderModelCatalog.needsApiKey(StandardLlmModelProvider.ASSEMBLYAI)).isFalse();

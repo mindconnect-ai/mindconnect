@@ -15,8 +15,8 @@
     <name>mc-llm-model-assemblyai</name>
     <packaging>jar</packaging>
     <description>
-        Speech-to-text through AssemblyAI's pre-recorded transcription API: the
-        recording is uploaded, transcribed and waited for. Like the standard models
+        Speech-to-text through AssemblyAI: its Sync STT API in one call for the sync
+        model, its pre-recorded API (upload, transcript, waiting for it) for the others. Like the standard models
         it receives an endpoint and a resolved request; it knows no stored config.
     </description>
 

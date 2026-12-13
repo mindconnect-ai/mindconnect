@@ -19,8 +19,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * AssemblyAI in the config form: offered as a provider of speech-to-text configs only, prefilled
- * with its endpoint, its models in a dropdown, and only the language among its parameters.
+ * AssemblyAI in the config form: offered as a provider of speech-to-text configs only, without a
+ * prefilled endpoint since the model picks it, its models in a dropdown, and only the language among its parameters.
  */
 class LlmConfigFormAssemblyAiTest {
 
@@ -65,8 +65,8 @@ class LlmConfigFormAssemblyAiTest {
         UiFieldGroup group = LlmConfigFormComponent.baseGroup(new BaseSetting("SPEECH_TO_TEXT", "ASSEMBLYAI",
                 null, null, null), FORM, null, ModelChoice.ofRemote(models));
 
-        assertThat(field(group, "baseUrl").getValue()).isEqualTo("https://api.assemblyai.com");
-        assertThat(optionValues(field(group, "model"))).contains("assemblyai-stt-3-7", "universal-2");
+        assertThat(field(group, "baseUrl").getValue()).as("the model's interface decides the host").isNull();
+        assertThat(optionValues(field(group, "model"))).contains("universal-3-6-pro", "assemblyai-stt-3-7", "universal-2");
         assertThat(field(group, "apiKey")).as("a key is needed for the calls").isNotNull();
         assertThat(StandardLlmModelProvider.ASSEMBLYAI.additionalParams(LlmConfigType.SPEECH_TO_TEXT))
                 .extracting(spec -> spec.key()).containsExactly("language");

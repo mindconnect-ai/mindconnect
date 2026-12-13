@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The AssemblyAI adapter against a fake of its API: what it uploads and asks for, how it waits for
  * the transcript, and how each way of failing arrives.
  */
-class AssemblyAiTranscriptionModelTest {
+class AssemblyAiPreRecordedTranscriptionModelTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final byte[] AUDIO = "not really audio".getBytes(StandardCharsets.UTF_8);
@@ -106,8 +106,8 @@ class AssemblyAiTranscriptionModelTest {
         return new LlmModelEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
     }
 
-    private static AssemblyAiTranscriptionModel transcriptionModel(TranscriptPolling polling) {
-        return new AssemblyAiTranscriptionModel(new OkHttpClient(), MAPPER, polling);
+    private static AssemblyAiPreRecordedTranscriptionModel transcriptionModel(TranscriptPolling polling) {
+        return new AssemblyAiPreRecordedTranscriptionModel(new OkHttpClient(), MAPPER, polling);
     }
 
     private static LlmTranscriptionModelRequest recording(String model, String language) {
@@ -135,7 +135,7 @@ class AssemblyAiTranscriptionModelTest {
     @Test
     void theSpokenLanguageIsPassedAndWithoutOneAssemblyAiDetectsIt() throws IOException {
         answerReads(COMPLETED);
-        AssemblyAiTranscriptionModel model = transcriptionModel(QUICK);
+        AssemblyAiPreRecordedTranscriptionModel model = transcriptionModel(QUICK);
 
         model.transcribe(endpoint(), recording("assemblyai-stt-3-7", "en-US"));
         JsonNode named = MAPPER.readTree(transcriptRequest.get());
@@ -206,7 +206,7 @@ class AssemblyAiTranscriptionModelTest {
 
     @Test
     void aConfidenceOutsideOfZeroToOneIsClampedAndAMissingOneStaysUnknown() throws IOException {
-        assertThat(AssemblyAiTranscriptionModel.confidence(MAPPER.readTree("{\"confidence\":1.2}"))).isEqualTo(1.0);
-        assertThat(AssemblyAiTranscriptionModel.confidence(MAPPER.readTree("{\"confidence\":null}"))).isNull();
+        assertThat(AssemblyAiAnswer.confidence(MAPPER.readTree("{\"confidence\":1.2}"))).isEqualTo(1.0);
+        assertThat(AssemblyAiAnswer.confidence(MAPPER.readTree("{\"confidence\":null}"))).isNull();
     }
 }

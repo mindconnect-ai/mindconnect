@@ -14,7 +14,9 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * AssemblyAI as a model bundle: speech-to-text only, for the configs whose provider is
- * {@link #PROVIDER}. It has no chat model, and it leaves the transcription of every other provider
+ * {@link #PROVIDER}. The config's model picks the interface: a model of
+ * {@link AssemblyAiSyncTranscriptionModel#MODELS} goes through the one-call Sync STT API, every other one
+ * through the pre-recorded API. It has no chat model, and it leaves the transcription of every other provider
  * to the bundle that serves it. {@link #close()} stops the HTTP client of a bundle from
  * {@link #create()}; one built on a shared client is closed by the client's owner.
  */
@@ -24,11 +26,13 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
     public static final LlmModelProviderId PROVIDER = new LlmModelProviderId("ASSEMBLYAI");
 
     private final OkHttpClient http;
-    private final AssemblyAiTranscriptionModel transcriptionModel;
+    private final AssemblyAiPreRecordedTranscriptionModel preRecordedTranscriptionModel;
+    private final AssemblyAiSyncTranscriptionModel syncTranscriptionModel;
 
     public AssemblyAiModelBundle(OkHttpClient http, ObjectMapper json) {
         this.http = http;
-        this.transcriptionModel = new AssemblyAiTranscriptionModel(http, json, TranscriptPolling.DEFAULT);
+        this.preRecordedTranscriptionModel = new AssemblyAiPreRecordedTranscriptionModel(http, json, TranscriptPolling.DEFAULT);
+        this.syncTranscriptionModel = new AssemblyAiSyncTranscriptionModel(http, json);
     }
 
     /** On an HTTP client and a mapper of its own, for a program that has neither. */
@@ -53,7 +57,14 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
 
     @Override
     public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
-        return Map.of(PROVIDER, transcriptionModel);
+        LlmTranscriptionModel byModel = (endpoint, request) ->
+                transcriptionModelFor(request.model()).transcribe(endpoint, request);
+        return Map.of(PROVIDER, byModel);
+    }
+
+    /** The model that serves a config naming {@code model}. */
+    public LlmTranscriptionModel transcriptionModelFor(String model) {
+        return AssemblyAiSyncTranscriptionModel.serves(model) ? syncTranscriptionModel : preRecordedTranscriptionModel;
     }
 
     @Override

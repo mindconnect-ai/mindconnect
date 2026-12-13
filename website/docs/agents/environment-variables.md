@@ -227,7 +227,8 @@ a chat's copy.
 | `LM_STUDIO_BASE_URL` | `gemma-reader` | Where LM Studio listens (default `http://localhost:1234`) |
 | `SPEECH_TO_TEXT_MODEL` | `speech-to-text` | Override model id (default `whisper-1`) |
 | `SPEECH_TO_TEXT_BASE_URL` | `speech-to-text` | Where the transcription endpoint lives (default `https://api.openai.com`) — point it at Groq or a local Whisper server |
-| `ASSEMBLYAI_API_KEY` | `assemblyai-speech-to-text` | AssemblyAI key |
+| `ASSEMBLYAI_API_KEY` | `assemblyai-speech-to-text`, `assemblyai-voice-speech-to-text` | AssemblyAI key |
+| `ASSEMBLYAI_SYNC_BASE_URL` | `assemblyai-voice-speech-to-text` | AssemblyAI's Sync STT API (default `https://sync.assemblyai.com`); `https://sync.eu.assemblyai.com` processes in the EU |
 | `ASSEMBLYAI_BASE_URL` | `assemblyai-speech-to-text` | AssemblyAI's API (default `https://api.assemblyai.com`); `https://api.eu.assemblyai.com` processes in the EU |
 | `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` | `assemblyai-speech-to-text` | Override model id (default `assemblyai-stt-3-7`) |
 | `TEXT_TO_SPEECH_MODEL` | `text-to-speech` | Override model id (default `gpt-4o-mini-tts`) |

@@ -12,11 +12,17 @@ import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 class LlmModelProviderBaseUrlTest {
 
     @Test
-    void everyProviderButAzureHasAnEndpointOfItsOwn() {
+    void everyProviderButAzureAndAssemblyAiHasAnEndpointOfItsOwn() {
         for (LlmModelProvider provider : StandardLlmModelProvider.values()) {
             if (provider == StandardLlmModelProvider.AZURE_OPENAI) {
                 assertThat(provider.defaultBaseUrl())
                         .as("an Azure endpoint is the customer's own resource")
+                        .isNull();
+                continue;
+            }
+            if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
+                assertThat(provider.defaultBaseUrl())
+                        .as("AssemblyAI's host depends on the model's interface, which its adapter knows")
                         .isNull();
                 continue;
             }

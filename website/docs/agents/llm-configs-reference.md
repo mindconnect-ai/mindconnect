@@ -35,6 +35,7 @@ resolve from environment variables), see
 | `openai-embeddings` | OpenAI, `EMBEDDING` | `text-embedding-3-small` | `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL` |
 | `speech-to-text` | OpenAI, `SPEECH_TO_TEXT` | `whisper-1` | `OPENAI_API_KEY`, `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL` |
 | `assemblyai-speech-to-text` | AssemblyAI, `SPEECH_TO_TEXT` | `assemblyai-stt-3-7` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`, `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` — not used unless `speech-to-text` points at it |
+| `assemblyai-voice-speech-to-text` | AssemblyAI Sync STT, `SPEECH_TO_TEXT` | `universal-3-6-pro` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_SYNC_BASE_URL` — one call per utterance, for the voice conversation once it is pointed there |
 | `text-to-speech` | OpenAI, `TEXT_TO_SPEECH` | `gpt-4o-mini-tts`, voice `nova` | `OPENAI_API_KEY`, `TEXT_TO_SPEECH_BASE_URL`, `TEXT_TO_SPEECH_MODEL` |
 
 :::info `agent-default` is the default

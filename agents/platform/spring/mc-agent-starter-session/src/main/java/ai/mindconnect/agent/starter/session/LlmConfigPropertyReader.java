@@ -112,7 +112,8 @@ final class LlmConfigPropertyReader {
         if (entry.model() == null || entry.model().isBlank()) {
             throw new IllegalStateException(key + ".model is missing");
         }
-        if (entry.baseUrl() == null && provider.defaultBaseUrl() == null) {
+        if (entry.baseUrl() == null && provider.defaultBaseUrl() == null
+                && provider != StandardLlmModelProvider.ASSEMBLYAI) {
             throw new IllegalStateException(key + ".base-url is missing: " + provider.id() + " has no default");
         }
         // The type first: it sets the sampling defaults of its kind, which the entry may then override.

@@ -3,7 +3,7 @@ package ai.mindconnect.llm.model.assemblyai;
 import java.time.Duration;
 
 /**
- * How {@link AssemblyAiTranscriptionModel} waits for a transcript AssemblyAI works on: a short first
+ * How {@link AssemblyAiPreRecordedTranscriptionModel} waits for a transcript AssemblyAI works on: a short first
  * wait, since a spoken utterance of a few seconds is often done by then, doubling up to the longest
  * wait, which keeps a long recording well below the API's limit of 60 reads a minute, and the time
  * after which it gives up.

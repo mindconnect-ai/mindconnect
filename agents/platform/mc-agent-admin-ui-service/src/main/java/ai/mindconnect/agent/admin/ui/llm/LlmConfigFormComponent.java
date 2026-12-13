@@ -326,6 +326,10 @@ final class LlmConfigFormComponent implements UiComponent {
 
     private static String baseUrlHint(LlmModelProvider provider, boolean listable) {
         if (provider == null) return "Filled in once a provider is picked; override it for a proxy.";
+        if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
+            return "Empty: AssemblyAI's endpoint for the model's interface. For the EU "
+                    + "https://sync.eu.assemblyai.com (universal-3-6-pro) or https://api.eu.assemblyai.com (the others).";
+        }
         if (provider.defaultBaseUrl() == null) {
             return "Your Azure resource, e.g. https://my-resource.openai.azure.com";
         }
@@ -348,7 +352,7 @@ final class LlmConfigFormComponent implements UiComponent {
         return UiField.text("model", "Model", model)
                 .asEditable()
                 .hint(type == LlmConfigType.SPEECH_TO_TEXT
-                        ? "e.g. whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe; AssemblyAI: assemblyai-stt-3-7"
+                        ? "e.g. whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe; AssemblyAI: universal-3-6-pro (one call), assemblyai-stt-3-7"
                         : "e.g. gpt-4o, gpt-5, claude-sonnet-4-6");
     }
 
@@ -406,7 +410,7 @@ final class LlmConfigFormComponent implements UiComponent {
         if (hasModel && !listed) options.add(keptModel(model, "not in the provider's list"));
         String hint = options.size() == 1
                 ? catalog.baseUrl() + " lists no " + what(type) + " models."
-                : "Served by " + catalog.baseUrl() + " right now.";
+                : catalog.baseUrl() == null ? "The provider's models." : "Served by " + catalog.baseUrl() + " right now.";
         return UiField.select("model", "Model", hasModel ? model : "", options)
                 .asEditable()
                 .hint(hint)

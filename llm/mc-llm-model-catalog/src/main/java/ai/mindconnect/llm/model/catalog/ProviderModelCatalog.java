@@ -39,11 +39,14 @@ public class ProviderModelCatalog {
     static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
     /**
-     * AssemblyAI publishes no model listing; these are the pre-recorded models its documentation names
-     * as current (2026-12): {@code assemblyai-stt-3-7}, the recommended one with 32 languages, and
+     * AssemblyAI publishes no model listing; these are the models its documentation names as current
+     * (2026-12): {@code universal-3-6-pro} of the Sync STT API, one call for a short utterance, and the
+     * pre-recorded {@code assemblyai-stt-3-7}, the recommended one with 32 languages, and
      * {@code universal-2} with 99.
      */
     static final List<Model> ASSEMBLYAI_MODELS = List.of(
+            Model.of("universal-3-6-pro", "universal-3-6-pro (sync, for conversations, 34 language codes)",
+                    LlmConfigType.SPEECH_TO_TEXT),
             Model.of("assemblyai-stt-3-7", "assemblyai-stt-3-7 (recommended, 32 languages)", LlmConfigType.SPEECH_TO_TEXT),
             Model.of("universal-2", "universal-2 (99 languages)", LlmConfigType.SPEECH_TO_TEXT));
 
@@ -106,13 +109,13 @@ public class ProviderModelCatalog {
         }
         LlmModelProvider provider = config.provider();
         String baseUrl = normalise(provider.baseUrlOr(config.baseUrl()));
+        if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
+            return new ModelListing<>(baseUrl, ASSEMBLYAI_MODELS, null);
+        }
         if (baseUrl == null || HttpUrl.parse(baseUrl) == null) {
             // "localhost:11434" or "api.mistral.ai" typed without a scheme —
             // OkHttp would throw on it, and the form should say why instead.
             return ModelListing.unavailable(baseUrl, "not a URL — it has to start with http:// or https://");
-        }
-        if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
-            return new ModelListing<>(baseUrl, ASSEMBLYAI_MODELS, null);
         }
         String apiKey = config.apiKey();
         if (needsApiKey(provider) && (apiKey == null || apiKey.isBlank())) {
