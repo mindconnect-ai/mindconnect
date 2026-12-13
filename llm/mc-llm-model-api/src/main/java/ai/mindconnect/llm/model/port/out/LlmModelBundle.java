@@ -44,6 +44,15 @@ public interface LlmModelBundle extends AutoCloseable {
         return Optional.empty();
     }
 
+    /**
+     * Speech models that serve only the providers they are keyed by, such as AssemblyAI: a text-to-speech
+     * config of such a provider goes through its model here, a config of any other provider through
+     * {@link #speech()}.
+     */
+    default Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+        return Map.of();
+    }
+
     /** Nothing to release unless an implementation holds something. */
     @Override
     default void close() {

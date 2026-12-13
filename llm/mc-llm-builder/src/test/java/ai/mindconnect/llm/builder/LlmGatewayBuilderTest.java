@@ -17,6 +17,7 @@ import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
@@ -152,6 +153,35 @@ class LlmGatewayBuilderTest {
 
         assertThat(llm.transcriptionGateway().transcribe(LlmTranscriptionGatewayRequest.of("assemblyai",
                 new byte[]{1}, "speech.webm", "audio/webm")).text()).isEqualTo("assemblyai-stt-3-7");
+    }
+
+    @Test
+    void aModelBundleWithASpeechModelOfOneProviderSpeaksForThatProvidersConfigAndTheOtherModelForTheRest() {
+        LlmSpeechModel assemblyAi = (endpoint, request) -> new LlmSpeechResult("assemblyai".getBytes(), "audio/mpeg");
+        LlmModelBundle assemblyAiBundle = new LlmModelBundle() {
+            @Override
+            public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+                return Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi);
+            }
+        };
+        LlmGatewayBundle llm = new LlmGatewayBuilder()
+                .modelBundle(assemblyAiBundle)
+                .speech((endpoint, request) -> new LlmSpeechResult("openai".getBytes(), "audio/mpeg"))
+                .config(LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-tts-1-1")
+                        .withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key"))
+                .config(LlmConfig.of("voice", StandardLlmModelProvider.OPENAI, "gpt-4o-mini-tts")
+                        .withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key"))
+                .build();
+
+        assertThat(llm.speechGateway().synthesize(LlmSpeechGatewayRequest.of("assemblyai", "Hi")).audio())
+                .asString().isEqualTo("assemblyai");
+        assertThat(llm.speechGateway().synthesize(LlmSpeechGatewayRequest.of("voice", "Hi")).audio())
+                .asString().isEqualTo("openai");
     }
 
     @Test

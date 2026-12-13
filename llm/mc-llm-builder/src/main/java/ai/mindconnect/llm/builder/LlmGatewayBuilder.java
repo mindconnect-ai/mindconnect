@@ -71,6 +71,7 @@ public final class LlmGatewayBuilder {
 
     private final Map<LlmModelProviderId, LlmChatModel> chatModelByProvider = new LinkedHashMap<>();
     private final Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider = new LinkedHashMap<>();
+    private final Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider = new LinkedHashMap<>();
     private final List<LlmModelBundle> modelBundles = new ArrayList<>();
     private final List<LlmConfig> configs = new ArrayList<>();
     private final Map<String, String> settings = new LinkedHashMap<>(Map.of(PERSISTENCE, "memory"));
@@ -95,7 +96,7 @@ public final class LlmGatewayBuilder {
 
     /**
      * Where the chat models come from, such as {@code StandardLlmModelBundle.create()}, and the
-     * transcription models that serve one provider only, such as {@code AssemblyAiModelBundle.create()}; the
+     * transcription and speech models that serve one provider only, such as {@code AssemblyAiModelBundle.create()}; the
      * gateway bundle closes each when it is closed. A later one wins for a provider an earlier one
      * also serves.
      */
@@ -103,6 +104,7 @@ public final class LlmGatewayBuilder {
         for (LlmModelBundle given : bundle) {
             chatModelByProvider.putAll(given.chatModel());
             transcriptionModelByProvider.putAll(given.transcriptionModelByProvider());
+            speechModelByProvider.putAll(given.speechModelByProvider());
             modelBundles.add(given);
         }
         return this;
@@ -209,7 +211,8 @@ public final class LlmGatewayBuilder {
         registry.provide(SettingSource.class, () -> SettingSource.of(source));
         settingValues.forEach(value -> value.accept(registry));
         registry.install(Plugin.of("llm-gateway-builder", new GivenParts(
-                new GivenModelBundle(chatModelByProvider, embedding, transcription, transcriptionModelByProvider, speech),
+                new GivenModelBundle(chatModelByProvider, embedding, transcription, transcriptionModelByProvider, speech,
+                        speechModelByProvider),
                 scope, secretResolver, dataSource, configRepository, priceRepository, List.copyOf(configs))));
         switch (settings.get(PERSISTENCE)) {
             case "file" -> StorePlugins.file().forEach(registry::install);

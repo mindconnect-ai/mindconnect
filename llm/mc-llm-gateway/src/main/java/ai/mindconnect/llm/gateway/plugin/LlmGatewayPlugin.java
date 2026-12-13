@@ -56,9 +56,11 @@ public final class LlmGatewayPlugin implements Plugin {
                     registry.get(LlmConfigRepository.class), modelBundle.transcription().orElse(null),
                     modelBundle.transcriptionModelByProvider(), registry.get(SecretResolver.class)));
         }
-        modelBundle.speech().ifPresent(speech -> registry.provide(LlmSpeechGateway.class,
-                () -> new DefaultLlmSpeechGateway(registry.get(LlmConfigRepository.class), speech,
-                        registry.get(SecretResolver.class))));
+        if (modelBundle.speech().isPresent() || !modelBundle.speechModelByProvider().isEmpty()) {
+            registry.provide(LlmSpeechGateway.class, () -> new DefaultLlmSpeechGateway(
+                    registry.get(LlmConfigRepository.class), modelBundle.speech().orElse(null),
+                    modelBundle.speechModelByProvider(), registry.get(SecretResolver.class)));
+        }
     }
 
     @Override

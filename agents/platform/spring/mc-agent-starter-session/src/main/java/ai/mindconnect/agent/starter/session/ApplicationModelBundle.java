@@ -19,8 +19,8 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
  * Our models together with the model bundles the application declares as beans, as the one bundle the
  * gateway takes: a provider of the application's own is served beside ours, and a later bundle wins for
  * a provider an earlier one also serves, as in {@code LlmGatewayBuilder.modelBundle}. Embeddings,
- * transcription and speech come from the first bundle that has them; a transcription model of a single
- * provider, such as AssemblyAI's, from the last bundle that names the provider. Only ours are closed here:
+ * transcription and speech come from the first bundle that has them; a transcription or speech model of a
+ * single provider, such as AssemblyAI's, from the last bundle that names the provider. Only ours are closed here:
  * the application's own are beans, and the context closes them.
  *
  * @param ourBundles the standard models first, then the ones of a single provider
@@ -38,6 +38,13 @@ record ApplicationModelBundle(List<LlmModelBundle> ourBundles, List<LlmModelBund
     public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
         Map<LlmModelProviderId, LlmTranscriptionModel> byProvider = new LinkedHashMap<>();
         all().forEach(bundle -> byProvider.putAll(bundle.transcriptionModelByProvider()));
+        return Map.copyOf(byProvider);
+    }
+
+    @Override
+    public Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+        Map<LlmModelProviderId, LlmSpeechModel> byProvider = new LinkedHashMap<>();
+        all().forEach(bundle -> byProvider.putAll(bundle.speechModelByProvider()));
         return Map.copyOf(byProvider);
     }
 
