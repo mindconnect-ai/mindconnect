@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -217,6 +218,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
     @Override
     public <T> T get(Class<T> type) {
         return registry.get(type);
+    }
+
+    /** What the registry provides of {@code type}, if anything. */
+    @Override
+    public <T> Optional<T> find(Class<T> type) {
+        return registry.find(type);
     }
 
     @Override

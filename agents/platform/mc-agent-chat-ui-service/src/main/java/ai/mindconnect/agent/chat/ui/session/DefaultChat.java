@@ -17,7 +17,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.plugin.PluginRegistry;
 
 import java.util.List;
 import java.util.Optional;
@@ -44,15 +43,15 @@ public final class DefaultChat {
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
     private final SessionStarter sessionStarter;
-    private final PluginRegistry registry;
+    private final Optional<AccessGuard> accessGuard;
     private final ChatSetup setup;
 
     public DefaultChat(AgentManagement agentManagement, SessionManagement sessionManagement, SessionStarter sessionStarter,
-                       PluginRegistry registry, ChatSetup setup) {
+                       Optional<AccessGuard> accessGuard, ChatSetup setup) {
         this.agentManagement = agentManagement;
         this.sessionManagement = sessionManagement;
         this.sessionStarter = sessionStarter;
-        this.registry = registry;
+        this.accessGuard = accessGuard;
         this.setup = setup;
     }
 
@@ -90,7 +89,7 @@ public final class DefaultChat {
     }
 
     private boolean usable(String name) {
-        return registry.find(AccessGuard.class)
+        return accessGuard
                 .map(guard -> guard.allows(AccessAction.USE, AccessResource.LlmConfig.of(name)))
                 .orElse(true);
     }

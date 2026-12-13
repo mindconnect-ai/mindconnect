@@ -1,29 +1,28 @@
 package ai.mindconnect.agent.chat.ui.common;
 
-import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
-import ai.mindconnect.plugin.PluginRegistry;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 /** Chat UI: the tools the chat offers to switch on, by group, and every tool the registry knows. */
 public final class ChatToolCatalog {
 
     private final ToolRegistry toolRegistry;
-    private final PluginRegistry registry;
+    private final Supplier<Set<String>> offeredPluginTools;
 
-    public ChatToolCatalog(ToolRegistry toolRegistry, PluginRegistry registry) {
+    public ChatToolCatalog(ToolRegistry toolRegistry, Supplier<Set<String>> offeredPluginTools) {
         this.toolRegistry = toolRegistry;
-        this.registry = registry;
+        this.offeredPluginTools = offeredPluginTools;
     }
 
     public TreeMap<String, Set<String>> byGroup() {
-        return ToolPickerComponent.offeredByGroup(toolRegistry, PluginTool.offeredNames(registry));
+        return ToolPickerComponent.offeredByGroup(toolRegistry, offeredPluginTools.get());
     }
 
     public Set<String> names() {

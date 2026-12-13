@@ -12,7 +12,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.plugin.PluginRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,12 +29,12 @@ public final class SubAgentTest {
 
     private final SessionManagement sessionManagement;
     private final SessionTurnService sessionTurnService;
-    private final PluginRegistry registry;
+    private final TurnService turnService;
 
-    public SubAgentTest(SessionManagement sessionManagement, SessionTurnService sessionTurnService, PluginRegistry registry) {
+    public SubAgentTest(SessionManagement sessionManagement, SessionTurnService sessionTurnService, TurnService turnService) {
         this.sessionManagement = sessionManagement;
         this.sessionTurnService = sessionTurnService;
-        this.registry = registry;
+        this.turnService = turnService;
     }
 
     public ChatSubAgentTestComponent.Result run(ManagedSession chat, ManagedAgent def, String message) {
@@ -47,7 +46,7 @@ public final class SubAgentTest {
             test = sessionManagement.createSession(spec);
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             TurnId turn = sessionTurnService.submit(test.id(), List.of(new ContentPart.Text(message)), TurnListener.NOBODY);
-            Turn stood = registry.get(TurnService.class).awaitStandstill(turn, TIMEOUT);
+            Turn stood = turnService.awaitStandstill(turn, TIMEOUT);
             if (!stood.standsStill()) {
                 sessionTurnService.cancel(test.id());
                 return ChatSubAgentTestComponent.Result.failed(

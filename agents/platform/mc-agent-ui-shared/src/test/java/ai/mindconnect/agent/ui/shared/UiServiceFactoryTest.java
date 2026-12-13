@@ -189,6 +189,20 @@ class UiServiceFactoryTest {
                 .get(Doors.class)).hasMessageContaining(WorkflowDataRepository.class.getName());
     }
 
+    @Test
+    void made_of_values_alone_it_takes_the_parameters_and_the_doors_from_the_values_and_nothing_from_a_registry() {
+        registry.provide(Mailer.class, () -> new Mailer() { });
+        LlmConfigService door = stub(LlmConfigService.class);
+        WorkflowDataRepository workflowDoor = stub(WorkflowDataRepository.class);
+        UiServiceFactory factory = UiServiceFactory.of(List.of(UiServiceFactory.class.getPackageName()),
+                Map.of(Clock.class, Clock.systemUTC(), Store.class, HOSTED, LlmConfigService.class, door,
+                        WorkflowDataRepository.class, workflowDoor));
+
+        assertThat(factory.get(Screen.class).store).isSameAs(HOSTED);
+        assertThat(factory.get(Doors.class).llmConfigService).isSameAs(door);
+        assertThat(factory.get(Optionals.class).mailer).isEmpty();
+    }
+
     private static <T> T stub(Class<T> type) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) ->
                 method.getName().equals("equals") ? proxy == args[0] : method.getName().equals("hashCode")

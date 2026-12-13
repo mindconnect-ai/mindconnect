@@ -13,7 +13,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiList;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -33,12 +32,12 @@ final class SubAgentCardFactory {
     private static final Logger log = LoggerFactory.getLogger(SubAgentCardFactory.class);
 
     private final SessionManagement sessionManagement;
-    private final PluginRegistry registry;
+    private final TurnService turnService;
     private final ObjectMapper objectMapper;
 
-    SubAgentCardFactory(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper) {
+    SubAgentCardFactory(SessionManagement sessionManagement, TurnService turnService, ObjectMapper objectMapper) {
         this.sessionManagement = sessionManagement;
-        this.registry = registry;
+        this.turnService = turnService;
         this.objectMapper = objectMapper;
     }
 
@@ -56,7 +55,7 @@ final class SubAgentCardFactory {
 
             @Override
             public boolean cancelled(TurnMessage message) {
-                return Optional.ofNullable(message.turnId()).flatMap(registry.get(TurnService.class)::findTurn)
+                return Optional.ofNullable(message.turnId()).flatMap(turnService::findTurn)
                         .filter(turn -> turn.status() == TurnStatus.CANCELLED).isPresent();
             }
         };
@@ -118,7 +117,6 @@ final class SubAgentCardFactory {
     }
 
     private Optional<Turn> lastTurn(SessionId session, List<ManagedMessage> history) {
-        TurnService turnService = registry.get(TurnService.class);
         return turnService.findUnfinishedTurn(session).or(() -> history.stream()
                 .max(Comparator.comparingLong(ManagedMessage::sequence))
                 .map(last -> last.message().turnId())

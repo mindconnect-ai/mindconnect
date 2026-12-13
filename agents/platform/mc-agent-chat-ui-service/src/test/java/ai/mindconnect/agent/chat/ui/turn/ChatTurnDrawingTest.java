@@ -119,7 +119,7 @@ class ChatTurnDrawingTest {
     private final CountDownLatch holdMayFinish = new CountDownLatch(1);
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
-    private final ChatStreamBusRegistry streamBusRegistry = new ChatStreamBusRegistry();
+    private ChatStreamBusRegistry streamBusRegistry;
     private ManagementRuntime runtime;
     private final UiSession uiSession = UiSession.inMemory();
     private ChatUiFixture fixture;
@@ -134,6 +134,8 @@ class ChatTurnDrawingTest {
 
     private void start(ManagementRuntimeBuilder builder) {
         registry = new DefaultPluginRegistry();
+        registry.provide(ai.mindconnect.filestore.port.out.FileStore.class,
+                () -> mock(ai.mindconnect.filestore.port.out.FileStore.class));
         runtime = builder.registry(registry).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
                 .tool(Tool.of(new ToolDefinition("slow", "Takes its time.", Map.of("type", "object")), arguments -> {
                     slowRuns.countDown();
@@ -162,11 +164,9 @@ class ChatTurnDrawingTest {
                 .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        var sessionTurnService = new SessionTurnService(registry);
-        var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
-        fixture = new ChatUiFixture(registry, sessionTurnService, mock(SessionStarter.class),
-                runtime.in(Scope.local()).sessionManagement(), json, streamBusRegistry,
+        fixture = new ChatUiFixture(runtime, registry, mock(SessionStarter.class),
                 mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
+        streamBusRegistry = fixture.streamBusRegistry;
         turn = fixture.turn;
         turnActions = fixture.runningTurn;
         chat = runtime.in(Scope.local()).sessionManagement().createSession(SessionSpec.of(ALICE, OPERATOR)).id();
@@ -177,6 +177,7 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         holdMayFinish.countDown();
         helperMayAnswer.countDown();
+        fixture.chatUi.close();
         runtime.close();
     }
 

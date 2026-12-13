@@ -31,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -72,7 +73,7 @@ class ChatUiEndpointsOverHttpTest {
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
     @Autowired SessionFileService sessionFiles;
-    @Autowired RunningTurnStreamRegistry runningTurnStreamRegistry;
+    @Autowired ChatUi chatUi;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;
 
@@ -172,6 +173,7 @@ class ChatUiEndpointsOverHttpTest {
         AtomicBoolean stopped = new AtomicBoolean();
         var ownHandle = new RunningTurnStreamRegistry.Handle(own, null, "Agent", "/chat", Instant.now(), () -> stopped.set(true));
         var foreignHandle = new RunningTurnStreamRegistry.Handle(foreign, null, "Agent", "/chat", Instant.now(), () -> { });
+        var runningTurnStreamRegistry = chatUi.get(RunningTurnStreamRegistry.class);
         runningTurnStreamRegistry.register(ownHandle);
         runningTurnStreamRegistry.register(foreignHandle);
         try {

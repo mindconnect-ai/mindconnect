@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.port.in;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.scope.Scope;
@@ -75,6 +76,9 @@ public interface ManagementRuntime extends AutoCloseable {
 
     /** What a plugin of the runtime provides of {@code type}; that nothing provides it is an error. */
     <T> T get(Class<T> type);
+
+    /** What a plugin of the runtime provides of {@code type}, if any provides it. */
+    <T> Optional<T> find(Class<T> type);
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.StreamBus;
@@ -22,7 +23,6 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiEventSink;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,31 +42,29 @@ public final class ChatStreamPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(ChatStreamPublisher.class);
 
-    private final PluginRegistry registry;
     private final SessionManagement sessionManagement;
+    private final SessionService sessionService;
+    private final TurnService turnService;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final ChatStreamBusRegistry streamBusRegistry;
     private final SessionTurnService sessionTurnService;
     private final ChatConversationLoader conversationLoader;
     private final ObjectMapper objectMapper;
-    private final SessionService sessionService;
 
-    public ChatStreamPublisher(PluginRegistry registry, SessionManagement sessionManagement,
-                               RunningTurnStreamRegistry runningTurnStreamRegistry,
-                      ChatStreamBusRegistry streamBusRegistry, SessionTurnService sessionTurnService,
-                      ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
-        this.registry = registry;
-        this.sessionManagement = sessionManagement;
+    public ChatStreamPublisher(ChatRuntime runtime, RunningTurnStreamRegistry runningTurnStreamRegistry,
+                               ChatStreamBusRegistry streamBusRegistry, SessionTurnService sessionTurnService,
+                               ChatConversationLoader conversationLoader, ObjectMapper objectMapper) {
+        this.sessionManagement = runtime.sessionManagement();
+        this.sessionService = runtime.sessionService();
+        this.turnService = runtime.turnService();
         this.runningTurnStreamRegistry = runningTurnStreamRegistry;
         this.streamBusRegistry = streamBusRegistry;
         this.sessionTurnService = sessionTurnService;
         this.conversationLoader = conversationLoader;
         this.objectMapper = objectMapper;
-        this.sessionService = registry.get(SessionService.class);
     }
 
     public void watchSessions() {
-        var turnService = registry.get(TurnService.class);
         streamBusRegistry.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
                 .map(chat -> new ChatSessionTreeWatcher(sessionService, turnService, chat, publisherOf(chat)))
                 .orElse(null));
@@ -98,7 +96,7 @@ public final class ChatStreamPublisher {
     }
 
     boolean callsClosed(SessionId chat, TurnId turn) {
-        return TurnHistory.allToolCallDone(registry.get(TurnService.class).getMessages(chat, turn));
+        return TurnHistory.allToolCallDone(turnService.getMessages(chat, turn));
     }
 
     ChatConversationComponent storedConversation(SessionId chat) {
@@ -168,9 +166,8 @@ public final class ChatStreamPublisher {
         TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBusRegistry, objectMapper, chat, turn, handle,
                 conversationLoader.load(session, agent));
         if (late) {
-            var turns = registry.get(TurnService.class);
-            drawing.join(turns.getMessages(chat, turn));
-            turns.findTurn(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
+            drawing.join(turnService.getMessages(chat, turn));
+            turnService.findTurn(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
         } else {
             drawing.begin();
         }

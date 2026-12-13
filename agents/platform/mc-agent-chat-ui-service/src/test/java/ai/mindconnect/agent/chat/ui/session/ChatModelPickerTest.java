@@ -47,6 +47,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -98,19 +99,19 @@ class ChatModelPickerTest {
     @BeforeEach
     void setUp() {
         PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(FileStore.class, () -> mock(FileStore.class));
         registry.provide(AccessGuard.class, () -> guard);
         runtime = new ManagementRuntimeBuilder().modelGateway(model).registry(registry)
                 .dataDirectory(dir).without(SessionTitleGeneratorPlugin.class).build();
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
-        fixture = new ChatUiFixture(registry, new SessionTurnService(registry), mock(SessionStarter.class),
-                sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                new ChatStreamBusRegistry(), configs);
+        fixture = new ChatUiFixture(runtime, registry, mock(SessionStarter.class), configs);
     }
 
     @AfterEach
     void close() {
+        fixture.chatUi.close();
         runtime.close();
     }
 
