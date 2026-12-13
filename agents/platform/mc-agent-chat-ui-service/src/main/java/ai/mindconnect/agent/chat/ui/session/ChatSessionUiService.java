@@ -62,14 +62,24 @@ public class ChatSessionUiService {
 
     @UiGet("/sessions/{sessionId}")
     public UiResponse getSession(String sessionId, @UiValue UserId user, UiSession uiSession) {
+        return getSession(sessionId, user, ChatShellComponent.History.CHAT, uiSession);
+    }
+
+    public UiResponse getSession(String sessionId, UserId user, ChatShellComponent.History history,
+                                 UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user,
-                session -> shell(session, lifecycle.historyOf(user, session), uiSession));
+                session -> shell(session, lifecycle.historyOf(user, session), history, uiSession));
     }
 
     @UiPost("/agents/{agentId}/sessions")
     public UiResponse startSession(String agentId, @UiValue UserId user, UiSession uiSession) {
-        return UiResponse.page(lifecycle.start(AgentId.of(agentId), user, ManagedSession.CHAT)
-                .map(session -> shell(session, lifecycle.historyOf(user, session), uiSession)));
+        return startSession(AgentId.of(agentId), user, ManagedSession.CHAT, ChatShellComponent.History.CHAT, uiSession);
+    }
+
+    public UiResponse startSession(AgentId agentId, UserId user, String sessionType,
+                                   ChatShellComponent.History history, UiSession uiSession) {
+        return UiResponse.page(lifecycle.start(agentId, user, sessionType)
+                .map(session -> shell(session, lifecycle.historyOf(user, session), history, uiSession)));
     }
 
     @UiGet("/sessions/{sessionId}/rename")
@@ -107,7 +117,11 @@ public class ChatSessionUiService {
     }
 
     UiPage shell(ManagedSession session, List<ManagedSession> sessions, UiSession uiSession) {
-        return shellPage.page(session, sessions, ChatShellComponent.History.CHAT,
-                ChatVisitTracker.remember(uiSession, session.id()));
+        return shell(session, sessions, ChatShellComponent.History.CHAT, uiSession);
+    }
+
+    private UiPage shell(ManagedSession session, List<ManagedSession> sessions, ChatShellComponent.History history,
+                         UiSession uiSession) {
+        return shellPage.page(session, sessions, history, ChatVisitTracker.remember(uiSession, session.id()));
     }
 }
