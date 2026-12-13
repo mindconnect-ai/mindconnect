@@ -102,19 +102,18 @@ public final class ChatUi implements AutoCloseable {
                 runningTurnStreamRegistry, streamBusRegistry, sessionFileService, setup);
         ChatStreamPublisher streamPublisher = new ChatStreamPublisher(chatRuntime, runningTurnStreamRegistry,
                 streamBusRegistry, sessionTurnService, conversationLoader, objectMapper);
-        ChatTurnControl turnControl = new ChatTurnControl(sessionManagement, sessionTurnService, streamBusRegistry,
-                conversationLoader, streamPublisher);
+        ChatTurnControl turnControl = new ChatTurnControl(chatRuntime, streamBusRegistry, conversationLoader,
+                streamPublisher);
 
         DefaultChat defaultChat = new DefaultChat(agentManagement, sessionManagement, input.sessionStarter(),
                 accessGuard, setup);
         ChatSessionLifecycle lifecycle = new ChatSessionLifecycle(sessionManagement, defaultChat);
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
-        ChatShellPage shellPage = new ChatShellPage(sessionManagement, agentManagement, conversationLoader,
-                streamBusRegistry, sessionTurnService, setup);
+        ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader, streamBusRegistry, setup);
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, sessionFileService,
                 runningTurnStreamRegistry, setup);
-        SubAgentTest subAgentTest = new SubAgentTest(sessionManagement, sessionTurnService, chatRuntime.turnService());
+        SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
         ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement, subAgentTest);
         ChatDirectoryDialog directoryDialog = new ChatDirectoryDialog(workingDirBrowser, input.sessionDirectoryChange(),
                 directoryPolicy, composer);
@@ -124,8 +123,7 @@ public final class ChatUi implements AutoCloseable {
                 sessionManagement);
         this.chatSettingsUiService = new ChatSettingsUiService(ownership, agentCopyEditor, shellPage, lifecycle);
         this.turnUiService = new TurnUiService(ownership, turnControl);
-        this.runningTurnUiService = new RunningTurnUiService(sessionTurnService, streamBusRegistry, ownership,
-                streamPublisher, turnControl);
+        this.runningTurnUiService = new RunningTurnUiService(ownership, turnControl);
         this.chatStreamUiService = new ChatStreamUiService(runningTurnStreamRegistry, streamBusRegistry, ownership);
         this.chatToolUiService = new ChatToolUiService(ownership, toolDialog);
         this.subAgentUiService = new SubAgentUiService(ownership, toolDialog);

@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.chat.ui.session;
 
+import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatSessionTreeWatcher;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
@@ -15,6 +15,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -28,21 +29,20 @@ import java.util.Map;
 /** Chat UI: the shell page, the user's chats beside the conversation of one. */
 public final class ChatShellPage {
 
+    private final ChatRuntime runtime;
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
     private final ChatConversationLoader conversationLoader;
     private final ChatStreamBusRegistry streamBusRegistry;
-    private final SessionTurnService sessionTurnService;
     private final ChatSetup setup;
 
-    public ChatShellPage(SessionManagement sessionManagement, AgentManagement agentManagement,
-                         ChatConversationLoader conversationLoader, ChatStreamBusRegistry streamBusRegistry,
-                         SessionTurnService sessionTurnService, ChatSetup setup) {
-        this.sessionManagement = sessionManagement;
-        this.agentManagement = agentManagement;
+    public ChatShellPage(ChatRuntime runtime, ChatConversationLoader conversationLoader,
+                         ChatStreamBusRegistry streamBusRegistry, ChatSetup setup) {
+        this.runtime = runtime;
+        this.sessionManagement = runtime.sessionManagement();
+        this.agentManagement = runtime.agentManagement();
         this.conversationLoader = conversationLoader;
         this.streamBusRegistry = streamBusRegistry;
-        this.sessionTurnService = sessionTurnService;
         this.setup = setup;
     }
 
@@ -50,9 +50,10 @@ public final class ChatShellPage {
                        SeenChats seen) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
+        ManagedSessionHandle chat = runtime.openChat(chatId);
         List<Interruption> open = streamBusRegistry.watch(SessionOwnership.channelOf(chatId))
-                .map(ChatSessionTreeWatcher::drawOpen).orElseGet(() -> sessionTurnService.getOpenInterruptions(chatId));
-        var chat = conversationLoader.load(session, agent);
+                .map(ChatSessionTreeWatcher::drawOpen).orElseGet(chat::getOpenInterruptions);
+        var conversation = conversationLoader.load(session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);
         var branches = ChatForkTree.around(sessionManagement, session);
@@ -60,9 +61,9 @@ public final class ChatShellPage {
         branches.values().forEach(listed::addAll);
         var appShell = new ChatShellComponent(
                 sessions, session, agent.definition().name(),
-                chat.renderContent(InterruptionListComponent.render(chatId,
+                conversation.renderContent(InterruptionListComponent.render(chatId,
                                 conversationLoader.interruptionCards(chatId, open)),
-                        WaitingMessagesComponent.render(chatId, sessionTurnService.getWaitingMessages(chatId)),
+                        WaitingMessagesComponent.render(chatId, chat.getWaitingMessages()),
                         connectionBadge), agentIcons())
                 .withBranches(branches)
                 .withActivity(conversationLoader.runningSessions(listed))
@@ -70,8 +71,8 @@ public final class ChatShellPage {
                 .withHistory(history)
                 .render();
         var page = UiPage.of("/chat/sessions/" + chatId.value(), appShell);
-        if (!chat.activeStreams().isEmpty()) {
-            page.setActiveStreams(chat.activeStreams());
+        if (!conversation.activeStreams().isEmpty()) {
+            page.setActiveStreams(conversation.activeStreams());
         }
         return page;
     }
