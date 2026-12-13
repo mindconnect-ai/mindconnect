@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.service.ChatOpening;
-import ai.mindconnect.agentrest.service.SessionTurns;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -19,9 +19,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  * @param registry where the turn service is found, in the scope of the calling thread
  */
 public record VoiceContext(PluginRegistry registry,
-                           ChatOpening chatOpening,
+                           SessionStarter sessionStarter,
                            SessionAccess sessionAccess,
-                           SessionTurns sessionTurns,
+                           SessionTurnService sessionTurnService,
                            TurnFrameStream frameStream,
                            LlmTranscriptionGateway transcription,
                            LlmSpeechGateway speech,

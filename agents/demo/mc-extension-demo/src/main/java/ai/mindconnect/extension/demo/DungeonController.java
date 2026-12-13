@@ -230,7 +230,7 @@ public class DungeonController {
     /** The agent is seeded from the jar's {@code initial-data} — into the start-up namespace; elsewhere it may be missing. */
     private String agentMissingNote() {
         if (registry.get(AgentManagement.class).findAgentByName(AGENT).isPresent()) return null;
-        return "The agent '" + AGENT + "' is not installed in this namespace yet — Install → Migrations imports it.";
+        return "The agent '" + AGENT + "' is not installed in this namespace yet — Install → Initial data updates imports it.";
     }
 
     private static String text(Map<String, Object> form, String key) {

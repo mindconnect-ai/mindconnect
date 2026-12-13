@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.service;
 
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.agent.UserId;
@@ -24,16 +25,21 @@ import java.util.function.Supplier;
 /** Decides an extension's state in the current namespace from the operator's list, the brand, the namespace and the manifest. */
 public class DefaultExtensionService implements ExtensionService {
 
+    /** Why a decision for a brand is refused outside the brand's own namespace. */
+    public static final String NOT_IN_BRAND_NAMESPACE = "Deciding for a brand is done from the brand's own namespace.";
+
     private final ExtensionRegistry registry;
     private final ExtensionActivationRepository extensionActivationRepository;
     private final BrandActivationRepository brandActivationRepository;
     private final Supplier<Optional<String>> currentBrand;
+    private final Supplier<Namespace> currentNamespace;
     private final Set<String> disabledByOperator;
 
     /** A host without brands and without an operator's list. */
     @TestOnly
     public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository extensionActivationRepository) {
-        this(registry, extensionActivationRepository, BrandActivationRepository.none(), Optional::empty, Set.of());
+        this(registry, extensionActivationRepository, BrandActivationRepository.none(), Optional::empty,
+                () -> Namespace.DEFAULT, Set.of());
     }
 
     /**
@@ -41,15 +47,17 @@ public class DefaultExtensionService implements ExtensionService {
      * @param extensionActivationRepository        the namespace's decisions, routed by the current scope
      * @param brandActivationRepository             the brands' decisions, installation-wide
      * @param currentBrand       the brand the current namespace belongs to, if any — asked per call
+     * @param currentNamespace   the namespace at hand — asked per call, as the brand is
      * @param disabledByOperator extension ids the operator switched off everywhere
      */
     public DefaultExtensionService(ExtensionRegistry registry, ExtensionActivationRepository extensionActivationRepository,
                             BrandActivationRepository brandActivationRepository, Supplier<Optional<String>> currentBrand,
-                            Set<String> disabledByOperator) {
+                            Supplier<Namespace> currentNamespace, Set<String> disabledByOperator) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.extensionActivationRepository = Objects.requireNonNull(extensionActivationRepository, "extensionActivationRepository");
         this.brandActivationRepository = Objects.requireNonNull(brandActivationRepository, "brandActivationRepository");
         this.currentBrand = Objects.requireNonNull(currentBrand, "currentBrand");
+        this.currentNamespace = Objects.requireNonNull(currentNamespace, "currentNamespace");
         this.disabledByOperator = disabledByOperator == null ? Set.of() : Set.copyOf(disabledByOperator);
     }
 
@@ -61,6 +69,11 @@ public class DefaultExtensionService implements ExtensionService {
     @Override
     public Optional<String> currentBrand() {
         return currentBrand.get();
+    }
+
+    @Override
+    public boolean inBrandNamespace() {
+        return brandOfThisNamespace().isPresent();
     }
 
     @Override
@@ -137,14 +150,15 @@ public class DefaultExtensionService implements ExtensionService {
 
     @Override
     public void decideForBrand(ExtensionId id, boolean enabled, boolean locked, UserId by) {
+        String brand = requireBrand();
         require(id);
-        brandActivationRepository.save(BrandActivation.of(requireBrand(), id, enabled, locked, by));
+        brandActivationRepository.save(BrandActivation.of(brand, id, enabled, locked, by));
     }
 
     @Override
     public void lockForBrand(ExtensionId id, boolean locked, UserId by) {
-        Extension extension = require(id);
         String brand = requireBrand();
+        Extension extension = require(id);
         BrandActivation current = brandActivationRepository.findById(brand, id)
                 .orElseGet(() -> BrandActivation.of(brand, id, extension.manifest().isEnabledByDefault(), false, by));
         brandActivationRepository.save(current.withLocked(locked, by));
@@ -152,13 +166,19 @@ public class DefaultExtensionService implements ExtensionService {
 
     @Override
     public void resetBrand(ExtensionId id) {
+        String brand = requireBrand();
         require(id);
-        brandActivationRepository.deleteById(requireBrand(), id);
+        brandActivationRepository.deleteById(brand, id);
     }
 
+    /** The brand, where the namespace at hand is its own: the one whose id is the brand. */
+    private Optional<String> brandOfThisNamespace() {
+        return currentBrand.get().filter(brand -> brand.equals(currentNamespace.get().value()));
+    }
+
+    /** The brand to decide for; refused outside the brand's own namespace, and in a namespace of no brand. */
     private String requireBrand() {
-        return currentBrand.get()
-                .orElseThrow(() -> new IllegalStateException("This namespace belongs to no brand"));
+        return brandOfThisNamespace().orElseThrow(() -> new IllegalStateException(NOT_IN_BRAND_NAMESPACE));
     }
 
     private Extension require(ExtensionId id) {

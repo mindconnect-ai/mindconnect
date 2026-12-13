@@ -85,4 +85,16 @@ class SessionSpecTest {
         assertThat(child.parentId()).contains(SessionId.of("s1"));
         assertThat(child.source()).contains(SessionId.of("s1"));
     }
+
+    @Test
+    void a_spec_for_nobody_or_the_local_user_is_taken_on_behalf_of_the_current_user_and_any_other_stays() {
+        AgentDefinition agent = AgentDefinition.of("assistant", "any");
+        UserId ada = UserId.of("ada");
+
+        assertThat(SessionSpec.of(agent).onBehalfOf(ada).userId()).isEqualTo(ada);
+        assertThat(new SessionSpec(null, Optional.empty(), agent, Map.of(), Optional.empty()).onBehalfOf(ada)
+                .userId()).isEqualTo(ada);
+        assertThat(SessionSpec.of(UserId.of("ben"), agent).onBehalfOf(ada).userId()).isEqualTo(UserId.of("ben"));
+        assertThat(SessionSpec.of(agent).onBehalfOf(null).userId()).isEqualTo(SessionSpec.LOCAL_USER);
+    }
 }

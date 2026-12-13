@@ -163,7 +163,7 @@ function removeBadgeIfHealed() {
 
 /** True when the server answers at all — any HTTP status below 500 is a live server. */
 function probeServer() {
-    return fetch("/chat/api/streams", { headers: { Accept: "application/json" }, cache: "no-store" })
+    return fetch("/chat/streams", { headers: { Accept: "application/json" }, cache: "no-store" })
         .then(res => res.status < 500)
         .catch(() => false);
 }

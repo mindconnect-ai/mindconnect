@@ -29,7 +29,10 @@ public interface SkillRepository {
                 .findFirst();
     }
 
-    /** Stores the skill and returns it with its new version. */
+    /**
+     * Stores the skill and returns it with its new version: a name no model could type, or one another stored
+     * skill has, is refused ({@link Skill#validatedAmong}).
+     */
     Skill save(Skill skill);
 
     void deleteById(SkillId id);

@@ -47,12 +47,12 @@ class WorkflowAccessButtonTest {
 
     @Test
     void with_the_dialog_served_the_list_and_the_page_open_it_for_the_workflow() throws Exception {
-        WorkflowAdminUiController controller = controller(new WorkflowAccessDialog("/admin/api/access/workflows"));
+        WorkflowAdminUiController controller = controller(new WorkflowAccessDialog("/admin/access/workflows"));
 
         assertThat(json.writeValueAsString(controller.list(null)))
-                .contains("\"id\":\"access\"", "/admin/api/access/workflows/{id}");
+                .contains("\"id\":\"access\"", "/admin/access/workflows/{id}");
         assertThat(json.writeValueAsString(controller.view("payroll")))
-                .contains("\"id\":\"access\"", "/admin/api/access/workflows/payroll");
+                .contains("\"id\":\"access\"", "/admin/access/workflows/payroll");
     }
 
     @Test

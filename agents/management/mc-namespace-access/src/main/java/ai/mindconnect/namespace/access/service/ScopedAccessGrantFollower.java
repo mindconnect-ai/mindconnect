@@ -20,7 +20,7 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
  * The grants of the namespace in the scope the supplier answers at each call, kept with the definitions they
  * name: a definition renamed or deleted takes its grants along in the namespace's record, through the
  * namespace service where there is one, and a change that moves or removes any is told to the policy, as the
- * scope's principal's. It decides nothing and refuses nothing: the caller has asked the guard about the
+ * scope's principal's, as is every write of a definition it is told. It decides nothing and refuses nothing: the caller has asked the guard about the
  * resource before it wrote, and is trusted.
  */
 public final class ScopedAccessGrantFollower implements AccessGrantFollower {
@@ -57,6 +57,11 @@ public final class ScopedAccessGrantFollower implements AccessGrantFollower {
         AccessPrincipal who = principalResolver.principalOf(current);
         AccessGrant.Kind.of(what.getClass()).ifPresent(kind -> keep(current, who, what, "deleted, its grants with it",
                 ns -> ns.withoutGrants(kind, AccessGrant.nameOf(what))));
+    }
+
+    @Override
+    public void changed(AccessResource what, String change) {
+        policy.changed(AccessChange.of(principalResolver.principalOf(scope.get()), what, change));
     }
 
     /** Saves {@code edit} of the grants where it changes any, and tells the policy. */

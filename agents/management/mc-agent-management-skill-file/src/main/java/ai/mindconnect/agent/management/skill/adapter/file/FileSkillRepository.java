@@ -53,7 +53,7 @@ public class FileSkillRepository implements SkillRepository {
 
     @Override
     public Skill save(Skill skill) {
-        Skill valid = skill.validated();
+        Skill valid = skill.validatedAmong(findAll());
         return skillDirectory.compute(valid.id(), current -> valid.withVersion(Versions.next(
                 current.map(Skill::version).orElse(null), valid.version(),
                 "Skill", valid.id().value())));

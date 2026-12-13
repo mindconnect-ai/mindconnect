@@ -90,7 +90,7 @@ const sidebars = {
                 'agents/admin-ui/tools',
                 'agents/admin-ui/skills',
                 'agents/admin-ui/vector-stores',
-                'agents/admin-ui/migrations',
+                'agents/admin-ui/initial-data-updates',
                 'agents/admin-ui/extensions',
               ],
             },

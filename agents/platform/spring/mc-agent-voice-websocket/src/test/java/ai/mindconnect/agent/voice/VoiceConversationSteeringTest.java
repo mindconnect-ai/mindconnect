@@ -19,9 +19,10 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
-import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.service.SessionTurns;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
@@ -41,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * What is said while the conversation's turn runs goes into that turn, as the typed chat steers one:
@@ -72,6 +74,7 @@ class VoiceConversationSteeringTest {
         }
     };
 
+    private final OwnSessionAccess access = new OwnSessionAccess();
     private final VoiceConversation conversation = conversation();
 
     @AfterEach
@@ -145,6 +148,24 @@ class VoiceConversationSteeringTest {
         assertThat(cancelled).containsExactly(TurnId.of("t1"));
     }
 
+    @Test
+    void who_lost_the_session_since_the_start_neither_starts_a_turn_nor_steers_one() throws Exception {
+        conversation.start(new VoiceCommand.Start(null, SESSION.value(), null, "webm", null, "Erzähl was"));
+        awaitTurnRunning();
+        access.lost = true;
+
+        assertThatThrownBy(this::say).isInstanceOf(RequestRefusedException.class);
+        assertThatThrownBy(() -> conversation.text("Mach es kürzer")).isInstanceOf(RequestRefusedException.class);
+        finish.countDown();
+        await(() -> events.contains("turn_done"));
+        assertThatThrownBy(() -> conversation.text("Noch eins")).isInstanceOf(RequestRefusedException.class);
+
+        Thread.sleep(50);
+        assertThat(steered).isEmpty();
+        assertThat(submitted).as("no turn after the first").hasValue(1);
+        assertThat(events).doesNotContain("transcript");
+    }
+
     private void say() {
         conversation.audio(new byte[]{1, 2, 3});
         conversation.endOfUtterance();
@@ -168,7 +189,7 @@ class VoiceConversationSteeringTest {
         LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard).withConfidence(confidence);
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{LlmConfigRepository.class}, (proxy, method, args) -> Optional.empty());
-        VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), new SessionTurns(registry),
+        VoiceContext context = new VoiceContext(registry, null, access, new SessionTurnService(registry),
                 new TurnFrameStream(registry), transcription, null, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
@@ -220,8 +241,10 @@ class VoiceConversationSteeringTest {
                 });
     }
 
-    /** The caller's own session. */
+    /** The caller's own session, until the caller loses it. */
     private static final class OwnSessionAccess extends SessionAccess {
+
+        private volatile boolean lost;
 
         OwnSessionAccess() {
             super(null, null);
@@ -229,6 +252,9 @@ class VoiceConversationSteeringTest {
 
         @Override
         public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+            if (lost) {
+                throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
+            }
             return new ManagedSession(sessionId, caller, Optional.empty(), Optional.empty(), Optional.empty(),
                     ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
         }

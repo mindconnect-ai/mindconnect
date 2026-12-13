@@ -61,7 +61,7 @@ public sealed interface VoiceCommand {
     record Cancel() implements VoiceCommand {
     }
 
-    /** End the conversation; the server closes the connection. */
-    record Bye() implements VoiceCommand {
+    /** End the conversation; the server closes the connection. {@code why} says what ended it, for the log. */
+    record Bye(String why) implements VoiceCommand {
     }
 }

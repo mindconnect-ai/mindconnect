@@ -25,7 +25,7 @@ public final class TurnMessageConverter {
         json.put("toolCalls", message.toolCalls().stream().map(call -> {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("callId", call.callId());
-            entry.put("name", call.toolName());
+            entry.put("toolName", call.toolName());
             entry.put("arguments", call.arguments());
             entry.put("tool", call.tool());
             return entry;
@@ -43,7 +43,7 @@ public final class TurnMessageConverter {
                 contentFromJson((List<Map<String, Object>>) json.get("content")),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()
                         // A call stored before calls carried their tool stands for its own name.
-                        .map(call -> new ToolCall((String) call.get("callId"), (String) call.get("name"),
+                        .map(call -> new ToolCall((String) call.get("callId"), (String) call.get("toolName"),
                                 (Map<String, Object>) call.get("arguments"), (String) call.get("tool")))
                         .toList(),
                 (Map<String, Object>) json.get("metadata"));
@@ -97,7 +97,7 @@ public final class TurnMessageConverter {
             case MediaSource.Url url -> Map.of("kind", "url", "url", url.url());
             case MediaSource.FileId file -> Map.of("kind", "file", "fileId", file.fileId());
             case MediaSource.Inline inline -> Map.of("kind", "inline",
-                    "data", inline.base64Data(), "mediaType", inline.mediaType());
+                    "base64Data", inline.base64Data(), "mediaType", inline.mediaType());
         };
     }
 
@@ -106,7 +106,7 @@ public final class TurnMessageConverter {
         return switch (kind) {
             case "url" -> new MediaSource.Url((String) json.get("url"));
             case "file" -> new MediaSource.FileId((String) json.get("fileId"));
-            case "inline" -> new MediaSource.Inline((String) json.get("data"), (String) json.get("mediaType"));
+            case "inline" -> new MediaSource.Inline((String) json.get("base64Data"), (String) json.get("mediaType"));
             default -> throw new IllegalArgumentException("Unknown kind of media source: " + kind);
         };
     }

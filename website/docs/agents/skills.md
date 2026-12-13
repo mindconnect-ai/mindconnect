@@ -120,16 +120,31 @@ Stored skills are created, edited, switched off and deleted there; a skill read
 from a file is shown read-only and edited where it lies. A stored name is
 unique: saving a second skill under a name one already has is refused, since
 an agent looks skills up by name. Every stored skill can be fetched as
-a `SKILL.md` (`/admin/api/skills/{id}/markdown`, or `/api/skills/{id}/markdown`)
+a `SKILL.md` (`/api/skills/{id}/markdown`)
 — drop that file into a repository's `.mindconnect/skills/` and it travels with
 the code.
+
+`/api/skills` does what the screen does, with the same rules: it lists the
+stored skills the caller may read, then the caller's own files (`source`
+`USER`, the name as id), which it reads and never changes (`409 READ_ONLY`).
+A skill is read, created and changed in one shape, the runtime's `Skill`:
+`{id, name, description, group, instructions, tools, enabled, source,
+directory, createdAt, updatedAt, version}`. `POST` takes it whole — `group` is
+`general`, `enabled` `true` and `tools` empty unless it says otherwise; `PATCH`
+takes a [merge patch](./rest-api.md#changing-by-merge-patch) of it — `null`
+clears the description, puts the skill back into the `general` group or empties
+the tools, and `version` is the one the change was made from. `id`, `source`,
+`directory` and the times are the server's and ignored. A skill without a name
+or instructions, and a field a skill does not have, are refused (`400 INVALID`).
+Creating, changing and deleting a skill is for those who may manage it — by
+the default rules the namespace's managers.
 
 Skills shipped with the app are installed from `initial-data/skills/*.md`
 into every namespace, the first time the namespace is used, when no stored
 skill carries their name; see [Initial data](./initial-data.md). A stored skill
 is never overwritten by the shipped version — it is prose someone has since
 made their own. A shipped skill that was deleted stays deleted: the namespace
-remembers that it had it. **Install → Migrations** lists it as NEW and brings
+remembers that it had it. **Install → Initial data updates** lists it as NEW and brings
 it back.
 
 A skill can also come from a [registry](./registry.md): an entry of type

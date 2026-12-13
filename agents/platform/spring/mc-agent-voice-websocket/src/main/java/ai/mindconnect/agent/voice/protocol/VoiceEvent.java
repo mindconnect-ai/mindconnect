@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.voice.protocol;
 
-import ai.mindconnect.agentrest.dto.InterruptionJson;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -64,7 +64,7 @@ public sealed interface VoiceEvent {
      * asks the first of them aloud and takes the next utterance as the answer, so the client listens on;
      * without it they are answered in the chat.
      */
-    record Incomplete(String turnId, List<InterruptionJson> interruptions, boolean answerByVoice)
+    record Incomplete(String turnId, List<Interruption> interruptions, boolean answerByVoice)
             implements VoiceEvent {
         public String type() { return "incomplete"; }
     }

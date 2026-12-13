@@ -81,10 +81,11 @@ public final class ExtensionPlugin implements Plugin {
         registry.provide(ExtensionActivationRepository.class, () -> stores.get().activations());
         registry.provide(InstalledSeedRepository.class, () -> stores.get().installedSeeds());
         registry.provide(BrandActivationRepository.class, () -> stores.get().brands());
-        // Told the brand of the namespace at hand per call; without a namespace service there are no brands.
+        // Told the namespace at hand and its brand per call; without a namespace service there are no brands.
         registry.provide(ExtensionService.class, () -> new DefaultExtensionService(registry.get(ExtensionRegistry.class),
                 registry.get(ExtensionActivationRepository.class), registry.get(BrandActivationRepository.class),
-                () -> currentBrand(registry), disabledByOperator(registry.setting(DISABLED))));
+                () -> currentBrand(registry), () -> registry.get(ScopeSupplier.class).namespace(),
+                disabledByOperator(registry.setting(DISABLED))));
         // Over the operator's settings and the classpath's offer, so this is the outermost
         // layer: a namespace's decision is the last word on a tool.
         registry.contribute(ToolRegistryPlugin.Layer.class,

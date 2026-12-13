@@ -157,6 +157,7 @@
 
         <!-- The runtime on the plugin kernel. -->
         <module>agents/loop/mc-agent-loop-api</module>
+        <module>agents/loop/mc-agent-loop-jackson</module>
         <module>agents/loop/mc-agent-loop</module>
         <module>agents/loop/mc-agent-loop-llm</module>
         <module>agents/loop/mc-agent-loop-tools</module>
@@ -247,6 +248,10 @@
         <module>agents/tools/mcp/mc-mcp-gateway-pg</module>
         <module>agents/tools/mcp/mc-agent-tools-mcp</module>
         <module>agents/platform/spring/mc-mcp-gateway-admin-ui-rest</module>
+        <module>agents/platform/mc-agent-api-service</module>
+        <module>agents/platform/mc-agent-ui-shared</module>
+        <module>agents/platform/mc-agent-admin-ui-service</module>
+        <module>agents/platform/mc-agent-chat-ui-service</module>
         <module>agents/platform/spring/mc-agent-api-rest</module>
         <module>agents/platform/spring/mc-agent-security</module>
         <module>agents/platform/spring/mc-agent-api-responses-rest</module>

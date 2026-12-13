@@ -1,0 +1,134 @@
+package ai.mindconnect.agent.admin.ui.tool;
+
+import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
+import ai.mindconnect.agent.ui.shared.UiComponent;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
+import ai.mindconnect.ui.model.UiText;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Tool catalog screen: the "Settings" dialog of one tool, switched off, addable by users, and its
+ * description overrides beside the source's text.
+ */
+final class ToolSettingsComponent implements UiComponent {
+
+    public static final String USERS_MAY_ADD = "usersMayAdd";
+
+    private final String toolName;
+    private final ToolSettings settings;
+    private final String sourceDescription;
+    private final Map<String, String> sourceDescriptionByParameter;
+    private final String message;
+
+    public ToolSettingsComponent(String toolName, ToolSettings settings,
+                                 String sourceDescription, Map<String, String> sourceDescriptionByParameter,
+                                 String message) {
+        this.toolName = toolName;
+        this.settings = settings == null ? ToolSettings.none() : settings;
+        this.sourceDescription = sourceDescription;
+        this.sourceDescriptionByParameter = sourceDescriptionByParameter == null ? Map.of() : sourceDescriptionByParameter;
+        this.message = message;
+    }
+
+    @Override
+    public String id() {
+        return "tool-settings-" + toolName;
+    }
+
+    public String title() {
+        return "Settings for " + toolName;
+    }
+
+    @Override
+    public UiNode render() {
+        UiForm form = UiForm.of(id(), null);
+
+        form.field(UiField.bool("enabled", "Available to agents", settings.enabledOrDefault())
+                .asEditable()
+                .hint("Off removes it from this catalog and from every agent that binds it. "
+                        + "The agent keeps working, minus this one capability."));
+        form.field(UiField.bool(USERS_MAY_ADD, "Users may add it to their own chats", usersMayAdd(toolName, settings))
+                .asEditable()
+                .hint("On, anybody in this namespace can add the tool to their chats on their profile, "
+                        + "whatever the agents list. Off by default for every tool that writes, sends, "
+                        + "deletes or runs something."));
+
+        if (sourceDescription != null && !sourceDescription.isBlank()) {
+            form.field(UiField.textarea("sourceDescription", "What the tool says about itself",
+                            sourceDescription)
+                    .hint("Read-only. Copy from here if you want to keep part of it — an override "
+                            + "replaces this text entirely."));
+        }
+        form.field(UiField.textarea("description", "Description for the model",
+                        settings.description())
+                .asEditable()
+                .hint("Empty means: use the text above. This is what the model reads when it "
+                        + "decides whether to call the tool."));
+
+        Set<String> sourceAndStoredParameters = new LinkedHashSet<>(sourceDescriptionByParameter.keySet());
+        sourceAndStoredParameters.addAll(settings.parameterDescriptions().keySet());
+        sourceAndStoredParameters.forEach(parameter -> {
+            String current = settings.parameterDescriptions().get(parameter);
+            String sourceText = sourceDescriptionByParameter.get(parameter);
+            form.field(UiField.textarea(parameterField(parameter),
+                            "Parameter \"" + parameter + "\"", current)
+                    .asEditable()
+                    .hint(whatEmptyingMeans(parameter, sourceText)));
+        });
+
+        form.action(UiAction.primary("save", "Save").icon("save")
+                        .onClick(ToolCatalogRoutes.saveSettings(id(), toolName)))
+                .action(UiAction.danger("reset", "Reset to defaults").icon("refresh")
+                        .confirm("Drop all settings for '" + toolName + "'?")
+                        .onClick(ToolCatalogRoutes.resetSettings(toolName)))
+                .action(UiAction.secondary("close", "Close").icon("close")
+                        .onClick(DialogPatch.close("tool-settings-dialog")));
+
+        UiStack stack = UiStack.of(id() + "-stack").child(form);
+        if (message != null) {
+            stack.child(UiStack.of(id() + "-msg")
+                    .<UiStack>withCssClass("llm-test-result llm-test-result--ok")
+                    .child(UiText.of(id() + "-msg-text", message).<UiText>withCssClass("llm-test-meta")));
+        }
+        return stack;
+    }
+
+    private String whatEmptyingMeans(String parameter, String sourceText) {
+        if (!sourceDescriptionByParameter.containsKey(parameter)) {
+            return "The tool has no such parameter (any more) — this override does nothing. "
+                    + "Empty the field to drop it.";
+        }
+        return sourceText == null || sourceText.isBlank()
+                ? "The tool says nothing about this parameter. Empty means it stays that way."
+                : "Empty means: \"" + sourceText + "\"";
+    }
+
+    public static boolean usersMayAdd(String toolName, ToolSettings settings) {
+        return settings.usersMayAdd() != null ? settings.usersMayAdd() : UserToolPolicy.DEFAULT.contains(toolName);
+    }
+
+    public static String parameterField(String parameter) {
+        return "param." + parameter;
+    }
+
+    public static Map<String, String> parametersFrom(Map<String, Object> body) {
+        Map<String, String> submittedDescriptionByParameter = new LinkedHashMap<>();
+        body.forEach((key, value) -> {
+            if (key.startsWith("param.") && value != null && !value.toString().isBlank()) {
+                submittedDescriptionByParameter.put(key.substring("param.".length()), value.toString().trim());
+            }
+        });
+        return submittedDescriptionByParameter;
+    }
+}

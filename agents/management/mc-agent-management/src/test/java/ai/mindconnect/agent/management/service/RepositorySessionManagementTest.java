@@ -24,6 +24,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
@@ -73,6 +74,18 @@ class RepositorySessionManagementTest {
                 HELPER, metadata, Instant.parse(createdAt));
         runtime.insert(session);
         return session;
+    }
+
+    @Test
+    void a_spec_for_nobody_in_particular_is_opened_for_the_scopes_user_without_access_checks_too() throws Exception {
+        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        SessionManagement scoped = new RepositorySessionManagement(sessions, runtime, agents,
+                SessionDirectoryPolicy.unrestricted(), lifecycle(List.of()), scope);
+
+        assertThat(scope.callIn(Scope.of(new Namespace("test"), ADA),
+                () -> scoped.createSession(SessionSpec.of(HELPER))).userId()).isEqualTo(ADA);
+        assertThat(scoped.createSession(SessionSpec.of(HELPER)).userId())
+                .as("the system opens it for the local user as it was asked").isEqualTo(SessionSpec.LOCAL_USER);
     }
 
     @Test

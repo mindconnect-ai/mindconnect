@@ -24,8 +24,8 @@ import java.util.List;
 
 /**
  * Puts the {@link VectorStoreService} together from what the registry holds once every plugin is
- * installed: the persistence, the index providers, the sources of former stores, the embedding services —
- * checked by the installation's access guard, the user of a chat known from its session.
+ * installed: the persistence, the index providers, the sources of former stores, the embedding services.
+ * Who may use which store is the access plugin's to check, which decorates the service where it is installed.
  */
 final class VectorStoreServiceFactory {
 
@@ -54,8 +54,7 @@ final class VectorStoreServiceFactory {
                 .map(source -> new RepositoryImport(source.persistence().get().repositories(), repositories))
                 .toList();
         LegacyImport legacy = new LegacyImport(registry.all(LegacyStoreSource.class), repositories, templateCatalog);
-        DefaultVectorStoreService unchecked = new DefaultVectorStoreService(templateCatalog, repositories,
+        return new DefaultVectorStoreService(templateCatalog, repositories,
                 namespaceIndexes, vectorStoreFactory, new NamespacePreparation(scope, imports, legacy, vectorStoreFactory));
-        return AccessChecking.of(unchecked, registry);
     }
 }

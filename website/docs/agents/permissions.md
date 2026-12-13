@@ -18,6 +18,14 @@ model is offered tools, an MCP server is registered, a store or a skill is used 
 plugin's service like any other: rules and groups are contributions, and a plugin of your own may
 replace the whole policy.
 
+Authorization is an optional plugin. `AccessPlugin` brings the policy and every check of a single
+operation: it decorates the services listed under [Where the runtime asks](#where-the-runtime-asks), in
+one list (`AccessCheck`). The management builder installs it by default; `.without(AccessPlugin.class)`
+leaves it out. A host without it checks nothing: every user sees and changes every session, agent,
+skill, store and configuration of the namespace. What is not access stays in the core either way — a
+skill's name must be valid and unique, a session made for a scope's user belongs to that user, a
+namespace's member and role changes ask its `NamespaceService`.
+
 This is not the same as [approvals](./approvals.md), which decide which tool an agent may call.
 
 ## Principal, action, resource
@@ -211,7 +219,8 @@ nothing after the write: it trusts its callers, which have asked before they wro
 grants are kept in two stores, so the two writes are not one transaction.
 
 From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
-`deleteGroup`, `getGrants`, `setGrants` and `clearGrants`; each call needs `MANAGE` on the namespace. From
+`deleteGroup`, `getGrants`, `setGrants` and `clearGrants`, and the namespace's members with `getMembers`,
+`setMember` and `deleteMember`; each call needs `MANAGE` on the namespace, and each change is audited. From
 `GrantsDemo`, where carol restricts the agent `helpdesk` to the group `support`:
 
 ```java
@@ -231,16 +240,25 @@ of the application's configuration have an **Access** button that opens the same
 server's grants go by its display name, which its tools are checked against, a workflow's by its id. The
 REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`, and `GET`,
 `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
-`vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else.
+`vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else. Its
+errors answer with the API's JSON error body, as the rest of the REST API does. The REST API and the
+Admin UI both go through `AccessService` (`mc-agent-api-service`).
 
 Every change to a group or a grant is told to the `AccessAuditListener`s as an `AccessChange` — who,
 on what, and what changed; the plugin's audit log writes it at `INFO`.
 
 ## Where the runtime asks
 
-The services ask themselves. The registry hands out only checked ones: the `AgentManagement` and
-`SessionManagement` of a `ScopedManagement` and the `VectorStoreService` ask the policy for each object,
-for the user of the scope at hand — whoever obtains them, the SDK, the REST API, the Admin UI or a tool.
+With the access plugin the registry hands out only checked services: the `AgentManagement` and
+`SessionManagement` of a `ScopedManagement`, the agent a session resolves, the `SkillRepository`, the
+`VectorStoreService`, the `LlmConfigRepository` and `LlmPriceRepository` (and the LLM services over them)
+and the `WorkflowDataRepository` ask the policy for each object, for the user of the scope at hand —
+whoever obtains them, the SDK, the REST API, the Admin UI or a tool. Each write of a definition is
+checked and told to the audit in one step: created, changed, renamed, deleted. A test of the builder
+fails when a store that should be checked is handed out unchecked. The LLM configs and workflows a host
+hands its doors — the Spring beans `llmConfigService` and `workflowDataRepository` — answer, besides, only
+what the caller may `READ` (`ReadCheckedLlmConfigService`, `ReadCheckedWorkflowRepository`); the runtime
+reads the registry's own, so a running session's model, a workflow tool and an ingestion are not filtered.
 What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
 that needs it "not found".
 
@@ -425,11 +443,11 @@ one they may read but not change 403. The vector store endpoints ask nothing the
 not found answers 404, its `AccessDeniedException` 403 — a store granted to somebody else is not in the
 caller's list, and its detail and entries are 404. So do the skills, LLM configs and workflows: one the
 caller may not read is not listed, and reading, changing, deleting, testing or running it answers 404, as
-does a workflow run the caller may not see and changing an MCP server the caller may not read; every `NoSuchElementException` that reaches a
-controller is a 404 (`AccessDeniedAdvice`). In the Admin UI, writing an agent or a skill
-asks the policy for `MANAGE`; changing or deleting an agent the caller may not read answers 404 there and
-in the REST API alike; the other stores of a namespace's admins, and the routes
-(`NamespaceAccessInterceptor`), still ask the role.
+does a workflow run the caller may not see and changing an MCP server the caller may not read; a
+`NoSuchElementException` that reaches the REST API is a 404 (`ApiErrorAdvice`). In the Admin UI every
+write of a definition asks the policy for `MANAGE` through the same checked services — the app wraps
+nothing a second time; changing or deleting an agent the caller may not read answers 404 there and in the
+REST API alike; only the routes (`NamespaceAccessInterceptor`) still ask the role.
 
 The rules, groups and listeners of your application are plugins: a `Plugin` bean is installed into
 the runtime ([Spring Boot](./spring-starter.md)), and the settings above are properties under

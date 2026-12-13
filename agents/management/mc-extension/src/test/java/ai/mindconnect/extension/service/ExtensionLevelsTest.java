@@ -1,6 +1,7 @@
 package ai.mindconnect.extension.service;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.extension.domain.BrandActivation;
 import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionActivation;
@@ -46,11 +47,13 @@ class ExtensionLevelsTest {
     private final Namespaces namespaces = new Namespaces();
     private final Brands brands = new Brands();
     private Optional<String> brand = Optional.of("erni");
+    /** The brand's own namespace, unless a test works in another of the brand's. */
+    private Namespace namespace = new Namespace("erni");
 
     private final DefaultExtensionService service = new DefaultExtensionService(new ExtensionRegistry(List.of(
             new Extension(new ExtensionManifest(ACME, "Acme", null, null, null, null, null, true, null, null), "acme.jar"),
             new Extension(new ExtensionManifest(LOCKED_OUT, null, null, null, null, null, null, true, null, null), "x.jar"))),
-            namespaces, brands, () -> brand, Set.of("locked-out"));
+            namespaces, brands, () -> brand, () -> namespace, Set.of("locked-out"));
 
     @Test
     void the_operator_s_list_wins_over_everything_and_cannot_be_overridden() {
@@ -127,7 +130,30 @@ class ExtensionLevelsTest {
 
         assertThat(service.find(ACME).orElseThrow().origin()).isEqualTo(DefaultExtensionService.Origin.DEFAULT);
         assertThat(service.currentBrand()).isEmpty();
+        assertThat(service.inBrandNamespace()).isFalse();
         assertThatThrownBy(() -> service.decideForBrand(ACME, false, false, DAVID))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no brand");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(DefaultExtensionService.NOT_IN_BRAND_NAMESPACE);
+    }
+
+    @Test
+    void the_brand_is_decided_for_only_from_its_own_namespace() {
+        namespace = new Namespace("erni-zurich");   // of the brand erni, but not its own
+
+        assertThat(service.currentBrand()).contains("erni");
+        assertThat(service.inBrandNamespace()).isFalse();
+        for (Runnable act : List.<Runnable>of(
+                () -> service.decideForBrand(ACME, false, false, DAVID),
+                () -> service.lockForBrand(ACME, true, DAVID),
+                () -> service.resetBrand(ACME))) {
+            assertThatThrownBy(act::run).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Deciding for a brand is done from the brand's own namespace.");
+        }
+        assertThat(brands.decisions).as("nothing was decided for the brand").isEmpty();
+
+        namespace = new Namespace("erni");
+        assertThat(service.inBrandNamespace()).isTrue();
+        service.decideForBrand(ACME, false, false, DAVID);
+        assertThat(brands.decisions).hasSize(1);
     }
 }

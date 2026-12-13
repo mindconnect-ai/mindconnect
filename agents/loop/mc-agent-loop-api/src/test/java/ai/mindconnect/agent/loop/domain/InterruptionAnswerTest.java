@@ -28,6 +28,33 @@ class InterruptionAnswerTest {
     }
 
     @Test
+    void a_clients_answer_is_a_decision_or_a_reply_in_words() {
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true))).isEqualTo(InterruptionAnswer.approve("c1"));
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true, "remember", true)))
+                .isEqualTo(InterruptionAnswer.approveForSession("c1"));
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true, "remember", false)))
+                .isEqualTo(InterruptionAnswer.approve("c1"));
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", false, "text", "Not now.")))
+                .isEqualTo(InterruptionAnswer.reject("c1", "Not now."));
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", false))).isEqualTo(InterruptionAnswer.reject("c1", null));
+        assertThat(InterruptionAnswer.of("c1", Map.of("text", "Bremen"))).isEqualTo(InterruptionAnswer.text("c1", "Bremen"));
+        Map<String, Object> textWithoutValue = new HashMap<>(Map.of("approved", true));
+        textWithoutValue.put("text", null);
+        assertThat(InterruptionAnswer.of("c1", textWithoutValue)).isEqualTo(InterruptionAnswer.approve("c1"));
+    }
+
+    @Test
+    void an_answer_that_is_neither_or_mixes_both_is_refused() {
+        for (Map<String, Object> wrong : java.util.List.<Map<String, Object>>of(Map.of(),
+                Map.of("remember", true), Map.of("text", "Bremen", "remember", true),
+                Map.of("approved", true, "text", "Fine."), Map.of("approved", false, "remember", true),
+                Map.of("approved", false, "note", "Not now."), Map.of("approved", "yes"), Map.of("text", 7))) {
+            org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                    .as("%s", wrong).isThrownBy(() -> InterruptionAnswer.of("c1", wrong));
+        }
+    }
+
+    @Test
     void the_readers_say_what_each_answer_means() {
         InterruptionAnswer approve = InterruptionAnswer.approve("c1");
         InterruptionAnswer always = InterruptionAnswer.approveForSession("c1");

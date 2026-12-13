@@ -187,7 +187,7 @@ mindconnect:
   it through the REST API answers 409; through `LlmConfigRepository` it throws
   `UnsupportedOperationException`. To change it, change the file, or create a config of the same name,
   which then takes its place. A bundled seed of the same name is not installed over it when a
-  namespace is seeded; the admin UI's migrations may list it as changed, and applying it stores the
+  namespace is seeded; the admin UI's initial data updates may list it as changed, and applying it stores the
   seed, which then takes the file's place — on that click only.
 - **Key references.** Spring does not resolve the `${…}` under `mindconnect.llm.configs`: the config
   keeps `${OPENAI_API_KEY}` as written, and the gateway resolves it at each call, as for a stored config

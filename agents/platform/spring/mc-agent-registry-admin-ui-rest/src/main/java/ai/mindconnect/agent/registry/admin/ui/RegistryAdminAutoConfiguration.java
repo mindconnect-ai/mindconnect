@@ -7,24 +7,25 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
-/**
- * Adds the registry screen to a host application that has a registry service.
- * Without one there is nothing to browse, and the screen stays away rather
- * than rendering an empty shell.
- *
- * <p>The ordering hint names the adapter module's configuration by string:
- * {@code @ConditionalOnBean} only sees what has been registered by the time it
- * runs, and this module must not depend on any particular implementation to
- * say so.
- */
+/** Registry admin UI: adds the registry screens to a host that has a registry service. */
 @AutoConfiguration
-@AutoConfigureAfter(name = "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration")
+@AutoConfigureAfter(name = RegistryAdminAutoConfiguration.REGISTRY_ADAPTER_CONFIG)
 public class RegistryAdminAutoConfiguration {
+
+    static final String REGISTRY_ADAPTER_CONFIG =
+            "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration";
 
     @Bean
     @ConditionalOnBean(RegistryService.class)
     @ConditionalOnMissingBean
-    public RegistryUiController registryUiController(RegistryService registry) {
-        return new RegistryUiController(registry);
+    public RegistrySourceUiService registryUiService(RegistryService registry) {
+        return new RegistrySourceUiService(registry);
+    }
+
+    @Bean
+    @ConditionalOnBean(RegistryService.class)
+    @ConditionalOnMissingBean
+    public RegistryCatalogUiService registryCatalogUiService(RegistryService registry, RegistrySourceUiService registryScreen) {
+        return new RegistryCatalogUiService(registry, registryScreen);
     }
 }

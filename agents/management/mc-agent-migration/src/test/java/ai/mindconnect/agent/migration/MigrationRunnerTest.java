@@ -94,6 +94,38 @@ class MigrationRunnerTest {
     }
 
     @Test
+    void an_installation_wide_migration_runs_only_where_the_installation_is_asked_for() {
+        Migration tasks = new Migration() {
+            @Override
+            public String id() {
+                return "tasks";
+            }
+
+            @Override
+            public String version() {
+                return "0.9.0";
+            }
+
+            @Override
+            public boolean installationWide() {
+                return true;
+            }
+
+            @Override
+            public String migrate() {
+                ran.add("tasks");
+                return "did tasks";
+            }
+        };
+        MigrationRunner runner = new MigrationRunner(List.of(migration("a", "0.9.0"), tasks), log, NOW);
+
+        assertThat(runner.run()).extracting(AppliedMigration::id).containsExactly("a");
+        assertThat(runner.runWithInstallation()).extracting(AppliedMigration::id).containsExactly("tasks");
+        assertThat(runner.runWithInstallation()).isEmpty();
+        assertThat(ran).containsExactly("a", "tasks");
+    }
+
+    @Test
     void two_migrations_of_one_id_are_refused() {
         assertThatThrownBy(() -> new MigrationRunner(List.of(migration("a", "0.9.0"), migration("a", "0.9.1")),
                 log, NOW)).isInstanceOf(IllegalArgumentException.class);

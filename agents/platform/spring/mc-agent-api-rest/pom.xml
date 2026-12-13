@@ -17,6 +17,11 @@
     <description>Agent REST controllers and DTOs — library, no Spring Boot main class</description>
 
     <dependencies>
+        <!-- What the endpoints do, in plain classes; created here as beans (ApiServiceConfig, CallerConfig). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-management</artifactId>
@@ -31,6 +36,14 @@
             <artifactId>mc-agent-starter-session</artifactId>
         </dependency>
         <!-- What happened in a turn, for display: the wire frames are filled from it. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson-plugin</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-view</artifactId>
@@ -107,26 +120,29 @@
             <artifactId>mc-vector-store</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- The answers of the MCP servers' admin screens to a server one may not read, with the shared advice. -->
+        <!-- The access plugin's checks, for the REST answers of what one may not read or use. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-mcp-gateway-admin-ui-rest</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- The REST answers of a workflow one may not read or use, with the shared advice. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-workflow-admin-rest</artifactId>
+            <artifactId>mc-namespace-access</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The workflow endpoints a host serves beside these, for the access tests over JSON. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-rest</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The session fixture. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
         <!-- In-memory conversations, so controller tests run on the real session service. -->

@@ -28,6 +28,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Only so that ArchUnit sees the endpoint annotations as annotations: the fan-out rule does not count
+             them, and a class it cannot load is not known to be one. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>

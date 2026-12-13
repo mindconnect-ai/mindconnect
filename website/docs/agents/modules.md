@@ -56,6 +56,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 |--------|---------------|--------|
 | `mc-agent-loop-api` | The loop's API: the message a turn is made of, the loop and its round, `AgentDefinition`, skills, `PermissionRule`, and the ports for storage, the model, tools, skills, agents and tool execution. | — |
 | `mc-agent-loop` | The loop itself: rounds of model and tool calls, skills, `ask_user`, approval rules, sub-agents (`run_agent`, `run_agents`, `list_agents`), skill and agent files read from a directory, the tools an agent's bindings shape (`BoundToolResolver`). | — |
+| `mc-agent-loop-jackson` | A turn's message and its parts in JSON for an API, in the shape a session file keeps them (`TurnMessageJsonModule`). | Jackson |
 | `mc-agent-loop-builder` | `AgentLoopBuilder`, the one way to put a loop together; takes the model of a config, our tool plugins and MCP servers from optional modules when present. | — |
 | `mc-agent-loop-llm` | The loop's model on the LLM gateway (`LlmChatModelGateway`, `SingleConfigLlmChatGateway`), for the loop and the session. | — |
 | `mc-agent-loop-tools` | The tools of a tool registry offered to a loop (`ToolRegistryResolver`). | — |
@@ -149,7 +150,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
 | `mc-agent-management-file` | Stored agents on files. | Jackson |
 | `mc-agent-management-pg` | Stored agents on Postgres. | — |
-| `mc-agent-management-initialdata` | The bundled agents, skills and LLM configs read from `initial-data/`, and a record's difference from its seed. | Jackson |
+| `mc-agent-management-initialdata` | The bundled agents, skills, LLM configs and workflows read from `initial-data/`, a record's difference from its seed, the seeding of each namespace on first use and the migrations against the seeds. | Jackson |
 | `mc-agent-management-skill` | Stored [skills](./skills.md), their repository port and the store in memory. | — |
 | `mc-agent-management-skill-file` | The skills on files. | Jackson |
 | `mc-agent-management-skill-pg` | The skills on Postgres. | — |
@@ -187,6 +188,10 @@ See [Knowledge (vector stores)](./knowledge.md).
 |--------|---------------|--------|
 | `mc-agent-protocol` | The protocol vocabulary: `Response`, `ConversationItem`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
+| `mc-agent-api-service` | What the REST API and the Admin UI do behind their endpoints: chats, session files, vector stores, transcriptions, session costs, the task monitor, tool test calls, namespace members, the caller and the access to a session — without Spring. | Jackson |
+| `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
+| `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
+| `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to. | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |
@@ -209,10 +214,10 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-security` | Login and API-token security for both applications. | Spring Security, OAuth2 resource server |
 | `mc-agent-api-rest` | The [REST API](./rest-api.md) as a library. | Spring Web, springdoc, Jackson, OkHttp |
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
-| `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library: UiNode JSON under `/admin/api/**`, pages, components, SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
-| `mc-agent-chat-ui-rest` | The chat screens, embedded by the Admin UI. | Spring Web, Spring Security, OAuth2 client, Jackson |
+| `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library on Spring: the configurations, controllers, filters and interceptors serving `mc-agent-admin-ui-service` under `/admin/**`, and the SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
+| `mc-agent-chat-ui-rest` | The chat screens on Spring, embedded by the Admin UI: the configuration serving `mc-agent-chat-ui-service` under `/chat/**` and the chat's scripts and styles. | Spring Web, Spring Security, OAuth2 client, Jackson |
 | `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
-| `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/api/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
+| `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
 | `mc-agent-registry-admin-ui-rest` | The *Registry* screen. | Spring Web MVC |
 | `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |

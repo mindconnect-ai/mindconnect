@@ -25,9 +25,10 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
-import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.service.SessionTurns;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -47,6 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A turn that waits for a tool approval or a question to the user is asked aloud, when the agent's
@@ -81,6 +83,8 @@ class VoiceAnswerQuestionTest {
     private volatile String heard = "Ja";
     private volatile Double confidence;
 
+    private final OwnSessionAccess access = new OwnSessionAccess();
+
     private final VoiceOutput output = new VoiceOutput() {
         @Override
         public void send(VoiceEvent event) {
@@ -109,6 +113,20 @@ class VoiceAnswerQuestionTest {
                 "speech: Erledigt, die Datei ist weg.", "done", "turn_done");
         assertThat(submitted).as("the answer starts no turn").hasValue(1);
         assertThat(cancelled).isEmpty();
+    }
+
+    @Test
+    void who_lost_the_session_since_the_start_does_not_answer_and_the_question_stays_open() throws Exception {
+        VoiceConversation conversation = waitingConversation();
+        access.lost = true;
+
+        assertThatThrownBy(() -> say(conversation, "Ja, mach das.")).isInstanceOf(RequestRefusedException.class);
+
+        Thread.sleep(50);
+        assertThat(answers).isEmpty();
+        assertThat(open).containsExactly(APPROVAL);
+        assertThat(submitted).hasValue(1);
+        assertThat(events).doesNotContain("transcript", "answered");
     }
 
     @Test
@@ -263,7 +281,7 @@ class VoiceAnswerQuestionTest {
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{LlmConfigRepository.class}, (proxy, method, args) ->
                         method.getName().equals("findResolvedByName") ? Optional.of("text-to-speech") : Optional.empty());
-        VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), new SessionTurns(registry),
+        VoiceContext context = new VoiceContext(registry, null, access, new SessionTurnService(registry),
                 new TurnFrameStream(registry), transcription, speech, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
@@ -355,8 +373,10 @@ class VoiceAnswerQuestionTest {
         return new Turn(id, Optional.empty(), SESSION, null, status, List.of(), Optional.empty(), Optional.empty());
     }
 
-    /** The caller's own session. */
+    /** The caller's own session, until the caller loses it. */
     private static final class OwnSessionAccess extends SessionAccess {
+
+        private volatile boolean lost;
 
         OwnSessionAccess() {
             super(null, null);
@@ -364,6 +384,9 @@ class VoiceAnswerQuestionTest {
 
         @Override
         public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+            if (lost) {
+                throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
+            }
             return new ManagedSession(sessionId, caller, Optional.empty(), Optional.empty(), Optional.empty(),
                     ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
         }

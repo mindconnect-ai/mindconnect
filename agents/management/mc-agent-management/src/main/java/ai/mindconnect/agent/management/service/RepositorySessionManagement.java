@@ -58,12 +58,13 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final SessionLifecycle lifecycle;
     private final ManagedSessionFork fork;
     private final AgentPin pin;
+    private final ScopeSupplier scope;
 
     /**
      * @param lifecycle where a session's status is read and kept, what is done to a session is said
      *                  and cleaned up after, and a user's listeners hear
-     * @param scope     the scope of each call: a list holds what its user may read, a session's children
-     *                  are deleted as the system
+     * @param scope     the scope of each call: a new session for nobody in particular is its user's, a list
+     *                  holds what its user may read, a session's children are deleted as the system
      */
     public RepositorySessionManagement(SessionRepository sessionRepository, SessionStore store,
                                        AgentRepository agentRepository, SessionDirectoryPolicy directoryPolicy,
@@ -76,10 +77,13 @@ public final class RepositorySessionManagement implements SessionManagement {
         this.directoryPolicy = directoryPolicy;
         this.fork = new ManagedSessionFork(sessionRepository, store, lifecycle);
         this.pin = new AgentPin(sessionRepository, agentRepository);
+        this.scope = scope;
     }
 
     @Override
-    public ManagedSession createSession(SessionSpec spec) {
+    public ManagedSession createSession(SessionSpec sessionSpec) {
+        // A session opened for nobody in particular is the current user's.
+        SessionSpec spec = sessionSpec.onBehalfOf(scope.get().user());
         Map<String, Object> metadata = new LinkedHashMap<>(spec.metadata());
         metadata.remove(ManagedSession.AGENT);
         // The mark of what the session begins with: its stored agent as it is now, else its own definition.

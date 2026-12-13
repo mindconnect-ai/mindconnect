@@ -58,8 +58,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
                     interruptionId(details), text(details, "toolName"),
                     map(details, "arguments"),
                     sessionId(details, "originSessionId"), turnId(details, "turnId"),
-                    // An event stored before it said so came from an approval for which the session counted.
-                    !Boolean.FALSE.equals(details.get("forSession"))));
+                    flag(details, "forSession")));
 
     public static final EventType<TurnInterruptionEvent.InputRequested> INPUT_REQUESTED =
             new EventType<>("input_requested", details -> new TurnInterruptionEvent.InputRequested(
@@ -119,6 +118,13 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     private static String text(Map<String, Object> details, String key) {
         return details.get(key) instanceof String text ? text : null;
+    }
+
+    private static boolean flag(Map<String, Object> details, String key) {
+        if (details.get(key) instanceof Boolean flag) {
+            return flag;
+        }
+        throw new IllegalArgumentException("The event has no " + key + ": " + details);
     }
 
     private static SessionId sessionId(Map<String, Object> details, String key) {

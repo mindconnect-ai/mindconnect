@@ -6,9 +6,8 @@ import ai.mindconnect.agent.registry.domain.RegistrySourceId;
 import java.util.Map;
 
 /**
- * What the add/edit form holds — every field a string, because that is what a
- * form posts back. Turning it into a {@link RegistrySource} happens in one
- * place, so the form and the API agree on what an empty field means.
+ * Registry admin UI: the add/edit registry form's fields as text, and their one conversion to a
+ * registry source.
  */
 record RegistrySourceDraft(
         String id,
@@ -31,7 +30,6 @@ record RegistrySourceDraft(
                 source.tokenEnvVar(), source.baseUrl(), source.enabled());
     }
 
-    /** The draft as a form posts it back. */
     static RegistrySourceDraft fromForm(Map<String, Object> body) {
         return new RegistrySourceDraft(
                 text(body.get("id")), text(body.get("name")), text(body.get("repository")),
@@ -39,14 +37,6 @@ record RegistrySourceDraft(
                 text(body.get("baseUrl")), bool(body.get("enabled")));
     }
 
-    /**
-     * The source this draft describes, keeping the id and version of
-     * {@code existing} when there is one — an edit must not turn into a second
-     * registry, and the version check is what stops two edits from both
-     * winning.
-     *
-     * @throws IllegalArgumentException when the repository field names no repository
-     */
     RegistrySource toSource(RegistrySource existing) {
         RegistrySource parsed = RegistrySource.of(repository);
         RegistrySourceId sourceId = existing != null ? existing.id()

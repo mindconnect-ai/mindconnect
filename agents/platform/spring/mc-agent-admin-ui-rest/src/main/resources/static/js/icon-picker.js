@@ -9,7 +9,7 @@
  * MutationObserver and marks what it has already done.
  */
 (function () {
-    const CATALOG_URL = "/admin/api/icons";
+    const CATALOG_URL = "/admin/icons";
     const SPRITE = "/sui/icons.svg";
     /** Enough to scan, few enough to stay responsive while typing. */
     const MAX_SHOWN = 240;

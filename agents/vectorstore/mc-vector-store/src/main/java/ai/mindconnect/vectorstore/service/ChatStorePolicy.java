@@ -2,7 +2,6 @@ package ai.mindconnect.vectorstore.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.vectorstore.domain.StoreScope;
 import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
@@ -11,8 +10,7 @@ import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import java.util.Optional;
 
 /**
- * The one rule for a chat's upload store: which name is a chat's store, as what the access policy knows it,
- * and how it is registered and claimed.
+ * The one rule for a chat's upload store: which name is a chat's store, and how it is registered and claimed.
  *
  * <p>A chat store is one registered with a {@link StoreScope.Session session scope} or one whose name,
  * stripped and in its key form, starts with {@value #CHAT_STORE_PREFIX}; its chat is the scope's session,
@@ -96,30 +94,6 @@ public final class ChatStorePolicy {
                 ? own.id().equals(session.id())
                 : existing.key().equals(VectorStoreDefinition.keyOf(chatStoreName(session.id())));
         return itsChat ? Optional.of(existing.withScope(scope).withOwner(owner.get())) : Optional.empty();
-    }
-
-    /**
-     * The store as the installation's access policy knows it: by its name, with the scope it is registered
-     * with and the user it belongs to, if any; a chat's store by its name alone is {@code SESSION}.
-     *
-     * @param registered the store's definition; empty when it has none
-     */
-    public static AccessResource.VectorStore resource(String name, Optional<VectorStoreDefinition> registered) {
-        if (registered.isEmpty()) {
-            AccessResource.VectorStore store = AccessResource.VectorStore.of(name);
-            return isChatStoreName(name) ? store.withScope(AccessResource.VectorStore.Scope.SESSION) : store;
-        }
-        return resource(name, registered.get().scope(), registered.get().owner());
-    }
-
-    /** A store {@code name} registered with {@code scope}, belonging to {@code owner} if any, as the access policy knows it. */
-    public static AccessResource.VectorStore resource(String name, StoreScope scope, Optional<UserId> owner) {
-        AccessResource.VectorStore scoped = AccessResource.VectorStore.of(name).withScope(switch (scope) {
-            case StoreScope.Global ignored -> AccessResource.VectorStore.Scope.GLOBAL;
-            case StoreScope.Agent ignored -> AccessResource.VectorStore.Scope.AGENT;
-            case StoreScope.Session ignored -> AccessResource.VectorStore.Scope.SESSION;
-        });
-        return owner.map(scoped::withOwner).orElse(scoped);
     }
 
     /** The chat whose own upload store {@code name} is, when the caller acts in it. */

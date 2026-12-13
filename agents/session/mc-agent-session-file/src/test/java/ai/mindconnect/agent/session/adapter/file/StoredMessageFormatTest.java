@@ -8,6 +8,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -19,23 +20,32 @@ import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.port.in.AccessFilterSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.domain.StoredSteering;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
  * Message files as the store wrote them while a turn id was a plain string (resources under
  * {@code stored/sessions}, written by that code) read back with their turn and are written again
  * in the same form. The Postgres store and the turn task's payload hold the same
- * {@link TurnMessageConverter} map, which the second test holds to its old form.
+ * {@link TurnMessageConverter} map, which the second test holds to its old form. A mapper that
+ * carries the REST API's modules writes the message and steering files as the plain one does.
  */
 class StoredMessageFormatTest {
 
@@ -62,6 +72,25 @@ class StoredMessageFormatTest {
         assertThat(read).extracting(stored -> stored.message().turnId())
                 .containsExactly(TURN, TURN, TURN, TURN, TURN, null);
         // Renamed to name their turn when the session's messages were first opened; what they hold is the same.
+        assertThat(trees(contents(messages)).values()).containsExactlyInAnyOrderElementsOf(trees(before).values());
+    }
+
+    /** As the REST API's mapper is: its module for messages and its paths as plain text. */
+    private final ObjectMapper hosts = new JsonMapperFactory(List.of(new IdJsonModule(), new TurnMessageJsonModule(),
+            new SimpleModule("api-paths").addSerializer(Path.class, ToStringSerializer.instance))).create()
+            .registerModule(new JavaTimeModule());
+
+    @Test
+    void a_mapper_that_writes_messages_for_an_api_writes_the_message_files_unchanged() throws IOException {
+        // The host's mapper is the stores' too: the API's modules must not reach the files.
+        Path messages = directory.resolve("default/sessions").resolve(SESSION.value()).resolve("messages");
+        copy(stored(), directory.resolve("default/sessions"));
+        Map<Path, String> before = contents(messages);
+        FileSessionMessageRepository repository = new FileSessionMessageRepository(directory, hosts,
+                ScopeSupplier.fixed(new Namespace("default")), Clock.systemUTC());
+
+        repository.restore(SESSION, repository.findBySession(SESSION));
+
         assertThat(trees(contents(messages)).values()).containsExactlyInAnyOrderElementsOf(trees(before).values());
     }
 
@@ -95,6 +124,28 @@ class StoredMessageFormatTest {
 
             assertThat((JsonNode) json.valueToTree(converter.toJson(read))).isEqualTo(json.valueToTree(message));
         }
+    }
+
+    @Test
+    void a_mapper_that_writes_messages_for_an_api_writes_steering_as_the_plain_mapper_does() throws IOException {
+        SessionSteering steering = SessionSteering.none(SESSION).with(new WaitingMessage("w-1",
+                WaitingMessage.Kind.STEERING, TURN, List.of(new ContentPart.Text("Skip vendor C."),
+                        new ContentPart.Image(new ContentPart.MediaSource.FileId("f-1"), ContentPart.Image.Detail.AUTO,
+                                "chart.png")), Instant.parse("2026-12-01T10:00:00Z")));
+        Path plainBase = directory.resolve("plain");
+        Path hostsBase = directory.resolve("hosts");
+        new FileSessionRepository(plainBase, json, ScopeSupplier.fixed(new Namespace("default")),
+                AccessFilterSupplier.ALL).updateSteering(SESSION, kept -> steering);
+        FileSessionRepository written = new FileSessionRepository(hostsBase, hosts,
+                ScopeSupplier.fixed(new Namespace("default")), AccessFilterSupplier.ALL);
+        written.updateSteering(SESSION, kept -> steering);
+
+        String file = "default/sessions/" + SESSION.value() + "/steering.json";
+        assertThat(json.readTree(Files.readString(hostsBase.resolve(file))))
+                .isEqualTo(json.readTree(Files.readString(plainBase.resolve(file))));
+        assertThat(written.getSteering(SESSION)).isEqualTo(steering);
+        assertThat((JsonNode) hosts.valueToTree(StoredSteering.of(steering)))
+                .isEqualTo(json.valueToTree(StoredSteering.of(steering)));
     }
 
     /** As JSON trees: a message's metadata keeps no order of its keys, before or after. */

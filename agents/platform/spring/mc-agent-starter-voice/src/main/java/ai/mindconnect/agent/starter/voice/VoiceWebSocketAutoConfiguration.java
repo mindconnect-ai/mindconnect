@@ -5,12 +5,12 @@ import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
-import ai.mindconnect.agentrest.auth.CurrentUsers;
-import ai.mindconnect.agentrest.auth.SessionAccess;
-import ai.mindconnect.agentrest.service.ChatOpening;
-import ai.mindconnect.agentrest.service.SessionTurns;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
-import ai.mindconnect.agentrest.voice.BrowserVoiceEndpoint;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -43,7 +43,7 @@ import java.util.Map;
  * like any API call and names the namespace with {@code X-Mindconnect-Namespace}.
  *
  * <p>The same handler is served a second time for the server's own pages
- * ({@code mindconnect.voice.browser-path}, default {@code /chat/api/voice}): a
+ * ({@code mindconnect.voice.browser-path}, default {@code /chat/voice}): a
  * browser cannot put a bearer token on a WebSocket, so there the handshake rides
  * the login session like every other request of the UI, in the namespace the
  * user selected. That path is same-origin only, whatever
@@ -57,12 +57,12 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "mindconnect.voice", name = "enabled", matchIfMissing = true)
 public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
-    private static final String BROWSER_PATH_SET = "!'${mindconnect.voice.browser-path:/chat/api/voice}'.isBlank()";
+    private static final String BROWSER_PATH_SET = "!'${mindconnect.voice.browser-path:/chat/voice}'.isBlank()";
 
     @Value("${mindconnect.voice.path:/api/voice}")
     private String path;
 
-    @Value("${mindconnect.voice.browser-path:/chat/api/voice}")
+    @Value("${mindconnect.voice.browser-path:/chat/voice}")
     private String browserPath;
 
     @Value("${mindconnect.voice.allowed-origins:}")
@@ -90,11 +90,11 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceContext voiceContext(PluginRegistry registry, ChatOpening chatOpening, SessionAccess sessionAccess,
-                                     SessionTurns sessionTurns, TurnFrameStream frameStream,
+    public VoiceContext voiceContext(PluginRegistry registry, SessionStarter sessionStarter, SessionAccess sessionAccess,
+                                     SessionTurnService sessionTurnService, TurnFrameStream frameStream,
                                      LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
                                      LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, chatOpening, sessionAccess, sessionTurns, frameStream, transcription, speech,
+        return new VoiceContext(registry, sessionStarter, sessionAccess, sessionTurnService, frameStream, transcription, speech,
                 llmConfigRepository, scope, config);
     }
 
@@ -104,8 +104,8 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentUsers currentUsers, ScopeSupplier scope) {
-        return new VoiceHandshakeInterceptor(currentUsers, scope);
+    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentCaller currentCaller, ScopeSupplier scope) {
+        return new VoiceHandshakeInterceptor(currentCaller, scope);
     }
 
     /** Tells a page that it may offer a voice conversation, and where it opens one. */

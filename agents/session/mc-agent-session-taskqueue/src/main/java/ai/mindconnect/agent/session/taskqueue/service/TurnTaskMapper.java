@@ -70,7 +70,7 @@ final class TurnTaskMapper {
      */
     static final String BEGUN = "begun";
     /** State of a finished turn task: how its turn ended. */
-    static final String STATUS = "turnStatus";
+    static final String STATUS = "status";
     private static final String OUTCOME = "outcome";
     /**
      * State of a failed turn task: the {@link TurnFailure.Kind} of its failure, by name; without it
@@ -237,8 +237,12 @@ final class TurnTaskMapper {
         Map<String, Object> outcomeJson = new LinkedHashMap<>();
         outcomeJson.put("status", outcome.status().name());
         outcomeJson.put("incompleteReason", outcome.incompleteReason().map(Enum::name).orElse(null));
-        outcomeJson.put("inputTokens", outcome.usage().inputTokens());
-        outcomeJson.put("outputTokens", outcome.usage().outputTokens());
+        Map<String, Object> usageJson = new LinkedHashMap<>();
+        usageJson.put("inputTokens", outcome.usage().inputTokens());
+        usageJson.put("outputTokens", outcome.usage().outputTokens());
+        usageJson.put("cachedInputTokens", outcome.usage().cachedInputTokens());
+        usageJson.put("reasoningTokens", outcome.usage().reasoningTokens());
+        outcomeJson.put("usage", usageJson);
         outcomeJson.put("rounds", outcome.rounds());
         outcomeJson.put("answer", outcome.answer().map(MESSAGES::toJson).orElse(null));
         return Map.of(BEGUN, true, STATUS, status.name(), OUTCOME, outcomeJson);
@@ -485,26 +489,24 @@ final class TurnTaskMapper {
         };
     }
 
-    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting, as the name {@code WAITING} does that once stood for an answer too. */
-    private static TurnOutcome.Status outcomeStatus(String stored) {
-        return "WAITING_FOR_TOOLS".equals(stored) ? TurnOutcome.Status.WAITING : TurnOutcome.Status.valueOf(stored);
-    }
-
+    @SuppressWarnings("unchecked")
     private static TurnOutcome outcomeFromJson(Map<String, Object> json) {
+        Map<String, Object> usage = (Map<String, Object>) json.get("usage");
         return new TurnOutcome(
-                outcomeStatus((String) json.get("status")),
+                TurnOutcome.Status.valueOf((String) json.get("status")),
                 Optional.ofNullable((String) json.get("incompleteReason")).map(TurnOutcome.IncompleteReason::valueOf),
-                Usage.of(((Number) json.get("inputTokens")).longValue(), ((Number) json.get("outputTokens")).longValue()),
+                new Usage(tokens(usage, "inputTokens"), tokens(usage, "outputTokens"),
+                        tokens(usage, "cachedInputTokens"), tokens(usage, "reasoningTokens")),
                 ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), answerFromJson(json));
     }
 
-    /** A record with only a {@code text} reads back as an assistant message without id. */
+    private static long tokens(Map<String, Object> usage, String key) {
+        return ((Number) usage.get(key)).longValue();
+    }
+
     @SuppressWarnings("unchecked")
     private static Optional<TurnMessage> answerFromJson(Map<String, Object> json) {
-        if (json.get("answer") instanceof Map<?, ?> answer) {
-            return Optional.of(MESSAGES.fromJson((Map<String, Object>) answer));
-        }
-        return json.get("text") instanceof String text && "COMPLETED".equals(json.get("status"))
-                ? Optional.of(TurnMessage.assistant(text)) : Optional.empty();
+        return json.get("answer") instanceof Map<?, ?> answer
+                ? Optional.of(MESSAGES.fromJson((Map<String, Object>) answer)) : Optional.empty();
     }
 }

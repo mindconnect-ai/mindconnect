@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.management.directory;
 
 import java.util.List;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -10,7 +9,6 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
@@ -34,22 +32,21 @@ public final class SkillSourcePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provideDefault(SkillRepository.class, () -> AccessCheckedSkillRepository.of(
-                new InMemorySkillRepository(registry.get(ScopeSupplier.class)), registry));
+        registry.provideDefault(SkillRepository.class, () -> new InMemorySkillRepository(registry.get(ScopeSupplier.class)));
         // The files first: the contribution installed first wins a name.
         new SkillFilePlugin().install(registry);
         registry.contribute(SessionSkillResolver.class, stored(registry));
     }
 
     /**
-     * The stored skills that are switched on, read anew for every call — as the system: which of them a
-     * session's user may use is asked where the session picks its skills, once.
+     * The registry's stored skills that are switched on, read anew for every call and as the system: whoever a
+     * turn runs for, the skill plugin asks whether the session's user may use each, as a session's sub-agents are
+     * asked for — what the turn's caller may read decides nothing here.
      */
     public static SessionSkillResolver stored(PluginRegistry registry) {
-        Supplier<SkillRepository> repository = registry.supplier(SkillRepository.class);
-        Supplier<List<Skill>> all = () -> repository.get().findAll();
-        SkillResolver enabled = () -> registry.find(ScopeSupplier.class).map(scope -> scope.callAsSystem(all))
-                .orElseGet(all).stream().filter(Skill::enabled).map(Skill::definition).toList();
+        SkillResolver enabled = () -> registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)
+                .callAsSystem(() -> registry.get(SkillRepository.class).findAll()).stream()
+                .filter(Skill::enabled).map(Skill::definition).toList();
         return SessionSkillResolver.of(enabled);
     }
 }

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -23,18 +23,18 @@ public final class VoiceHandshakeInterceptor implements HandshakeInterceptor {
     static final String USER = "mindconnect.voice.user";
     static final String SCOPE = "mindconnect.voice.scope";
 
-    private final CurrentUsers currentUsers;
+    private final CurrentCaller currentCaller;
     private final ScopeSupplier scope;
 
-    public VoiceHandshakeInterceptor(CurrentUsers currentUsers, ScopeSupplier scope) {
-        this.currentUsers = currentUsers;
+    public VoiceHandshakeInterceptor(CurrentCaller currentCaller, ScopeSupplier scope) {
+        this.currentCaller = currentCaller;
         this.scope = scope;
     }
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                    WebSocketHandler handler, Map<String, Object> attributes) {
-        Optional<UserId> user = currentUsers.current();
+        Optional<UserId> user = currentCaller.current();
         if (user.isEmpty()) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;

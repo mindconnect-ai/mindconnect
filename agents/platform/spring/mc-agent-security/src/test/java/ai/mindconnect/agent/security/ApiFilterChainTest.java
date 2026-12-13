@@ -3,15 +3,15 @@ package ai.mindconnect.agent.security;
 import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agentrest.auth.CurrentUser;
-import ai.mindconnect.agentrest.auth.CurrentUserResolver;
-import ai.mindconnect.agentrest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
+import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.port.in.ApiTokenService;
-import ai.mindconnect.user.port.in.UserService;
+
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
@@ -184,7 +184,7 @@ class ApiFilterChainTest {
 
     @Configuration
     @EnableWebSecurity
-    @Import({Echo.class, CurrentUsers.class, CurrentUserWebConfig.class})
+    @Import({Echo.class, CurrentUserWebConfig.class})
     static class TestApp {
 
         @Bean
@@ -200,6 +200,12 @@ class ApiFilterChainTest {
         @Bean
         CurrentUserResolver currentUserResolver() {
             return new SecurityCurrentUserResolver();
+        }
+
+        /** The caller as the security layer resolves it, as the REST API makes it. */
+        @Bean
+        CurrentCaller currentCaller(CurrentUserResolver resolver) {
+            return new CurrentCaller(() -> java.util.Optional.of(resolver), false, "mc_user");
         }
 
         @Bean

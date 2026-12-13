@@ -110,6 +110,8 @@ class RuntimeAgentInvokerTest {
                         registry.provide(ScopeSupplier.class, () -> scope);
                         // Of the users, ada alone shapes agents; the system shapes every one.
                         registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, () -> new AdaManages(scope));
+                        // The checks the access plugin puts around the management's services.
+                        ai.mindconnect.namespace.access.check.AccessCheck.install(registry);
                     }
                 })
                 .plugin(new ManagementPlugin())

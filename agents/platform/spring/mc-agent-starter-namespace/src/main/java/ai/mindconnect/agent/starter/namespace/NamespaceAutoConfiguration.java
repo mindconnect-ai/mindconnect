@@ -146,17 +146,17 @@ public class NamespaceAutoConfiguration {
     /**
      * Right after Spring Security: the authentication is known, the scope can be
      * bound, with the caller's token groups where a {@link TokenGroupClaim} reads them. A
-     * {@link HostNamespaces} bean makes the address bar decide where the work happens.
+     * {@link HostNamespaceResolver} bean makes the address bar decide where the work happens.
      */
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService,
                                                                   ObjectProvider<UserService> users,
-                                                                  ObjectProvider<HostNamespaces> hosts,
+                                                                  ObjectProvider<HostNamespaceResolver> hosts,
                                                                   ObjectProvider<TokenGroupClaim> tokenGroupClaim) {
         FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
                 new ScopeBindingFilter(scope, namespaceService, users.getIfAvailable(),
-                        hosts.getIfAvailable(HostNamespaces::none), tokenGroupClaim.getIfAvailable()));
+                        hosts.getIfAvailable(HostNamespaceResolver::none), tokenGroupClaim.getIfAvailable()));
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
         registration.setName("scopeBindingFilter");
         return registration;

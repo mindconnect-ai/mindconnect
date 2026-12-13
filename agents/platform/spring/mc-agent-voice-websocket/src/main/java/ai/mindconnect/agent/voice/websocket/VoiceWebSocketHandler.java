@@ -2,6 +2,7 @@ package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.VoiceConversation;
@@ -13,8 +14,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -41,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceWebSocketHandler.class);
+    private static final String SAID_BYE = "voice.saidBye";
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_BYTES = 8 * 1024 * 1024;
     /** The container's buffer for one piece of a message, per connection. */
@@ -93,11 +93,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             reply.send(new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
         } catch (AccessDeniedException e) {
             reply.send(new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
-        } catch (ResponseStatusException e) {
+        } catch (RequestRefusedException e) {
             // The REST API's refusal of a session: what the caller may not see is not found, as there.
             reply.send(new VoiceEvent.Error(
-                    e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND) ? Code.NOT_FOUND : Code.FORBIDDEN,
-                    e.getReason()));
+                    e.reason() == RequestRefusedException.Reason.NOT_FOUND ? Code.NOT_FOUND : Code.FORBIDDEN,
+                    e.getMessage()));
         }
     }
 
@@ -110,7 +110,10 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Hush ignored -> conversation.hush();
             case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
-            case VoiceCommand.Bye ignored -> session.close(CloseStatus.NORMAL);
+            case VoiceCommand.Bye bye -> {
+                session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());
+                session.close(CloseStatus.NORMAL);
+            }
         }
     }
 
@@ -125,7 +128,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Connection connection = connections.remove(session.getId());
-        if (connection != null) connection.conversation.close();
+        if (connection == null) return;
+        connection.conversation.close("code " + status.getCode()
+                + (status.getReason() == null || status.getReason().isBlank() ? "" : " " + status.getReason())
+                + (session.getAttributes().containsKey(SAID_BYE)
+                        ? ", the client said bye: " + session.getAttributes().get(SAID_BYE) : ", without a bye"));
     }
 
     /**

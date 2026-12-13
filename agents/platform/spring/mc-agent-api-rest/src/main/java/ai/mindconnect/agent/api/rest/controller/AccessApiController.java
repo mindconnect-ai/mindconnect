@@ -1,0 +1,92 @@
+package ai.mindconnect.agent.api.rest.controller;
+
+import java.util.List;
+
+import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.agent.api.service.GrantEdit;
+import ai.mindconnect.agent.api.service.Group;
+import ai.mindconnect.agent.api.service.GroupEdit;
+import ai.mindconnect.namespace.domain.AccessGrant;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The groups of the request's namespace and the grants on its definitions, as {@link AccessService} keeps
+ * them: for the namespace's managers alone (403 for anyone else). Refusals are answered by {@link ApiErrorAdvice}.
+ */
+@Tag(name = "Access", description = "Groups of the namespace, and who may use which agent, tool, MCP server, "
+        + "vector store, skill, LLM config or workflow. A definition without grants is open to every member; one with grants is for "
+        + "the groups (group:<name>) and people (user:<email>) they name and the namespace's managers. "
+        + "Managers only (403).")
+@RestController
+@RequestMapping("/api/access")
+public class AccessApiController {
+
+    private final AccessService access;
+
+    public AccessApiController(AccessService access) {
+        this.access = access;
+    }
+
+    @Operation(summary = "List the groups", description = "Each group of the namespace with its members' addresses.")
+    @GetMapping("/groups")
+    public List<Group> groups() {
+        return access.getGroups();
+    }
+
+    @Operation(summary = "Read a group", description = "404 for a group the namespace does not have.")
+    @GetMapping("/groups/{group}")
+    public Group group(@PathVariable String group) {
+        return access.getGroup(group);
+    }
+
+    @Operation(summary = "Set a group's members", description = "Makes the group, or replaces its members.")
+    @PutMapping("/groups/{group}")
+    public Group putGroup(@PathVariable String group, @RequestBody GroupEdit edit) {
+        return access.putGroup(group, edit);
+    }
+
+    @Operation(summary = "Delete a group", description = "The grants that named the group name it no longer; 404 "
+            + "for a group the namespace does not have.")
+    @DeleteMapping("/groups/{group}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGroup(@PathVariable String group) {
+        access.deleteGroup(group);
+    }
+
+    @Operation(summary = "List the grants on a definition",
+            description = "kind is agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows (by "
+                    + "id); the grants on the name and on every pattern (bank_*) that matches it. Empty: open to "
+                    + "every member. An LLM config's grant restricts choosing it as a model, not a stored agent's "
+                    + "own; a workflow's restricts its chat tool workflow_<id>.")
+    @GetMapping("/grants/{kind}/{name}")
+    public List<AccessGrant> grants(@PathVariable String kind, @PathVariable String name) {
+        return access.getGrants(AccessService.resource(kind, name));
+    }
+
+    @Operation(summary = "Restrict a definition",
+            description = "Only the groups and people named — and the managers — may use and see it. A name with * "
+                    + "stands for every definition of the kind it matches. Answers the grants that cover it now.")
+    @PutMapping("/grants/{kind}/{name}")
+    public List<AccessGrant> putGrant(@PathVariable String kind, @PathVariable String name,
+                                      @RequestBody GrantEdit edit) {
+        return access.putGrant(AccessService.resource(kind, name), edit);
+    }
+
+    @Operation(summary = "Open a definition", description = "Takes the grants on the name away: every member may "
+            + "again. A definition without grants stays as it is.")
+    @DeleteMapping("/grants/{kind}/{name}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGrants(@PathVariable String kind, @PathVariable String name) {
+        access.deleteGrants(AccessService.resource(kind, name));
+    }
+}

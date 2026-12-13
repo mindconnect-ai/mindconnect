@@ -11,9 +11,11 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
-import ai.mindconnect.agentrest.dto.InterruptionJson;
-import ai.mindconnect.agentrest.service.TurnFrameStream;
-import ai.mindconnect.agentrest.stream.TurnFrame;
+import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.stream.TurnFrame;
+import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
+import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -89,7 +91,7 @@ final class VoiceTurn implements Runnable {
                 return;
             }
             TurnRequest request = request(message);
-            following = context.frameStream().stream(listener -> turnId = context.sessionTurns().submit(request,
+            following = context.frameStream().stream(listener -> turnId = context.sessionTurnService().submit(request,
                     listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
@@ -163,6 +165,11 @@ final class VoiceTurn implements Runnable {
         return following != null && turnId != null && !cancelled && !asked && !ended;
     }
 
+    /** Whether the turn has neither ended nor been cancelled: what ending the conversation now would stop. */
+    boolean unfinished() {
+        return !cancelled && !ended;
+    }
+
     /**
      * Says {@code content} into the turn, as the typed chat steers a running turn; its answer to it is
      * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.
@@ -222,7 +229,7 @@ final class VoiceTurn implements Runnable {
      */
     private void tellIfQueued() {
         TurnId submitted = turnId;
-        if (context.sessionTurns().unfinished(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
+        if (context.sessionTurnService().findUnfinishedTurn(sessionId).filter(ahead -> !ahead.equals(submitted)).isPresent()) {
             output.send(new VoiceEvent.Queued(submitted.value()));
         }
     }
@@ -239,12 +246,11 @@ final class VoiceTurn implements Runnable {
         if (failure != null) {
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
-            List<Interruption> open = context.sessionTurns().open(sessionId);
+            List<Interruption> open = context.sessionTurnService().getOpenInterruptions(sessionId);
             boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
             AnswerQuestionByVoice setting = answerable ? AnswerQuestionByVoice.ofSession(context.registry(), sessionId) : AnswerQuestionByVoice.of();
             boolean byVoice = setting.enabled();
-            output.send(new VoiceEvent.Incomplete(turnId.value(), open.stream().map(InterruptionJson::of).toList(),
-                    byVoice));
+            output.send(new VoiceEvent.Incomplete(turnId.value(), open, byVoice));
             if (byVoice) ask(open.getFirst(), setting);
         } else if (done != null) {
             output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));

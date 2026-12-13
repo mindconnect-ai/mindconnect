@@ -121,4 +121,15 @@ class ScopedAccessGrantFollowerTest {
         assertThat(grants()).hasSize(3);
         assertThat(changes).singleElement().satisfies(change -> assertThat(change.who().userIfAny()).contains(DAVE));
     }
+
+    @Test
+    void a_definition_written_is_reported_to_the_audit_as_whoever_the_work_runs_for() {
+        follower.changed(AccessResource.Skill.of("release"), "created");
+
+        assertThat(changes).singleElement().satisfies(change -> {
+            assertThat(change.who().user()).isEqualTo(CAROL);
+            assertThat(change.what()).isEqualTo(AccessResource.Skill.of("release"));
+            assertThat(change.change()).isEqualTo("created");
+        });
+    }
 }

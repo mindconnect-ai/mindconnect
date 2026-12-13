@@ -3,11 +3,6 @@ package ai.mindconnect.agent.tools.vector;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.access.domain.AccessPrincipal;
-import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -61,8 +56,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * fake embedder: upsert replaces per file, search ranks semantically-near texts
  * (here: identical fake vectors) first, delete empties, and the factories
  * report unavailable without the vector stores or an embedding model. A tool call
- * runs in the scope of the user its turn runs for, as the runtime runs it, and the
- * vector stores ask the guard for that user.
+ * runs in the scope of the user its turn runs for, as the runtime runs it; who may
+ * reach which store is the access plugin's, tested with it (VectorToolsAccessTest
+ * of mc-namespace-access).
  */
 class VectorToolsTest {
 
@@ -97,36 +93,6 @@ class VectorToolsTest {
     private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
     /** The user each chat belongs to: the first one a test names with it. */
     private final Map<SessionId, UserId> chats = new ConcurrentHashMap<>();
-    /** Who may read and search the knowledge base {@code kb} but not change it; nobody where null. */
-    private UserId readsKbOnly;
-
-    /**
-     * The default rules for stores, in short, in an open namespace: the system may do anything, a store with
-     * an owner is that user's, a chat's store without one nobody else's; every user does the rest.
-     */
-    private final AccessGuard guard = new AccessGuard() {
-        @Override
-        public boolean allows(AccessAction action, AccessResource what) {
-            return allows(scope.get().user(), action, what);
-        }
-
-        @Override
-        public boolean allows(UserId user, AccessAction action, AccessResource what) {
-            AccessResource.VectorStore store = (AccessResource.VectorStore) what;
-            if (user == null) return true;
-            if (store.owner() != null) return store.owner().equals(user);
-            if (store.scope() == AccessResource.VectorStore.Scope.SESSION) return false;
-            return !(user.equals(readsKbOnly) && store.name().equals("kb") && action == AccessAction.WRITE);
-        }
-
-        @Override
-        public void require(AccessAction action, AccessResource what) {
-            if (!allows(action, what)) {
-                throw new AccessDeniedException(AccessPrincipal.of(scope.get()), action, what);
-            }
-        }
-    };
-
     /** The sessions as far as the vector stores ask: whose a chat is. */
     private final SessionRepository sessions = new SessionRepository() {
         @Override public Session insert(Session session) { throw new UnsupportedOperationException(); }
@@ -156,7 +122,6 @@ class VectorToolsTest {
         registry.set(SharedSetting.DATA_DIRECTORY, dir);
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.FILE));
         registry.provide(ScopeSupplier.class, () -> scope);
-        registry.provide(AccessGuard.class, () -> guard);
         registry.provide(SessionRepository.class, () -> sessions);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
@@ -295,127 +260,6 @@ class VectorToolsTest {
     }
 
     /**
-     * A chat's upload store belongs to the chat's user. Calls made for that
-     * user reach it — the ingestion workflow run on their behalf, another chat
-     * of theirs, a sub-agent their chat started. Calls for anyone else are
-     * refused, as for a store that does not exist.
-     */
-    @Test
-    void aChatsUploadStoreIsReachableOnlyForItsUser() {
-        SessionId bobsChat = SessionId.random();
-        String bobsStore = uploadStore("bob", bobsChat);
-
-        // The ingestion workflow runs on behalf of bob's chat and fills the store.
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat)), chunk(bobsStore, "secret.pdf", "the finance report")))
-                .contains("Stored 1 chunk(s)");
-        // So does a session-scoped store under a free name.
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", bobsChat)), Map.of(
-                "store", "bob-notes", "scope", "session", "file_id", "notes",
-                "chunks", List.of(Map.of("text", "finance notes")))))
-                .contains("Stored 1 chunk(s)");
-
-        // A workflow run for somebody else, outside any chat, reaches it no more than their chats do.
-        assertThat(answer(tool(new VectorTools.SearchFactory(), ToolCallScope.detached(UserId.of("alice"))), Map.of("store", bobsStore, "query", "finance")))
-                .startsWith("Error:").contains("no store");
-
-        // Alice, from her own chat: search, upsert and delete are refused ...
-        ToolCallScope alice = chat("alice", SessionId.random());
-        assertThat(answer(tool(new VectorTools.SearchFactory(), alice), Map.of("store", bobsStore, "query", "finance")))
-                .startsWith("Error:").doesNotContain("report");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), alice), Map.of("store", "bob-notes", "query", "finance")))
-                .startsWith("Error:");
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk(bobsStore, "x", "planted")))
-                .startsWith("Error:");
-        assertThat(answer(tool(new VectorTools.DeleteFileFactory(), alice), Map.of("store", bobsStore, "file_id", "secret.pdf")))
-                .startsWith("Error:");
-        // ... and so is a session name nobody registered: no squatting.
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk("session-" + SessionId.random().value(), "x", "squatting")))
-                .startsWith("Error:");
-
-        // Bob reaches his store from another chat of his ...
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random())), Map.of("store", bobsStore, "query", "finance")))
-                .contains("the finance report");
-        // ... and a sub-agent his chat started searches it without naming it.
-        ToolCallScope subAgent = new ToolCallScope(Optional.of(UserId.of("bob")), Optional.of(SessionId.random()), Optional.empty(),
-                Optional.of(bobsChat), SessionDirectories.NONE);
-        assertThat(answer(tool(new VectorTools.SearchFactory(), subAgent), Map.of("query", "finance")))
-                .contains("the finance report");
-
-        // Knowledge bases are not chat stores and stay open to everyone.
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), alice), chunk("kb", "d", "shared knowledge")))
-                .contains("Stored 1 chunk(s)");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", bobsChat)), Map.of("store", "kb", "query", "knowledge")))
-                .contains("shared");
-    }
-
-    @Test
-    void aKnowledgeBaseIsTheAccessPolicysToAnswer() {
-        readsKbOnly = UserId.of("bob");
-
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("alice", SessionId.random())),
-                chunk("kb", "d", "shared knowledge"))).contains("Stored 1 chunk(s)");
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("bob", SessionId.random())),
-                chunk("kb", "x", "planted"))).isEqualTo("Error: you may not write store 'kb'.");
-        assertThat(answer(tool(new VectorTools.DeleteFileFactory(), chat("bob", SessionId.random())),
-                Map.of("store", "kb", "file_id", "d"))).isEqualTo("Error: you may not write store 'kb'.");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random())),
-                Map.of("store", "kb", "query", "knowledge"))).contains("shared knowledge");
-    }
-
-    /**
-     * An upload store registered before owners were recorded belongs to the
-     * user of its chat — until its chat writes to it again, through the upload
-     * pipeline or a tool, and that user is recorded as its owner.
-     */
-    @Test
-    void anUploadStoreWithoutOwnerIsItsChatsUsersUntilItGetsOne() {
-        SessionId oldChat = SessionId.random();
-        String oldStore = "session-" + oldChat.value();
-        register(oldStore, StoreScope.session(oldChat), Optional.empty());
-
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", oldChat)), Map.of("query", "container")))
-                .contains("No results");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", SessionId.random())), Map.of("store", oldStore, "query", "container")))
-                .startsWith("Error:");
-
-        // Its own chat writes to it: the store is claimed for the chat's user.
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("carol", oldChat)), chunk(oldStore, "notes", "container notes")))
-                .contains("Stored 1 chunk(s)");
-        assertThat(definition(oldStore).owner()).contains(UserId.of("carol"));
-
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("carol", SessionId.random())), Map.of("store", oldStore, "query", "container")))
-                .contains("container notes");
-    }
-
-    /** The cases where the tools once decided otherwise than REST: see {@code ChatStorePolicy} of mc-vector-store. */
-    @Test
-    void theToolsFollowTheSharedRuleWhereTheyOnceDiffered() {
-        // An owner's store whose chat is gone: the owner, from any chat of theirs.
-        SessionId goneChat = SessionId.random();
-        String goneStore = uploadStore("gina", goneChat);
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("gina", SessionId.random())), Map.of("store", goneStore, "query", "x")))
-                .doesNotStartWith("Error:");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", goneChat)), Map.of("store", goneStore, "query", "x")))
-                .startsWith("Error:");
-
-        // A session-scoped store under a free name, of a chat the caller is not in: its owner only.
-        register("ivys-notes", StoreScope.session(SessionId.random()), Optional.of("ivy"));
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("ivy", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
-                .doesNotStartWith("Error:");
-        assertThat(answer(tool(new VectorTools.SearchFactory(), chat("hank", SessionId.random())), Map.of("store", "ivys-notes", "query", "x")))
-                .startsWith("Error:");
-
-        // A chat store's name with a leading blank or in capitals: no planting in another chat's store.
-        SessionId judysChat = SessionId.random();
-        for (String name : new String[] {" session-" + judysChat.value(), "SESSION-" + judysChat.value()}) {
-            assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("hank", SessionId.random())), chunk(name, "x", "planted")))
-                    .as(name).startsWith("Error:");
-        }
-        assertThat(answer(tool(new VectorTools.UpsertFactory(), chat("judy", judysChat)), chunk(" session-" + judysChat.value(), "n", "own notes")))
-                .contains("Stored 1 chunk(s)");
-    }
-
-    /**
      * A chat's own store is the chat's however it came about: a tool writing
      * into it before any upload registers it so, and the upload pipeline claims
      * a store registered under the chat's name with another scope — but never
@@ -451,19 +295,11 @@ class VectorToolsTest {
     }
 
     @Test
-    void ingestFileFollowsTheSameRule() throws Exception {
+    void ingestFileRegistersItsChatsOwnStoreAsTheChats() throws Exception {
         Files.writeString(dir.resolve("doc.txt"), "finance numbers");
-        String bobsStore = uploadStore("bob", SessionId.random());
-        Tool ingest = tool(new VectorIngestFileTool.Factory(), chat("alice", SessionId.random()));
-
-        assertThat(answer(ingest, Map.of("path", "doc.txt", "store", bobsStore)))
-                .startsWith("Error:").contains("no store");
-        assertThat(answer(ingest, Map.of("path", "doc.txt", "store", "kb")))
-                .contains("Stored");
-
-        // Its own chat's store, written before any upload, is registered as that chat's.
         SessionId alicesChat = SessionId.random();
         String alicesStore = "session-" + alicesChat.value();
+
         assertThat(answer(tool(new VectorIngestFileTool.Factory(), chat("alice", alicesChat)), Map.of("path", "doc.txt", "store", alicesStore)))
                 .contains("Stored");
         assertThat(definition(alicesStore).owner()).contains(UserId.of("alice"));

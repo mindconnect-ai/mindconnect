@@ -8,9 +8,9 @@ import ai.mindconnect.agent.access.domain.AccessResource;
  * of its definitions — the agents, the skills, the MCP gateway, the vector stores — tells it afterwards, so
  * that the grants on the old name go with it. The change needs {@link AccessAction#MANAGE} on the definition,
  * for whoever the current work runs for: the module asks the {@link AccessGuard} before it writes and tells
- * this afterwards the very resource it asked about. This decides nothing and refuses nothing: it trusts its
- * caller, so only code that has asked the guard tells it. Found in the registry; where there is none, nothing
- * is kept by name and nothing needs telling.
+ * this afterwards the very resource it asked about. Every write of a definition is told it as well, for the
+ * audit trail. This decides nothing and refuses nothing: it trusts its caller, so only code that has asked the
+ * guard tells it. Found in the registry; where there is none, nothing is kept by name and nothing needs telling.
  */
 public interface AccessGrantFollower {
 
@@ -26,4 +26,11 @@ public interface AccessGrantFollower {
      * with it.
      */
     void deleted(AccessResource what);
+
+    /**
+     * The definition {@code what} was written, as {@code change} says — created, changed, renamed, deleted — by
+     * whoever the current work runs for: for the audit trail. By default nothing happens.
+     */
+    default void changed(AccessResource what, String change) {
+    }
 }

@@ -210,7 +210,7 @@ export function installVoiceConversation(bus) {
         }
     }
 
-    function stop(reason) {
+    function stop(reason, why) {
         const c = conv;
         if (!c) return;
         conv = null;
@@ -223,7 +223,7 @@ export function installVoiceConversation(bus) {
         if (c.recording) c.recording.discard();
         c.stream.getTracks().forEach(track => track.stop());
         c.audio.close().catch(() => {});
-        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye" }));
+        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye", why: why || "ended" }));
         if (c.ws.readyState <= WebSocket.OPEN) c.ws.close();
         const { button, area } = elements(c);
         if (button) {
@@ -437,7 +437,7 @@ export function installVoiceConversation(bus) {
             show(c);
         };
         document.addEventListener("mc-user-event", c.onUserEvent);
-        c.onPageHide = () => stop();
+        c.onPageHide = () => stop(null, "page hidden");
         window.addEventListener("pagehide", c.onPageHide);
         // Patches replace the composer's buttons; another chat replaces the composer.
         let checking = false;
@@ -448,7 +448,7 @@ export function installVoiceConversation(bus) {
                 checking = false;
                 if (conv !== c) return;
                 if (document.getElementById(c.formId)) { show(c); return; }
-                setTimeout(() => { if (conv === c && !document.getElementById(c.formId)) stop(); }, 300);
+                setTimeout(() => { if (conv === c && !document.getElementById(c.formId)) stop(null, "composer gone"); }, 300);
             });
         });
         c.observer.observe(document.body, { childList: true, subtree: true });
@@ -458,14 +458,14 @@ export function installVoiceConversation(bus) {
 
     bus.registerClientHandler("mc-voice-conversation", async (ctx) => {
         if (conv) {
-            stop();
+            stop(null, "button");
             return null;
         }
         try {
             await start(ctx);
         } catch (e) {
             console.error("Voice conversation failed", e);
-            stop("The voice conversation failed.");
+            stop("The voice conversation failed.", "start failed");
         }
         return null;
     });

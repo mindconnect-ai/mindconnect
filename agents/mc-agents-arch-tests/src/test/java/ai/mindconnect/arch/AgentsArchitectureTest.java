@@ -145,15 +145,58 @@ class AgentsArchitectureTest {
             .as("Levels: no module under agents/ outside agents/platform/spring depends on Spring");
 
     /**
-     * The admin UI's services do the screens' work and its routes name their paths; the Spring controllers
-     * only delegate to them. Knowing no Spring and no servlet, they serve the same screens from another web
+     * The admin UI's services do the screens' work and answer them as endpoints; its routes, written by the
+     * endpoint processor with the bindings beside the services, name their paths, and the Spring controllers that
+     * remain only delegate. Knowing no Spring and no servlet, they serve the same screens from another web
      * framework.
      */
     @ArchTest
     static final ArchRule adminUiServicesKnowNoWebFramework = noClasses()
-            .that().resideInAnyPackage("ai.mindconnect.adminui.ui.service..", "ai.mindconnect.adminui.ui.route..")
+            .that().resideInAnyPackage("ai.mindconnect.agent.admin.ui.shell..",
+                    "ai.mindconnect.agent.admin.ui.common..",
+                    "ai.mindconnect.agent.admin.ui.agent..",
+                    "ai.mindconnect.agent.admin.ui.skill..",
+                    "ai.mindconnect.agent.admin.ui.llm..",
+                    "ai.mindconnect.agent.admin.ui.tool..",
+                    "ai.mindconnect.agent.admin.ui.vectorstore..",
+                    "ai.mindconnect.agent.admin.ui.session..",
+                    "ai.mindconnect.agent.admin.ui.namespace..",
+                    "ai.mindconnect.agent.admin.ui.profile..",
+                    "ai.mindconnect.agent.admin.ui.extension..",
+                    "ai.mindconnect.agent.admin.ui.migration..",
+                    "ai.mindconnect.agent.admin.ui.route..")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
             .as("Levels: the admin UI's services and routes know neither Spring nor servlets");
+
+    /** The chat UI's services, pages, components, streams and routes, as the admin UI's. */
+    @ArchTest
+    static final ArchRule chatUiServicesKnowNoWebFramework = noClasses()
+            .that().resideInAPackage("ai.mindconnect.agent.chat.ui..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
+            .as("Levels: the chat UI's services and routes know neither Spring nor servlets");
+
+    /**
+     * The admin UI's screens open chats by the chat's routes in mc-agent-ui-shared, and know nothing else of the
+     * chat UI: either UI can be left out of an application.
+     */
+    @ArchTest
+    static final ArchRule adminUiServicesKnowNoChatUi = noClasses()
+            .that(inModuleDirectory("agents/platform/mc-agent-admin-ui-service/"))
+            .should().dependOnClassesThat(inModuleDirectory("agents/platform/mc-agent-chat-ui-service/"))
+            .as("Levels: the admin UI's services know nothing of the chat UI's");
+
+    /**
+     * The platform modules outside agents/platform/spring are the delivery without a web framework: what the
+     * screens and the API do, served by the Spring modules and, later, by another framework. They know neither
+     * Spring nor servlets, nor a class of a Spring module — that would bring Spring back through the side door.
+     */
+    @ArchTest
+    static final ArchRule neutralPlatformKnowsNoSpringPlatform = noClasses()
+            .that(inModuleDirectory("agents/platform/").and(DescribedPredicate.not(inModuleDirectory(PLATFORM_SPRING))))
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..")
+            .orShould().dependOnClassesThat(inModuleDirectory(PLATFORM_SPRING))
+            .as("Levels: no platform module outside agents/platform/spring depends on Spring, servlets or a module"
+                    + " of agents/platform/spring");
 
     /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
     @ArchTest

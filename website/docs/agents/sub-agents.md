@@ -26,9 +26,9 @@ title generator — are never callable, whatever an agent's sub-agents say.
 
 The sub-agents are one list on `AgentDefinition`: `withSubAgents(names)` sets the
 whole list, replacing the one before, and `subAgents()` reads it. A stored agent
-keeps them in its metadata under `subAgents`; an agent file of the earlier flat
-form ([Agent definition JSON](./agent-json.md)) and the REST API's update call
-name the same list `callableAgents`.
+keeps them in its metadata under `subAgents`, and the REST API names them `subAgents` too; an
+agent file of the earlier flat form ([Agent definition JSON](./agent-json.md)) names the same
+list `callableAgents`, which the REST API still reads.
 
 The sub-agent runs in its **own session** — own prompt, tools and model — does
 its work, and returns the result. Sub-agents can call sub-agents recursively,

@@ -29,7 +29,7 @@
              mindconnect-ai/mc-semantic-ui). Kept here rather than in mc-java-parent: the flatten
              step below resolves only this POM's own properties, so the published BOM carries the
              literal version. -->
-        <semantic-ui.version>0.4.5</semantic-ui.version>
+        <semantic-ui.version>0.6.0</semantic-ui.version>
     </properties>
 
     <dependencyManagement>
@@ -354,6 +354,11 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-admin-ui-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-api-responses-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -364,7 +369,17 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-api-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-chat-ui-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-chat-ui-service</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -390,6 +405,11 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-loop-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-loop-jackson</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -774,6 +794,11 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-ui-shared</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-voice-websocket</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -989,6 +1014,26 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-semantic-ui-ext-markdown</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-endpoint</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-endpoint-jdk</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
                 <version>${semantic-ui.version}</version>
             </dependency>
         </dependencies>

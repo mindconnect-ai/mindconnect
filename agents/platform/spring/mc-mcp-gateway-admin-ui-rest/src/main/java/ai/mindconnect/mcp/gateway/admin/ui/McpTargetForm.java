@@ -13,11 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The target of a registration as JSON text, for editing in a form field.
- *
- * <p>A target is a small tree whose shape depends on its type, which flat
- * fields would flatten lossily; the JSON is also the text the registration
- * file holds, so the operator sees here what is on disk.
+ * MCP gateway admin UI: converts a registration's target to and from the JSON text edited in the
+ * form.
  */
 final class McpTargetForm {
 
@@ -27,7 +24,6 @@ final class McpTargetForm {
         this.mapper = json.create();
     }
 
-    /** Pretty JSON for the editor, or a starter skeleton when there is none. */
     String toJson(McpTarget target) {
         if (target == null) {
             return """
@@ -45,9 +41,6 @@ final class McpTargetForm {
         }
     }
 
-    /**
-     * @throws IllegalArgumentException with a message meant for the operator
-     */
     McpTarget fromJson(String json) {
         if (json == null || json.isBlank()) {
             throw new IllegalArgumentException("Target is required.");

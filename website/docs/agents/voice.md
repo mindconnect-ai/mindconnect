@@ -79,7 +79,7 @@ turn says carries the type and fields of the
 | `hush` | | Stops speaking what the answer has so far, while the turn goes on. Send it when the caller starts talking over the agent. What the agent writes after taking up the next utterance is spoken again. |
 | `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
 | `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
-| `bye` | | Ends the conversation; the server closes the connection. |
+| `bye` | `why` (optional) | Ends the conversation; the server closes the connection. `why` says what ended it and goes into the server log. |
 
 ### What the server sends
 
@@ -189,7 +189,7 @@ is the working example:
    If it was only noise and no utterance follows, send `resume`.
 
 Which path the page opens depends on where it comes from. The server's own
-pages use `/chat/api/voice`, which rides the login session (see below). A page
+pages use `/chat/voice`, which rides the login session (see below). A page
 of another site cannot put a bearer token on a WebSocket. Its own server opens
 `/api/voice` with the token and relays the frames.
 
@@ -214,7 +214,7 @@ what it does (listening, hearing you, speaking, waiting for your answer), and
 so does the input's placeholder.
 
 The page cannot send a bearer token, so the server serves the same endpoint a
-second time for it, at `mindconnect.voice.browser-path` (`/chat/api/voice`).
+second time for it, at `mindconnect.voice.browser-path` (`/chat/voice`).
 That path sits behind the UI's login session like every other request of the
 page, and runs in the namespace the user selected there. Only the page's own
 origin may open it: the login cookie travels with any site's handshake, and the
@@ -329,7 +329,7 @@ from the agent as the session took it.
 |---|---|---|
 | `mindconnect.voice.enabled` | `true` | Registers the endpoint |
 | `mindconnect.voice.path` | `/api/voice` | Where it is served |
-| `mindconnect.voice.browser-path` | `/chat/api/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
+| `mindconnect.voice.browser-path` | `/chat/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
 | `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes |
 | `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |

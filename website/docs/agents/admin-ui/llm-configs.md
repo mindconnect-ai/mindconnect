@@ -134,7 +134,7 @@ Each period has
 
 **Add price…** and each row's **Edit** open a small dialog of their own, and
 **Remove** deletes a period. The section is a separate form with its own
-endpoints (`/admin/api/llm-configs/{id}/prices…`): a price is its own entity,
+endpoints (`/admin/llm-configs/{id}/prices…`): a price is its own entity,
 not a field of the config, so saving the config form never touches it. The
 table marks the period of each model valid today as *current*, the others as
 *past* or *upcoming*.
@@ -263,7 +263,7 @@ before, or start LM Studio and re-enter the base URL to load the list.
 Each config's detail view has a **Test** button. It opens a dialog where you
 type a test message (for an `Embedding` config the button reads **Embed** and
 takes a text to embed), sends a real request to the provider
-(`POST /admin/api/llm-configs/{id}/test`) and shows the outcome:
+(`POST /admin/llm-configs/{id}/test`) and shows the outcome:
 
 - ✅ **OK** — credentials and endpoint work; the model replied. The result also
   reports duration, token counts and finish reason.
@@ -272,7 +272,7 @@ takes a text to embed), sends a real request to the provider
 
 A `Speech to text` config is tested with a recording instead of a message: the
 dialog shows a drop zone, and dropping or picking an audio file (WebM, WAV,
-MP3, M4A, OGG, FLAC) posts it to `POST /admin/api/llm-configs/{id}/test-audio`.
+MP3, M4A, OGG, FLAC) posts it to `POST /admin/llm-configs/{id}/test-audio`.
 The transcript comes back in the same dialog, with the detected language and
 the length of the recording when the model reports them.
 
@@ -284,7 +284,7 @@ ordinary upload. The microphone needs a secure context, so this works on
 and the drop zone still does the job.
 
 A `Text to speech` config is tested with a text: **Speak** posts it to
-`POST /admin/api/llm-configs/{id}/test-speech`, the audio comes back and plays
+`POST /admin/llm-configs/{id}/test-speech`, the audio comes back and plays
 in the dialog, and the status line shows how long it took and how much
 arrived. A failure comes back as the dialog with the error, like any other
 test.

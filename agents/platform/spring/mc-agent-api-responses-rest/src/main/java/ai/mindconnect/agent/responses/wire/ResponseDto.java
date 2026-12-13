@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.responses.wire;
 
-import ai.mindconnect.agentrest.dto.InterruptionJson;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -54,7 +53,19 @@ public record ResponseDto(
             // reasoning
             @JsonProperty("summary") List<ContentPartDto> summary,
             // interruption_request: the question's own fields stand in the item, its id as the item's
-            @JsonUnwrapped InterruptionJson interruption
+            @JsonUnwrapped InterruptionRequestDto interruption
+    ) { }
+
+    /**
+     * What an {@code interruption_request} item says beside its type: the question a call asks a
+     * person, with the call's id as the item's {@code id}, which an {@code interruption_response} names.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record InterruptionRequestDto(
+            @JsonProperty("id") String id,
+            @JsonProperty("kind") String kind,
+            @JsonProperty("toolName") String toolName,
+            @JsonProperty("details") Map<String, Object> details
     ) { }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

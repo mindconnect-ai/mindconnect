@@ -61,7 +61,7 @@ public final class PgSkillRepository implements SkillRepository {
     /** Checks the version against the row read {@code FOR UPDATE} and stores it one higher, in one transaction. */
     @Override
     public Skill save(Skill skill) {
-        Skill valid = skill.validated();
+        Skill valid = skill.validatedAmong(findAll());
         return skills.compute(scope.namespace().value(), valid.id().value(), current ->
                 valid.withVersion(ai.mindconnect.common.Versions.next(
                         current.map(Skill::version).orElse(null), valid.version(),

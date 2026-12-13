@@ -15,9 +15,9 @@
     <name>mc-agent-admin-ui-rest</name>
     <packaging>jar</packaging>
     <description>
-        The admin UI itself — the controllers serving UiNode JSON under
-        /admin/api/**, the pages and components they render, and the SPA
-        assets. A library, like mc-agent-api-rest: no Spring Boot main class,
+        The admin UI on Spring — the configurations that build mc-agent-admin-ui-service,
+        the thin controllers, filters and interceptors serving it under /admin/**,
+        and the SPA assets. A library, like mc-agent-api-rest: no Spring Boot main class,
         so a host app decides how it is wired and secured.
     </description>
 
@@ -57,6 +57,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-initial-data-spring</artifactId>
+        </dependency>
+        <!-- The admin UI itself, without Spring: what this module serves. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
         </dependency>
         <!-- Agent platform — REST controllers + WebSocket + core server -->
         <dependency>
@@ -136,6 +141,16 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-ext-markdown</artifactId>
         </dependency>
+        <!-- The screens' endpoints: the services carry @UiEndpoint (mc-semantic-ui-endpoint), the adapter
+             mounts them on Spring MVC beside the remaining controllers. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
+        </dependency>
         <!-- Embedded workflow admin (list / edit / run workflows under /workflow-admin) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -168,6 +183,13 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-seeds</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -214,5 +236,22 @@
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
     </dependencies>
-
+    <build>
+        <plugins>
+            <!-- Writes the router binding of the @UiEndpoint user stream at compile time. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+                    <annotationProcessorPaths combine.children="append">
+                        <path>
+                            <groupId>ai.mindconnect</groupId>
+                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

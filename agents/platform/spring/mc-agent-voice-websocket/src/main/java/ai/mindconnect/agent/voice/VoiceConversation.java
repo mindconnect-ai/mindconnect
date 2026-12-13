@@ -36,6 +36,7 @@ public final class VoiceConversation {
     private final UserId user;
     private final VoiceOutput output;
     private final ByteArrayOutputStream utterance = new ByteArrayOutputStream();
+    private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
     private boolean speak;
@@ -115,24 +116,37 @@ public final class VoiceConversation {
 
     /** Cancels the conversation's turn — no other turn of the session — and drops the audio of this utterance. */
     public synchronized void cancel() {
+        log.info("Voice conversation in session {}: cancel asked", sessionId);
+        stop();
+    }
+
+    /** Ends the conversation with its connection; {@code why} says how the connection ended, for the log. */
+    public synchronized void close(String why) {
+        VoiceTurn running = turn;
+        log.info("Voice conversation closed: session {} for {} after {} s ({}){}", sessionId, user,
+                (System.nanoTime() - openedAt) / 1_000_000_000L, why,
+                running != null && running.unfinished() ? ", its running turn is cancelled" : "");
+        stop();
+    }
+
+    private void stop() {
         cancelTurn();
         utterance.reset();
         droppingUtterance = false;
     }
 
-    public void close() {
-        cancel();
-    }
-
     /**
      * Says the input into the conversation's turn while it runs; otherwise starts a turn for it. Steering
-     * needs the words first, so the recording is transcribed on a thread of its own.
+     * needs the words first, so the recording is transcribed on a thread of its own. Each input asks again
+     * whether the caller may still write in the session, as {@link #start} did, so that one who lost it
+     * since neither starts a turn, nor steers one, nor answers its question; refused as there, thrown.
      */
     private void run(VoiceInput input) {
         if (sessionId == null) {
             output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
             return;
         }
+        context.scope().runIn(scope, () -> context.sessionAccess().require(sessionId, user, AccessAction.WRITE));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
             Thread.ofVirtual().name("voice-answer-" + sessionId.value())
@@ -199,7 +213,7 @@ public final class VoiceConversation {
     }
 
     private boolean stillOpen(Interruption question) {
-        return context.sessionTurns().open(sessionId).stream().anyMatch(open -> open.id().equals(question.id()));
+        return context.sessionTurnService().getOpenInterruptions(sessionId).stream().anyMatch(open -> open.id().equals(question.id()));
     }
 
     /**
@@ -229,6 +243,9 @@ public final class VoiceConversation {
 
     /** Starts a turn on its own thread; a turn of this conversation that has not ended is cancelled first. */
     private void startTurn(VoiceInput input) {
+        if (turn != null && turn.unfinished()) {
+            log.info("Voice conversation in session {}: a new turn replaces the one still running", sessionId);
+        }
         cancelTurn();
         VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speak, output);
         turn = next;
@@ -252,6 +269,6 @@ public final class VoiceConversation {
         if (command.agentId() == null || command.agentId().isBlank()) {
             throw new IllegalArgumentException("Name an agentId or a sessionId to continue");
         }
-        return context.chatOpening().open(AgentId.of(command.agentId()), user, null, null, List.of()).id();
+        return context.sessionStarter().startSession(AgentId.of(command.agentId()), user, null, null, List.of()).id();
     }
 }

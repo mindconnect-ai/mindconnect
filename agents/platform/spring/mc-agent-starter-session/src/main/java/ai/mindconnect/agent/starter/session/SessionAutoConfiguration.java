@@ -77,6 +77,8 @@ import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.llm.management.port.in.LlmCostService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
@@ -392,8 +394,9 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
                     RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
                     RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    // Writes need MANAGE; renames and deletes take the grants along, whichever door.
-                    RegistryExport.of("llmConfigService", LlmConfigService.class, AccessCheckedLlmConfigService::of),
+                    // Reads answer only what the caller may read; writes are checked where the access plugin
+                    // decorates the registry's store, the service made on it.
+                    RegistryExport.of("llmConfigService", LlmConfigService.class, ReadCheckedLlmConfigService::of),
                     RegistryExport.of("llmPriceService", LlmPriceService.class),
                     RegistryExport.of("llmCostService", LlmCostService.class),
                     RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
@@ -405,9 +408,9 @@ public class SessionAutoConfiguration {
                             registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
                     RegistryExport.of("vectorStoreService", VectorStoreService.class),
-                    // Writes need MANAGE; a delete takes the grants along, whichever door.
+                    // Reads answer only what the caller may read; writes are checked on the registry's store.
                     RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class,
-                            AccessCheckedWorkflowRepository::of),
+                            ReadCheckedWorkflowRepository::of),
                     RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
         }
     }

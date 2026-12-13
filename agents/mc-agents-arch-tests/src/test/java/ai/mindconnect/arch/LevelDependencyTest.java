@@ -64,6 +64,19 @@ class LevelDependencyTest {
     }
 
     /**
+     * The platform modules outside agents/platform/spring know no module inside it, in any scope: they are
+     * what another web framework serves too. Named one by one, since agents/platform/spring lies below
+     * agents/platform and a module under both sets would count as a dependent.
+     */
+    @Test
+    void no_platform_module_outside_platform_spring_declares_a_module_of_platform_spring_as_dependency() {
+        Set<String> neutral = moduleDirectory(root, "agents/platform").collect(Collectors.toUnmodifiableSet());
+        PomDependencyRule rule = new PomDependencyRule(root, neutral, Set.of(PLATFORM_SPRING));
+        assertEquals(List.of(), rule.offences(), "platform modules outside " + PLATFORM_SPRING
+                + " that depend on a module of it");
+    }
+
+    /**
      * Delivery modules (REST, screens, protocol, CLI) work with the
      * product core through its API modules; only starters and apps wire the
      * implementations. Held for the areas where it is true today: users,

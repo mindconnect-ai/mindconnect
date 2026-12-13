@@ -1,0 +1,1 @@
+- **agents:** **An agent's tools have one name each:** adding a second tool of a name, in the Admin UI or over the REST API, is refused with a message; an agent stored with two already keeps them.

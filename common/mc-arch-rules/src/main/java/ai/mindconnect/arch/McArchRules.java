@@ -208,7 +208,8 @@ public final class McArchRules {
      * a mapper over one family of nested DTOs depends on one thing. A demo is
      * exempt: it is one class that wires many things on purpose, to show them
      * together. A builder module has a limit of its own ({@link #builderFanOut}).
-     * The {@code @TestOnly} marker is no coupling and does not count.
+     * An annotation is no coupling and does not count: it marks the class, the
+     * class does not call it.
      * The rule text stays as it is, it is the key into the store.
      */
     @ArchTest
@@ -511,7 +512,7 @@ public final class McArchRules {
                 long others = javaClass.getDirectDependenciesFromSelf().stream()
                     .map(dependency -> dependency.getTargetClass().getBaseComponentType())
                     .filter(target -> target.getName().startsWith(PROJECT_PACKAGE))
-                    .filter(target -> !target.getName().equals(TEST_ONLY))
+                    .filter(target -> !target.isAnnotation())
                     .map(McArchRules::topLevelName)
                     .filter(target -> !target.equals(own))
                     .distinct()

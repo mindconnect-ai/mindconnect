@@ -5,7 +5,6 @@ import java.util.List;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.management.skill.service.AccessCheckedSkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
@@ -36,8 +35,8 @@ public final class FileSkillRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(SkillRepository.class, () -> AccessCheckedSkillRepository.of(new FileSkillRepository(
+        registry.provide(SkillRepository.class, () -> new FileSkillRepository(
                 registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
-                registry.get(ScopeSupplier.class)), registry));
+                registry.get(ScopeSupplier.class)));
     }
 }

@@ -164,10 +164,10 @@ first task that runs there). Only what the namespace **never had** is
 installed:
 
 - a record of that name that is there is left as it is — a differing one is a
-  CHANGED entry on **Install → Migrations**, never overwritten;
+  CHANGED entry on **Install → Initial data updates**, never overwritten;
 - one an admin deleted stays deleted — each namespace remembers what it got
   (`<data.base-dir>/<namespace>/system/installed-seeds.json`, `mc_installed_seed`
-  in Postgres); Migrations lists it as NEW to bring it back;
+  in Postgres); Initial data updates lists it as NEW to bring it back;
 - a new version of the extension that ships a new agent brings it into every
   namespace on its next use after the upgrade.
 

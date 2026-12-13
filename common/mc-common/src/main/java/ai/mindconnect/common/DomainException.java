@@ -20,4 +20,9 @@ public class DomainException extends RuntimeException {
     public static DomainException invalid(String message) {
         return new DomainException("INVALID", message);
     }
+
+    /** Another {@code entity} has the name already: names are unique where it is looked up by name. */
+    public static DomainException nameTaken(String entity, String name) {
+        return new DomainException("NAME_TAKEN", entity + " name '" + name + "' is taken");
+    }
 }

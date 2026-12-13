@@ -29,8 +29,8 @@ public interface AgentManagement {
      * none. Its times and its version are given here; whatever the argument
      * says of them is ignored.
      *
-     * @throws IllegalArgumentException if another agent has the name
-     * @throws IllegalStateException    if there is an agent of that id already
+     * @throws ai.mindconnect.common.DomainException NAME_TAKEN if another agent has the name
+     * @throws IllegalStateException if there is an agent of that id already
      */
     ManagedAgent create(ManagedAgent agent);
 
@@ -38,14 +38,27 @@ public interface AgentManagement {
      * Changes an agent that is still the version the change was made from.
      *
      * @param expectedVersion the version the caller read
-     * @throws IllegalArgumentException if there is no such agent, or the
+     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent, NAME_TAKEN if the
      *         change gives it a name another agent has
      * @throws ai.mindconnect.common.StaleVersionException if the agent was
      *         changed since: the caller reads it again and decides
      */
     ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change);
 
-    /** A new agent like this one, under a name that is free. */
+    /**
+     * Changes the agent as stored now, whatever version that is: read, changed and written as one step,
+     * so that no save in between is lost.
+     *
+     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent, NAME_TAKEN if the
+     *         change gives it a name another agent has
+     */
+    ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change);
+
+    /**
+     * A new agent like this one, under a name that is free.
+     *
+     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent
+     */
     ManagedAgent copy(AgentId id);
 
     /** Deletes the agent; one that is not there is none. Sessions that carry its definition keep it. */

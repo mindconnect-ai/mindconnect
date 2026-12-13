@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.vectorstore.domain.StoreScope;
 import ai.mindconnect.vectorstore.domain.VectorStoreCaller;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
@@ -16,7 +15,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-/** The one rule for a chat's upload store: what is one, as what the access policy knows it, and how it is claimed. */
+/** The one rule for a chat's upload store: what is one, and how it is claimed. */
 class ChatStorePolicyTest {
 
     private static final UserId ALICE = UserId.of("alice");
@@ -32,20 +31,11 @@ class ChatStorePolicyTest {
     }
 
     @Test
-    void a_chats_store_is_its_owners_as_the_access_policy_knows_it() {
-        Optional<VectorStoreDefinition> store = store("session-gone", StoreScope.session(SessionId.of("gone")), ALICE);
-
-        assertThat(ChatStorePolicy.resource("session-gone", store)).isEqualTo(AccessResource.VectorStore
-                .of("session-gone").withScope(AccessResource.VectorStore.Scope.SESSION).withOwner(ALICE));
-    }
-
-    @Test
     void a_session_scoped_store_of_any_name_is_a_chats_store_of_its_session() {
         Optional<VectorStoreDefinition> unowned = store("notes", StoreScope.session(SessionId.of("s1")), null);
 
         assertThat(ChatStorePolicy.isChatStore("notes", unowned)).isTrue();
         assertThat(ChatStorePolicy.chatOf("notes", unowned)).contains(SessionId.of("s1"));
-        assertThat(ChatStorePolicy.resource("notes", unowned).scope()).isEqualTo(AccessResource.VectorStore.Scope.SESSION);
     }
 
     @Test
@@ -53,17 +43,11 @@ class ChatStorePolicyTest {
         for (String name : new String[] {" session-abc", "SESSION-abc", "\tSession-abc"}) {
             assertThat(ChatStorePolicy.isChatStoreName(name)).as(name).isTrue();
             assertThat(ChatStorePolicy.chatSessionOf(name, Optional.empty())).as(name).contains("abc");
-            assertThat(ChatStorePolicy.resource(name, Optional.empty()).scope()).as(name)
-                    .isEqualTo(AccessResource.VectorStore.Scope.SESSION);
         }
     }
 
     @Test
-    void a_knowledge_base_is_the_namespaces() {
-        Optional<VectorStoreDefinition> kb = store("handbook", StoreScope.GLOBAL, null);
-
-        assertThat(ChatStorePolicy.resource("handbook", kb)).isEqualTo(AccessResource.VectorStore.of("handbook"));
-        assertThat(ChatStorePolicy.resource("handbook", Optional.empty())).isEqualTo(AccessResource.VectorStore.of("handbook"));
+    void the_bare_prefix_is_a_chat_stores_name() {
         assertThat(ChatStorePolicy.isChatStoreName("session-")).isTrue();
     }
 

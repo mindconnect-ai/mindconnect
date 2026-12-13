@@ -32,6 +32,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
+import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.plugin.Plugin;
 
@@ -101,6 +102,58 @@ class AccessManagementTest {
             assertThat(carols.getGrants(AccessResource.Agent.of("helpdesk"))).isEmpty();
             assertThat(carols.getGroups()).isEmpty();
             assertThat(changes).hasSize(4).allSatisfy(change -> assertThat(change.who().is(CAROL)).isTrue());
+        }
+    }
+
+    @Test
+    void a_manager_invites_promotes_demotes_and_removes_a_member_and_every_change_is_told() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var carol = runtime.namespaceService().actor(CAROL).email();
+            var erin = runtime.namespaceService().address("erin");
+
+            carols.setMember(Email.of("erin"), NamespaceRole.USER);
+            carols.setMember(erin, NamespaceRole.USER);
+            assertThat(carols.getMembers()).containsEntry(erin, NamespaceRole.USER).containsEntry(carol,
+                    NamespaceRole.ADMIN);
+            carols.setMember(erin, NamespaceRole.ADMIN);
+            assertThat(carols.getMembers()).containsEntry(erin, NamespaceRole.ADMIN);
+            carols.setMember(erin, NamespaceRole.USER);
+            carols.deleteMember(erin);
+            carols.deleteMember(erin);
+
+            assertThat(carols.getMembers()).doesNotContainKey(erin);
+            assertThat(changes).extracting(AccessChange::change).containsExactly("member " + erin + " = USER",
+                    "member " + erin + " = USER", "member " + erin + " = ADMIN", "member " + erin + " = USER",
+                    "member " + erin + " removed", "member " + erin + " removed");
+            assertThat(changes).allSatisfy(change -> assertThat(change.who().is(CAROL)).isTrue());
+        }
+    }
+
+    @Test
+    void the_namespace_services_own_rules_hold_the_creator_stays_an_admin() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var carol = runtime.namespaceService().actor(CAROL).email();
+
+            assertThatThrownBy(() -> carols.setMember(carol, NamespaceRole.USER))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> carols.deleteMember(carol)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(carols.getMembers()).containsEntry(carol, NamespaceRole.ADMIN);
+        }
+    }
+
+    @Test
+    void a_member_who_does_not_manage_the_namespace_changes_no_member() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement annas = runtime.in(Scope.of(ACME, ANNA)).accessManagement();
+            var bob = runtime.namespaceService().actor(BOB).email();
+
+            assertThatThrownBy(annas::getMembers).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> annas.setMember(bob, NamespaceRole.ADMIN))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> annas.deleteMember(bob)).isInstanceOf(AccessDeniedException.class);
+            assertThat(changes).isEmpty();
         }
     }
 
@@ -213,6 +266,65 @@ class AccessManagementTest {
                 anna.sessionManagement().changeAgent(writing.sessionId(), writer.withModel("premium"));
                 assertThat(writing.ask("Hello?")).isEqualTo("Answered.");
             }
+        }
+    }
+
+    @Test
+    void a_grant_gives_use_alone_while_one_stored_with_another_action_stays_readable_and_in_force() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            String anna = AccessGrant.user(runtime.namespaceService().actor(ANNA).email());
+            assertThatThrownBy(() -> carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of(anna),
+                    AccessAction.MANAGE)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("USE");
+
+            // As an earlier version stored it.
+            runtime.namespaceService().changeAccess(ACME, ns -> ns.withGrant(AccessGrant.on(
+                    AccessResource.Agent.of("helpdesk"), Set.of(anna), AccessAction.MANAGE)));
+
+            carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of(anna), AccessAction.USE);
+
+            assertThat(carols.getGrants(AccessResource.Agent.of("helpdesk"))).extracting(AccessGrant::action)
+                    .containsExactlyInAnyOrder(AccessAction.MANAGE, AccessAction.USE);
+            var annas = runtime.in(Scope.of(ACME, ANNA)).agentManagement();
+            runtime.in(Scope.of(ACME, CAROL)).agentManagement().create(ManagedAgent.of(AgentDefinition.of(
+                    "helpdesk", "any").withDescription("Helps.").withInstructions("You help.")));
+            ManagedAgent helpdesk = annas.findAgentByName("helpdesk").orElseThrow();
+            annas.update(helpdesk.id(), agent -> agent.withDefinition(agent.definition().withDescription("Helps more.")));
+            assertThat(annas.findAgentByName("helpdesk").orElseThrow().definition().description())
+                    .as("the stored MANAGE grant lets Anna change it").isEqualTo("Helps more.");
+        }
+    }
+
+    @Test
+    void a_bare_name_among_grantees_and_members_is_qualified_as_an_invitation_is_and_a_non_address_refused() {
+        try (ManagementRuntime runtime = runtime()) {
+            AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
+            var dave = runtime.namespaceService().address("dave");
+
+            carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("user:dave"), AccessAction.USE);
+            carols.setGroupMembers("support", Set.of(Email.of("dave")));
+
+            assertThat(carols.getGrants(AccessResource.Agent.of("helpdesk"))).singleElement()
+                    .satisfies(grant -> assertThat(grant.grantees()).containsExactly(AccessGrant.user(dave)));
+            assertThat(carols.getGroups()).containsEntry("support", Set.of(dave));
+            assertThatThrownBy(() -> carols.setGrants(AccessResource.Agent.of("helpdesk"),
+                    Set.of("user:not an address"), AccessAction.USE)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> carols.setGroupMembers("support",
+                    Set.of(Email.of("not an address"))))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void the_open_default_namespace_takes_no_grant_as_everyone_manages_it() {
+        try (ManagementRuntime runtime = runtime()) {
+            Namespace open = runtime.namespaceService().defaultNamespace();
+            assertThat(runtime.namespaceService().defaultIsOpen()).isTrue();
+            AccessManagement annas = runtime.in(Scope.of(open, ANNA)).accessManagement();
+
+            assertThatThrownBy(() -> annas.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"),
+                    AccessAction.USE)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("open");
+            annas.clearGrants(AccessResource.Agent.of("helpdesk"));
         }
     }
 

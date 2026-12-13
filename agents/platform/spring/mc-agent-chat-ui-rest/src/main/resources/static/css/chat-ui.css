@@ -61,7 +61,7 @@
 
 /* Inside the conversation column: the message list takes whatever is left,
    the agent notice, the attachment chips and the composer keep their own
-   height. The panel ids are the section keys ChatPage builds
+   height. The panel ids are the section keys ChatConversationComponent builds
    (notice / messages / files / input). */
 .chat-conversation .sui-section,
 .chat-conversation .sui-panels,
@@ -868,7 +868,7 @@
    a bare row of dots would read as a loading glitch rather than as someone
    answering.
 
-   The row sits after the message list, not in it (see ChatPage#streamStart),
+   The row sits after the message list, not in it (see ChatConversationComponent#streamStart),
    so it takes the list items' measure and gutter itself. The bubble is a
    UiSpinner (role="status", aria-label "The assistant is typing"); its glyph
    and the two pseudo-elements around it are the three dots. */
@@ -1381,7 +1381,7 @@
 
 /* ── Connection chips ─────────────────────────────────────────────────────
    Whether the account behind a group still works, under the group's name
-   (ConnectionChips) — the group's switch takes the name's line. Small and
+   (ConnectionChipComponent) — the group's switch takes the name's line. Small and
    quiet like the agent badge; only a problem takes the warning colours. */
 .chat-conn-heading {
     display: inline-flex;
