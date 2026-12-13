@@ -4,6 +4,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.api.service.AgentSpeechConfig;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -39,7 +40,9 @@ public final class VoiceConversation {
     private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
-    private boolean speak;
+    /** The configs of the session's agent, found again for every turn ({@link VoiceContext#speechConfig}). */
+    private volatile AgentSpeechConfig speech;
+    private volatile boolean speak;
     private VoiceTurn turn;
     /** The recording outgrew one utterance: the rest of it is dropped until it ends or is cancelled. */
     private boolean droppingUtterance;
@@ -65,9 +68,10 @@ public final class VoiceConversation {
             SessionId opened = openSession(command);
             start = command;
             sessionId = opened;
-            speak = context.llmConfigRepository().findResolvedByName(context.config().textToSpeechConfig()).isPresent();
+            findSpeechConfig();
         });
-        log.info("Voice conversation open: session {} for {} (speech {})", sessionId, user, speak ? "on" : "off");
+        log.info("Voice conversation open: session {} for {} (speech {}, speech-to-text '{}', text-to-speech '{}')",
+                sessionId, user, speak ? "on" : "off", speech.speechToText(), speech.textToSpeech());
         output.send(new VoiceEvent.Ready(sessionId.value(), speak));
         if (command.message() != null && !command.message().isBlank()) {
             run(VoiceInput.ofText(command.message()));
@@ -223,7 +227,7 @@ public final class VoiceConversation {
     private String heard(VoiceInput input) {
         String text;
         try {
-            text = input.transcribed(context, sessionId, language());
+            text = input.transcribed(context, sessionId, language(), speech.speechToText());
         } catch (RuntimeException e) {
             log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
             output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
@@ -247,9 +251,19 @@ public final class VoiceConversation {
             log.info("Voice conversation in session {}: a new turn replaces the one still running", sessionId);
         }
         cancelTurn();
-        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speak, output);
+        context.scope().runIn(scope, this::findSpeechConfig);
+        VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speech, speak, output);
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
+    }
+
+    /**
+     * The configs of the session's agent as it is now, and whether answers are spoken: only where the
+     * config to speak with exists. In the conversation's scope.
+     */
+    private void findSpeechConfig() {
+        speech = context.speechConfig(sessionId);
+        speak = context.llmConfigRepository().findResolvedByName(speech.textToSpeech()).isPresent();
     }
 
     private void cancelTurn() {

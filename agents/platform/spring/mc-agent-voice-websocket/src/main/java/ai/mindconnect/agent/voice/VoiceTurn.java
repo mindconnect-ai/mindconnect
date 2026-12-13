@@ -12,6 +12,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.AgentSpeechConfig;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
@@ -50,6 +51,7 @@ final class VoiceTurn implements Runnable {
     private final VoiceOutput output;
     private final SentenceSplitter splitter = new SentenceSplitter();
     private final String voice;
+    private final AgentSpeechConfig speech;
     private volatile Speaker speaker;
     private volatile Subscription following;
     private volatile TurnId turnId;
@@ -66,8 +68,12 @@ final class VoiceTurn implements Runnable {
     /** For an answer: whether it reached a question that still waited. */
     private volatile boolean delivered;
 
+    /**
+     * @param speech the configs the turn transcribes and speaks with, both named
+     * @param speak  whether the answer is spoken
+     */
     VoiceTurn(VoiceContext context, SessionId sessionId, VoiceInput input, String language, String voice,
-              boolean speak, VoiceOutput output) {
+              AgentSpeechConfig speech, boolean speak, VoiceOutput output) {
         this.context = context;
         this.sessionId = sessionId;
         this.input = input;
@@ -75,7 +81,8 @@ final class VoiceTurn implements Runnable {
         this.speak = speak;
         this.output = output;
         this.voice = voice;
-        this.speaker = new Speaker(context, sessionId, voice, output);
+        this.speech = speech;
+        this.speaker = new Speaker(context, sessionId, voice, speech.textToSpeech(), output);
     }
 
     @Override
@@ -235,7 +242,7 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        String text = input.transcribed(context, sessionId, language);
+        String text = input.transcribed(context, sessionId, language, speech.speechToText());
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
@@ -268,7 +275,7 @@ final class VoiceTurn implements Runnable {
     /** Says {@code text} aloud, after everything the turn said; nothing without speech. */
     void say(String text) throws InterruptedException {
         if (!speak || cancelled) return;
-        Speaker saying = new Speaker(context, sessionId, voice, output);
+        Speaker saying = new Speaker(context, sessionId, voice, speech.textToSpeech(), output);
         speaker = saying;
         saying.speakIn(context.scope().get());
         saying.add(text);

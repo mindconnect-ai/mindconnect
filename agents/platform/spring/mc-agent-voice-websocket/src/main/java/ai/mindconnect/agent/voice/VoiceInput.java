@@ -37,13 +37,13 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
     }
 
     /**
-     * What was said: the typed text, or the recording transcribed with the speech-to-text config. A
+     * What was said: the typed text, or the recording transcribed with {@code speechToTextConfig}. A
      * transcript the model is less sure of than {@link VoiceConfig#minConfidence()} — words it made up out
      * of noise — is nothing heard: empty.
      */
-    String transcribed(VoiceContext context, SessionId sessionId, String language) {
+    String transcribed(VoiceContext context, SessionId sessionId, String language, String speechToTextConfig) {
         if (text != null) return text;
-        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), audio, filename,
+        var request = new LlmTranscriptionGatewayRequest(speechToTextConfig, audio, filename,
                 contentType, language, null);
         LlmTranscriptionResult result = context.transcription().transcribe(request);
         Double confidence = result.confidence();

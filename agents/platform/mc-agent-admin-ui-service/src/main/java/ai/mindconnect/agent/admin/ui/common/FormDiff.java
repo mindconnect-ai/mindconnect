@@ -10,6 +10,7 @@ import java.util.Set;
 
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiFieldGroup;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -42,7 +43,17 @@ public final class FormDiff {
         for (UiField field : form.getFields()) {
             shown.put(field.getId(), shownValue(field));
         }
+        if (form.getContent() != null) form.getContent().forEach(node -> putShown(node, shown));
         return shown;
+    }
+
+    private static void putShown(UiNode node, Map<String, Object> shown) {
+        switch (node) {
+            case UiField field -> shown.put(field.getId(), shownValue(field));
+            case UiFieldGroup group -> group.getContent().forEach(child -> putShown(child, shown));
+            case UiStack stack -> stack.getChildren().forEach(child -> putShown(child, shown));
+            default -> { }
+        }
     }
 
     private static Object shownValue(UiField field) {

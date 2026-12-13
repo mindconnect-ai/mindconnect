@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import ai.mindconnect.agent.admin.ui.common.FormDiff;
+import ai.mindconnect.agent.api.service.AgentSpeechConfig;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
@@ -24,7 +25,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * Agent screens: reads the submitted agent form and tool form as the change of the agent or tool
- * binding to save.
+ * binding to save; the voice section's speech configs go into the agent's voice map beside what else it holds.
  */
 final class AgentFormReader {
 
@@ -67,6 +68,15 @@ final class AgentFormReader {
             }
             if (changed.contains("responseReviewers")) {
                 definition = ResponseReviewPlugin.withReviewers(definition, body.strList("responseReviewers"));
+            }
+            if (changed.contains(AgentSpeechConfig.SPEECH_TO_TEXT) || changed.contains(AgentSpeechConfig.TEXT_TO_SPEECH)) {
+                AgentSpeechConfig stored = AgentSpeechConfig.ofAgent(definition.metadata());
+                AgentSpeechConfig chosen = new AgentSpeechConfig(
+                        changed.contains(AgentSpeechConfig.SPEECH_TO_TEXT)
+                                ? body.str(AgentSpeechConfig.SPEECH_TO_TEXT) : stored.speechToText(),
+                        changed.contains(AgentSpeechConfig.TEXT_TO_SPEECH)
+                                ? body.str(AgentSpeechConfig.TEXT_TO_SPEECH) : stored.textToSpeech());
+                definition = definition.withMetadata(chosen.writeTo(definition.metadata()));
             }
             return agent.withDefinition(definition).shownAs(
                     changed.contains("group") ? nonEmpty(machineName(body, "group")) : agent.group(),

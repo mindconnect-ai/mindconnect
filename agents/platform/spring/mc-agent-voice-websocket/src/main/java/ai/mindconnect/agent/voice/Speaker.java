@@ -40,6 +40,7 @@ final class Speaker {
     private final VoiceContext context;
     private final SessionId sessionId;
     private final String voice;
+    private final String textToSpeechConfig;
     private final VoiceOutput output;
     private final BlockingQueue<Sentence> inOrder = new LinkedBlockingQueue<>();
     private final Deque<Sentence> notAsked = new ArrayDeque<>();
@@ -52,10 +53,12 @@ final class Speaker {
     private volatile int hushes;
     private int seq;
 
-    Speaker(VoiceContext context, SessionId sessionId, String voice, VoiceOutput output) {
+    /** @param textToSpeechConfig the LLM config (or alias) that speaks the sentences */
+    Speaker(VoiceContext context, SessionId sessionId, String voice, String textToSpeechConfig, VoiceOutput output) {
         this.context = context;
         this.sessionId = sessionId;
         this.voice = voice;
+        this.textToSpeechConfig = textToSpeechConfig;
         this.output = output;
     }
 
@@ -144,8 +147,7 @@ final class Speaker {
     private void ask(Sentence sentence) {
         try {
             sentence.speech().complete(context.scope().callIn(scope, () -> context.speech().synthesize(
-                    new LlmSpeechGatewayRequest(context.config().textToSpeechConfig(), sentence.text(), voice,
-                            null))));
+                    new LlmSpeechGatewayRequest(textToSpeechConfig, sentence.text(), voice, null))));
         } catch (Exception | Error e) {
             sentence.speech().completeExceptionally(e);
         } finally {

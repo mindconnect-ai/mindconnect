@@ -41,6 +41,52 @@ provider for every caller at once. Without a `text-to-speech` config, the
 conversation still works, but answers come as text only. The `ready` frame
 says which of the two it is.
 
+### Speech configs per agent {#per-agent}
+
+An agent can name configs of its own, in its metadata under `voice`, beside
+the other voice settings kept there
+([answering by voice](#answering-by-voice)):
+
+```json
+"voice": {
+  "speechToText": "assemblyai-voice-speech-to-text",
+  "textToSpeech": "tts-calm"
+}
+```
+
+Both are optional names of LLM configs or aliases. For each, the conversation
+takes:
+
+1. the config the agent names, when it exists;
+2. otherwise the server's, `mindconnect.voice.speech-to-text` or
+   `mindconnect.voice.text-to-speech` (below).
+
+A name whose config was deleted or renamed does not stop the conversation: the
+server's config is used, and the server logs a warning naming the agent and
+the config each time it looks. Answers are spoken when the config chosen
+this way for speaking exists; otherwise they come as text only, as without
+the setting. The `Voice conversation open` log line names both configs.
+
+The agent is read from the session, as the session holds it at that moment
+(its copy of the agent, as for [answering by voice](#answering-by-voice)). It
+is looked up when the conversation opens and again for every turn, so a chat
+switched to another agent while the conversation is open transcribes and
+speaks as that agent from its next turn on.
+
+The chat's dictation (the microphone in the composer) transcribes with the
+`speechToText` of the chat's agent too, else with `speech-to-text`, the
+transcription API's default. The transcription API (`/api/transcriptions`)
+knows no agent and keeps using the config named in `model`, else
+`speech-to-text`.
+
+In the admin UI the agent form has a **Voice** section with both selects
+([Agents](./admin-ui/agents.md)). Over REST, `PATCH /api/agents/{id}` is a
+JSON Merge Patch, so
+`{"definition": {"metadata": {"voice": {"textToSpeech": "tts-calm"}}}}` sets
+that one name and keeps every other entry of `voice`, and `null` for a field
+removes it. `AgentSpeechConfig` in `mc-agent-api-service` reads and writes the
+two fields for Java code; its `writeTo` keeps the map's other entries.
+
 ### Transcribing with AssemblyAI {#assemblyai}
 
 Speech-to-text can also go to [AssemblyAI](https://www.assemblyai.com/docs)
@@ -62,7 +108,8 @@ Both use `${ASSEMBLYAI_API_KEY}`, and the conversation keeps using
    Base URL). A config without a base URL uses AssemblyAI's default host of
    its interface.
 2. Set `mindconnect.voice.speech-to-text` to `assemblyai-voice-speech-to-text`,
-   which moves the voice conversation only. To move every caller of
+   which moves the voice conversation only (or name it for one agent,
+   [per agent](#per-agent)). To move every caller of
    `speech-to-text` (the chat's dictation and the transcription API too),
    make `speech-to-text` an alias instead: in **LLM Configs** set its
    **Delegates To** to `assemblyai-voice-speech-to-text` (or to
@@ -372,8 +419,8 @@ from the agent as the session took it.
 | `mindconnect.voice.enabled` | `true` | Registers the endpoint |
 | `mindconnect.voice.path` | `/api/voice` | Where it is served |
 | `mindconnect.voice.browser-path` | `/chat/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
-| `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes |
-| `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
+| `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes, for an agent that names none of its own ([per agent](#per-agent)) |
+| `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks, for an agent that names none of its own |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |
 | `mindconnect.voice.max-utterance-bytes` | `10485760` | Largest utterance |
 | `mindconnect.voice.min-confidence` | `0.3` | How sure the transcription must be (0 to 1) for an utterance to count; raise it when noise still gets through, lower it when short answers are lost. `0` takes every transcript |
