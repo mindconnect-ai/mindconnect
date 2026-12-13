@@ -79,7 +79,7 @@ turn says carries the type and fields of the
 | `hush` | | Stops speaking what the answer has so far, while the turn goes on. Send it when the caller starts talking over the agent. What the agent writes after taking up the next utterance is spoken again. |
 | `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
 | `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
-| `bye` | | Ends the conversation; the server closes the connection. |
+| `bye` | `why` (optional) | Ends the conversation; the server closes the connection. `why` says what ended it and goes into the server log. |
 
 ### What the server sends
 

@@ -165,6 +165,11 @@ final class VoiceTurn implements Runnable {
         return following != null && turnId != null && !cancelled && !asked && !ended;
     }
 
+    /** Whether the turn has neither ended nor been cancelled: what ending the conversation now would stop. */
+    boolean unfinished() {
+        return !cancelled && !ended;
+    }
+
     /**
      * Says {@code content} into the turn, as the typed chat steers a running turn; its answer to it is
      * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.

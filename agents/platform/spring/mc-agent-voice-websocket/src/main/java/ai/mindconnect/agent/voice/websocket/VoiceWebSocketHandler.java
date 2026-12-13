@@ -40,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(VoiceWebSocketHandler.class);
+    private static final String SAID_BYE = "voice.saidBye";
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_BYTES = 8 * 1024 * 1024;
     /** The container's buffer for one piece of a message, per connection. */
@@ -109,7 +110,10 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Hush ignored -> conversation.hush();
             case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
-            case VoiceCommand.Bye ignored -> session.close(CloseStatus.NORMAL);
+            case VoiceCommand.Bye bye -> {
+                session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());
+                session.close(CloseStatus.NORMAL);
+            }
         }
     }
 
@@ -124,7 +128,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Connection connection = connections.remove(session.getId());
-        if (connection != null) connection.conversation.close();
+        if (connection == null) return;
+        connection.conversation.close("code " + status.getCode()
+                + (status.getReason() == null || status.getReason().isBlank() ? "" : " " + status.getReason())
+                + (session.getAttributes().containsKey(SAID_BYE)
+                        ? ", the client said bye: " + session.getAttributes().get(SAID_BYE) : ", without a bye"));
     }
 
     /**

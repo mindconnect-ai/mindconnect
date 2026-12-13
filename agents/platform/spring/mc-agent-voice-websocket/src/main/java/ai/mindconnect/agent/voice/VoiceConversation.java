@@ -36,6 +36,7 @@ public final class VoiceConversation {
     private final UserId user;
     private final VoiceOutput output;
     private final ByteArrayOutputStream utterance = new ByteArrayOutputStream();
+    private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
     private boolean speak;
@@ -115,13 +116,23 @@ public final class VoiceConversation {
 
     /** Cancels the conversation's turn — no other turn of the session — and drops the audio of this utterance. */
     public synchronized void cancel() {
+        log.info("Voice conversation in session {}: cancel asked", sessionId);
+        stop();
+    }
+
+    /** Ends the conversation with its connection; {@code why} says how the connection ended, for the log. */
+    public synchronized void close(String why) {
+        VoiceTurn running = turn;
+        log.info("Voice conversation closed: session {} for {} after {} s ({}){}", sessionId, user,
+                (System.nanoTime() - openedAt) / 1_000_000_000L, why,
+                running != null && running.unfinished() ? ", its running turn is cancelled" : "");
+        stop();
+    }
+
+    private void stop() {
         cancelTurn();
         utterance.reset();
         droppingUtterance = false;
-    }
-
-    public void close() {
-        cancel();
     }
 
     /**
@@ -232,6 +243,9 @@ public final class VoiceConversation {
 
     /** Starts a turn on its own thread; a turn of this conversation that has not ended is cancelled first. */
     private void startTurn(VoiceInput input) {
+        if (turn != null && turn.unfinished()) {
+            log.info("Voice conversation in session {}: a new turn replaces the one still running", sessionId);
+        }
         cancelTurn();
         VoiceTurn next = new VoiceTurn(context, sessionId, input, language(), start.voice(), speak, output);
         turn = next;
