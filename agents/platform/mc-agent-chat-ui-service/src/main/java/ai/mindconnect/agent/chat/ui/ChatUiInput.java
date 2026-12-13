@@ -3,7 +3,6 @@ package ai.mindconnect.agent.chat.ui;
 import ai.mindconnect.agent.api.service.SessionDirectoryChange;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
@@ -20,7 +19,7 @@ import java.util.function.Supplier;
  * no host links, no connections and no voice.
  */
 public record ChatUiInput(ManagementRuntime runtime, LlmConfigService llmConfigService,
-                          SessionTurnService sessionTurnService, SessionStarter sessionStarter,
+                          SessionStarter sessionStarter,
                           SessionFileService sessionFileService, SessionDirectoryChange sessionDirectoryChange,
                           SessionOwnership sessionOwnership, Supplier<Set<String>> offeredPluginTools,
                           EnvVarResolver environment, ChatHost chatHost, ChatConnectionSource chatConnectionSource,

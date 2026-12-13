@@ -49,7 +49,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
@@ -254,7 +253,8 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         slowMayFinish.countDown();
-        new SessionTurnService(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
+        runtime.in(Scope.local()).openExistingSession(chat).orElseThrow()
+                .submit(ai.mindconnect.agent.session.domain.SessionTurnRequest.text("Run it."), TurnListener.NOBODY);
         eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 

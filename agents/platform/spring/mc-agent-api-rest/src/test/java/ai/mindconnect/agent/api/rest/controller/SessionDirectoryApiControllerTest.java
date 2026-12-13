@@ -36,6 +36,7 @@ class SessionDirectoryApiControllerTest {
         SessionDirectoryApiController controller = new SessionDirectoryApiController(
                 new SessionDirectoryChange(policy, sessions.runtime()),
                 new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())), sessions.runtime(),
+                org.mockito.Mockito.mock(ai.mindconnect.agent.management.port.in.ScopedManagement.class),
                 new WorkingDirBrowser(policy));
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())

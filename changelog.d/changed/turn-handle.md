@@ -5,3 +5,6 @@
   session handle are `findUnfinishedTurn()`, `getOpenInterruptions()`, `getWaitingMessages()` and
   `withdrawMessage`. A handle is held by its runtime only while a listener put through it is in
   place, so one that only asks needs no `close()`.
+  The chat UI and the REST API now work on these handles: `ChatUiInput` no longer takes a
+  `SessionTurnService`, and `SessionTurnService` lost the methods a handle offers (`submit` by parts,
+  `steer`, `cancel`, `getWaitingMessages`, `withdrawMessage`).

@@ -6,7 +6,6 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessRule;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -102,7 +101,7 @@ class AccessOverRestTest {
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(
-                org.mockito.Mockito.mock(SessionTurnService.class),
+                runtime.current(),
                 org.mockito.Mockito.mock(TurnFrameStream.class),
                 registry, new SessionStarter(registry),
                 new ai.mindconnect.agent.api.service.SessionFileService(new FilesystemFileStore(dir.resolve("files"),

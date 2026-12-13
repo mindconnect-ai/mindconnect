@@ -3,7 +3,6 @@ package ai.mindconnect.agent.chat;
 import ai.mindconnect.agent.api.service.SessionDirectoryChange;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
@@ -32,8 +31,7 @@ public final class ChatUiFixture {
 
     public ChatUiFixture(ManagementRuntime runtime, PluginRegistry registry, SessionStarter sessionStarter,
                          LlmConfigService llmConfigService) {
-        this.chatUi = new ChatUi(new ChatUiInput(runtime, llmConfigService, new SessionTurnService(registry),
-                sessionStarter, mock(SessionFileService.class), mock(SessionDirectoryChange.class),
+        this.chatUi = new ChatUi(new ChatUiInput(runtime, llmConfigService, sessionStarter, mock(SessionFileService.class), mock(SessionDirectoryChange.class),
                 new SessionOwnership(registry), () -> PluginTool.offeredNames(registry), null, null, null, null));
         this.chatSession = chatUi.chatSessionUiService();
         this.chatSettings = chatUi.chatSettingsUiService();

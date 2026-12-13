@@ -16,8 +16,10 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.plugin.PluginRegistry;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
@@ -47,13 +49,17 @@ public class SessionDirectoryApiController {
     private final SessionDirectoryChange sessionDirectoryChange;
     private final SessionAccess sessionAccess;
     private final PluginRegistry registry;
+    /** The runtime in the request's scope: where a session is opened as a handle for its turn underway. */
+    private final ScopedManagement scopedManagement;
     private final WorkingDirBrowser dirBrowser;
 
     public SessionDirectoryApiController(SessionDirectoryChange sessionDirectoryChange, SessionAccess sessionAccess,
-                                         PluginRegistry registry, @Nullable WorkingDirBrowser dirBrowser) {
+                                         PluginRegistry registry, ScopedManagement scopedManagement,
+                                         @Nullable WorkingDirBrowser dirBrowser) {
         this.sessionDirectoryChange = sessionDirectoryChange;
         this.sessionAccess = sessionAccess;
         this.registry = registry;
+        this.scopedManagement = scopedManagement;
         // A host that defines no browser gets one over the directory policy — the same tree, without a bean.
         this.dirBrowser = dirBrowser != null ? dirBrowser : new WorkingDirBrowser(registry.get(WorkingDirPolicy.class));
     }
@@ -104,8 +110,8 @@ public class SessionDirectoryApiController {
 
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
     private SessionSummary answered(ManagedSession session) {
-        return SessionSummary.of(session, registry.find(TurnService.class)
-                .flatMap(turnService -> turnService.findUnfinishedTurn(session.id())));
+        return SessionSummary.of(session, scopedManagement
+                .openExistingSession(session.id()).flatMap(SessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn));
     }
 
     /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */

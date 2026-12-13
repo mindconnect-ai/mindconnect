@@ -67,7 +67,8 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -140,7 +141,7 @@ class SessionApiControllerStreamTest {
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
-        SessionApiController controller = new SessionApiController(new SessionTurnService(registry),
+        SessionApiController controller = new SessionApiController(sessionsOf(runtime),
                 new TurnFrameStream(registry), registry, mock(SessionStarter.class),
                 new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
@@ -151,6 +152,14 @@ class SessionApiControllerStreamTest {
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         callers.actAs("alice");
+    }
+
+    /** The session runtime's handles as the management runtime in the request's scope hands them out. */
+    private static ScopedManagement sessionsOf(SessionRuntime runtime) {
+        ScopedManagement scoped = mock(ScopedManagement.class);
+        when(scoped.openExistingSession(any())).thenAnswer(call -> runtime.openExistingSession(call.getArgument(0))
+                .map(handle -> mock(ManagedSessionHandle.class, org.mockito.AdditionalAnswers.delegatesTo(handle))));
+        return scoped;
     }
 
     @AfterEach

@@ -5,13 +5,13 @@ import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What a client does with a session while a turn runs in it, beside sending the next message
  * ({@code POST …/chat}, which waits as a follow-up) and cancelling: say something into the running
- * turn, see and take back what waits to be taken up. The turn verbs are the turn service's, by the
- * session ({@link SessionTurnService}).
+ * turn, see and take back what waits to be taken up — on the session's handle
+ * ({@link ManagedSessionHandle}).
  *
  * <p>Every endpoint answers only the session's owner and the namespace's admins — anyone else's
  * session is a 404, like a missing one ({@link SessionAccess}).
@@ -40,11 +40,12 @@ public class RunningTurnApiController {
 
     private static final Logger log = LoggerFactory.getLogger(RunningTurnApiController.class);
 
-    private final SessionTurnService sessionTurnService;
+    /** The runtime in the request's scope: where a session is opened as a handle. */
+    private final ScopedManagement scopedManagement;
     private final SessionAccess sessionAccess;
 
-    public RunningTurnApiController(SessionTurnService sessionTurnService, SessionAccess sessionAccess) {
-        this.sessionTurnService = sessionTurnService;
+    public RunningTurnApiController(ScopedManagement scopedManagement, SessionAccess sessionAccess) {
+        this.scopedManagement = scopedManagement;
         this.sessionAccess = sessionAccess;
     }
 
@@ -57,9 +58,9 @@ public class RunningTurnApiController {
     @PostMapping("/steer")
     public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message,
                                           @CurrentUser UserId caller) {
-        Steering steering = sessionTurnService.steer(accessible(sessionId, caller, AccessAction.WRITE), List.of(new ContentPart.Text(message)));
-        log.info("POST /api/sessions/{}/steer → {}", sessionId, steering);
-        return steering == Steering.ACCEPTED ? ResponseEntity.noContent().build()
+        boolean steered = opened(sessionId, caller, AccessAction.WRITE).steer(message).isPresent();
+        log.info("POST /api/sessions/{}/steer → steered={}", sessionId, steered);
+        return steered ? ResponseEntity.noContent().build()
                 : ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
@@ -70,7 +71,7 @@ public class RunningTurnApiController {
                     + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
     public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionTurnService.getWaitingMessages(accessible(sessionId, caller, AccessAction.READ));
+        return opened(sessionId, caller, AccessAction.READ).getWaitingMessages();
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",
@@ -79,15 +80,19 @@ public class RunningTurnApiController {
     @DeleteMapping("/waiting-messages/{messageId}")
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId,
                                                 @CurrentUser UserId caller) {
-        boolean withdrawn = sessionTurnService.withdrawMessage(accessible(sessionId, caller, AccessAction.WRITE), messageId);
+        boolean withdrawn = opened(sessionId, caller, AccessAction.WRITE).withdrawMessage(messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
-    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
-    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
+    /**
+     * A handle on the session once the caller may do {@code action} with it ({@link SessionAccess#require}):
+     * the handle asks the access policy again for the request's scope, whose user is the caller.
+     */
+    private ManagedSessionHandle opened(String sessionId, UserId caller, AccessAction action) {
         SessionId id = SessionId.of(sessionId);
         sessionAccess.require(id, caller, action);
-        return id;
+        return scopedManagement.openExistingSession(id).orElseThrow(() ->
+                new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session"));
     }
 }

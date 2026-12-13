@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -85,28 +84,6 @@ class SessionTurnServiceTest {
         when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(background));
 
         assertThat(sessionTurnService.getOpenInterruptions(SESSION)).containsExactly(background);
-    }
-
-    @Test
-    void a_session_without_a_running_turn_has_nothing_to_cancel() {
-        when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.empty());
-
-        assertThat(sessionTurnService.cancel(SESSION)).isFalse();
-        assertThat(sessionTurnService.getOpenInterruptions(SESSION)).isEmpty();
-    }
-
-    @Test
-    void a_message_is_said_into_the_sessions_running_turn_and_comes_back_when_none_runs() {
-        List<ai.mindconnect.agent.loop.domain.ContentPart> said =
-                List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Shorter."));
-        ai.mindconnect.agent.session.domain.Turn running = mock(ai.mindconnect.agent.session.domain.Turn.class);
-        when(running.id()).thenReturn(TURN);
-        when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.of(running), Optional.empty());
-        when(turns.steer(TURN, said)).thenReturn(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
-
-        assertThat(sessionTurnService.steer(SESSION, said)).isEqualTo(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
-        assertThat(sessionTurnService.steer(SESSION, said))
-                .isEqualTo(ai.mindconnect.agent.session.domain.Steering.TURN_NOT_RUNNING);
     }
 
     @Test

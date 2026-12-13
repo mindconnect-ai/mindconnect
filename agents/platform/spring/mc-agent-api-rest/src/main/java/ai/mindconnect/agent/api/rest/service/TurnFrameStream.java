@@ -21,12 +21,14 @@ import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 import ai.mindconnect.agent.session.view.TurnViewListener;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 
 /**
  * A turn of the runtime as the frames a client of the REST API streams: to
  * the caller that started it, and from the stream the engine keeps of the
- * session to a client attached to the session.
+ * session to a client attached to the session. The session's handle names the
+ * turn that runs; the replay of what was told before comes from the engine's
+ * hub, which a handle does not offer.
  */
 @Service
 public class TurnFrameStream {
@@ -127,12 +129,13 @@ public class TurnFrameStream {
      * @param deltas whether the pieces of a message are framed while the model writes it; nothing
      *               else about the stream depends on it
      */
-    public StreamAttachment attach(SessionId sessionId, long lastSeq, boolean deltas,
+    public StreamAttachment attach(SessionHandle session, long lastSeq, boolean deltas,
                                    Consumer<SessionStreamFrame> consumer) {
+        SessionId sessionId = session.sessionId();
         SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
         long firstBuffered = sessionEventHub.earliestBufferedSeq(sessionId);
         long latest = sessionEventHub.lastSeq(sessionId);
-        String liveTurnId = registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
+        String liveTurnId = session.findUnfinishedTurn().map(turn -> turn.turnId().value()).orElse(null);
         Subscription attached = sessionEventHub.replay(sessionId, lastSeq,
                 numbered -> framed(numbered, mapper -> mapper.view(numbered.told()).map(TurnFrame::from), consumer),
                 numbered -> {

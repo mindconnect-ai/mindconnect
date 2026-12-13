@@ -4,24 +4,20 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
- * The turns of a managed session, as the REST API and the chat page address
- * them: by the session, and a question a tool call asks by that call. The
- * runtime addresses a turn by its own id; this is where the one is looked up
- * from the other.
+ * The turns of a managed session as voice addresses them: by the session, and
+ * a question a tool call asks by that call. The REST API and the chat work on
+ * the session's handle instead.
  */
 public class SessionTurnService {
 
@@ -29,15 +25,6 @@ public class SessionTurnService {
 
     public SessionTurnService(PluginRegistry registry) {
         this.registry = registry;
-    }
-
-    /**
-     * Starts a turn in the session, on the agent the session keeps.
-     *
-     * @param listener who hears the turn; {@link TurnListener#NOBODY} where a session listener does
-     */
-    public TurnId submit(SessionId sessionId, List<ContentPart> input, TurnListener listener) {
-        return submit(TurnRequest.of(sessionId, input), listener);
     }
 
     /**
@@ -53,35 +40,6 @@ public class SessionTurnService {
     /** The session's turn that runs or waits to run; empty when the session is idle. */
     public Optional<TurnId> findUnfinishedTurn(SessionId sessionId) {
         return registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(Turn::id);
-    }
-
-    /**
-     * Says {@code content} into the session's turn that has not ended, as {@link TurnService#steer} does.
-     *
-     * @return {@link Steering#TURN_NOT_RUNNING} also when no turn runs in the session: the message is
-     *         then the caller's to {@link #submit}
-     */
-    public Steering steer(SessionId sessionId, List<ContentPart> content) {
-        TurnService turnService = registry.get(TurnService.class);
-        return turnService.findUnfinishedTurn(sessionId).map(turn -> turnService.steer(turn.id(), content))
-                .orElse(Steering.TURN_NOT_RUNNING);
-    }
-
-    /** What waits in the session to be taken up, oldest first ({@link TurnService#getWaitingMessages}). */
-    public List<WaitingMessage> getWaitingMessages(SessionId sessionId) {
-        return registry.get(TurnService.class).getWaitingMessages(sessionId);
-    }
-
-    /** Whether the waiting message was taken back ({@link TurnService#withdrawMessage}). */
-    public boolean withdrawMessage(SessionId sessionId, String messageId) {
-        return registry.get(TurnService.class).withdrawMessage(sessionId, messageId);
-    }
-
-    /** Whether there was a turn to cancel. */
-    public boolean cancel(SessionId sessionId) {
-        Optional<Turn> running = registry.get(TurnService.class).findUnfinishedTurn(sessionId);
-        running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
-        return running.isPresent();
     }
 
     /**
@@ -102,13 +60,7 @@ public class SessionTurnService {
      * @throws ConflictException if the question is of another kind than the answer; it stays open
      */
     public AnswerDelivery submitResume(SessionId sessionId, InterruptionAnswer answer) {
-        AnswerDelivery delivery = registry.get(TurnService.class).submitResume(sessionId, List.of(answer));
-        if (!delivery.notDelivered().isEmpty()
-                && delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
-            throw new ConflictException(ApiError.Code.WRONG_KIND, answer.decidesApproval()
-                    ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
-                    : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");
-        }
-        return delivery;
+        return ConflictException.requireRightKind(
+                registry.get(TurnService.class).submitResume(sessionId, List.of(answer)), answer);
     }
 }

@@ -4,7 +4,6 @@ import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.api.service.SessionDirectoryChange;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -30,12 +29,12 @@ import java.util.Optional;
 public class ChatUiAutoConfiguration {
 
     @Bean
-    ChatUi chatUi(ManagementRuntime runtime, LlmConfigService llmConfigService, SessionTurnService sessionTurnService,
+    ChatUi chatUi(ManagementRuntime runtime, LlmConfigService llmConfigService,
                   SessionStarter sessionStarter, SessionFileService sessionFileService,
                   SessionDirectoryChange sessionDirectoryChange, PluginRegistry registry,
                   ObjectProvider<EnvVarResolver> environment, ObjectProvider<ChatHost> chatHost,
                   ObjectProvider<ChatConnectionSource> connections, ObjectProvider<BrowserVoiceEndpoint> voice) {
-        return new ChatUi(new ChatUiInput(runtime, llmConfigService, sessionTurnService, sessionStarter,
+        return new ChatUi(new ChatUiInput(runtime, llmConfigService, sessionStarter,
                 sessionFileService, sessionDirectoryChange, new SessionOwnership(registry),
                 () -> PluginTool.offeredNames(registry), environment.getIfAvailable(), chatHost.getIfAvailable(),
                 connections.getIfAvailable(), Optional.ofNullable(voice.getIfAvailable()).map(BrowserVoiceEndpoint::path)
