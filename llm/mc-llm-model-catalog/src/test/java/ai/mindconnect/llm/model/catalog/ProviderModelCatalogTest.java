@@ -62,6 +62,22 @@ class ProviderModelCatalogTest {
     }
 
     @Test
+    void assemblyAiOffersItsSpeechModelsWithoutAskingAndWithoutAKey() {
+        LlmConfig config = LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-stt-3-7")
+                .withType(LlmConfigType.SPEECH_TO_TEXT);
+
+        ModelListing<ProviderModelCatalog.Model> listing = catalog.fetch(config);
+
+        assertThat(listing.available()).isTrue();
+        assertThat(listing.baseUrl()).isEqualTo("https://api.assemblyai.com");
+        assertThat(listing.models()).extracting(ProviderModelCatalog.Model::id)
+                .containsExactly("assemblyai-stt-3-7", "universal-2");
+        assertThat(listing.models()).allMatch(model -> model.appliesTo(LlmConfigType.SPEECH_TO_TEXT)
+                && !model.appliesTo(LlmConfigType.CHAT));
+        assertThat(ProviderModelCatalog.needsApiKey(StandardLlmModelProvider.ASSEMBLYAI)).isFalse();
+    }
+
+    @Test
     void anAnthropicListingIsAllChatModels() throws Exception {
         List<ProviderModelCatalog.Model> models = catalog.parseAnthropic(parse("""
                 {"data":[{"type":"model","id":"claude-sonnet-4-6","display_name":"Claude Sonnet 4.6"}]}

@@ -38,6 +38,15 @@ public class ProviderModelCatalog {
     /** How long an answer is reused. Long enough for one form session, short enough to stay honest. */
     static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
+    /**
+     * AssemblyAI publishes no model listing; these are the pre-recorded models its documentation names
+     * as current (2026-12): {@code assemblyai-stt-3-7}, the recommended one with 32 languages, and
+     * {@code universal-2} with 99.
+     */
+    static final List<Model> ASSEMBLYAI_MODELS = List.of(
+            Model.of("assemblyai-stt-3-7", "assemblyai-stt-3-7 (recommended, 32 languages)", LlmConfigType.SPEECH_TO_TEXT),
+            Model.of("universal-2", "universal-2 (99 languages)", LlmConfigType.SPEECH_TO_TEXT));
+
     private final ModelListingReader reader;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
@@ -80,10 +89,11 @@ public class ProviderModelCatalog {
 
     /**
      * Does a listing at this provider need an API key to answer? Local servers
-     * do not, and OpenRouter publishes its catalog to anyone.
+     * do not, OpenRouter publishes its catalog to anyone, and AssemblyAI's is a fixed list.
      */
     public static boolean needsApiKey(LlmModelProvider provider) {
-        return provider != StandardLlmModelProvider.OLLAMA && provider != StandardLlmModelProvider.OPENROUTER;
+        return provider != StandardLlmModelProvider.OLLAMA && provider != StandardLlmModelProvider.OPENROUTER
+                && provider != StandardLlmModelProvider.ASSEMBLYAI;
     }
 
     /**
@@ -100,6 +110,9 @@ public class ProviderModelCatalog {
             // "localhost:11434" or "api.mistral.ai" typed without a scheme —
             // OkHttp would throw on it, and the form should say why instead.
             return ModelListing.unavailable(baseUrl, "not a URL — it has to start with http:// or https://");
+        }
+        if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
+            return new ModelListing<>(baseUrl, ASSEMBLYAI_MODELS, null);
         }
         String apiKey = config.apiKey();
         if (needsApiKey(provider) && (apiKey == null || apiKey.isBlank())) {

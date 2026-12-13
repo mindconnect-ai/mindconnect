@@ -253,6 +253,7 @@ a program needs.
 |--------|---------------|--------|
 | `mc-llm-model-api` | What a model implements (chat, embedding, transcription, speech), on the JDK alone. | — |
 | `mc-llm-model-standard` | Our models: OpenAI, Azure OpenAI, OpenAI-compatible servers, Claude, Gemini. | OkHttp, Jackson |
+| `mc-llm-model-assemblyai` | Speech-to-text through AssemblyAI, for configs of the provider `ASSEMBLYAI`. | OkHttp, Jackson |
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |
 | `mc-llm-builder` | `LlmGatewayBuilder`, the gateway without wiring it by hand. | Jackson |
