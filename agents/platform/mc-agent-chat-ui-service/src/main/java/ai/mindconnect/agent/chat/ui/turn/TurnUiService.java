@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -37,11 +36,11 @@ public class TurnUiService {
     @UiPost("/messages")
     public UiResponse submit(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
         String text = new FormBody(raw).str("message");
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
             if (text == null || text.isBlank()) {
                 return UiResponse.invalid(null);
             }
-            turnControl.submit(session.id(), text);
+            turnControl.submit(chat, text);
             return UiResponse.patch(UiPatch.of());
         });
     }
@@ -51,17 +50,17 @@ public class TurnUiService {
                                            @UiQuery Boolean approved, @UiQuery Boolean remember,
                                            @UiBody(required = false) Map<String, Object> raw, @UiValue UserId user) {
         String text = raw == null ? null : new FormBody(raw).str("text");
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
-            turnControl.answer(session.id(), interruptionId, approved, remember, text);
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
+            turnControl.answer(chat, interruptionId, approved, remember, text);
             return UiResponse.patch(UiPatch.of());
         });
     }
 
     @UiPost("/messages/{seq}/regenerate")
     public UiResponse regenerate(String sessionId, long seq, @UiValue UserId user) {
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
             try {
-                return turnControl.regenerate(session, seq) ? UiResponse.patch(UiPatch.of()) : UiResponse.invalid(null);
+                return turnControl.regenerate(chat, seq) ? UiResponse.patch(UiPatch.of()) : UiResponse.invalid(null);
             } catch (IllegalStateException turnUnderWay) {
                 return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
             }
@@ -71,9 +70,9 @@ public class TurnUiService {
     @UiDelete("/messages")
     public UiResponse deleteMessages(String sessionId, @UiQuery(required = true) long fromSeq,
                                      @UiQuery(required = true) long toSeq, @UiValue UserId user) {
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
             try {
-                return UiResponse.patch(turnControl.deleteMessages(session, fromSeq, toSeq));
+                return UiResponse.patch(turnControl.deleteMessages(chat, fromSeq, toSeq));
             } catch (IllegalStateException turnUnderWay) {
                 return UiResponse.patch(NotAppliedToast.of(turnUnderWay));
             }

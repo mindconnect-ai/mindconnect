@@ -6,11 +6,13 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The one question every session-addressed endpoint asks before it does
@@ -19,14 +21,17 @@ import ai.mindconnect.plugin.PluginRegistry;
  * session. A session the caller may not see is reported exactly like one that
  * does not exist; one they see but may not change is refused as forbidden. The answers are the installation's access
  * policy's ({@link Oversight#allows}); the refusals are {@link RequestRefusedException}s.
+ *
+ * <p>Where the caller may, the session is handed out as a {@link ManagedSessionHandle} opened for exactly that
+ * caller ({@link Oversight#scopeOf}): what is done through it asks the access policy again, for them.
  */
 public class SessionAccess {
 
-    private final PluginRegistry registry;
+    private final ManagementRuntime runtime;
     private final Oversight oversight;
 
-    public SessionAccess(PluginRegistry registry, Oversight oversight) {
-        this.registry = registry;
+    public SessionAccess(ManagementRuntime runtime, Oversight oversight) {
+        this.runtime = runtime;
         this.oversight = oversight;
     }
 
@@ -36,7 +41,7 @@ public class SessionAccess {
      * user's. Who does not oversee others gets their own, {@code all} or not.
      */
     public List<ManagedSession> getSessions(UserId caller, AgentId agent, boolean all) {
-        SessionManagement management = registry.get(SessionManagement.class);
+        SessionManagement management = sessionManagement();
         if (!all || !oversight.overseesOthers(caller)) return management.getSessions(caller, agent);
         return management.getSessions().stream()
                 .filter(session -> session.agentId().filter(agent::equals).isPresent())
@@ -48,9 +53,14 @@ public class SessionAccess {
      * default rules their own, and another user's only for an admin where the installation lets admins
      * write into other users' sessions.
      */
-    public Optional<ManagedSession> owned(SessionId sessionId, UserId caller) {
-        return registry.get(SessionManagement.class).findSession(sessionId)
+    public Optional<ManagedSession> ownedSession(SessionId sessionId, UserId caller) {
+        return sessionManagement().findSession(sessionId)
                 .filter(session -> oversight.allows(caller, AccessAction.WRITE, resource(session)));
+    }
+
+    /** The session {@code caller} may work in ({@link #ownedSession}), opened for them. */
+    public Optional<ManagedSessionHandle> owned(SessionId sessionId, UserId caller) {
+        return ownedSession(sessionId, caller).flatMap(session -> openFor(caller, session));
     }
 
     /**
@@ -61,17 +71,8 @@ public class SessionAccess {
      * namespace is the session's.
      */
     public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId, UserId caller) {
-        return registry.get(SessionManagement.class).findSession(sessionId)
+        return sessionManagement().findSession(sessionId)
                 .filter(session -> oversight.allows(caller, AccessAction.READ, resource(session)));
-    }
-
-    private static AccessResource.Session resource(ManagedSession session) {
-        return AccessResource.Session.of(session.id(), session.userId());
-    }
-
-    /** The session, or not found when it does not exist or is neither the caller's nor administered by them. */
-    public ManagedSession requireOwnedOrAdministered(SessionId sessionId, UserId caller) {
-        return require(sessionId, caller, AccessAction.READ);
     }
 
     /**
@@ -82,14 +83,40 @@ public class SessionAccess {
      * @throws RequestRefusedException {@link RequestRefusedException.Reason#NOT_FOUND} or
      *                                 {@link RequestRefusedException.Reason#FORBIDDEN}
      */
-    public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
-        ManagedSession session = ownedOrAdministered(sessionId, caller)
-                .orElseThrow(() -> new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND,
-                        "No such session"));
+    public ManagedSession requireSession(SessionId sessionId, UserId caller, AccessAction action) {
+        ManagedSession session = ownedOrAdministered(sessionId, caller).orElseThrow(SessionAccess::notFound);
         if (action != AccessAction.READ && !oversight.allows(caller, action, resource(session))) {
             throw new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN,
-                    "You may not " + action.name().toLowerCase(java.util.Locale.ROOT) + " this session");
+                    "You may not " + action.name().toLowerCase(Locale.ROOT) + " this session");
         }
         return session;
+    }
+
+    /**
+     * The session opened for {@code caller}, once they may do {@code action} with it ({@link #requireSession}),
+     * refused as there.
+     *
+     * @throws RequestRefusedException {@link RequestRefusedException.Reason#NOT_FOUND} or
+     *                                 {@link RequestRefusedException.Reason#FORBIDDEN}
+     */
+    public ManagedSessionHandle require(SessionId sessionId, UserId caller, AccessAction action) {
+        return openFor(caller, requireSession(sessionId, caller, action)).orElseThrow(SessionAccess::notFound);
+    }
+
+    /** The session opened in the scope the access policy was asked about {@code caller} in ({@link Oversight#scopeOf}). */
+    private Optional<ManagedSessionHandle> openFor(UserId caller, ManagedSession session) {
+        return runtime.in(oversight.scopeOf(caller)).openExistingSession(session.id());
+    }
+
+    private SessionManagement sessionManagement() {
+        return runtime.current().sessionManagement();
+    }
+
+    private static AccessResource.Session resource(ManagedSession session) {
+        return AccessResource.Session.of(session.id(), session.userId());
+    }
+
+    private static RequestRefusedException notFound() {
+        return new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
     }
 }

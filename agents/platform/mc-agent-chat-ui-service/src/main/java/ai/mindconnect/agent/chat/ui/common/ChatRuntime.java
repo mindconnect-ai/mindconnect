@@ -12,8 +12,8 @@ import ai.mindconnect.agent.scope.Scope;
 import java.util.Optional;
 
 /**
- * Chat UI: the runtime as the chat reaches it — sessions, agents and a chat as a handle in the scope of the calling
- * thread, a chat as the system of that namespace holds it for its stream, and working memory.
+ * Chat UI: the runtime as the chat reaches it — sessions and agents in the scope of the calling thread, a chat as the
+ * system of that namespace holds it for its stream, and working memory.
  */
 public record ChatRuntime(ManagementRuntime runtime, Optional<MemoryInspection> memoryInspection) {
 
@@ -31,11 +31,6 @@ public record ChatRuntime(ManagementRuntime runtime, Optional<MemoryInspection> 
 
     public AgentManagement agentManagement() {
         return management().agentManagement();
-    }
-
-    public ManagedSessionHandle openChat(SessionId chat) {
-        return management().openExistingSession(chat)
-                .orElseThrow(() -> new IllegalStateException("There is no chat " + chat.value()));
     }
 
     public Optional<ManagedSessionHandle> openChatAsSystem(SessionId chat) {

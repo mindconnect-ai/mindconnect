@@ -9,7 +9,6 @@ import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -91,10 +90,10 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
     @Bean
     public VoiceContext voiceContext(PluginRegistry registry, SessionStarter sessionStarter, SessionAccess sessionAccess,
-                                     ManagementRuntime runtime, TurnFrameStream frameStream,
+                                     TurnFrameStream frameStream,
                                      LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
                                      LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, sessionStarter, sessionAccess, runtime, frameStream, transcription, speech,
+        return new VoiceContext(registry, sessionStarter, sessionAccess, frameStream, transcription, speech,
                 llmConfigRepository, scope, config);
     }
 

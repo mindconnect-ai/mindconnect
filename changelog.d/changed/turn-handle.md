@@ -6,7 +6,8 @@
   `withdrawMessage`. A handle is held by its runtime only while a listener put through it is in
   place, so one that only asks needs no `close()`.
   The chat UI, the REST API and voice now work on these handles, and `SessionTurnService` is gone:
-  open the session with `ManagementRuntime.current().openExistingSession(id)` after the access check
-  and use the handle; an answer of the wrong kind becomes a 409 through
-  `ConflictException.requireRightKind`. `ChatUiInput` no longer takes a `SessionTurnService`, and
-  `VoiceContext` takes the `ManagementRuntime` in its place.
+  the access check hands out the handle, opened for the caller it checked —
+  `SessionAccess.require(id, caller, action)` (the stored session is `requireSession`) and
+  `SessionOwnership.owned(id, user)` (`ownedSession`); an answer of the wrong kind becomes a 409 through
+  `ConflictException.requireRightKind`. `SessionAccess`, `Oversight` and `SessionOwnership` take the
+  `ManagementRuntime` instead of the `PluginRegistry`. `ChatUiInput` no longer takes a `SessionTurnService`.

@@ -11,6 +11,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatConversationComponent;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
@@ -61,21 +62,21 @@ public final class ChatConversationLoader {
         this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, sessionManagement);
     }
 
-    public ChatConversationComponent load(SessionId chat) {
-        return load(sessionManagement.getSession(chat));
+    public ChatConversationComponent load(SessionHandle chat) {
+        return load(chat, sessionManagement.getSession(chat.sessionId()));
     }
 
-    public ChatConversationComponent load(ManagedSession session) {
-        return load(session, agentOf(session));
+    public ChatConversationComponent load(SessionHandle chat, ManagedSession session) {
+        return load(chat, session, agentOf(session));
     }
 
-    public ChatConversationComponent load(ManagedSession session, ManagedAgent agent) {
+    public ChatConversationComponent load(SessionHandle chat, ManagedSession session, ManagedAgent agent) {
         var history = sessionManagement.getMessages(session.id());
         var memory = safeMemorySnapshot(session.id());
         String channelId = SessionOwnership.channelOf(session.id());
         var handleOpt = runningTurnStreamRegistry.findHandle(channelId);
         var page = new ChatConversationComponent(session, agent, history, memory, handleOpt.isPresent(),
-                subAgentCardFactory.reader(session.id(), handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
+                subAgentCardFactory.reader(chat, handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withChatHost(setup.chatHost())
                 .withOfferedTools(setup.toolCatalog().names());

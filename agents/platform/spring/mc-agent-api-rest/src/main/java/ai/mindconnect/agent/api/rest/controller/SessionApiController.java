@@ -7,7 +7,6 @@ import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -134,7 +133,7 @@ public class SessionApiController {
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
     public SessionSummary getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return answered(management.getSession(accessible(sessionId, caller, AccessAction.READ)));
+        return answered(sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent",
@@ -162,7 +161,7 @@ public class SessionApiController {
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
-        ManagedSessionHandle session = opened(sessionId, caller, AccessAction.WRITE);
+        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
         log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message);
         return streamTurn(session, List.of(new ContentPart.Text(message)));
@@ -180,7 +179,7 @@ public class SessionApiController {
     public SseEmitter submitWithParts(@PathVariable String sessionId,
                                       @RequestBody SubmitTurnRequest request,
                                       @CurrentUser UserId caller) {
-        ManagedSessionHandle session = opened(sessionId, caller, AccessAction.WRITE);
+        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
         String message = request.message() == null ? "" : request.message();
         log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
                 message.length() > 80 ? message.substring(0, 80) + "…" : message,
@@ -299,7 +298,8 @@ public class SessionApiController {
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancel(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        boolean cancelled = opened(sessionId, caller, AccessAction.WRITE).cancel().isPresent();
+        boolean cancelled = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE).cancel()
+                .isPresent();
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -323,7 +323,7 @@ public class SessionApiController {
                                     @RequestParam(defaultValue = "0") long lastSeq,
                                     @RequestParam(defaultValue = "true") boolean deltas,
                                     @CurrentUser UserId caller) {
-        ManagedSessionHandle session = opened(sessionId, caller, AccessAction.READ);
+        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.READ);
         SessionId id = session.sessionId();
         log.info("GET /api/sessions/{}/stream lastSeq={} deltas={}", sessionId, lastSeq, deltas);
         // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
@@ -374,7 +374,7 @@ public class SessionApiController {
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/history")
     public List<ManagedMessage> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.READ);
+        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ).id();
         log.info("GET /api/sessions/{}/history", sessionId);
         List<ManagedMessage> history = management.getMessages(id);
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
@@ -384,7 +384,7 @@ public class SessionApiController {
     @Operation(tags = "Sessions", summary = "Delete a session")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<Void> deleteSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.DELETE);
+        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.DELETE).id();
         log.info("DELETE /api/sessions/{}", sessionId);
         management.delete(id);
         return ResponseEntity.noContent().build();
@@ -396,7 +396,8 @@ public class SessionApiController {
                     + "on only in this session.")
     @PostMapping("/sessions/{sessionId}/fork-as-child")
     public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        ManagedSession forked = management.forkAsChild(accessible(sessionId, caller, AccessAction.WRITE));
+        ManagedSession forked = management.forkAsChild(
+                sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id());
         log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
         return SessionSummary.of(forked, Optional.empty());
     }
@@ -410,7 +411,7 @@ public class SessionApiController {
                                                                @RequestParam int fromSeq,
                                                                @RequestParam int toSeq,
                                                                @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
+        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id();
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         int deleted;
@@ -430,7 +431,7 @@ public class SessionApiController {
                     + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
     @GetMapping("/sessions/{sessionId}/memory")
     public WorkingMemory getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.READ);
+        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ).id();
         log.info("GET /api/sessions/{}/memory", sessionId);
         return registry.get(MemoryInspection.class).inspect(id);
     }
@@ -441,7 +442,7 @@ public class SessionApiController {
     @PostMapping("/sessions/{sessionId}/compress")
     public ResponseEntity<Map<String, Object>> compressMemory(@PathVariable String sessionId,
                                                               @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
+        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id();
         log.info("POST /api/sessions/{}/compress", sessionId);
         int compressed = registry.get(MemoryCompaction.class).compact(id);
         return ResponseEntity.ok(Map.of(
@@ -457,7 +458,8 @@ public class SessionApiController {
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
     public List<Interruption> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<Interruption> open = opened(sessionId, caller, AccessAction.READ).getOpenInterruptions();
+        List<Interruption> open = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.READ)
+                .getOpenInterruptions();
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
@@ -478,7 +480,7 @@ public class SessionApiController {
                                                              @PathVariable String interruptionId,
                                                              @RequestBody Map<String, Object> answer,
                                                              @CurrentUser UserId caller) {
-        ManagedSessionHandle session = opened(sessionId, caller, AccessAction.WRITE);
+        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
         InterruptionAnswer given = InterruptionAnswer.of(interruptionId, answer);
         AnswerDelivery delivery = ConflictException.requireRightKind(session.submitResume(List.of(given)), given);
         boolean delivered = delivery.notDelivered().isEmpty();
@@ -489,22 +491,5 @@ public class SessionApiController {
     @jakarta.annotation.PreDestroy
     void stopHeartbeat() {
         heartbeat.close();
-    }
-
-    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
-    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
-        SessionId id = SessionId.of(sessionId);
-        sessionAccess.require(id, caller, action);
-        return id;
-    }
-
-    /**
-     * A handle on the session for its turns, once the caller may do {@code action} with it
-     * ({@link #accessible}): the handle asks the access policy again for the request's scope, whose user is
-     * the caller.
-     */
-    private ManagedSessionHandle opened(String sessionId, UserId caller, AccessAction action) {
-        return scopedManagement.openExistingSession(accessible(sessionId, caller, action)).orElseThrow(() ->
-                new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session"));
     }
 }

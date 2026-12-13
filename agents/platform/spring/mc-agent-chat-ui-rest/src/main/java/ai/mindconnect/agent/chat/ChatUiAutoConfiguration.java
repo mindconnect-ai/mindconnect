@@ -35,7 +35,7 @@ public class ChatUiAutoConfiguration {
                   ObjectProvider<EnvVarResolver> environment, ObjectProvider<ChatHost> chatHost,
                   ObjectProvider<ChatConnectionSource> connections, ObjectProvider<BrowserVoiceEndpoint> voice) {
         return new ChatUi(new ChatUiInput(runtime, llmConfigService, sessionStarter,
-                sessionFileService, sessionDirectoryChange, new SessionOwnership(registry),
+                sessionFileService, sessionDirectoryChange, new SessionOwnership(runtime),
                 () -> PluginTool.offeredNames(registry), environment.getIfAvailable(), chatHost.getIfAvailable(),
                 connections.getIfAvailable(), Optional.ofNullable(voice.getIfAvailable()).map(BrowserVoiceEndpoint::path)
                 .orElse(null)));

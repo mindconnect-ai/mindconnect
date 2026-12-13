@@ -14,7 +14,11 @@ import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.management.service.SessionLifecycle;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -41,7 +45,9 @@ public final class SessionFixture {
 
     private final DefaultSessionStore store;
     private final SessionManagement management;
-    private final PluginRegistry runtime;
+    private final PluginRegistry registry;
+    private final ScopedManagement scoped = org.mockito.Mockito.mock(ScopedManagement.class);
+    private final ManagementRuntime runtime = org.mockito.Mockito.mock(ManagementRuntime.class);
 
     public SessionFixture() {
         var sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
@@ -77,11 +83,46 @@ public final class SessionFixture {
         // The installation's rules, as the runtime has them: without namespaces, nobody oversees anybody.
         registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
-        runtime = registry;
+        this.registry = registry;
+        overTheRegistry();
     }
 
-    public PluginRegistry runtime() {
+    /**
+     * The management runtime over the registry, as session access asks it: the request's scope, the session
+     * management, the access policy, and a session opened as a handle that knows its id — a test stubs
+     * {@link #scoped()} for what the handle does.
+     */
+    private void overTheRegistry() {
+        org.mockito.Mockito.when(runtime.current()).thenReturn(scoped);
+        org.mockito.Mockito.when(runtime.in(org.mockito.ArgumentMatchers.any())).thenReturn(scoped);
+        org.mockito.Mockito.when(runtime.find(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> registry.find(call.<Class<?>>getArgument(0)));
+        org.mockito.Mockito.when(runtime.get(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> registry.get(call.<Class<?>>getArgument(0)));
+        org.mockito.Mockito.when(scoped.scope()).thenAnswer(call -> registry.find(ScopeSupplier.class)
+                .map(ScopeSupplier::get).orElseGet(() -> Scope.of(Namespace.DEFAULT)));
+        org.mockito.Mockito.when(scoped.sessionManagement()).thenReturn(management);
+        org.mockito.Mockito.when(scoped.openExistingSession(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> store.findById(call.getArgument(0)).map(found -> {
+                    ManagedSessionHandle handle = org.mockito.Mockito.mock(ManagedSessionHandle.class);
+                    org.mockito.Mockito.when(handle.sessionId()).thenReturn(found.id());
+                    return handle;
+                }));
+    }
+
+    /** The plugin registry the runtime is over, for a service a test builds on it. */
+    public PluginRegistry registry() {
+        return registry;
+    }
+
+    /** The management runtime session access works on. */
+    public ManagementRuntime runtime() {
         return runtime;
+    }
+
+    /** What {@code runtime().current()} and {@code runtime().in(scope)} hand out, to stub what a handle does. */
+    public ScopedManagement scoped() {
+        return scoped;
     }
 
     /** The runtime's store, for a test that puts messages into a session as a turn would. */

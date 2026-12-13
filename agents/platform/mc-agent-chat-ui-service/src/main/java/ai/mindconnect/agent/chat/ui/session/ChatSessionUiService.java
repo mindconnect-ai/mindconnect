@@ -51,7 +51,7 @@ public class ChatSessionUiService {
     public UiPage home(@UiValue UserId user, UiSession uiSession) {
         var sessions = lifecycle.chats(user);
         var latest = ChatLanding.pick(sessions, ChatVisitTracker.last(uiSession), lifecycle::written)
-                .flatMap(id -> ownership.owned(id, user));
+                .flatMap(id -> ownership.ownedSession(id, user));
         return latest.isEmpty() ? shellPage.emptyPage() : shell(latest.get(), sessions, uiSession);
     }
 

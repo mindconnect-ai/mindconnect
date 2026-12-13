@@ -50,10 +50,11 @@ public final class ChatShellPage {
                        SeenChats seen) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
-        ManagedSessionHandle chat = runtime.openChat(chatId);
+        ManagedSessionHandle chat = runtime.management().openExistingSession(chatId)
+                .orElseThrow(() -> new IllegalStateException("There is no chat " + chatId.value()));
         List<Interruption> open = streamBusRegistry.watch(SessionOwnership.channelOf(chatId))
                 .map(ChatSessionTreeWatcher::drawOpen).orElseGet(chat::getOpenInterruptions);
-        var conversation = conversationLoader.load(session, agent);
+        var conversation = conversationLoader.load(chat, session, agent);
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);
         var branches = ChatForkTree.around(sessionManagement, session);

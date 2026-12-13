@@ -5,11 +5,8 @@ import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
@@ -27,25 +24,18 @@ import java.util.Optional;
  * the session's handle as it drives them, so the access policy and the
  * runtime's turn handling are the same for both.
  *
- * @param registry where the session's agent and voice settings are found, in the scope of the calling thread
- * @param runtime  where a conversation opens its session as a handle, in the handshake's scope
+ * @param registry      where the session's agent and voice settings are found, in the scope of the calling thread
+ * @param sessionAccess where a conversation's session is checked and opened as a handle for the caller
  */
 public record VoiceContext(PluginRegistry registry,
                            SessionStarter sessionStarter,
                            SessionAccess sessionAccess,
-                           ManagementRuntime runtime,
                            TurnFrameStream frameStream,
                            LlmTranscriptionGateway transcription,
                            LlmSpeechGateway speech,
                            LlmConfigRepository llmConfigRepository,
                            ScopeSupplier scope,
                            VoiceConfig config) {
-
-    /** The session as a handle in {@code scope}, for a conversation to hold while it is open. */
-    SessionHandle openSession(Scope scope, SessionId sessionId) {
-        return runtime.in(scope).openExistingSession(sessionId)
-                .orElseThrow(() -> new IllegalStateException("There is no session " + sessionId.value()));
-    }
 
     /**
      * How the session's agent talks, as the session holds the agent now: the configs it transcribes and

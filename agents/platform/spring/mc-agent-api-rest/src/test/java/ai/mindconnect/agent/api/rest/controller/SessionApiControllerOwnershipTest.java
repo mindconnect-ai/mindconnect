@@ -56,7 +56,8 @@ class SessionApiControllerOwnershipTest {
     private final SessionFixture sessions = new SessionFixture();
     /** No turn runs in these tests: what reaches the services behind the controller is all that is looked at. */
     private final ManagedSessionHandle session = org.mockito.Mockito.mock(ManagedSessionHandle.class);
-    private final ScopedManagement scopedManagement = org.mockito.Mockito.mock(ScopedManagement.class);
+    /** Where the controller and session access open a session as a handle. */
+    private final ScopedManagement scopedManagement = sessions.scoped();
     private final TurnFrameStream frameStream =
             org.mockito.Mockito.mock(TurnFrameStream.class);
     private final ai.mindconnect.agent.management.port.in.SessionManagement management = sessions.management();
@@ -77,11 +78,11 @@ class SessionApiControllerOwnershipTest {
                         org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> sessions.openOn(call.<ai.mindconnect.agent.AgentId>getArgument(0).value(),
                         call.<UserId>getArgument(1).value()));
-        sessions.runtime().provide(MemoryCompaction.class, () -> compaction);
+        sessions.registry().provide(MemoryCompaction.class, () -> compaction);
         org.mockito.Mockito.when(scopedManagement.openExistingSession(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Optional.of(session));
-        SessionApiController controller = new SessionApiController(scopedManagement, frameStream, sessions.runtime(),
-                opener, files(sessions.runtime()), new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER);
+        SessionApiController controller = new SessionApiController(scopedManagement, frameStream, sessions.registry(),
+                opener, files(sessions.registry()), new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER);
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
@@ -185,7 +186,9 @@ class SessionApiControllerOwnershipTest {
             mvc.perform(request).andExpect(status().isNotFound());
         }
 
-        org.mockito.Mockito.verifyNoInteractions(scopedManagement, session, frameStream, compaction);
+        org.mockito.Mockito.verify(scopedManagement, org.mockito.Mockito.never())
+                .openExistingSession(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verifyNoInteractions(session, frameStream, compaction);
         // Asked whose session it is, and nothing else.
         org.mockito.Mockito.verify(management, org.mockito.Mockito.atLeastOnce())
                 .findSession(org.mockito.ArgumentMatchers.any());

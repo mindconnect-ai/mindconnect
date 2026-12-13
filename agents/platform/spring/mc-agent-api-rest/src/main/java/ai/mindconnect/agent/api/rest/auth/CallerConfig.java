@@ -4,7 +4,7 @@ import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -27,12 +27,12 @@ public class CallerConfig {
     }
 
     @Bean
-    Oversight oversight(PluginRegistry registry) {
-        return new Oversight(registry);
+    Oversight oversight(ManagementRuntime runtime) {
+        return new Oversight(runtime);
     }
 
     @Bean
-    SessionAccess sessionAccess(PluginRegistry registry, Oversight oversight) {
-        return new SessionAccess(registry, oversight);
+    SessionAccess sessionAccess(ManagementRuntime runtime, Oversight oversight) {
+        return new SessionAccess(runtime, oversight);
     }
 }

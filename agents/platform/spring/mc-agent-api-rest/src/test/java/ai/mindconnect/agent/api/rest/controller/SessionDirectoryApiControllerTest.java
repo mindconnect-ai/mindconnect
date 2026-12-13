@@ -34,8 +34,8 @@ class SessionDirectoryApiControllerTest {
 
     private MockMvc mvc(WorkingDirPolicy policy) {
         SessionDirectoryApiController controller = new SessionDirectoryApiController(
-                new SessionDirectoryChange(policy, sessions.runtime()),
-                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())), sessions.runtime(),
+                new SessionDirectoryChange(policy, sessions.registry()),
+                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())), sessions.registry(),
                 org.mockito.Mockito.mock(ai.mindconnect.agent.management.port.in.ScopedManagement.class),
                 new WorkingDirBrowser(policy));
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())

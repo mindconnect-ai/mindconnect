@@ -17,7 +17,6 @@ import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -92,16 +91,15 @@ public class SessionDirectoryApiController {
     public SessionSummary changeDirectories(@PathVariable String sessionId,
                                           @RequestBody Map<String, Object> body,
                                           @CurrentUser UserId caller) {
-        SessionId id = accessible(sessionId, caller, AccessAction.WRITE);
+        ManagedSession current = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE);
         Object dir = body == null ? null : body.get("workingDirectory");
         String workingDir = dir == null ? null : dir.toString();
         List<String> additionalDirs = null;
         if (body != null && body.get("additionalDirectories") instanceof List<?> raw) {
             additionalDirs = raw.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList();
         }
-        log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", id, workingDir,
-                additionalDirs);
-        ManagedSession current = registry.get(SessionManagement.class).getSession(id);
+        log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", current.id(),
+                workingDir, additionalDirs);
         return answered(sessionDirectoryChange.changeDirectories(current.id(), new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
                 additionalDirs == null ? current.directories().additionalDirectories()
@@ -112,12 +110,5 @@ public class SessionDirectoryApiController {
     private SessionSummary answered(ManagedSession session) {
         return SessionSummary.of(session, scopedManagement
                 .openExistingSession(session.id()).flatMap(SessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn));
-    }
-
-    /** The session's id once the caller may do {@code action} with it ({@link SessionAccess#require}). */
-    private SessionId accessible(String sessionId, UserId caller, AccessAction action) {
-        SessionId id = SessionId.of(sessionId);
-        sessionAccess.require(id, caller, action);
-        return id;
     }
 }

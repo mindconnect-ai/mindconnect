@@ -35,7 +35,7 @@ public final class ChatFileAccess {
     }
 
     private boolean referencedBySession(SessionId sessionId, UserId user, String fileId) {
-        var session = ownership.owned(sessionId, user).orElse(null);
+        var session = ownership.ownedSession(sessionId, user).orElse(null);
         if (session == null) return false;
         if (session.attachments().stream().anyMatch(f -> f.id().filter(fileId::equals).isPresent())) return true;
         return sessionManagement.getMessages(sessionId).stream()

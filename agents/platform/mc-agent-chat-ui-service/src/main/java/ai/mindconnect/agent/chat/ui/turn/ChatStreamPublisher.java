@@ -97,7 +97,7 @@ public final class ChatStreamPublisher {
                 .map(TurnPatchPublisher::taskOf).orElse(null);
     }
 
-    ChatConversationComponent storedConversation(SessionId chat) {
+    ChatConversationComponent storedConversation(SessionHandle chat) {
         return conversationLoader.load(chat);
     }
 
@@ -139,7 +139,8 @@ public final class ChatStreamPublisher {
 
             @Override
             public void redraw() {
-                sessionManagement.findSession(chat).ifPresent(session -> publish(conversationLoader.load(session).headerOnly()));
+                sessionManagement.findSession(chat).ifPresent(session ->
+                        publish(conversationLoader.load(chatHandle, session).headerOnly()));
             }
 
             private void publish(UiPatch patch) {
@@ -163,7 +164,7 @@ public final class ChatStreamPublisher {
         runningTurnStreamRegistry.register(handle);
         streamBusRegistry.turnStarted(channelId);
         TurnPatchPublisher drawing = new TurnPatchPublisher(this, streamBusRegistry, objectMapper, chat, turn.turnId(),
-                handle, conversationLoader.load(session, agent));
+                handle, conversationLoader.load(chat, session, agent));
         if (late) {
             drawing.join(turn.getMessages());
             Turn standing = turn.getTurn();

@@ -32,7 +32,7 @@ public class RunningTurnUiService {
 
     @UiDelete("/chat")
     public UiResponse cancel(String sessionId, @UiValue UserId user) {
-        return OwnedChat.answer(ownership, sessionId, user, session -> turnControl.cancel(session.id())
+        return OwnedChat.opened(ownership, sessionId, user, chat -> turnControl.cancel(chat)
                 ? UiResponse.done() : UiResponse.notFound());
     }
 
@@ -48,19 +48,19 @@ public class RunningTurnUiService {
 
     @UiDelete("/waiting-messages/{messageId}")
     public UiResponse withdrawMessage(String sessionId, String messageId, @UiValue UserId user) {
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
-            turnControl.withdrawMessage(session.id(), messageId);
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
+            turnControl.withdrawMessage(chat, messageId);
             return UiResponse.patch(UiPatch.of());
         });
     }
 
     private UiResponse said(String sessionId, Map<String, Object> raw, UserId user, boolean steer) {
         String text = new FormBody(raw).str("message");
-        return OwnedChat.answer(ownership, sessionId, user, session -> {
+        return OwnedChat.opened(ownership, sessionId, user, chat -> {
             if (text == null || text.isBlank()) {
                 return UiResponse.invalid(null);
             }
-            turnControl.say(session.id(), text, steer);
+            turnControl.say(chat, text, steer);
             return UiResponse.patch(UiPatch.of());
         });
     }

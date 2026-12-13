@@ -28,7 +28,7 @@ class SessionDirectoryChangeTest {
     void where_users_may_choose_the_change_is_saved() {
         ManagedSession session = sessions.open("alice", null);
 
-        ManagedSession changed = new SessionDirectoryChange(WorkingDirPolicy.unrestricted(), sessions.runtime())
+        ManagedSession changed = new SessionDirectoryChange(WorkingDirPolicy.unrestricted(), sessions.registry())
                 .changeDirectories(session.id(), new SessionDirectories(Optional.of(dir), List.of()));
 
         assertThat(changed.directories().workingDirectory()).contains(dir);
@@ -39,7 +39,7 @@ class SessionDirectoryChangeTest {
         ManagedSession session = sessions.open("alice", null);
 
         assertThatThrownBy(() -> new SessionDirectoryChange(WorkingDirPolicy.unrestricted().withChoice(false),
-                sessions.runtime()).changeDirectories(session.id(), SessionDirectories.NONE))
+                sessions.registry()).changeDirectories(session.id(), SessionDirectories.NONE))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(sessions.management(), never()).changeDirectories(any(), any());
     }

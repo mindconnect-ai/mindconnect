@@ -23,7 +23,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -44,12 +46,14 @@ final class SubAgentCardFactory {
         this.objectMapper = objectMapper;
     }
 
-    MessageListComponent.StoredCallReader reader(SessionId chat, TurnId underWay) {
-        return reader(runtime.openChat(chat), chat, underWay);
+    MessageListComponent.StoredCallReader reader(SessionHandle chat, TurnId underWay) {
+        return reader(chat, chat.sessionId(), underWay);
     }
 
     private MessageListComponent.StoredCallReader reader(SessionHandle chat, SessionId session, TurnId underWay) {
         return new MessageListComponent.StoredCallReader() {
+            private final Map<TurnId, Boolean> cancelledTurns = new HashMap<>();
+
             @Override
             public List<TaskCardComponent> cardsFor(String toolCallId, String inputJson, String resultText) {
                 return cards(chat, session, toolCallId, inputJson, resultText);
@@ -62,8 +66,9 @@ final class SubAgentCardFactory {
 
             @Override
             public boolean cancelled(TurnMessage message) {
-                return Optional.ofNullable(message.turnId()).flatMap(chat::findTurn).map(TurnHandle::getTurn)
-                        .filter(turn -> turn.status() == TurnStatus.CANCELLED).isPresent();
+                return message.turnId() != null && cancelledTurns.computeIfAbsent(message.turnId(), turnId ->
+                        chat.findTurn(turnId).map(TurnHandle::getTurn)
+                                .filter(turn -> turn.status() == TurnStatus.CANCELLED).isPresent());
             }
         };
     }

@@ -166,7 +166,7 @@ public class SessionFileUiService {
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {
         UserId asking = currentCaller.current().orElse(null);
         if (asking == null) return Optional.empty();
-        return ownership.owned(sessionId, asking)
+        return ownership.ownedSession(sessionId, asking)
                 .map(session -> {
                     WorkspaceProvider provider = environmentServerWorkspaces.get().orElse(null);
                     if (provider == null) return SessionFileBrowser.of(session, userHome);

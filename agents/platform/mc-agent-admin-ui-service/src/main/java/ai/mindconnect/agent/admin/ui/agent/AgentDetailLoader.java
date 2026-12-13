@@ -36,11 +36,13 @@ public class AgentDetailLoader {
     private final ObjectMapper toolJson;
     private final ToolRegistry toolRegistry;
     private final PluginRegistry registry;
+    private final SessionOwnership ownership;
 
     public AgentDetailLoader(PluginRegistry registry, Supplier<Optional<UserMemoryAdminUiService>> memoryTabService,
-                             JsonMapperFactory json, ToolRegistry toolRegistry) {
+                             JsonMapperFactory json, ToolRegistry toolRegistry, SessionOwnership ownership) {
         this.toolRegistry = toolRegistry;
         this.registry = registry;
+        this.ownership = ownership;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
         this.memoryTabService = memoryTabService;
@@ -80,11 +82,8 @@ public class AgentDetailLoader {
     }
 
     public UiPatch deleteSession(String agentId, String sessionId, UserId user) {
-        SessionId session = SessionId.of(sessionId);
-        if (new SessionOwnership(registry).owned(session, user).isEmpty()) {
-            throw DomainException.notFound("Session", sessionId);
-        }
-        sessionManagement.delete(session);
+        ownership.owned(SessionId.of(sessionId), user)
+                .orElseThrow(() -> DomainException.notFound("Session", sessionId)).delete();
         return of(findAgent(agentId), user).refreshSessions();
     }
 }

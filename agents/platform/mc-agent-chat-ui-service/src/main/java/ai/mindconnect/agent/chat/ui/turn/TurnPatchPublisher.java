@@ -264,7 +264,7 @@ final class TurnPatchPublisher implements TurnListener {
             switch (ended.status()) {
                 case CANCELLED -> {
                     log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
-                    publish(streamPublisher.callsClosed(chatHandle, turn) ? streamPublisher.storedConversation(chat).streamDone(typingId)
+                    publish(streamPublisher.callsClosed(chatHandle, turn) ? streamPublisher.storedConversation(chatHandle).streamDone(typingId)
                             : view.streamCancelled(typingId, ToolCallHistory.cancelledNotice(turn)));
                 }
                 case FAILED -> {
@@ -274,7 +274,7 @@ final class TurnPatchPublisher implements TurnListener {
                     bus.publish("error", failure);
                 }
                 default -> {
-                    ChatConversationComponent done = streamPublisher.storedConversation(chat);
+                    ChatConversationComponent done = streamPublisher.storedConversation(chatHandle);
                     publish(done.streamDone(typingId));
                     reviewerVerdicts.forEach(verdict -> publish(done.streamTaskStart(verdict)));
                 }

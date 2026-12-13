@@ -44,7 +44,7 @@ public final class VoiceConversation {
     private final long openedAt = System.nanoTime();
     private VoiceCommand.Start start;
     private SessionId sessionId;
-    /** The session the conversation talks in, opened in the handshake's scope; closed with the conversation. */
+    /** The session the conversation talks in, opened for the caller; closed with the conversation. */
     private SessionHandle session;
     /** How the session's agent talks, found again for every turn ({@link VoiceContext#voiceSetting}). */
     private volatile AgentVoiceSetting voiceSetting;
@@ -73,10 +73,9 @@ public final class VoiceConversation {
             return;
         }
         context.scope().runIn(scope, () -> {
-            SessionId opened = openSession(command);
-            session = context.openSession(scope, opened);
+            session = context.sessionAccess().require(sessionToTalkIn(command), user, AccessAction.WRITE);
             start = command;
-            sessionId = opened;
+            sessionId = session.sessionId();
             findVoiceSetting();
         });
         log.info("Voice conversation open: session {} for {} (speech {}, speech-to-text '{}', text-to-speech '{}')",
@@ -200,7 +199,8 @@ public final class VoiceConversation {
             return;
         }
         stopGreeting();
-        context.scope().runIn(scope, () -> context.sessionAccess().require(sessionId, user, AccessAction.WRITE));
+        context.scope().runIn(scope, () ->
+                context.sessionAccess().requireSession(sessionId, user, AccessAction.WRITE));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
             Thread.ofVirtual().name("voice-answer-" + sessionId.value())
@@ -324,12 +324,13 @@ public final class VoiceConversation {
     }
 
     /**
-     * The session to talk in: one of the caller's to continue, checked as the REST API checks it before a
-     * chat message, or a new one on the agent, opened for the caller as {@code POST /api/sessions} opens one.
+     * The session to talk in: one of the caller's to continue, or a new one on the agent, opened for the caller
+     * as {@code POST /api/sessions} opens one. Either is checked as the REST API checks a session before a chat
+     * message, and opened for the caller then ({@link #start}).
      */
-    private SessionId openSession(VoiceCommand.Start command) {
+    private SessionId sessionToTalkIn(VoiceCommand.Start command) {
         if (command.sessionId() != null && !command.sessionId().isBlank()) {
-            return context.sessionAccess().require(SessionId.of(command.sessionId()), user, AccessAction.WRITE).id();
+            return SessionId.of(command.sessionId());
         }
         if (command.agentId() == null || command.agentId().isBlank()) {
             throw new IllegalArgumentException("Name an agentId or a sessionId to continue");

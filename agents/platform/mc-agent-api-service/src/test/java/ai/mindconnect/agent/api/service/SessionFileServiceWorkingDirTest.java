@@ -51,8 +51,8 @@ class SessionFileServiceWorkingDirTest {
         stores = VectorStoreFixture.inMemory();
         // Direct ingestion — no workflow engine; an empty file needs no embeddings either.
         stores.saveTemplate(VectorStoreTemplate.of(VectorStoreTemplate.CHAT_UPLOADS, "embeddings"));
-        service = new SessionFileService(files, provider(stores), provider(null), sessions.runtime(),
-                new IngestionWorkflowExecution(provider(null), provider(null), sessions.runtime()),
+        service = new SessionFileService(files, provider(stores), provider(null), sessions.registry(),
+                new IngestionWorkflowExecution(provider(null), provider(null), sessions.registry()),
                 temp.resolve("tools").toString(), provider(home), provider(null));
     }
 
