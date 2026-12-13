@@ -2,13 +2,13 @@ package ai.mindconnect.demo.session;
 
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -43,13 +43,13 @@ public final class FollowUpDemo {
             String cheapest = "Which of them is the cheapest? One sentence.";
 
             // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-            TurnId comparison = session.submit(SessionTurnRequest.text(compare), event -> {
+            TurnHandle comparison = session.submit(SessionTurnRequest.text(compare), event -> {
             });
             // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
             Turn answer = session.run(SessionTurnRequest.text(cheapest));
 
             System.out.println("> " + compare);
-            System.out.println(session.findTurn(comparison).orElseThrow().text());
+            System.out.println(comparison.getTurn().text());
             System.out.println("> " + cheapest);
             System.out.println(answer.text());
         }

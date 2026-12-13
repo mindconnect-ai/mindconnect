@@ -39,6 +39,8 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The session handle of a management runtime keeps the namespace and the user it was opened in:
@@ -141,6 +143,8 @@ class ManagedSessionHandleTest {
             assertThatThrownBy(() -> copy.useAgent("nobody")).isInstanceOf(IllegalArgumentException.class);
 
             PluginManagementRuntime held = (PluginManagementRuntime) runtime;
+            assertThat(held.holds(copy)).as("it holds nothing to let go of").isFalse();
+            copy.listen(new Heard());
             assertThat(held.holds(copy)).isTrue();
             SessionId gone = copy.sessionId();
             copy.delete();
@@ -179,6 +183,26 @@ class ManagedSessionHandleTest {
         runtime.close();
 
         assertThat(List.of(opened, onStored, forked)).noneMatch(held::holds);
+        for (ManagedSessionHandle handle : List.of(opened, onStored, forked)) {
+            assertThatThrownBy(handle::getMessages).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(handle::findUnfinishedTurn).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void a_handle_is_held_by_the_runtime_from_its_first_listener_on_a_turn_or_the_session() {
+        try (ManagementRuntime runtime = runtime()) {
+            PluginManagementRuntime held = (PluginManagementRuntime) runtime;
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            TurnHandle turn = handle.submit(SessionTurnRequest.text("Hello?"), TurnListener.NOBODY);
+            turn.awaitStandstill();
+            assertThat(held.holds(handle)).as("asked and submitted, nothing to let go of").isFalse();
+
+            turn.listen(event -> { });
+
+            assertThat(held.holds(handle)).isTrue();
+            assertThat(handle.findTurn(turn.turnId()).orElseThrow().getTurn().text()).isEqualTo("Answered.");
+        }
     }
 
     @Test

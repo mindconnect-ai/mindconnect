@@ -21,6 +21,9 @@ import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -30,6 +33,10 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -156,6 +163,37 @@ class SessionAccessTest {
     }
 
     @Test
+    void a_turn_handle_of_a_scope_that_may_only_read_reads_and_waits_but_changes_nothing() {
+        try (ManagementRuntime runtime = runtime()) {
+            TurnId annasTurn;
+            try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ASSISTANT))) {
+                annasTurn = session.run(SessionTurnRequest.text("Hello?")).id();
+                TurnHandle own = session.findTurn(annasTurn).orElseThrow();
+                assertThat(own.steer(List.of(ContentPart.text("Still there?")))).as("the owner may write")
+                        .isEqualTo(Steering.TURN_NOT_RUNNING);
+                assertThat(session.withdrawAllMessages()).isZero();
+            }
+            SessionId annas = runtime.in(Scope.of(ACME)).sessionManagement().getSessions().getFirst().id();
+
+            try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, CAROL)).openExistingSession(annas).orElseThrow()) {
+                TurnHandle turn = session.findTurn(annasTurn).orElseThrow();
+                assertThat(turn.getTurn().text()).isEqualTo("Answered.");
+                assertThat(turn.getMessages()).extracting(TurnMessage::text).containsExactly("Hello?", "Answered.");
+                assertThat(turn.awaitStandstill().id()).isEqualTo(annasTurn);
+                assertThat(session.getWaitingMessages()).isEmpty();
+                assertThat(session.getOpenInterruptions()).isEmpty();
+                assertThat(session.findUnfinishedTurn()).isEmpty();
+                for (var call : List.<Runnable>of(turn::cancel, () -> turn.steer(List.of(ContentPart.text("Stop."))),
+                        () -> turn.submitResume(List.of()), () -> turn.resume(List.of()),
+                        () -> session.withdrawMessage("any"), session::withdrawAllMessages,
+                        () -> session.submit(SessionTurnRequest.text("Admin here?"), TurnListener.NOBODY))) {
+                    assertThatThrownBy(call::run).isInstanceOf(AccessDeniedException.class);
+                }
+            }
+        }
+    }
+
+    @Test
     void with_the_setting_on_the_admin_also_writes_another_users_session() {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
@@ -226,6 +264,26 @@ class SessionAccessTest {
                 assertThat(decision.reachesForeignResource()).isTrue();
                 assertThat(decision.what()).isEqualTo(AccessResource.Session.of(annas, ANNA));
             });
+        }
+    }
+
+    @Test
+    void opening_a_session_that_exists_asks_the_policy_once_and_reading_through_the_handle_asks_nothing_more() {
+        List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
+        try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+                registry.contribute(AccessAuditListener.class, decisions::add)))) {
+            SessionId annas = annasSession(runtime);
+            decisions.clear();
+
+            ManagedSessionHandle session = runtime.in(Scope.of(ACME, CAROL)).openExistingSession(annas).orElseThrow();
+
+            assertThat(decisions).singleElement().satisfies(decision -> {
+                assertThat(decision.who().is(CAROL)).isTrue();
+                assertThat(decision.what()).isEqualTo(AccessResource.Session.of(annas, ANNA));
+            });
+            session.getWaitingMessages();
+            session.findUnfinishedTurn();
+            assertThat(decisions).hasSize(1);
         }
     }
 

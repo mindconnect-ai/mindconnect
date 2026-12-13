@@ -177,10 +177,15 @@ class ScopedManagementTest {
         acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
         ManagedSessionHandle opened = acme.openSession("assistant");
         ManagedSessionHandle found = acme.openExistingSession(opened.sessionId()).orElseThrow();
+        found.listen(new Ended());
+        assertThat(held.holds(opened)).as("it holds nothing to let go of").isFalse();
+        assertThat(held.holds(found)).isTrue();
 
         runtime.close();
 
         assertThat(List.of(opened, found)).noneMatch(held::holds);
+        assertThatThrownBy(opened::getMessages).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(found::getMessages).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

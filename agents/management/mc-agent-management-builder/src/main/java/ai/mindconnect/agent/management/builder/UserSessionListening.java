@@ -11,7 +11,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
@@ -62,7 +61,7 @@ final class UserSessionListening implements Subscription {
     }
 
     /** Told by the runtime of a session it opened in {@code where}, before it is handed out. */
-    void opened(Scope where, Session session) {
+    void opened(Scope where, ManagedSession session) {
         if (where.namespace().equals(scope.namespace()) && user().equals(session.userId())
                 && session.parentId().isEmpty()) {
             in(() -> attach(session.id()));

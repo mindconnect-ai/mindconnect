@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -21,105 +20,132 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * The {@link SessionHandle} a runtime hands out: every method passes on to the services it was given,
- * naming the session. The {@link PluginSessionRuntime} makes it; the management runtime holds one
- * inside each of its handles, given services that work in the handle's scope.
+ * naming the session, and a turn is handed out as a {@link RuntimeTurnHandle} on the same services.
+ * The {@link PluginSessionRuntime} makes it; the management runtime's handle is one, given services
+ * that work in the handle's scope, which asks the access policy before each change
+ * ({@link #requireWrite}).
+ *
+ * <p>The handle is held by its {@link Owner} only from its first listener on, since only then has it
+ * something to let go of: one that only asks and submits leaves nothing behind. Whether its owner is
+ * closed it asks on each use, so a handle the owner never held is closed with it all the same.
  */
-public final class RuntimeSessionHandle implements SessionHandle {
+public class RuntimeSessionHandle implements SessionHandle {
+
+    /** The runtime a handle is of: it holds the handles that listen, and closes them when it is closed. */
+    public interface Owner {
+
+        /**
+         * Holds {@code handle} until it or the owner is closed; told once, at the handle's first listener.
+         *
+         * @throws IllegalStateException once the owner is closed, after closing the handle
+         */
+        void hold(SessionHandle handle);
+
+        /** Lets go of {@code handle}, told once it is closed; nothing for one it never held. */
+        void letGo(SessionHandle handle);
+
+        /** Whether the owner is closed, and with it every handle it made. */
+        boolean isClosed();
+    }
 
     private final SessionService sessionService;
     private final TurnService turnService;
-    private final Session session;
+    private final SessionId sessionId;
     private final Function<SessionSpec, ? extends SessionHandle> opener;
-    private final Consumer<SessionHandle> closed;
+    private final Owner owner;
     private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
     private final AtomicBoolean open = new AtomicBoolean(true);
+    private final AtomicBoolean held = new AtomicBoolean();
 
     /**
      * @param opener opens a session of the spec and hands out a handle on it, held as this one is:
      *               how a {@link #fork()} is handed out
-     * @param closed told once the handle is closed: how the runtime that holds it lets go of it
+     * @param owner  the runtime that holds the handle once it listens, and lets go of it once it is closed
      */
-    public RuntimeSessionHandle(SessionService sessionService, TurnService turnService, Session session,
-                                Function<SessionSpec, ? extends SessionHandle> opener, Consumer<SessionHandle> closed) {
+    public RuntimeSessionHandle(SessionService sessionService, TurnService turnService, SessionId sessionId,
+                                Function<SessionSpec, ? extends SessionHandle> opener, Owner owner) {
         this.sessionService = sessionService;
         this.turnService = turnService;
-        this.session = session;
+        this.sessionId = sessionId;
         this.opener = opener;
-        this.closed = closed;
+        this.owner = owner;
     }
 
     @Override
     public String ask(String question) {
-        requireOpen();
-        return turnService.ask(session.id(), question);
+        requireWrite();
+        return turnService.ask(sessionId, question);
     }
 
     @Override
     public <T> T ask(String question, Class<T> answerType) {
-        requireOpen();
-        return turnService.ask(session.id(), question, answerType);
+        requireWrite();
+        return turnService.ask(sessionId, question, answerType);
     }
 
     @Override
     public String ask(String question, Function<Interruption, InterruptionAnswer> answerer) {
-        requireOpen();
-        return turnService.ask(session.id(), question, answerer);
+        requireWrite();
+        return turnService.ask(sessionId, question, answerer);
     }
 
     @Override
     public <T> T ask(String question, Class<T> answerType, Function<Interruption, InterruptionAnswer> answerer) {
-        requireOpen();
-        return turnService.ask(session.id(), question, answerType, answerer);
+        requireWrite();
+        return turnService.ask(sessionId, question, answerType, answerer);
     }
 
     @Override
     public Turn run(SessionTurnRequest request) {
-        requireOpen();
-        return turnService.run(request.in(session.id()));
+        requireWrite();
+        return turnService.run(request.in(sessionId));
     }
 
     @Override
-    public TurnId submit(SessionTurnRequest request, TurnListener listener) {
-        requireOpen();
-        return turnService.submit(request.in(session.id()), listener);
+    public TurnHandle submit(SessionTurnRequest request, TurnListener listener) {
+        requireWrite();
+        return new RuntimeTurnHandle(this, turnService, sessionId, turnService.submit(request.in(sessionId), listener));
     }
 
     @Override
     public AnswerDelivery submitResume(List<InterruptionAnswer> answers) {
-        requireOpen();
-        return turnService.submitResume(session.id(), answers);
+        requireWrite();
+        return turnService.submitResume(sessionId, answers);
     }
 
     @Override
     public Turn resume(List<InterruptionAnswer> answers) {
-        requireOpen();
-        AnswerDelivery delivery = turnService.submitResume(session.id(), answers);
+        requireWrite();
+        AnswerDelivery delivery = turnService.submitResume(sessionId, answers);
         TurnId turn = delivery.turns().stream().findFirst()
-                .or(() -> turnService.findUnfinishedTurn(session.id()).map(Turn::id))
-                .orElseThrow(() -> new IllegalStateException("Nothing waits in session " + session.id().value()));
+                .or(() -> turnService.findUnfinishedTurn(sessionId).map(Turn::id))
+                .orElseThrow(() -> new IllegalStateException("Nothing waits in session " + sessionId.value()));
         return turnService.awaitStandstill(turn);
     }
 
     @Override
-    public Optional<Turn> findTurn(TurnId turnId) {
+    public Optional<TurnHandle> findTurn(TurnId turnId) {
         requireOpen();
-        return turnService.findTurn(turnId).filter(turn -> isInTree(turn.sessionId()));
+        return turnService.findTurn(turnId).filter(turn -> isInTree(turn.sessionId()))
+                .map(turn -> new RuntimeTurnHandle(this, turnService, turn.sessionId(), turn.id()));
     }
 
     /** Whether {@code sessionId} is this session or one beneath it, following the parents up. */
     private boolean isInTree(SessionId sessionId) {
         Optional<SessionId> current = Optional.of(sessionId);
         while (current.isPresent()) {
-            if (current.get().equals(session.id())) {
+            if (current.get().equals(this.sessionId)) {
                 return true;
             }
             current = sessionService.findSession(current.get()).flatMap(Session::parentId);
@@ -128,48 +154,96 @@ public final class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
+    public Optional<TurnHandle> findUnfinishedTurn() {
+        requireOpen();
+        return turnService.findUnfinishedTurn(sessionId)
+                .map(turn -> new RuntimeTurnHandle(this, turnService, turn.sessionId(), turn.id()));
+    }
+
+    @Override
+    public List<Interruption> getOpenInterruptions() {
+        requireOpen();
+        return turnService.getOpenInterruptions(sessionId);
+    }
+
+    @Override
+    public List<WaitingMessage> getWaitingMessages() {
+        requireOpen();
+        return turnService.getWaitingMessages(sessionId);
+    }
+
+    @Override
+    public boolean withdrawMessage(String messageId) {
+        requireWrite();
+        return turnService.withdrawMessage(sessionId, messageId);
+    }
+
+    @Override
+    public int withdrawAllMessages() {
+        requireWrite();
+        return turnService.withdrawAllMessages(sessionId);
+    }
+
+    @Override
     public List<Session> getSubAgentSessions() {
         requireOpen();
-        return sessionService.getSubAgentSessions(session.id());
+        return sessionService.getSubAgentSessions(sessionId);
     }
 
     @Override
     public Optional<TurnId> cancel() {
-        requireOpen();
-        Optional<TurnId> unfinished = turnService.findUnfinishedTurn(session.id()).map(Turn::id);
+        requireWrite();
+        Optional<TurnId> unfinished = turnService.findUnfinishedTurn(sessionId).map(Turn::id);
         unfinished.ifPresent(turnService::cancel);
         return unfinished;
     }
 
     @Override
     public Optional<TurnId> steer(String text) {
-        requireOpen();
-        return turnService.findUnfinishedTurn(session.id()).map(Turn::id)
+        requireWrite();
+        return turnService.findUnfinishedTurn(sessionId).map(Turn::id)
                 .filter(turn -> turnService.steer(turn, List.of(ContentPart.text(text))) == Steering.ACCEPTED);
     }
 
     @Override
     public SessionStatus awaitIdle() {
         requireOpen();
-        return turnService.awaitIdle(session.id());
+        return turnService.awaitIdle(sessionId);
     }
 
     @Override
     public SessionStatus awaitIdle(Duration timeout) {
         requireOpen();
-        return turnService.awaitIdle(session.id(), timeout);
+        return turnService.awaitIdle(sessionId, timeout);
     }
 
     @Override
     public List<TurnMessage> getMessages() {
         requireOpen();
-        return sessionService.getMessages(session.id());
+        return sessionService.getMessages(sessionId);
     }
 
     @Override
     public Subscription listen(SessionListener sessionListener) {
         requireOpen();
-        Subscription subscription = sessionService.listen(session.id(), sessionListener);
+        return keep(sessionService.listen(sessionId, sessionListener));
+    }
+
+    /**
+     * Keeps {@code subscription} until it or the handle is closed, held by the owner from the first one
+     * on: what a listener on the session or on one of its turns is closed with.
+     *
+     * @return the subscription to hand out, which lets go of it here as well when closed
+     */
+    Subscription keep(Subscription subscription) {
+        if (held.compareAndSet(false, true)) {
+            try {
+                owner.hold(this);
+            } catch (RuntimeException e) {
+                subscription.close();
+                throw e;
+            }
+        }
         subscriptions.add(subscription);
         if (!open.get() && subscriptions.remove(subscription)) {
             subscription.close();     // closed meanwhile: close() may have missed it
@@ -195,30 +269,41 @@ public final class RuntimeSessionHandle implements SessionHandle {
                     subscription.close();
                 }
             });
-            closed.accept(this);
+            owner.letGo(this);
         }
     }
 
     /**
-     * Fails once the handle is closed: every method that does something in the session calls it
-     * first, and so does a handle that holds this one for what it adds.
+     * Fails once the handle or its owner is closed: every method that does something in the session
+     * calls it first, and so does a handle that holds this one for what it adds.
      *
      * @throws IllegalStateException if the handle is closed
      */
-    public void requireOpen() {
-        if (!open.get()) {
-            throw new IllegalStateException("The handle on session " + session.id().value() + " is closed");
+    protected void requireOpen() {
+        if (!open.get() || owner.isClosed()) {
+            throw new IllegalStateException("The handle on session " + sessionId.value() + " is closed");
         }
+    }
+
+    /**
+     * Lets a change of the session pass — a turn, an answer, a steer, a cancel, a withdrawn message —
+     * here and on the turns handed out: fails as {@link #requireOpen} does. A handle that asks the
+     * access policy first adds that.
+     *
+     * @throws IllegalStateException if the handle is closed
+     */
+    protected void requireWrite() {
+        requireOpen();
     }
 
     @Override
     public SessionId sessionId() {
-        return session.id();
+        return sessionId;
     }
 
     @Override
     public Session getSession() {
-        return sessionService.findSession(session.id()).orElseThrow(() ->
-                new IllegalStateException("The session " + session.id().value() + " no longer exists"));
+        return sessionService.findSession(sessionId).orElseThrow(() ->
+                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
     }
 }

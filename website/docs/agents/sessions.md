@@ -100,7 +100,7 @@ was closed, and answers it:
 ```java
 try (SessionRuntime runtime = runtimeOver(dataDirectory);
      SessionHandle session = runtime.openExistingSession(sessionId).orElseThrow()) {
-    Turn open = session.findTurn(waitingTurn).orElseThrow();
+    Turn open = session.findTurn(waitingTurn).orElseThrow().getTurn();
     System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
     Turn ended = session.resume(List.of(InterruptionAnswer.approve(open.interruptions().getFirst().id())));
     System.out.println(ended.text() + "\n[" + ended.status() + "]");

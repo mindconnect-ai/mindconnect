@@ -61,13 +61,13 @@ first turn never reads it:
 
 ```java
 // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-TurnId comparison = session.submit(SessionTurnRequest.text(compare), event -> {
+TurnHandle comparison = session.submit(SessionTurnRequest.text(compare), event -> {
 });
 // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
 Turn answer = session.run(SessionTurnRequest.text(cheapest));
 
 System.out.println("> " + compare);
-System.out.println(session.findTurn(comparison).orElseThrow().text());
+System.out.println(comparison.getTurn().text());
 System.out.println("> " + cheapest);
 System.out.println(answer.text());
 ```

@@ -109,8 +109,8 @@ final class RuntimeScopedManagement implements ScopedManagement {
     @Override
     public Optional<ManagedSessionHandle> openExistingSession(SessionId sessionId) {
         Scope scope = scope();
-        return runtime.callIn(scope, () -> runtime.sessionManagement().findSession(sessionId)
-                .map(found -> runtime.handOut(scope, sessionId)));
+        return runtime.callIn(scope, () -> runtime.sessionManagement().findSession(sessionId))
+                .map(found -> runtime.handOut(scope, found));
     }
 
     @Override

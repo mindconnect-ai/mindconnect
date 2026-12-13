@@ -16,12 +16,14 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 
 /**
  * One open session, held by a program: its turns are asked and streamed here without naming the
  * session each time. Every method hands on to the {@link TurnService} or the {@link SessionService}
- * of the runtime that opened it ({@link SessionRuntime#openSession}); closing lets go of every
- * listener put on the session here, the session itself stays. Closing the runtime closes the handle.
+ * of the runtime that opened it ({@link SessionRuntime#openSession}); a turn is held as a
+ * {@link TurnHandle} it hands out. Closing lets go of every listener put on the session or on one of
+ * its turns here, the session itself stays. Closing the runtime closes the handle.
  * A closed handle does nothing more: each method that works in the session throws
  * {@link IllegalStateException}, all but {@link #close}, {@link #sessionId} and {@link #getSession}.
  *
@@ -52,9 +54,10 @@ public interface SessionHandle extends AutoCloseable {
 
     /**
      * As {@link TurnService#submit}, in this session: the turn is set going and {@code listener} hears
-     * it as it happens, its {@link TurnListener#delta pieces} included; returns at once.
+     * it as it happens, its {@link TurnListener#delta pieces} included; returns at once with the handle
+     * on the turn.
      */
-    TurnId submit(SessionTurnRequest request, TurnListener listener);
+    TurnHandle submit(SessionTurnRequest request, TurnListener listener);
 
     /** As {@link TurnService#submitResume(SessionId, List)}: answers what waits in this session's tree. */
     AnswerDelivery submitResume(List<InterruptionAnswer> answers);
@@ -72,10 +75,39 @@ public interface SessionHandle extends AutoCloseable {
     Turn resume(List<InterruptionAnswer> answers);
 
     /**
-     * As {@link TurnService#findTurn}, for a turn of this session or of a session beneath it, such as a
-     * sub-agent's; empty for an unknown id and for a turn of any other session.
+     * A handle on a turn of this session or of a session beneath it, such as a sub-agent's, as
+     * {@link TurnService#findTurn} finds it; empty for an unknown id and for a turn of any other
+     * session. {@link TurnHandle#getTurn()} reads how it stands.
      */
-    Optional<Turn> findTurn(TurnId turnId);
+    Optional<TurnHandle> findTurn(TurnId turnId);
+
+    /**
+     * A handle on the turn of this session that has not ended, as {@link TurnService#findUnfinishedTurn}
+     * finds it: the one that runs, waits for its tools or has come back interrupted, not one that stands
+     * in line behind it. Empty when the session is idle.
+     */
+    Optional<TurnHandle> findUnfinishedTurn();
+
+    /** As {@link TurnService#getOpenInterruptions}: what waits for an answer in this session's tree. */
+    List<Interruption> getOpenInterruptions();
+
+    /** As {@link TurnService#getWaitingMessages}: what waits in this session to be taken up, oldest first. */
+    List<WaitingMessage> getWaitingMessages();
+
+    /**
+     * As {@link TurnService#withdrawMessage}: takes a waiting message of this session back before it is
+     * taken up.
+     *
+     * @return whether it was withdrawn
+     */
+    boolean withdrawMessage(String messageId);
+
+    /**
+     * As {@link TurnService#withdrawAllMessages}: takes back everything that waits in this session.
+     *
+     * @return how many messages were withdrawn
+     */
+    int withdrawAllMessages();
 
     /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
     List<Session> getSubAgentSessions();
@@ -114,7 +146,9 @@ public interface SessionHandle extends AutoCloseable {
 
     /**
      * Hears this session and every session beneath it, as {@link SessionService#listen} says, until the
-     * subscription or the handle is closed.
+     * subscription or the handle is closed. The first listener, here or on a {@link TurnHandle}, is what
+     * the runtime holds the handle for, to close it with itself; a handle that never listens leaves
+     * nothing behind and needs no {@link #close}.
      */
     Subscription listen(SessionListener sessionListener);
 

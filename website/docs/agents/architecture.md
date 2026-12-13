@@ -33,7 +33,7 @@ a program holds and closes; the work is done on the handles and services it hand
 | Container | Hands out |
 |---|---|
 | `AgentLoop` | nothing: the loop is its own API (`run`, `resume`, `ask`, `cancel`) |
-| `SessionRuntime` | `openSession(spec)` and `openExistingSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
+| `SessionRuntime` | `openSession(spec)` and `openExistingSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork, and a `TurnHandle` on each of its turns (`submit`, `findTurn`, `findUnfinishedTurn`) to wait for, answer, steer or cancel it — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
 | `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user, and `current()`, the same seen from the calling thread's scope — a `ScopedManagement` with `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(…)` and `openExistingSession(…)` (a `ManagedSessionHandle`), `listen(…)` — and the installation-wide `userService()`, `userToolService()` and `namespaceService()` |
 
 A program that holds a session takes its handle; a host that serves many sessions by id takes the
