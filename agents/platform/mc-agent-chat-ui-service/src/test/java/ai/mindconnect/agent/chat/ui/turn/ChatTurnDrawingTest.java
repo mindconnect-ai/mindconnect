@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -284,7 +285,7 @@ class ChatTurnDrawingTest {
         TimeUnit.MILLISECONDS.sleep(120);
 
         int stoppedAt = page.frames.size();
-        assertThat(fixture.turnControl.cancel(chat)).isTrue();
+        assertThat(turnActions.cancel(chat.value(), ALICE)).isInstanceOf(UiResponse.Done.class);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         String notice = "turn-cancelled-" + runtime.in(Scope.local()).sessionManagement().getMessages(chat).get(0).message().turnId().value();
@@ -374,7 +375,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("Once upon a time"));
 
         int stoppedAt = page.frames.size();
-        fixture.turnControl.cancel(chat);
+        turnActions.cancel(chat.value(), ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("drawn as stored, which says that the turn was cancelled")
@@ -391,7 +392,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("interruption-c1"));
 
         int stoppedAt = page.frames.size();
-        assertThat(fixture.turnControl.cancel(chat)).isTrue();
+        assertThat(turnActions.cancel(chat.value(), ALICE)).isInstanceOf(UiResponse.Done.class);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("the card goes")

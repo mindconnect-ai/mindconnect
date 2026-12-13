@@ -9,7 +9,6 @@ import ai.mindconnect.agent.chat.ui.ChatUiInput;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
-import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -29,7 +28,6 @@ public final class ChatUiFixture {
     public final ChatSettingsUiService chatSettings;
     public final TurnUiService turn;
     public final RunningTurnUiService runningTurn;
-    public final ChatTurnControl turnControl;
     public final ChatStreamBusRegistry streamBusRegistry;
 
     public ChatUiFixture(ManagementRuntime runtime, PluginRegistry registry, SessionStarter sessionStarter,
@@ -41,7 +39,6 @@ public final class ChatUiFixture {
         this.chatSettings = chatUi.chatSettingsUiService();
         this.turn = chatUi.turnUiService();
         this.runningTurn = chatUi.runningTurnUiService();
-        this.turnControl = chatUi.turnControl();
         this.streamBusRegistry = chatUi.streamBusRegistry();
     }
 

@@ -26,7 +26,7 @@ import java.util.Optional;
 /** Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime and services. */
 @AutoConfiguration
 @ConditionalOnWebApplication
-@Import(ChatUiEndpointConfig.class)
+@Import({ChatUiEndpointConfig.class, ChatUiServiceConfig.class})
 public class ChatUiAutoConfiguration {
 
     @Bean

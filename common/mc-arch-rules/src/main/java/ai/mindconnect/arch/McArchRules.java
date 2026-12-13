@@ -43,8 +43,9 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
  * changes only together with the store. {@link #narrowMethods},
- * {@link #domainsKnowNoJackson}, {@link #noMainCallToTestOnly} and
- * {@link #facadeOnEntryPoint} are not frozen.
+ * {@link #domainsKnowNoJackson}, {@link #noMainCallToTestOnly},
+ * {@link #facadeOnEntryPoint}, {@link #builderFanOut} and {@link #facadeFanOut}
+ * are not frozen.
  */
 public final class McArchRules {
 
@@ -191,23 +192,26 @@ public final class McArchRules {
             .as("D3: a class has at most 30 methods"));
 
     /**
-     * D3: only an entry point an SDK user holds is a facade — a public interface in
-     * a {@code port.in} package of an -api module, or a public class named
-     * {@code *Builder} in a builder module — so the exemption from
-     * {@link #fewMethods} is no way around it for anything else. Not frozen.
+     * D3: only an entry point an SDK user or a host holds is a facade — a public
+     * interface in a {@code port.in} package of an -api module, a public class named
+     * {@code *Builder} in a builder module, or a public class named {@code *Ui} in a
+     * {@code -ui-service} module, the assembled UI of one host — so the exemptions
+     * from {@link #fewMethods} and {@link #lowFanOut} are no way around them for
+     * anything else. Not frozen.
      */
     @ArchTest
     static final ArchRule facadeOnEntryPoint =
         classes().that().areAnnotatedWith(FACADE)
             .should(beAnEntryPoint())
-            .as("D3: a @Facade is a runtime port of a level or its builder");
+            .as("D3: a @Facade is a runtime port of a level, its builder or the assembled UI of a host");
 
     /**
      * D3: a class that needs more than 25 others of the project is hard to
      * change and hard to test. Nested classes count as their top-level class:
      * a mapper over one family of nested DTOs depends on one thing. A demo is
      * exempt: it is one class that wires many things on purpose, to show them
-     * together. A builder module has a limit of its own ({@link #builderFanOut}).
+     * together. A builder module has a limit of its own ({@link #builderFanOut}),
+     * and so has a {@code @Facade} ({@link #facadeFanOut}).
      * An annotation is no coupling and does not count: it marks the class, the
      * class does not call it.
      * The rule text stays as it is, it is the key into the store.
@@ -215,6 +219,7 @@ public final class McArchRules {
     @ArchTest
     static final ArchRule lowFanOut = FreezingArchRule.freeze(
         classes().that(DescribedPredicate.not(IN_DEMO_MODULE)).and(DescribedPredicate.not(IN_BUILDER_MODULE))
+            .and().areNotAnnotatedWith(FACADE)
             .should(dependOnAtMostProjectClasses(25))
             .as("D3: a class depends on at most 25 other classes of the project"));
 
@@ -230,6 +235,20 @@ public final class McArchRules {
         classes().that(IN_BUILDER_MODULE)
             .should(dependOnAtMostProjectClasses(40))
             .as("D3: a class of a builder module depends on at most 40 other classes of the project");
+
+    /**
+     * D3: a facade outside a builder module is the one entry point that hands out
+     * everything of its level or of its host's UI ({@link #facadeOnEntryPoint}), so
+     * it may depend on more of the project than others — at most 50, counted as for
+     * {@link #lowFanOut}. A facade in a builder module is held to
+     * {@link #builderFanOut}. Not frozen: there is nothing to tolerate, and a new
+     * violation fails at once.
+     */
+    @ArchTest
+    static final ArchRule facadeFanOut =
+        classes().that().areAnnotatedWith(FACADE).and(DescribedPredicate.not(IN_BUILDER_MODULE))
+            .should(dependOnAtMostProjectClasses(50))
+            .as("D3: a @Facade depends on at most 50 other classes of the project");
 
     /** D4: a suffix like Helper or Manager says the author did not find the role. */
     @ArchTest
@@ -472,7 +491,8 @@ public final class McArchRules {
     }
 
     private static ArchCondition<JavaClass> beAnEntryPoint() {
-        return new ArchCondition<>("be a public port.in interface of an -api module or a public *Builder of a builder module") {
+        return new ArchCondition<>("be a public port.in interface of an -api module, a public *Builder of a builder"
+                + " module or a public *Ui class of a -ui-service module") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
                 boolean isPublic = javaClass.getModifiers().contains(JavaModifier.PUBLIC);
@@ -481,9 +501,11 @@ public final class McArchRules {
                     && module.filter(artifactId -> artifactId.endsWith("-api")).isPresent();
                 boolean builder = !javaClass.isInterface() && javaClass.getSimpleName().endsWith("Builder")
                     && module.filter(McModule::isBuilder).isPresent();
-                if (!isPublic || !(port || builder)) {
-                    events.add(SimpleConditionEvent.violated(javaClass,
-                        javaClass.getName() + " is a @Facade but no runtime port of a level or its builder"));
+                boolean assembledUi = !javaClass.isInterface() && javaClass.getSimpleName().endsWith("Ui")
+                    && module.filter(artifactId -> artifactId.endsWith("-ui-service")).isPresent();
+                if (!isPublic || !(port || builder || assembledUi)) {
+                    events.add(SimpleConditionEvent.violated(javaClass, javaClass.getName()
+                        + " is a @Facade but no runtime port of a level, its builder or the assembled UI of a host"));
                 }
             }
         };

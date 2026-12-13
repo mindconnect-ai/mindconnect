@@ -23,7 +23,6 @@ import ai.mindconnect.ui.model.UiToast;
 import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import java.util.Set;
 
@@ -32,7 +31,6 @@ import java.util.Set;
  * chat refused and the toast for an upload above the limits.
  */
 @Configuration(proxyBeanMethods = false)
-@Import(ChatUiServiceRegistrar.class)
 public class ChatUiEndpointConfig {
 
     static final Set<Class<?>> REFUSALS_AS_TOAST = Set.of(ChatSessionUiService.class, ChatSettingsUiService.class,
