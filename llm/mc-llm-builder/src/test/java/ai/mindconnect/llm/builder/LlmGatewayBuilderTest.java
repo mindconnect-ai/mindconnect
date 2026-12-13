@@ -16,6 +16,9 @@ import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.model.domain.LlmSpeechResult;
+import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
+import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -125,6 +128,30 @@ class LlmGatewayBuilderTest {
 
         assertThat(llm.speechGateway().synthesize(LlmSpeechGatewayRequest.of("voice", "Hi")).audio())
                 .asString().isEqualTo("gpt-4o-mini-tts");
+    }
+
+    @Test
+    void aModelBundleWithATranscriptionModelOfOneProviderTranscribesForThatProvidersConfig() {
+        LlmTranscriptionModel assemblyAi = (endpoint, request) -> LlmTranscriptionResult.of(request.model());
+        LlmModelBundle assemblyAiBundle = new LlmModelBundle() {
+            @Override
+            public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
+                return Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi);
+            }
+        };
+        LlmGatewayBundle llm = new LlmGatewayBuilder()
+                .modelBundle(assemblyAiBundle)
+                .config(LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-stt-3-7")
+                        .withType(LlmConfigType.SPEECH_TO_TEXT).withApiKey("key"))
+                .build();
+
+        assertThat(llm.transcriptionGateway().transcribe(LlmTranscriptionGatewayRequest.of("assemblyai",
+                new byte[]{1}, "speech.webm", "audio/webm")).text()).isEqualTo("assemblyai-stt-3-7");
     }
 
     @Test

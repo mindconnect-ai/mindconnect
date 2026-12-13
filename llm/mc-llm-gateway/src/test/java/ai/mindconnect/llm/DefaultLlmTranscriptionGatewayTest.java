@@ -51,7 +51,7 @@ class DefaultLlmTranscriptionGatewayTest {
             used.set(request);
             return LlmTranscriptionResult.of("what the model heard");
         };
-        service = new DefaultLlmTranscriptionGateway(repository, transcriptionModel, new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
+        service = new DefaultLlmTranscriptionGateway(repository, transcriptionModel, Map.of(), new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
     @Test
@@ -71,6 +71,30 @@ class DefaultLlmTranscriptionGatewayTest {
         // The alias carries no provider or model — what arrives at the
         // model has to be the config it points at.
         assertThat(used.get().model()).isEqualTo("whisper-1");
+    }
+
+    @Test
+    void aConfigOfAProviderWithATranscriptionModelOfItsOwnGoesToThatModel() {
+        AtomicReference<LlmTranscriptionModelRequest> usedByOwn = new AtomicReference<>();
+        LlmTranscriptionModel assemblyAi = (endpoint, request) -> {
+            usedByOwn.set(request);
+            return LlmTranscriptionResult.of("what AssemblyAI heard");
+        };
+        DefaultLlmTranscriptionGateway routing = new DefaultLlmTranscriptionGateway(repository, null,
+                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi),
+                new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
+        repository.save(LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "universal-2")
+                .withType(LlmConfigType.SPEECH_TO_TEXT)
+                .withApiKey("key"));
+
+        LlmTranscriptionResult result = routing.transcribe(RECORDING.withConfigName("assemblyai"));
+
+        assertThat(result.text()).isEqualTo("what AssemblyAI heard");
+        assertThat(usedByOwn.get().model()).isEqualTo("universal-2");
+        assertThatThrownBy(() -> routing.transcribe(RECORDING.withConfigName("whisper")))
+                .as("no model for the other providers")
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("No transcription model serves provider OPENAI");
     }
 
     @Test

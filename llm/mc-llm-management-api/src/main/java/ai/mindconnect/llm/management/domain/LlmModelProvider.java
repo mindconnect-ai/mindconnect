@@ -42,6 +42,14 @@ public interface LlmModelProvider {
     /** The additional-parameter fields this provider's chat model understands. */
     List<AdditionalParamSpec> additionalParams();
 
+    /**
+     * Whether a config of this type can be served by this provider at all: the admin form offers the
+     * provider only for those. Every type unless a provider says otherwise.
+     */
+    default boolean serves(LlmConfigType type) {
+        return true;
+    }
+
     /** The output-token cap a chat config of this provider gets from {@link LlmConfig#of} when it sets none. */
     default int defaultMaxOutputTokens() {
         return 4096;

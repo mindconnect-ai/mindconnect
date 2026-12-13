@@ -63,7 +63,13 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     MOONSHOT("https://api.moonshot.ai", Set.of(LlmCapability.TOOL_CALLING), ReasoningParams.CHAT),
     GOOGLE_GEMINI("https://generativelanguage.googleapis.com",
             Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION, LlmCapability.DOCUMENTS,
-            LlmCapability.AUDIO_INPUT));
+            LlmCapability.AUDIO_INPUT)),
+    /**
+     * AssemblyAI, speech-to-text only, through its own pre-recorded API rather than the
+     * OpenAI-compatible one; its model lives in {@code mc-llm-model-assemblyai}. The EU region is
+     * {@code https://api.eu.assemblyai.com}, which a config sets as its base URL.
+     */
+    ASSEMBLYAI("https://api.assemblyai.com", Set.of(), SpeechParams.ASSEMBLYAI_TRANSCRIPTION);
 
     private final String defaultBaseUrl;
     private final Set<LlmCapability> defaultCapabilities;
@@ -133,6 +139,7 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
         return switch (this) {
             case XAI -> "XAI (Grok)";
             case MOONSHOT -> "MOONSHOT (Kimi)";
+            case ASSEMBLYAI -> "ASSEMBLYAI (speech to text)";
             default -> name();
         };
     }
@@ -141,6 +148,12 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     @Override
     public List<AdditionalParamSpec> additionalParams() {
         return additionalParams;
+    }
+
+    /** AssemblyAI only transcribes; every other provider of ours is offered for every type. */
+    @Override
+    public boolean serves(LlmConfigType type) {
+        return this != ASSEMBLYAI || type == LlmConfigType.SPEECH_TO_TEXT;
     }
 
     /** LM Studio's server keeps answers short by default; Anthropic and Gemini models write long ones. */
@@ -236,6 +249,16 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
                         List.of("mp3", "opus", "aac", "flac", "wav", "pcm"),
                         "The audio format. Leave empty for 'mp3', which every browser plays.",
                         LlmConfigType.TEXT_TO_SPEECH));
+
+        /**
+         * What AssemblyAI's transcription reads of a config: only the language. It takes no prompt and
+         * answers in one JSON shape, so the other OpenAI-compatible knobs do not apply.
+         */
+        static final List<AdditionalParamSpec> ASSEMBLYAI_TRANSCRIPTION = List.of(
+                AdditionalParamSpec.text("language", "Language",
+                        "Language code of the speech (de, en, en_us). Leave empty to let AssemblyAI "
+                                + "detect it — on short utterances naming it is more reliable.",
+                        LlmConfigType.SPEECH_TO_TEXT));
 
         /** Both: for the providers that transcribe and speak. */
         static final List<AdditionalParamSpec> TRANSCRIPTION_AND_SPEECH =

@@ -49,11 +49,13 @@ public final class LlmGatewayPlugin implements Plugin {
             registry.provide(LlmEmbeddingGateway.class, () -> new DefaultLlmEmbeddingGateway(
                     registry.get(LlmConfigRepository.class), embedding, registry.get(SecretResolver.class)));
         });
-        modelBundle.transcription().ifPresent(transcription -> {
-            registry.provide(LlmTranscriptionModel.class, () -> transcription);
+        modelBundle.transcription().ifPresent(transcription ->
+                registry.provide(LlmTranscriptionModel.class, () -> transcription));
+        if (modelBundle.transcription().isPresent() || !modelBundle.transcriptionModelByProvider().isEmpty()) {
             registry.provide(LlmTranscriptionGateway.class, () -> new DefaultLlmTranscriptionGateway(
-                    registry.get(LlmConfigRepository.class), transcription, registry.get(SecretResolver.class)));
-        });
+                    registry.get(LlmConfigRepository.class), modelBundle.transcription().orElse(null),
+                    modelBundle.transcriptionModelByProvider(), registry.get(SecretResolver.class)));
+        }
         modelBundle.speech().ifPresent(speech -> registry.provide(LlmSpeechGateway.class,
                 () -> new DefaultLlmSpeechGateway(registry.get(LlmConfigRepository.class), speech,
                         registry.get(SecretResolver.class))));

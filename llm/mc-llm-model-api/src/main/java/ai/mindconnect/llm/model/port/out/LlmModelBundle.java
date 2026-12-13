@@ -30,6 +30,15 @@ public interface LlmModelBundle extends AutoCloseable {
         return Optional.empty();
     }
 
+    /**
+     * Transcription models that serve only the providers they are keyed by, such as AssemblyAI, whose API
+     * is none of the OpenAI-compatible one: a speech-to-text config of such a provider goes through its
+     * model here, a config of any other provider through {@link #transcription()}.
+     */
+    default Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
+        return Map.of();
+    }
+
     /** The model text-to-speech goes through, if this bundle has one. */
     default Optional<LlmSpeechModel> speech() {
         return Optional.empty();
