@@ -40,6 +40,8 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -80,7 +82,7 @@ class AccessPluginCoverageTest {
     private static final Set<Class<?>> PROTECTED = Set.of(AgentManagement.class, SessionManagement.class,
             SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
-            LlmPriceRepository.class, WorkflowDataRepository.class);
+            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
@@ -97,7 +99,8 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.agent.session.port.out.SessionMessageRepository",
                     "what was said in a session, read and written by its turns and through SessionManagement"),
             Map.entry("ai.mindconnect.agent.tool.port.out.ToolRepository",
-                    "the installation's tools; using one is checked by the tool access hook"),
+                    "the store below ToolSettingsService, read by the turns; using a tool is checked by the tool "
+                            + "access hook"),
             Map.entry("ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository",
                     "the runtime's own record of model calls"),
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListRepository", "a session's own todo list"),
@@ -192,6 +195,8 @@ class AccessPluginCoverageTest {
                     StandardLlmModelProvider.ANTHROPIC, "claude-mine")));
             denied(() -> registry.get(LlmPriceRepository.class).save(price));
             denied(() -> registry.get(WorkflowDataRepository.class).save("payroll", new WorkflowData()));
+            denied(() -> registry.get(ToolSettingsService.class).updateToolSettings("bash",
+                    ToolSettings.none().withUsersMayAdd(true)));
             return null;
         });
     }

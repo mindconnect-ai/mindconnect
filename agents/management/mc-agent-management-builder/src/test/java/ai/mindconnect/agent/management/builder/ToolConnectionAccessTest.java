@@ -28,7 +28,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.service.UserToolCatalogue;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
@@ -164,7 +164,7 @@ class ToolConnectionAccessTest {
         assertThat(as(AS_ANNA, () -> catalogue.findConnectionSpec("mail_read"))).contains(EMAIL);
 
         as(AS_CAROL, () -> {
-            runtime.get(ToolRepository.class).save("mail_read", ToolSettings.none().withUsersMayAdd(false));
+            runtime.get(ToolSettingsService.class).updateToolSettings("mail_read", ToolSettings.none().withUsersMayAdd(false));
             return null;
         });
 

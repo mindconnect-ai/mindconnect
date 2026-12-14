@@ -119,6 +119,7 @@ ai.mindconnect.agent.session.port.out.ToolOfferPolicy <- source-in-memory
 ai.mindconnect.agent.session.service.SessionEventHub <- runtime
 ai.mindconnect.agent.session.taskqueue.service.QueuedBackgroundWork <- runtime
 ai.mindconnect.agent.session.taskqueue.service.TurnWork <- runtime
+ai.mindconnect.agent.tool.port.in.ToolSettingsService <- tool-registry
 ai.mindconnect.agent.tool.port.out.ToolEnvironment <- tool-registry
 ai.mindconnect.agent.tool.port.out.ToolRegistry <- tool-registry
 ai.mindconnect.agent.tool.service.ToolRegistryRef <- tool-registry

@@ -18,8 +18,8 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -39,6 +39,7 @@ import ai.mindconnect.ui.model.UiPatch;
 public class ToolCatalogUiService {
 
     private static final Logger log = LoggerFactory.getLogger(ToolCatalogUiService.class);
+    private static final String NO_TOOL_SETTINGS = "This installation stores no tool settings.";
 
     private final ToolRegistry toolRegistry;
     private final ToolTestService toolTestService;
@@ -120,9 +121,9 @@ public class ToolCatalogUiService {
 
     @UiPost("/{name}/settings")
     public UiPatch saveSettings(String name, Map<String, Object> raw) {
-        Optional<ToolRepository> repository = toolRepository();
-        if (repository.isEmpty()) {
-            return settingsDialog(name, "This installation stores no tool settings.");
+        Optional<ToolSettingsService> toolSettingsService = toolSettingsService();
+        if (toolSettingsService.isEmpty()) {
+            return settingsDialog(name, NO_TOOL_SETTINGS);
         }
         FormBody body = new FormBody(raw);
         String description = body.str("description");
@@ -133,7 +134,11 @@ public class ToolCatalogUiService {
                 description == null || description.isBlank() ? null : description.trim(),
                 ToolSettingsComponent.parametersFrom(raw),
                 usersMayAdd == usersByDefault ? null : usersMayAdd);
-        repository.get().save(name, settings);
+        try {
+            toolSettingsService.get().updateToolSettings(name, settings);
+        } catch (IllegalStateException e) {
+            return settingsDialog(name, NO_TOOL_SETTINGS);
+        }
         log.info("tool settings for '{}' saved by the admin UI", name);
         return settingsDialog(name, settings.isEmpty()
                 ? "Saved — nothing deviates from the defaults any more."
@@ -142,13 +147,17 @@ public class ToolCatalogUiService {
 
     @UiDelete("/{name}/settings")
     public UiPatch resetSettings(String name) {
-        toolRepository().ifPresent(repository -> repository.delete(name));
+        try {
+            toolSettingsService().ifPresent(service -> service.updateToolSettings(name, ToolSettings.none()));
+        } catch (IllegalStateException e) {
+            return settingsDialog(name, NO_TOOL_SETTINGS);
+        }
         return settingsDialog(name, "Reset — the tool describes itself again.");
     }
 
     private UiPatch settingsDialog(String name, String message) {
-        ToolSettings settings = toolRepository()
-                .map(repository -> repository.getSettings(name))
+        ToolSettings settings = toolSettingsService()
+                .map(service -> service.getToolSettings(name))
                 .orElseGet(ToolSettings::none);
 
         String sourceDescription = null;
@@ -208,14 +217,14 @@ public class ToolCatalogUiService {
     }
 
     private Map<String, ToolSettings> storedSettings() {
-        return toolRepository().map(ToolRepository::getAllSettings).orElse(Map.of());
+        return toolSettingsService().map(ToolSettingsService::getAllToolSettings).orElse(Map.of());
     }
 
     private Optional<McpRegistryAdmin> mcpRegistryAdmin() {
         return runtime.find(McpRegistryAdmin.class);
     }
 
-    private Optional<ToolRepository> toolRepository() {
-        return runtime.find(ToolRepository.class);
+    private Optional<ToolSettingsService> toolSettingsService() {
+        return runtime.find(ToolSettingsService.class);
     }
 }

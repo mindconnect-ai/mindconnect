@@ -12,7 +12,9 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.service.DefaultToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
@@ -90,6 +92,9 @@ public final class ToolRegistryPlugin implements Plugin {
             registry.get(ToolRegistryRef.class).set(effective);
             return effective;
         });
+        // What the namespace decided about its tools, for whoever reads or changes it outside a turn.
+        registry.provide(ToolSettingsService.class,
+                () -> new DefaultToolSettingsService(() -> registry.find(ToolRepository.class)));
         // A deleted session's tools let go of what they hold for it: pooled MCP connections, started
         // containers. Not at the end of a turn: the next turn of the session reuses them.
         registry.contribute(SessionCleanup.class,
