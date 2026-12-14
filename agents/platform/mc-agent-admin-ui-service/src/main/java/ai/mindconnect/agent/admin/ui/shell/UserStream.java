@@ -16,10 +16,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.task.TaskMonitor;
-import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.ui.endpoint.UiEventSink;
@@ -36,27 +35,6 @@ public class UserStream implements AutoCloseable {
     public static final String STREAM_URL = "/admin/stream";
 
     private static final long HEARTBEAT_SECONDS = 20;
-
-    record SessionEvent(String type, String sessionId, String status, String title, String agentId,
-                        String sessionType) {
-
-        static SessionEvent of(SessionLifecycleEvent event) {
-            String session = event.sessionId().value();
-            return switch (event) {
-                case SessionLifecycleEvent.Opened opened -> new SessionEvent("session_started", session, null, null,
-                        opened.session().metadata().get(ManagedSession.AGENT_ID) instanceof String agentId
-                                ? agentId : null,
-                        String.valueOf(opened.session().metadata().getOrDefault(ManagedSession.TYPE,
-                                ManagedSession.CHAT)));
-                case SessionLifecycleEvent.Renamed renamed ->
-                        new SessionEvent("session_titled", session, null, renamed.title(), null, null);
-                case SessionLifecycleEvent.StatusChanged changed ->
-                        new SessionEvent("session_status", session, changed.status().name(), null, null, null);
-                case SessionLifecycleEvent.Deleted deleted ->
-                        new SessionEvent("session_deleted", session, null, null, null, null);
-            };
-        }
-    }
 
     private record Attached(Subscription taskSubscription,
                             ai.mindconnect.agent.session.port.in.Subscription sessionSubscription) {
@@ -115,7 +93,7 @@ public class UserStream implements AutoCloseable {
         });
         var sessionSubscription = sessionManagement.listen(viewer, event -> {
             try {
-                page.send("user", json(SessionEvent.of(event)));
+                page.send("user", json(ManagedSessionEvent.of(event)));
             } catch (Exception e) {
                 detach(page);
             }

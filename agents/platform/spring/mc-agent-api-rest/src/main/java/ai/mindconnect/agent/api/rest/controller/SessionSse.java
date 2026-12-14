@@ -8,7 +8,8 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.service.stream.AttachedFrame;
 import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
-import ai.mindconnect.agent.api.service.stream.UserEventFrame;
+import ai.mindconnect.agent.api.service.stream.UserAttachedFrame;
+import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
@@ -62,13 +63,13 @@ final class SessionSse implements AutoCloseable {
         var subscription = runtime.sessionManagement().listen(user, event -> {
             try {
                 attachedSent.await();
-                send(emitter, UserEventFrame.of(event));
+                send(emitter, ManagedSessionEvent.of(event));
             } catch (Exception e) {
                 emitter.completeWithError(e);
             }
         });
         try {
-            send(emitter, UserEventFrame.Attached.now());
+            send(emitter, UserAttachedFrame.now());
         } catch (Exception e) {
             subscription.close();
             emitter.completeWithError(e);
