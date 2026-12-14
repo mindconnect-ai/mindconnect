@@ -54,6 +54,9 @@
 - **REST, UI, voice:** the caller is the user of the request's scope; `CurrentCaller` and
   `CurrentUserResolver` are gone. Status codes and error bodies unchanged.
 - **REST, admin UI:** session events have one JSON type, `ManagedSessionEvent`; keys unchanged.
-- **vector stores:** the ingestion workflow runs from `IngestionWorkflowPlugin` (`mc-agent-starter-workflow`).
+- **vector stores:** the ingestion workflow runs from `IngestionWorkflowPlugin` (`mc-agent-management-workflow`).
 - **access:** the users' connections are checked (`AccessCheckedConnectionService`); opening a session or
   changing its agent through `SessionService` asks `USE` on the agent.
+- **agents:** `ManagementRuntime.scope()` says who the runtime acts for; clients that only read it use it.
+- **access:** a namespace's tool settings go through `ToolSettingsService`: users read, managers and the system change.
+- **workflow:** new module `mc-agent-management-workflow` holds the workflow plugins and step invokers without Spring.

@@ -61,7 +61,7 @@ the built-in tools working in each session's working directory. It builds a
 `turnService()`, `accessManagement()`, `ownToolService()` (the caller's own tools), the
 installation-wide `userService()`, `userToolService()` (any user's own tools, by user id) and
 `namespaceService()`, `openSession(spec)`, `openSession(agentName)`,
-`openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)` and `close()`. Every service
+`openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)`, `scope()` (who it acts for) and `close()`. Every service
 acts for the caller the runtime knows — in the process the scope bound to the calling thread — and
 checks itself what that caller may do. The local runtime adds `scopeSupplier()`, which binds a scope
 for the special cases, and `in(scope)`, the runtime acting for one namespace and user on any thread,
@@ -76,7 +76,7 @@ Code without a request of its own — a library, a job, a demo — names its sco
 Code whose thread already carries the scope — a web request the server's filter bound — uses the
 runtime itself: its services read the thread's scope, and what it opens, finds or listens to is in the
 scope the thread carries at that call; a handle it hands out keeps acting for that caller. Who needs
-the acting scope reads `scopeSupplier().get()`. A host that works on sessions and turns as such gets
+the acting scope asks `runtime.scope()`: the thread's on the local runtime, the fixed one on an `in(scope)` view. A host that works on sessions and turns as such gets
 `SessionService` and `TurnService` with `runtime.get(...)`; they work in the calling thread's scope.
 
 `openSession(spec)` opens the session through the session management, as `sessionManagement().createSession(spec)`
