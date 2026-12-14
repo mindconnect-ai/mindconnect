@@ -41,6 +41,15 @@ public class DevUserFilter extends OncePerRequestFilter {
         this.devUser = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), idToken);
     }
 
+    /**
+     * The dispatch back into the servlet that finishes a stream runs as the dev user too;
+     * anonymous, the API refuses it with a 401 on a response that is already sent.
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
