@@ -69,6 +69,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill</artifactId>
         </dependency>
         <dependency>
@@ -131,6 +135,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.Map;
@@ -29,7 +30,11 @@ import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.service.UserToolCatalogue;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
+import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -54,6 +59,7 @@ class ToolConnectionAccessTest {
     private static final Scope AS_ANNA = Scope.of(ACME, ANNA);
     private static final Scope AS_BEN = Scope.of(ACME, BEN);
     private static final Scope AS_SYSTEM = Scope.system(ACME);
+    private static final Scope AS_NOBODY = Scope.of(ACME);
 
     private static final ConnectionSpec EMAIL = ConnectionSpec.form("email", "Mailbox",
             Schema.object().prop("host", Schema.string()));
@@ -97,6 +103,45 @@ class ToolConnectionAccessTest {
         assertThat(as(AS_BEN, () -> connections.getConnections(BEN, "email"))).isEmpty();
         assertThat(as(AS_SYSTEM, () -> connections.test(ANNA, annas.id()))).map(ConnectionTest::ok).contains(true);
         assertThat(as(AS_ANNA, () -> connections.findConnectionSpec("email"))).contains(EMAIL);
+    }
+
+    @Test
+    void another_users_connections_are_reached_only_by_the_namespace_manager_and_the_system() throws Exception {
+        Connection annas = as(AS_ANNA, () -> connections.add(ANNA, "email", "Privat", Map.of("host", "imap"),
+                Set.of()));
+
+        assertThat(as(AS_ANNA, () -> connections.getConnections(ANNA, "email"))).containsExactly(annas);
+        assertThat(as(AS_ANNA, () -> connections.rename(ANNA, annas.id(), "Mail"))).isPresent();
+        for (Scope refused : new Scope[] {AS_BEN, AS_NOBODY}) {
+            for (Callable<?> call : java.util.List.<Callable<?>>of(() -> connections.getConnections(ANNA, "email"),
+                    () -> connections.find(ANNA, annas.id()), () -> connections.test(ANNA, annas.id()),
+                    () -> connections.add(ANNA, "email", "Fremd", Map.of("host", "imap"), Set.of()),
+                    () -> connections.remove(ANNA, annas.id()), () -> {
+                        connections.markUnusable(annas.id(), ConnectionState.ERROR, "refused");
+                        return null;
+                    })) {
+                assertThatThrownBy(() -> as(refused, call)).as(refused.toString())
+                        .isInstanceOf(AccessDeniedException.class);
+            }
+        }
+        assertThat(as(AS_CAROL, () -> connections.getConnections(ANNA, "email"))).hasSize(1);
+        assertThat(as(AS_SYSTEM, () -> connections.find(ANNA, annas.id()))).isPresent();
+        as(AS_SYSTEM, () -> {
+            connections.markUnusable(annas.id(), ConnectionState.ERROR, "expired");
+            return null;
+        });
+        assertThat(as(AS_ANNA, () -> connections.find(ANNA, annas.id()))).map(Connection::state)
+                .contains(ConnectionState.ERROR);
+        assertThat(as(AS_BEN, () -> connections.findConnectionSpec("email"))).contains(EMAIL);
+    }
+
+    @Test
+    void the_tools_reach_a_users_connection_whoever_the_work_runs_for() throws Exception {
+        Connection annas = as(AS_ANNA, () -> connections.add(ANNA, "email", "Privat", Map.of("host", "imap"),
+                Set.of()));
+
+        assertThat(as(AS_NOBODY, () -> runtime.get(ConnectionResolver.class).resolve(ANNA, "email", null)))
+                .map(ToolConnection::key).contains(annas.key());
     }
 
     @Test

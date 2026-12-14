@@ -84,9 +84,12 @@ final class AccessCheckedUserToolService implements UserToolService {
         return userToolService.setEnabled(userId, id, enabled);
     }
 
-    /** Lets the call on {@code userId}'s tools pass for that user, and for whoever may manage the namespace. */
     private void require(UserId userId) {
-        Scope current = scope.get();
+        requireOwnOrManager(guard, scope.get(), userId);
+    }
+
+    /** Lets a call on {@code userId}'s own things pass for that user, and for whoever may manage the namespace. */
+    static void requireOwnOrManager(AccessGuard guard, Scope current, UserId userId) {
         if (current.user() == null || !current.user().equals(userId)) {
             guard.require(AccessAction.MANAGE, AccessResource.Namespace.of(current.namespace().value()));
         }

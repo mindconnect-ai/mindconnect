@@ -11,14 +11,16 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.credentials.port.in.ConnectionService;
+import ai.mindconnect.credentials.port.out.ConnectionRepository;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
  * The part of {@link AccessCheck} for what a user works in: the sessions on every level — the management, the
- * runtime's sessions and turns, what a session works with and the files attached to it — the users' own tools and
- * their stored files. A session is asked about as it is stored, whoever may read it; a turn as the session it runs
+ * runtime's sessions and turns, what a session works with and the files attached to it — the users' own tools, their
+ * connections and their stored files. A session is asked about as it is stored, whoever may read it; a turn as the session it runs
  * in.
  */
 final class SessionAccessCheck {
@@ -39,6 +41,8 @@ final class SessionAccessCheck {
                 sessionGuard.get(), guard.get(), scope.get()));
         registry.decorate(UserToolService.class, tools -> new AccessCheckedUserToolService(tools, guard.get(),
                 scope.get()));
+        registry.decorate(ConnectionService.class, connections -> new AccessCheckedConnectionService(connections,
+                registry.supplier(ConnectionRepository.class), guard.get(), scope.get()));
         registry.decorate(FileStore.class, files -> new AccessCheckedFileStore(files, scope.get()));
         registry.decorate(SessionAttachmentService.class, attachmentService -> new AccessCheckedSessionAttachmentService(
                 attachmentService, sessionGuard.get()));

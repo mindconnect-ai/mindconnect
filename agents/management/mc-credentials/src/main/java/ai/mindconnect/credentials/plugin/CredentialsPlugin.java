@@ -1,6 +1,7 @@
 package ai.mindconnect.credentials.plugin;
 
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.slf4j.Logger;
@@ -73,19 +74,35 @@ public final class CredentialsPlugin implements Plugin {
             }
             return new EncryptingConnectionRepository(stored, key);
         });
-        // The registry's tools say what to connect and how to test it; OAuth renews a signed-in one first.
-        registry.provide(ConnectionService.class, () -> new DefaultConnectionService(
+        // The registry's tools say what to connect and how to test it; OAuth renews a signed-in one first. One
+        // service, so one lock per user: handed out as ConnectionService, which the access plugin checks where it
+        // is installed, and as it is to OAuth and the tools, which act for the connection's user.
+        Supplier<ConnectionService> unchecked = once(() -> new DefaultConnectionService(
                 registry.get(ConnectionRepository.class), Clock.systemUTC(), new ConnectionTools(
                         () -> registry.find(ToolRegistry.class),
                         connection -> registry.get(OAuthConnections.class).ensureFresh(connection),
                         () -> registry.find(NotificationService.class))));
+        registry.provide(ConnectionService.class, unchecked);
         registry.provide(OAuthProviderContributions.class,
                 () -> new OAuthProviderContributions(registry.get(OAuthProviderRepository.class)));
         registry.provide(OAuthFlow.class, () -> new OAuthFlow(registry.get(ObjectMapper.class)));
-        registry.provide(OAuthConnections.class, () -> new OAuthConnections(registry.get(ConnectionService.class),
+        registry.provide(OAuthConnections.class, () -> new OAuthConnections(unchecked.get(),
                 registry.get(OAuthProviderRepository.class), registry.get(OAuthFlow.class)));
         registry.provide(ConnectionResolver.class, () -> new ServiceConnections(
-                registry.get(ConnectionService.class), registry.get(OAuthConnections.class)::ensureFresh));
+                unchecked.get(), registry.get(OAuthConnections.class)::ensureFresh));
+    }
+
+    /** {@code make}'s service, made the first time it is asked for and the same one after. */
+    private static <T> Supplier<T> once(Supplier<T> make) {
+        AtomicReference<T> made = new AtomicReference<>();
+        return () -> {
+            T service = made.get();
+            if (service != null) return service;
+            synchronized (made) {
+                if (made.get() == null) made.set(make.get());
+                return made.get();
+            }
+        };
     }
 
     /** What an earlier encryption scheme wrote is rewritten, and the class path's OAuth apps are stored. */
