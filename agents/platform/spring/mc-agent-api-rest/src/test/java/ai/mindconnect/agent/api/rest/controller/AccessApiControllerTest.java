@@ -24,11 +24,10 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -110,7 +109,7 @@ class AccessApiControllerTest {
     private final KeptAccess access = new KeptAccess();
     private final ManagementRuntime runtime = (ManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] {ManagementRuntime.class}, (proxy, method, args) -> Proxy.newProxyInstance(
-                    getClass().getClassLoader(), new Class<?>[] {ScopedManagement.class},
+                    getClass().getClassLoader(), new Class<?>[] {ManagementRuntime.class},
                     (scoped, call, none) -> call.getName().equals("accessManagement") ? access : null));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(
                     new AccessEditingService(runtime, () -> Scope.of(new Namespace("acme"), UserId.of("carol")))))

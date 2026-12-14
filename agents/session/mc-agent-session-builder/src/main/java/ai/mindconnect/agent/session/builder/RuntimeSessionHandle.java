@@ -32,9 +32,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 /**
  * The {@link SessionHandle} a runtime hands out: every method passes on to the services it was given,
  * naming the session, and a turn is handed out as a {@link RuntimeTurnHandle} on the same services.
- * The {@link PluginSessionRuntime} makes it; the management runtime's handle is one, given services
- * that work in the handle's scope, which asks the access policy before each change
- * ({@link #requireWrite}).
+ * The {@link PluginSessionRuntime} makes it.
  *
  * <p>The handle is held by its {@link Owner} only while a listener put through it is in place, since
  * only then has it something to let go of: one that only asks and submits leaves nothing behind, and

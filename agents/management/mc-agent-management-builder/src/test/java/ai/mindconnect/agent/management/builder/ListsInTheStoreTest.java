@@ -15,7 +15,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.migration.Migration;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -48,7 +48,7 @@ class ListsInTheStoreTest {
 
     private final AtomicReference<PluginRegistry> registry = new AtomicReference<>();
 
-    private ManagementRuntime runtime(Plugin... plugins) {
+    private LocalManagementRuntime runtime(Plugin... plugins) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
                 .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
@@ -66,13 +66,13 @@ class ListsInTheStoreTest {
                 .map(Session::id).toList();
     }
 
-    private static SessionId open(ManagementRuntime runtime, UserId user) {
+    private static SessionId open(LocalManagementRuntime runtime, UserId user) {
         return runtime.in(Scope.of(ACME, user)).sessionManagement().createSession(SessionSpec.of(user, ASSISTANT)).id();
     }
 
     @Test
     void a_users_list_query_returns_their_own_rows_from_the_store_itself_and_an_overseers_every_row() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             SessionId annas = open(runtime, ANNA);
             SessionId bens = open(runtime, BEN);
@@ -87,7 +87,7 @@ class ListsInTheStoreTest {
 
     @Test
     void a_session_its_user_deletes_takes_every_session_under_it_along_even_one_they_may_not_read() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             SessionId annas = open(runtime, ANNA);
             // Under anna's session, one of the system's: a job's, which anna does not see.
@@ -105,7 +105,7 @@ class ListsInTheStoreTest {
     void a_migration_a_users_request_sets_off_sees_every_session_of_the_namespace() {
         SessionId annas;
         SessionId bens;
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             annas = open(runtime, ANNA);
             bens = open(runtime, BEN);
@@ -129,7 +129,7 @@ class ListsInTheStoreTest {
             }
         }));
 
-        try (ManagementRuntime runtime = runtime(counting)) {
+        try (LocalManagementRuntime runtime = runtime(counting)) {
             // anna's call is the first in acme since the start: the migration runs before it.
             runtime.in(Scope.of(ACME, ANNA)).sessionManagement().getSessions();
         }

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -27,12 +27,12 @@ public class CallerConfig {
     }
 
     @Bean
-    CallerAccess callerAccess(ManagementRuntime runtime) {
+    CallerAccess callerAccess(LocalManagementRuntime runtime) {
         return new CallerAccess(runtime);
     }
 
     @Bean
-    SessionAccess sessionAccess(ManagementRuntime runtime, CallerAccess callerAccess) {
+    SessionAccess sessionAccess(LocalManagementRuntime runtime, CallerAccess callerAccess) {
         return new SessionAccess(runtime, callerAccess);
     }
 }

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -73,7 +73,7 @@ class KnowledgeDemoTest {
                             .withType(LlmConfigType.EMBEDDING)));
         });
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .plugin(embeddings).build()) {
             assertThat(KnowledgeDemo.index(runtime)).isEqualTo(4);
             assertThat(KnowledgeDemo.run(runtime)).contains("14 days");
@@ -94,7 +94,7 @@ class KnowledgeDemoTest {
         ScriptedModel helpdesk = new ScriptedModel().answer("I cannot search the handbook.");
         ScriptedModel model = new ScriptedModel().forAgent(KnowledgeDemo.HELPDESK.instructions(), helpdesk);
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             assertThat(warnings()).as("at start nobody has named a knowledge tool yet")
                     .noneMatch(line -> line.contains("vector") || line.contains("Vector"));

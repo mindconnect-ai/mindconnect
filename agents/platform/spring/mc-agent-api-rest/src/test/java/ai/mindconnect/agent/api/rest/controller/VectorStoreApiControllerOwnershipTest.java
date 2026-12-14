@@ -8,8 +8,8 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -72,7 +72,7 @@ class VectorStoreApiControllerOwnershipTest {
     private final TestCallers callers = new TestCallers();
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private MockMvc mvc;
     private ManagedAgent helper;
     private String alicesStore;
@@ -86,7 +86,7 @@ class VectorStoreApiControllerOwnershipTest {
         for (UserId user : List.of(ALICE, BOB)) {
             namespaces.invite(ACME, CAROL, namespaces.actor(user).address().orElseThrow(), NamespaceRole.USER);
         }
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         helper = carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helper", "any")
                 .withDescription("An agent.").withInstructions("Work.")));
         carol.accessManagement().setGrants(AccessResource.VectorStore.of("payroll"),

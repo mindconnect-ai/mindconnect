@@ -62,7 +62,7 @@ public class ResponsesApiConfiguration {
             return backend;
         }
         return backend.withFiles(store.get(), (sessionId, stored) -> {
-            var result = runtime.current().openExistingSession(sessionId)
+            var result = runtime.openExistingSession(sessionId)
                     .map(session -> attach.attach(session, stored))
                     .orElseThrow(() -> new IllegalArgumentException(stored.name() + ": unknown session " + sessionId));
             if (!result.success()) {

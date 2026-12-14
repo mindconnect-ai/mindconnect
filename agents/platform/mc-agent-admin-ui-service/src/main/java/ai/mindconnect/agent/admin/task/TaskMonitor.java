@@ -363,7 +363,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     private SessionManagement sessionManagement() {
-        return runtime.current().sessionManagement();
+        return runtime.sessionManagement();
     }
 
     /** The session a task runs for; a task that names none, or a value that is no id, has no session. */

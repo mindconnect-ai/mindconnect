@@ -24,8 +24,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -173,7 +173,7 @@ class SessionAutoConfigurationTest {
                     started[0] = context.getSourceApplicationContext();
                     ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
                     assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
-                    assertThat(context.getBean(ScopedManagement.class).scope()).isEqualTo(SCOPE.get());
+                    assertThat(context.getBean(LocalManagementRuntime.class).scopeSupplier().get()).isEqualTo(SCOPE.get());
                     assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
                     assertThat(closed).hasValue(0);
                 });

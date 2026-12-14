@@ -9,7 +9,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.Email;
@@ -39,11 +39,11 @@ public class NamespaceMemberService {
     private final NamespaceService namespaceService;
     private final UserService userService;
     /** Where the members are changed: checked and audited as the access plugin says, where it is installed. */
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
     /** Told when a namespace is gone. */
     private final NamespaceSeeding seeding;
 
-    public NamespaceMemberService(ManagementRuntime runtime, NamespaceSeeding seeding) {
+    public NamespaceMemberService(LocalManagementRuntime runtime, NamespaceSeeding seeding) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.namespaceService = runtime.namespaceService();
         this.userService = runtime.userService();

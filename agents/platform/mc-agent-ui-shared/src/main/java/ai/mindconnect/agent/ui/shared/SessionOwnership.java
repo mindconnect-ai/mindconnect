@@ -6,7 +6,7 @@ import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 
 import java.util.Optional;
 
@@ -20,7 +20,7 @@ public class SessionOwnership {
 
     private final SessionAccess sessionAccess;
 
-    public SessionOwnership(ManagementRuntime runtime) {
+    public SessionOwnership(LocalManagementRuntime runtime) {
         this.sessionAccess = new SessionAccess(runtime, new CallerAccess(runtime));
     }
 

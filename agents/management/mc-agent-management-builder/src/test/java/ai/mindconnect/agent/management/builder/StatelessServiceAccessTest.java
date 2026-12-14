@@ -24,7 +24,7 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.directory.DirectoryPlugin;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -69,31 +69,31 @@ class StatelessServiceAccessTest {
 
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
 
-    private ManagementRuntime runtime() {
-        ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+    private LocalManagementRuntime runtime() {
+        LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build();
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
         return runtime;
     }
 
-    private static SessionId annasSession(ManagementRuntime runtime) {
-        return runtime.runIn(AS_ANNA, () -> runtime.get(SessionManagement.class)
+    private static SessionId annasSession(LocalManagementRuntime runtime) {
+        return runtime.scopeSupplier().runIn(AS_ANNA, () -> runtime.get(SessionManagement.class)
                 .createSession(SessionSpec.of(ASSISTANT)).id());
     }
 
     @Test
     void another_user_reaches_no_turn_of_the_session_and_its_turn_is_unknown_to_them() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             TurnService turns = runtime.get(TurnService.class);
             SessionId annas = annasSession(runtime);
-            TurnId done = runtime.runIn(AS_ANNA, () -> turns.run(TurnRequest.text(annas, "Hello?")).id());
+            TurnId done = runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.run(TurnRequest.text(annas, "Hello?")).id());
             CompletableFuture<Void> release = new CompletableFuture<>();
             model.hold(release).answer("Late.");
-            TurnId running = runtime.runIn(AS_ANNA, () -> turns.submit(TurnRequest.text(annas, "Wait."),
+            TurnId running = runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.submit(TurnRequest.text(annas, "Wait."),
                     TurnListener.NOBODY));
-            runtime.runIn(AS_ANNA, () -> turns.submit(TurnRequest.text(annas, "Then this."), TurnListener.NOBODY));
+            runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.submit(TurnRequest.text(annas, "Then this."), TurnListener.NOBODY));
 
-            runtime.runIn(AS_BEN, () -> {
+            runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 for (ThrowingCallable call : List.<ThrowingCallable>of(
                         () -> turns.submit(TurnRequest.text(annas, "Mine now"), TurnListener.NOBODY),
                         () -> turns.submitResume(annas, List.of()),
@@ -121,31 +121,31 @@ class StatelessServiceAccessTest {
                 turns.cancel(running);
             });
 
-            assertThat(runtime.runIn(AS_ANNA, () -> turns.awaitStandstill(running, Duration.ofMillis(300)).standsStill()))
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.awaitStandstill(running, Duration.ofMillis(300)).standsStill()))
                     .as("still running: Ben's cancel did nothing").isFalse();
-            assertThat(runtime.runIn(AS_ANNA, () -> turns.getWaitingMessages(annas))).hasSize(1);
-            runtime.runIn(AS_ANNA, () -> turns.cancel(running));
-            Turn cancelled = runtime.runIn(AS_ANNA, () -> turns.awaitStandstill(running));
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.getWaitingMessages(annas))).hasSize(1);
+            runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.cancel(running));
+            Turn cancelled = runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.awaitStandstill(running));
             release.complete(null);
             assertThat(cancelled.status()).isEqualTo(TurnStatus.CANCELLED);
-            assertThat(runtime.runIn(AS_ANNA, () -> turns.awaitIdle(annas))).isEqualTo(SessionStatus.IDLE);
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.awaitIdle(annas))).isEqualTo(SessionStatus.IDLE);
         }
     }
 
     @Test
     void the_owner_the_system_and_a_reader_reach_what_their_right_lets_them_and_nobody_nothing() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             TurnService turns = runtime.get(TurnService.class);
             SessionId annas = annasSession(runtime);
 
-            Turn owners = runtime.runIn(AS_ANNA, () -> turns.run(TurnRequest.text(annas, "Hello?")));
+            Turn owners = runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.run(TurnRequest.text(annas, "Hello?")));
             assertThat(owners.text()).isEqualTo("Answered.");
-            assertThat(runtime.runIn(AS_ANNA, () -> turns.getMessages(annas, owners.id()))).hasSize(2);
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> turns.getMessages(annas, owners.id()))).hasSize(2);
 
-            Turn systems = runtime.runIn(AS_SYSTEM, () -> turns.run(TurnRequest.text(annas, "A job asks")));
+            Turn systems = runtime.scopeSupplier().runIn(AS_SYSTEM, () -> turns.run(TurnRequest.text(annas, "A job asks")));
             assertThat(systems.text()).isEqualTo("Answered.");
 
-            runtime.runIn(AS_CAROL, () -> {
+            runtime.scopeSupplier().runIn(AS_CAROL, () -> {
                 assertThat(turns.findTurn(owners.id())).isPresent();
                 assertThat(turns.getMessages(annas, owners.id())).hasSize(2);
                 assertThat(turns.getWaitingMessages(annas)).isEmpty();
@@ -163,7 +163,7 @@ class StatelessServiceAccessTest {
                 }
             });
 
-            runtime.runIn(AS_NOBODY, () -> {
+            runtime.scopeSupplier().runIn(AS_NOBODY, () -> {
                 assertThatThrownBy(() -> turns.submit(TurnRequest.text(annas, "Anyone?"), TurnListener.NOBODY))
                         .isInstanceOf(IllegalArgumentException.class);
                 assertThat(turns.findTurn(owners.id())).isEmpty();
@@ -173,11 +173,11 @@ class StatelessServiceAccessTest {
 
     @Test
     void the_sessions_of_the_runtime_are_read_and_opened_as_the_right_lets() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionService sessions = runtime.get(SessionService.class);
             SessionId annas = annasSession(runtime);
 
-            runtime.runIn(AS_BEN, () -> {
+            runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 assertThat(sessions.findSession(annas)).isEmpty();
                 assertThat(sessions.getSessions(ANNA)).isEmpty();
                 assertThatThrownBy(() -> sessions.getMessages(annas)).isInstanceOf(IllegalArgumentException.class)
@@ -191,87 +191,87 @@ class StatelessServiceAccessTest {
                         .isInstanceOf(IllegalArgumentException.class);
                 assertThat(sessions.createSession(SessionSpec.of(BEN, ASSISTANT)).userId()).isEqualTo(BEN);
             });
-            runtime.runIn(AS_CAROL, () -> {
+            runtime.scopeSupplier().runIn(AS_CAROL, () -> {
                 assertThat(sessions.findSession(annas)).isPresent();
                 assertThat(sessions.getMessages(annas)).isEmpty();
                 assertThatThrownBy(() -> sessions.changeAgent(annas, ASSISTANT))
                         .isInstanceOf(AccessDeniedException.class);
             });
-            runtime.runIn(AS_NOBODY, () -> assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ASSISTANT)))
+            runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ASSISTANT)))
                     .isInstanceOf(AccessDeniedException.class));
-            assertThat(runtime.runIn(AS_SYSTEM, () -> sessions.changeAgent(annas, ASSISTANT)).id()).isEqualTo(annas);
+            assertThat(runtime.scopeSupplier().runIn(AS_SYSTEM, () -> sessions.changeAgent(annas, ASSISTANT)).id()).isEqualTo(annas);
         }
     }
 
     @Test
     void working_memory_and_own_directory_need_the_right_to_read_compressing_the_right_to_write() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionWorkspaceManagement workspace = runtime.get(SessionWorkspaceManagement.class);
             SessionId annas = annasSession(runtime);
-            runtime.runIn(AS_ANNA, () -> runtime.get(TurnService.class).run(TurnRequest.text(annas, "Hello?")));
+            runtime.scopeSupplier().runIn(AS_ANNA, () -> runtime.get(TurnService.class).run(TurnRequest.text(annas, "Hello?")));
 
-            runtime.runIn(AS_ANNA, () -> {
+            runtime.scopeSupplier().runIn(AS_ANNA, () -> {
                 assertThat(workspace.getWorkingMemory(annas)).isNotNull();
                 assertThat(workspace.compress(annas)).isGreaterThanOrEqualTo(0);
                 assertThat(workspace.getOwnDirectory(annas)).isEmpty();
             });
-            runtime.runIn(AS_BEN, () -> {
+            runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 for (ThrowingCallable call : List.<ThrowingCallable>of(() -> workspace.getWorkingMemory(annas),
                         () -> workspace.compress(annas), () -> workspace.getOwnDirectory(annas))) {
                     assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class)
                             .hasMessage("There is no session " + annas.value());
                 }
             });
-            runtime.runIn(AS_CAROL, () -> {
+            runtime.scopeSupplier().runIn(AS_CAROL, () -> {
                 assertThat(workspace.getWorkingMemory(annas)).isNotNull();
                 assertThatThrownBy(() -> workspace.compress(annas)).isInstanceOf(AccessDeniedException.class);
             });
-            runtime.runIn(AS_NOBODY, () -> assertThatThrownBy(() -> workspace.compress(annas))
+            runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> workspace.compress(annas))
                     .isInstanceOf(IllegalArgumentException.class));
         }
     }
 
     @Test
     void another_users_tools_are_changed_only_by_the_namespace_admin_and_the_system() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             UserToolService tools = runtime.get(UserToolService.class);
             UserToolId id = UserToolId.of("none");
 
-            assertThat(runtime.runIn(AS_ANNA, () -> tools.getUserTools(ANNA))).isEmpty();
-            runtime.runIn(AS_BEN, () -> {
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> tools.getUserTools(ANNA))).isEmpty();
+            runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 for (ThrowingCallable call : List.<ThrowingCallable>of(() -> tools.getUserTools(ANNA),
                         () -> tools.create(ANNA, NewUserTool.of("group:mcp/orders")),
                         () -> tools.setEnabled(ANNA, id, false), () -> tools.delete(ANNA, id))) {
                     assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
                 }
             });
-            assertThat(runtime.runIn(AS_CAROL, () -> tools.getUserTools(ANNA))).isEmpty();
-            assertThat(runtime.runIn(AS_CAROL, () -> tools.delete(ANNA, id))).isFalse();
-            assertThat(runtime.runIn(AS_SYSTEM, () -> tools.delete(ANNA, id))).isFalse();
-            runtime.runIn(AS_NOBODY, () -> assertThatThrownBy(() -> tools.getUserTools(ANNA))
+            assertThat(runtime.scopeSupplier().runIn(AS_CAROL, () -> tools.getUserTools(ANNA))).isEmpty();
+            assertThat(runtime.scopeSupplier().runIn(AS_CAROL, () -> tools.delete(ANNA, id))).isFalse();
+            assertThat(runtime.scopeSupplier().runIn(AS_SYSTEM, () -> tools.delete(ANNA, id))).isFalse();
+            runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> tools.getUserTools(ANNA))
                     .isInstanceOf(AccessDeniedException.class));
         }
     }
 
     @Test
     void without_a_handle_the_directories_change_only_where_users_may_choose_them() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).userHomes()
                 .setting(DirectoryPlugin.CHOICE, false).build()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             SessionManagement sessions = runtime.get(SessionManagement.class);
             SessionId annas = annasSession(runtime);
-            SessionDirectories given = runtime.runIn(AS_ANNA, () -> sessions.getSession(annas).directories());
-            Optional<String> own = runtime.runIn(AS_ANNA, () ->
+            SessionDirectories given = runtime.scopeSupplier().runIn(AS_ANNA, () -> sessions.getSession(annas).directories());
+            Optional<String> own = runtime.scopeSupplier().runIn(AS_ANNA, () ->
                     runtime.get(SessionWorkspaceManagement.class).getOwnDirectory(annas));
             assertThat(own).isPresent();
 
             Supplier<Object> none = () -> sessions.changeDirectories(annas, SessionDirectories.NONE);
-            assertThatThrownBy(() -> runtime.runIn(AS_ANNA, none)).isInstanceOf(IllegalArgumentException.class)
+            assertThatThrownBy(() -> runtime.scopeSupplier().runIn(AS_ANNA, none)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("switched off");
-            assertThatThrownBy(() -> runtime.runIn(AS_ANNA, () -> sessions.changeDirectories(annas,
+            assertThatThrownBy(() -> runtime.scopeSupplier().runIn(AS_ANNA, () -> sessions.changeDirectories(annas,
                     given.withAdditionalDirectories(List.of(data))))).isInstanceOf(IllegalArgumentException.class);
-            assertThat(runtime.runIn(AS_ANNA, () -> sessions.changeDirectories(annas, given)).directories())
+            assertThat(runtime.scopeSupplier().runIn(AS_ANNA, () -> sessions.changeDirectories(annas, given)).directories())
                     .as("nothing chosen, nothing refused").isEqualTo(given);
         }
     }

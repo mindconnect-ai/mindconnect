@@ -39,7 +39,7 @@ public final class InstallationAdminUi {
         ManagementRuntime runtime = input.runtime();
         ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
         LlmConfigRepository llmConfigRepository = runtime.get(LlmConfigRepository.class);
-        AgentManagement agentManagement = runtime.current().agentManagement();
+        AgentManagement agentManagement = runtime.agentManagement();
         SkillRepository skillRepository = runtime.get(SkillRepository.class);
         WorkflowDataRepository workflowDataRepository = input.workflowDataRepository();
         ExtensionService extensionService = runtime.get(ExtensionService.class);

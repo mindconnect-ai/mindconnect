@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.rest.config;
 
 import ai.mindconnect.agent.api.service.access.AccessApiService;
 import ai.mindconnect.agent.api.service.access.AccessEditingService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 public class AccessServiceConfig {
 
     @Bean
-    AccessEditingService accessEditingService(ManagementRuntime runtime) {
+    AccessEditingService accessEditingService(LocalManagementRuntime runtime) {
         return new AccessEditingService(runtime);
     }
 

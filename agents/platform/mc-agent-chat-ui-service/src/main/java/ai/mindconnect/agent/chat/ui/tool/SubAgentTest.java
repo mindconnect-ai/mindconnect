@@ -4,7 +4,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatSubAgentTestComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -24,9 +24,9 @@ public final class SubAgentTest {
     private static final Logger log = LoggerFactory.getLogger(SubAgentTest.class);
     private static final Duration TIMEOUT = Duration.ofMinutes(3);
 
-    private final ScopedManagement management;
+    private final ManagementRuntime management;
 
-    public SubAgentTest(ScopedManagement management) {
+    public SubAgentTest(ManagementRuntime management) {
         this.management = management;
     }
 

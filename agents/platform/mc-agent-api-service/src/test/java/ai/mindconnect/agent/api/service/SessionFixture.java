@@ -15,13 +15,14 @@ import ai.mindconnect.agent.management.service.SessionLifecycle;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
@@ -46,8 +47,8 @@ public final class SessionFixture {
     private final DefaultSessionStore store;
     private final SessionManagement management;
     private final PluginRegistry registry;
-    private final ScopedManagement scoped = org.mockito.Mockito.mock(ScopedManagement.class);
-    private final ManagementRuntime runtime = org.mockito.Mockito.mock(ManagementRuntime.class);
+    private final ManagementRuntime scoped = org.mockito.Mockito.mock(ManagementRuntime.class);
+    private final LocalManagementRuntime runtime = org.mockito.Mockito.mock(LocalManagementRuntime.class);
 
     public SessionFixture() {
         var sessions = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
@@ -93,21 +94,22 @@ public final class SessionFixture {
      * {@link #scoped()} for what the handle does.
      */
     private void overTheRegistry() {
-        org.mockito.Mockito.when(runtime.current()).thenReturn(scoped);
         org.mockito.Mockito.when(runtime.in(org.mockito.ArgumentMatchers.any())).thenReturn(scoped);
         org.mockito.Mockito.when(runtime.find(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> registry.find(call.<Class<?>>getArgument(0)));
         org.mockito.Mockito.when(runtime.get(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> registry.get(call.<Class<?>>getArgument(0)));
-        org.mockito.Mockito.when(scoped.scope()).thenAnswer(call -> registry.find(ScopeSupplier.class)
-                .map(ScopeSupplier::get).orElseGet(() -> Scope.system(Namespace.DEFAULT)));
-        org.mockito.Mockito.when(scoped.sessionManagement()).thenReturn(management);
-        org.mockito.Mockito.when(scoped.openExistingSession(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(call -> store.findById(call.getArgument(0)).map(found -> {
-                    ManagedSessionHandle handle = org.mockito.Mockito.mock(ManagedSessionHandle.class);
-                    org.mockito.Mockito.when(handle.sessionId()).thenReturn(found.id());
-                    return handle;
-                }));
+        org.mockito.Mockito.when(runtime.scopeSupplier()).thenAnswer(call -> registry.find(ScopeSupplier.class)
+                .filter(ThreadBoundScopeSupplier.class::isInstance).orElse(null));
+        for (ManagementRuntime each : java.util.List.of(runtime, scoped)) {
+            org.mockito.Mockito.when(each.sessionManagement()).thenReturn(management);
+            org.mockito.Mockito.when(each.openExistingSession(org.mockito.ArgumentMatchers.any()))
+                    .thenAnswer(call -> store.findById(call.getArgument(0)).map(found -> {
+                        ManagedSessionHandle handle = org.mockito.Mockito.mock(ManagedSessionHandle.class);
+                        org.mockito.Mockito.when(handle.sessionId()).thenReturn(found.id());
+                        return handle;
+                    }));
+        }
     }
 
     /** The plugin registry the runtime is over, for a service a test builds on it. */
@@ -116,12 +118,12 @@ public final class SessionFixture {
     }
 
     /** The management runtime session access works on. */
-    public ManagementRuntime runtime() {
+    public LocalManagementRuntime runtime() {
         return runtime;
     }
 
-    /** What {@code runtime().current()} and {@code runtime().in(scope)} hand out, to stub what a handle does. */
-    public ScopedManagement scoped() {
+    /** What {@code runtime()} and {@code runtime().in(scope)} hand out, to stub what a handle does. */
+    public ManagementRuntime scoped() {
         return scoped;
     }
 

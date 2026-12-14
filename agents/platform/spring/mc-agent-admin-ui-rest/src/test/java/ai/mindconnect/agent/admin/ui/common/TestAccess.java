@@ -6,8 +6,8 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -32,21 +32,20 @@ public final class TestAccess {
     private TestAccess() {
     }
 
-    /** What {@link ManagementRuntime#current()} hands out: the scope {@code scope} supplies at each call. */
-    public static ScopedManagement scoped(NamespaceService namespaces, Supplier<Scope> scope) {
+    /** A runtime whose access management works in the scope {@code scope} supplies at each call. */
+    public static ManagementRuntime scoped(NamespaceService namespaces, Supplier<Scope> scope) {
         AccessManagement access = new Management(namespaces, scope);
-        return (ScopedManagement) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
-                new Class<?>[]{ScopedManagement.class}, (proxy, method, args) -> switch (method.getName()) {
+        return (ManagementRuntime) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
+                new Class<?>[]{ManagementRuntime.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "accessManagement" -> access;
-                    case "scope" -> scope.get();
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
 
     /** A runtime whose {@code in(scope)} is the access management of that scope. */
-    public static ManagementRuntime runtime(NamespaceService namespaces) {
-        return (ManagementRuntime) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
-                new Class<?>[]{ManagementRuntime.class}, (proxy, method, args) -> {
+    public static LocalManagementRuntime runtime(NamespaceService namespaces) {
+        return (LocalManagementRuntime) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
+                new Class<?>[]{LocalManagementRuntime.class}, (proxy, method, args) -> {
                     if (method.getName().equals("in")) {
                         Scope scope = (Scope) args[0];
                         return scoped(namespaces, () -> scope);

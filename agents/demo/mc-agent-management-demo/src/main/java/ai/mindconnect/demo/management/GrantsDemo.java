@@ -12,8 +12,8 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -44,7 +44,7 @@ public final class GrantsDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("grants-demo"))
@@ -54,7 +54,7 @@ public final class GrantsDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static void run(ManagementRuntime runtime) {
+    static void run(LocalManagementRuntime runtime) {
         // carol creates the namespace and invites sam and ben as users.
         NamespaceService namespaceService = runtime.namespaceService();
         namespaceService.create(ACME.value(), "Acme", CAROL);
@@ -62,7 +62,7 @@ public final class GrantsDemo {
         namespaceService.invite(ACME, CAROL, samsEmail, NamespaceRole.USER);
         namespaceService.invite(ACME, CAROL, namespaceService.actor(BEN).email(), NamespaceRole.USER);
 
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helpdesk", "gpt-6-luna")
                 .withDescription("Answers support questions.").withInstructions("Answer in one short sentence.")));
         carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("writer", "gpt-6-luna")
@@ -73,13 +73,13 @@ public final class GrantsDemo {
         access.setGroupMembers("support", Set.of(samsEmail));
         access.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"), AccessAction.USE);
 
-        ScopedManagement sam = runtime.in(Scope.of(ACME, SAM));
+        ManagementRuntime sam = runtime.in(Scope.of(ACME, SAM));
         System.out.println("sam lists " + names(sam));
         try (ManagedSessionHandle session = sam.openSession("helpdesk")) {
             System.out.println("sam asks helpdesk: " + session.ask("How do I reset my password?"));
         }
 
-        ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+        ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
         System.out.println("ben lists " + names(ben));
         try {
             ben.openSession("helpdesk").close();
@@ -88,7 +88,7 @@ public final class GrantsDemo {
         }
     }
 
-    private static java.util.List<String> names(ScopedManagement management) {
+    private static java.util.List<String> names(ManagementRuntime management) {
         return management.agentManagement().getAgents().stream().map(agent -> agent.definition().name()).sorted().toList();
     }
 }

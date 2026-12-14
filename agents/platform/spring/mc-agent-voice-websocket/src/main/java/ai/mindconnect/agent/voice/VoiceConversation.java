@@ -2,7 +2,7 @@ package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -337,7 +337,7 @@ public final class VoiceConversation {
         if (command.agentId() == null || command.agentId().isBlank()) {
             throw new IllegalArgumentException("Name an agentId or a sessionId to continue");
         }
-        ScopedManagement management = context.runtime().current();
+        ManagementRuntime management = context.runtime();
         AgentId agentId = AgentId.of(command.agentId());
         ManagedAgent agent = management.agentManagement().findAgentById(agentId)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));

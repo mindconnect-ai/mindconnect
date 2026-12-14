@@ -35,7 +35,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
@@ -91,7 +91,7 @@ class ChatModelPickerTest {
             }
         }
     };
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private SessionManagement sessionManagement;
     private ChatUiFixture fixture;
 

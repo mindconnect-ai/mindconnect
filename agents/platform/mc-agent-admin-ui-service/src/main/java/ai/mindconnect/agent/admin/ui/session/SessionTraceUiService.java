@@ -50,7 +50,7 @@ public class SessionTraceUiService {
 
     public SessionTraceUiService(ManagementRuntime runtime,
                                  SessionCostService sessionCostService, CallerSessionAccess sessionAccess) {
-        this.sessionManagement = runtime.current().sessionManagement();
+        this.sessionManagement = runtime.sessionManagement();
         this.runtime = runtime;
         this.json = runtime.get(ObjectMapper.class);
         this.sessionCostService = sessionCostService;

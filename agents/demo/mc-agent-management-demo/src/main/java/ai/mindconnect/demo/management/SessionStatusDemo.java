@@ -14,7 +14,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -24,7 +24,7 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -58,14 +58,14 @@ public final class SessionStatusDemo {
 
         // What waits in a session, answered by session, is a host's matter: the TurnService of this registry does it.
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .registry(registry)
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
                 .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {
-            ScopedManagement local = runtime.in(Scope.local());
+            ManagementRuntime local = runtime.in(Scope.local());
             TurnService turnService = registry.get(TurnService.class);
             record Work(String title, String task) {
             }
@@ -97,7 +97,7 @@ public final class SessionStatusDemo {
         }
     }
 
-    private static void print(ScopedManagement management, UserId user) {
+    private static void print(ManagementRuntime management, UserId user) {
         System.out.println("ada's sessions:");
         management.sessionManagement().getSessions(user).forEach(managed ->
                 System.out.printf("  %-16s %s%n", managed.title().orElse(""), managed.status()));

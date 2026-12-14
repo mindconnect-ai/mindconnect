@@ -8,7 +8,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.UserId;
@@ -57,7 +57,7 @@ class SessionApiControllerOwnershipTest {
     /** No turn runs in these tests: what reaches the services behind the controller is all that is looked at. */
     private final ManagedSessionHandle session = org.mockito.Mockito.mock(ManagedSessionHandle.class);
     /** Where the controller and session access open a session as a handle. */
-    private final ScopedManagement scopedManagement = sessions.scoped();
+    private final ManagementRuntime scopedManagement = sessions.scoped();
     private final TurnFrameStream frameStream =
             org.mockito.Mockito.mock(TurnFrameStream.class);
     private final ai.mindconnect.agent.management.port.in.SessionManagement management = sessions.management();

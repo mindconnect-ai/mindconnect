@@ -17,8 +17,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.jdbc.plugin.DataSourceSetting;
 import ai.mindconnect.plugin.setting.Persistence;
@@ -30,7 +30,7 @@ import ai.mindconnect.plugin.setting.PersistenceSetting;
  * the user memories and the migration log. The data directory is required all the same; in memory and in
  * Postgres nothing of the stores lands there.
  *
- * <p>Each demo stores an agent, opens a session on it through {@link ScopedManagement}, has one turn on the
+ * <p>Each demo stores an agent, opens a session on it through {@link ManagementRuntime}, has one turn on the
  * {@link ManagedSessionHandle}, builds the installation again and looks for both.
  */
 class ManagementPersistenceDemoTest {
@@ -47,8 +47,8 @@ class ManagementPersistenceDemoTest {
     void in_memory_the_installation_forgets_with_the_process() {
         haveOneTurnIn(this::inMemory);
 
-        try (ManagementRuntime runtime = inMemory()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+        try (LocalManagementRuntime runtime = inMemory()) {
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             assertThat(ada.agentManagement().findAgentByName("assistant")).isEmpty();
             assertThat(ada.sessionManagement().getSessions(ADA)).isEmpty();
         }
@@ -66,9 +66,9 @@ class ManagementPersistenceDemoTest {
     }
 
     /** Stores the agent and has one turn in a session on it; the session's id. */
-    private static SessionId haveOneTurnIn(Supplier<ManagementRuntime> installation) {
-        try (ManagementRuntime runtime = installation.get()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+    private static SessionId haveOneTurnIn(Supplier<LocalManagementRuntime> installation) {
+        try (LocalManagementRuntime runtime = installation.get()) {
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             try (ManagedSessionHandle session = ada.openSession("assistant")) {
                 session.ask("I am Ada.");
@@ -78,16 +78,16 @@ class ManagementPersistenceDemoTest {
     }
 
     /** Builds the installation again and finds the agent and what was said in the session. */
-    private static void assertSurvived(Supplier<ManagementRuntime> installation, SessionId session) {
-        try (ManagementRuntime runtime = installation.get()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+    private static void assertSurvived(Supplier<LocalManagementRuntime> installation, SessionId session) {
+        try (LocalManagementRuntime runtime = installation.get()) {
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             assertThat(ada.agentManagement().findAgentByName("assistant")).isPresent();
             assertThat(ada.sessionManagement().getMessages(session)).extracting(message -> message.message().text())
                     .containsSubsequence("I am Ada.", "Hello, Ada.");
         }
     }
 
-    private ManagementRuntime inMemory() {
+    private LocalManagementRuntime inMemory() {
         return new ManagementRuntimeBuilder()
                 .modelGateway(model)
                 .dataDirectory(data)
@@ -95,7 +95,7 @@ class ManagementPersistenceDemoTest {
                 .build();
     }
 
-    private ManagementRuntime onFiles() {
+    private LocalManagementRuntime onFiles() {
         return new ManagementRuntimeBuilder()
                 .modelGateway(model)
                 .dataDirectory(data)
@@ -103,7 +103,7 @@ class ManagementPersistenceDemoTest {
                 .build();
     }
 
-    private ManagementRuntime inPostgres(String jdbcUrl) {
+    private LocalManagementRuntime inPostgres(String jdbcUrl) {
         return new ManagementRuntimeBuilder()
                 .modelGateway(model)
                 .dataDirectory(data)

@@ -51,7 +51,7 @@ public class SessionAttachmentService {
         this.chatStore = chatStore;
         this.uploadCopy = new SessionUploadCopyService(fileStore, runtime);
         this.tools = new AttachmentToolActivationService(runtime);
-        this.recorder = new AttachmentRecordingService(runtime);
+        this.recorder = new AttachmentRecordingService();
     }
 
     /**

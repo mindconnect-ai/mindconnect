@@ -20,8 +20,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -50,12 +50,12 @@ class TokenGroupTurnTest {
     void a_tool_granted_to_the_tokens_group_is_offered_in_a_turn_on_a_worker_thread() {
         ScriptedModel desk = new ScriptedModel().answer("With the tool.").answer("Without it.");
         ScriptedModel model = new ScriptedModel().forAgent(DESK.instructions(), desk);
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(Tool.of("x", "The support desk's tool.", Schema.object(), arguments -> "done")).build()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             runtime.namespaceService().invite(ACME, CAROL,
                     runtime.namespaceService().actor(SAM).address().orElseThrow(), NamespaceRole.USER);
-            ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+            ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
             carol.agentManagement().create(ManagedAgent.of(DESK));
             carol.accessManagement().setGrants(AccessResource.Tool.of("x"), Set.of(AccessGrant.group("support")),
                     AccessAction.USE);

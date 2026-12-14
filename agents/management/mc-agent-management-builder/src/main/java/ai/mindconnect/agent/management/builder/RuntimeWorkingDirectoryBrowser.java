@@ -11,7 +11,7 @@ import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
- * The {@link WorkingDirectoryBrowser} a {@link RuntimeScopedManagement} hands out: the registry's
+ * The {@link WorkingDirectoryBrowser} a {@link PluginManagementRuntime} hands out: the registry's
  * {@link WorkingDirBrowser} — one over its {@link WorkingDirPolicy} where it has no browser, an unrestricted one
  * where it has neither — asked for the scope's user, in the scope, since a per-user root is found under the
  * namespace's homes.

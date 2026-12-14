@@ -200,6 +200,16 @@ public interface TurnService {
     Steering steer(TurnId turnId, List<ContentPart> content);
 
     /**
+     * Says {@code text} into the session's turn that has not ended, as {@link #steer(TurnId, List)} does.
+     *
+     * @return the turn that took it; empty when no turn was underway
+     */
+    default Optional<TurnId> steer(SessionId sessionId, String text) {
+        return findUnfinishedTurn(sessionId).map(Turn::id)
+                .filter(turn -> steer(turn, List.of(ContentPart.text(text))) == Steering.ACCEPTED);
+    }
+
+    /**
      * What waits in the session to be taken up, oldest first: the steering
      * messages no round has taken yet, then the follow-ups that have not
      * started.
@@ -326,6 +336,20 @@ public interface TurnService {
     AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers);
 
     /**
+     * {@link #submitResume(SessionId, List)}, then waits until the turn that took the answers stands still
+     * again; where no answer was delivered, the session's turn that has not ended comes back as it stands.
+     *
+     * @throws IllegalStateException if nothing of the session took the answers and no turn of it is unfinished
+     */
+    default Turn resume(SessionId sessionId, List<InterruptionAnswer> answers) {
+        AnswerDelivery delivery = submitResume(sessionId, answers);
+        TurnId turn = delivery.turns().stream().findFirst()
+                .or(() -> findUnfinishedTurn(sessionId).map(Turn::id))
+                .orElseThrow(() -> new IllegalStateException("Nothing waits in session " + sessionId.value()));
+        return awaitStandstill(turn);
+    }
+
+    /**
      * Waits until the turn stands still — it has ended, or nothing of it works any more and it
      * waits for an answer to what it or a sub-agent it waits for asked ({@link Turn#standsStill()}) —
      * and returns it as it stands then; at once for a turn that stands still already. A turn one
@@ -388,4 +412,15 @@ public interface TurnService {
      * {@link #run} that waits for it then returns.
      */
     void cancel(TurnId turnId);
+
+    /**
+     * Tells the session's turn that has not ended to stop, as {@link #cancel(TurnId)} does.
+     *
+     * @return the turn told to stop; empty when no turn was underway
+     */
+    default Optional<TurnId> cancel(SessionId sessionId) {
+        Optional<TurnId> unfinished = findUnfinishedTurn(sessionId).map(Turn::id);
+        unfinished.ifPresent(this::cancel);
+        return unfinished;
+    }
 }

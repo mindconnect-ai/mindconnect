@@ -22,7 +22,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.Session;
@@ -59,14 +59,14 @@ class UsersAndNamespacesTest {
             .forRequests(request -> request.turnId().value().startsWith("session-title"),
                     new ScriptedModel().alwaysAnswer("A title"));
 
-    private ManagementRuntime runtime() {
+    private LocalManagementRuntime runtime() {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).tool(ORDER_STATUS).build();
     }
 
     @Test
     void a_registry_tool_is_offered_to_an_agent_that_names_it() {
-        try (ManagementRuntime runtime = runtime()) {
-            runtime.runIn(Scope.of(ACME, ANNA), () -> {
+        try (LocalManagementRuntime runtime = runtime()) {
+            runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = SessionRuntimeUnderneath.of(runtime)
                         .sessionService().createSession(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
@@ -86,14 +86,14 @@ class UsersAndNamespacesTest {
     }
 
     /** A tool users may add only once acme's admins let them: it changes nothing, but it is no reader of the default set. */
-    private static void usersMayAddOrderStatus(ManagementRuntime runtime) {
-        runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.get(ToolRepository.class)
+    private static void usersMayAddOrderStatus(LocalManagementRuntime runtime) {
+        runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> runtime.get(ToolRepository.class)
                 .save(ORDER_STATUS_NAME, ToolSettings.none().withUsersMayAdd(true)));
     }
 
     @Test
     void a_tool_users_may_not_add_stays_out_of_the_users_session() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             runtime.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(ORDER_STATUS_NAME);
@@ -102,7 +102,7 @@ class UsersAndNamespacesTest {
 
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             usersMayAddOrderStatus(runtime);
             runtime.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
@@ -113,7 +113,7 @@ class UsersAndNamespacesTest {
 
     @Test
     void a_tool_the_user_disabled_is_no_longer_offered() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.get(UserToolService.class)
                     .create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
@@ -125,25 +125,25 @@ class UsersAndNamespacesTest {
 
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
-        try (ManagementRuntime before = runtime()) {
+        try (LocalManagementRuntime before = runtime()) {
             usersMayAddOrderStatus(before);
             before.get(UserToolService.class).create(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
         }
 
-        try (ManagementRuntime after = runtime()) {
+        try (LocalManagementRuntime after = runtime()) {
             assertThat(offered(after, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
         }
     }
 
     @Test
     void a_session_of_one_namespace_does_not_exist_in_another() {
-        try (ManagementRuntime runtime = runtime()) {
-            Session inAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
+        try (LocalManagementRuntime runtime = runtime()) {
+            Session inAcme = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
 
-            assertThatThrownBy(() -> runtime.runIn(Scope.of(GLOBEX, ANNA),
+            assertThatThrownBy(() -> runtime.scopeSupplier().runIn(Scope.of(GLOBEX, ANNA),
                     () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
+            assertThat(runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
                     .isNotNull();
         }
     }
@@ -151,8 +151,8 @@ class UsersAndNamespacesTest {
     @Test
     void the_same_session_id_in_two_namespaces_is_two_sessions() throws IOException {
         SessionId sameId;
-        try (ManagementRuntime runtime = runtime()) {
-            sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
+        try (LocalManagementRuntime runtime = runtime()) {
+            sameId = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = open(runtime, ANNA);
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Question in acme");
                 return session.id();
@@ -161,26 +161,26 @@ class UsersAndNamespacesTest {
         // What acme holds, copied to globex: from here on both namespaces have a session of that id.
         copy(data.resolve(ACME.value()), data.resolve(GLOBEX.value()));
 
-        try (ManagementRuntime runtime = runtime()) {
-            runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
+        try (LocalManagementRuntime runtime = runtime()) {
+            runtime.scopeSupplier().runIn(Scope.of(GLOBEX, ANNA), () -> {
                 SessionRuntimeUnderneath.of(runtime).turnService().ask(sameId, "Question in globex");
             });
 
-            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
+            assertThat(runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
                     .contains("Question in acme").doesNotContain("Question in globex");
-            assertThat(runtime.runIn(Scope.of(GLOBEX, ANNA), () -> said(runtime, sameId)))
+            assertThat(runtime.scopeSupplier().runIn(Scope.of(GLOBEX, ANNA), () -> said(runtime, sameId)))
                     .contains("Question in acme", "Question in globex");
         }
     }
 
     @Test
     void a_call_outside_a_scope_works_in_the_namespace_local() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             Session unscoped = open(runtime, ANNA);
 
-            assertThat(runtime.runIn(Scope.local(), () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
+            assertThat(runtime.scopeSupplier().runIn(Scope.local(), () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
                     .isNotNull();
-            assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME),
+            assertThatThrownBy(() -> runtime.scopeSupplier().runIn(Scope.of(ACME),
                     () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -189,13 +189,13 @@ class UsersAndNamespacesTest {
     @Test
     void a_subscriber_hears_the_sessions_of_its_user_in_the_namespace_it_listens_in_and_nobody_elses()
             throws InterruptedException {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             List<SessionId> heard = new CopyOnWriteArrayList<>();
-            try (Subscription subscription = runtime.runIn(Scope.of(ACME, ANNA),
+            try (Subscription subscription = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA),
                     () -> runtime.get(SessionManagement.class).listen(ANNA, event -> heard.add(event.sessionId())))) {
-                Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
-                Session bobInAcme = runtime.runIn(Scope.of(ACME, BOB), () -> asked(runtime, BOB));
-                Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
+                Session annaInGlobex = runtime.scopeSupplier().runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
+                Session bobInAcme = runtime.scopeSupplier().runIn(Scope.of(ACME, BOB), () -> asked(runtime, BOB));
+                Session annaInAcme = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
                 awaitHeard(heard, annaInAcme.id());
 
                 assertThat(heard).contains(annaInAcme.id()).doesNotContain(annaInGlobex.id(), bobInAcme.id());
@@ -205,31 +205,31 @@ class UsersAndNamespacesTest {
 
     @Test
     void a_user_recorded_through_the_user_service_is_listed_after_a_rebuild() {
-        try (ManagementRuntime before = runtime()) {
+        try (LocalManagementRuntime before = runtime()) {
             before.userService().recordLogin(ANNA, "anna", "test", "Anna", "anna@example.com");
         }
 
-        try (ManagementRuntime after = runtime()) {
+        try (LocalManagementRuntime after = runtime()) {
             assertThat(after.userService().getUsers()).extracting(User::id).contains(ANNA);
         }
     }
 
     @Test
     void a_namespace_created_through_the_namespace_service_is_listed_after_a_rebuild() {
-        try (ManagementRuntime before = runtime()) {
+        try (LocalManagementRuntime before = runtime()) {
             before.namespaceService().create(ACME.value(), "Acme", ANNA);
         }
 
-        try (ManagementRuntime after = runtime()) {
+        try (LocalManagementRuntime after = runtime()) {
             assertThat(after.namespaceService().findNamespace(ACME)).isPresent();
         }
     }
 
     @Test
     void deleting_a_namespace_removes_its_folder_with_its_sessions() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             runtime.namespaceService().create(ACME.value(), "Acme", ANNA);
-            runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
+            runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
             assertThat(data.resolve(ACME.value())).exists();
 
             runtime.namespaceService().delete(ACME, ANNA);
@@ -240,22 +240,22 @@ class UsersAndNamespacesTest {
     }
 
     /** The tools the model was offered in a new session of the scope's user, on its first turn. */
-    private List<String> offered(ManagementRuntime runtime, Scope scope) {
-        runtime.runIn(scope, () -> asked(runtime, scope.user()));
+    private List<String> offered(LocalManagementRuntime runtime, Scope scope) {
+        runtime.scopeSupplier().runIn(scope, () -> asked(runtime, scope.user()));
         return model.requests().getLast().tools().stream().map(ToolDefinition::name).toList();
     }
 
-    private static Session asked(ManagementRuntime runtime, UserId user) {
+    private static Session asked(LocalManagementRuntime runtime, UserId user) {
         Session session = open(runtime, user);
         SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
         return session;
     }
 
-    private static Session open(ManagementRuntime runtime, UserId user) {
+    private static Session open(LocalManagementRuntime runtime, UserId user) {
         return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(user, ASSISTANT));
     }
 
-    private static List<String> said(ManagementRuntime runtime, SessionId session) {
+    private static List<String> said(LocalManagementRuntime runtime, SessionId session) {
         return runtime.get(SessionManagement.class).getMessages(session).stream().map(message -> message.message().text()).toList();
     }
 

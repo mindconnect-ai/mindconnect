@@ -85,7 +85,7 @@ public class FileUsageService {
     }
 
     private SessionManagement sessionManagement() {
-        return runtime.current().sessionManagement();
+        return runtime.sessionManagement();
     }
 
     private VectorStoreService vectorStoreService() {

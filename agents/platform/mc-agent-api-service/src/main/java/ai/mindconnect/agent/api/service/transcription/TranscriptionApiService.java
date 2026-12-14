@@ -89,7 +89,7 @@ public class TranscriptionApiService {
      */
     public Job submit(Submission submission) throws IOException {
         String configName = Optional.ofNullable(submission.configName()).orElse(TranscriptionJob.DEFAULT_CONFIG_NAME);
-        runtime.current().accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(configName));
+        runtime.accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(configName));
         StoredFile stored;
         try (InputStream content = new ByteArrayInputStream(submission.audio())) {
             stored = fileStore.save(submission.filename(), submission.contentType(), content,

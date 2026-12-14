@@ -41,7 +41,7 @@ public class SessionUiService {
 
     public SessionUiService(ManagementRuntime runtime, CallerSessionAccess sessionAccess) {
         this.runtime = runtime;
-        this.sessionManagement = runtime.current().sessionManagement();
+        this.sessionManagement = runtime.sessionManagement();
         this.json = runtime.get(ObjectMapper.class);
         this.sessionAccess = sessionAccess;
     }

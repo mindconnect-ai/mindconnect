@@ -12,7 +12,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Scope;
 
@@ -38,7 +38,7 @@ class SessionEditingDemoTest {
                 .forAgent(SessionEditingDemo.ENGLISH.instructions(), english)
                 .forAgent(SessionEditingDemo.GERMAN.instructions(), german);
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
             SessionId kitchen = SessionEditingDemo.run(runtime);
 
             assertThat(runtime.in(Scope.local()).sessionManagement().getSessions(SessionEditingDemo.ADA)).extracting(ManagedSession::title)

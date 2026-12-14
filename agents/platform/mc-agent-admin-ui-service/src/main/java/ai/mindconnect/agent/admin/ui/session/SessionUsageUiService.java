@@ -36,8 +36,8 @@ public class SessionUsageUiService {
 
     public SessionUsageUiService(ManagementRuntime runtime, SessionCostService sessionCostService,
                                  CallerSessionAccess sessionAccess) {
-        this.sessionManagement = runtime.current().sessionManagement();
-        this.agentManagement = runtime.current().agentManagement();
+        this.sessionManagement = runtime.sessionManagement();
+        this.agentManagement = runtime.agentManagement();
         this.sessionCostService = sessionCostService;
         this.sessionAccess = sessionAccess;
     }

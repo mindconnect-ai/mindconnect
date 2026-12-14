@@ -7,8 +7,8 @@ import java.time.Duration;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -25,7 +25,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * @param backgroundWait how long {@code ask} and {@code resume} wait for the session tree to rest
  *                       once their turn has stopped; {@code null} for no limit
  */
-record CommandContext(ManagementRuntime runtime, PluginRegistry registry, String defaultModel, Path home,
+record CommandContext(LocalManagementRuntime runtime, PluginRegistry registry, String defaultModel, Path home,
                       Path workingDirectory, boolean json, PrintStream out, Duration backgroundWait) {
 
     /** @throws CommandException if there is no such session */
@@ -34,7 +34,7 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, String
     }
 
     /** The runtime in the namespace {@code local}, the one a command works in. */
-    ScopedManagement management() {
+    ManagementRuntime management() {
         return runtime.in(Scope.local());
     }
 

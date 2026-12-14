@@ -12,7 +12,7 @@ import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The tools the scope's user keeps in their own account, as {@link ScopedManagement#ownToolService()}
+ * The tools the scope's user keeps in their own account, as {@link ManagementRuntime#ownToolService()}
  * hands them out: each method is the {@link UserToolService}'s of the same name, for the user of the
  * scope — the rules there hold here too.
  *

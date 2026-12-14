@@ -225,6 +225,6 @@ public class UserMemoryAdminUiService {
     }
 
     private AgentManagement agentManagement() {
-        return runtime.current().agentManagement();
+        return runtime.agentManagement();
     }
 }

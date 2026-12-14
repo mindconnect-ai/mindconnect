@@ -37,7 +37,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
@@ -111,7 +111,7 @@ class SessionStatusTest {
         return "let go";
     });
     private final Tool deploy = Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed");
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private TurnService turns;
     private Session lead;
 

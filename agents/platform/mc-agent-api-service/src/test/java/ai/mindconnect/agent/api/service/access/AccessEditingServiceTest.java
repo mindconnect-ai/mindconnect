@@ -21,8 +21,8 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.common.DomainException;
@@ -46,13 +46,13 @@ class AccessEditingServiceTest {
     private final List<Scope> asked = new ArrayList<>();
     private final AccessEditingService service = new AccessEditingService(runtime(), () -> Scope.of(Namespace.DEFAULT, CAROL));
 
-    private ManagementRuntime runtime() {
-        return (ManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[] {ManagementRuntime.class}, (proxy, method, args) -> {
+    private LocalManagementRuntime runtime() {
+        return (LocalManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) -> {
                     Scope scope = (Scope) args[0];
                     asked.add(scope);
                     Kept access = kept.computeIfAbsent(scope.namespace(), Kept::new);
-                    return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ScopedManagement.class},
+                    return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ManagementRuntime.class},
                             (scoped, call, none) -> access);
                 });
     }

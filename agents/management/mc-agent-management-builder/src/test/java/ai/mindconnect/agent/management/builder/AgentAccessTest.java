@@ -18,8 +18,8 @@ import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -50,13 +50,13 @@ class AgentAccessTest {
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
 
     /** carol creates acme and manages it; anna works in it as a user. */
-    private ManagementRuntime runtime(Plugin... plugins) {
+    private LocalManagementRuntime runtime(Plugin... plugins) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class);
         for (Plugin plugin : plugins) {
             builder.plugin(plugin);
         }
-        ManagementRuntime runtime = builder.build();
+        LocalManagementRuntime runtime = builder.build();
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
         return runtime;
     }
@@ -70,7 +70,7 @@ class AgentAccessTest {
 
     @Test
     void the_namespaces_manager_creates_changes_copies_and_deletes_an_agent() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AgentManagement carols = runtime.in(Scope.of(ACME, CAROL)).agentManagement();
 
             ManagedAgent created = carols.create(ManagedAgent.of(ASSISTANT));
@@ -86,9 +86,9 @@ class AgentAccessTest {
 
     @Test
     void a_user_may_not_shape_an_agent_but_reads_and_runs_it() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             ManagedAgent created = runtime.in(Scope.of(ACME, CAROL)).agentManagement().create(ManagedAgent.of(ASSISTANT));
-            ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+            ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
             AgentManagement annas = anna.agentManagement();
 
             assertThatThrownBy(() -> annas.create(ManagedAgent.of(TRADER))).isInstanceOf(AccessDeniedException.class)
@@ -105,9 +105,9 @@ class AgentAccessTest {
 
     @Test
     void an_agent_the_user_may_not_use_opens_no_session_and_one_they_may_not_read_does_not_exist_for_them() {
-        try (ManagementRuntime runtime = runtime(traderIsCarols())) {
+        try (LocalManagementRuntime runtime = runtime(traderIsCarols())) {
             runtime.in(Scope.system(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
-            ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+            ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
 
             assertThatThrownBy(() -> anna.openSession(SessionSpec.of(TRADER))).isInstanceOf(AccessDeniedException.class)
                     .hasMessage("anna in acme may not use Agent[name=trader, owner=null]");
@@ -125,9 +125,9 @@ class AgentAccessTest {
 
     @Test
     void a_session_changes_to_an_agent_only_one_its_user_may_use() {
-        try (ManagementRuntime runtime = runtime(traderIsCarols())) {
+        try (LocalManagementRuntime runtime = runtime(traderIsCarols())) {
             ManagedAgent trader = runtime.in(Scope.system(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
-            ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+            ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
             var session = anna.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
             assertThatThrownBy(() -> anna.sessionManagement().useAgent(session, trader.id()))
@@ -140,8 +140,8 @@ class AgentAccessTest {
 
     @Test
     void the_system_shapes_and_runs_every_agent() {
-        try (ManagementRuntime runtime = runtime(traderIsCarols())) {
-            ScopedManagement system = runtime.in(Scope.system(ACME));
+        try (LocalManagementRuntime runtime = runtime(traderIsCarols())) {
+            ManagementRuntime system = runtime.in(Scope.system(ACME));
             system.agentManagement().create(ManagedAgent.of(TRADER));
 
             assertThat(system.openSession(SessionSpec.of(ANNA, TRADER)).ask("Buy?")).isEqualTo("Answered.");

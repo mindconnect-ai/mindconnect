@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.session;
 
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -9,7 +9,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * mapper, the models — beyond the management API; so the starter hands the builder a registry of its
  * own and exports both from here, once the runtime is started.
  */
-public record ApplicationRuntime(ManagementRuntime managementRuntime, PluginRegistry registry) implements AutoCloseable {
+public record ApplicationRuntime(LocalManagementRuntime managementRuntime, PluginRegistry registry) implements AutoCloseable {
 
     /** Closes the runtime, and with it the registry. */
     @Override

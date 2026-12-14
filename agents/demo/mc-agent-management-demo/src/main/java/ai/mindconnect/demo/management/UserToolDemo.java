@@ -10,7 +10,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -53,9 +53,9 @@ public final class UserToolDemo {
         String question = "What is the status of order A-1002?";
 
         UserToolId orderStatus;
-        try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+        try (LocalManagementRuntime mgmtRt = mgmtRuntime(data)) {
             // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
-            mgmtRt.runIn(anna, () -> mgmtRt.get(ToolRepository.class)
+            mgmtRt.scopeSupplier().runIn(anna, () -> mgmtRt.get(ToolRepository.class)
                     .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
             orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
             System.out.println("1. order_status switched on for anna, not for bob");
@@ -65,7 +65,7 @@ public final class UserToolDemo {
 
         System.out.println("--- the runtime is closed; a new one reads " + data + " ---");
 
-        try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+        try (LocalManagementRuntime mgmtRt = mgmtRuntime(data)) {
             System.out.println("2. anna: " + ask(mgmtRt, anna, assistant, question));
             mgmtRt.in(anna).ownToolService().setEnabled(orderStatus, false);
             System.out.println("3. order_status switched off for anna");
@@ -73,7 +73,7 @@ public final class UserToolDemo {
         }
     }
 
-    private static ManagementRuntime mgmtRuntime(Path data) {
+    private static LocalManagementRuntime mgmtRuntime(Path data) {
         return new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
@@ -83,7 +83,7 @@ public final class UserToolDemo {
     }
 
     /** The answer in a new session of the scope's user, opened in the scope's namespace; the handle asks there. */
-    private static String ask(ManagementRuntime mgmtRuntime, Scope scope, AgentDefinition agent, String question) {
+    private static String ask(LocalManagementRuntime mgmtRuntime, Scope scope, AgentDefinition agent, String question) {
         try (ManagedSessionHandle session = mgmtRuntime.in(scope).openSession(SessionSpec.of(scope.user(), agent))) {
             return session.ask(question);
         }

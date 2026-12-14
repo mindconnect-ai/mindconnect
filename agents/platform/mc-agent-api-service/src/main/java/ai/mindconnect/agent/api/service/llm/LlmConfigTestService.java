@@ -249,7 +249,7 @@ public class LlmConfigTestService {
 
     /** @throws AccessDeniedException if whoever the request runs for may not use the config */
     private void requireUse(LlmConfig config) {
-        runtime.current().accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(config.name()));
+        runtime.accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(config.name()));
     }
 
     private Optional<LlmTranscriptionGateway> transcriptionGateway() {

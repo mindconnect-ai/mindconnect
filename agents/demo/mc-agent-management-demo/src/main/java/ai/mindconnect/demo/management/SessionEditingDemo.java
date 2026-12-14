@@ -8,13 +8,13 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.scope.Scope;
 
@@ -49,7 +49,7 @@ public final class SessionEditingDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("session-editing-demo"))
@@ -59,8 +59,8 @@ public final class SessionEditingDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static SessionId run(ManagementRuntime runtime) {
-        ScopedManagement local = runtime.in(Scope.local());
+    static SessionId run(LocalManagementRuntime runtime) {
+        ManagementRuntime local = runtime.in(Scope.local());
         SessionManagement sessionManagement = local.sessionManagement();
         sessionManagement.rename(sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
         SessionId kitchen = sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id();
@@ -89,7 +89,7 @@ public final class SessionEditingDemo {
     }
 
     /** Asks in the session and prints the answer under the name of the agent the session runs on now. */
-    private static void ask(ScopedManagement management, SessionId session, String question) {
+    private static void ask(ManagementRuntime management, SessionId session, String question) {
         String agent = management.sessionManagement().findAgent(session).orElseThrow().name();
         try (ManagedSessionHandle handle = management.openExistingSession(session).orElseThrow()) {
             System.out.println(agent + " answers \"" + question + "\": " + handle.ask(question));

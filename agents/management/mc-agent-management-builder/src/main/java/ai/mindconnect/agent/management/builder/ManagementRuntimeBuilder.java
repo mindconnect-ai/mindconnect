@@ -11,7 +11,7 @@ import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
@@ -35,7 +35,7 @@ import ai.mindconnect.plugin.setting.Setting;
  * each session's working directory. The model is said as {@link SessionRuntimeBuilder} says it.
  *
  * <pre>{@code
- * try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+ * try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
  *         .model(config)
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
@@ -46,8 +46,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * }
  * }</pre>
  *
- * <p>One runtime serves many namespaces: {@link ManagementRuntime#in} says which one the work is
- * done in. A session handle keeps the namespace it was opened in.
+ * <p>One runtime serves many namespaces: {@link LocalManagementRuntime#in} says which one the work is
+ * done in, and for whom. A session handle keeps acting for whoever it was opened for.
  *
  * <p>On the files under the data directory a later runtime over the same directory goes on where
  * this one stopped, a turn that waits for an approval or an answer included. The files are one
@@ -315,7 +315,7 @@ public final class ManagementRuntimeBuilder {
      * @throws IllegalStateException without a data directory, or when nothing provides a model
      * @throws IllegalArgumentException when a {@link #tool} has the name of a tool of the class path
      */
-    public ManagementRuntime build() {
+    public LocalManagementRuntime build() {
         return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
     }
 }

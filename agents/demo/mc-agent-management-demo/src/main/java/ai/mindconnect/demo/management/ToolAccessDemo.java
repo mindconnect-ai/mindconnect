@@ -19,7 +19,7 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -70,7 +70,7 @@ public final class ToolAccessDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("tool-access-demo"))
@@ -112,7 +112,7 @@ public final class ToolAccessDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static void run(ManagementRuntime runtime) {
+    static void run(LocalManagementRuntime runtime) {
         runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(TELLER));
         try (ManagedSessionHandle session = runtime.in(Scope.local().withUser(ADA)).openSession(TELLER.name())) {
             System.out.println("ada asks: " + session.ask("What is the balance of account 4711?"));

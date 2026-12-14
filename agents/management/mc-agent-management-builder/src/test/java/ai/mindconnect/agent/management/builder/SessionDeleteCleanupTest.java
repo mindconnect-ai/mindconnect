@@ -40,7 +40,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
@@ -108,7 +108,7 @@ class SessionDeleteCleanupTest {
         Session deleted;
         TurnId waiting;
         // The cancelled turn is read before any retention may forget it: the default one keeps it an hour.
-        try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue(),
+        try (LocalManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue(),
                 new DefaultPluginRegistry())) {
             deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
             Session kept = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
@@ -127,7 +127,7 @@ class SessionDeleteCleanupTest {
             assertThat(line(kept.id())).exists();
         }
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = runtime(Duration.ofMillis(1), registry)) {
+        try (LocalManagementRuntime runtime = runtime(Duration.ofMillis(1), registry)) {
             TurnService turns = registry.get(TurnService.class);
             long deadline = System.currentTimeMillis() + 10_000;
             while (turns.findTurn(waiting).isPresent() && System.currentTimeMillis() < deadline) {
@@ -142,7 +142,7 @@ class SessionDeleteCleanupTest {
     @Test
     void deleting_a_session_whose_turn_waits_tells_its_listener_the_end_once() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+        try (LocalManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
             SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             TurnId waiting = SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(deleted, "Deploy it.")).id();
@@ -160,7 +160,7 @@ class SessionDeleteCleanupTest {
     void deleting_a_session_whose_turn_runs_stops_it_first_tells_its_end_once_and_nothing_is_stored_afterwards()
             throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+        try (LocalManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
             SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             SessionId below = SessionRuntimeUnderneath.of(runtime).sessionService()
                     .createSession(SessionSpec.of(ADA, OPERATOR).childOf(deleted)).id();
@@ -184,7 +184,7 @@ class SessionDeleteCleanupTest {
     @Test
     void a_tool_cannot_delete_the_session_it_is_called_in_and_the_turn_goes_on() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+        try (LocalManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
             SessionId session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             AtomicReference<Throwable> refused = new AtomicReference<>();
             clean = () -> refused.set(catchThrowable(() -> runtime.in(Scope.local()).sessionManagement().delete(session)));
@@ -225,7 +225,7 @@ class SessionDeleteCleanupTest {
                 });
             }
         };
-        try (ManagementRuntime runtime = builder(Duration.ofHours(1), registry).plugin(slowTelling).build()) {
+        try (LocalManagementRuntime runtime = builder(Duration.ofHours(1), registry).plugin(slowTelling).build()) {
             SessionId deleted = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR)).id();
             EndRecording listener = new EndRecording();
             SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(deleted, "Hi."), listener);
@@ -284,7 +284,7 @@ class SessionDeleteCleanupTest {
      * A runtime on the test's data directory, installed in {@code registry}, whose task queue forgets
      * finished turns after {@code retention}.
      */
-    private ManagementRuntime runtime(Duration retention, PluginRegistry registry) {
+    private LocalManagementRuntime runtime(Duration retention, PluginRegistry registry) {
         return builder(retention, registry).build();
     }
 

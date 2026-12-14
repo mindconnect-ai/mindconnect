@@ -77,7 +77,7 @@ public class SessionAccess {
     }
 
     private SessionManagement sessionManagement() {
-        return runtime.current().sessionManagement();
+        return runtime.sessionManagement();
     }
 
     private static AccessResource.Session resource(ManagedSession session) {

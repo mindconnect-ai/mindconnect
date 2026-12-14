@@ -23,7 +23,7 @@ import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
@@ -54,7 +54,7 @@ public class AdminUiConfig {
     }
 
     @Bean(destroyMethod = "close")
-    AdminUi adminUi(ManagementRuntime runtime, LlmConfigService llmConfigService,
+    AdminUi adminUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
                     WorkflowDataRepository workflowDataRepository,
                     VectorStoreIngestionService vectorStoreIngestionService, CurrentCaller currentCaller,
                     PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,

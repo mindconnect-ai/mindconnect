@@ -15,8 +15,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
@@ -56,7 +56,7 @@ class MixedPersistenceDemoTest {
         DataSourceSetting traces = DemoDatabase.freshSchema();
         PluginRegistry registry = new DefaultPluginRegistry();
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .chatGateway(ANSWERING).defaultModel("fast")
                 .dataDirectory(data)
                 .registry(registry)
@@ -64,7 +64,7 @@ class MixedPersistenceDemoTest {
                 .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
                 .setting("traces", traces)
                 .build()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {
@@ -86,14 +86,14 @@ class MixedPersistenceDemoTest {
     void the_traces_alone_go_to_files() {
         PluginRegistry registry = new DefaultPluginRegistry();
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .chatGateway(ANSWERING).defaultModel("fast")
                 .dataDirectory(data)
                 .registry(registry)
                 .setting(PersistenceSetting.of(Persistence.MEMORY))
                 .setting("llm-traces", PersistenceSetting.of(Persistence.FILE))
                 .build()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {

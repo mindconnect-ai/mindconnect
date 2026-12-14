@@ -30,7 +30,7 @@ import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 /**
  * A running turn over REST: what a message said into it became is the caller's to read, what waits
@@ -42,7 +42,7 @@ class RunningTurnApiControllerTest {
     private final TestCallers callers = new TestCallers();
     private final SessionFixture sessions = new SessionFixture();
     private final ManagedSessionHandle session = mock(ManagedSessionHandle.class);
-    private final ScopedManagement scopedManagement = mock(ScopedManagement.class);
+    private final ManagementRuntime scopedManagement = mock(ManagementRuntime.class);
     private MockMvc mvc;
     private SessionId alices;
 

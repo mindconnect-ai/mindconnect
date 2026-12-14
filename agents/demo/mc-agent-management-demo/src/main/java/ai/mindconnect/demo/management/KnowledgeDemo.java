@@ -14,8 +14,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -60,7 +60,7 @@ public final class KnowledgeDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                                 .withApiKey(System.getenv("OPENAI_API_KEY")),
                         LlmConfig.of("embeddings", StandardLlmModelProvider.OPENAI, "text-embedding-3-small")
@@ -74,7 +74,7 @@ public final class KnowledgeDemo {
     }
 
     /** Writes the handbook into the store in chunks of up to 60 tokens; returns how many chunks it has. */
-    static long index(ManagementRuntime runtime) {
+    static long index(LocalManagementRuntime runtime) {
         VectorStore handbook = runtime.get(VectorStoreService.class).getOrCreate(STORE, VectorStoreSpec.of());
         // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
         TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
@@ -85,8 +85,8 @@ public final class KnowledgeDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static String run(ManagementRuntime managementRuntime) {
-        ScopedManagement ada = managementRuntime.in(Scope.local().withUser(ADA));
+    static String run(LocalManagementRuntime managementRuntime) {
+        ManagementRuntime ada = managementRuntime.in(Scope.local().withUser(ADA));
         ada.agentManagement().create(ManagedAgent.of(HELPDESK));
         try (ManagedSessionHandle session = ada.openSession(HELPDESK.name())) {
             System.out.println("> " + QUESTION);

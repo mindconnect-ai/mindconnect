@@ -12,7 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 
 /** What {@link GrantsDemo} claims, with a model the test speaks for: helpdesk is support's, writer everybody's. */
 class GrantsDemoTest {
@@ -25,7 +25,7 @@ class GrantsDemoTest {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         PrintStream out = System.out;
         System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .modelGateway(new ScriptedModel().alwaysAnswer("Use the reset link.")).dataDirectory(data).build()) {
             GrantsDemo.run(runtime);
         } finally {

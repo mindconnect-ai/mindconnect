@@ -8,7 +8,6 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.session.builder.RuntimeSessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -50,12 +49,8 @@ final class TestSessionHandles {
 
     /** A management runtime that opens every session as {@link #handle}, in whatever scope it is asked in. */
     static ManagementRuntime runtime(PluginRegistry registry) {
-        ScopedManagement scoped = only(ScopedManagement.class, (method, args) -> switch (method.getName()) {
-            case "openExistingSession" -> Optional.of(managed(handle(registry, (SessionId) args[0])));
-            default -> throw new UnsupportedOperationException(method.getName());
-        });
         return only(ManagementRuntime.class, (method, args) -> switch (method.getName()) {
-            case "in", "current" -> scoped;
+            case "openExistingSession" -> Optional.of(managed(handle(registry, (SessionId) args[0])));
             default -> throw new UnsupportedOperationException(method.getName());
         });
     }

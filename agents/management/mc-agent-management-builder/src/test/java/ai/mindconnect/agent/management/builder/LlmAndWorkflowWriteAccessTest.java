@@ -23,7 +23,7 @@ import ai.mindconnect.namespace.access.check.AccessCheckedLlmConfigRepository;
 import ai.mindconnect.namespace.access.check.AccessCheckedLlmPriceRepository;
 import ai.mindconnect.namespace.access.check.AccessCheckedWorkflowRepository;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -61,7 +61,7 @@ class LlmAndWorkflowWriteAccessTest {
     Path dir;
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private ThreadBoundScopeSupplier scope;
     private LlmConfigService configs;
     private LlmConfigRepository configStore;

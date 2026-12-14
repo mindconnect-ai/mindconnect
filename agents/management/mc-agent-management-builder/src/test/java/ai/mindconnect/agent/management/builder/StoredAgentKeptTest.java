@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -65,7 +65,7 @@ class StoredAgentKeptTest {
     @Test
     void a_turn_submitted_to_the_turn_service_runs_on_the_definition_the_session_began_with() throws InterruptedException {
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             ManagedAgent stored = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "any")
@@ -90,7 +90,7 @@ class StoredAgentKeptTest {
 
     @Test
     void a_turn_run_through_the_session_runtime_runs_on_the_definition_the_session_began_with() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             ManagedAgent stored = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "model-one")
@@ -116,7 +116,7 @@ class StoredAgentKeptTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(ToolFactory.class, ToolFactory.of(
                 Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found")));
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             ManagedAgent stored = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "any")
@@ -138,7 +138,7 @@ class StoredAgentKeptTest {
     @Test
     void a_session_stored_when_it_followed_its_agent_is_read_and_takes_the_agent_as_it_is_at_its_next_turn()
             throws Exception {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             ManagedAgent stored = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("helper", "any")
@@ -174,7 +174,7 @@ class StoredAgentKeptTest {
     @Test
     void a_session_without_an_agent_is_refused_where_its_turn_is_submitted_and_so_is_one_that_is_not_there() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             SessionId agentless = SessionId.of("agentless");
             registry.get(SessionRepository.class).insert(new Session(agentless, ADA, Optional.empty(), null,
@@ -188,11 +188,11 @@ class StoredAgentKeptTest {
         }
     }
 
-    private static Optional<SessionAgent.Outdated> outdated(ManagementRuntime runtime, SessionId session) {
+    private static Optional<SessionAgent.Outdated> outdated(LocalManagementRuntime runtime, SessionId session) {
         return runtime.in(Scope.local()).sessionManagement().getSession(session).agent().orElseThrow().outdated();
     }
 
-    private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {
+    private static void edit(LocalManagementRuntime runtime, ManagedAgent stored, String instructions) {
         ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgentById(stored.id()).orElseThrow();
         runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                 agent.definition().withInstructions(instructions)));

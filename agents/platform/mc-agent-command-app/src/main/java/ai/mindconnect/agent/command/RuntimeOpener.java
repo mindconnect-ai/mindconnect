@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -48,7 +48,7 @@ final class RuntimeOpener {
      * @throws CommandException with {@link ExitCode#IN_USE} when the data directory is still held by
      *                          another process once {@code wait} is over
      */
-    ManagementRuntime open(Path home, Duration wait, boolean turn) {
+    LocalManagementRuntime open(Path home, Duration wait, boolean turn) {
         Instant deadline = Instant.now().plus(wait);
         while (true) {
             try {
@@ -83,7 +83,7 @@ final class RuntimeOpener {
      * that runs a turn, so queued work is not started and cut off; approvals wait as long as the call
      * says, because a later process answers them.
      */
-    private ManagementRuntime build(Path home, boolean turn) {
+    private LocalManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
                 .registry(registry)
                 .home(home)
@@ -98,7 +98,7 @@ final class RuntimeOpener {
     }
 
     /** Uses every store the commands use and the start did not once, which takes its lock; closes the runtime when one is held elsewhere. */
-    private ManagementRuntime claimed(ManagementRuntime runtime) {
+    private LocalManagementRuntime claimed(LocalManagementRuntime runtime) {
         try {
             runtime.in(Scope.local()).sessionManagement().getSessions(SessionSpec.LOCAL_USER);
             runtime.namespaceService().getNamespaces();

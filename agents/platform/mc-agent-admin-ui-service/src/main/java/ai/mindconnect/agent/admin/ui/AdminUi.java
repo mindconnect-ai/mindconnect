@@ -9,7 +9,7 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -36,7 +36,7 @@ public final class AdminUi implements AutoCloseable {
     private final NamespaceAdminUi namespaceAdminUi;
 
     public AdminUi(AdminUiInput input) {
-        ManagementRuntime runtime = input.runtime();
+        LocalManagementRuntime runtime = input.runtime();
         ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         NamespaceService namespaceService = runtime.namespaceService();
 

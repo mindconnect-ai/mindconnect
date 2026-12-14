@@ -13,12 +13,12 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * The smallest Spring Boot application with an agent. The reader learns what the starter bundle
- * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code ScopedManagement} bean, the
+ * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code ManagementRuntime} bean, the
  * management runtime seen from the scope of the calling thread, among others — and the few things the application still says itself: the properties in
  * {@code application.yaml}: no web server, the stores in memory, a data directory outside the working
  * directory, and the model under {@code mindconnect.llm.configs}, its key a reference to
@@ -53,11 +53,11 @@ public class SpringBootDemo {
     }
 
     /**
-     * The {@code ScopedManagement} bean works in the scope the calling thread carries — in a web request
+     * The {@code ManagementRuntime} bean works in the scope the calling thread carries — in a web request
      * the one the server bound, here the application's one namespace, {@code local}.
      */
     @Bean
-    CommandLineRunner askOnce(ScopedManagement management) {
+    CommandLineRunner askOnce(ManagementRuntime management) {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                     .withDescription("Answers briefly.")

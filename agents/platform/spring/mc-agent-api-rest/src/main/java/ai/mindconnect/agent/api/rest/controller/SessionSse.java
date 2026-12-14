@@ -59,7 +59,7 @@ final class SessionSse implements AutoCloseable {
     SseEmitter userEvents(UserId user) {
         SseEmitter emitter = new SseEmitter(0L);
         var attachedSent = new CountDownLatch(1);
-        var subscription = runtime.current().sessionManagement().listen(user, event -> {
+        var subscription = runtime.sessionManagement().listen(user, event -> {
             try {
                 attachedSent.await();
                 send(emitter, UserEventFrame.of(event));
@@ -112,7 +112,7 @@ final class SessionSse implements AutoCloseable {
         } finally {
             attachedSent.countDown();
         }
-        var deleted = runtime.current().sessionManagement().listen(owner, event -> {
+        var deleted = runtime.sessionManagement().listen(owner, event -> {
             if (event instanceof SessionLifecycleEvent.Deleted gone && gone.sessionId().equals(id)) {
                 heartbeat.end(emitter);
             }

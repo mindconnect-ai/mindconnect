@@ -7,7 +7,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 
 /**
@@ -24,20 +24,20 @@ final class SessionListingService {
 
     /** The caller's own. */
     List<SessionSummary> ownSessions(AgentId agentId, UserId caller) {
-        ScopedManagement management = callerAccess.managementOf(caller);
+        ManagementRuntime management = callerAccess.managementOf(caller);
         return summariesOf(management.sessionManagement().getSessions(caller, agentId), management);
     }
 
     /** Every user's, as far as the caller may see other users' sessions; their own otherwise. */
     List<SessionSummary> everyUsersSessions(AgentId agentId, UserId caller) {
         if (!callerAccess.maySeeOtherUsersData(caller)) return ownSessions(agentId, caller);
-        ScopedManagement management = callerAccess.managementOf(caller);
+        ManagementRuntime management = callerAccess.managementOf(caller);
         return summariesOf(management.sessionManagement().getSessions().stream()
                 .filter(session -> session.agentId().filter(agentId::equals).isPresent())
                 .toList(), management);
     }
 
-    private static List<SessionSummary> summariesOf(List<ManagedSession> sessions, ScopedManagement management) {
+    private static List<SessionSummary> summariesOf(List<ManagedSession> sessions, ManagementRuntime management) {
         return sessions.stream()
                 .map(session -> SessionSummary.of(session, management.openExistingSession(session.id())
                         .flatMap(ManagedSessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn)))

@@ -37,7 +37,7 @@ public class AgentToolTestUiService {
 
     public AgentToolTestUiService(ManagementRuntime runtime, ToolRegistry toolRegistry, ToolTestService toolTestService,
                                   JsonMapperFactory json) {
-        this.agentManagement = runtime.current().agentManagement();
+        this.agentManagement = runtime.agentManagement();
         this.toolRegistry = toolRegistry;
         this.toolTestService = toolTestService;
         this.json = json.create();

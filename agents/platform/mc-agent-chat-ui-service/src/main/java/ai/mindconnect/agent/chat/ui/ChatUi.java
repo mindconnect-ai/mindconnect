@@ -34,7 +34,7 @@ import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
@@ -67,7 +67,7 @@ public final class ChatUi implements AutoCloseable {
     private final DictationUiService dictationUiService;
 
     public ChatUi(ChatUiInput input) {
-        ManagementRuntime runtime = input.runtime();
+        LocalManagementRuntime runtime = input.runtime();
         ChatRuntime chatRuntime = ChatRuntime.of(runtime);
         SessionManagement sessionManagement = chatRuntime.sessionManagement();
         AgentManagement agentManagement = chatRuntime.agentManagement();

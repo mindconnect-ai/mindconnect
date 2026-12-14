@@ -10,6 +10,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -25,15 +26,15 @@ import ai.mindconnect.namespace.domain.Email;
  */
 public final class AccessEditingService {
 
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
     /** The scope worked in where {@link #in} fixed one; the calling thread's at each call otherwise. */
     private final Optional<Scope> fixedScope;
 
-    public AccessEditingService(ManagementRuntime runtime) {
+    public AccessEditingService(LocalManagementRuntime runtime) {
         this(runtime, Optional.empty());
     }
 
-    private AccessEditingService(ManagementRuntime runtime, Optional<Scope> fixedScope) {
+    private AccessEditingService(LocalManagementRuntime runtime, Optional<Scope> fixedScope) {
         this.runtime = runtime;
         this.fixedScope = fixedScope;
     }
@@ -44,7 +45,7 @@ public final class AccessEditingService {
      */
     public AccessEditingService in(Namespace namespace, UserId caller) {
         return new AccessEditingService(runtime,
-                Optional.of(runtime.current().scope().withNamespace(namespace).withUser(caller)));
+                Optional.of(runtime.scopeSupplier().get().withNamespace(namespace).withUser(caller)));
     }
 
     /** Every group of the namespace, by name. */
@@ -114,7 +115,7 @@ public final class AccessEditingService {
     }
 
     private AccessManagement access() {
-        return fixedScope.map(runtime::in).orElseGet(runtime::current).accessManagement();
+        return fixedScope.map(runtime::in).orElse(runtime).accessManagement();
     }
 
     private static Group group(String name, Set<Email> members) {

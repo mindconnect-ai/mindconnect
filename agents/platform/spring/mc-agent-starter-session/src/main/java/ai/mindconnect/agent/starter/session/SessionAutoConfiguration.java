@@ -33,8 +33,7 @@ import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
@@ -244,7 +243,7 @@ public class SessionAutoConfiguration {
 
         // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
         // unless mindconnect.migrations.enabled says otherwise.
-        ManagementRuntime runtime = builder.build();
+        LocalManagementRuntime runtime = builder.build();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope.home().isEmpty() ? "per call"
                         : environment.getProperty("mindconnect.namespace", "local"));
@@ -330,19 +329,13 @@ public class SessionAutoConfiguration {
                         .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
     }
 
-    /** The management runtime; the application runtime closes it. */
-    @Bean(destroyMethod = "")
-    ManagementRuntime managementRuntime(ApplicationRuntime runtime) {
-        return runtime.managementRuntime();
-    }
-
     /**
-     * The management runtime seen from the scope of the calling thread ({@link ManagementRuntime#current()}):
-     * in a web request the scope the server's filter bound, else the runtime's own.
+     * The management runtime; the application runtime closes it. Its services act for the scope of the
+     * calling thread: in a web request the one the server's filter bound, else the runtime's own.
      */
-    @Bean
-    ScopedManagement scopedManagement(ManagementRuntime runtime) {
-        return runtime.current();
+    @Bean(destroyMethod = "")
+    LocalManagementRuntime managementRuntime(ApplicationRuntime runtime) {
+        return runtime.managementRuntime();
     }
 
     /** The registry the runtime's plugins were installed in, started; the application runtime closes it. */

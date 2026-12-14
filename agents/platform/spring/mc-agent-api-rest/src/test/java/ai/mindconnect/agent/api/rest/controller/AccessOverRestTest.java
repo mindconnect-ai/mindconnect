@@ -14,8 +14,8 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -81,7 +81,7 @@ class AccessOverRestTest {
     private final TestCallers callers = new TestCallers();
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private MockMvc mvc;
     private ManagedAgent helper;
     private ManagedAgent bankBot;
@@ -95,14 +95,14 @@ class AccessOverRestTest {
         for (UserId user : List.of(ALICE, BOB, CEO)) {
             namespaces.invite(ACME, CAROL, namespaces.actor(user).address().orElseThrow(), NamespaceRole.USER);
         }
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         helper = carol.agentManagement().create(agent("helper"));
         bankBot = carol.agentManagement().create(agent("bank_bot"));
         carol.accessManagement().setGrants(AccessResource.Agent.of("bank_bot"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(
-                runtime.current(),
+                runtime,
                 org.mockito.Mockito.mock(TurnFrameStream.class),
                 registry, new SessionStarter(registry),
                 new SessionAttachmentService(new FilesystemFileStore(dir.resolve("files"),

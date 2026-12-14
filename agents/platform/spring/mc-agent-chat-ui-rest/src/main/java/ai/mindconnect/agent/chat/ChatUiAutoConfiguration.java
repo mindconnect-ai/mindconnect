@@ -5,7 +5,7 @@ import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentServ
 import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
@@ -27,7 +27,7 @@ import java.util.Optional;
 public class ChatUiAutoConfiguration {
 
     @Bean
-    ChatUi chatUi(ManagementRuntime runtime, LlmConfigService llmConfigService,
+    ChatUi chatUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
                   SessionAttachmentService sessionAttachmentService, SessionChatStoreService sessionChatStoreService,
                   PluginRegistry registry,
                   ObjectProvider<EnvVarResolver> environment, ObjectProvider<ChatHost> chatHost,

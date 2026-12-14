@@ -7,8 +7,9 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiForm;
@@ -18,6 +19,7 @@ import ai.mindconnect.ui.model.UiToast;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -26,10 +28,10 @@ import java.util.stream.Stream;
  */
 public final class ChatDirectoryDialog {
 
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
     private final ChatComposer composer;
 
-    public ChatDirectoryDialog(ManagementRuntime runtime, ChatComposer composer) {
+    public ChatDirectoryDialog(LocalManagementRuntime runtime, ChatComposer composer) {
         this.runtime = runtime;
         this.composer = composer;
     }
@@ -105,8 +107,9 @@ public final class ChatDirectoryDialog {
                 DirectoryPickerComponent.form(session.id(), session, chat.getOwnDirectory(), listing)));
     }
 
-    /** The folders the chat's owner may pick from, in the namespace the chat is open in. */
+    /** The folders the chat's owner may pick from, in the namespace of the request. */
     private WorkingDirectoryBrowser ownersFolders(ManagedSessionHandle chat, ManagedSession session) {
-        return runtime.in(chat.scope().withUser(session.userId())).workingDirectoryBrowser();
+        Supplier<Scope> acting = runtime.scopeSupplier();
+        return runtime.in(acting.get().withUser(session.userId())).workingDirectoryBrowser();
     }
 }

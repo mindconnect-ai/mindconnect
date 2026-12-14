@@ -154,6 +154,6 @@ public final class AgentEditingService {
     }
 
     private AgentManagement agents() {
-        return runtime.current().agentManagement();
+        return runtime.agentManagement();
     }
 }

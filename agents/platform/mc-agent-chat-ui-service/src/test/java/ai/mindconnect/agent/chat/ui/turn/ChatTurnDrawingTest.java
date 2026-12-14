@@ -45,7 +45,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -120,7 +120,7 @@ class ChatTurnDrawingTest {
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
     private ChatStreamBusRegistry streamBusRegistry;
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private final UiSession uiSession = UiSession.inMemory();
     private ChatUiFixture fixture;
     private TurnUiService turn;

@@ -1,0 +1,30 @@
+package ai.mindconnect.agent.management.port.in;
+
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.common.Facade;
+
+/**
+ * The {@link ManagementRuntime} that runs in the process and owns the installation. Its services act for
+ * whoever is bound on the calling thread ({@link #scopeSupplier()}), or for its home scope where nobody
+ * is; {@link #in} hands out a view that acts for one fixed scope on any thread. Closing it closes the
+ * installation.
+ */
+@Facade
+public interface LocalManagementRuntime extends ManagementRuntime {
+
+    /**
+     * Who acts on the calling thread, and how a body is run as someone else
+     * ({@link ThreadBoundScopeSupplier#runIn}, {@link ThreadBoundScopeSupplier#callIn}): the one supplier
+     * the runtime and its plugins read.
+     */
+    ThreadBoundScopeSupplier scopeSupplier();
+
+    /**
+     * This runtime acting for {@code scope} on whatever thread it is called: every service it hands out
+     * binds the scope around each call. Closing the view closes nothing.
+     *
+     * @throws IllegalStateException if the runtime is fixed to another namespace
+     */
+    ManagementRuntime in(Scope scope);
+}

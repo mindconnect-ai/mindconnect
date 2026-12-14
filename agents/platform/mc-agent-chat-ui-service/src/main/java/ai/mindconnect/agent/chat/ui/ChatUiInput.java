@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui;
 
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * services, the tools the plugins offer — and, left null, the environment of the process,
  * no host links, no connections and no voice.
  */
-public record ChatUiInput(ManagementRuntime runtime, LlmConfigService llmConfigService,
+public record ChatUiInput(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
                           SessionAttachmentService sessionAttachmentService,
                           SessionChatStoreService sessionChatStoreService,
                           Supplier<Set<String>> offeredPluginTools,

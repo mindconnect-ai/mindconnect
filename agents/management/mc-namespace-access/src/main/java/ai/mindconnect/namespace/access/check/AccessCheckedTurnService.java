@@ -153,6 +153,20 @@ final class AccessCheckedTurnService implements TurnService {
         turnService.cancel(turnId);
     }
 
+    /** Needs {@link AccessAction#WRITE} on the session, whether or not a turn is underway. */
+    @Override
+    public Optional<TurnId> cancel(SessionId sessionId) {
+        sessionGuard.require(sessionId, AccessAction.WRITE);
+        return turnService.cancel(sessionId);
+    }
+
+    /** Needs {@link AccessAction#WRITE} on the session, whether or not a turn is underway. */
+    @Override
+    public Optional<TurnId> steer(SessionId sessionId, String text) {
+        sessionGuard.require(sessionId, AccessAction.WRITE);
+        return turnService.steer(sessionId, text);
+    }
+
     /**
      * Lets the call on the turn pass where the current work may do {@code action} with its session, or where
      * there is no such turn.

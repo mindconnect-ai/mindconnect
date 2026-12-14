@@ -10,8 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -35,13 +35,13 @@ class ManagementBundleTest {
         UserId anna = UserId.of("anna");
         Scope acme = Scope.of(new Namespace("acme"), anna);
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey("not-used"))
                 .dataDirectory(data)
                 .build()) {
             runtime.namespaceService().create("acme", "Acme", anna);
-            ScopedManagement inAcme = runtime.in(acme);
+            ManagementRuntime inAcme = runtime.in(acme);
             inAcme.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
                     .withDescription("Answers for Acme.")
                     .withInstructions("You work for Acme.")));

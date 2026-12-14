@@ -68,7 +68,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -154,8 +154,8 @@ class SessionApiControllerStreamTest {
     }
 
     /** The session runtime's handles as the management runtime in the request's scope hands them out. */
-    private static ScopedManagement sessionsOf(SessionRuntime runtime) {
-        ScopedManagement scoped = mock(ScopedManagement.class);
+    private static ManagementRuntime sessionsOf(SessionRuntime runtime) {
+        ManagementRuntime scoped = mock(ManagementRuntime.class);
         when(scoped.openExistingSession(any())).thenAnswer(call -> runtime.openExistingSession(call.getArgument(0))
                 .map(handle -> mock(ManagedSessionHandle.class, org.mockito.AdditionalAnswers.delegatesTo(handle))));
         return scoped;

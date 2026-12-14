@@ -18,7 +18,7 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -28,7 +28,7 @@ import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -69,13 +69,13 @@ public final class ManagedSubAgentDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
                 .tool(MethodTool.of(ManagedSubAgentDemo::archiveSearch))
                 .build()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
             ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "gpt-6-luna")
                     .withDescription("Looks things up in the archive of the company Nordlicht.")
                     .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")

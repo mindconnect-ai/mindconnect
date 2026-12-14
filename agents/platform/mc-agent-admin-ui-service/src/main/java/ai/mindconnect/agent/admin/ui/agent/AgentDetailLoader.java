@@ -48,8 +48,8 @@ public class AgentDetailLoader {
         this.toolRegistry = toolRegistry;
         this.pluginTools = pluginTools;
         this.ownership = ownership;
-        this.agentManagement = runtime.current().agentManagement();
-        this.sessionManagement = runtime.current().sessionManagement();
+        this.agentManagement = runtime.agentManagement();
+        this.sessionManagement = runtime.sessionManagement();
         this.memoryTabService = memoryTabService;
         this.toolJson = json.create();
     }

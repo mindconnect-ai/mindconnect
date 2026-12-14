@@ -17,7 +17,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
@@ -54,7 +54,7 @@ public class SessionApiService {
      * @throws IllegalArgumentException for an agent that does not exist or a directory the caller may not have
      */
     public SessionSummary startSession(StartSessionRequest request, UserId caller) {
-        ScopedManagement management = callerAccess.managementOf(caller);
+        ManagementRuntime management = callerAccess.managementOf(caller);
         AgentId agentId = AgentId.of(request.agentId());
         ManagedAgent agent = management.agentManagement().findAgentById(agentId)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));

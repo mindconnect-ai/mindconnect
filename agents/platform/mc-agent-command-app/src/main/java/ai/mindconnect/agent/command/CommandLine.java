@@ -8,7 +8,7 @@ import java.util.Map;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
@@ -46,7 +46,7 @@ final class CommandLine {
             Command command = entry.reader().apply(new Arguments(
                     options.rest().subList(entry.words().size(), options.rest().size())));
             RuntimeOpener opener = new RuntimeOpener(model, options.approvalTimeLimit());
-            try (ManagementRuntime runtime = opener.open(options.home(), options.lockWait(), command.runsTurn())) {
+            try (LocalManagementRuntime runtime = opener.open(options.home(), options.lockWait(), command.runsTurn())) {
                 CommandResult result = command.execute(new CommandContext(runtime, opener.registry(), opener.defaultModel(),
                         options.home(), workingDirectory,
                         options.json(), out, options.backgroundWait()));

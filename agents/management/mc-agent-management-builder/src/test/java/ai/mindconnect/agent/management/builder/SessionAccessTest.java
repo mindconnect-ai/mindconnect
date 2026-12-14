@@ -26,8 +26,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -61,18 +61,18 @@ class SessionAccessTest {
 
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
 
-    private ManagementRuntime runtime(Plugin... plugins) {
+    private LocalManagementRuntime runtime(Plugin... plugins) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class);
         for (Plugin plugin : plugins) {
             builder.plugin(plugin);
         }
-        ManagementRuntime runtime = builder.build();
+        LocalManagementRuntime runtime = builder.build();
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
         return runtime;
     }
 
-    private static SessionId annasSession(ManagementRuntime runtime) {
+    private static SessionId annasSession(LocalManagementRuntime runtime) {
         try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ASSISTANT))) {
             session.ask("Hello?");
             return session.sessionId();
@@ -81,9 +81,9 @@ class SessionAccessTest {
 
     @Test
     void another_users_session_is_not_found_not_listed_and_not_touched_as_if_it_did_not_exist() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionId annas = annasSession(runtime);
-            ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+            ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
             SessionManagement sessions = ben.sessionManagement();
 
             assertThat(ben.openExistingSession(annas)).isEmpty();
@@ -107,8 +107,8 @@ class SessionAccessTest {
 
     @Test
     void a_user_opens_no_session_for_another_user_and_hears_no_other_users_sessions() {
-        try (ManagementRuntime runtime = runtime()) {
-            ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+        try (LocalManagementRuntime runtime = runtime()) {
+            ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
 
             // Every door answers alike: the view opens through the session management, which refuses.
             assertThatThrownBy(() -> ben.openSession(SessionSpec.of(ANNA, ASSISTANT)))
@@ -123,9 +123,9 @@ class SessionAccessTest {
 
     @Test
     void the_owner_does_everything_with_their_own_session() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionId annas = annasSession(runtime);
-            ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+            ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
 
             assertThat(anna.sessionManagement().getSessions()).extracting(ManagedSession::id).containsExactly(annas);
             assertThat(anna.sessionManagement().rename(annas, "Mine").title()).contains("Mine");
@@ -139,9 +139,9 @@ class SessionAccessTest {
 
     @Test
     void the_namespace_admin_reads_and_deletes_another_users_session_but_does_not_write_it() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionId annas = annasSession(runtime);
-            ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+            ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
             SessionManagement sessions = carol.sessionManagement();
 
             assertThat(sessions.getSessions()).extracting(ManagedSession::id).containsExactly(annas);
@@ -164,7 +164,7 @@ class SessionAccessTest {
 
     @Test
     void a_turn_handle_of_a_scope_that_may_only_read_reads_and_waits_but_changes_nothing() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             TurnId annasTurn;
             try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ASSISTANT))) {
                 annasTurn = session.run(SessionTurnRequest.text("Hello?")).id();
@@ -193,12 +193,12 @@ class SessionAccessTest {
 
     @Test
     void with_the_setting_on_the_admin_also_writes_another_users_session() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
                 .setting(AccessPlugin.ADMIN_WRITES_FOREIGN_SESSIONS, true).build()) {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             SessionId annas = annasSession(runtime);
-            ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+            ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
 
             assertThat(carol.sessionManagement().rename(annas, "Checked").title()).contains("Checked");
             try (ManagedSessionHandle session = carol.openExistingSession(annas).orElseThrow()) {
@@ -211,9 +211,9 @@ class SessionAccessTest {
 
     @Test
     void a_scope_without_a_user_is_the_system_and_reaches_every_session() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionId annas = annasSession(runtime);
-            ScopedManagement system = runtime.in(Scope.system(ACME));
+            ManagementRuntime system = runtime.in(Scope.system(ACME));
 
             assertThat(system.sessionManagement().getSessions()).extracting(ManagedSession::id).containsExactly(annas);
             assertThat(system.sessionManagement().rename(annas, "By a job").title()).contains("By a job");
@@ -228,12 +228,12 @@ class SessionAccessTest {
     void in_the_open_default_namespace_every_user_sees_their_own_sessions_alone_unless_the_setting_says_otherwise() {
         Scope anna = Scope.of(Namespace.DEFAULT, ANNA);
         Scope ben = Scope.of(Namespace.DEFAULT, BEN);
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             SessionId annas = runtime.in(anna).openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
             assertThat(runtime.in(ben).openExistingSession(annas)).isEmpty();
         }
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
                 .setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, true).build()) {
             SessionId annas = runtime.in(anna).openSession(SessionSpec.of(ASSISTANT)).sessionId();
@@ -245,7 +245,7 @@ class SessionAccessTest {
     @Test
     void every_decision_is_told_to_the_listeners_with_whether_it_reached_another_users_session() {
         List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
-        try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+        try (LocalManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
                 registry.contribute(AccessAuditListener.class, decisions::add)))) {
             SessionId annas = annasSession(runtime);
             decisions.clear();
@@ -268,7 +268,7 @@ class SessionAccessTest {
     @Test
     void opening_a_session_that_exists_asks_the_policy_once_and_each_read_through_the_handle_asks_the_turn_service_again() {
         List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
-        try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+        try (LocalManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
                 registry.contribute(AccessAuditListener.class, decisions::add)))) {
             SessionId annas = annasSession(runtime);
             decisions.clear();
@@ -290,7 +290,7 @@ class SessionAccessTest {
     @Test
     void a_policy_a_plugin_provides_replaces_the_default_one() {
         AccessPolicy nobodyButTheSystem = (who, action, what) -> who.isSystem();
-        try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
+        try (LocalManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
                 registry.provide(AccessPolicy.class, () -> nobodyButTheSystem)))) {
             SessionId opened = runtime.in(Scope.system(ACME)).sessionManagement().createSession(SessionSpec.of(ANNA, ASSISTANT)).id();
 

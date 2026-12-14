@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -19,7 +18,7 @@ import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
- * One listener on every session of a user in one namespace ({@link ScopedManagement#listen}). It
+ * One listener on every session of a user in one namespace ({@link ai.mindconnect.agent.management.port.in.ManagementRuntime#listen}). It
  * hears the user's lifecycle as the session management tells it, and puts a listener of the turns
  * on each of the user's sessions at the top of a tree: the ones there are when it starts, each one
  * whose opening it is told, and — before the first turn can run — each one the runtime opens itself.

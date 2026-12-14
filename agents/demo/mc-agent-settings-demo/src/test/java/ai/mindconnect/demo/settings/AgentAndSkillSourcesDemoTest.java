@@ -19,8 +19,8 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.management.skill.domain.Skill;
@@ -92,9 +92,9 @@ class AgentAndSkillSourcesDemoTest {
         for (Object setting : settings) {
             builder.setting(setting);
         }
-        try (ManagementRuntime runtime = builder.build()) {
+        try (LocalManagementRuntime runtime = builder.build()) {
             // The stored ones: an agent and two skills, one with the name of a project's skill.
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
             ManagedAgent lead = ada.agentManagement().create(ManagedAgent.of(LEAD));
             SkillRepository skills = registry.get(SkillRepository.class);
             skills.save(Skill.create("glossary", "The words of the company", "Use the glossary.", List.of()));

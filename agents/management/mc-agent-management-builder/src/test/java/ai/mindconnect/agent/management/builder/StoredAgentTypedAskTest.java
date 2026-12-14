@@ -23,7 +23,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.scope.Scope;
@@ -46,7 +46,7 @@ class StoredAgentTypedAskTest {
     private final Tool searchInvoices = Tool.of("search_invoices", "Searches the invoices.",
             Schema.object().prop("query", Schema.string()).require("query"), arguments -> "Nordlicht: paid");
 
-    private ManagementRuntime runtime() {
+    private LocalManagementRuntime runtime() {
         return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).tool(searchInvoices)
                 .without(SessionTitleGeneratorPlugin.class).build();
     }
@@ -59,7 +59,7 @@ class StoredAgentTypedAskTest {
         model.callTool("search_invoices", Map.of("query", "Nordlicht")).callTool(TurnHistory.ANSWER_TOOL, given);
         ManagedSession session;
 
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             ManagedAgent clerk = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")
@@ -72,7 +72,7 @@ class StoredAgentTypedAskTest {
 
             assertThat(invoice).isEqualTo(new Invoice("Nordlicht", Verdict.PAID));
         }
-        try (ManagementRuntime restarted = runtime()) {
+        try (LocalManagementRuntime restarted = runtime()) {
             List<TurnMessage> messages = SessionRuntimeUnderneath.of(restarted).sessionService().getMessages(session.id());
 
             assertThat(messages.getLast().text()).isEqualTo("{\"supplier\":\"Nordlicht\",\"verdict\":\"PAID\"}");
@@ -84,7 +84,7 @@ class StoredAgentTypedAskTest {
     void a_turn_that_does_not_give_the_answer_is_thrown_as_failed() {
         model.answer("Paid, I think.").answer("Paid.");
 
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             ManagedAgent clerk = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")));

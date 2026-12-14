@@ -7,8 +7,8 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.in.PrincipalResolver;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
@@ -29,14 +29,14 @@ import java.util.Optional;
  *
  * <p>This class guards the outer boundary, the callers that come in over REST and the UIs, so without a policy — a
  * host that wires only some services — a caller reaches only what is theirs. That is deliberately stricter than the runtime's
- * {@link ai.mindconnect.agent.management.port.in.ScopedManagement#accessGuard()}, which allows everything without the
+ * {@link ai.mindconnect.agent.management.port.in.ManagementRuntime#accessGuard()}, which allows everything without the
  * access plugin because it serves code inside the process.
  */
 public class CallerAccess {
 
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
 
-    public CallerAccess(ManagementRuntime runtime) {
+    public CallerAccess(LocalManagementRuntime runtime) {
         this.runtime = runtime;
     }
 
@@ -72,7 +72,7 @@ public class CallerAccess {
      * caller's behalf, with the request's token groups only where the caller is the request's user — the scope the
      * policy is asked about the caller in.
      */
-    public ScopedManagement managementOf(UserId caller) {
+    public ManagementRuntime managementOf(UserId caller) {
         return runtime.in(scopeOf(caller));
     }
 
@@ -99,6 +99,6 @@ public class CallerAccess {
     }
 
     private Scope requestScope() {
-        return runtime.current().scope();
+        return runtime.scopeSupplier().get();
     }
 }
