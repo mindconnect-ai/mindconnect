@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.management.service;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -9,6 +8,9 @@ import java.util.function.Function;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
@@ -31,22 +33,23 @@ import ai.mindconnect.channel.ChannelRegistry;
  * <p>What the management itself does to a session is said through the runtime's publisher and
  * heard here like anything else, so a user is told once, whoever opened, renamed or deleted.
  *
- * <p>A user's listeners hear from now on, each on a thread of its own, so a slow one costs
- * whoever reports nothing. What is told lives in this object: a listener in another process
- * hears nothing.
+ * <p>A user's listeners hear the user's sessions of the namespace they listen in from now on, each on
+ * a thread of its own and in the scope of whoever listens, so a slow one costs whoever reports
+ * nothing. What is told lives in this object: a listener in another process hears nothing.
  */
 public final class SessionLifecycle implements SessionLifecycleListener {
 
-    private static final Duration IDLE = Duration.ofMinutes(10);
-
     private final SessionRepository sessionRepository;
+    private final ScopeSupplier scope;
     private final Function<SessionId, Optional<Turn>> unfinishedTurn;
     private final Function<SessionId, SessionStatus> status;
     private final SessionEventPublisher publisher;
     private final List<SessionCleanup> cleanups;
-    private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
+    /** A channel for each namespace and user someone listens to; gone with its last listener. */
+    private final ChannelRegistry channelRegistry = new ChannelRegistry();
 
     /**
+     * @param scope          where an event is told: the namespace current where it is said
      * @param unfinishedTurn the turn of a session that has not ended, if there is one
      * @param status         where a session and every session beneath it stand right now, as the
      *                       runtime's turn service reads it
@@ -54,10 +57,11 @@ public final class SessionLifecycle implements SessionLifecycleListener {
      *                       every contributed listener, this one included
      * @param cleanups       told before a session is deleted and once it is gone
      */
-    public SessionLifecycle(SessionRepository sessionRepository, Function<SessionId, Optional<Turn>> unfinishedTurn,
-                            Function<SessionId, SessionStatus> status,
+    public SessionLifecycle(SessionRepository sessionRepository, ScopeSupplier scope,
+                            Function<SessionId, Optional<Turn>> unfinishedTurn, Function<SessionId, SessionStatus> status,
                             SessionEventPublisher publisher, List<SessionCleanup> cleanups) {
         this.sessionRepository = sessionRepository;
+        this.scope = scope;
         this.unfinishedTurn = unfinishedTurn;
         this.status = status;
         this.publisher = publisher;
@@ -140,9 +144,35 @@ public final class SessionLifecycle implements SessionLifecycleListener {
         return now;
     }
 
+    /** The user's sessions in the current namespace, told in the current scope: that of whoever listens. */
     Subscription listen(UserId user, SessionLifecycleListener listener) {
-        var channel = channelRegistry.<SessionLifecycleEvent>channel(user.value());
-        return channel.subscribe(channel.lastSeq(), event -> listener.session(event.value()))::close;
+        Scope listening = scope.get();
+        String channelId = channelId(listening.namespace(), user);
+        Subscription subscribed;
+        synchronized (channelRegistry) {
+            var channel = channelRegistry.<SessionLifecycleEvent>channel(channelId);
+            subscribed = channel.subscribe(channel.lastSeq(),
+                    event -> scope.runIn(listening, () -> listener.session(event.value())))::close;
+        }
+        AtomicBoolean open = new AtomicBoolean(true);
+        return () -> {
+            if (open.compareAndSet(true, false)) {
+                subscribed.close();
+                synchronized (channelRegistry) {
+                    channelRegistry.find(channelId).filter(channel -> channel.subscriberCount() == 0)
+                            .ifPresent(channel -> channelRegistry.remove(channelId));
+                }
+            }
+        };
+    }
+
+    /** Whether someone listens to the user in the namespace; for a test. */
+    boolean hasListeners(Namespace namespace, UserId user) {
+        return channelRegistry.find(channelId(namespace, user)).isPresent();
+    }
+
+    private static String channelId(Namespace namespace, UserId user) {
+        return namespace.value() + "/" + user.value();
     }
 
     @Override
@@ -182,10 +212,14 @@ public final class SessionLifecycle implements SessionLifecycleListener {
         }
     }
 
-    /** Tells the user of a session at the top of its tree; nobody, for a session nobody owns. */
+    /**
+     * Tells the user of a session at the top of its tree, where they listen in the session's namespace —
+     * the one current while it is said; nobody, for a session nobody owns.
+     */
     private void tell(Session session, SessionLifecycleEvent event) {
         if (session.parentId().isEmpty() && session.userId() != null) {
-            channelRegistry.<SessionLifecycleEvent>channel(session.userId().value()).publish(event);
+            channelRegistry.<SessionLifecycleEvent>find(channelId(scope.namespace(), session.userId()))
+                    .ifPresent(channel -> channel.publish(event));
         }
     }
 }

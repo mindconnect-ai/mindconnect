@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import java.util.Optional;
 
 import java.time.Instant;
@@ -51,7 +52,7 @@ public final class ChatFixture {
      * it would say about a session nobody hears.
      */
     public static SessionLifecycle lifecycleWithoutTurns(SessionRepository stored) {
-        return new SessionLifecycle(stored, session -> Optional.empty(), session -> SessionStatus.IDLE,
+        return new SessionLifecycle(stored, ScopeSupplier.local(), session -> Optional.empty(), session -> SessionStatus.IDLE,
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {

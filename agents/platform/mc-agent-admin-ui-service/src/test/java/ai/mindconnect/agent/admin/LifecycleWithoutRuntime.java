@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,7 +23,7 @@ public final class LifecycleWithoutRuntime {
 
     public static SessionLifecycle over(SessionRepository sessions) {
         AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
-        SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
+        SessionLifecycle lifecycle = new SessionLifecycle(sessions, ScopeSupplier.local(), session -> Optional.empty(),
                 session -> SessionStatus.IDLE,
                 new SessionEventPublisher() {
                     @Override

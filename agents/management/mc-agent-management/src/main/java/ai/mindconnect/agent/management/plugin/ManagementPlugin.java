@@ -47,7 +47,7 @@ public final class ManagementPlugin implements Plugin {
         // Made on first use: the turn service is built once every plugin is installed. Its turns are read as the
         // system: the runtime's own work, behind the checks of whoever asked the session management.
         registry.provide(SessionLifecycle.class, () -> new SessionLifecycle(
-                registry.get(SessionRepository.class),
+                registry.get(SessionRepository.class), registry.get(ScopeSupplier.class),
                 session -> registry.get(ScopeSupplier.class).callAsSystem(() ->
                         registry.get(TurnService.class).findUnfinishedTurn(session)),
                 session -> registry.get(ScopeSupplier.class).callAsSystem(() ->

@@ -187,17 +187,18 @@ class UsersAndNamespacesTest {
     }
 
     @Test
-    void a_subscriber_hears_the_sessions_of_its_user_in_every_namespace_and_nobody_elses() throws InterruptedException {
+    void a_subscriber_hears_the_sessions_of_its_user_in_the_namespace_it_listens_in_and_nobody_elses()
+            throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             List<SessionId> heard = new CopyOnWriteArrayList<>();
-            try (Subscription subscription = runtime.get(SessionManagement.class).listen(ANNA,
-                    event -> heard.add(event.sessionId()))) {
-                Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
+            try (Subscription subscription = runtime.runIn(Scope.of(ACME, ANNA),
+                    () -> runtime.get(SessionManagement.class).listen(ANNA, event -> heard.add(event.sessionId())))) {
                 Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
                 Session bobInAcme = runtime.runIn(Scope.of(ACME, BOB), () -> asked(runtime, BOB));
-                awaitHeard(heard, annaInAcme.id(), annaInGlobex.id());
+                Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
+                awaitHeard(heard, annaInAcme.id());
 
-                assertThat(heard).contains(annaInAcme.id(), annaInGlobex.id()).doesNotContain(bobInAcme.id());
+                assertThat(heard).contains(annaInAcme.id()).doesNotContain(annaInGlobex.id(), bobInAcme.id());
             }
         }
     }

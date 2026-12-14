@@ -50,13 +50,13 @@ public final class SessionFixture {
     private final ManagementRuntime runtime = org.mockito.Mockito.mock(ManagementRuntime.class);
 
     public SessionFixture() {
-        var sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var sessions = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
         store = new DefaultSessionStore(sessions, messages);
         // A spy, so a test can look at what reached the management.
         // Without a runtime's hub: what the lifecycle says about a session, it hears itself.
         AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
-        SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
+        SessionLifecycle lifecycle = new SessionLifecycle(sessions, ScopeSupplier.local(), session -> Optional.empty(),
                 session -> SessionStatus.IDLE,
                 new SessionEventPublisher() {
                     @Override
@@ -71,7 +71,7 @@ public final class SessionFixture {
                 }, List.of());
         heard.set(lifecycle);
         management = org.mockito.Mockito.spy(new RepositorySessionManagement(sessions, store,
-                new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
+                new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 lifecycle, ScopeSupplier.local()));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
