@@ -1,10 +1,15 @@
 package ai.mindconnect.credentials.port.in;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.UserCredentials;
+import ai.mindconnect.schema.Schema;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +36,10 @@ import java.util.Set;
  *
  * <p>Changing a user's connections is read-modify-write across several
  * records, so it happens under a lock per user, as {@code UserService} does.
+ *
+ * <p>What the installed tools ask a user to connect, and how they test a
+ * connection, is read from the tool registry; without one nothing is asked
+ * for and nothing can be tested.
  */
 public interface ConnectionService {
 
@@ -113,4 +122,42 @@ public interface ConnectionService {
 
     /** Puts a connection back in service — a corrected password, a refreshed token. */
     void markUsable(ConnectionId id);
+
+    /** What the installed tools ask a user to connect, one spec per provider; empty without tools. */
+    List<ConnectionSpec> getConnectionSpecs();
+
+    /** The spec of {@code provider}, if an installed tool asks for it. */
+    Optional<ConnectionSpec> findConnectionSpec(String provider);
+
+    /** The tester the tools of {@code provider} offer, if any. */
+    Optional<ConnectionTester> findConnectionTester(String provider);
+
+    /**
+     * Tests the connection {@code id} of {@code userId} with its provider's tester, a signed-in one
+     * renewed first, and records the verdict on it: usable again, or unusable with the reason. A
+     * tester that throws is a failed test. Empty when it is not theirs or the provider offers no test.
+     */
+    Optional<ConnectionTest> test(UserId userId, ConnectionId id);
+
+    /**
+     * Keeps {@code userId}'s "still to connect" notices in step with what they attached: one notice
+     * per provider the installed tools ask for and they have nothing attached for, sending them to
+     * {@code connectHref}; the notices of what they attached since are cleared, so the same gap coming
+     * back later raises a fresh one. Never fails: an error is logged and counts as nothing raised.
+     *
+     * @return how many notices were raised
+     */
+    int updateSetupNotices(UserId userId, String connectHref);
+
+    /** The fields of {@code schema} that hold a secret, to be stored encrypted. */
+    static Set<String> secretFields(Schema schema) {
+        if (schema == null || schema.getProperties() == null) {
+            return Set.of();
+        }
+        Set<String> secrets = new LinkedHashSet<>();
+        schema.getProperties().forEach((name, property) -> {
+            if (property.getFormat() == Schema.Format.PASSWORD) secrets.add(name);
+        });
+        return secrets;
+    }
 }

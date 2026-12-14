@@ -1,5 +1,6 @@
 package ai.mindconnect.credentials.oauth;
 
+import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
@@ -36,7 +37,7 @@ class OAuthConnectionsTest {
 
     private FakeTokenEndpoint server;
     private final ConnectionRepository repository = new InMemoryConnectionRepository();
-    private final ConnectionService connections = new DefaultConnectionService(repository, fixed());
+    private final ConnectionService connections = new DefaultConnectionService(repository, fixed(), ConnectionTools.NONE);
     private final OAuthProviderRepository providers = new InMemoryOAuthProviderRepository();
     private OAuthConnections oauth;
 

@@ -40,3 +40,7 @@
   `VectorStoreEditingService` (`mc-agent-management`, `VectorStoreEditingPlugin`)
   masks index passwords, ingests stored files and uploads (workflow or direct)
   and removes members over the checked store service and file store.
+- **credentials:** **connection setup belongs to the runtime:** `ConnectionService`
+  gains the installed tools' specs and testers, `test` (renew, test, record)
+  and `updateSetupNotices`; `UserToolCatalogue` (`mc-agent-tool`, from the user
+  plugin) offers what users may add. The api-service keeps only the OAuth arrival.

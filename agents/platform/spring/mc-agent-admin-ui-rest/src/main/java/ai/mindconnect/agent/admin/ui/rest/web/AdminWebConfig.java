@@ -11,7 +11,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import lombok.extern.slf4j.Slf4j;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.api.service.connection.UserSetupService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.port.in.ExtensionService;
@@ -26,12 +25,10 @@ import ai.mindconnect.extension.port.in.ExtensionService;
 public class AdminWebConfig implements WebMvcConfigurer {
 
     private final ManagementRuntime runtime;
-    private final UserSetupService userSetupService;
     private final BrandingProperties branding;
 
-    public AdminWebConfig(ManagementRuntime runtime, UserSetupService userSetupService, BrandingProperties branding) {
+    public AdminWebConfig(ManagementRuntime runtime, BrandingProperties branding) {
         this.runtime = runtime;
-        this.userSetupService = userSetupService;
         this.branding = branding;
     }
 
@@ -40,7 +37,7 @@ public class AdminWebConfig implements WebMvcConfigurer {
         registry.addInterceptor(new ExtensionRouteInterceptor(extensionService()));
         registry.addInterceptor(new NamespaceAccessInterceptor(runtime.namespaceService(),
                 runtime.get(ScopeSupplier.class), this::opensToUsers));
-        registry.addInterceptor(new UserSetupInterceptor(userSetupService));
+        registry.addInterceptor(new UserSetupInterceptor(runtime));
     }
 
     @Override

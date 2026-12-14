@@ -8,10 +8,7 @@ import ai.mindconnect.agent.admin.ui.profile.ConnectionUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryUiService;
 import ai.mindconnect.agent.admin.ui.profile.UserToolUiService;
-import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
-import ai.mindconnect.agent.api.service.connection.UserSetupService;
-import ai.mindconnect.agent.api.service.connection.UserToolAccount;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.common.Facade;
@@ -20,14 +17,13 @@ import ai.mindconnect.user.port.in.ApiTokenService;
 import java.time.Clock;
 
 /**
- * Admin UI, profile part: the signed-in user's profile with tokens, connections, own tools and memory, the tool
- * connections the chat and the sign-in checks share, and what the admin adds to the embedded chat.
+ * Admin UI, profile part: the signed-in user's profile with tokens, connections, own tools and memory, the
+ * provider sign-in's connection handling, and what the admin adds to the embedded chat.
  */
 @Facade
 public final class ProfileAdminUi {
 
     private final ToolConnectionService toolConnectionService;
-    private final UserSetupService userSetupService;
     private final AdminChatConnectionSource adminChatConnectionSource;
     private final AdminChatHost adminChatHost;
     private final ApiTokenUiService apiTokenUiService;
@@ -40,15 +36,13 @@ public final class ProfileAdminUi {
         ManagementRuntime runtime = input.runtime();
 
         this.toolConnectionService = new ToolConnectionService(runtime);
-        UserToolAccount userToolAccount = new UserToolAccount(runtime, toolConnectionService);
-        this.userSetupService = new UserSetupService(runtime, toolConnectionService, AdminLayout.PROFILE_URL);
-        this.adminChatConnectionSource = new AdminChatConnectionSource(toolConnectionService);
+        this.adminChatConnectionSource = new AdminChatConnectionSource(runtime);
         this.adminChatHost = new AdminChatHost();
 
         this.apiTokenUiService = new ApiTokenUiService(runtime.get(ApiTokenService.class), Clock.systemUTC(),
                 input.request()::baseUrl, input.host().signInRequired());
-        this.connectionUiService = new ConnectionUiService(toolConnectionService);
-        this.userToolUiService = new UserToolUiService(userToolAccount);
+        this.connectionUiService = new ConnectionUiService(runtime);
+        this.userToolUiService = new UserToolUiService(runtime);
         this.userMemoryUiService = new UserMemoryUiService(runtime);
         this.profileUiService = new ProfileUiService(runtime.userService(), namespaceOffer, apiTokenUiService,
                 connectionUiService, userToolUiService, userMemoryUiService, runtime.get(UserTimeZone.class));
@@ -56,10 +50,6 @@ public final class ProfileAdminUi {
 
     public ToolConnectionService toolConnectionService() {
         return toolConnectionService;
-    }
-
-    public UserSetupService userSetupService() {
-        return userSetupService;
     }
 
     public AdminChatConnectionSource adminChatConnectionSource() {

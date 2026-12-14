@@ -159,6 +159,12 @@
             <artifactId>mc-agent-plugin-filestore</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The users' connections, to show a user reaches their own on a built runtime. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

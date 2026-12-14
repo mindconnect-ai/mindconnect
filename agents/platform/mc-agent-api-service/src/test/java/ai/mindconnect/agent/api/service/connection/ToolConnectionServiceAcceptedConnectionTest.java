@@ -3,6 +3,7 @@ package ai.mindconnect.agent.api.service.connection;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
+import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -21,11 +22,13 @@ import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,7 +37,10 @@ class ToolConnectionServiceAcceptedConnectionTest {
 
     private static final ConnectionSpec MICROSOFT = ConnectionSpec.form("microsoft", "Microsoft account", Schema.object());
 
-    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
+    private final AtomicReference<ConnectionTester> tester = new AtomicReference<>();
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository(),
+            Clock.systemUTC(), new ConnectionTools(() -> Optional.of(registry()), connection -> connection,
+                    Optional::empty));
     private final UserId david = UserId.of("david");
 
     @Test
@@ -168,16 +174,19 @@ class ToolConnectionServiceAcceptedConnectionTest {
     }
 
     private ToolConnectionService connections(ConnectionTester tester) {
-        ToolRegistry registry = new ToolRegistry() {
+        this.tester.set(tester);
+        PluginRegistry plugins = new DefaultPluginRegistry();
+        plugins.provide(ConnectionService.class, () -> service);
+        return new ToolConnectionService(RegistryRuntime.over(plugins));
+    }
+
+    private ToolRegistry registry() {
+        return new ToolRegistry() {
             @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(MICROSOFT); }
             @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
-                return "microsoft".equals(provider) ? Optional.ofNullable(tester) : Optional.empty();
+                return "microsoft".equals(provider) ? Optional.ofNullable(tester.get()) : Optional.empty();
             }
         };
-        PluginRegistry plugins = new DefaultPluginRegistry();
-        plugins.provide(ToolRegistry.class, () -> registry);
-        plugins.provide(ConnectionService.class, () -> service);
-        return new ToolConnectionService(RegistryRuntime.over(plugins));
     }
 }

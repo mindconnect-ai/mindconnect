@@ -1,8 +1,10 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
-import ai.mindconnect.agent.api.service.connection.UserSetupService;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.security.SecurityCurrentUserResolver;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -11,15 +13,15 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Objects;
 
-/** Admin UI setup: runs the user setup checks once per signed-in session. */
+/** Admin UI setup: brings the user's "still to connect" notices up to date once per signed-in session. */
 public class UserSetupInterceptor implements HandlerInterceptor {
 
     static final String CHECKED_SESSION_ATTRIBUTE = "mindconnect.setup.checked";
 
-    private final UserSetupService setup;
+    private final ManagementRuntime runtime;
 
-    public UserSetupInterceptor(UserSetupService setup) {
-        this.setup = Objects.requireNonNull(setup, "setup");
+    public UserSetupInterceptor(ManagementRuntime runtime) {
+        this.runtime = Objects.requireNonNull(runtime, "runtime");
     }
 
     @Override
@@ -34,7 +36,8 @@ public class UserSetupInterceptor implements HandlerInterceptor {
             return true;
         }
         session.setAttribute(CHECKED_SESSION_ATTRIBUTE, Boolean.TRUE);
-        setup.refreshSetupNotices(user);
+        runtime.find(ConnectionService.class)
+                .ifPresent(service -> service.updateSetupNotices(user, AdminLayout.PROFILE_URL));
         return true;
     }
 }
