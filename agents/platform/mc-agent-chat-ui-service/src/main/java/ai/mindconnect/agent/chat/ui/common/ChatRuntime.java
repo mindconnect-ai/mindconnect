@@ -9,7 +9,6 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Scope;
 
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Chat UI: the runtime as the chat reaches it — sessions and agents in the scope of the calling thread, a chat as the
@@ -39,7 +38,6 @@ public record ChatRuntime(LocalManagementRuntime runtime) {
 
     /** Who acts on the calling thread. */
     public Scope acting() {
-        Supplier<Scope> acting = runtime.scopeSupplier();
-        return acting.get();
+        return runtime.scopeSupplier().get();
     }
 }

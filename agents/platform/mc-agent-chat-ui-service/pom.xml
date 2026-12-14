@@ -129,7 +129,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-scope</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

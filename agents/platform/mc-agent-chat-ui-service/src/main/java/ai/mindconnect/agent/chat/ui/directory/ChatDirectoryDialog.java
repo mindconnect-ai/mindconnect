@@ -9,7 +9,6 @@ import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiForm;
@@ -19,7 +18,6 @@ import ai.mindconnect.ui.model.UiToast;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -109,7 +107,6 @@ public final class ChatDirectoryDialog {
 
     /** The folders the chat's owner may pick from, in the namespace of the request. */
     private WorkingDirectoryBrowser ownersFolders(ManagedSessionHandle chat, ManagedSession session) {
-        Supplier<Scope> acting = runtime.scopeSupplier();
-        return runtime.in(acting.get().withUser(session.userId())).workingDirectoryBrowser();
+        return runtime.in(runtime.scopeSupplier().get().withUser(session.userId())).workingDirectoryBrowser();
     }
 }
