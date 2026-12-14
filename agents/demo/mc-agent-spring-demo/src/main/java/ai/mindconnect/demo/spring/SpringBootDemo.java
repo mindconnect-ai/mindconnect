@@ -18,13 +18,13 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * The smallest Spring Boot application with an agent. The reader learns what the starter bundle
- * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code ManagementRuntime} bean, the
- * management runtime seen from the scope of the calling thread, among others — and the few things the application still says itself: the properties in
- * {@code application.yaml}: no web server, the stores in memory, a data directory outside the working
- * directory, and the model under {@code mindconnect.llm.configs}, its key a reference to
- * {@code OPENAI_API_KEY}; and one tool, a bean with a {@code @ToolMethod}, which the starter puts into
- * the tool registry. The agent, defined in code, names the tool and its model, the config
- * {@code openai}. The runner opens a session, asks one question and prints the answer.
+ * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code ManagementRuntime} bean,
+ * which acts for whoever the calling thread carries, among others — and the few things the application
+ * still says itself: the properties in {@code application.yaml}: no web server, the stores in memory, a
+ * data directory outside the working directory, and the model under {@code mindconnect.llm.configs}, its
+ * key a reference to {@code OPENAI_API_KEY}; and one tool, a bean with a {@code @ToolMethod}, which the
+ * starter puts into the tool registry. The agent, defined in code, names the tool and its model, the
+ * config {@code openai}. The runner opens a session, asks one question and prints the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-spring-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.spring.SpringBootDemo}
@@ -53,17 +53,18 @@ public class SpringBootDemo {
     }
 
     /**
-     * The {@code ManagementRuntime} bean works in the scope the calling thread carries — in a web request
-     * the one the server bound, here the application's one namespace, {@code local}.
+     * The {@code ManagementRuntime} bean acts for whoever the calling thread carries — in a web request
+     * the user the server bound; here, where nobody is bound, the system of the application's one
+     * namespace, {@code local}.
      */
     @Bean
-    CommandLineRunner askOnce(ManagementRuntime management) {
+    CommandLineRunner askOnce(ManagementRuntime runtime) {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                     .withDescription("Answers briefly.")
                     .withInstructions("You answer in one sentence.")
                     .withTools("current_time");
-            try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
+            try (ManagedSessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
                 String question = "What time is it in Canberra?";
                 System.out.println("> " + question);
                 System.out.println(session.ask(question));
