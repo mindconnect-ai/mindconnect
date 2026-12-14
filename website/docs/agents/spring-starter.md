@@ -82,7 +82,7 @@ WorldClock worldClock() {
 }
 
 @Bean
-CommandLineRunner askOnce(ScopedManagement management) {
+CommandLineRunner askOnce(ManagementRuntime management) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")
@@ -97,10 +97,10 @@ CommandLineRunner askOnce(ScopedManagement management) {
 }
 ```
 
-`ScopedManagement` is the management runtime seen from the scope of the calling thread
-(`managementRuntime.current()`): in a web request the namespace and user the server's filter bound,
-in an application without the namespace starter its one namespace (`mindconnect.namespace`, `local`
-by default). A handle it opens keeps the scope it was opened in.
+The `ManagementRuntime` bean works in the scope of the calling thread: in a web request the
+namespace and user the server's filter bound, in an application without the namespace starter its
+one namespace (`mindconnect.namespace`, `local` by default). A handle it opens keeps acting for that
+caller on any thread.
 
 A tool that changes something asks before it runs; in a `CommandLineRunner` nobody answers, so use
 reading tools or a `PermissionRule` bean. The whole rule:
@@ -110,8 +110,9 @@ reading tools or a `PermissionRule` bean. The whole rule:
 
 Each export is the runtime's own service, `registry.get(X.class)` on the registry the starter built:
 
-- the runtime: `ManagementRuntime` (closed with the context), `ScopedManagement` — its
-  `current()`, which follows the calling thread's scope —, `PluginRegistry`, and the two services,
+- the runtime: `LocalManagementRuntime managementRuntime` (closed with the context) — inject it as
+  `ManagementRuntime` to use its services in the calling thread's scope, as
+  `LocalManagementRuntime` for `in(scope)` and `scopeSupplier()` —, `PluginRegistry`, and the two services,
   `SessionService` and `TurnService`, for a bean that works with sessions or turns as such, in the
   calling thread's scope;
 - management: `AgentManagement`, `SessionManagement`, `ToolActivation`, `ToolRegistry`,
@@ -175,6 +176,6 @@ An application contributes to the runtime with a bean:
 ```
 
 The application reaches what its plugin provides through the bean `PluginRegistry` —
-`registry.get(AuditLog.class)`; `ManagementRuntime`, `ScopedManagement` (its `current()`),
+`registry.get(AuditLog.class)`; `LocalManagementRuntime` (also injected as `ManagementRuntime`),
 `SessionService` and `TurnService` are beans as well.
 

@@ -205,7 +205,7 @@ provided there before comes first, and the runtime starts and closes it. From `S
 
 ```java
 PluginRegistry registry = new DefaultPluginRegistry();
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .registry(registry)
 ```
 

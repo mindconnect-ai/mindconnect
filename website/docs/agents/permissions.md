@@ -103,7 +103,7 @@ and sam of the support team, whose rule follows below:
 ```java
 // carol creates the namespace, and so is its admin; anna, ben and sam work in it as users.
 runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
-ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
 SessionId annasSession;
 try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT))) {
     System.out.println("anna asks: " + session.ask("What is a thermos bottle for?"));
@@ -111,12 +111,12 @@ try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT)))
 }
 
 // To ben, anna's session does not exist: not found, not listed.
-ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
 System.out.println("ben finds anna's session: " + ben.openExistingSession(annasSession).isPresent());
 System.out.println("ben lists " + ben.sessionManagement().getSessions().size() + " sessions");
 
 // sam reads it through the support rule, and may not change it.
-ScopedManagement sam = runtime.in(Scope.of(ACME, SAM));
+ManagementRuntime sam = runtime.in(Scope.of(ACME, SAM));
 System.out.println("sam reads " + sam.sessionManagement().getMessages(annasSession).size() + " messages");
 try {
     sam.sessionManagement().rename(annasSession, "Read by support");
@@ -125,7 +125,7 @@ try {
 }
 
 // carol, the admin, reads it and deletes it, but may not ask in it.
-ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
 try (ManagedSessionHandle session = carol.openExistingSession(annasSession).orElseThrow()) {
     System.out.println("carol reads " + session.getMessages().size() + " messages");
     try {
@@ -218,7 +218,7 @@ an owner deleting their own chat store takes its grants along. The follower deci
 nothing after the write: it trusts its callers, which have asked before they wrote. The definition and its
 grants are kept in two stores, so the two writes are not one transaction.
 
-From the SDK, `ScopedManagement.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
+From the SDK, `ManagementRuntime.accessManagement()` keeps them — `getGroups`, `setGroupMembers`,
 `deleteGroup`, `getGrants`, `setGrants` and `clearGrants`, and the namespace's members with `getMembers`,
 `setMember` and `deleteMember`; each call needs `MANAGE` on the namespace, and each change is audited. From
 `GrantsDemo`, where carol restricts the agent `helpdesk` to the group `support`:
@@ -250,7 +250,7 @@ on what, and what changed; the plugin's audit log writes it at `INFO`.
 ## Where the runtime asks
 
 With the access plugin the registry hands out only checked services: the `AgentManagement` and
-`SessionManagement` of a `ScopedManagement`, the agent a session resolves, the `SkillRepository`, the
+`SessionManagement` of a `ManagementRuntime`, the agent a session resolves, the `SkillRepository`, the
 `VectorStoreService`, the `LlmConfigRepository` and `LlmPriceRepository` (and the LLM services over them)
 and the `WorkflowDataRepository` ask the policy for each object, for the user of the scope at hand —
 whoever obtains them, the SDK, the REST API, the Admin UI or a tool. Each write of a definition is
@@ -264,8 +264,8 @@ that needs it "not found".
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
-| The `SessionManagement`, `openExistingSession` and the handles of a `ScopedManagement` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
-| The `AgentManagement` of a `ScopedManagement` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
+| The `SessionManagement`, `openExistingSession` and the handles of a `ManagementRuntime` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `AgentManagement` of a `ManagementRuntime` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
@@ -408,7 +408,7 @@ rules and all. From `SessionAccessTest`:
 
 ```java
 AccessPolicy nobodyButTheSystem = (who, action, what) -> who.isSystem();
-try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
+try (LocalManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
         registry.provide(AccessPolicy.class, () -> nobodyButTheSystem)))) {
 ```
 
@@ -424,7 +424,7 @@ keeps. A change to a namespace's groups or grants comes to `changed(AccessChange
 `ai.mindconnect.namespace.access.service.AccessAuditLog`). A listener of your own:
 
 ```java
-try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+try (LocalManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
         registry.contribute(AccessAuditListener.class, decisions::add)))) {
 ```
 

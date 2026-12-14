@@ -18,9 +18,9 @@ In an installation ([Many users and namespaces](./many-users.md)) a tool from th
 switched on for one user alone, without any agent naming it. From `UserToolDemo`:
 
 ```java
-try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+try (LocalManagementRuntime mgmtRt = mgmtRuntime(data)) {
     // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
-    mgmtRt.runIn(anna, () -> mgmtRt.get(ToolRepository.class)
+    mgmtRt.scopeSupplier().runIn(anna, () -> mgmtRt.get(ToolRepository.class)
             .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
     orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
     System.out.println("1. order_status switched on for anna, not for bob");

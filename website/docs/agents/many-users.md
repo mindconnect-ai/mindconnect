@@ -16,7 +16,7 @@ Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
 asks each on anna's behalf. A session opened in a scope stays in its namespace, for its user:
 
 ```java
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                 .withApiKey(System.getenv("OPENAI_API_KEY")))
         .dataDirectory(Files.createTempDirectory("namespace-demo"))
@@ -47,7 +47,7 @@ One runtime serves many namespaces. Sessions, agents, skills and the operator's 
 kept per namespace: `runtime.in(Scope.of(namespace, user))` is the runtime seen from that scope, and
 everything got or done through it works there, on any thread. The handles it opens are the runtime's
 and close with it. A program with one namespace takes `runtime.in(Scope.local())`, the namespace
-`local` on nobody's behalf, or the scope it gave the builder. `runIn(scope, body)` binds a scope to the
+`local` on nobody's behalf, or the scope it gave the builder. `scopeSupplier().runIn(scope, body)` binds a scope to the
 calling thread for a body that needs it bound — the session runtime underneath, say. Users, their own
 tools and the namespaces are kept for the whole installation, under `<data>/system`.
 
@@ -55,39 +55,42 @@ tools and the namespaces are kept for the whole installation, under `<data>/syst
 made: sessions, stored agents, stored skills, users, namespaces and each user's own tools under one
 data directory, `ManagementPlugin` over them, the tool registry with the tools of the class path and
 the built-in tools working in each session's working directory. It builds a
-`ManagementRuntime` (`mc-agent-management-api`), which stands on its own: `in(scope)`, the runtime
-seen from one namespace and user, is the way to everything kept per namespace; `current()` is the same
-view following the scope the calling thread carries at each call; beside them are only the
+`LocalManagementRuntime`, a `ManagementRuntime` (`mc-agent-management-api`) that stands on its own.
+`ManagementRuntime` is the one interface for every client: `agentManagement()`, `sessionManagement()`,
+`turnService()`, `accessManagement()`, `ownToolService()` (the caller's own tools), the
 installation-wide `userService()`, `userToolService()` (any user's own tools, by user id) and
-`namespaceService()`, `runIn(scope, body)` for the special cases, `get(type)` and `close()`.
-`in(scope)` hands out a `ScopedManagement` with `agentManagement()`, `sessionManagement()`,
-`ownToolService()` (the scope user's own tools), `openSession(spec)`, `openSession(agentName)`,
-`openExistingSession(sessionId)` and `listen(sessionListener)`. A user's sessions are listed with
+`namespaceService()`, `openSession(spec)`, `openSession(agentName)`,
+`openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)` and `close()`. Every service
+acts for the caller the runtime knows — in the process the scope bound to the calling thread — and
+checks itself what that caller may do. The local runtime adds `scopeSupplier()`, which binds a scope
+for the special cases, and `in(scope)`, the runtime acting for one namespace and user on any thread,
+the way to everything kept per namespace. A user's sessions are listed with
 `sessionManagement().getSessions(user)`; `sessionManagement().listen(user, listener)` tells what
 changes about a user's sessions, in every namespace ([Listening](./streaming.md#listening)); `listen(sessionListener)`
-on the view hears every session of the scope's user in its namespace — what changes about them and
+hears every session of the caller's user in its namespace — what changes about them and
 every turn's events, pieces, waits and end — the ones opened after it included, until the
 subscription or the runtime is closed.
 
 Code without a request of its own — a library, a job, a demo — names its scope with `in(scope)`.
-Code whose thread already carries the scope — a web request the server's filter bound — uses
-`current()`: its services read the thread's scope, and what it opens, finds or listens to is in the
-scope the thread carries at that call; a handle it hands out keeps that scope. On a runtime fixed to
-one scope, `current()` is that scope. A host that works on sessions and turns as such gets
+Code whose thread already carries the scope — a web request the server's filter bound — uses the
+runtime itself: its services read the thread's scope, and what it opens, finds or listens to is in the
+scope the thread carries at that call; a handle it hands out keeps acting for that caller. Who needs
+the acting scope reads `scopeSupplier().get()`. A host that works on sessions and turns as such gets
 `SessionService` and `TurnService` with `runtime.get(...)`; they work in the calling thread's scope.
 
 `openSession(spec)` opens the session through the session management, as `sessionManagement().createSession(spec)`
 does — the directory policy, the default working directory and type, and the mark of a stored agent
-apply — and hands out a `ManagedSessionHandle`: a `SessionHandle` that keeps the namespace and
-the user it was opened in and does everything there — `ask`, `run`, `submit`, `getMessages`, `listen`,
+apply — and hands out a `ManagedSessionHandle`: a `SessionHandle` that acts for the caller it was
+opened by, on any thread — `ask`, `run`, `submit`, `getMessages`, `listen`,
 and what the management does to a session: `fork()` (a handle on the copy), `rename(title)`,
-`useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Whoever holds
-it needs no `runIn`.
+`useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Each is one call on a service of the
+runtime, which refuses what the caller may not do (`AccessDeniedException`); whoever holds the handle
+binds no scope.
 `openSession(agentName)` opens the scope user's session on the stored agent of that name.
 `openExistingSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
 sees only that user's sessions — another user's is not found, as one that does not exist — and a
-scope without a user, as an admin or a job acts, every session of the namespace. Closing the
-runtime closes every handle it handed out.
+scope without a user, as an admin or a job acts, every session of the namespace. Closing a
+handle ends the listeners put through it; closing the runtime ends all listeners.
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
 session runtime takes, made from the stored agent (`ManagedAgent`):
@@ -105,7 +108,7 @@ runs on the definition the session keeps.
 session goes on with the agent as it began; a fork taken up on the edited agent keeps the history:
 
 ```java
-ScopedManagement inLocal = mgmtRuntime.in(Scope.local().withUser(ada));
+ManagementRuntime inLocal = mgmtRuntime.in(Scope.local().withUser(ada));
 ManagedAgent agent = inLocal.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
         .withDescription("Explains household things.")
         .withInstructions("Answer in one short sentence, in English.")));
@@ -144,7 +147,7 @@ every question about the company to the researcher, in the background when the q
 others:
 
 ```java
-ScopedManagement ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
+ManagementRuntime ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
 ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "gpt-6-luna")
         .withDescription("Looks things up in the archive of the company Nordlicht.")
         .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")

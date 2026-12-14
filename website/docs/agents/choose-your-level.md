@@ -22,7 +22,7 @@ done on ([containers and services](./architecture.md#containers-and-services)).
 |----------|------|---------------------------------|-----------|
 | a chat in a terminal, with the agents of the installation | the interactive CLI `mc-agent-cli` ([CLI](./cli.md)) | a Spring Boot application around the starter: agent and session pickers, slash commands; no code of mine | nothing: run it |
 | agents from shell scripts, one command per call | `mc`, `mc-agent-command-app` ([`mc`](./cli.md#mc-the-runtime-as-a-shell-command)) | a command per process on `ManagementRuntimeBuilder` with its file stores and a home like `DirectorySessionRuntimeBuilder`'s; a turn that waits for an answer survives the process | nothing: run it |
-| agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `ManagementRuntime` and its `ScopedManagement` for the calling thread's scope, `SessionService` and `TurnService`, the management API and the repositories, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) |
+| agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `ManagementRuntime`, acting in the calling thread's scope, `SessionService` and `TurnService`, the management API and the repositories, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) |
 | one installation for several users and namespaces, without Spring | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, the tools each user keeps in their account, the tool registry, the management API, migrations of the stored data; on files under a data directory | [`mc-agent-management-bundle`](./dependencies.md#the-bundles) (MCP servers: add [`mc-agent-mcp-bundle`](./dependencies.md#the-bundles)) |
 | a coding harness on a home directory, for one person on one machine | `DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) | the home (`~/.mindconnect`): the user's `AGENTS.md`, skills, agents and `settings.json`, and the same files of the project a session works in; every built-in tool on; the sessions on files | [`mc-agent-bundle`](./dependencies.md#the-bundles) and [`mc-agent-session-directory-builder`](./dependencies.md#add-ons-without-a-bundle) |
 | conversations the runtime keeps, with a queue, hooks and sub-agents | `SessionRuntimeBuilder` | stored sessions (in memory, or on files with `dataDirectory(...)`), a queue of turns (follow-ups, steering, turns that wait days for an approval), plugins with hooks, guards, sub-agents in sessions of their own, listeners to a turn's or a session's events | [`mc-agent-bundle`](./dependencies.md#the-bundles) |
@@ -145,7 +145,7 @@ public final class ToolBindingDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("tool-binding-demo"))
@@ -155,8 +155,8 @@ public final class ToolBindingDemo {
         }
     }
 
-    static String run(ManagementRuntime managementRuntime) {
-        ScopedManagement ada = managementRuntime.in(Scope.local().withUser(ADA));
+    static String run(LocalManagementRuntime managementRuntime) {
+        ManagementRuntime ada = managementRuntime.in(Scope.local().withUser(ADA));
         ada.agentManagement().create(ManagedAgent.of(CLERK));
         try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
             System.out.println("> " + QUESTION);
@@ -167,7 +167,7 @@ public final class ToolBindingDemo {
 ```
 
 The Spring starter needs less code than any of them: the tool is a bean, and
-the application injects the `ScopedManagement` bean (`SpringBootDemo` in
+the application injects the `ManagementRuntime` bean (`SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo),
 shown on [Spring Boot](./spring-starter.md#the-beans-the-starter-reads)).
 

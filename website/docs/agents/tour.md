@@ -224,7 +224,7 @@ Guide: [Many users and namespaces](./many-users.md).
 database of their own — settings alone, the program stays the same. It is a test and asks no model:
 
 ```java
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .chatGateway(ANSWERING).defaultModel("fast")
         .dataDirectory(data)
         .registry(registry)
@@ -239,7 +239,7 @@ Guide: [Choosing where data is stored](./persistence/index.md).
 ## Spring Boot
 
 `SpringBootDemo` is the smallest Spring Boot application with an agent: a bean with a `@ToolMethod`
-is a tool, and the `ScopedManagement` bean opens sessions:
+is a tool, and the `ManagementRuntime` bean opens sessions:
 
 ```java
 /** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
@@ -249,11 +249,11 @@ WorldClock worldClock() {
 }
 
 /**
- * The {@code ScopedManagement} bean works in the scope the calling thread carries — in a web request
+ * The {@code ManagementRuntime} bean works in the scope the calling thread carries — in a web request
  * the one the server bound, here the application's one namespace, {@code local}.
  */
 @Bean
-CommandLineRunner askOnce(ScopedManagement management) {
+CommandLineRunner askOnce(ManagementRuntime management) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")

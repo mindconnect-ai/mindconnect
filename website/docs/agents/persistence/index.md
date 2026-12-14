@@ -103,7 +103,7 @@ A setting given with a name is for one store. `MixedPersistenceDemoTest` keeps e
 except the LLM traces, which go to a Postgres database of their own:
 
 ```java
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .chatGateway(ANSWERING).defaultModel("fast")
         .dataDirectory(data)
         .registry(registry)

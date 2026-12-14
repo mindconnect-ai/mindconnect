@@ -297,10 +297,13 @@ the thing to grep for.
 - **A runtime is a container; the API is what it hands out: handles and services.** `SessionRuntime`
   hands out a `SessionHandle` on one session (`openSession`, `openExistingSession`) and, for whoever works by
   id, `sessionService()` and `turnService()`, and closes them. `ManagementRuntime` stands alone, it is
-  no `SessionRuntime`: `in(scope)` and `current()` hand out a `ScopedManagement` — the management's
-  services in one namespace for one user, and `openSession`/`openExistingSession` with a
-  `ManagedSessionHandle` that keeps that scope — and the runtime itself keeps only what is
-  installation-wide (`userService()`, `userToolService()`, `namespaceService()`). Whoever holds a
+  no `SessionRuntime`: it is the one interface for every client — the management's services and
+  `openSession`/`openExistingSession` with a `ManagedSessionHandle`, each acting for the caller the
+  runtime knows (in the process the scope bound on the calling thread) and checking access itself,
+  beside what is installation-wide (`userService()`, `userToolService()`, `namespaceService()`).
+  `LocalManagementRuntime` adds `scopeSupplier()` and `in(scope)`, the runtime acting for one scope
+  on any thread. A handle holds the runtime and the session id, knows no scope and checks nothing of
+  its own. Whoever holds a
   session is given its handle, whoever works with sessions or turns by id the service, not the
   runtime. The rule for users: `website/docs/agents/architecture.md`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points
