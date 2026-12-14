@@ -1,23 +1,17 @@
-- **spring:** **fewer runtime services as beans.** The starters lift into the application context only the
-  runtime's services some bean injects, listed in one place (`RuntimeExports` of `mc-agent-starter-session`).
-  These are no longer beans; get each from the runtime, `runtime.get(X.class)` (on a `LocalManagementRuntime` or
-  the `PluginRegistry` bean): `MemoryCompaction`, `ToolActivation`, `WorkingDirBrowser`, `WorkingDirPolicy`,
-  `UserHome`, `TodoListService`, `UserMemoryService`, `UserSkillDirectory`, `ToolRepository`, `LlmPriceService`,
-  `LlmCostService`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`, `DefaultLlmChatGateway`, `NamespaceRepository`,
-  `UserToolRepository`, `NotificationRepository`, `PreferenceRepository`, `ConnectionRepository`,
-  `OAuthProviderRepository`, `OAuthProviderContributions`, `OAuthFlow`, `ExtensionActivationRepository`,
-  `InstalledSeedRepository`, `BrandActivationRepository`, `RegistrySourceRepository`, `RegistryClient`,
-  `UserToolService`, `UserToolSource`, `ConnectionService`, `LlmTranscriptionGateway`, `LlmSpeechGateway`,
-  `ExtensionAudit`, `ContributionChecker`. Nor are
-  the REST API's services (`AgentApiService`, `SessionApiService`, `RunningTurnApiService`, ... of
-  `mc-agent-api-service`) and the voice endpoint's `VoiceConfig` and `VoiceContext`: build one from the runtime,
-  `new RunningTurnApiService(runtime)`. The workflow starter's own workflow store beans are
-  gone: the runtime's exported stores always took their place. Nor is the turns' queue (`LocalTaskQueue`,
-  bean `taskQueue`): `runtime.get(TaskQueue.class)`. The starters declare no `Plugin` beans for the users,
+- **spring:** **no runtime service is a bean any more** but `LocalManagementRuntime`, `ThreadBoundScopeSupplier`
+  and `PluginRegistry`, beside the technical beans `ObjectMapper`, `JsonMapperFactory` and, under Postgres,
+  `mindconnectDataSource` (the runtime's pool; a `DataSource` bean of the application's own takes its place and
+  then needs no `mindconnect.datasource.url`). Where a bean injected a service of the runtime (`SessionService`,
+  `AgentManagement`, `UserService`, `NamespaceService`, `LlmConfigRepository`, `FileStore`, `Sql`, ...), inject the
+  runtime and call its getter or `runtime.get(X.class)` / `runtime.find(X.class)`; for the read-checked
+  `LlmConfigService` and `WorkflowDataRepository` beans, `ReadCheckedLlmConfigService.of(registry)` and
+  `ReadCheckedWorkflowRepository.of(registry)`. A test replaces a service with a `Plugin` bean that provides it,
+  not with a bean of the service's type. Nor are the REST API's services (`new RunningTurnApiService(runtime)`) or
+  the turns' queue (`runtime.get(TaskQueue.class)`) beans. The starters declare no `Plugin` beans for the users,
   namespaces, credentials, extensions, the task queue or the database any more: the runtime installs them and
-  each store chooses itself by `mindconnect.persistence.*`. The `namespaceService` bean comes with
-  mc-agent-starter-namespace only. Under Postgres the `mindconnectDataSource` bean is the runtime's pool;
-  a `DataSource` bean of the application's own takes its place and then needs no `mindconnect.datasource.url`.
+  each store chooses itself by `mindconnect.persistence.*`. `MindconnectSecurityAutoConfiguration` applies where
+  mc-agent-starter-file or -postgres keeps the users, no longer on `UserRepository` beans; the workflow area's own
+  stores and pool stay away wherever a `PluginRegistry` bean is.
 - **spring:** **the extensions, the agent registry, the workflow plugins and the namespace tool paths are found on
   the class path** through their starters, no longer `Plugin` beans (`extensionPlugin`, `projectWorkflowPlugin`,
   `ingestionWorkflowPlugin`, `namespaceToolPaths`; `registryPlugins` is now `registryHost`); the beans
