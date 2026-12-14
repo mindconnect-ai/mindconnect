@@ -91,7 +91,7 @@ class VectorStoreApiControllerOwnershipTest {
                 .withDescription("An agent.").withInstructions("Work.")));
         carol.accessManagement().setGrants(AccessResource.VectorStore.of("payroll"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
-        ManagedSession alicesChat = runtime.in(Scope.of(ACME)).sessionManagement()
+        ManagedSession alicesChat = runtime.in(Scope.system(ACME)).sessionManagement()
                 .createSession(helper.sessionSpec(ALICE));
         asSystem(() -> {
             VectorStoreService stores = registry.get(VectorStoreService.class);
@@ -121,7 +121,7 @@ class VectorStoreApiControllerOwnershipTest {
     }
 
     private void asSystem(Runnable body) {
-        registry.get(ScopeSupplier.class).runIn(Scope.of(ACME), body);
+        registry.get(ScopeSupplier.class).runIn(Scope.system(ACME), body);
     }
 
     /** What the namespace starter's filter does: the request runs in its namespace, for its caller. */
@@ -199,7 +199,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void no_store_is_created_under_a_chat_stores_name() throws Exception {
-        ManagedSession carolsChat = runtime.in(Scope.of(ACME)).sessionManagement()
+        ManagedSession carolsChat = runtime.in(Scope.system(ACME)).sessionManagement()
                 .createSession(helper.sessionSpec(CAROL));
         actAs(CAROL);
 

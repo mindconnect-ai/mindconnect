@@ -2,6 +2,7 @@ package ai.mindconnect.namespace.access.check;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -22,6 +23,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
@@ -79,9 +81,10 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      */
     @Override
     public ManagedSession createSession(SessionSpec sessionSpec) {
-        UserId user = scope.get().user();
+        Scope current = scope.get();
+        UserId user = current.user();
         SessionSpec spec = sessionSpec.onBehalfOf(user);
-        if (user != null && !user.equals(spec.userId())) {
+        if (!current.isSystem() && !Objects.equals(user, spec.userId())) {
             requireAccess(AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()));
         }
         spec.parentId().ifPresent(parent -> require(parent, AccessAction.WRITE));

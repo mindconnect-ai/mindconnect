@@ -42,7 +42,7 @@ class StoredSecretRewrite {
     /** Rewrites in each of {@code namespaces}; a runtime fixed to one namespace works in that one. */
     void rewriteIn(Collection<Namespace> namespaces) {
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            namespaces.forEach(namespace -> bound.runIn(Scope.of(namespace), () -> rewriteBound(namespace)));
+            namespaces.forEach(namespace -> bound.runIn(Scope.system(namespace), () -> rewriteBound(namespace)));
         } else {
             rewriteBound(scope.namespace());
         }

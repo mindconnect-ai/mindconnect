@@ -88,11 +88,11 @@ public final class SystemSessionRepository implements SessionRepository {
 
     private <T> T asSystem(Supplier<T> body) {
         Scope current = scope.get();
-        if (current.userIfAny().isEmpty()) {
+        if (current.isSystem()) {
             return body.get();
         }
         AtomicReference<T> result = new AtomicReference<>();
-        scope.runIn(Scope.of(current.namespace()), () -> result.set(body.get()));
+        scope.runIn(Scope.system(current.namespace()), () -> result.set(body.get()));
         return result.get();
     }
 }

@@ -35,7 +35,8 @@ public interface ScopedManagement {
      * principal reach them: a session it may not read is absent from every list and answers as one that
      * does not exist; changing or deleting one it may read but not change throws
      * {@code AccessDeniedException}. By default a user reaches their own sessions, a namespace admin reads
-     * and deletes everyone's, and a scope without a user — the system — reaches every one.
+     * and deletes everyone's, the system ({@code Scope.system}) reaches every one, and nobody — a scope
+     * with neither user nor system mark — none.
      */
     SessionManagement sessionManagement();
 

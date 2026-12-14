@@ -85,7 +85,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         Namespace namespace = new Namespace((String) taskContext.task().payload().get(NAMESPACE));
         Instant now = Instant.now();
         try {
-            scope.callIn(Scope.of(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
+            scope.callIn(Scope.system(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
         } finally {
             Instant nextHour = now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
             registry.get(TaskQueue.class).submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));

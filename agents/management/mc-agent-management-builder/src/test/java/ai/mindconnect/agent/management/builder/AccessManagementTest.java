@@ -344,7 +344,7 @@ class AccessManagementTest {
     /** {@code user}'s list is exactly {@code visible}, and finding each by id and by name, and opening it, agree. */
     private static void seesExactly(ManagementRuntime runtime, UserId user, String... visible) {
         var theirs = runtime.in(Scope.of(ACME, user));
-        var system = runtime.in(Scope.of(ACME));
+        var system = runtime.in(Scope.system(ACME));
         assertThat(theirs.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
                 .as(user.value() + "'s list").containsExactlyInAnyOrder(visible);
         for (ManagedAgent agent : system.agentManagement().getAgents()) {

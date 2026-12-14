@@ -33,6 +33,6 @@ public record ChatRuntime(ManagementRuntime runtime) {
     }
 
     public Optional<ManagedSessionHandle> openChatAsSystem(SessionId chat) {
-        return runtime.in(Scope.of(management().scope().namespace())).openExistingSession(chat);
+        return runtime.in(Scope.system(management().scope().namespace())).openExistingSession(chat);
     }
 }

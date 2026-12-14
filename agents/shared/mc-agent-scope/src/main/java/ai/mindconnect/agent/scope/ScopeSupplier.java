@@ -56,23 +56,29 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
     }
 
     /**
-     * Runs {@code body} as the system: in the current namespace, on nobody's behalf — for internal work that
-     * must see and change everything whoever's work started it, such as a sweep, a migration or a seeding.
-     * A supplier that binds nothing runs it as it is.
+     * Runs {@code body} as the system: in the current namespace, {@linkplain Scope#system marked} as the system —
+     * for internal work that must see and change everything whoever's work started it, such as a sweep, a
+     * migration or a seeding. A supplier that binds nothing runs it as it is.
      */
     default void runAsSystem(Runnable body) {
-        runIn(get().withUser(null), body);
+        runIn(systemScope(), body);
     }
 
     /** {@link #runAsSystem(Runnable)} for a body that answers. */
     default <T> T callAsSystem(Supplier<T> body) {
         try {
-            return callIn(get().withUser(null), body::get);
+            return callIn(systemScope(), body::get);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The current scope as the system's: its namespace and attributes, without its user. */
+    private Scope systemScope() {
+        Scope current = get();
+        return Scope.system(current.namespace()).withAttributes(current.attributes());
     }
 
     /**
@@ -86,12 +92,12 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
         return new Fixed(scope);
     }
 
-    /** {@link #fixed(Scope)} for one namespace on nobody's behalf. */
+    /** {@link #fixed(Scope)} for the system of one namespace. */
     static ScopeSupplier fixed(Namespace namespace) {
-        return fixed(Scope.of(namespace));
+        return fixed(Scope.system(namespace));
     }
 
-    /** {@link #fixed(Scope)} for {@link Scope#local()}. */
+    /** {@link #fixed(Scope)} for {@link Scope#local()}, the system of the default namespace. */
     static ScopeSupplier local() {
         return fixed(Scope.local());
     }

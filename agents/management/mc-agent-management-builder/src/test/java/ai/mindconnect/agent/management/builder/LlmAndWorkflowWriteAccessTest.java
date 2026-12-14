@@ -193,10 +193,10 @@ class LlmAndWorkflowWriteAccessTest {
 
     /** {@code body} in the namespace, for {@code user}, or for the system where it is null. */
     private <T> T as(UserId user, Supplier<T> body) {
-        return scope.runIn(user == null ? Scope.of(ACME) : Scope.of(ACME, user), body);
+        return scope.runIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
     }
 
     private void as(UserId user, Runnable body) {
-        scope.runIn(user == null ? Scope.of(ACME) : Scope.of(ACME, user), body);
+        scope.runIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
     }
 }

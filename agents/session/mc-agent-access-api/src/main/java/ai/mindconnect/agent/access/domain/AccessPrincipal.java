@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.access.domain;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -10,15 +11,11 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
- * Who asks: a user, or nobody — the system itself, as a job, a migration or the command line in
- * {@link Scope#local()} works — in the namespace the call works in, with the groups the installation's
- * group providers put them in there.
- *
- * @param user      the user behind the call; {@code null} for the system
- * @param namespace where the call works
- * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_MANAGER}
+ * Who asks: a user; the system itself, as a job, a migration or the command line in {@link Scope#local()} works,
+ * which its scope marks {@linkplain Scope#isSystem() as the system}; or nobody, neither, as an anonymous request —
+ * in the namespace the call works in, with the groups the installation's group providers put them in there.
  */
-public record AccessPrincipal(UserId user, Namespace namespace, Set<String> groups) {
+public final class AccessPrincipal {
 
     /** Who shapes a namespace's configuration: its agents, tools, stores, skills, MCP servers, itself. */
     public static final String NAMESPACE_MANAGER = "namespace-manager";
@@ -32,42 +29,76 @@ public record AccessPrincipal(UserId user, Namespace namespace, Set<String> grou
     /** Who may create namespaces of their own, and so become their admin; the installation's admins may too. */
     public static final String NAMESPACE_CREATOR = "namespace-creator";
 
-    public AccessPrincipal {
+    private final UserId user;
+    private final Namespace namespace;
+    private final Set<String> groups;
+    private final boolean system;
+
+    /**
+     * @param user      the user behind the call; {@code null} for nobody
+     * @param namespace where the call works
+     * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_MANAGER}
+     */
+    public AccessPrincipal(UserId user, Namespace namespace, Set<String> groups) {
+        this(user, namespace, groups, false);
+    }
+
+    private AccessPrincipal(UserId user, Namespace namespace, Set<String> groups, boolean system) {
         if (namespace == null) throw new IllegalArgumentException("namespace must not be null");
-        groups = groups == null ? Set.of() : Set.copyOf(groups);
+        this.user = user;
+        this.namespace = namespace;
+        this.groups = groups == null ? Set.of() : Set.copyOf(groups);
+        this.system = system;
     }
 
-    /** The scope's user in its namespace, in no group. */
+    /** Who the scope stands for in its namespace, in no group. */
     public static AccessPrincipal of(Scope scope) {
-        return new AccessPrincipal(scope.user(), scope.namespace(), Set.of());
+        return of(scope, Set.of());
     }
 
-    /** The scope's user in its namespace, in {@code groups}. */
+    /** Who the scope stands for in its namespace, in {@code groups}. */
     public static AccessPrincipal of(Scope scope, Set<String> groups) {
-        return new AccessPrincipal(scope.user(), scope.namespace(), groups);
+        return new AccessPrincipal(scope.user(), scope.namespace(), groups, scope.isSystem());
+    }
+
+    public UserId user() {
+        return user;
+    }
+
+    public Namespace namespace() {
+        return namespace;
+    }
+
+    public Set<String> groups() {
+        return groups;
     }
 
     public AccessPrincipal withGroups(Set<String> groups) {
-        return new AccessPrincipal(user, namespace, groups);
+        return new AccessPrincipal(user, namespace, groups, system);
     }
 
     /** This principal in {@code group} as well. */
     public AccessPrincipal withGroup(String group) {
         Set<String> more = new HashSet<>(groups);
         more.add(group);
-        return new AccessPrincipal(user, namespace, more);
+        return new AccessPrincipal(user, namespace, more, system);
     }
 
     public Optional<UserId> userIfAny() {
         return Optional.ofNullable(user);
     }
 
-    /** Whether nobody is behind the call: the system. */
+    /** Whether the system acts, as its scope said on purpose. */
     public boolean isSystem() {
-        return user == null;
+        return system;
     }
 
-    /** Whether the principal is {@code other}; the system is nobody, so never. */
+    /** Whether nobody acts: no user, and not the system. */
+    public boolean isNobody() {
+        return user == null && !system;
+    }
+
+    /** Whether the principal is {@code other}; the system and nobody never are. */
     public boolean is(UserId other) {
         return user != null && user.equals(other);
     }
@@ -87,8 +118,20 @@ public record AccessPrincipal(UserId user, Namespace namespace, Set<String> grou
     }
 
     @Override
+    public boolean equals(Object other) {
+        return other instanceof AccessPrincipal principal && system == principal.system
+                && Objects.equals(user, principal.user) && namespace.equals(principal.namespace)
+                && groups.equals(principal.groups);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(user, namespace, groups, system);
+    }
+
+    @Override
     public String toString() {
-        return (user == null ? "the system" : user.value()) + " in " + namespace.value()
+        return (system ? "the system" : user == null ? "nobody" : user.value()) + " in " + namespace.value()
                 + (groups.isEmpty() ? "" : " " + new TreeSet<>(groups));
     }
 }

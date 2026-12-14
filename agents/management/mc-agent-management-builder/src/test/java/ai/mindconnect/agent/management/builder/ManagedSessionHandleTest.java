@@ -70,7 +70,7 @@ class ManagedSessionHandleTest {
     private ManagementRuntime runtime() {
         ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build();
-        AgentManagement agents = runtime.in(Scope.of(ACME)).agentManagement();
+        AgentManagement agents = runtime.in(Scope.system(ACME)).agentManagement();
         agents.create(ManagedAgent.of(ASSISTANT));
         agents.create(ManagedAgent.of(REVIEWER));
         return runtime;
@@ -89,7 +89,7 @@ class ManagedSessionHandleTest {
             assertThat(handle.scope()).isEqualTo(Scope.of(ACME, ANNA));
             // The session is acme's, not local's.
             assertThat(runtime.in(Scope.local()).openExistingSession(handle.sessionId())).isEmpty();
-            assertThat(runtime.in(Scope.of(ACME)).openExistingSession(handle.sessionId())).isPresent();
+            assertThat(runtime.in(Scope.system(ACME)).openExistingSession(handle.sessionId())).isPresent();
         }
     }
 
@@ -150,7 +150,7 @@ class ManagedSessionHandleTest {
             copy.delete();
 
             assertThat(held.holds(copy)).isFalse();
-            assertThat(runtime.in(Scope.of(ACME)).sessionManagement().findSession(gone)).isEmpty();
+            assertThat(runtime.in(Scope.system(ACME)).sessionManagement().findSession(gone)).isEmpty();
             assertThat(handle.getMessages()).isNotEmpty();
         }
     }
@@ -249,7 +249,7 @@ class ManagedSessionHandleTest {
             assertThatThrownBy(handle::delete).isInstanceOf(IllegalStateException.class);
             handle.close();
             assertThat(handle.getSession().metadata()).as("not renamed").doesNotContainKey(ManagedSession.TITLE);
-            assertThat(runtime.in(Scope.of(ACME)).openExistingSession(handle.sessionId())).as("not deleted").isPresent();
+            assertThat(runtime.in(Scope.system(ACME)).openExistingSession(handle.sessionId())).as("not deleted").isPresent();
         }
     }
 

@@ -59,10 +59,12 @@ public final class TokenGroupAttribute {
                 .filter(name -> !name.isBlank()).toList();
     }
 
-    /** The scope for {@code user} in the namespace of {@code scope}: its token groups only where it is the same user. */
+    /**
+     * The scope for {@code user} in the namespace of {@code scope}: {@code scope} itself where it is the same user
+     * (the system's stays the system's), else {@code user}'s without the token groups.
+     */
     public static Scope forUser(Scope scope, UserId user) {
-        Scope other = new Scope(scope.namespace(), user, scope.attributes());
-        return Objects.equals(scope.user(), user) ? other : without(other);
+        return Objects.equals(scope.user(), user) ? scope : without(scope.withUser(user));
     }
 
     /** {@code scope} without the token's groups. */
@@ -72,6 +74,6 @@ public final class TokenGroupAttribute {
         }
         Map<String, String> kept = new LinkedHashMap<>(scope.attributes());
         kept.remove(KEY);
-        return new Scope(scope.namespace(), scope.user(), kept);
+        return scope.withAttributes(kept);
     }
 }

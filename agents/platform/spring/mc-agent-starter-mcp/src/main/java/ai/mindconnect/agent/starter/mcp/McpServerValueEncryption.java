@@ -46,7 +46,7 @@ class McpServerValueEncryption implements ApplicationListener<ContextRefreshedEv
         List<Namespace> namespaces = namespaceService == null ? List.of(defaultNamespace)
                 : namespaceService.getNamespaces().stream().map(NamespaceDefinition::id).toList();
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            namespaces.forEach(namespace -> bound.runIn(Scope.of(namespace), () -> encrypt(repository, namespace)));
+            namespaces.forEach(namespace -> bound.runIn(Scope.system(namespace), () -> encrypt(repository, namespace)));
         } else {
             encrypt(repository, scope.namespace());
         }

@@ -326,7 +326,7 @@ public class TaskMonitor implements TaskListener {
             if (stamped.isEmpty()) return bound.isBound() ? bound.callAsSystem(body) : body.get();
             ai.mindconnect.agent.scope.Namespace namespace = new ai.mindconnect.agent.scope.Namespace(stamped.get().namespace());
             if (!existing.computeIfAbsent(namespace, this::exists)) return Optional.empty();
-            return bound.runIn(ai.mindconnect.agent.scope.Scope.of(namespace), body);
+            return bound.runIn(ai.mindconnect.agent.scope.Scope.system(namespace), body);
         }
         return scope == null ? body.get() : scope.callAsSystem(body);
     }

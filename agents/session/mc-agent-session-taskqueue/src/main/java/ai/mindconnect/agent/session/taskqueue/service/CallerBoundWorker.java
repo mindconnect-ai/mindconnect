@@ -28,6 +28,8 @@ final class CallerBoundWorker implements TaskWorker {
     static final String NAMESPACE = "namespace";
     /** The payload key of the user who acted when the task's turn was submitted; absent where nobody was known. */
     static final String USER = "user";
+    /** The payload key of whether the system acted ({@link Scope#isSystem()}); written on every task. */
+    static final String SYSTEM = "system";
     /**
      * The payload key of what else the caller's scope carried — a host's own
      * attributes, such as the organisation a user works in; absent where
@@ -57,6 +59,7 @@ final class CallerBoundWorker implements TaskWorker {
         Scope current = scope.get();
         caller.put(NAMESPACE, current.namespace().value());
         current.userIfAny().ifPresent(user -> caller.put(USER, user.value()));
+        caller.put(SYSTEM, current.isSystem());
         Map<String, String> attributes = TokenGroupAttribute.without(current).attributes();
         if (!attributes.isEmpty()) {
             caller.put(ATTRIBUTES, Map.copyOf(attributes));
@@ -75,6 +78,7 @@ final class CallerBoundWorker implements TaskWorker {
         if (task.payload().get(USER) != null) {
             caller.put(USER, task.payload().get(USER));
         }
+        caller.put(SYSTEM, isSystem(task));
         if (task.payload().get(ATTRIBUTES) != null) {
             caller.put(ATTRIBUTES, task.payload().get(ATTRIBUTES));
         }
@@ -112,9 +116,22 @@ final class CallerBoundWorker implements TaskWorker {
         if (task.payload().get(ATTRIBUTES) instanceof Map<?, ?> carried) {
             carried.forEach((key, value) -> attributes.put(String.valueOf(key), String.valueOf(value)));
         }
-        Scope scope = new Scope(new Namespace(namespace),
-                task.payload().get(USER) instanceof String user ? UserId.of(user) : null, attributes);
+        Scope scope = isSystem(task) ? Scope.system(new Namespace(namespace)).withAttributes(attributes)
+                : new Scope(new Namespace(namespace),
+                        task.payload().get(USER) instanceof String user ? UserId.of(user) : null, attributes);
         return task.payload().get(TOKEN_GROUPS) instanceof List<?> names
                 ? TokenGroupAttribute.carry(scope, names.stream().map(String::valueOf).toList()) : scope;
+    }
+
+    /**
+     * Whether the task was submitted by the system. A task stored before the mark was written carries neither
+     * mark nor user: then only the system could have submitted it, as a user-less scope was the system's.
+     */
+    static boolean isSystem(TaskRecord task) {
+        if (task.payload().get(USER) instanceof String) {
+            return false;
+        }
+        Object system = task.payload().get(SYSTEM);
+        return system == null || Boolean.parseBoolean(String.valueOf(system));
     }
 }

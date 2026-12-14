@@ -106,7 +106,7 @@ class AgentAccessTest {
     @Test
     void an_agent_the_user_may_not_use_opens_no_session_and_one_they_may_not_read_does_not_exist_for_them() {
         try (ManagementRuntime runtime = runtime(traderIsCarols())) {
-            runtime.in(Scope.of(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
+            runtime.in(Scope.system(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
             ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
 
             assertThatThrownBy(() -> anna.openSession(SessionSpec.of(TRADER))).isInstanceOf(AccessDeniedException.class)
@@ -126,7 +126,7 @@ class AgentAccessTest {
     @Test
     void a_session_changes_to_an_agent_only_one_its_user_may_use() {
         try (ManagementRuntime runtime = runtime(traderIsCarols())) {
-            ManagedAgent trader = runtime.in(Scope.of(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
+            ManagedAgent trader = runtime.in(Scope.system(ACME)).agentManagement().create(ManagedAgent.of(TRADER));
             ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
             var session = anna.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
@@ -141,7 +141,7 @@ class AgentAccessTest {
     @Test
     void the_system_shapes_and_runs_every_agent() {
         try (ManagementRuntime runtime = runtime(traderIsCarols())) {
-            ScopedManagement system = runtime.in(Scope.of(ACME));
+            ScopedManagement system = runtime.in(Scope.system(ACME));
             system.agentManagement().create(ManagedAgent.of(TRADER));
 
             assertThat(system.openSession(SessionSpec.of(ANNA, TRADER)).ask("Buy?")).isEqualTo("Answered.");

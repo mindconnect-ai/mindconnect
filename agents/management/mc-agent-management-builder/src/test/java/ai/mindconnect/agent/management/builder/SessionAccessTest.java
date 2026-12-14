@@ -117,7 +117,7 @@ class SessionAccessTest {
                     .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> ben.sessionManagement().listen(ANNA, event -> { }))
                     .isInstanceOf(AccessDeniedException.class);
-            assertThat(runtime.in(Scope.of(ACME)).sessionManagement().getSessions()).isEmpty();
+            assertThat(runtime.in(Scope.system(ACME)).sessionManagement().getSessions()).isEmpty();
         }
     }
 
@@ -172,7 +172,7 @@ class SessionAccessTest {
                 assertThat(own.steer("Still there?")).as("the owner may write").isEqualTo(Steering.TURN_NOT_RUNNING);
                 assertThat(session.withdrawMessage("none")).isFalse();
             }
-            SessionId annas = runtime.in(Scope.of(ACME)).sessionManagement().getSessions().getFirst().id();
+            SessionId annas = runtime.in(Scope.system(ACME)).sessionManagement().getSessions().getFirst().id();
 
             try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, CAROL)).openExistingSession(annas).orElseThrow()) {
                 TurnHandle turn = session.findTurn(annasTurn).orElseThrow();
@@ -213,7 +213,7 @@ class SessionAccessTest {
     void a_scope_without_a_user_is_the_system_and_reaches_every_session() {
         try (ManagementRuntime runtime = runtime()) {
             SessionId annas = annasSession(runtime);
-            ScopedManagement system = runtime.in(Scope.of(ACME));
+            ScopedManagement system = runtime.in(Scope.system(ACME));
 
             assertThat(system.sessionManagement().getSessions()).extracting(ManagedSession::id).containsExactly(annas);
             assertThat(system.sessionManagement().rename(annas, "By a job").title()).contains("By a job");
@@ -290,10 +290,10 @@ class SessionAccessTest {
         AccessPolicy nobodyButTheSystem = (who, action, what) -> who.isSystem();
         try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
                 registry.provide(AccessPolicy.class, () -> nobodyButTheSystem)))) {
-            SessionId opened = runtime.in(Scope.of(ACME)).sessionManagement().createSession(SessionSpec.of(ANNA, ASSISTANT)).id();
+            SessionId opened = runtime.in(Scope.system(ACME)).sessionManagement().createSession(SessionSpec.of(ANNA, ASSISTANT)).id();
 
             assertThat(runtime.in(Scope.of(ACME, ANNA)).openExistingSession(opened)).isEmpty();
-            assertThat(runtime.in(Scope.of(ACME)).openExistingSession(opened)).isPresent();
+            assertThat(runtime.in(Scope.system(ACME)).openExistingSession(opened)).isPresent();
         }
     }
 }

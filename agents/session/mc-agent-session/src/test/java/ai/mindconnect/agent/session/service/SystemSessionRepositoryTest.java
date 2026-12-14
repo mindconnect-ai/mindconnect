@@ -73,7 +73,7 @@ class SystemSessionRepositoryTest {
 
     @Test
     void lists_every_session_whoever_the_call_runs_for() {
-        scope.runIn(Scope.of(ACME), () -> {
+        scope.runIn(Scope.system(ACME), () -> {
             stored.insert(session("parent", ANNA, null));
             stored.insert(session("job", null, "parent"));
             stored.insert(session("bens", UserId.of("ben"), "parent"));

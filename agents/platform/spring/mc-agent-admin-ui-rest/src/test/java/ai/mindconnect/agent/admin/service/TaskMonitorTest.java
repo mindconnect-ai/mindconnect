@@ -216,7 +216,7 @@ class TaskMonitorTest {
         };
         var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         Namespace acme = namespaces.create("acme", null, UserId.of("alice")).id();
-        PluginRegistry runtime = scope.runIn(Scope.of(acme), () -> runtimeWithAlicesSession(ALICE_SESSION, following));
+        PluginRegistry runtime = scope.runIn(Scope.system(acme), () -> runtimeWithAlicesSession(ALICE_SESSION, following));
         asked.clear();
         release.countDown();                                     // the stand-in worker finishes at once
         String live = queue.submit(TaskSubmission.of(TURN, Map.of(

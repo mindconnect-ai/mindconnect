@@ -114,14 +114,14 @@ class ScopedManagementTest {
     }
 
     @Test
-    void a_view_without_a_user_opens_no_session_by_agent_name_and_hears_nothing() {
+    void the_systems_view_opens_no_session_by_agent_name_and_hears_nothing() {
         try (ManagementRuntime runtime = runtime()) {
-            ScopedManagement nobody = runtime.in(Scope.of(ACME));
-            nobody.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            ScopedManagement system = runtime.in(Scope.system(ACME));
+            system.agentManagement().create(ManagedAgent.of(ASSISTANT));
 
-            assertThatThrownBy(() -> nobody.openSession("assistant")).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> nobody.listen(new Ended())).isInstanceOf(IllegalStateException.class);
-            assertThat(nobody.openSession(SessionSpec.of(ANNA, ASSISTANT)).scope()).isEqualTo(Scope.of(ACME));
+            assertThatThrownBy(() -> system.openSession("assistant")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> system.listen(new Ended())).isInstanceOf(IllegalStateException.class);
+            assertThat(system.openSession(SessionSpec.of(ANNA, ASSISTANT)).scope()).isEqualTo(Scope.system(ACME));
         }
     }
 
@@ -133,7 +133,7 @@ class ScopedManagementTest {
             UserId ben = UserId.of("ben");
             ScopedManagement annas = runtime.in(Scope.of(ACME, ANNA));
             ScopedManagement bens = runtime.in(Scope.of(ACME, ben));
-            ScopedManagement namespace = runtime.in(Scope.of(ACME));
+            ScopedManagement namespace = runtime.in(Scope.system(ACME));
             namespace.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId annasSession = annas.openSession("assistant").sessionId();
             SessionId bensSession = bens.openSession("assistant").sessionId();
@@ -282,7 +282,7 @@ class ScopedManagementTest {
             assertThat(runtime.runIn(annas, scope::get)).as("the user reaches what reads the scope").isEqualTo(annas);
             assertThat(scope.get()).as("outside runIn").isEqualTo(Scope.local());
             assertThatThrownBy(() -> runtime.in(Scope.of(ACME, ANNA))).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME), () -> { }))
+            assertThatThrownBy(() -> runtime.runIn(Scope.system(ACME), () -> { }))
                     .isInstanceOf(IllegalStateException.class);
             subscription.close();
         }

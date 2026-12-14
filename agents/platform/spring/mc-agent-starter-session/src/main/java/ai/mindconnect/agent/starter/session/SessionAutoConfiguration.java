@@ -145,7 +145,7 @@ public class SessionAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ScopeSupplier.class)
     ScopeSupplier scopeSupplier(Environment environment) {
-        return ScopeSupplier.fixed(Scope.of(new Namespace(environment.getProperty("mindconnect.namespace", "local"))));
+        return ScopeSupplier.fixed(Scope.system(new Namespace(environment.getProperty("mindconnect.namespace", "local"))));
     }
 
     @Bean(destroyMethod = "close")

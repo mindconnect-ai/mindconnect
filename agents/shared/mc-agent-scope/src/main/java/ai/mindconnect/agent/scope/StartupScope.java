@@ -3,7 +3,7 @@ package ai.mindconnect.agent.scope;
 import java.util.function.Supplier;
 
 /**
- * Runs start-up work in the installation's default namespace when nothing is
+ * Runs start-up work as the system of the installation's default namespace when nothing is
  * bound, so a {@link ThreadBoundScopeSupplier#strict() strict} scope does not
  * fail it.
  *
@@ -24,7 +24,7 @@ public class StartupScope {
 
     public static <T> T call(ScopeSupplier scope, Namespace defaultNamespace, Supplier<T> body) {
         if (scope instanceof ThreadBoundScopeSupplier bound && !bound.isBound()) {
-            return bound.runIn(Scope.of(defaultNamespace), body);
+            return bound.runIn(Scope.system(defaultNamespace), body);
         }
         return body.get();
     }

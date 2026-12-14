@@ -100,7 +100,7 @@ public final class SessionFixture {
         org.mockito.Mockito.when(runtime.get(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> registry.get(call.<Class<?>>getArgument(0)));
         org.mockito.Mockito.when(scoped.scope()).thenAnswer(call -> registry.find(ScopeSupplier.class)
-                .map(ScopeSupplier::get).orElseGet(() -> Scope.of(Namespace.DEFAULT)));
+                .map(ScopeSupplier::get).orElseGet(() -> Scope.system(Namespace.DEFAULT)));
         org.mockito.Mockito.when(scoped.sessionManagement()).thenReturn(management);
         org.mockito.Mockito.when(scoped.openExistingSession(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> store.findById(call.getArgument(0)).map(found -> {

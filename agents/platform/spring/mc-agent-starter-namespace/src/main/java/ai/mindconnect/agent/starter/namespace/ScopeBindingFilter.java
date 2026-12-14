@@ -153,7 +153,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         UserId user = SecurityCurrentUserResolver.userIdOf(authentication).orElse(null);
         if (user == null && isSignedIn(authentication)) {
-            // Without a user the scope would stand for the system, which may do anything.
+            // A sign-in is somebody: without a user name the request would work as nobody, unnoticed.
             log.warn("Refused a sign-in that carries no user name ({})", authentication.getClass().getSimpleName());
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Your sign-in carries no user name");
             return;

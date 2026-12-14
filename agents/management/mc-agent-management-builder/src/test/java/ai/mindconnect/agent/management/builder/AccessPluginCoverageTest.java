@@ -206,7 +206,7 @@ class AccessPluginCoverageTest {
 
     private <T> T as(UserId user, Callable<T> body) {
         try {
-            return registry.get(ScopeSupplier.class).callIn(Scope.of(ACME, user), body);
+            return registry.get(ScopeSupplier.class).callIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
         } catch (Exception e) {
             throw e instanceof RuntimeException runtime ? runtime : new IllegalStateException(e);
         }

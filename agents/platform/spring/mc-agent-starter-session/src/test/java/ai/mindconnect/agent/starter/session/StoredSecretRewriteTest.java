@@ -64,7 +64,7 @@ class StoredSecretRewriteTest {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
         String current = ENCRYPTION.encryptTagged("sk-current");
-        scope.runIn(Scope.of(ACME), () -> {
+        scope.runIn(Scope.system(ACME), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
                     .withApiKey(writtenByTheEarlierScheme("sk-acme")));
             configs.save(LlmConfig.of("current", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
@@ -73,7 +73,7 @@ class StoredSecretRewriteTest {
                     .withApiKey("${ANTHROPIC_API_KEY}"));
             return null;
         });
-        scope.runIn(Scope.of(GLOBEX), () -> {
+        scope.runIn(Scope.system(GLOBEX), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
                     .withApiKey(writtenByTheEarlierScheme("sk-globex")));
             return null;
@@ -81,14 +81,14 @@ class StoredSecretRewriteTest {
 
         new StoredSecretRewrite(ENCRYPTION, configs, storesWith(), scope).rewriteIn(List.of(ACME, GLOBEX));
 
-        scope.runIn(Scope.of(ACME), () -> {
+        scope.runIn(Scope.system(ACME), () -> {
             String rewritten = configs.findByName("earlier").orElseThrow().apiKey();
             assertThat(rewritten).startsWith("enc:v2:");
             assertThat(ENCRYPTION.resolve(rewritten)).isEqualTo("sk-acme");
             assertThat(configs.findByName("current").orElseThrow().apiKey()).isEqualTo(current);
             assertThat(configs.findByName("placeholder").orElseThrow().apiKey()).isEqualTo("${ANTHROPIC_API_KEY}");
         });
-        scope.runIn(Scope.of(GLOBEX), () -> assertThat(ENCRYPTION.resolve(configs.findByName("earlier").orElseThrow().apiKey()))
+        scope.runIn(Scope.system(GLOBEX), () -> assertThat(ENCRYPTION.resolve(configs.findByName("earlier").orElseThrow().apiKey()))
                 .isEqualTo("sk-globex"));
     }
 
@@ -114,7 +114,7 @@ class StoredSecretRewriteTest {
     void a_namespace_whose_store_cannot_be_read_does_not_stop_the_others() {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
-        scope.runIn(Scope.of(GLOBEX), () -> {
+        scope.runIn(Scope.system(GLOBEX), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
                     .withApiKey(writtenByTheEarlierScheme("sk-globex")));
             return null;
@@ -124,7 +124,7 @@ class StoredSecretRewriteTest {
 
         new StoredSecretRewrite(ENCRYPTION, configs, stores, scope).rewriteIn(List.of(ACME, GLOBEX));
 
-        scope.runIn(Scope.of(GLOBEX), () -> assertThat(configs.findByName("earlier").orElseThrow().apiKey()).startsWith("enc:v2:"));
+        scope.runIn(Scope.system(GLOBEX), () -> assertThat(configs.findByName("earlier").orElseThrow().apiKey()).startsWith("enc:v2:"));
         verify(stores, never()).saveIndex(any());
     }
 }

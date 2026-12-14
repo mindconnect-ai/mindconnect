@@ -151,7 +151,7 @@ class AccessOverRestTest {
 
     /** A session of {@code user} on {@code agent}, opened by the system. */
     private ManagedSession sessionOf(UserId user, ManagedAgent agent) {
-        return runtime.in(Scope.of(ACME)).sessionManagement().createSession(agent.sessionSpec(user));
+        return runtime.in(Scope.system(ACME)).sessionManagement().createSession(agent.sessionSpec(user));
     }
 
     @Test

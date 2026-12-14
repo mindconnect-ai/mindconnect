@@ -52,6 +52,6 @@ class VectorStorePurgeAutoConfigurationTest {
                 .run(context -> scope.runIn(Scope.of(elsewhere, UserId.of("creator")),
                         () -> context.getBean(NamespacePurge.class).purge(gone)));
 
-        assertThat(purgedIn).containsExactly(Scope.of(elsewhere));
+        assertThat(purgedIn).containsExactly(Scope.system(elsewhere));
     }
 }

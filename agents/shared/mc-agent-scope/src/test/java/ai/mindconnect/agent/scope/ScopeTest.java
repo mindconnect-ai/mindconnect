@@ -15,12 +15,42 @@ class ScopeTest {
     private static final UserId DAVID = UserId.of("david");
 
     @Test
-    void localIsTheDefaultNamespaceOnNobodysBehalf() {
+    void localIsTheSystemOfTheDefaultNamespace() {
         Scope scope = Scope.local();
 
         assertThat(scope.namespace()).isEqualTo(Namespace.DEFAULT);
         assertThat(scope.userIfAny()).isEmpty();
         assertThat(scope.attributes()).isEmpty();
+        assertThat(scope.isSystem()).isTrue();
+        assertThat(scope).isEqualTo(Scope.system(Namespace.DEFAULT));
+    }
+
+    @Test
+    void aScopeWithoutAUserIsNobodyNotTheSystem() {
+        assertThat(Scope.of(ACME).isSystem()).isFalse();
+        assertThat(Scope.of(ACME, null).isSystem()).isFalse();
+        assertThat(new Scope(ACME, null, Map.of()).isSystem()).isFalse();
+        assertThat(Scope.of(ACME)).isNotEqualTo(Scope.system(ACME));
+    }
+
+    @Test
+    void theSystemStaysTheSystemUntilAUserActs() {
+        Scope system = Scope.system(ACME);
+
+        assertThat(system.withNamespace(Namespace.DEFAULT).isSystem()).isTrue();
+        assertThat(system.withAttribute("group", "sales").isSystem()).isTrue();
+        assertThat(system.withAttributes(Map.of("org", "x")).isSystem()).isTrue();
+        assertThat(system.withUser(DAVID).isSystem()).isFalse();
+        assertThat(system.withUser(DAVID).user()).isEqualTo(DAVID);
+        assertThat(system.withUser(null).isSystem()).isFalse();
+    }
+
+    @Test
+    void aUserScopeStaysThatUser() {
+        Scope david = Scope.of(ACME, DAVID).withAttribute("group", "sales").withNamespace(Namespace.DEFAULT);
+
+        assertThat(david.user()).isEqualTo(DAVID);
+        assertThat(david.isSystem()).isFalse();
     }
 
     @Test
@@ -56,6 +86,7 @@ class ScopeTest {
     @Test
     void printsAsAPath() {
         assertThat(Scope.of(ACME).toString()).isEqualTo("acme");
+        assertThat(Scope.system(ACME).toString()).isEqualTo("acme (system)");
         assertThat(Scope.of(ACME, DAVID).toString()).isEqualTo("acme/david");
         assertThat(Scope.of(ACME, DAVID).withAttribute("group", "sales").toString()).isEqualTo("acme/david{group=sales}");
     }

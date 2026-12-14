@@ -64,7 +64,7 @@ public class NamespaceSeeding {
     public void seedOnFirstUse() {
         if (scopeSupplier().orElse(null) instanceof ThreadBoundScopeSupplier bound) {
             // As the system: the user whose request entered the namespace first must not narrow what is seeded.
-            bound.onBind(entered -> bound.runIn(Scope.of(entered.namespace()), () -> ensure(entered.namespace())));
+            bound.onBind(entered -> bound.runIn(Scope.system(entered.namespace()), () -> ensure(entered.namespace())));
         }
     }
 
@@ -126,7 +126,7 @@ public class NamespaceSeeding {
         ScopeSupplier current = scopeSupplier().orElse(null);
         // As the system. Same namespace: no new entry, so this does not trigger the seeding again.
         ranHere.set(current instanceof ThreadBoundScopeSupplier bound
-                ? bound.runIn(Scope.of(namespace), () -> seeder.installMissing(namespace))
+                ? bound.runIn(Scope.system(namespace), () -> seeder.installMissing(namespace))
                 : current != null ? current.callAsSystem(() -> seeder.installMissing(namespace))
                 : seeder.installMissing(namespace));
     }

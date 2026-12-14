@@ -80,7 +80,8 @@ class ListsInTheStoreTest {
             assertThat(listedIn(Scope.of(ACME, ANNA))).containsExactly(annas);
             assertThat(listedIn(Scope.of(ACME, BEN))).containsExactly(bens);
             assertThat(listedIn(Scope.of(ACME, CAROL))).as("the admin oversees").containsExactlyInAnyOrder(annas, bens);
-            assertThat(listedIn(Scope.of(ACME))).as("the system").containsExactlyInAnyOrder(annas, bens);
+            assertThat(listedIn(Scope.system(ACME))).as("the system").containsExactlyInAnyOrder(annas, bens);
+            assertThat(listedIn(Scope.of(ACME))).as("nobody").isEmpty();
         }
     }
 
@@ -90,13 +91,13 @@ class ListsInTheStoreTest {
             runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
             SessionId annas = open(runtime, ANNA);
             // Under anna's session, one of the system's: a job's, which anna does not see.
-            SessionId systems = runtime.in(Scope.of(ACME)).sessionManagement()
+            SessionId systems = runtime.in(Scope.system(ACME)).sessionManagement()
                     .createSession(SessionSpec.of(null, ASSISTANT).childOf(annas)).id();
             assertThat(listedIn(Scope.of(ACME, ANNA))).doesNotContain(systems);
 
             runtime.in(Scope.of(ACME, ANNA)).sessionManagement().delete(annas);
 
-            assertThat(listedIn(Scope.of(ACME))).doesNotContain(annas, systems);
+            assertThat(listedIn(Scope.system(ACME))).doesNotContain(annas, systems);
         }
     }
 

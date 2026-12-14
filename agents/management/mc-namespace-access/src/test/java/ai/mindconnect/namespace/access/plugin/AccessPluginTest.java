@@ -106,7 +106,8 @@ class AccessPluginTest {
         assertThat(mayCreateANamespace("sam", SAM)).isTrue();
         assertThat(mayCreateANamespace("sam", anna)).isFalse();
         assertThat(mayCreateANamespace(" * ", anna)).isTrue();
-        assertThat(mayCreateANamespace("*", Scope.of(Namespace.DEFAULT))).as("the system").isTrue();
+        assertThat(mayCreateANamespace("*", Scope.system(Namespace.DEFAULT))).as("the system").isTrue();
+        assertThat(mayCreateANamespace("*", Scope.of(Namespace.DEFAULT))).as("nobody").isFalse();
     }
 
     @Test

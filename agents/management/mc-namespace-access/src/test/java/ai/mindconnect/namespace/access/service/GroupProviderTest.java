@@ -69,7 +69,7 @@ class GroupProviderTest {
                 (user, namespace) -> Set.of("support"), (user, namespace) -> Set.of("support", "billing")));
 
         assertThat(resolver.principalOf(Scope.of(ACME, ANNA)).groups()).containsExactlyInAnyOrder("support", "billing");
-        assertThat(resolver.principalOf(Scope.of(ACME)).groups()).isEmpty();
-        assertThat(resolver.principalOf(Scope.of(ACME)).isSystem()).isTrue();
+        assertThat(resolver.principalOf(Scope.system(ACME)).groups()).isEmpty();
+        assertThat(resolver.principalOf(Scope.system(ACME)).isSystem()).isTrue();
     }
 }

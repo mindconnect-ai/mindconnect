@@ -23,13 +23,13 @@ class FixedScopeSupplierTest {
 
         assertThat(scope.callIn(Scope.of(ACME, ANNA), () -> scope.get().user())).isEqualTo(ANNA);
         AtomicReference<Scope> seen = new AtomicReference<>();
-        scope.runIn(Scope.of(ACME, ANNA), () -> scope.runIn(Scope.of(ACME), () -> seen.set(scope.get())));
-        assertThat(seen.get()).isEqualTo(Scope.of(ACME));
-        assertThat(scope.get()).isEqualTo(Scope.of(ACME));
+        scope.runIn(Scope.of(ACME, ANNA), () -> scope.runIn(Scope.system(ACME), () -> seen.set(scope.get())));
+        assertThat(seen.get()).isEqualTo(Scope.system(ACME));
+        assertThat(scope.get()).isEqualTo(Scope.system(ACME));
         assertThatThrownBy(() -> scope.runIn(Scope.of(ACME, ANNA), () -> {
             throw new IllegalStateException("failed");
         })).hasMessage("failed");
-        assertThat(scope.get()).isEqualTo(Scope.of(ACME));
+        assertThat(scope.get()).isEqualTo(Scope.system(ACME));
     }
 
     @Test
@@ -49,18 +49,18 @@ class FixedScopeSupplierTest {
 
         scope.runIn(Scope.of(ACME, ANNA), () -> startAndJoin(() -> seen.set(scope.get())));
 
-        assertThat(seen.get()).isEqualTo(Scope.of(ACME));
+        assertThat(seen.get()).isEqualTo(Scope.system(ACME));
     }
 
     @Test
     void fixed_suppliers_are_equal_by_the_scope_they_fix() {
         ScopeSupplier.Fixed fixed = (ScopeSupplier.Fixed) ScopeSupplier.fixed(ACME);
 
-        assertThat(fixed).isEqualTo(ScopeSupplier.fixed(Scope.of(ACME))).hasSameHashCodeAs(ScopeSupplier.fixed(ACME));
+        assertThat(fixed).isEqualTo(ScopeSupplier.fixed(Scope.system(ACME))).hasSameHashCodeAs(ScopeSupplier.fixed(ACME));
         assertThat(fixed).isNotEqualTo(ScopeSupplier.fixed(Scope.of(ACME, ANNA)));
         AtomicReference<Scope> fixedInTheBody = new AtomicReference<>();
         fixed.runIn(Scope.of(ACME, ANNA), () -> fixedInTheBody.set(fixed.scope()));
-        assertThat(fixedInTheBody.get()).isEqualTo(Scope.of(ACME));
+        assertThat(fixedInTheBody.get()).isEqualTo(Scope.system(ACME));
     }
 
     private static void startAndJoin(Runnable body) {
@@ -74,13 +74,13 @@ class FixedScopeSupplierTest {
     }
 
     @Test
-    void the_system_is_the_current_namespace_on_nobodys_behalf() {
+    void the_system_is_the_current_namespace_marked_as_the_system() {
         ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(ACME, ANNA));
 
-        assertThat(scope.callAsSystem(scope::get)).isEqualTo(Scope.of(ACME));
+        assertThat(scope.callAsSystem(scope::get)).isEqualTo(Scope.system(ACME));
         AtomicReference<Scope> seen = new AtomicReference<>();
         scope.runAsSystem(() -> seen.set(scope.get()));
-        assertThat(seen.get()).isEqualTo(Scope.of(ACME));
+        assertThat(seen.get()).isEqualTo(Scope.system(ACME));
         assertThat(scope.get().user()).isEqualTo(ANNA);
     }
 }
