@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service.llm;
+package ai.mindconnect.llm.gateway.configtest;
 
 import java.util.List;
 import java.util.Locale;
@@ -9,10 +9,6 @@ import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
@@ -20,7 +16,7 @@ import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
@@ -29,36 +25,30 @@ import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 
 /**
- * Tests an LLM config, for the REST API ({@link LlmConfigApiService#test}) and the admin UI: a one-shot message to the
- * config, so an admin can verify that key and model are wired correctly without an agent session; an embedding,
- * a transcription or a spoken text for a config of that type. It routes through {@link DefaultLlmChatGateway} so the
- * test exercises the same path as production traffic, alias resolution included. The gateways for embeddings,
- * speech-to-text and text-to-speech are optional in a host application: a test of such a config without one comes
- * back as an error result.
- *
- * <p>Each test needs {@link AccessAction#USE} on the config, asked of the installation's {@link AccessGuard} for
- * whoever the request runs for; where no guard is installed nothing is asked.
+ * The {@link LlmConfigTestService} over the installation's gateways: the chat through the {@link LlmChatGateway}
+ * production traffic takes; embeddings, speech-to-text and text-to-speech where the installation has their gateway,
+ * else an error result. Each failure is logged with its full stack, so the underlying I/O error is diagnosable.
  */
-public class LlmConfigTestService {
+public final class DefaultLlmConfigTestService implements LlmConfigTestService {
 
-    private static final Logger log = LoggerFactory.getLogger(LlmConfigTestService.class);
+    private static final Logger log = LoggerFactory.getLogger(DefaultLlmConfigTestService.class);
 
-    private final DefaultLlmChatGateway chatGateway;
-    private final ManagementRuntime runtime;
+    private final LlmChatGateway chatGateway;
+    private final Optional<LlmEmbeddingGateway> embeddingGateway;
+    private final Optional<LlmTranscriptionGateway> transcriptionGateway;
+    private final Optional<LlmSpeechGateway> speechGateway;
 
-    public LlmConfigTestService(DefaultLlmChatGateway chatGateway, ManagementRuntime runtime) {
+    public DefaultLlmConfigTestService(LlmChatGateway chatGateway, Optional<LlmEmbeddingGateway> embeddingGateway,
+                                       Optional<LlmTranscriptionGateway> transcriptionGateway,
+                                       Optional<LlmSpeechGateway> speechGateway) {
         this.chatGateway = chatGateway;
-        this.runtime = runtime;
+        this.embeddingGateway = embeddingGateway;
+        this.transcriptionGateway = transcriptionGateway;
+        this.speechGateway = speechGateway;
     }
 
-    /**
-     * The test a config of its type takes with a text: a chat turn, an embedding, or the text spoken. A provider
-     * failure comes back as an error result, so the caller can render it.
-     *
-     * @throws IllegalArgumentException for an empty message
-     */
+    @Override
     public Result test(LlmConfig config, String message) {
-        requireUse(config);
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("message must not be empty");
         }
@@ -71,16 +61,9 @@ public class LlmConfigTestService {
         return chat(config, message);
     }
 
-    /**
-     * Speech-to-text configs: the uploaded recording is transcribed.
-     *
-     * @param filename    the upload's name; its extension tells the provider
-     *                    which container the bytes are in
-     * @param contentType the upload's media type, or {@code null}
-     */
+    @Override
     public Result testTranscription(LlmConfig config, byte[] audio, String filename, String contentType) {
-        requireUse(config);
-        Optional<LlmTranscriptionGateway> transcription = transcriptionGateway();
+        Optional<LlmTranscriptionGateway> transcription = transcriptionGateway;
         if (transcription.isEmpty()) {
             return Result.error("No transcription gateway configured in this application", 0);
         }
@@ -98,12 +81,8 @@ public class LlmConfigTestService {
         }, failed -> failed);
     }
 
-    /**
-     * Text-to-speech configs: the text is spoken and the audio comes back with
-     * the result, so the admin hears the voice rather than reads about it.
-     */
+    @Override
     public SpeechTest testSpeech(LlmConfig config, String text) {
-        requireUse(config);
         return speak(config, text);
     }
 
@@ -111,7 +90,7 @@ public class LlmConfigTestService {
     private Result chat(LlmConfig config, String message) {
         return timed("LLM", config, elapsed -> {
             StringBuilder text = new StringBuilder();
-            var done = new LlmChatStreamChunk.Done[1];
+            LlmChatStreamChunk.Done[] done = new LlmChatStreamChunk.Done[1];
             chatGateway.chatStreaming(LlmChatGatewayRequest.of(config.name(), List.of(LlmMessage.user(message))),
                     chunk -> {
                         if (chunk instanceof LlmChatStreamChunk.TextDelta delta) {
@@ -134,7 +113,6 @@ public class LlmConfigTestService {
      * endpoint, model and key line up.
      */
     private Result embed(LlmConfig config, String message) {
-        Optional<LlmEmbeddingGateway> embeddingGateway = embeddingGateway();
         if (embeddingGateway.isEmpty()) {
             return Result.error("No embeddings gateway configured in this application", 0);
         }
@@ -154,7 +132,7 @@ public class LlmConfigTestService {
     }
 
     private SpeechTest speak(LlmConfig config, String text) {
-        Optional<LlmSpeechGateway> speech = speechGateway();
+        Optional<LlmSpeechGateway> speech = speechGateway;
         if (speech.isEmpty()) {
             return SpeechTest.failed(Result.error("No speech gateway configured in this application", 0));
         }
@@ -193,13 +171,6 @@ public class LlmConfigTestService {
         }
     }
 
-    /** A speech test's outcome plus, when it worked, the spoken audio. */
-    public record SpeechTest(Result result, byte[] audio, String contentType) {
-        static SpeechTest failed(Result result) {
-            return new SpeechTest(result, null, null);
-        }
-    }
-
     /** The meta line of a transcription test: file, detected language, length. */
     private static String describeAudio(String filename, LlmTranscriptionResult result) {
         StringBuilder sb = new StringBuilder(filename);
@@ -226,41 +197,5 @@ public class LlmConfigTestService {
         if (root == e) return head;
         return head + " (cause: " + root.getClass().getSimpleName()
                 + (root.getMessage() != null ? ": " + root.getMessage() : "") + ")";
-    }
-
-    /** A successful response or a failed one; consumers branch on {@link #ok}. */
-    public record Result(
-            boolean ok,
-            String text,
-            String errorMessage,
-            int inputTokens,
-            int outputTokens,
-            long durationMs,
-            String finishReason
-    ) {
-        public static Result ok(String text, int in, int out, long ms, String finish) {
-            return new Result(true, text, null, in, out, ms, finish);
-        }
-
-        public static Result error(String errorMessage, long ms) {
-            return new Result(false, null, errorMessage, 0, 0, ms, "");
-        }
-    }
-
-    /** @throws AccessDeniedException if whoever the request runs for may not use the config */
-    private void requireUse(LlmConfig config) {
-        runtime.accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(config.name()));
-    }
-
-    private Optional<LlmTranscriptionGateway> transcriptionGateway() {
-        return runtime.find(LlmTranscriptionGateway.class);
-    }
-
-    private Optional<LlmEmbeddingGateway> embeddingGateway() {
-        return runtime.find(LlmEmbeddingGateway.class);
-    }
-
-    private Optional<LlmSpeechGateway> speechGateway() {
-        return runtime.find(LlmSpeechGateway.class);
     }
 }

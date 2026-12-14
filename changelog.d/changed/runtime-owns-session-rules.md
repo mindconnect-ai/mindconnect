@@ -32,3 +32,7 @@
   api-service's `AccessEditingService` repeated it and is gone; REST maps
   groups and grants in `AccessApiService`, the admin UI keeps groups and
   grants through `accessManagement()` directly.
+- **llm:** **testing an LLM config belongs to the gateway:** `LlmConfigTestService`
+  (`mc-llm-gateway`, provided by `LlmGatewayPlugin`) runs the chat, embedding,
+  transcription and speech tests; the access plugin asks `USE` on the config.
+  REST and the admin UI get it from the runtime.

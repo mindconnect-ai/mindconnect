@@ -1,5 +1,7 @@
 package ai.mindconnect.llm.gateway.plugin;
 
+import ai.mindconnect.llm.gateway.configtest.DefaultLlmConfigTestService;
+import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -20,7 +22,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The LLM gateways of an installation, over the configurations the {@code llm-configs} plugin keeps: a
  * chat model per provider family behind one chat that routes by the configuration's name, embeddings,
  * transcription and speech where the model bundle has them, each config resolved by the registry's
- * {@link SecretResolver} right before a call.
+ * {@link SecretResolver} right before a call; and the {@link LlmConfigTestService} over whichever of them the
+ * registry has.
  *
  * <p>The models come from the given model bundle, such as {@code StandardLlmModelBundle.create()}: which
  * HTTP client they speak through is the bundle's business, not the runtime's. The plugin closes the
@@ -61,6 +64,9 @@ public final class LlmGatewayPlugin implements Plugin {
                     registry.get(LlmConfigRepository.class), modelBundle.speech().orElse(null),
                     modelBundle.speechModelByProvider(), registry.get(SecretResolver.class)));
         }
+        registry.provide(LlmConfigTestService.class, () -> new DefaultLlmConfigTestService(
+                registry.get(LlmChatGateway.class), registry.find(LlmEmbeddingGateway.class),
+                registry.find(LlmTranscriptionGateway.class), registry.find(LlmSpeechGateway.class)));
     }
 
     @Override

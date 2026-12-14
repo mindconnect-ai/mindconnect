@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.hamcrest.Matchers;
@@ -37,13 +37,16 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.llm.gateway.configtest.DefaultLlmConfigTestService;
+import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.service.DefaultLlmConfigService;
+import ai.mindconnect.namespace.access.check.AccessCheck;
 import ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -72,6 +75,9 @@ class ReadAccessOverRestTest {
 
     ReadAccessOverRestTest() {
         registry.provide(AccessGuard.class, () -> guard);
+        registry.provide(LlmConfigTestService.class, () -> new DefaultLlmConfigTestService(mock(LlmChatGateway.class),
+                Optional.empty(), Optional.empty(), Optional.empty()));
+        AccessCheck.install(registry);
     }
 
     @Test
@@ -83,7 +89,7 @@ class ReadAccessOverRestTest {
         LlmConfig premium = stored.save(config("premium"));
         LlmConfigApiService tests = new LlmConfigApiService(
                 new ReadCheckedLlmConfigService(stored, () -> registry.find(AccessGuard.class)),
-                new LlmConfigTestService(mock(DefaultLlmChatGateway.class), RegistryRuntime.over(registry)));
+                RegistryRuntime.over(registry));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(tests))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();

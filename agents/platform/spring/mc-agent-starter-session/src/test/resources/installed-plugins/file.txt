@@ -118,6 +118,7 @@ ai.mindconnect.agent.tools.usermemory.UserMemoryRepository <- user-memory-reposi
 ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
 ai.mindconnect.filestore.port.out.FileStore <- files
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
+ai.mindconnect.llm.gateway.configtest.LlmConfigTestService <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway <- llm-gateway

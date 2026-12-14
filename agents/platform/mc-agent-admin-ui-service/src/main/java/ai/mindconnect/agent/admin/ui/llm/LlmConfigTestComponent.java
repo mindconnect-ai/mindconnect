@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.llm;
 
 import ai.mindconnect.agent.admin.ui.route.LlmConfigTestRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
+import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;

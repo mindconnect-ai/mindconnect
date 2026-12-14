@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
-import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
@@ -22,7 +21,6 @@ import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.agent.management.attachment.IngestionWorkflow;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -47,13 +45,8 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    LlmConfigTestService llmConfigTestService(DefaultLlmChatGateway chatGateway, ManagementRuntime runtime) {
-        return new LlmConfigTestService(chatGateway, runtime);
-    }
-
-    @Bean
-    LlmConfigApiService llmConfigApiService(LlmConfigService llmConfigService, LlmConfigTestService tester) {
-        return new LlmConfigApiService(llmConfigService, tester);
+    LlmConfigApiService llmConfigApiService(LlmConfigService llmConfigService, ManagementRuntime runtime) {
+        return new LlmConfigApiService(llmConfigService, runtime);
     }
 
     @Bean

@@ -129,6 +129,7 @@ ai.mindconnect.filestore.port.out.FileStore <- postgres
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.jdbc.Sql <- postgres
 ai.mindconnect.jdbc.plugin.DataSourceService <- datasource-application
+ai.mindconnect.llm.gateway.configtest.LlmConfigTestService <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway <- llm-gateway

@@ -1,8 +1,6 @@
-package ai.mindconnect.agent.api.service.llm;
+package ai.mindconnect.llm.gateway.configtest;
 
-import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -15,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The Test button of a text-to-speech config: audio when it works, a readable error when not. */
-class LlmConfigTestServiceSpeechApi {
+class DefaultLlmConfigTestServiceSpeechTest {
 
     private static final LlmConfig TTS = LlmConfig.of("text-to-speech", StandardLlmModelProvider.OPENAI,
             "gpt-4o-mini-tts").withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key");
@@ -23,12 +21,12 @@ class LlmConfigTestServiceSpeechApi {
     @Test
     void speaks_the_text_by_the_configs_name_and_hands_the_audio_back() {
         AtomicReference<String> named = new AtomicReference<>();
-        var service = service(request -> {
+        LlmConfigTestService service = service(request -> {
             named.set(request.configName());
             return new LlmSpeechResult(new byte[2048], "audio/mpeg");
         });
 
-        var test = service.testSpeech(TTS, "Hallo");
+        LlmConfigTestService.SpeechTest test = service.testSpeech(TTS, "Hallo");
 
         assertThat(named.get()).isEqualTo("text-to-speech");
         assertThat(test.result().ok()).isTrue();
@@ -39,11 +37,11 @@ class LlmConfigTestServiceSpeechApi {
 
     @Test
     void a_provider_failure_is_reported_not_thrown() {
-        var service = service(request -> {
+        LlmConfigTestService service = service(request -> {
             throw new IllegalStateException("Speech call failed (401): invalid key");
         });
 
-        var test = service.testSpeech(TTS, "Hallo");
+        LlmConfigTestService.SpeechTest test = service.testSpeech(TTS, "Hallo");
 
         assertThat(test.result().ok()).isFalse();
         assertThat(test.result().errorMessage()).contains("401");
@@ -52,16 +50,12 @@ class LlmConfigTestServiceSpeechApi {
 
     @Test
     void without_a_speech_gateway_it_says_so() {
-        var test = service(null).testSpeech(TTS, "Hallo");
+        LlmConfigTestService.SpeechTest test = service(null).testSpeech(TTS, "Hallo");
 
         assertThat(test.result().errorMessage()).contains("No speech gateway");
     }
 
     private static LlmConfigTestService service(LlmSpeechGateway speech) {
-        ai.mindconnect.plugin.PluginRegistry registry = new ai.mindconnect.plugin.DefaultPluginRegistry();
-        if (speech != null) {
-            registry.provide(LlmSpeechGateway.class, () -> speech);
-        }
-        return new LlmConfigTestService(null, ai.mindconnect.agent.api.service.RegistryRuntime.over(registry));
+        return new DefaultLlmConfigTestService(null, Optional.empty(), Optional.empty(), Optional.ofNullable(speech));
     }
 }

@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
-import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.llm.management.adapter.memory.CompositeLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
@@ -31,7 +31,7 @@ class LlmConfigApiControllerReadOnlyTest {
     private final CompositeLlmConfigRepository configs = new CompositeLlmConfigRepository(
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
-            new LlmConfigApiService(new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local())), mock(LlmConfigTestService.class))))
+            new LlmConfigApiService(new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local())), mock(ManagementRuntime.class))))
             .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test

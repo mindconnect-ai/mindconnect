@@ -19,7 +19,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
-import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
+import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -108,7 +108,6 @@ public class LlmConfigApiController {
         return ResponseEntity.of(llmConfigApiService.test(LlmConfigId.of(id), request.message()));
     }
 
-    /** A config the service refuses, such as the masked key with a new base URL: the client fixes the request. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));

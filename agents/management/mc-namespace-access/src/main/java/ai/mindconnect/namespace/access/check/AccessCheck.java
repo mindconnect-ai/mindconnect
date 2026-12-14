@@ -12,6 +12,7 @@ import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -60,6 +61,8 @@ public final class AccessCheck {
                 () -> registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local).namespace()));
         registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard.get(),
                 follower.get()));
+        registry.decorate(LlmConfigTestService.class, tests -> new AccessCheckedLlmConfigTestService(tests,
+                guard.get()));
         registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard.get(),
                 follower.get()));
         registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
