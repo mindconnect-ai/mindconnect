@@ -143,6 +143,15 @@ class NamespaceUiServiceTest {
     }
 
     @Test
+    void thePageAnsweringAnInviteAlreadyListsTheInvitee() throws Exception {
+        namespaces.create("acme", null, UserId.of("alice"));
+
+        String answered = json(service.invite(user("alice"), "acme", Map.of("email", "carol@local")));
+
+        assertThat(answered).contains("carol@local may now work in 'acme'").contains("carol@local — not signed in yet");
+    }
+
+    @Test
     void thePageListsTheUsersNamespacesWithTheCreatorsActionsOnly() throws Exception {
         namespaces.create("acme", "ACME", UserId.of("alice"));
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);

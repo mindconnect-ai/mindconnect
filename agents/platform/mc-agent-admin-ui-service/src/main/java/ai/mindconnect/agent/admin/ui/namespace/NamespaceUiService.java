@@ -168,7 +168,8 @@ public class NamespaceUiService {
     @UiPost("/{id}/members")
     public UiPage invite(@UiValue UserId me, String id, Map<String, Object> raw) {
         try {
-            return page(me).toast(invite(me, new Namespace(id), new FormBody(raw)));
+            UiToast invited = invite(me, new Namespace(id), new FormBody(raw));
+            return page(me).toast(invited);
         } catch (IllegalArgumentException e) {
             return page(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
         }
