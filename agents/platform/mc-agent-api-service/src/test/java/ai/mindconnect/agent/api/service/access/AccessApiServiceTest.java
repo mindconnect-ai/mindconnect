@@ -103,7 +103,7 @@ class AccessApiServiceTest {
 
         private void manage() {
             if (!where.equals(ACME)) {
-                throw new AccessDeniedException(new AccessPrincipal(CAROL, where, Set.of()), AccessAction.MANAGE,
+                throw new AccessDeniedException(AccessPrincipal.of(CAROL, where, Set.of()), AccessAction.MANAGE,
                         AccessResource.Namespace.of(where.value()));
             }
         }

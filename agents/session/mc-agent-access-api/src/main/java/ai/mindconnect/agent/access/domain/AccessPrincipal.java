@@ -39,8 +39,8 @@ public final class AccessPrincipal {
      * @param namespace where the call works
      * @param groups    what the user is in this namespace, such as {@value #NAMESPACE_MANAGER}
      */
-    public AccessPrincipal(UserId user, Namespace namespace, Set<String> groups) {
-        this(user, namespace, groups, false);
+    public static AccessPrincipal of(UserId user, Namespace namespace, Set<String> groups) {
+        return new AccessPrincipal(user, namespace, groups, false);
     }
 
     private AccessPrincipal(UserId user, Namespace namespace, Set<String> groups, boolean system) {

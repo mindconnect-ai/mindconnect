@@ -29,8 +29,8 @@ public final class Scope {
     private final boolean system;
 
     /** Work in {@code namespace} on {@code user}'s behalf, or nobody's where {@code user} is null — never the system's. */
-    public Scope(Namespace namespace, UserId user, Map<String, String> attributes) {
-        this(namespace, user, attributes, false);
+    public static Scope of(Namespace namespace, UserId user, Map<String, String> attributes) {
+        return new Scope(namespace, user, attributes, false);
     }
 
     private Scope(Namespace namespace, UserId user, Map<String, String> attributes, boolean system) {
@@ -49,12 +49,12 @@ public final class Scope {
 
     /** Work in {@code namespace} on nobody's behalf: not the system, so let do nothing where access is checked. */
     public static Scope of(Namespace namespace) {
-        return new Scope(namespace, null, Map.of());
+        return of(namespace, null, Map.of());
     }
 
     /** Work in {@code namespace} on behalf of {@code user}; nobody's where {@code user} is null. */
     public static Scope of(Namespace namespace, UserId user) {
-        return new Scope(namespace, user, Map.of());
+        return of(namespace, user, Map.of());
     }
 
     /**

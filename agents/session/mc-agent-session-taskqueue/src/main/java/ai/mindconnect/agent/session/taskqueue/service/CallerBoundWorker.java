@@ -117,7 +117,7 @@ final class CallerBoundWorker implements TaskWorker {
             carried.forEach((key, value) -> attributes.put(String.valueOf(key), String.valueOf(value)));
         }
         Scope scope = isSystem(task) ? Scope.system(new Namespace(namespace)).withAttributes(attributes)
-                : new Scope(new Namespace(namespace),
+                : Scope.of(new Namespace(namespace),
                         task.payload().get(USER) instanceof String user ? UserId.of(user) : null, attributes);
         return task.payload().get(TOKEN_GROUPS) instanceof List<?> names
                 ? TokenGroupAttribute.carry(scope, names.stream().map(String::valueOf).toList()) : scope;

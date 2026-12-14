@@ -45,7 +45,7 @@ class AccessApiControllerTest {
 
         private void manage() {
             if (!manager) {
-                throw new AccessDeniedException(new AccessPrincipal(null, new Namespace("acme"), Set.of()),
+                throw new AccessDeniedException(AccessPrincipal.of(null, new Namespace("acme"), Set.of()),
                         AccessAction.MANAGE, AccessResource.Namespace.of("acme"));
             }
         }

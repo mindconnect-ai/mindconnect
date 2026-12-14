@@ -29,7 +29,7 @@ class ScopeTest {
     void aScopeWithoutAUserIsNobodyNotTheSystem() {
         assertThat(Scope.of(ACME).isSystem()).isFalse();
         assertThat(Scope.of(ACME, null).isSystem()).isFalse();
-        assertThat(new Scope(ACME, null, Map.of()).isSystem()).isFalse();
+        assertThat(Scope.of(ACME, null, Map.of()).isSystem()).isFalse();
         assertThat(Scope.of(ACME)).isNotEqualTo(Scope.system(ACME));
     }
 
@@ -55,7 +55,7 @@ class ScopeTest {
 
     @Test
     void needsANamespace() {
-        assertThatThrownBy(() -> new Scope(null, null, Map.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Scope.of(null, null, Map.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -76,7 +76,7 @@ class ScopeTest {
     void attributesAreCopiedAndImmutable() {
         var attributes = new java.util.HashMap<String, String>();
         attributes.put("group", "sales");
-        Scope scope = new Scope(ACME, null, attributes);
+        Scope scope = Scope.of(ACME, null, attributes);
         attributes.put("group", "changed");
 
         assertThat(scope.attribute("group")).contains("sales");
