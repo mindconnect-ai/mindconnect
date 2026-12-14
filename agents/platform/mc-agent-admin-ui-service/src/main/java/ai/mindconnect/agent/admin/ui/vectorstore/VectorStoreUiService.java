@@ -10,12 +10,8 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
 import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
-import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -30,7 +26,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /** Vector stores screen: the overview with its tabs, the stores and their contents. */
@@ -44,14 +39,14 @@ public class VectorStoreUiService {
 
     private final VectorStoreEditingService editing;
     private final VectorStoreContents contents;
-    private final FileUsageService fileUsage;
+    private final VectorStoreOverviewLoader overviewLoader;
     private final LocalManagementRuntime runtime;
 
     public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContents contents,
-                                FileUsageService fileUsage, LocalManagementRuntime runtime) {
+                                VectorStoreOverviewLoader overviewLoader, LocalManagementRuntime runtime) {
         this.editing = editing;
         this.contents = contents;
-        this.fileUsage = fileUsage;
+        this.overviewLoader = overviewLoader;
         this.runtime = runtime;
     }
 
@@ -61,19 +56,7 @@ public class VectorStoreUiService {
     }
 
     public UiPage overview(String openTab) {
-        Optional<UserId> asking = runtime.scopeSupplier().get().userIfAny();
-        var readableFiles = asking.isEmpty() ? List.<StoredFile>of() : runtime.get(FileStore.class).list().stream()
-                .filter(file -> file.readableBy(asking.get().value())).toList();
-        List<IndexView> indexes = List.of();
-        String indexesUnavailable = null;
-        try {
-            indexes = editing.findIndexes();
-        } catch (RuntimeException e) {
-            indexesUnavailable = e.getMessage();
-        }
-        return new VectorStoreOverviewPage(vectorStoreService().findTemplates(), indexes, indexesUnavailable,
-                contents.summaries(), readableFiles,
-                asking.map(fileUsage::of).orElseGet(FileUsageService.FileUsage::none), openTab).render();
+        return overviewLoader.page(openTab);
     }
 
     @UiGet("/header")

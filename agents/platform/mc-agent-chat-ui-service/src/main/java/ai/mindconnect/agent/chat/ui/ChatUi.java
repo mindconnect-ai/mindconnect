@@ -16,6 +16,7 @@ import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionLifecycle;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
+import ai.mindconnect.agent.chat.ui.session.ChatConversationContentLoader;
 import ai.mindconnect.agent.chat.ui.session.ChatShellPage;
 import ai.mindconnect.agent.chat.ui.session.DefaultChat;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
@@ -94,7 +95,8 @@ public final class ChatUi implements AutoCloseable {
         ChatSessionLifecycle lifecycle = new ChatSessionLifecycle(sessionManagement, defaultChat);
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
-        ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader, streamBusRegistry, setup);
+        ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader,
+                new ChatConversationContentLoader(chatRuntime, conversationLoader, streamBusRegistry, setup));
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, attachmentService,
                 runningTurnStreamRegistry, setup);
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());

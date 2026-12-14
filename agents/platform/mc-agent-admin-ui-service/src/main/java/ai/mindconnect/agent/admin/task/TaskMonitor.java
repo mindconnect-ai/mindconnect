@@ -1,11 +1,7 @@
 package ai.mindconnect.agent.admin.task;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -13,7 +9,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,15 +19,11 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.common.TestOnly;
-import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -43,7 +34,7 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
  * doing right now, who it is doing it for, and the one thing an operator may
  * do about it — cancel a task of their own.
  *
- * <p>Three parts, one class because they share the snapshot:
+ * <p>Three parts; {@link TaskBoardReader} reads the board they share:
  * <ul>
  *   <li><b>Observation.</b> A {@link TaskListener} on the queue. Every
  *       transition marks the view dirty; a short debounce turns a burst of
@@ -66,7 +57,7 @@ public class TaskMonitor implements TaskListener {
 
     static final long DEBOUNCE_MS = 250;
     static final int RECENT_LIMIT = 15;
-    private static final int QUERY_LIMIT = 1000;
+    static final int QUERY_LIMIT = 1000;
 
     public record TaskEntry(TaskRecord task, String label, String detail, String owner, SessionId sessionId) {
         public String id() { return task.id(); }
@@ -111,6 +102,7 @@ public class TaskMonitor implements TaskListener {
 
     private final LocalTaskQueue queue;
     private final LocalManagementRuntime runtime;
+    private final TaskBoardReader boardReader;
 
     private final Channel<Snapshot> channel = new ChannelRegistry().channel(CHANNEL_ID);
     private final AtomicBoolean pending = new AtomicBoolean();
@@ -123,6 +115,7 @@ public class TaskMonitor implements TaskListener {
     public TaskMonitor(LocalTaskQueue queue, LocalManagementRuntime runtime) {
         this.queue = queue;
         this.runtime = runtime;
+        this.boardReader = new TaskBoardReader(queue, runtime);
         queue.addListener(this);
     }
 
@@ -199,122 +192,12 @@ public class TaskMonitor implements TaskListener {
         return namespaceOf(task).map(namespace::equals).orElse(true);
     }
 
-    private static Optional<ai.mindconnect.agent.scope.Namespace> namespaceOf(TaskRecord task) {
+    static Optional<ai.mindconnect.agent.scope.Namespace> namespaceOf(TaskRecord task) {
         return SessionTask.of(task).map(SessionTask::namespace).map(ai.mindconnect.agent.scope.Namespace::new);
     }
 
     public Snapshot snapshot() {
-        Map<SessionId, Optional<ManagedSession>> sessionCache = new HashMap<>();
-        Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing = new HashMap<>();
-
-        List<TaskRecord> active = new ArrayList<>();
-        active.addAll(queue.byStatus(TaskStatus.RUNNING, QUERY_LIMIT));
-        active.addAll(queue.byStatus(TaskStatus.SUSPENDED, QUERY_LIMIT));
-        active.addAll(queue.byStatus(TaskStatus.QUEUED, QUERY_LIMIT));
-        active.sort(Comparator.comparing(TaskRecord::submittedAt, Comparator.nullsLast(Comparator.naturalOrder())));
-
-        List<TaskRecord> finished = new ArrayList<>();
-        finished.addAll(queue.byStatus(TaskStatus.COMPLETED, QUERY_LIMIT));
-        finished.addAll(queue.byStatus(TaskStatus.FAILED, QUERY_LIMIT));
-        finished.addAll(queue.byStatus(TaskStatus.CANCELLED, QUERY_LIMIT));
-        finished.sort(Comparator.comparing(TaskRecord::endedAt, Comparator.nullsLast(Comparator.reverseOrder())));
-        if (finished.size() > RECENT_LIMIT) finished = finished.subList(0, RECENT_LIMIT);
-
-        return new Snapshot(
-                active.stream().map(t -> view(t, sessionCache, existing)).toList(),
-                finished.stream().map(t -> view(t, sessionCache, existing)).toList(),
-                Instant.now());
-    }
-
-    private TaskEntry view(TaskRecord task,
-                          Map<SessionId, Optional<ManagedSession>> sessionCache,
-                          Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing) {
-        Optional<SessionTask> known = SessionTask.of(task);
-        SessionId sessionId = sessionIdOf(known);
-        Optional<ManagedSession> session = sessionId == null
-                ? Optional.empty()
-                : sessionCache.computeIfAbsent(sessionId, id -> inScopeOf(task, existing, () -> findSession(id)));
-
-        String label;
-        String detail;
-        if (known.isEmpty()) {
-            label = task.type();
-            detail = null;
-        } else if (known.get().kind() == SessionTask.Kind.TURN) {
-            String agentName = known.get().agentName();
-            label = agentName == null ? "Agent turn" : agentName;
-            detail = describeTurn(task, session.orElse(null));
-        } else {
-            String agentName = session.flatMap(found -> inScopeOf(task, existing, () -> agentNameOf(found)))
-                    .orElse(null);
-            label = known.get().toolName() == null ? "Tool call" : known.get().toolName();
-            detail = agentName == null ? "tool call" : "tool call by " + agentName;
-        }
-        String owner = session.map(ManagedSession::userId).map(user -> user.value()).orElse(null);
-        return new TaskEntry(task, label, detail, owner, sessionId);
-    }
-
-    private static String describeTurn(TaskRecord task, ManagedSession session) {
-        StringBuilder out = new StringBuilder();
-        out.append(session != null && session.parentId().isPresent() ? "sub-agent turn" : "turn");
-        if (session != null) {
-            session.title().filter(title -> !title.isBlank()).ifPresent(title -> out.append(" · ").append(title));
-        }
-        if (task.state().get("outcome") instanceof Map<?, ?> outcome && outcome.get("rounds") instanceof Number rounds) {
-            out.append(" · ").append(rounds).append(rounds.intValue() == 1 ? " round" : " rounds");
-        }
-        return out.toString();
-    }
-
-    private <T> Optional<T> inScopeOf(TaskRecord task, Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing,
-                                      Supplier<Optional<T>> body) {
-        ScopeSupplier scope = scopeSupplier().orElse(null);
-        if (scope instanceof ThreadBoundScopeSupplier bound) {
-            Optional<SessionTask> stamped = SessionTask.of(task).filter(known -> known.namespace() != null);
-            if (stamped.isEmpty()) return bound.isBound() ? bound.callAsSystem(body) : body.get();
-            ai.mindconnect.agent.scope.Namespace namespace = new ai.mindconnect.agent.scope.Namespace(stamped.get().namespace());
-            if (!existing.computeIfAbsent(namespace, this::exists)) return Optional.empty();
-            return bound.runIn(ai.mindconnect.agent.scope.Scope.system(namespace), body);
-        }
-        return scope == null ? body.get() : scope.callAsSystem(body);
-    }
-
-    private boolean exists(ai.mindconnect.agent.scope.Namespace namespace) {
-        NamespaceService namespaceService = namespaceService().orElse(null);
-        if (namespaceService == null) return true;
-        try {
-            return namespaceService.findNamespace(namespace).isPresent();
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
-    private Optional<ManagedSession> findSession(SessionId id) {
-        try {
-            return sessionManagement().findSession(id);
-        } catch (RuntimeException e) {
-            return Optional.empty();
-        }
-    }
-
-    private Optional<String> agentNameOf(ManagedSession session) {
-        try {
-            return sessionManagement().findAgent(session.id()).map(agent -> agent.name());
-        } catch (RuntimeException e) {
-            return Optional.empty();
-        }
-    }
-
-    private SessionManagement sessionManagement() {
-        return runtime.sessionManagement();
-    }
-
-    private static SessionId sessionIdOf(Optional<SessionTask> task) {
-        try {
-            return task.map(SessionTask::sessionId).map(SessionId::of).orElse(null);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return boardReader.snapshot();
     }
 
     public static boolean mayCancel(TaskEntry view, String userId) {
@@ -325,7 +208,7 @@ public class TaskMonitor implements TaskListener {
     public CancelResult cancel(String taskId, String userId) {
         Optional<TaskRecord> record = queue.get(taskId);
         if (record.isEmpty()) return CancelResult.UNKNOWN;
-        TaskEntry view = view(record.get(), new HashMap<>(), new HashMap<>());
+        TaskEntry view = boardReader.entryOf(record.get());
         if (view.owner() == null || !view.owner().equals(userId)) return CancelResult.UNKNOWN;
         if (record.get().status().terminal()) return CancelResult.ALREADY_FINISHED;
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;
@@ -333,13 +216,5 @@ public class TaskMonitor implements TaskListener {
 
     public Subscription subscribe(Consumer<Channel.Event<Snapshot>> consumer) {
         return channel.subscribe(channel.lastSeq(), consumer);
-    }
-
-    private Optional<ScopeSupplier> scopeSupplier() {
-        return runtime.find(ScopeSupplier.class);
-    }
-
-    private Optional<NamespaceService> namespaceService() {
-        return runtime.find(NamespaceService.class);
     }
 }
