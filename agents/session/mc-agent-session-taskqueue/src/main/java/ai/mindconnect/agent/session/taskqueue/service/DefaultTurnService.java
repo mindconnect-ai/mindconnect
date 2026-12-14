@@ -289,6 +289,8 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public void cancel(TurnId turnId) {
+        // A turn of another namespace does not exist from here: nothing to stop, as for an unknown id.
+        if (turnTaskMapper.turn(turnId).isEmpty()) return;
         // Before the stop: once a turn has ended its session's next turn looks for the task that closes its calls.
         turnTaskMapper.submitClose(turnId);
         queue.cancel(turnId.value());       // walks the task tree: tool calls and sub-agents with it
