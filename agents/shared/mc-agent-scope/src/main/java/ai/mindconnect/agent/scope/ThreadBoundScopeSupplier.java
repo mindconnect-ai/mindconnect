@@ -59,6 +59,7 @@ public final class ThreadBoundScopeSupplier implements ScopeSupplier {
     }
 
     /** Runs {@code body} with {@code scope} bound to the current thread; restores the previous binding after. */
+    @Override
     public <T> T runIn(Scope scope, Supplier<T> body) {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
         Scope before = bound.current().orElse(null);

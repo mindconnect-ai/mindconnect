@@ -26,6 +26,7 @@ import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -67,7 +68,7 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     }
 
     @Override
-    public ThreadBoundScopeSupplier scopeSupplier() {
+    public ScopeSupplier scopeSupplier() {
         return scopeSupplier;
     }
 

@@ -51,6 +51,10 @@ public interface ScopeSupplier extends Supplier<Scope>, TenantScope {
         body.run();
     }
 
+    default <T> T runIn(Scope scope, Supplier<T> body) {
+        return body.get();
+    }
+
     /** {@link #runIn} for a body that answers and throws — a queued task's execution. */
     default <T> T callIn(Scope scope, Callable<T> body) throws Exception {
         return body.call();

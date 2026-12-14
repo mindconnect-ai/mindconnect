@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management.port.in;
 
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.Facade;
 
 /**
@@ -15,10 +15,10 @@ public interface LocalManagementRuntime extends ManagementRuntime {
 
     /**
      * Who acts on the calling thread, and how a body is run as someone else
-     * ({@link ThreadBoundScopeSupplier#runIn}, {@link ThreadBoundScopeSupplier#callIn}): the one supplier
+     * ({@link ScopeSupplier#runIn}, {@link ScopeSupplier#callIn}): the one supplier
      * the runtime and its plugins read.
      */
-    ThreadBoundScopeSupplier scopeSupplier();
+    ScopeSupplier scopeSupplier();
 
     /**
      * This runtime acting for {@code scope} on whatever thread it is called: every service it hands out
