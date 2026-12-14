@@ -17,6 +17,7 @@ import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.agent.admin.ui.shell.TaskMonitorUiService;
 import ai.mindconnect.agent.admin.ui.shell.UserStreamUiService;
 import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -68,8 +69,8 @@ public class AdminUiShellServiceConfig {
     }
 
     @Bean
-    ToolConnectionService toolConnectionService(AdminUi adminUi) {
-        return adminUi.profileAdminUi().toolConnectionService();
+    ToolConnectionService toolConnectionService(LocalManagementRuntime runtime) {
+        return new ToolConnectionService(runtime);
     }
 
     @Bean
