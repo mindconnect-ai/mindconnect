@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,7 +47,8 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
 /**
  * Chat UI of one host: builds the chat's parts and its eleven UI services once, in order, from what the host hands in
- * and the runtime provides, starts drawing the chats pages listen to and stops the streams when closed.
+ * and the runtime provides, hands them to the host's router as its endpoints, starts drawing the chats pages listen
+ * to and stops the streams when closed.
  */
 @Facade
 public final class ChatUi implements AutoCloseable {
@@ -162,6 +164,12 @@ public final class ChatUi implements AutoCloseable {
 
     public DictationUiService dictationUiService() {
         return dictationUiService;
+    }
+
+    public List<Object> endpoints() {
+        return List.of(chatSessionUiService, chatSettingsUiService, turnUiService, runningTurnUiService,
+                chatStreamUiService, chatToolUiService, subAgentUiService, toolConnectionUiService,
+                chatDirectoryUiService, chatFileUiService, dictationUiService);
     }
 
     public ChatStreamBusRegistry streamBusRegistry() {

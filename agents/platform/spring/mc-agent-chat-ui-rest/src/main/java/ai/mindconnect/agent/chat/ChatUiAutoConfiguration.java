@@ -18,10 +18,13 @@ import org.springframework.context.annotation.Import;
 
 import java.util.Optional;
 
-/** Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime and services. */
+/**
+ * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime and
+ * services; the one bean of its screens.
+ */
 @AutoConfiguration
 @ConditionalOnWebApplication
-@Import({ChatUiEndpointConfig.class, ChatUiServiceConfig.class})
+@Import(ChatUiEndpointConfig.class)
 public class ChatUiAutoConfiguration {
 
     @Bean
