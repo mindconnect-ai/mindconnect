@@ -24,7 +24,7 @@ import ai.mindconnect.agent.scope.Scope;
  * are listed and one is renamed; the session's agent is changed in the middle of the conversation
  * ({@code changeAgent}) and the next answer comes from the other agent — one answers in English and
  * signs "(E)", the other in German and signs "(D)"; then the messages from the second question on are
- * deleted ({@code deleteFrom}) and the question is asked again — the German answer that was
+ * deleted ({@code deleteMessagesFrom}) and the question is asked again — the German answer that was
  * given first is gone from what the session keeps and from what the model is told.
  *
  * <p>Prints the list before and after the rename, the two answers with the agent that gave them, the

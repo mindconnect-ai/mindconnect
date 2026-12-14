@@ -36,7 +36,7 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
 |------------------------|-------|
 | standing instructions | the home's `AGENTS.md`, then the working directory's, into the system prompt |
 | skills | the home's `skills/` and the working directory's `.mindconnect/skills`; the project's win |
-| a project's agents | the working directory's `.mindconnect/agents/<name>.md` as sub-agents the coder need not name, their tools cut from the caller's |
+| a project's agents | the working directory's `.mindconnect/agents/<name>.md` as sub-agents the coder need not name, their tools cut from the coder's |
 
 Commands and file changes ask before they run unless a rule allows them; the demo's project is a
 temporary directory, so it allows `bash`, `file_write` and `file_edit`.

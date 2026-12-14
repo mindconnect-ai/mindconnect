@@ -18,7 +18,7 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 /**
  * What {@link SessionEditingDemo} claims, with a model the test speaks for: the rename shows in the
  * list, the answer after {@code changeAgent} comes from the German agent, and after
- * {@code deleteFrom} the first German answer is neither kept nor told to the model again.
+ * {@code deleteMessagesFrom} the first German answer is neither kept nor told to the model again.
  */
 class SessionEditingDemoTest {
 
