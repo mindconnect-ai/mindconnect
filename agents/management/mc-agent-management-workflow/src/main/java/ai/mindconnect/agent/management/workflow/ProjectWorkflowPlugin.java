@@ -26,12 +26,14 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.project.ProjectWorkflowFiles;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * {@code run_workflow} for a session whose project keeps workflows in {@code .mindconnect/workflows/}:
- * offered without the agent naming it, and only while the project has a workflow.
+ * offered without the agent naming it, and only while the project has a workflow and the runtime a tool
+ * registry. Found on the class path.
  *
  * <p>A step reaches only what the agent itself may use. A step has nobody to ask, so a tool that
  * would ask for an approval is handed on as one that asks, and the step refuses it; a tool a rule
@@ -62,7 +64,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
             }
         }, FIRST);
         // As the other plugins that add a tool of their own: the runtime then shapes it by the agent's
-        // bindings and rules on it.
+        // bindings and rules on it. Last in order, so the first after the offer: the others see the tool.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             if (tools.stream().anyMatch(tool -> ProjectWorkflowFiles.TOOL.equals(tool.name()))) {
                 return tools;
@@ -74,7 +76,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             offered.add(workflows.get().definition());
             return offered;
-        });
+        }, Ordered.LAST);
     }
 
     /** The project's {@code run_workflow} for this agent; empty where the project keeps no workflow. */

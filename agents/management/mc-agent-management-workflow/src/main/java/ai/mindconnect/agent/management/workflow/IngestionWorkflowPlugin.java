@@ -19,7 +19,7 @@ import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
  * The runtime's {@link IngestionWorkflow} on the workflow engine: runs a store's ingestion workflow for one file
  * taken into the store or attached to a chat. The store's template, which only the namespace's managers write, is
  * the authority for the workflow it names, so the workflow is read from the registry's own store, which asks no
- * guard for reading. Everything it needs is looked up at each run.
+ * guard for reading. Everything it needs is looked up at each run. Found on the class path.
  */
 public final class IngestionWorkflowPlugin implements Plugin {
 

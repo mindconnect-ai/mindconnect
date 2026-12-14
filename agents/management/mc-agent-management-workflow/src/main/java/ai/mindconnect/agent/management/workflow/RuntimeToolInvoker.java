@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.workflow;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -20,10 +21,11 @@ import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
  */
 public final class RuntimeToolInvoker implements ToolInvoker {
 
-    private final ToolRegistry toolRegistry;
+    private final Supplier<ToolRegistry> toolRegistry;
     private final WorkflowCaller workflowCaller;
 
-    public RuntimeToolInvoker(ToolRegistry toolRegistry, WorkflowCaller workflowCaller) {
+    /** @param toolRegistry asked per call: the registry is made once the host is up, after this invoker */
+    public RuntimeToolInvoker(Supplier<ToolRegistry> toolRegistry, WorkflowCaller workflowCaller) {
         this.toolRegistry = toolRegistry;
         this.workflowCaller = workflowCaller;
     }
@@ -35,17 +37,18 @@ public final class RuntimeToolInvoker implements ToolInvoker {
         // else the workflow user, who owns no chat.
         ToolCallScope caller = workflowCaller.of(scope)
                 .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
-        Tool tool = toolRegistry
+        ToolRegistry tools = toolRegistry.get();
+        Tool tool = tools
                 .resolve(binding, Optional.of(caller))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No tool named '" + toolName + "' is resolvable"
-                        + " (known: " + toolRegistry.knownToolNames() + ")"));
+                        + " (known: " + tools.knownToolNames() + ")"));
         return text(toolName, tool.execute(ToolCall.of("workflow", toolName, arguments)));
     }
 
     @Override
     public Set<String> knownToolNames() {
-        return toolRegistry.knownToolNames();
+        return toolRegistry.get().knownToolNames();
     }
 
     /**

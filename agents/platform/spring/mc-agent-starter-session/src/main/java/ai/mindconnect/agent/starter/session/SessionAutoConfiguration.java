@@ -110,17 +110,10 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
  * {@link LlmModelBundle} bean that serves its chat model.
  */
 @AutoConfiguration(
-        afterName = {
-                "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration",
-                "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
-                "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"},
-        beforeName = {
-                // Spring Boot makes an ObjectMapper of its own unless there is one: the runtime's is.
-                "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration",
-                "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration",
-                "ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration",
-                "ai.mindconnect.agent.starter.workflow.AgentWorkflowStepsAutoConfiguration",
-                "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"})
+        // Its strict scope supplier is the one: this one's backs off.
+        afterName = "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration",
+        // Spring Boot makes an ObjectMapper of its own unless there is one: the runtime's is.
+        beforeName = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
 @Import({RuntimeExports.Services.class, RuntimeExports.Stores.class})
 public class SessionAutoConfiguration {
 

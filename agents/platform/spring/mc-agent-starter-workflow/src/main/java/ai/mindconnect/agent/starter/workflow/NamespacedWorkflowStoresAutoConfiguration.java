@@ -22,15 +22,17 @@ import java.util.Optional;
  * Workflows live in a namespace like everything else of the agents area. The stores are the
  * runtime's, which the session starter exports before this configuration is read; this one binds a
  * run's thread to the scope of the request that started it, and runs a stored workflow where the
- * caller may use it.
+ * caller may use it. The steps that call the runtime's agents and tools, {@code run_workflow} of a
+ * project and a store's ingestion workflow are plugins the runtime finds on the class path
+ * ({@code mc-agent-management-workflow}).
  */
 @AutoConfiguration(
-        afterName = {
-                "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration",
-                "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
-                "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"},
+        // The scope supplier of the condition is the session starter's, else the namespace starter's before it.
+        afterName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
         beforeName = {
+                // Its admin service and run context back off for the ones here.
                 "ai.mindconnect.workflow.admin.WorkflowAdminAutoConfiguration",
+                // Its stores back off for the runtime's, which the session starter exports before this one.
                 "ai.mindconnect.workflow.persistence.pg.WorkflowPostgresAutoConfiguration"})
 @ConditionalOnBean(ScopeSupplier.class)
 public class NamespacedWorkflowStoresAutoConfiguration {

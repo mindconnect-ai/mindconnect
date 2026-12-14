@@ -86,7 +86,7 @@ class ProjectWorkflowPluginTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         // The steps call the runtime as a host without a scope supplier wires them.
-        ToolInvokers.set(new RuntimeToolInvoker(pluginRegistry.get(ToolRegistry.class), new WorkflowCaller(null)));
+        ToolInvokers.set(new RuntimeToolInvoker(pluginRegistry.supplier(ToolRegistry.class), new WorkflowCaller(null)));
         AgentInvokers.set(new RuntimeAgentInvoker(pluginRegistry, new WorkflowCaller(null), Duration.ofSeconds(20)));
     }
 
