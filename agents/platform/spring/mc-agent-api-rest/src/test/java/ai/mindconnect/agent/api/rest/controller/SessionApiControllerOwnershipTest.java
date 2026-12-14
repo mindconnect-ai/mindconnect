@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.filestore.port.out.FileStore;
 
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.CAROL;
@@ -34,7 +33,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -230,9 +228,8 @@ class SessionApiControllerOwnershipTest {
                     call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
                     return null;
                 });
-        MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(
-                        new SessionApiService(sessions.runtime(), null),
-                        new RunningTurnApiService(sessions.runtime()),
+        withoutFileStore(sessions);
+        MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
@@ -244,11 +241,16 @@ class SessionApiControllerOwnershipTest {
 
     private MockMvc overTheFixture(SessionFixture sessions) {
         org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
-        return MockMvcBuilders.standaloneSetup(new SessionApiController(new SessionApiService(sessions.runtime(),
-                        (FileStore) null), new RunningTurnApiService(sessions.runtime()),
+        withoutFileStore(sessions);
+        return MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
+    }
+
+    /** The fixture's runtime has no file store: no endpoint here stores a file. */
+    private static void withoutFileStore(SessionFixture sessions) {
+        org.mockito.Mockito.doReturn(null).when(sessions.runtime()).get(FileStore.class);
     }
 
     /** One request for every endpoint under {@code /api/sessions/{sessionId}} that names the session. */

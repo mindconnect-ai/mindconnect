@@ -4,7 +4,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,7 @@ class SessionDirectoryApiControllerTest {
         org.mockito.Mockito.when(sessions.runtime().turnService())
                 .thenReturn(org.mockito.Mockito.mock(TurnService.class));
         SessionDirectoryApiController controller = new SessionDirectoryApiController(
-                new SessionDirectoryApiService(sessions.runtime()));
+                sessions.runtime());
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();

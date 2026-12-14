@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
@@ -44,8 +45,8 @@ public class TranscriptionApiController {
     private final TranscriptionApiService transcriptionApiService;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionApiService transcriptionApiService, ObjectMapper objectMapper) {
-        this.transcriptionApiService = transcriptionApiService;
+    public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
+        this.transcriptionApiService = new TranscriptionApiService(runtime);
         this.objectMapper = objectMapper;
     }
 

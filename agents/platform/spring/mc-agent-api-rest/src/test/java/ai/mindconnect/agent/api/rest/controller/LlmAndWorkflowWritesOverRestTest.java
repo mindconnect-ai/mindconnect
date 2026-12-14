@@ -35,10 +35,8 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -87,8 +85,7 @@ class LlmAndWorkflowWritesOverRestTest {
         // The system writes the workflow, as seeding does; the controllers get the registry's services.
         storedWorkflows.save("payroll", new WorkflowData());
 
-        LlmConfigApiController configs = new LlmConfigApiController(new LlmConfigApiService(
-                registry.get(LlmConfigService.class), runtime));
+        LlmConfigApiController configs = new LlmConfigApiController(runtime);
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
                 registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
                 new JsonMapperFactory(List.of()));

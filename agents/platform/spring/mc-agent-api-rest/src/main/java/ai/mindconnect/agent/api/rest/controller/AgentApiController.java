@@ -5,7 +5,9 @@ import java.util.List;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -36,8 +38,8 @@ public class AgentApiController {
 
     private final AgentApiService agentApiService;
 
-    public AgentApiController(AgentApiService agentApiService) {
-        this.agentApiService = agentApiService;
+    public AgentApiController(ManagementRuntime runtime, ObjectMapper json) {
+        this.agentApiService = new AgentApiService(runtime, json);
     }
 
     @Operation(summary = "List agents")

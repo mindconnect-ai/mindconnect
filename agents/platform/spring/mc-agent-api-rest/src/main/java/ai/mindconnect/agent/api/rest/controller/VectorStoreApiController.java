@@ -9,6 +9,7 @@ import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.SearchReque
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.StoreView;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
@@ -51,8 +52,8 @@ public class VectorStoreApiController {
 
     private final VectorStoreApiService service;
 
-    public VectorStoreApiController(VectorStoreApiService service) {
-        this.service = service;
+    public VectorStoreApiController(ManagementRuntime runtime) {
+        this.service = new VectorStoreApiService(runtime, new VectorStoreContentService(runtime));
     }
 
     /** The capability isn't configured in this host application. */

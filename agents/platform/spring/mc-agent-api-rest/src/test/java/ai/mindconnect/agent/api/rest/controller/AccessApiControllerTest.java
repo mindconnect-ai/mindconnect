@@ -109,8 +109,7 @@ class AccessApiControllerTest {
     private final LocalManagementRuntime runtime = (LocalManagementRuntime) Proxy.newProxyInstance(
             getClass().getClassLoader(), new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) ->
                     method.getName().equals("accessManagement") ? access : null);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(
-                    new AccessApiService(runtime)))
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(runtime))
             .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test

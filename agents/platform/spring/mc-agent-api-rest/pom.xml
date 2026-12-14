@@ -67,6 +67,12 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-access-api</artifactId>
         </dependency>
+        <!-- The LLM configs as the caller may read them (ReadCheckedLlmConfigService); in the tests also the
+             access plugin's checks, for the REST answers of what one may not read or use. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-access</artifactId>
+        </dependency>
         <!-- Turns run on the runtime on the plugin kernel, behind the chat service the bridge offers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -108,12 +114,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-vector-store</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- The access plugin's checks, for the REST answers of what one may not read or use. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-namespace-access</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

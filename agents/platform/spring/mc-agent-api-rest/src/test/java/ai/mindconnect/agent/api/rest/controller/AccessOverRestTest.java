@@ -1,10 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
-import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.agent.api.service.session.SessionApiService;
-import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -97,12 +93,10 @@ class AccessOverRestTest {
         carol.accessManagement().setGrants(AccessResource.Agent.of("bank_bot"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
-        SessionApiController controller = new SessionApiController(
-                new SessionApiService(runtime, registry.get(FileStore.class)),
-                new RunningTurnApiService(runtime),
+        SessionApiController controller = new SessionApiController(runtime,
                 new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
-        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentApiService(
-                        runtime, AgentApiControllerAgentTest.JSON)))
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(
+                        runtime, AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();

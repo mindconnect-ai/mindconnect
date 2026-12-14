@@ -32,6 +32,8 @@ import ai.mindconnect.agent.api.service.session.SubmitTurnRequest;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -56,10 +58,9 @@ public class SessionApiController {
     private final RunningTurnApiService runningTurnApiService;
     private final SessionSse sse;
 
-    SessionApiController(SessionApiService sessionApiService, RunningTurnApiService runningTurnApiService,
-                         SessionSse sse) {
-        this.sessionApiService = sessionApiService;
-        this.runningTurnApiService = runningTurnApiService;
+    SessionApiController(ManagementRuntime runtime, SessionSse sse) {
+        this.sessionApiService = new SessionApiService(runtime, runtime.get(FileStore.class));
+        this.runningTurnApiService = new RunningTurnApiService(runtime);
         this.sse = sse;
     }
 

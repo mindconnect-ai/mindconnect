@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -34,7 +33,6 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.llm.gateway.configtest.DefaultLlmConfigTestService;
@@ -45,10 +43,10 @@ import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.service.DefaultLlmConfigService;
 import ai.mindconnect.namespace.access.check.AccessCheck;
 import ai.mindconnect.namespace.access.check.AccessCheckedSkillRepository;
-import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.scope.TenantScope;
@@ -87,10 +85,9 @@ class ReadAccessOverRestTest {
         LlmConfig open = stored.save(config("open"));
         LlmConfig secret = stored.save(config("secret"));
         LlmConfig premium = stored.save(config("premium"));
-        LlmConfigApiService tests = new LlmConfigApiService(
-                new ReadCheckedLlmConfigService(stored, () -> registry.find(AccessGuard.class)),
-                RegistryRuntime.over(registry));
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(tests))
+        // The registry's own service; the controller answers it as the caller may read it.
+        registry.provide(LlmConfigService.class, () -> stored);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(RegistryRuntime.over(registry)))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 
@@ -119,8 +116,8 @@ class ReadAccessOverRestTest {
         skills.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of("dev"))));
         skills.provide(SkillRepository.class, () -> new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED));
         skills.provide(SkillEditingService.class, () -> new DefaultSkillEditingService(skills));
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillApiService(
-                        RegistryRuntime.over(skills), AgentApiControllerAgentTest.JSON)))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(
+                        RegistryRuntime.over(skills), AgentApiControllerAgentTest.JSON))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/skills")).andExpect(status().isOk())

@@ -1,10 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -139,8 +137,7 @@ class SessionApiControllerStreamTest {
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         ManagementRuntime scoped = sessionsOf(runtime, management);
         when(scoped.scope()).thenReturn(Scope.of(new Namespace("test"), UserId.of("alice")));
-        SessionApiController controller = new SessionApiController(new SessionApiService(scoped, null),
-                new RunningTurnApiService(scoped),
+        SessionApiController controller = new SessionApiController(scoped,
                 new SessionSse(scoped, new TurnFrameStream(registry), HostJson.MAPPER));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())

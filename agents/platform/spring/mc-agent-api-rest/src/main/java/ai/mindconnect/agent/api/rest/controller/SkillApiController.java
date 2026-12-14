@@ -4,8 +4,10 @@ import java.util.List;
 
 import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
@@ -39,8 +41,8 @@ public class SkillApiController {
 
     private final SkillApiService skillApiService;
 
-    public SkillApiController(SkillApiService skillApiService) {
-        this.skillApiService = skillApiService;
+    public SkillApiController(ManagementRuntime runtime, ObjectMapper json) {
+        this.skillApiService = new SkillApiService(runtime, json);
     }
 
     @Operation(summary = "List skills",

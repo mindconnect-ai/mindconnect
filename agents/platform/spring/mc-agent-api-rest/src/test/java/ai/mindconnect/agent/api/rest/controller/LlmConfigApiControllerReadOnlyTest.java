@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.llm.management.adapter.memory.CompositeLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
@@ -30,8 +27,8 @@ class LlmConfigApiControllerReadOnlyTest {
     private final LlmConfig configured = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna").withApiKey("${OPENAI_API_KEY}");
     private final CompositeLlmConfigRepository configs = new CompositeLlmConfigRepository(
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
-            new LlmConfigApiService(new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local())), mock(ManagementRuntime.class))))
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(LlmConfigApiControllerKeyTest.serving(
+            new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local())))))
             .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test

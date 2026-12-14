@@ -6,6 +6,7 @@ import ai.mindconnect.agent.api.service.access.AccessApiService;
 import ai.mindconnect.agent.api.service.access.GrantEdit;
 import ai.mindconnect.agent.api.service.access.Group;
 import ai.mindconnect.agent.api.service.access.GroupEdit;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,8 +34,8 @@ public class AccessApiController {
 
     private final AccessApiService access;
 
-    public AccessApiController(AccessApiService access) {
-        this.access = access;
+    public AccessApiController(ManagementRuntime runtime) {
+        this.access = new AccessApiService(runtime);
     }
 
     @Operation(summary = "List the groups", description = "Each group of the namespace with its members' addresses.")

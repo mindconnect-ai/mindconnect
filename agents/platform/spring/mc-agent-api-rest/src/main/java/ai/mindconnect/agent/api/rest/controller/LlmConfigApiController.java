@@ -18,11 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 
 /**
  * External REST API for LLM configs. Saving goes through the same
@@ -45,8 +48,9 @@ public class LlmConfigApiController {
 
     private final LlmConfigApiService llmConfigApiService;
 
-    public LlmConfigApiController(LlmConfigApiService llmConfigApiService) {
-        this.llmConfigApiService = llmConfigApiService;
+    public LlmConfigApiController(ManagementRuntime runtime) {
+        this.llmConfigApiService = new LlmConfigApiService(new ReadCheckedLlmConfigService(
+                runtime.get(LlmConfigService.class), () -> runtime.find(AccessGuard.class)), runtime);
     }
 
     @Operation(summary = "List providers and their additional parameters",

@@ -24,6 +24,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 /**
  * Attaches files to a chat session, Responses-API-style: multipart for
@@ -42,8 +43,8 @@ public class SessionFileApiController {
 
     private final SessionFileApiService sessionFileApiService;
 
-    public SessionFileApiController(SessionFileApiService sessionFileApiService) {
-        this.sessionFileApiService = sessionFileApiService;
+    public SessionFileApiController(ManagementRuntime runtime) {
+        this.sessionFileApiService = new SessionFileApiService(runtime);
     }
 
     @Operation(tags = "Sessions", summary = "Upload and attach a file to the chat",

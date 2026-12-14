@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
@@ -45,7 +44,7 @@ class RunningTurnApiControllerTest {
     @BeforeEach
     void setUp() {
         when(sessions.runtime().turnService()).thenReturn(turnService);
-        RunningTurnApiController controller = new RunningTurnApiController(new RunningTurnApiService(sessions.runtime()));
+        RunningTurnApiController controller = new RunningTurnApiController(sessions.runtime());
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();

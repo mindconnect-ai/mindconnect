@@ -19,7 +19,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.api.service.file.FileApiService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.domain.StoredFile;
+import ai.mindconnect.filestore.port.out.FileStore;
 
 /**
  * Files API, OpenAI-style: upload once, reference the returned id from chats
@@ -49,8 +51,8 @@ public class FileApiController {
 
     private final FileApiService fileApiService;
 
-    public FileApiController(FileApiService fileApiService) {
-        this.fileApiService = fileApiService;
+    public FileApiController(ManagementRuntime runtime) {
+        this.fileApiService = new FileApiService(runtime.get(FileStore.class), runtime);
     }
 
     @Operation(summary = "Upload a file",

@@ -6,6 +6,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.ApiError;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,8 +36,8 @@ public class RunningTurnApiController {
 
     private final RunningTurnApiService runningTurnApiService;
 
-    public RunningTurnApiController(RunningTurnApiService runningTurnApiService) {
-        this.runningTurnApiService = runningTurnApiService;
+    public RunningTurnApiController(ManagementRuntime runtime) {
+        this.runningTurnApiService = new RunningTurnApiService(runtime);
     }
 
     @Operation(tags = "Sessions", summary = "Say something into the running turn",

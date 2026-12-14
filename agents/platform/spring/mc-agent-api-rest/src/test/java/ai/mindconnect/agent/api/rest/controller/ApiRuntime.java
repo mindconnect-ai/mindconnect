@@ -5,11 +5,6 @@ import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.file.FileApiService;
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
-import ai.mindconnect.agent.api.service.session.SessionApiService;
-import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
-import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -93,24 +88,23 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     SessionApiController sessionController() {
-        return new SessionApiController(new SessionApiService(runtime, fileStore()),
-                new RunningTurnApiService(runtime), new SessionSse(runtime, new TurnFrameStream(registry), HostJson.MAPPER));
+        return new SessionApiController(runtime, new SessionSse(runtime, new TurnFrameStream(registry), HostJson.MAPPER));
     }
 
     RunningTurnApiController runningTurnController() {
-        return new RunningTurnApiController(new RunningTurnApiService(runtime));
+        return new RunningTurnApiController(runtime);
     }
 
     SessionDirectoryApiController directoryController() {
-        return new SessionDirectoryApiController(new SessionDirectoryApiService(runtime));
+        return new SessionDirectoryApiController(runtime);
     }
 
     FileApiController fileController() {
-        return new FileApiController(new FileApiService(fileStore(), runtime));
+        return new FileApiController(runtime);
     }
 
     SessionFileApiController sessionFileController() {
-        return new SessionFileApiController(new SessionFileApiService(runtime));
+        return new SessionFileApiController(runtime);
     }
 
     MemoryApiController memoryController() {

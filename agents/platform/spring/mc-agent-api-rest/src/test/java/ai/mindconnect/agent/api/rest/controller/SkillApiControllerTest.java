@@ -4,7 +4,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
@@ -55,8 +54,8 @@ class SkillApiControllerTest {
     Path dir;
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(new SkillApiService(
-            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON));
+    private final SkillApiController controller = new SkillApiController(
+            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON);
 
     private PluginRegistry skillEditing() {
         PluginRegistry registry = new DefaultPluginRegistry();

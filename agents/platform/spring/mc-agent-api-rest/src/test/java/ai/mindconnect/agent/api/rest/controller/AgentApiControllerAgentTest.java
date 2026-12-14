@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import java.util.List;
 import java.util.Map;
@@ -67,8 +66,8 @@ class AgentApiControllerAgentTest {
         // The access policy as far as these tests need it: nobody may manage the agent named "locked".
         registry.provide(AgentManagement.class, () -> new GuardedByName(stored));
         registry.provide(AgentEditingService.class, () -> new DefaultAgentEditingService(registry));
-        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(new AgentApiService(
-                RegistryRuntime.over(registry), JSON)))
+        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(
+                RegistryRuntime.over(registry), JSON))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(JSON))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         scout = stored.create(ManagedAgent.of(AgentDefinition.of("scout", "small")

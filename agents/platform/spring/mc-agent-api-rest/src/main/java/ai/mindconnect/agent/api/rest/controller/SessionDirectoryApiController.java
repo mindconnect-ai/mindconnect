@@ -7,6 +7,7 @@ import ai.mindconnect.agent.api.service.session.ChangeDirectoriesRequest;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
 import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,8 +34,8 @@ public class SessionDirectoryApiController {
 
     private final SessionDirectoryApiService sessionDirectoryApiService;
 
-    public SessionDirectoryApiController(SessionDirectoryApiService sessionDirectoryApiService) {
-        this.sessionDirectoryApiService = sessionDirectoryApiService;
+    public SessionDirectoryApiController(ManagementRuntime runtime) {
+        this.sessionDirectoryApiService = new SessionDirectoryApiService(runtime);
     }
 
     /** A directory that does not exist, lies outside the root or may not be chosen at all: the caller's mistake. */
