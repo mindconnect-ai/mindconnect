@@ -1,18 +1,11 @@
 package ai.mindconnect.agent.starter.postgres;
 
-import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.agent.starter.session.export.RuntimeExports;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import org.springframework.context.annotation.Condition;
-import org.springframework.context.annotation.ConditionContext;
-import org.springframework.context.annotation.Conditional;
-import org.springframework.core.type.AnnotatedTypeMetadata;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
-import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
@@ -70,23 +63,6 @@ public class PostgresPersistenceConfig {
         config.setPoolName("mindconnect");
         log.info("Persistence: postgres at {}", url.replaceAll("password=[^&]*", "password=***"));
         return new HikariDataSource(config);
-    }
-
-    /** The turns' task queue in the database, where {@code mindconnect.task-queue.persistence=postgres}. */
-    @Bean
-    @Conditional(TaskQueueInPostgres.class)
-    Plugin postgresTaskQueue(Environment environment) {
-        return PostgresPersistence.taskQueue(environment);
-    }
-
-    /** Whether the task queue is in the database, read as the runtime reads {@link InstallationSetting#TASK_QUEUE_PERSISTENCE}. */
-    static final class TaskQueueInPostgres implements Condition {
-
-        @Override
-        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-            return InstallationSetting.POSTGRES.equals(
-                    PropertySetting.read(context.getEnvironment(), InstallationSetting.TASK_QUEUE_PERSISTENCE));
-        }
     }
 
     /** The {@code Sql} and the data sources the stores in Postgres work on; the stores choose themselves. */

@@ -53,8 +53,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
-import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -97,9 +95,6 @@ import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
-import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.local.LocalTaskQueue;
-import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -173,9 +168,6 @@ public class SessionAutoConfiguration {
                     into.provide(DataSource.class, dataSource::getObject);
                     // Spring's ObjectMapper is the runtime's, so the application's customizers go into it.
                     json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
-                    if (InstallationSetting.MEMORY.equals(taskQueue)) {
-                        into.provide(TaskQueue.class, () -> taskQueue(into));
-                    }
                     Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))
                             .ifPresent(name -> into.provide(BackgroundModel.class,
                                     () -> BackgroundModel.named(name)));
@@ -203,8 +195,9 @@ public class SessionAutoConfiguration {
                 // Nor do turns an earlier process left run before: see runtimeWork.
                 .workLater()
                 .userHomes()
-                // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
-                .without(FileTaskQueuePlugin.class);
+                // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
+                // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, taskQueue);
         // While sign-in is off every request is the one dev user: the users of the open default namespace
         // oversee each other's sessions, and the dev user is the installation's admin — unless
         // mindconnect.access.open-default-namespace-overseers and mindconnect.access.installation-admins say otherwise.
@@ -222,16 +215,10 @@ public class SessionAutoConfiguration {
             throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "
                     + "on the class path: it brings the Postgres stores, the task queue there and the driver");
         }
-        // On files, so the mc command can work on the same data directory and a waiting turn outlives the process.
-        if (InstallationSetting.FILE.equals(taskQueue)) {
-            builder.plugin(new FileTaskQueuePlugin());
-        }
-        if (InstallationSetting.POSTGRES.equals(taskQueue)) {
-            // The queue itself is a Plugin bean of mc-agent-starter-postgres, installed with the others below.
-            if (persistence != Persistence.POSTGRES) {
-                throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
-                        + "mindconnect.persistence.kind=postgres");
-            }
+        // The queue in the database works on the runtime's data source, which only Postgres persistence has.
+        if (InstallationSetting.POSTGRES.equals(taskQueue) && persistence != Persistence.POSTGRES) {
+            throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
+                    + "mindconnect.persistence.kind=postgres");
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
@@ -283,11 +270,6 @@ public class SessionAutoConfiguration {
                     ? List.of(startup)
                     : service.getNamespaces().stream().map(NamespaceDefinition::id).toList());
         });
-    }
-
-    /** The queue in memory; finished tasks are kept for the task monitor as long as {@code mindconnect.task-queue.retention} says. */
-    private static LocalTaskQueue taskQueue(PluginRegistry registry) {
-        return TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry);
     }
 
     private static String blankToNull(String value) {

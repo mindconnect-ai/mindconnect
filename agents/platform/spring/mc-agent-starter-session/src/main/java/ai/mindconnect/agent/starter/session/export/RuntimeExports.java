@@ -23,8 +23,6 @@ import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 import ai.mindconnect.user.port.out.UserRepository;
@@ -93,10 +91,6 @@ public final class RuntimeExports {
                     // Reads answer only what the caller may read; writes are checked where the access plugin
                     // decorates the registry's store, the service made on it.
                     RegistryExport.of("llmConfigService", LlmConfigService.class, ReadCheckedLlmConfigService::of),
-                    // The local queue by its class, closed with the context: the plugin that makes the queue in
-                    // memory or in the database does not close it.
-                    RegistryExport.of("taskQueue", LocalTaskQueue.class,
-                            registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
                     RegistryExport.of("fileStore", FileStore.class),
                     RegistryExport.of("vectorStoreService", VectorStoreService.class),
                     // Reads answer only what the caller may read; writes are checked on the registry's store.

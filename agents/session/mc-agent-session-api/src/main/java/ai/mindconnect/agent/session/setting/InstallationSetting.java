@@ -29,7 +29,8 @@ public final class InstallationSetting {
     /**
      * Where the turns' task queue keeps its tasks: {@code memory}, {@code file} under the data directory or
      * {@code postgres}. Unlike the other stores it does not follow {@link PersistenceSetting}: a queue that keeps
-     * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for.
+     * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for. Read it
+     * through {@link #taskQueuePersistence}, which knows its default where a program sets none.
      */
     public static final Setting<String> TASK_QUEUE_PERSISTENCE = Setting.of("task-queue.persistence",
             "where the turns' task queue keeps its tasks: memory, file or postgres; memory unless set, "
@@ -73,6 +74,16 @@ public final class InstallationSetting {
             .formerly("file-store.backend").formerValue("filesystem", FILE).defaultsTo(FILE);
 
     private InstallationSetting() {
+    }
+
+    /**
+     * Where the turns' task queue keeps its tasks as set, else on files where the installation keeps its stores
+     * on files — a turn waiting for an answer outlives the process — and in memory otherwise. A host that wants
+     * the queue in memory whatever the persistence, as the Spring starter does, sets {@link #TASK_QUEUE_PERSISTENCE}.
+     */
+    public static String taskQueuePersistence(PluginRegistry registry) {
+        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
+        return registry.setting(TASK_QUEUE_PERSISTENCE.defaultsTo(persistence == Persistence.FILE ? FILE : MEMORY));
     }
 
     /**

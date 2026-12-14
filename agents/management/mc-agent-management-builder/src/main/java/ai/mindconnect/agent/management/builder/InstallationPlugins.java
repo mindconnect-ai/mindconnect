@@ -35,7 +35,8 @@ import ai.mindconnect.user.plugin.UserPlugin;
  * runtime's: what they add to a prompt, to the tools offered and to a model call keeps that order.
  * The stores are found on the class path and each follows its {@link PersistenceSetting} — the
  * namespaces, the users and their credentials among them, installation-wide; on files — the default —
- * the turns' task queue and the tool settings are kept on files too, and sessions in memory are kept a day.
+ * the tool settings are kept on files too, and sessions in memory are kept a day. The turns' task queue
+ * follows {@code InstallationSetting.taskQueuePersistence}: on files, unless set, where the stores are.
  */
 final class InstallationPlugins {
 
@@ -54,9 +55,9 @@ final class InstallationPlugins {
         plugins.addAll(List.of(new ManagementPlugin(), new AgentEditingPlugin(), new SkillEditingPlugin(),
                 new VectorStoreEditingPlugin(), new AccessPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
                 new TodoPlugin(), new UserMemoryPlugin()));
+        plugins.add(new FileTaskQueuePlugin());
         if (files) {
-            // A turn waiting for an answer outlives the process.
-            plugins.addAll(List.of(new FileTaskQueuePlugin(), new FileToolRepositoryPlugin()));
+            plugins.add(new FileToolRepositoryPlugin());
         }
         plugins.addAll(List.of(new NamespacePlugin(), new UserPlugin(), new CredentialsPlugin(), new CredentialsJsonPlugin()));
         return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();

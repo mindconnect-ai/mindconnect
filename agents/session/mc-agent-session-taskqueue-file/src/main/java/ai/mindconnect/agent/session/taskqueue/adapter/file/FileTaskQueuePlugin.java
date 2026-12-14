@@ -27,6 +27,8 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
  *
  * <p>Finished task trees are purged after {@link InstallationSetting#TASK_QUEUE_RETENTION}, also
  * once at start: the store reads every task file when it opens.
+ *
+ * <p>Provides the queue only where {@link InstallationSetting#taskQueuePersistence} says {@code file}.
  */
 public final class FileTaskQueuePlugin implements Plugin {
 
@@ -52,6 +54,9 @@ public final class FileTaskQueuePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (!InstallationSetting.FILE.equals(InstallationSetting.taskQueuePersistence(registry))) {
+            return;
+        }
         // Made on first use, when the data directory and the mapper's modules are known.
         registry.provide(TaskQueue.class, () -> {
             fileTaskStore = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));

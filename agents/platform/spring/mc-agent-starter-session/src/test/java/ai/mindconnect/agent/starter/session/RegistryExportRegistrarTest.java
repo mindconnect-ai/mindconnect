@@ -24,7 +24,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.starter.session.export.RuntimeExports;
-import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /** The runtime's services in the application context: by the names, types and conditions the application knew. */
@@ -56,8 +55,6 @@ class RegistryExportRegistrarTest {
             PluginRegistry registry = context.getBean(PluginRegistry.class);
             assertThat(context.getBean("runtimeSessionService")).isSameAs(registry.get(SessionService.class));
             assertThat(context.getBean(SessionService.class)).isSameAs(registry.get(SessionService.class));
-            assertThat(context.getBean(LocalTaskQueue.class)).isSameAs(registry.get(TaskQueue.class));
-            assertThat(context.getBean("taskQueue")).isSameAs(registry.get(TaskQueue.class));
             assertThat(context.getBean(EnvVarResolver.class)).isSameAs(registry.get(EnvVarResolver.class));
         });
     }
@@ -68,6 +65,9 @@ class RegistryExportRegistrarTest {
             assertThat(context).doesNotHaveBean("llmChat");
             assertThat(context).doesNotHaveBean(DefaultLlmChatGateway.class);
             assertThat(context.getBean(PluginRegistry.class).get(DefaultLlmChatGateway.class)).isNotNull();
+            assertThat(context).doesNotHaveBean("taskQueue");
+            assertThat(context).doesNotHaveBean(TaskQueue.class);
+            assertThat(context.getBean(PluginRegistry.class).get(TaskQueue.class)).isNotNull();
         });
     }
 

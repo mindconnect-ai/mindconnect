@@ -1,21 +1,13 @@
 package ai.mindconnect.agent.starter.postgres.pg;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-
 import javax.sql.DataSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.filestore.adapter.pg.PgFileStoreFactory;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jdbc.plugin.DataSourceService;
@@ -23,16 +15,10 @@ import ai.mindconnect.jdbc.plugin.HikariDataSourceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.SettingService;
-import ai.mindconnect.taskqueue.SharedStateStore;
-import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.TaskStore;
-import ai.mindconnect.taskqueue.jdbc.JdbcSharedStateStore;
-import ai.mindconnect.taskqueue.jdbc.JdbcTaskStore;
-import org.springframework.core.env.Environment;
 
 /**
- * What the runtime needs beside the stores in Postgres: the {@link Sql} and the data sources they work on,
- * and the turns' task queue in the database. Each repository creates its tables on first use.
+ * What the runtime needs beside the stores in Postgres: the {@link Sql} and the data sources they work on.
+ * Each repository creates its tables on first use.
  */
 public final class PostgresPersistence {
 
@@ -54,56 +40,6 @@ public final class PostgresPersistence {
      */
     public static Plugin dataSources() {
         return new ApplicationDataSources();
-    }
-
-    /** The turns' task queue in the database. */
-    public static Plugin taskQueue(Environment environment) {
-        return new JdbcTaskQueue(environment);
-    }
-
-    /**
-     * The turns' tasks in the database, which several nodes share, each claiming with a lease; and what
-     * they share, each session's line of turns, beside them — a restart that kept the turns must not
-     * forget their order. Finished tasks are kept for the task monitor as long as
-     * {@code mindconnect.task-queue.retention} says, an hour unless set.
-     */
-    private static final class JdbcTaskQueue implements Plugin {
-
-        private final Environment environment;
-
-        JdbcTaskQueue(Environment environment) {
-            this.environment = environment;
-        }
-
-        @Override
-        public String name() {
-            return "task-queue-jdbc";
-        }
-
-        @Override
-        public void install(PluginRegistry registry) {
-            registry.provide(TaskQueue.class, () -> {
-                TaskStore store = new JdbcTaskStore(registry.get(DataSource.class),
-                        Optional.ofNullable(environment.getProperty("mindconnect.task-queue.node-id"))
-                                .filter(id -> !id.isBlank()).orElseGet(JdbcTaskQueue::defaultNodeId),
-                        environment.getProperty("mindconnect.task-queue.lease", Duration.class, Duration.ofSeconds(30)),
-                        registry.get(JsonMapperFactory.class))
-                        .initSchema();
-                return TaskQueuePlugin.localQueue(store, registry);
-            });
-            registry.provide(SharedStateStore.class, () -> new JdbcSharedStateStore(registry.get(DataSource.class),
-                    registry.get(JsonMapperFactory.class)).initSchema());
-        }
-
-        private static String defaultNodeId() {
-            String host;
-            try {
-                host = InetAddress.getLocalHost().getHostName();
-            } catch (UnknownHostException e) {
-                host = "node";
-            }
-            return host + "-" + ProcessHandle.current().pid();
-        }
     }
 
     /**

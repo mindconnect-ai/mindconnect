@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.starter.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,38 +16,55 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskSubmission;
 
 /**
  * Where the turns' task queue keeps its tasks: in memory whatever the persistence says, on files where
  * {@code mindconnect.task-queue.persistence} — or {@code mindconnect.task-queue.store}, its key of an
  * earlier release — says so; the new key wins where both are set. A queue in Postgres needs Postgres
  * persistence and mc-agent-starter-postgres, which is not on this class path; where both are there the
- * starter contributes it, see its {@code PostgresTaskQueueTest}.
+ * queue in the database chooses itself, see the starter's {@code PostgresTaskQueueTest}. Whichever it is,
+ * it is closed with the application.
  */
 class TaskQueuePersistenceTest {
 
     @TempDir
     Path dataDirectory;
 
+    /** The line {@link InstalledPlugins} writes for the plugin that provides the queue on files. */
+    private static final String ON_FILES = TaskQueue.class.getName() + " <- task-queue-file";
+
     @Test
     void the_queue_stays_in_memory_on_files_unless_it_is_asked_for() {
-        assertThat(plugins()).doesNotContain("task-queue-file");
+        assertThat(plugins()).doesNotContain(ON_FILES);
     }
 
     @Test
     void the_new_key_puts_the_queue_on_files() {
-        assertThat(plugins("mindconnect.task-queue.persistence=file")).contains("task-queue-file");
+        assertThat(plugins("mindconnect.task-queue.persistence=file")).contains(ON_FILES);
     }
 
     @Test
     void the_key_of_an_earlier_release_still_puts_the_queue_on_files() {
-        assertThat(plugins("mindconnect.task-queue.store=file")).contains("task-queue-file");
+        assertThat(plugins("mindconnect.task-queue.store=file")).contains(ON_FILES);
     }
 
     @Test
     void where_both_keys_are_set_the_new_one_wins() {
         assertThat(plugins("mindconnect.task-queue.store=file", "mindconnect.task-queue.persistence=memory"))
-                .doesNotContain("task-queue-file");
+                .doesNotContain(ON_FILES);
+    }
+
+    @Test
+    void closing_the_application_closes_the_queue_in_memory_and_on_files() {
+        for (String persistence : List.of("memory", "file")) {
+            List<TaskQueue> queue = new ArrayList<>();
+            runner("mindconnect.task-queue.persistence=" + persistence)
+                    .run(context -> queue.add(context.getBean(PluginRegistry.class).get(TaskQueue.class)));
+            assertThatThrownBy(() -> queue.getFirst().submit(TaskSubmission.of("nobody-runs-this", Map.of())))
+                    .as(persistence).hasMessageContaining("closed");
+        }
     }
 
     @Test

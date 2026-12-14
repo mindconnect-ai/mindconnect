@@ -28,6 +28,7 @@ session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRep
 session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
 skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
 skill-repository-pg ai.mindconnect.agent.management.skill.adapter.pg.PgSkillRepositoryPlugin
+task-queue-jdbc ai.mindconnect.agent.session.adapter.pg.JdbcTaskQueuePlugin
 todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
 todo-repository-pg ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin
 trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
@@ -70,6 +71,7 @@ attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
 tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
 todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
 user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
+task-queue-file ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin
 namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
 credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
@@ -172,7 +174,6 @@ ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
 ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
 ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.scope.TenantScope <- namespace-scope
-ai.mindconnect.taskqueue.TaskQueue <- application
 ai.mindconnect.user.plugin.UserRepositoryFactory <- users-pg
 ai.mindconnect.user.port.in.ApiTokenService <- users
 ai.mindconnect.user.port.in.NotificationService <- users
@@ -267,6 +268,7 @@ turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindc
 access.installation-admins=mc_user
 access.open-default-namespace-overseers=true
 data.base-dir=<data>
+task-queue.persistence=memory
 tools.warm-up-at-start=false
 == settings
 access.admin-writes-foreign-sessions
@@ -328,7 +330,9 @@ persistence.workflows.datasource
 persistence.workflows.kind
 sessions.retention
 task-queue.cancel-grace
+task-queue.lease
 task-queue.maintenance-interval
+task-queue.node-id
 task-queue.persistence
 task-queue.retention
 task-queue.run-workers

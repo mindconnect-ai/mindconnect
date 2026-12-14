@@ -58,6 +58,7 @@ attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
 tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
 todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
 user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
+task-queue-file ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin
 tool-repository-file ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin
 namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
@@ -159,7 +160,6 @@ ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
 ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
 ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.scope.TenantScope <- namespace-scope
-ai.mindconnect.taskqueue.TaskQueue <- application
 ai.mindconnect.user.plugin.UserRepositoryFactory <- users-file
 ai.mindconnect.user.port.in.ApiTokenService <- users
 ai.mindconnect.user.port.in.NotificationService <- users
@@ -253,6 +253,7 @@ turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindc
 access.installation-admins=mc_user
 access.open-default-namespace-overseers=true
 data.base-dir=<data>
+task-queue.persistence=memory
 tools.warm-up-at-start=false
 == settings
 access.admin-writes-foreign-sessions
