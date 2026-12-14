@@ -70,8 +70,8 @@ class StoredTurnShapeTest {
             new Class<?>[] {SessionStore.class}, (proxy, method, arguments) -> {
                 throw new UnsupportedOperationException(method.getName());
             });
-    private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
-            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), JSON,
+    private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.withHome(new Namespace("test")),
+            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.withHome(new Namespace("test"))), JSON,
             sessionStore);
 
     @AfterEach
@@ -203,8 +203,8 @@ class StoredTurnShapeTest {
         // The host's mapper is the task store's too: the REST API's modules must not reach a task.
         ObjectMapper hosts = new JsonMapperFactory(List.of(new TurnMessageJsonModule(),
                 new SimpleModule("api-paths").addSerializer(Path.class, ToStringSerializer.instance))).create();
-        TurnTaskMapper hostsTurns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
-                new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), hosts,
+        TurnTaskMapper hostsTurns = new TurnTaskMapper(queue, ScopeSupplier.withHome(new Namespace("test")),
+                new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.withHome(new Namespace("test"))), hosts,
                 sessionStore);
         Turn turn = new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"), AGENT, TurnStatus.QUEUED,
                 List.of(), Optional.empty(), Optional.empty());

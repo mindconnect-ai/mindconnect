@@ -29,8 +29,8 @@ class PgMcpDiscoveryStoreTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.freshMcpTables();
-        acme = new PgMcpDiscoveryStore(sql, ScopeSupplier.fixed(new Namespace("acme")), new JsonMapperFactory(List.of())).initSchema();
-        other = new PgMcpDiscoveryStore(sql, ScopeSupplier.fixed(new Namespace("other")), new JsonMapperFactory(List.of())).initSchema();
+        acme = new PgMcpDiscoveryStore(sql, ScopeSupplier.withHome(new Namespace("acme")), new JsonMapperFactory(List.of())).initSchema();
+        other = new PgMcpDiscoveryStore(sql, ScopeSupplier.withHome(new Namespace("other")), new JsonMapperFactory(List.of())).initSchema();
     }
 
     @Test

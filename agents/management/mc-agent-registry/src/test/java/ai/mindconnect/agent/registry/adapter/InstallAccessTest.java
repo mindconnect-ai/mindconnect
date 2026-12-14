@@ -64,7 +64,7 @@ class InstallAccessTest {
             {"name": "opus", "provider": "ANTHROPIC", "model": "claude-opus-5", "apiKey": "${ANTHROPIC_API_KEY}"}
             """;
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private final AccessGuard managersOnly = new AccessGuard() {
         @Override
         public boolean allows(AccessAction action, AccessResource what) {

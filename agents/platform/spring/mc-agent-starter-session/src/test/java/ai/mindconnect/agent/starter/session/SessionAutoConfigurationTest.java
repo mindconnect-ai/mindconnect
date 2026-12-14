@@ -47,7 +47,7 @@ import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class SessionAutoConfigurationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
             .withDescription("Helps.")
             .withInstructions("You help.")

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -27,8 +27,8 @@ final class ManagementPart {
     boolean userHomes;
     /** {@code null} for a registry of the runtime's own. */
     PluginRegistry registry;
-    /** {@code null} for the calling thread's scope, the namespace {@code local} where none is bound. */
-    ScopeSupplier scope;
+    /** {@code null} for one the runtime makes: the calling thread's scope, {@code Scope.local()} where none is bound. */
+    ThreadBoundScopeSupplier scope;
     /** Typed settings given in code, set on the registry before the installation's plugins are chosen. */
     final List<TypedSetting> typedSettings = new ArrayList<>();
     final Set<Class<? extends Plugin>> left = new LinkedHashSet<>();

@@ -106,7 +106,7 @@ class AccessOverRestTest {
                 org.mockito.Mockito.mock(TurnFrameStream.class),
                 registry, new SessionStarter(registry),
                 new SessionAttachmentService(new FilesystemFileStore(dir.resolve("files"),
-                        ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
+                        ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
                         java.util.Optional::empty, java.util.Optional::empty, registry,
                         new IngestionWorkflowService(java.util.Optional::empty,
                                 java.util.Optional::empty, registry), dir.toString(), java.util.Optional::empty, java.util.Optional::empty),

@@ -44,7 +44,7 @@ class StoredFileUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+        store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         service = new StoredFileUiService(store, null, null);
     }

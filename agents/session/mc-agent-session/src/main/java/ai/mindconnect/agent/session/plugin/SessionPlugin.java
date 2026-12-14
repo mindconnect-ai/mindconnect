@@ -2,7 +2,6 @@ package ai.mindconnect.agent.session.plugin;
 
 import java.time.Clock;
 
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -30,7 +29,7 @@ public final class SessionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provideDefault(ScopeSupplier.class, () -> ScopeSupplier.fixed(Scope.local()));
+        registry.provideDefault(ScopeSupplier.class, () -> ScopeSupplier.local());
         registry.provideDefault(TokenCounter.class, () -> TokenCounter.ESTIMATE);
         registry.provideDefault(SessionRepository.class,
                 () -> new InMemorySessionRepository(registry.get(ScopeSupplier.class)));

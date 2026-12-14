@@ -49,7 +49,7 @@ class OwnStoreGrantsTest {
         namespaces.create(ACME.value(), "Acme", CAROL);
         namespaces.changeAccess(ACME, ns -> ns
                 .withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, DAVES_STORE, Set.of("group:support"))));
-        ScopeSupplier scope = ScopeSupplier.fixed(ACME);
+        ScopeSupplier scope = ScopeSupplier.withHome(ACME);
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(NamespaceService.class, () -> namespaces);

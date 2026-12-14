@@ -64,7 +64,7 @@ class InterruptionAnswerHookTest {
     private SessionRuntime runtime;
 
     private Session open(Duration approvalTimeLimit) {
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT, ADA)));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, ADA)));
         runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))

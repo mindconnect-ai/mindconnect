@@ -63,7 +63,7 @@ class ProfileUiServiceTest {
                 Optional::empty, connections,
                 Optional::empty);
         return new ProfileUiService(users,
-                new NamespaceOffer(namespaces, HostNamespaceResolver.none(), ScopeSupplier.fixed(Namespace.DEFAULT), () -> null),
+                new NamespaceOffer(namespaces, HostNamespaceResolver.none(), ScopeSupplier.withHome(Namespace.DEFAULT), () -> null),
                 new ApiTokenUiService(tokens, Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://mc.example.test",
                         authEnabled),
                 new ConnectionUiService(connections), new UserToolUiService(userToolAccount),

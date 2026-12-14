@@ -30,7 +30,7 @@ class FormerRecordFormatTest {
     Path dir;
 
     private FileVectorStorePersistence persistence() {
-        return new FileVectorStorePersistence(dir, ScopeSupplier.fixed(new Namespace("acme")),
+        return new FileVectorStorePersistence(dir, ScopeSupplier.withHome(new Namespace("acme")),
                 new JsonMapperFactory(List.of()));
     }
 

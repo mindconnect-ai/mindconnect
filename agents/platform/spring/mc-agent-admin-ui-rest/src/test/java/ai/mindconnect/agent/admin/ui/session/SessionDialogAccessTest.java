@@ -103,7 +103,7 @@ class SessionDialogAccessTest {
 
     /** The services, with Alice's and Bob's session in {@code namespace}. */
     private void build(NamespaceService namespaceService, Namespace namespace, boolean authEnabled) {
-        ScopeSupplier scope = ScopeSupplier.fixed(namespace);
+        ScopeSupplier scope = ScopeSupplier.withHome(namespace);
         traceRepository = new InMemoryLlmCallTraceRepository(LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), scope);
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());

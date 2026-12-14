@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class PgSessionStoreContractTest extends SessionStoreContract {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     private Sql sql;
 

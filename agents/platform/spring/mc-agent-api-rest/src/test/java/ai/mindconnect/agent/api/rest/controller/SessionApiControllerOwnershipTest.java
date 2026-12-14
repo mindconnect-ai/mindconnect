@@ -298,7 +298,7 @@ class SessionApiControllerOwnershipTest {
     }
 
     private SessionAttachmentService files(ai.mindconnect.plugin.PluginRegistry registry) {
-        return new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+        return new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
                 java.util.Optional::empty, registry, new IngestionWorkflowService(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
                 java.util.Optional::empty, java.util.Optional::empty);

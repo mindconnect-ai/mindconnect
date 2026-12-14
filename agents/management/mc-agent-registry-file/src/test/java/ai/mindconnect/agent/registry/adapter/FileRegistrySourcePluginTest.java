@@ -24,7 +24,7 @@ class FileRegistrySourcePluginTest {
 
     @Test
     void a_namespace_does_not_see_or_reach_the_registry_sources_of_another(@TempDir Path dir) {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.withFallback(Scope.of(new Namespace("local")));
+        ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(Scope.of(new Namespace("local")));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));

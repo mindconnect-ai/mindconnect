@@ -51,7 +51,7 @@ class AccessCheckedSessionManagementTest {
     private static final AgentDefinition VAULT = AgentDefinition.of(RuleGuard.VAULT, "any")
             .withDescription("Keeps.").withInstructions("You keep.");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private final SessionRepository sessions = new InMemorySessionRepository(scope);
     private final DefaultSessionStore store = new DefaultSessionStore(sessions,
             new InMemorySessionMessageRepository(scope, java.time.Clock.systemUTC()));

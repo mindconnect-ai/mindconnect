@@ -203,7 +203,7 @@ class UserMemoryAdminUiServiceTest {
     private static CallerAccess oversight(NamespaceService namespaces, boolean authEnabled) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(NamespaceService.class, () -> namespaces);
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(Namespace.DEFAULT));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Namespace.DEFAULT));
         // The installation's rules, as the runtime has them; without sign-in the open default namespace's users oversee.
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
         registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());

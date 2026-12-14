@@ -17,9 +17,9 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.RuntimeSessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -35,9 +35,8 @@ import ai.mindconnect.user.port.in.UserToolService;
 /**
  * A {@link ManagementRuntime} on the started registry of a session runtime: the management API is
  * what the registry's plugins provide, the scope is the one the registry's stores ask, and closing the
- * session runtime closes the registry. A call runs in another namespace only where the scope is bound
- * per thread; a runtime fixed to one namespace runs a call in that one alone, for whichever user the
- * call names ({@link FixedNamespaceScope}).
+ * session runtime closes the registry. A call runs in the scope it names, bound to the calling thread;
+ * a runtime fixed to one namespace runs a call in that one alone, for whichever user the call names.
  *
  * <p>The per-namespace work is done through the views {@link #in} and {@link #current} hand out
  * ({@link RuntimeScopedManagement}); the runtime holds what they open — the session handles that
@@ -50,6 +49,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
     private final SessionRuntime sessionRuntime;
     private final PluginRegistry registry;
     private final ScopeSupplier scope;
+    /** The one namespace a runtime fixed to it works in; {@code null} for any. */
+    private final Namespace only;
     private final Set<SessionHandle> handles = ConcurrentHashMap.newKeySet();
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -77,10 +78,11 @@ final class PluginManagementRuntime implements ManagementRuntime {
         }
     };
 
-    PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope) {
+    PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope, Namespace only) {
         this.sessionRuntime = sessionRuntime;
         this.registry = registry;
         this.scope = scope;
+        this.only = only;
     }
 
     /**
@@ -173,8 +175,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     /**
-     * Runs {@code body} in {@code where} as the scope supplier binds it; one fixed to a namespace binds
-     * its user. Fails once the runtime is closed, so a closed runtime opens and finds nothing more.
+     * Runs {@code body} in {@code where}, bound to the calling thread. Fails once the runtime is closed, so a closed runtime opens and finds nothing more.
      */
     <T> T callIn(Scope where, Supplier<T> body) {
         requireOpen();
@@ -205,8 +206,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     /** Fails for a namespace a runtime fixed to another cannot work in; any user may act in its own. */
     private void requireNamespace(Scope scope) {
-        if (!(this.scope instanceof ThreadBoundScopeSupplier) && !this.scope.namespace().equals(scope.namespace())) {
-            throw new IllegalStateException("This runtime works in the namespace " + this.scope.namespace().value()
+        if (only != null && !only.equals(scope.namespace())) {
+            throw new IllegalStateException("This runtime works in the namespace " + only.value()
                     + " alone, not in " + scope);
         }
     }

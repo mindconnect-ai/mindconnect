@@ -93,7 +93,7 @@ class VectorToolsPgVectorTest {
         registry.set(VectorStorePlugin.URL, URL);
         registry.set(VectorStorePlugin.USER, USER);
         registry.set(VectorStorePlugin.PASSWORD, PASSWORD);
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(NS));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(NS));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> FAKE_EMBEDDINGS);
         registry.provide(LlmConfigRepository.class, () -> FAKE_CONFIGS);

@@ -52,7 +52,7 @@ class AccessCheckedVectorStoreServiceTest {
     private static final VectorStoreTemplate TEMPLATE = VectorStoreTemplate.of("default", "embeddings");
     private static final SessionId ALICES_CHAT = SessionId.of("alices-chat");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private VectorStoreService stores;
 
     /**

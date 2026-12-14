@@ -158,7 +158,7 @@ class TaskQueueWithPluginsTest {
 
             @Override
             public void install(PluginRegistry into) {
-                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
             }
         });
         registry.install(new JacksonPlugin());

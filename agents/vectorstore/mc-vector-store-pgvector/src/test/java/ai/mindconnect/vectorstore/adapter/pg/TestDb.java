@@ -138,7 +138,7 @@ final class TestDb {
         if (database != null) {
             registry.provide(DataSourceService.class, () -> name -> database);
         }
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(namespace));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(namespace));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);

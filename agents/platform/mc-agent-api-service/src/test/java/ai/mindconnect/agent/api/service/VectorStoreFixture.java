@@ -18,7 +18,7 @@ public final class VectorStoreFixture {
 
     public static VectorStoreService inMemory() {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         registry.provide(LlmEmbeddingGateway.class, () -> mock(LlmEmbeddingGateway.class));
         registry.provide(LlmConfigRepository.class, () -> mock(LlmConfigRepository.class));
         registry.install(new VectorStorePlugin());

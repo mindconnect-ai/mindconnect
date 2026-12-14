@@ -109,7 +109,7 @@ class PgVectorStorePluginTest {
     void the_registry_files_of_before_are_copied_into_postgres_once_and_stay() throws Exception {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
-        FileVectorStorePersistence files = new FileVectorStorePersistence(dir, ScopeSupplier.fixed(NS),
+        FileVectorStorePersistence files = new FileVectorStorePersistence(dir, ScopeSupplier.withHome(NS),
                 new JsonMapperFactory(List.of()));
         files.templates().save(VectorStoreTemplate.of("handbooks", "embeddings"));
         files.definitions().saveIfAbsent(ai.mindconnect.vectorstore.domain.VectorStoreDefinition.fromTemplate("kb",

@@ -61,7 +61,7 @@ public class NamespaceAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ScopeSupplier.class)
     ThreadBoundScopeSupplier scopeSupplier() {
-        return ThreadBoundScopeSupplier.strict();
+        return ScopeSupplier.strict();
     }
 
     /**

@@ -57,6 +57,6 @@ class DungeonControllerForgetTest {
     };
 
     private static ScopeSupplier as(String user) {
-        return ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT, UserId.of(user)));
+        return ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of(user)));
     }
 }

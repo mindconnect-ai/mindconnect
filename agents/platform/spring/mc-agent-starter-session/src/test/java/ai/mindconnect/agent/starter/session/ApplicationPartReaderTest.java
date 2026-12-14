@@ -67,7 +67,7 @@ class ApplicationPartReaderTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
-                .withBean(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")))
+                .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
                 .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
                 .withBean(Plugin.class, ApplicationPartReaderTest::model)
                 .withBean(Stock.class, Stock::new)

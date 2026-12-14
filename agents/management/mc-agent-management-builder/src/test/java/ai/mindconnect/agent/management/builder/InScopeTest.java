@@ -35,7 +35,7 @@ class InScopeTest {
 
     @Test
     void equals_and_hash_code_are_the_wrappers_own_to_string_names_scope_and_service() {
-        ScopeSupplier supplier = ScopeSupplier.fixed(ACME);
+        ScopeSupplier supplier = ScopeSupplier.withHome(ACME);
         Greeter wrapped = InScope.of(Greeter.class, service, supplier, ACME);
         Greeter other = InScope.of(Greeter.class, service, supplier, ACME);
 
@@ -46,7 +46,7 @@ class InScopeTest {
 
     @Test
     void the_interfaces_methods_default_ones_too_go_to_the_service() {
-        Greeter wrapped = InScope.of(Greeter.class, service, ScopeSupplier.fixed(ACME), ACME);
+        Greeter wrapped = InScope.of(Greeter.class, service, ScopeSupplier.withHome(ACME), ACME);
 
         assertThat(wrapped.greet("Ada")).isEqualTo("Hello Ada");
         assertThat(wrapped.greetAll()).isEqualTo("Hello all");

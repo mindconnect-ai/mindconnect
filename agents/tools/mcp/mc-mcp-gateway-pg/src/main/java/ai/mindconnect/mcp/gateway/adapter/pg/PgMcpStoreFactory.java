@@ -47,7 +47,7 @@ public class PgMcpStoreFactory implements McpStoreFactory {
     public McpServerRepository serverRepository(ScopeSupplier scope) {
         PgMcpServerRepository repository = new PgMcpServerRepository(sql, scope).initSchema();
         for (Namespace namespace : namespacesWithFiles()) {
-            ScopeSupplier only = ScopeSupplier.fixed(namespace);
+            ScopeSupplier only = ScopeSupplier.withHome(namespace);
             new PgMcpServerRepository(sql, only).importOnce(mcpStoreFactory.serverRepository(only));
         }
         return repository;

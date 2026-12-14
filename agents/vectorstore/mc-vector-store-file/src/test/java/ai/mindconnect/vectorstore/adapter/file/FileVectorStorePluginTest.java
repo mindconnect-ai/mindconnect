@@ -37,7 +37,7 @@ class FileVectorStorePluginTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SharedSetting.DATA_DIRECTORY, dir);
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(persistence));
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(ACME));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
@@ -100,7 +100,7 @@ class FileVectorStorePluginTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SharedSetting.DATA_DIRECTORY, dir);
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.POSTGRES));
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(ACME));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.install(new VectorStorePlugin());
         registry.install(new FileVectorStorePlugin());

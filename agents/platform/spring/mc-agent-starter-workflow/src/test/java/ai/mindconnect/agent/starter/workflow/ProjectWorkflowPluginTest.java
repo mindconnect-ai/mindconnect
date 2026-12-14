@@ -62,7 +62,7 @@ class ProjectWorkflowPluginTest {
 
     @BeforeEach
     void build() {
-        ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(new Namespace("test")));
+        ScopeSupplier scope = ScopeSupplier.withHome(Scope.of(new Namespace("test")));
         runtime = new SessionRuntimeBuilder()
                 .registry(pluginRegistry)
                 .modelGateway(model)

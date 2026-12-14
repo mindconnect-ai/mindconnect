@@ -36,7 +36,7 @@ class AgentWritesByNamespaceRoleTest {
     private static final UserId DAVID = UserId.of("david");
     private static final UserId ALICE = UserId.of("alice");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(ACME);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(ACME);
     private final AgentManagement stored = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);

@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.retention.SessionRetentionSweep;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
@@ -38,11 +37,11 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
     static final String TYPE = "session-retention";
     private static final String NAMESPACE = "namespace";
 
-    private final ScopeSupplier scope;
+    private final ThreadBoundScopeSupplier scope;
     private final Namespace startup;
     private PluginRegistry registry;
 
-    SessionRetentionSchedule(ScopeSupplier scope, Namespace startup) {
+    SessionRetentionSchedule(ThreadBoundScopeSupplier scope, Namespace startup) {
         this.scope = scope;
         this.startup = startup;
     }
@@ -74,9 +73,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {
             registry.get(TaskQueue.class).register(TYPE, this);
         }
-        if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));
-        }
+        scope.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));
         known.forEach(this::sweepNow);
     }
 

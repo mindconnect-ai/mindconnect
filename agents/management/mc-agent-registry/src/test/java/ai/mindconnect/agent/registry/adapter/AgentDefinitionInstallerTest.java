@@ -47,7 +47,7 @@ class AgentDefinitionInstallerTest {
 
     @BeforeEach
     void setUp() {
-        repository = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
+        repository = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))));
         installer = new AgentDefinitionInstaller(repository, new JsonMapperFactory(List.of(new IdJsonModule())));
     }
 

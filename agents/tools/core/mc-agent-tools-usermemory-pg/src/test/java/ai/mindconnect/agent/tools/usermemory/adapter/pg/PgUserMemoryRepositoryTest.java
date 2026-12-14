@@ -27,7 +27,7 @@ class PgUserMemoryRepositoryTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.fresh("mc_user_memory");
-        repo = new PgUserMemoryRepository(sql, ScopeSupplier.fixed(new Namespace("acme"))).initSchema();
+        repo = new PgUserMemoryRepository(sql, ScopeSupplier.withHome(new Namespace("acme"))).initSchema();
     }
 
     @Test
@@ -56,7 +56,7 @@ class PgUserMemoryRepositoryTest {
     void anotherNamespaceSeesNothing() {
         repo.save(entry(ALICE, "role", "Buyer"));
 
-        PgUserMemoryRepository other = new PgUserMemoryRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).initSchema();
+        PgUserMemoryRepository other = new PgUserMemoryRepository(sql, ScopeSupplier.withHome(new Namespace("other"))).initSchema();
         assertThat(other.findByUserId(ALICE)).isEmpty();
         assertThat(other.find(ALICE, null, "role")).isEmpty();
     }

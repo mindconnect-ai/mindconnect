@@ -47,7 +47,7 @@ class NamespaceAccessInterceptorTest {
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor interceptor =
-            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)), path -> false);
+            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.withHome(Scope.of(ACME, DAVID)), path -> false);
 
     NamespaceAccessInterceptorTest() {
         namespaces.create("acme", "ACME", DAVID);
@@ -209,7 +209,7 @@ class NamespaceAccessInterceptorTest {
         // What ExtensionService.opensToUsers answers for a manifest with
         // /admin/usage/** for admins and /admin/usage/mine/** for users.
         NamespaceAccessInterceptor withExtensions = new NamespaceAccessInterceptor(namespaces,
-                ScopeSupplier.fixed(Scope.of(ACME, DAVID)),
+                ScopeSupplier.withHome(Scope.of(ACME, DAVID)),
                 path -> path.equals("/admin/usage/mine") || path.startsWith("/admin/usage/mine/"));
 
         signedIn(ALICE);
@@ -243,7 +243,7 @@ class NamespaceAccessInterceptorTest {
     void a_route_an_extension_s_manifest_opens_to_users_is_open_to_a_user() throws Exception {
         // Alice is a plain user of ACME (see the fixture); the predicate stands for the manifests' say.
         signedIn(ALICE);
-        var withExtensions = new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)),
+        var withExtensions = new NamespaceAccessInterceptor(namespaces, ScopeSupplier.withHome(Scope.of(ACME, DAVID)),
                 path -> path.startsWith("/admin/acme-crm/"));
 
         var response = new MockHttpServletResponse();

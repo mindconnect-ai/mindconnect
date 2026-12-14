@@ -71,7 +71,7 @@ class WorkflowToolAccessTest {
                 .withGrant(AccessGrant.of(AccessGrant.Kind.TOOL, "workflow_invoices",
                         Set.of(AccessGrant.user(namespaces.actor(BOB).email())))));
         PluginRegistry built = new DefaultPluginRegistry();
-        built.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(ACME));
+        built.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         built.provide(NamespaceService.class, () -> namespaces);
         built.provide(ToolRegistry.class, () -> new ToolRegistry() {
             @Override

@@ -54,7 +54,7 @@ import ai.mindconnect.schema.Schema;
  */
 class ToolPermissionSettingTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     @TempDir
     Path dataDirectory;

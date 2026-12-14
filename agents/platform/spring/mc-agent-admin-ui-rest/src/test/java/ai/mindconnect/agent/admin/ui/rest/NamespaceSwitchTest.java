@@ -72,7 +72,7 @@ class NamespaceSwitchTest {
         NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
                 Optional::empty);
         return new NamespaceUiService(namespaces, userStore, users, members, personal,
-                new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
+                new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }
 
     private NamespaceUiService underBrand(Namespace current) {
@@ -138,7 +138,7 @@ class NamespaceSwitchTest {
     }
 
     private Namespace nextRequestWorksIn(String user) throws Exception {
-        ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
         ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, users, BRAND_HOST, null);
         MockHttpServletRequest next = new MockHttpServletRequest("GET", "/chat");
         next.setServerName(BRAND_HOST_NAME);

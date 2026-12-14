@@ -61,7 +61,7 @@ class ModelRuleTest {
         if (namespaces) {
             registry.provide(NamespaceService.class, () -> proxy(NamespaceService.class, "isAdmin",
                     user -> DAVID.equals(user)));
-            registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(ACME));
+            registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         }
         registry.start();
         return new ResponsesApiConfiguration().responsesModelResolver(registry);

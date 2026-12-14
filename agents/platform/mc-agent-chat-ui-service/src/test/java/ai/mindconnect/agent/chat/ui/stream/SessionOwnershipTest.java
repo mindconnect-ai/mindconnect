@@ -32,10 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SessionOwnershipTest {
 
-    private final InMemorySessionRepository stored = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+    private final InMemorySessionRepository stored = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
     private final SessionManagement management = new RepositorySessionManagement(stored, new DefaultSessionStore(stored, messages),
-            new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
+            new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
             ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
     private final SessionOwnership ownership = new SessionOwnership(runtimeOver(management));
 

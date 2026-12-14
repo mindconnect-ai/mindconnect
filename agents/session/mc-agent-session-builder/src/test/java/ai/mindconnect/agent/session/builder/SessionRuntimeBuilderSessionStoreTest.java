@@ -52,7 +52,7 @@ class SessionRuntimeBuilderSessionStoreTest {
 
     @Test
     void the_store_a_plugin_provides_keeps_the_sessions_and_their_messages() {
-        ScopeSupplier scope = ScopeSupplier.fixed(Scope.local());
+        ScopeSupplier scope = ScopeSupplier.withHome(Scope.local());
         SessionRepository sessions = new InMemorySessionRepository(scope);
         SessionMessageRepository messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         DefaultPluginRegistry registry = new DefaultPluginRegistry();

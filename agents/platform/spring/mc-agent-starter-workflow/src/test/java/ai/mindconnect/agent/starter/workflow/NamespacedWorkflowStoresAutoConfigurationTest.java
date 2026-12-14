@@ -82,7 +82,7 @@ class NamespacedWorkflowStoresAutoConfigurationTest {
 
     @Configuration(proxyBeanMethods = false)
     static class Host {
-        @Bean ScopeSupplier scope() { return ScopeSupplier.fixed(new Namespace("test")); }
+        @Bean ScopeSupplier scope() { return ScopeSupplier.withHome(new Namespace("test")); }
         @Bean com.fasterxml.jackson.databind.ObjectMapper objectMapper() { return new com.fasterxml.jackson.databind.ObjectMapper(); }
         @Bean JsonMapperFactory jsonMapperFactory() { return new JsonMapperFactory(List.of()); }
     }

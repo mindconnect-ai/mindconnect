@@ -37,7 +37,7 @@ class VectorStoreFileDownloadTest {
 
     @Test
     void theFileComesAsAnAttachmentUnderItsName() throws Exception {
-        FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+        FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         var router = AdminUiEndpointConfig.refusals(new UiRouter()
                 .add(StoredFileBinding.bind(new StoredFileUiService(store, null, null))));

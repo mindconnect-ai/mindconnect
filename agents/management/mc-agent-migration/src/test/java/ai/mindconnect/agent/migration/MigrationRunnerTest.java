@@ -20,7 +20,7 @@ class MigrationRunnerTest {
     private static final Clock NOW = Clock.fixed(Instant.parse("2026-11-25T12:00:00Z"), ZoneOffset.UTC);
 
     private final List<String> ran = new ArrayList<>();
-    private final MigrationLog log = new InMemoryMigrationLog(ScopeSupplier.fixed(new Namespace("test")));
+    private final MigrationLog log = new InMemoryMigrationLog(ScopeSupplier.withHome(new Namespace("test")));
 
     private Migration migration(String id, String version) {
         return new Migration() {

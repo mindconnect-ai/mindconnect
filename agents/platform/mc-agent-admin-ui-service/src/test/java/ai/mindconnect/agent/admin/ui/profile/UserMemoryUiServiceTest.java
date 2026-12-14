@@ -37,7 +37,7 @@ class UserMemoryUiServiceTest {
 
     private final UserMemoryService memory = new UserMemoryService(new InMemoryUserMemoryRepository(ScopeSupplier.local()));
     private final AgentManagement agents = new RepositoryAgentManagement(
-            new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
+            new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))));
     private final UserMemoryUiService service =
             new UserMemoryUiService(() -> Optional.of(memory), () -> Optional.of(agents));
 

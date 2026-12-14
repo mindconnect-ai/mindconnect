@@ -14,6 +14,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
@@ -30,7 +31,7 @@ class SystemSessionRepositoryTest {
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
 
-    private final ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+    private final ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
     private final SessionRepository kept = new InMemorySessionRepository(scope);
     /** Lists the bound user's sessions alone, every one for the system; findByParent goes through findAll. */
     private final SessionRepository stored = new SessionRepository() {

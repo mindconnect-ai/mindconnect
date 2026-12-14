@@ -72,7 +72,7 @@ class AgentUiEndpointTest {
 
     @BeforeEach
     void setUp() {
-        ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier namespace = ScopeSupplier.withHome(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
         var store = new DefaultSessionStore(sessionRepository,

@@ -26,7 +26,7 @@ class SessionTurnOrderTest {
     private static final String LINE = "session-turns:test:s1";
 
     private final SharedStateStore state = new InMemorySharedStateStore();
-    private final SessionTurnOrder order = new SessionTurnOrder(state, ScopeSupplier.fixed(new Namespace("test")));
+    private final SessionTurnOrder order = new SessionTurnOrder(state, ScopeSupplier.withHome(new Namespace("test")));
 
     @Test
     void after_many_finished_turns_the_line_keeps_no_more_than_the_last() {

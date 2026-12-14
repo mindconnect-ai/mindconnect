@@ -13,6 +13,7 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.InputGuard;
@@ -261,12 +262,17 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Where a call works, in place of the calling thread's scope with the namespace {@code local} where
-     * none is bound: a strict {@code ThreadBoundScopeSupplier} that refuses an unbound thread, or a
-     * scope fixed to one namespace. The build runs in the namespace of the setting {@code namespace}.
+     * The runtime's scope supplier, in place of {@code ScopeSupplier.withHome(Scope.local())}, which works
+     * in any namespace a call names: a {@linkplain ScopeSupplier#strict() strict} one for a server, which
+     * refuses an unbound thread and works in any namespace, or one with a {@linkplain ScopeSupplier#withHome
+     * home}, which fixes the runtime to the home's namespace. The build runs in the home's namespace, else
+     * in that of the setting {@code namespace}.
      */
     public ManagementRuntimeBuilder scope(ScopeSupplier scope) {
-        part.scope = scope;
+        if (!(scope instanceof ThreadBoundScopeSupplier one)) {
+            throw new IllegalArgumentException("A runtime's scope is ScopeSupplier.withHome(…) or ScopeSupplier.strict()");
+        }
+        part.scope = one;
         return this;
     }
 

@@ -41,7 +41,6 @@ import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -139,18 +138,18 @@ public class SessionAutoConfiguration {
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
 
     /**
-     * The scope the runtime works in, for an application without the
-     * namespace starter: one namespace, nobody acting.
+     * The runtime's scope supplier, for an application without the namespace starter: one namespace,
+     * whose system acts where nothing is bound. The runtime is built with it, so it is the runtime's one.
      */
     @Bean
     @ConditionalOnMissingBean(ScopeSupplier.class)
-    ScopeSupplier scopeSupplier(Environment environment) {
-        return ScopeSupplier.fixed(Scope.system(new Namespace(environment.getProperty("mindconnect.namespace", "local"))));
+    ThreadBoundScopeSupplier scopeSupplier(Environment environment) {
+        return ScopeSupplier.withHome(new Namespace(environment.getProperty("mindconnect.namespace", "local")));
     }
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(ApplicationRuntime.class)
-    ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ScopeSupplier scope,
+    ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
                               ObjectProvider<DataSource> dataSource, ObjectProvider<Plugin> more,
                               ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<PostgresTaskQueue> postgresTaskQueue) {
         PluginRegistry registry = new DefaultPluginRegistry();
@@ -247,7 +246,7 @@ public class SessionAutoConfiguration {
         // unless mindconnect.migrations.enabled says otherwise.
         ManagementRuntime runtime = builder.build();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
-                scope instanceof ThreadBoundScopeSupplier ? "per call"
+                scope.home().isEmpty() ? "per call"
                         : environment.getProperty("mindconnect.namespace", "local"));
         return new ApplicationRuntime(runtime, registry);
     }

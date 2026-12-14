@@ -155,7 +155,7 @@ class WorkflowToolProviderTest {
         wf.addSteps(loop);
         repository.save("fanning", wf);
 
-        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
         WorkflowToolProvider library = new WorkflowToolProvider();
         library.bind(MapToolEnvironment.builder()
                 .service(WorkflowDataRepository.class, repository)

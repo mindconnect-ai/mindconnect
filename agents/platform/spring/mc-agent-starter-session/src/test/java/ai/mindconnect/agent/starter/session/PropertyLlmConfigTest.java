@@ -77,7 +77,7 @@ class PropertyLlmConfigTest {
                         "mindconnect.llm.configs.luna.provider=openai",
                         "mindconnect.llm.configs.luna.model=gpt-6-luna",
                         "mindconnect.llm.configs.luna.api-key=${LUNA_TEST_KEY:not-a-real-key}")
-                .withBean(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")))
+                .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
                 .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
                 // The routing gateway of the runtime, over its configs, with a scripted OpenAI behind it.
                 .withBean(Plugin.class, () -> new Plugin() {

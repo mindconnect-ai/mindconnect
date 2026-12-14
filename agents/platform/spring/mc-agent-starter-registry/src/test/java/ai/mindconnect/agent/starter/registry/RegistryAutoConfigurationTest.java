@@ -75,7 +75,7 @@ class RegistryAutoConfigurationTest {
         Sql.of(database).execute("DROP TABLE IF EXISTS mc_registry_source");
         writeRegistryFile("local", "acme-agents", "acme", "agents");
         writeRegistryFile("team", "team-catalog", "team", "catalog");
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
 
         runner().withPropertyValues(
                         "mindconnect.persistence=postgres",

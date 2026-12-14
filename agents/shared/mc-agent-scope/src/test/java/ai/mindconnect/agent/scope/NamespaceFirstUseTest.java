@@ -17,7 +17,7 @@ class NamespaceFirstUseTest {
 
     @Test
     void the_work_runs_once_per_namespace_on_its_first_binding() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         List<String> ran = new CopyOnWriteArrayList<>();
         scope.onBind(new NamespaceFirstUse("test", ns -> ran.add(ns.value() + " bound=" + scope.namespace().value())));
 
@@ -31,7 +31,7 @@ class NamespaceFirstUseTest {
 
     @Test
     void work_that_binds_its_namespace_again_does_not_start_over() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         AtomicInteger runs = new AtomicInteger();
         scope.onBind(new NamespaceFirstUse("test", ns -> {
             runs.incrementAndGet();

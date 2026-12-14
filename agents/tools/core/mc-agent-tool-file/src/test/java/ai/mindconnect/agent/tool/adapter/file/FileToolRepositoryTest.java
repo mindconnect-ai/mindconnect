@@ -23,7 +23,7 @@ class FileToolRepositoryTest {
     @Test
     void users_may_add_survives_a_restart_and_is_absent_until_said() {
         ObjectMapper mapper = new ObjectMapper();
-        ScopeSupplier acme = ScopeSupplier.fixed(new Namespace("acme"));
+        ScopeSupplier acme = ScopeSupplier.withHome(new Namespace("acme"));
         new FileToolRepository(storage, mapper, acme).save("mail_send",
                 new ToolSettings(null, null, Map.of(), true));
         new FileToolRepository(storage, mapper, acme).save("glob", new ToolSettings(false, null, Map.of(), null));
@@ -31,7 +31,7 @@ class FileToolRepositoryTest {
         FileToolRepository reread = new FileToolRepository(storage, mapper, acme);
         assertThat(reread.getSettings("mail_send").usersMayAdd()).isTrue();
         assertThat(reread.getSettings("glob").usersMayAdd()).isNull();
-        assertThat(new FileToolRepository(storage, mapper, ScopeSupplier.fixed(new Namespace("other")))
+        assertThat(new FileToolRepository(storage, mapper, ScopeSupplier.withHome(new Namespace("other")))
                 .getSettings("mail_send").usersMayAdd()).as("another namespace decides for itself").isNull();
     }
 }

@@ -251,7 +251,7 @@ class ScopedManagementTest {
     @Test
     void the_current_view_of_a_runtime_fixed_to_one_scope_is_that_scope() {
         try (ManagementRuntime runtime = withAcme(new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .scope(ScopeSupplier.fixed(Scope.of(ACME, ANNA)))
+                .scope(ScopeSupplier.withHome(Scope.of(ACME, ANNA)))
                 .without(SessionTitleGeneratorPlugin.class).build())) {
             runtime.current().agentManagement().create(ManagedAgent.of(ASSISTANT));
 
@@ -264,7 +264,7 @@ class ScopedManagementTest {
     @Test
     void a_runtime_fixed_to_one_namespace_works_there_for_any_user() throws InterruptedException {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .scope(ScopeSupplier.fixed(Scope.local()))
+                .scope(ScopeSupplier.withHome(Scope.local()))
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             Scope annas = Scope.local().withUser(ANNA);
             ScopedManagement anna = runtime.in(annas);

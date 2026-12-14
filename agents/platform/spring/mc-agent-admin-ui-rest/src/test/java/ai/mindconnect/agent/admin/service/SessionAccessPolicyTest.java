@@ -61,7 +61,7 @@ class SessionAccessPolicyTest {
     });
 
     private static SessionAccess sessionAccess(boolean adminWritesForeignSessions) {
-        ScopeSupplier scope = ScopeSupplier.fixed(TEAM);
+        ScopeSupplier scope = ScopeSupplier.withHome(TEAM);
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),

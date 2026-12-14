@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Stored agents and sessions on files, with the memory settings the versions before stored. */
 class FormWindowMemoryMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
     private static final Instant THEN = Instant.parse("2026-11-30T00:00:00Z");
 
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
@@ -93,7 +93,7 @@ class FormWindowMemoryMigrationTest {
         session("chosen", Optional.empty(), Map.of("strategy", "window", "maxMessages", 8));
         String untouched = Files.readString(data.resolve("local/managed-agents/window-of-twenty.json"));
 
-        assertThat(migration(ScopeSupplier.fixed(new Namespace("other"))).migrate())
+        assertThat(migration(ScopeSupplier.withHome(new Namespace("other"))).migrate())
                 .as("another namespace's run finds nothing of its own").contains("from 0 session(s) and 0 managed");
         assertThat(migration(SCOPE).migrate()).isEqualTo(
                 "Removed the memory setting the agent form wrote by itself from 2 session(s) and 2 managed agent(s)");

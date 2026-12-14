@@ -60,7 +60,7 @@ class NamespaceUiServiceTest {
         NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
                 Optional::empty);
         return new NamespaceUiService(namespaces, userStore, users, members, own,
-                new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
+                new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }
 
     private NamespaceUiService underBrand(Namespace current) {

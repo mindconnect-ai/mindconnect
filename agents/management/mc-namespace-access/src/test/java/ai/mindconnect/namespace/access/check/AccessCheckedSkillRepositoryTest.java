@@ -41,7 +41,7 @@ class AccessCheckedSkillRepositoryTest {
     private static final UserId BEN = UserId.of("ben");
     private static final String SECRET = "secret";
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private final List<String> told = new CopyOnWriteArrayList<>();
     private final AccessGuard guard = new AccessGuard() {
         @Override

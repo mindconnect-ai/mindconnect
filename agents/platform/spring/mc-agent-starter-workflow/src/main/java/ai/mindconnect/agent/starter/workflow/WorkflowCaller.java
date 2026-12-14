@@ -28,10 +28,11 @@ final class WorkflowCaller {
         return requestUser().map(ToolCallScope::detached);
     }
 
-    /** The request's user; an unbound thread has none, whatever a fallback scope says. */
+    /** The request's user, else the home scope's; an unbound thread of a strict scope has none. */
     private Optional<UserId> requestUser() {
         if (scope == null) return Optional.empty();
-        if (scope instanceof ThreadBoundScopeSupplier threadBound && !threadBound.isBound()) return Optional.empty();
+        if (scope instanceof ThreadBoundScopeSupplier threadBound && !threadBound.isBound()
+                && threadBound.home().isEmpty()) return Optional.empty();
         return scope.get().userIfAny();
     }
 }

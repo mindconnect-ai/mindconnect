@@ -53,7 +53,7 @@ class ProfileNamespaceUiServiceTest {
         NamespaceMemberService members = new NamespaceMemberService(namespaceService, users, TestAccess.runtime(namespaceService),
                 Optional::empty);
         NamespaceOffer offer = new NamespaceOffer(namespaceService, HostNamespaceResolver.none(),
-                ScopeSupplier.fixed(current), () -> null);
+                ScopeSupplier.withHome(current), () -> null);
         return new ProfileNamespaceUiService(namespaceService, offer, new NamespaceUiService(namespaceService, userStore,
                 users, members, new PersonalNamespace(namespaceService, users, user -> true), offer));
     }

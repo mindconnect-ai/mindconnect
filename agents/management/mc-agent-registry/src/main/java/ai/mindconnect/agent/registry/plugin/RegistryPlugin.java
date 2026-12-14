@@ -74,7 +74,7 @@ public final class RegistryPlugin implements Plugin {
                         registry.get(RegistryClient.class), installers(registry))));
     }
 
-    /** Seeds the start-up namespace now, every other one the first time it is used. */
+    /** Seeds the home namespace now, where there is one, every other one the first time it is used. */
     @Override
     public void start() {
         ScopeSupplier scope = installedIn.get(ScopeSupplier.class);
@@ -85,7 +85,12 @@ public final class RegistryPlugin implements Plugin {
             seedDefault(registrySourceRepository, installedIn.setting(DEFAULT_SOURCE));
         };
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Registry sources", prepare));
+            NamespaceFirstUse firstUse = new NamespaceFirstUse("Registry sources", prepare);
+            bound.onBind(firstUse);
+            // The home namespace is worked in without a binding: nothing would enter it.
+            if (bound.home().isPresent() && !bound.isBound()) {
+                firstUse.ensure(bound.namespace());
+            }
         } else {
             Namespace startup = new Namespace(installedIn.setting(SharedSetting.NAMESPACE));
             StartupScope.run(scope, startup, () -> prepare.accept(startup));

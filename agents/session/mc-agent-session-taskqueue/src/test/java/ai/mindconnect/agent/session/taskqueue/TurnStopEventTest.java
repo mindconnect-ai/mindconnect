@@ -110,7 +110,7 @@ class TurnStopEventTest {
             }
         };
         registry.install(plugin("host", into -> {
-            into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+            into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
             into.provide(ModelGateway.class, () -> model);
         }));

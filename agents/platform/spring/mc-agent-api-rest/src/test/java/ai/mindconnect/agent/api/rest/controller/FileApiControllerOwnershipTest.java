@@ -49,7 +49,7 @@ class FileApiControllerOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
+        store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
         mvc = MockMvcBuilders.standaloneSetup(new FileApiController(store))
                 // Spring's own JSON converter knows no module of the installation; the app's mapper does.
                 .setMessageConverters(new ResourceHttpMessageConverter(), new StringHttpMessageConverter(),

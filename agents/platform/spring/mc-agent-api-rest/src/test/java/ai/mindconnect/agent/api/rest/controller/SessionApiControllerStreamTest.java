@@ -142,7 +142,7 @@ class SessionApiControllerStreamTest {
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         SessionApiController controller = new SessionApiController(sessionsOf(runtime),
                 new TurnFrameStream(registry), registry, mock(SessionStarter.class),
-                new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+                new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
                         java.util.Optional::empty, registry, new IngestionWorkflowService(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
                         java.util.Optional::empty, java.util.Optional::empty),

@@ -40,7 +40,7 @@ class LegacyImportTest {
             new LegacyChunk("a:0", "a.md", 0, "podman is a container engine", Map.of(), new float[]{1f, 0f, 0f}),
             new LegacyChunk("b:0", "b.md", 0, "the finance report", Map.of(), new float[]{0f, 0f, 1f}));
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(NS);
     private final RepositorySet repositories = new RepositorySet(new InMemoryVectorStoreTemplateRepository(scope),
             new InMemoryVectorStoreDefinitionRepository(scope), new InMemoryIndexDefinitionRepository(scope),
             new InMemoryVectorStoreMemberRepository(scope));

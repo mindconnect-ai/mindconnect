@@ -33,7 +33,7 @@ class AccessCheckedAgentManagementTest {
     private static final Namespace TEST = new Namespace("test");
     private static final UserId BEN = UserId.of("ben");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private final AgentManagement raw = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
     private final AgentManagement checked = new AccessCheckedAgentManagement(raw,
             new RuleGuard(scope), new RecordingAccessGuard());

@@ -118,7 +118,7 @@ class NamespaceSeedingTest {
 
     /** A new process: fresh scope, fresh seeding — the stored data stays. */
     private void restart() {
-        scope = ThreadBoundScopeSupplier.strict();
+        scope = ScopeSupplier.strict();
         // Checked as the access plugin checks the registry's, by a guard that lets the system alone manage.
         llm = checked(LlmConfigRepository.class, perNamespace(LlmConfigRepository.class,
                 ns -> llmStores.computeIfAbsent(ns, n -> new InMemoryLlmConfigRepository(TenantScope.local()))));
@@ -214,7 +214,7 @@ class NamespaceSeedingTest {
     }
 
     private static AgentManagement agentStore() {
-        return new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))));
+        return new ai.mindconnect.agent.management.service.RepositoryAgentManagement(new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ai.mindconnect.agent.scope.ScopeSupplier.withHome(new ai.mindconnect.agent.scope.Namespace("test"))));
     }
 
     private List<String> ledger(Namespace namespace) {

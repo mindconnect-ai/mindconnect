@@ -69,12 +69,12 @@ class NamespaceEnvVarResolverTest {
                 .isEqualTo(Map.of("OPENAI_API_KEY", "sk-acme"));
         assertThat(namespaces.findAll()).singleElement().extracting(NamespaceDefinition::environment).isEqualTo(Map.of("OPENAI_API_KEY", "sk-acme"));
 
-        var vars = new NamespaceEnvVarResolver(namespaces, ScopeSupplier.fixed(ACME));
+        var vars = new NamespaceEnvVarResolver(namespaces, ScopeSupplier.withHome(ACME));
         assertThat(vars.get("OPENAI_API_KEY")).contains("sk-acme");
         assertThat(vars.get("TAVILY_API_KEY")).isEmpty();
         assertThat(vars.personal()).isFalse();
         assertThat(vars.shared()).isSameAs(vars);
-        assertThat(new NamespaceEnvVarResolver(namespaces, ScopeSupplier.fixed(Namespace.DEFAULT)).get("OPENAI_API_KEY"))
+        assertThat(new NamespaceEnvVarResolver(namespaces, ScopeSupplier.withHome(Namespace.DEFAULT)).get("OPENAI_API_KEY"))
                 .as("another namespace, or one without a record").isEmpty();
     }
 

@@ -16,7 +16,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void strictFailsWhenNothingIsBound() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
 
         assertThatThrownBy(scope::get)
                 .isInstanceOf(IllegalStateException.class)
@@ -24,8 +24,8 @@ class ThreadBoundScopeSupplierTest {
     }
 
     @Test
-    void fallbackAnswersWhenNothingIsBound() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.withFallback(Scope.local());
+    void theHomeAnswersWhenNothingIsBound() {
+        ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(Scope.local());
 
         assertThat(scope.get()).isEqualTo(Scope.local());
         assertThat(scope.namespace()).isEqualTo(Namespace.DEFAULT);
@@ -34,7 +34,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void runInBindsForTheBodyAndRestoresAfter() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
 
         Scope seen = scope.runIn(ACME, () -> {
             assertThat(scope.isBound()).isTrue();
@@ -47,7 +47,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void nestedRunInRestoresTheOuterBinding() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
 
         scope.runIn(ACME, () -> {
             scope.runIn(OTHER, () -> assertThat(scope.get()).isEqualTo(OTHER));
@@ -57,7 +57,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void bindingIsRestoredEvenWhenTheBodyThrows() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.withFallback(Scope.local());
+        ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(Scope.local());
 
         assertThatThrownBy(() -> scope.runIn(ACME, () -> {
             throw new IllegalArgumentException("boom");
@@ -68,7 +68,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void aThreadStartedWhileBoundInheritsTheBinding() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         AtomicReference<Scope> seenOnChild = new AtomicReference<>();
 
         scope.runIn(ACME, () -> join(Thread.ofVirtual().start(() -> seenOnChild.set(scope.get()))));
@@ -78,7 +78,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void aThreadStartedBeforeTheBindingStaysUnbound() throws Exception {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
         pool.submit(() -> { }).get();                                    // the pool thread exists, unbound
         AtomicReference<Boolean> boundOnPool = new AtomicReference<>();
@@ -97,7 +97,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void aPerTaskExecutorInheritsFromTheSubmittingThread() throws Exception {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         java.util.concurrent.ExecutorService perTask = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
         AtomicReference<Scope> seen = new AtomicReference<>();
 
@@ -114,7 +114,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void wrapCarriesTheBindingAcrossAThreadHop() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         AtomicReference<Scope> seenOnOtherThread = new AtomicReference<>();
 
         scope.runIn(ACME, () -> join(Thread.ofVirtual().start(scope.wrap(() -> seenOnOtherThread.set(scope.get())))));
@@ -124,7 +124,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void callInLetsCheckedExceptionsThrough() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
 
         assertThatThrownBy(() -> scope.callIn(ACME, () -> {
             throw new java.io.IOException("disk");
@@ -142,7 +142,7 @@ class ThreadBoundScopeSupplierTest {
     }
     @Test
     void aBindListenerSeesEachEntryIntoANamespaceWithTheScopeAlreadyBound() throws Exception {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         List<String> entries = new ArrayList<>();
         scope.onBind(entered -> entries.add(entered.namespace().value() + "=" + scope.namespace().value()));
 
@@ -157,7 +157,7 @@ class ThreadBoundScopeSupplierTest {
 
     @Test
     void aFailingBindListenerFailsTheWorkAndLeavesNothingBound() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         scope.onBind(entered -> { throw new IllegalStateException("broken"); });
 
         assertThatThrownBy(() -> scope.runIn(ACME, () -> { })).hasMessage("broken");

@@ -52,7 +52,7 @@ final class BackendFixture implements AutoCloseable {
     private final SessionRuntime runtime;
 
     BackendFixture(List<Tool> tools) {
-        ScopeSupplier namespaces = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier namespaces = ScopeSupplier.withHome(new Namespace("test"));
         SessionRepository sessions = new InMemorySessionRepository(namespaces);
         AgentRepository agents = new InMemoryAgentRepository(namespaces);
         pluginRegistry.provide(ScopeSupplier.class, () -> namespaces);

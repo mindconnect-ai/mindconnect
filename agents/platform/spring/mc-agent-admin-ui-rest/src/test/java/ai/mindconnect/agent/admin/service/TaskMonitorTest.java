@@ -86,7 +86,7 @@ class TaskMonitorTest {
             return TaskOutcome.done("ok");
         });
 
-        monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(new Namespace("test"))),
+        monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.withHome(new Namespace("test"))),
                 provider(null), provider(null), OVERSEES_ALL, caller("root"));
     }
 
@@ -100,7 +100,7 @@ class TaskMonitorTest {
     /** A runtime that knows sessions, with Alice's chat "Alice asks" in the namespace current when it is made. */
     static PluginRegistry runtimeWithAlicesSession(SessionId alices, ScopeSupplier namespaces) {
         var sessions = new InMemorySessionRepository(namespaces);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")),
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")),
                 java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(),
@@ -198,7 +198,7 @@ class TaskMonitorTest {
 
     @Test
     void aTaskOfADeletedNamespaceShowsWithoutOpeningThatNamespacesStoresAgain() throws Exception {
-        var scope = ThreadBoundScopeSupplier.strict();
+        var scope = ScopeSupplier.strict();
         // The sessions' store follows the bound namespace and keeps which ones it was asked in.
         List<String> asked = new CopyOnWriteArrayList<>();
         ScopeSupplier following = new ScopeSupplier() {
@@ -282,7 +282,7 @@ class TaskMonitorTest {
         var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
         CurrentUserResolver resolver = () -> Optional.of(asking.get());
         var callers = new CurrentCaller(() -> Optional.of(resolver), true, "nobody");
-        TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(acme)),
+        TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.withHome(acme)),
                 provider(null), provider(null), oversight, callers);
         try {
             String alices = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),

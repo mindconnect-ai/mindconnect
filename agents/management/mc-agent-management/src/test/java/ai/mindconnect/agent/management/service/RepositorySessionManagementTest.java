@@ -49,11 +49,11 @@ class RepositorySessionManagementTest {
             .withInstructions("You help.")
             .withMaxRounds(5);
 
-    private final SessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+    private final SessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
     /** What the runtime does: the sessions and messages the management API is to find. */
     private final DefaultSessionStore runtime = new DefaultSessionStore(sessions, messages);
-    private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test")));
+    private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test")));
     /** The sessions a cleanup was told are gone. */
     private final List<Session> cleanedUp = new java.util.ArrayList<>();
     private final SessionManagement management = management(SessionDirectoryPolicy.unrestricted(),
@@ -78,7 +78,7 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_spec_for_nobody_in_particular_is_opened_for_the_scopes_user_without_access_checks_too() throws Exception {
-        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
         SessionManagement scoped = new RepositorySessionManagement(sessions, runtime, agents,
                 SessionDirectoryPolicy.unrestricted(), lifecycle(List.of()), scope);
 

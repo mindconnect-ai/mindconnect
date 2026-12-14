@@ -30,10 +30,8 @@ final class ManagementRuntimeFactory {
                     + "call dataDirectory(Path) before build()");
         }
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
-        // One runtime for many namespaces: the scope is the calling thread's, the namespace local where none is bound.
-        // One fixed to a namespace still binds the user a call acts for.
-        ScopeSupplier scope = part.scope != null ? FixedNamespaceScope.of(part.scope)
-                : ThreadBoundScopeSupplier.withFallback(Scope.local());
+        // The runtime's one supplier: the scope is the calling thread's, the home scope where none is bound.
+        ThreadBoundScopeSupplier scope = part.scope != null ? part.scope : ScopeSupplier.withHome(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
         // Before the plugins are chosen: which stores are on files decides which of them are installed.
         SettingService settingService = registry.get(SettingService.class);
@@ -51,13 +49,16 @@ final class ManagementRuntimeFactory {
         // kind the program hands over itself: the session builder would leave that one out as well.
         part.left.stream().filter(left -> part.plugins.stream().noneMatch(given -> given.getClass() == left))
                 .forEach(sessionRuntimeBuilder::without);
-        // Start-up work — the first look at the stores — runs in the installation's own namespace;
-        // a strict scope would otherwise refuse the unbound thread.
-        Namespace startup = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        // Start-up work — the first look at the stores — runs in the installation's own namespace: the home's,
+        // else the setting's, where a strict scope would otherwise refuse the unbound thread.
+        Namespace configured = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        Namespace startup = scope.home().map(Scope::namespace).orElse(configured);
         // The last to start: after every plugin's own look at the stores.
         sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
         sessionRuntimeBuilder.plugin(new SessionRetentionSchedule(scope, startup));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
-        return new PluginManagementRuntime(runtime, registry, scope);
+        // A home the program gave fixes the runtime to the home's namespace; the runtime's own home does not.
+        Namespace only = part.scope == null ? null : scope.home().map(Scope::namespace).orElse(null);
+        return new PluginManagementRuntime(runtime, registry, scope, only);
     }
 }

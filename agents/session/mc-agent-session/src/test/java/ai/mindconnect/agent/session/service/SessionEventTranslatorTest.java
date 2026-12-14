@@ -38,7 +38,7 @@ import ai.mindconnect.agent.session.port.in.SessionListener;
  */
 class SessionEventTranslatorTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final Session CHILD = new Session(SessionId.of("child"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
 

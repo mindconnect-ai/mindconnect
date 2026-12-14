@@ -27,7 +27,7 @@ class InitialRegistrySourcesPluginTest {
 
     @Test
     void a_shipped_registry_is_installed_under_its_file_name(@TempDir Path dir) {
-        FileRegistrySourceRepository repository = new FileRegistrySourceRepository(dir, ScopeSupplier.fixed(Namespace.DEFAULT), new JsonMapperFactory(List.of()));
+        FileRegistrySourceRepository repository = new FileRegistrySourceRepository(dir, ScopeSupplier.withHome(Namespace.DEFAULT), new JsonMapperFactory(List.of()));
 
         assertThat(new InitialRegistrySourcesPlugin(ENTRIES).seed(repository, new JsonMapperFactory(List.of()))).containsExactly("acme-agents");
 
@@ -39,7 +39,7 @@ class InitialRegistrySourcesPluginTest {
 
     @Test
     void a_registry_already_configured_keeps_what_the_operator_made_of_it(@TempDir Path dir) {
-        FileRegistrySourceRepository repository = new FileRegistrySourceRepository(dir, ScopeSupplier.fixed(Namespace.DEFAULT), new JsonMapperFactory(List.of()));
+        FileRegistrySourceRepository repository = new FileRegistrySourceRepository(dir, ScopeSupplier.withHome(Namespace.DEFAULT), new JsonMapperFactory(List.of()));
         new InitialRegistrySourcesPlugin(ENTRIES).seed(repository, new JsonMapperFactory(List.of()));
         repository.save(repository.findById(ID).orElseThrow().withEnabled(false));
 

@@ -26,7 +26,7 @@ class DefaultVectorStoreServiceEmbedScopeTest {
 
     @Test
     void the_config_is_looked_up_in_the_namespace_of_the_call() {
-        ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
         AtomicReference<Namespace> lookedUpIn = new AtomicReference<>();
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> bound);

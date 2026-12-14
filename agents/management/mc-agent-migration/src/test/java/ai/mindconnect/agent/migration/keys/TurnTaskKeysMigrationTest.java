@@ -33,7 +33,7 @@ class TurnTaskKeysMigrationTest {
 
     private TurnTaskKeysMigration migration(String namespace) {
         return new TurnTaskKeysMigration(new FileStoredDocuments(data, json,
-                ScopeSupplier.fixed(new Namespace(namespace))));
+                ScopeSupplier.withHome(new Namespace(namespace))));
     }
 
     @Test

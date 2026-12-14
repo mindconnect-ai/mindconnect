@@ -54,7 +54,7 @@ class SessionForkTest {
             .withDescription("Helps.")
             .withInstructions("You help.")
             .withMaxRounds(5);
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     private final SessionRepository sessions = new InMemorySessionRepository(SCOPE);
     private final DefaultSessionStore store = new DefaultSessionStore(sessions,

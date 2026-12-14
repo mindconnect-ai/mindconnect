@@ -68,7 +68,7 @@ class OnBehalfTokensTest {
     void the_source_signs_for_the_calls_user_in_the_current_namespace_and_for_the_installation_without_one()
             throws Exception {
         OnBehalfTokenSource source = new OnBehalfTokenSource(tokens,
-                ScopeSupplier.fixed(new Scope(new Namespace("team-a"), null, Map.of())));
+                ScopeSupplier.withHome(new Scope(new Namespace("team-a"), null, Map.of())));
         ToolCallScope david = ToolCallScope.ofSession(UserId.of("david"), SessionId.of("s1")).forAgent(AgentId.of("a1"));
 
         assertThat(SignedJWT.parse(source.token(david).orElseThrow()).getJWTClaimsSet().getSubject()).isEqualTo("david");

@@ -37,7 +37,7 @@ class VectorStoreApiServiceIngestTest {
 
     @Test
     void aFileTheReaderMayNotReadIsReportedLikeAMissingOne() throws Exception {
-        FileStore files = new FilesystemFileStore(dir.resolve("data"), ScopeSupplier.fixed(new Namespace("test")),
+        FileStore files = new FilesystemFileStore(dir.resolve("data"), ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         StoredFile alices = files.save("notes.txt", "text/plain",
                 new ByteArrayInputStream("secret".getBytes(StandardCharsets.UTF_8)), "alice");

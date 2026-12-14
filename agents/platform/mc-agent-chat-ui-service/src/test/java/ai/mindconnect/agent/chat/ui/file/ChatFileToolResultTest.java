@@ -47,11 +47,11 @@ class ChatFileToolResultTest {
 
     @BeforeEach
     void setUp() {
-        var stored = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var stored = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
         var store = new DefaultSessionStore(stored, messages);
         SessionManagement management = new RepositorySessionManagement(stored, store,
-                new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
+                new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
         store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(),
                 AgentDefinition.of("helper", "any")

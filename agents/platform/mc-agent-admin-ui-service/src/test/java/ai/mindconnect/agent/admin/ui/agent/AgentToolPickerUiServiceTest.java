@@ -47,7 +47,7 @@ class AgentToolPickerUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
+        agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))));
         scout = agents.create(ManagedAgent.of(AgentDefinition.of("Scout", "any")
                 .withDescription("A test agent")
                 .withInstructions("prompt")

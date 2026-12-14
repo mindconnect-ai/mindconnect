@@ -71,7 +71,7 @@ class UserEnvVarResolverTest {
         assertThat(users.findAll()).singleElement().extracting(User::environment)
                 .isEqualTo(Map.of("OPENAI_API_KEY", "sk-alice", "ODD", "enc:looks-like-a-tag"));
 
-        var vars = new UserEnvVarResolver(users, ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT, ALICE)));
+        var vars = new UserEnvVarResolver(users, ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, ALICE)));
         assertThat(vars.get("OPENAI_API_KEY")).contains("sk-alice");
         assertThat(vars.get("TAVILY_API_KEY")).isEmpty();
         assertThat(vars.get(null)).isEmpty();
@@ -112,8 +112,8 @@ class UserEnvVarResolverTest {
     void workOnNobodysBehalfAndAnUnknownUserGetNothing() {
         users.save(alice(Map.of("KEY", "v")));
 
-        assertThat(new UserEnvVarResolver(users, ScopeSupplier.fixed(Namespace.DEFAULT)).get("KEY")).isEmpty();
-        assertThat(new UserEnvVarResolver(users, ScopeSupplier.fixed(Scope.of(Namespace.DEFAULT, UserId.of("bob")))).asMap()).isEmpty();
+        assertThat(new UserEnvVarResolver(users, ScopeSupplier.withHome(Namespace.DEFAULT)).get("KEY")).isEmpty();
+        assertThat(new UserEnvVarResolver(users, ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of("bob")))).asMap()).isEmpty();
     }
 
     @Test

@@ -179,7 +179,7 @@ class MemoryPluginTest {
                 throw new UnsupportedOperationException();
             }
         });
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         registry.install(new MemoryPlugin());
         registry.start();
     }

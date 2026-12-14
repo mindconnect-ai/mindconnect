@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The store that keeps a session's messages in a repository of their own, over the repositories on files. */
 class FileSessionStoreContractTest extends SessionStoreContract {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     @TempDir
     Path directory;

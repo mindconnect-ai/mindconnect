@@ -38,7 +38,7 @@ class PgStoredDocumentsTest {
     }
 
     private StoredKeysMigration migration(String namespace) {
-        return new StoredKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace(namespace))));
+        return new StoredKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace(namespace))));
     }
 
     private boolean holds(String table, String namespace, String id, String document) {
@@ -101,7 +101,7 @@ class PgStoredDocumentsTest {
         sql.update("INSERT INTO mc_workflow (partition_key, id, doc) VALUES ('local', 'w', ?::jsonb)", old);
         sql.update("INSERT INTO mc_workflow (partition_key, id, doc) VALUES ('other', 'w', ?::jsonb)", old);
         WorkflowStepTypesMigration local = new WorkflowStepTypesMigration(
-                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+                new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local"))));
 
         assertThat(local.migrate()).isEqualTo("Named the steps by type id in 1 workflow(s)");
 
@@ -128,7 +128,7 @@ class PgStoredDocumentsTest {
         sql.update("INSERT INTO mc_session (namespace, id, doc) VALUES ('local', 's1', ?::jsonb)", """
                 {"id": "s1", "parentId": "s0", "metadata": {}, "agent": {"name": "owl", "metadata": {"memory": {"strategy": "Window"}}}}""");
         FormWindowMemoryMigration local = new FormWindowMemoryMigration(
-                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+                new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local"))));
 
         assertThat(local.migrate()).isEqualTo(
                 "Removed the memory setting the agent form wrote by itself from 1 session(s) and 1 managed agent(s)");
@@ -158,7 +158,7 @@ class PgStoredDocumentsTest {
         sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('local', 's1', 2, 'm-2', ?::jsonb)", old);
         sql.update("INSERT INTO mc_session_message (namespace, session_id, seq, id, doc) VALUES ('other', 's1', 2, 'm-2', ?::jsonb)", old);
         ToolCallKeysMigration local = new ToolCallKeysMigration(
-                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+                new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local"))));
 
         assertThat(local.migrate()).isEqualTo("Renamed the name of tool calls to toolName in 1 message(s)");
 
@@ -183,7 +183,7 @@ class PgStoredDocumentsTest {
         String call = "{\"turnStatus\": \"kept\"}";
         sql.update("INSERT INTO mc_task (id, type, status, state) VALUES ('c1', 'tool-call', 'COMPLETED', ?::jsonb)", call);
         TurnTaskKeysMigration other = new TurnTaskKeysMigration(
-                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("other"))));
+                new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("other"))));
 
         assertThat(other.migrate()).isEqualTo(
                 "Renamed turnStatus to status and put the tokens into usage in the state of 1 turn task(s)");
@@ -194,7 +194,7 @@ class PgStoredDocumentsTest {
                              "usage": {"inputTokens": 10, "outputTokens": 2, "cachedInputTokens": 0, "reasoningTokens": 0},
                              "rounds": 1, "answer": null}}""")).isTrue();
         assertThat(holdsTask("c1", "{}", call)).as("a task of another type").isTrue();
-        assertThat(new TurnTaskKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))))
+        assertThat(new TurnTaskKeysMigration(new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local"))))
                 .migrate()).as("a second run").contains("of 0 turn task(s)");
     }
 
@@ -218,7 +218,7 @@ class PgStoredDocumentsTest {
         sql.update("INSERT INTO mc_task (id, type, status, payload) VALUES ('t1', 'turn', 'SUSPENDED', ?::jsonb)", """
                 {"namespace": "acme", "userMessage": {"id": "m-1", "content": [{"kind": "audio",
                  "source": {"kind": "inline", "data": "UklG", "mediaType": "audio/wav"}}]}}""");
-        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local")));
+        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local")));
 
         assertThat(new InlineMediaKeysMigration(local).migrate()).isEqualTo(
                 "Renamed the data of inline media to base64Data in 1 message(s) and the steering of 1 session(s)");
@@ -251,7 +251,7 @@ class PgStoredDocumentsTest {
                 {"status": "COMPLETED", "outcome": {"status": "COMPLETED", "rounds": 1, "text": "Done."}}""");
         sql.update("INSERT INTO mc_task (id, type, status, state) VALUES ('t2', 'turn', 'COMPLETED', ?::jsonb)", """
                 {"status": "WAITING", "outcome": {"status": "WAITING_FOR_TOOLS", "rounds": 2, "answer": null}}""");
-        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local")));
+        PgStoredDocuments local = new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local")));
 
         assertThat(new SteeringContentMigration(local).migrate())
                 .isEqualTo("Moved the text of waiting messages into their content in the steering of 1 session(s)");

@@ -31,7 +31,7 @@ class CallerBoundWorkerTest {
         Scope requested = TokenGroupAttribute.carry(Scope.of(ACME, SAM).withAttribute("org", "acme-ltd"),
                 List.of("support", "billing"));
 
-        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.fixed(requested));
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(requested));
 
         assertThat(payload.get(CallerBoundWorker.ATTRIBUTES)).isEqualTo(Map.of("org", "acme-ltd"));
         assertThat(payload.get(CallerBoundWorker.TOKEN_GROUPS)).isEqualTo(List.of("support", "billing"));
@@ -57,7 +57,7 @@ class CallerBoundWorkerTest {
 
     @Test
     void a_task_the_system_submitted_runs_as_the_system() {
-        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.fixed(Scope.system(ACME)));
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.system(ACME)));
 
         assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(true);
         assertThat(CallerBoundWorker.scopeOf(task(payload))).isEqualTo(Scope.system(ACME));
@@ -69,7 +69,7 @@ class CallerBoundWorkerTest {
 
     @Test
     void a_task_nobody_submitted_runs_as_nobody() {
-        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.fixed(Scope.of(ACME)));
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.of(ACME)));
 
         assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(false);
         Scope running = CallerBoundWorker.scopeOf(task(payload));
@@ -79,7 +79,7 @@ class CallerBoundWorkerTest {
 
     @Test
     void a_task_a_user_submitted_runs_as_that_user() {
-        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.fixed(Scope.of(ACME, SAM)));
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.of(ACME, SAM)));
 
         assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(false);
         assertThat(CallerBoundWorker.scopeOf(task(payload))).isEqualTo(Scope.of(ACME, SAM));

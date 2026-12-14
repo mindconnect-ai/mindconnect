@@ -95,7 +95,7 @@ class NamespaceAccessConfigTest {
                 Clock.fixed(Instant.parse("2026-09-23T12:00:00Z"), ZoneOffset.UTC), List.of(),
                 id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
         beans.addBean("namespaceService", namespaces);
-        beans.addBean("scopeSupplier", ScopeSupplier.fixed(Scope.of(acme, UserId.of("alice"))));
+        beans.addBean("scopeSupplier", ScopeSupplier.withHome(Scope.of(acme, UserId.of("alice"))));
 
         signedIn("alice");
         assertThat(allowed(guard, "/admin/agents")).as("a stranger to 'acme' on an admin route").isFalse();

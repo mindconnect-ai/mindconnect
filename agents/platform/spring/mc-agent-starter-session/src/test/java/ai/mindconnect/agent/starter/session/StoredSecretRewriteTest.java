@@ -61,7 +61,7 @@ class StoredSecretRewriteTest {
 
     @Test
     void an_api_key_of_the_earlier_scheme_is_rewritten_in_every_namespace() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
         String current = ENCRYPTION.encryptTagged("sk-current");
         scope.runIn(Scope.system(ACME), () -> {
@@ -99,7 +99,7 @@ class StoredSecretRewriteTest {
         VectorStoreService stores = storesWith(builtIn, index("earlier", writtenByTheEarlierScheme("pw")),
                 index("current", ENCRYPTION.encryptTagged("pw")), index("placeholder", "${KB_PASSWORD}"),
                 index("none", null));
-        ScopeSupplier scope = ScopeSupplier.fixed(ACME);
+        ScopeSupplier scope = ScopeSupplier.withHome(ACME);
 
         new StoredSecretRewrite(ENCRYPTION, new InMemoryLlmConfigRepository(scope), stores, scope).rewriteIn(List.of(GLOBEX));
 
@@ -112,7 +112,7 @@ class StoredSecretRewriteTest {
 
     @Test
     void a_namespace_whose_store_cannot_be_read_does_not_stop_the_others() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(scope);
         scope.runIn(Scope.system(GLOBEX), () -> {
             configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")

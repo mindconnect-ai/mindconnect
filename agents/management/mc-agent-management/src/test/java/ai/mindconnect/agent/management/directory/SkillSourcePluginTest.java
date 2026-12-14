@@ -82,7 +82,7 @@ class SkillSourcePluginTest {
     @Test
     void theStoredSkillsAreReadAsTheSystem_whoeverTheTurnRunsFor() throws Exception {
         UserId ben = UserId.of("ben");
-        ScopeSupplier scope = ScopeSupplier.fixed(Namespace.DEFAULT);
+        ScopeSupplier scope = ScopeSupplier.withHome(Namespace.DEFAULT);
         // A store that lists nothing but to the system, as one whose reads are checked does to ben.
         SkillRepository checked = new InMemorySkillRepository(scope) {
             @Override

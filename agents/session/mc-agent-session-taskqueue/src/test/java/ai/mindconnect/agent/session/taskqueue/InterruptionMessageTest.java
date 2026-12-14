@@ -147,9 +147,9 @@ class InterruptionMessageTest {
     private final ScriptedGateway model = new ScriptedGateway();
     /** What outlives a runtime: the tasks, the sessions and their messages. */
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
-    private final SessionRepository sessionRepository = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
+    private final SessionRepository sessionRepository = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
     private final SessionMessageRepository messageRepository = failingOnDispatch(
-            new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), Clock.systemUTC()));
+            new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), Clock.systemUTC()));
     private LocalTaskQueue queue = new LocalTaskQueue(tasks);
     private PluginRegistry registry = new DefaultPluginRegistry();
     private final List<StreamEvent> heard = new CopyOnWriteArrayList<>();
@@ -176,7 +176,7 @@ class InterruptionMessageTest {
 
             @Override
             public void install(PluginRegistry into) {
-                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
                 into.provide(ModelGateway.class, () -> model);
             }
         });

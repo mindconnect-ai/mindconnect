@@ -65,10 +65,10 @@ class AgentUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier namespace = ScopeSupplier.withHome(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")),
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")),
                 java.time.Clock.systemUTC());
         var store = new DefaultSessionStore(sessionRepository, messages);
         agents = new RepositoryAgentManagement(agentRepository);

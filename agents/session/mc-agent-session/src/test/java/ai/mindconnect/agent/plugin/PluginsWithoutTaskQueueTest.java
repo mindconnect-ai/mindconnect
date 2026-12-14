@@ -88,7 +88,7 @@ class PluginsWithoutTaskQueueTest {
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf")))));
         registry.install(new SkillPlugin());
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         // What the plugins keep of a session they keep with it: the session's store, and the session in it.
         registry.install(new SessionPlugin());
         // Sessions are opened as the turn service would open them: sub-agent sessions need it.

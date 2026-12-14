@@ -12,7 +12,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 /** The store that keeps a session's messages in a repository of their own, over the repositories in memory. */
 class DefaultSessionStoreContractTest extends SessionStoreContract {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     private SessionRepository sessions;
 

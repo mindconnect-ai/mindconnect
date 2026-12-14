@@ -90,7 +90,7 @@ class VectorToolsTest {
 
     private ToolEnvironment env;
     private VectorStoreService stores;
-    private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(NS);
     /** The user each chat belongs to: the first one a test names with it. */
     private final Map<SessionId, UserId> chats = new ConcurrentHashMap<>();
     /** The sessions as far as the vector stores ask: whose a chat is. */

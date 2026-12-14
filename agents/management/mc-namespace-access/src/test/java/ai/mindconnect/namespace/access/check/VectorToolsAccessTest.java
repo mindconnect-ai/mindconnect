@@ -97,7 +97,7 @@ class VectorToolsAccessTest {
 
     private ToolEnvironment env;
     private VectorStoreService stores;
-    private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(NS);
     /** The user each chat belongs to: the first one a test names with it. */
     private final Map<SessionId, UserId> chats = new ConcurrentHashMap<>();
     /** Who may read and search the knowledge base {@code kb} but not change it; nobody where null. */

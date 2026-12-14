@@ -22,8 +22,8 @@ class PgExtensionActivationRepositoryTest {
     void setUp() {
         Sql sql = Sql.of(TestDb.require());
         sql.execute("DROP TABLE IF EXISTS mc_extension_activation");
-        acme = new PgExtensionActivationRepository(sql, ScopeSupplier.fixed(new Namespace("acme"))).initSchema();
-        other = new PgExtensionActivationRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).initSchema();
+        acme = new PgExtensionActivationRepository(sql, ScopeSupplier.withHome(new Namespace("acme"))).initSchema();
+        other = new PgExtensionActivationRepository(sql, ScopeSupplier.withHome(new Namespace("other"))).initSchema();
     }
 
     @Test

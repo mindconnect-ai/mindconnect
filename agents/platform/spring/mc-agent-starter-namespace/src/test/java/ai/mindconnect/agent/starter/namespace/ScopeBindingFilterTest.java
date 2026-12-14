@@ -3,6 +3,7 @@ package ai.mindconnect.agent.starter.namespace;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
 import ai.mindconnect.agent.security.TokenGroupClaim;
@@ -33,7 +34,7 @@ class ScopeBindingFilterTest {
 
     private static final Namespace ACME = new Namespace("acme");
 
-    private final ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+    private final ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, null, null, null);
     private final AtomicReference<Scope> seen = new AtomicReference<>();

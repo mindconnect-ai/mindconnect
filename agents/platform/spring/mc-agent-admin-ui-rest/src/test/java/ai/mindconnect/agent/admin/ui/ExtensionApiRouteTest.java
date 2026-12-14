@@ -74,7 +74,7 @@ class ExtensionApiRouteTest {
             Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor access = new NamespaceAccessInterceptor(namespaces,
-            ScopeSupplier.fixed(Scope.of(ACME, DAVID)), extensions::opensToUsers);
+            ScopeSupplier.withHome(Scope.of(ACME, DAVID)), extensions::opensToUsers);
     private final ExtensionRouteConfig.Guard routes = new ExtensionRouteConfig.Guard(extensions);
 
     ExtensionApiRouteTest() {

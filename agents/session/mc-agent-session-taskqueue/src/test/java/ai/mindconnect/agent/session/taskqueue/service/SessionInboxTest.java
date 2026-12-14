@@ -35,7 +35,7 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 /** What waits in a session: a follow-up withdrawn while its worker looks at its place in line is gone at once. */
 class SessionInboxTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
     private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")
             .withDescription("Helps.")

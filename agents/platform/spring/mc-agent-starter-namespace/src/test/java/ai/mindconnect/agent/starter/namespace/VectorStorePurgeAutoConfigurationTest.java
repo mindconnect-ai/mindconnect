@@ -40,7 +40,7 @@ class VectorStorePurgeAutoConfigurationTest {
     void the_stores_are_purged_as_the_system() {
         Namespace gone = new Namespace("gone");
         Namespace elsewhere = new Namespace("elsewhere");
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         List<Scope> purgedIn = new ArrayList<>();
         VectorStoreService stores = mock(VectorStoreService.class);
         doAnswer(call -> purgedIn.add(scope.get())).when(stores).purge(any());

@@ -55,7 +55,7 @@ class ProfileSignInTest {
         UserToolAccount userToolAccount = new UserToolAccount(Optional::empty, Optional::empty, connections,
                 Optional::empty);
         NamespaceOffer offer = new NamespaceOffer(namespaces, HostNamespaceResolver.none(),
-                ScopeSupplier.fixed(Namespace.DEFAULT), () -> null);
+                ScopeSupplier.withHome(Namespace.DEFAULT), () -> null);
         return new ProfileUiService(users, offer,
                 new ApiTokenUiService(new DefaultApiTokenService(new InMemoryApiTokenRepository(),
                         Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://<host>", true),

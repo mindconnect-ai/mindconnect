@@ -53,7 +53,7 @@ class PgAgentRepositoryTest {
 
     private AgentManagement in(String namespace) {
         return new RepositoryAgentManagement(
-                new PgAgentRepository(sql, ScopeSupplier.fixed(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema());
+                new PgAgentRepository(sql, ScopeSupplier.withHome(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema());
     }
 
     private static AgentDefinition definition(String name) {
@@ -135,7 +135,7 @@ class PgAgentRepositoryTest {
     void a_list_holds_the_agents_the_scope_may_read_asked_for_in_the_query() {
         AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.all());
         AgentManagement agents = new RepositoryAgentManagement(new PgAgentRepository(sql,
-                ScopeSupplier.fixed(new Namespace("a")), (action, type) -> readable.get()).initSchema());
+                ScopeSupplier.withHome(new Namespace("a")), (action, type) -> readable.get()).initSchema());
         agents.create(ManagedAgent.of(definition("researcher")));
         agents.create(ManagedAgent.of(definition("trader")));
 

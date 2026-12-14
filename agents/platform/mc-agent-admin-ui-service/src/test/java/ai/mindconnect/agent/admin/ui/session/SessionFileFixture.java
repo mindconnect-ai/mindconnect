@@ -55,7 +55,7 @@ public final class SessionFileFixture {
 
     /** The service, with the session working in {@code root}, for whoever {@code caller} names. */
     public static SessionFileUiService service(String root, Supplier<Optional<UserId>> caller) {
-        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions,
