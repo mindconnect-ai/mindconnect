@@ -20,7 +20,6 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -121,14 +120,9 @@ public class TaskMonitor implements TaskListener {
         return t;
     });
 
-    private final CurrentCaller currentCaller;
-
-    public TaskMonitor(LocalTaskQueue queue,
-                       LocalManagementRuntime runtime,
-                       CurrentCaller currentCaller) {
+    public TaskMonitor(LocalTaskQueue queue, LocalManagementRuntime runtime) {
         this.queue = queue;
         this.runtime = runtime;
-        this.currentCaller = currentCaller;
         queue.addListener(this);
     }
 
@@ -169,7 +163,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     public TaskCount taskCount(ai.mindconnect.agent.scope.Namespace namespace) {
-        Optional<UserId> caller = currentCaller.current();
+        Optional<UserId> caller = runtime.scopeSupplier().get().userIfAny();
         if (caller.isEmpty()) return new TaskCount(0, 0);
         return taskCountOf(namespace, maySeeOtherUsersData(caller.get(), namespace) ? null : caller.get());
     }

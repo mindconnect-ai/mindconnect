@@ -50,8 +50,7 @@ public final class ShellAdminUi implements AutoCloseable {
         UserService userService = runtime.userService();
         NamespaceService namespaceService = runtime.namespaceService();
 
-        this.taskMonitor = new TaskMonitor((LocalTaskQueue) runtime.get(TaskQueue.class), runtime,
-                input.currentCaller());
+        this.taskMonitor = new TaskMonitor((LocalTaskQueue) runtime.get(TaskQueue.class), runtime);
         this.userStream = new UserStream(taskMonitor, runtime.sessionManagement(),
                 runtime.get(ObjectMapper.class), user -> lastChosenNamespace(userService, namespaceService, user));
         this.adminLayoutFactory = new AdminLayoutFactory(input, taskMonitor, namespaceOffer);

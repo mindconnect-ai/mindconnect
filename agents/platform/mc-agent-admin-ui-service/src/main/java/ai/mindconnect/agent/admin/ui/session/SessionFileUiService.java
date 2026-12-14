@@ -10,13 +10,12 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
@@ -64,14 +63,11 @@ public class SessionFileUiService {
     }
 
     private final SessionOwnership ownership;
-    private final CurrentCaller currentCaller;
     private final UserHome userHome;
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
 
-    public SessionFileUiService(SessionOwnership ownership, CurrentCaller currentCaller, UserHome userHome,
-                                ManagementRuntime runtime) {
+    public SessionFileUiService(SessionOwnership ownership, UserHome userHome, LocalManagementRuntime runtime) {
         this.ownership = ownership;
-        this.currentCaller = currentCaller;
         this.userHome = userHome;
         this.runtime = runtime;
     }
@@ -164,7 +160,7 @@ public class SessionFileUiService {
     }
 
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {
-        UserId asking = currentCaller.current().orElse(null);
+        UserId asking = runtime.scopeSupplier().get().user();
         if (asking == null) return Optional.empty();
         return ownership.findForWriting(sessionId, asking)
                 .map(session -> {

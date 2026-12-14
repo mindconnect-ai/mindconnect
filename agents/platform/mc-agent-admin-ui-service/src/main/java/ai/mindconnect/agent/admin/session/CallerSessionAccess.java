@@ -5,23 +5,20 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 
 /**
- * The session dialogs' sessions as the runtime opens them for the caller of the current request; a request
- * without a caller sees no session.
+ * The session dialogs' sessions as the runtime opens them for the user acting on the thread; work without a
+ * user sees no session.
  */
 public class CallerSessionAccess {
 
-    private final ManagementRuntime runtime;
-    private final CurrentCaller currentCaller;
+    private final LocalManagementRuntime runtime;
 
-    public CallerSessionAccess(ManagementRuntime runtime, CurrentCaller currentCaller) {
+    public CallerSessionAccess(LocalManagementRuntime runtime) {
         this.runtime = runtime;
-        this.currentCaller = currentCaller;
     }
 
     public Optional<ManagedSession> findForInspecting(SessionId sessionId) {
@@ -29,9 +26,10 @@ public class CallerSessionAccess {
     }
 
     public Optional<ManagedSessionHandle> openForInspecting(SessionId sessionId) {
-        return currentCaller.current().flatMap(caller -> runtime.sessionManagement().findSession(sessionId)
-                .filter(session -> runtime.accessGuard().allows(caller, AccessAction.READ,
-                        AccessResource.Session.of(session.id(), session.userId())))
-                .flatMap(session -> runtime.openExistingSession(session.id())));
+        return runtime.scopeSupplier().get().userIfAny()
+                .flatMap(caller -> runtime.sessionManagement().findSession(sessionId)
+                        .filter(session -> runtime.accessGuard().allows(caller, AccessAction.READ,
+                                AccessResource.Session.of(session.id(), session.userId())))
+                        .flatMap(session -> runtime.openExistingSession(session.id())));
     }
 }

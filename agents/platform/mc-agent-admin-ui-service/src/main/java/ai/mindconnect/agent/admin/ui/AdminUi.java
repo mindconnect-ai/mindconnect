@@ -37,7 +37,7 @@ public final class AdminUi implements AutoCloseable {
         ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         NamespaceService namespaceService = runtime.namespaceService();
 
-        CallerSessionAccess callerSessionAccess = new CallerSessionAccess(runtime, input.currentCaller());
+        CallerSessionAccess callerSessionAccess = new CallerSessionAccess(runtime);
         SessionOwnership ownership = new SessionOwnership(runtime);
         DefinitionAccess definitionAccess = new DefinitionAccess(runtime.accessManagement(), namespaceService, scope);
         HostNamespaceResolver hostNamespaceResolver = new BrandHostNamespaceResolver(input.host().branding());

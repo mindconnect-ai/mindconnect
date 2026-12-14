@@ -14,10 +14,9 @@ import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.admin.ui.route.UserMemoryAdminRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryReach;
 import ai.mindconnect.agent.tools.usermemory.MemoryReadTool;
@@ -52,12 +51,10 @@ public class UserMemoryAdminUiService {
 
     static final String SHARED_MEMORY_FILTER = "shared";
 
-    private final ManagementRuntime runtime;
-    private final CurrentCaller currentCaller;
+    private final LocalManagementRuntime runtime;
 
-    public UserMemoryAdminUiService(ManagementRuntime runtime, CurrentCaller currentCaller) {
+    public UserMemoryAdminUiService(LocalManagementRuntime runtime) {
         this.runtime = runtime;
-        this.currentCaller = currentCaller;
     }
 
     @UiGet
@@ -69,7 +66,7 @@ public class UserMemoryAdminUiService {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
-        if (!currentCaller.current().map(this::maySeeOtherUsersData).orElse(false)) {
+        if (!runtime.scopeSupplier().get().userIfAny().map(this::maySeeOtherUsersData).orElse(false)) {
             body.child(UiText.of("admin-memory-own",
                     "You see only your own entries: until this namespace names its admins, nobody sees "
                     + "what agents remember about other users."));
@@ -161,14 +158,14 @@ public class UserMemoryAdminUiService {
     }
 
     private List<MemoryEntry> visibleEntries() {
-        Optional<UserId> asking = currentCaller.current();
+        Optional<UserId> asking = runtime.scopeSupplier().get().userIfAny();
         List<MemoryEntry> all = userMemoryService().orElseThrow().listAll();
         if (asking.isPresent() && maySeeOtherUsersData(asking.get())) return all;
         return all.stream().filter(e -> asking.map(e.userId()::equals).orElse(false)).toList();
     }
 
     private boolean visible(UserId owner) {
-        return currentCaller.current().map(asking -> maySeeOtherUsersData(asking)
+        return runtime.scopeSupplier().get().userIfAny().map(asking -> maySeeOtherUsersData(asking)
                 || runtime.accessGuard().allows(asking, AccessAction.READ, new AccessResource.Session(null, owner)))
                 .orElse(false);
     }

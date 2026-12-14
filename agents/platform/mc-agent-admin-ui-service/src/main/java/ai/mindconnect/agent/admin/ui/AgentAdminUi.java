@@ -11,7 +11,7 @@ import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
 import ai.mindconnect.agent.management.agent.AgentEditingService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
@@ -34,13 +34,13 @@ public final class AgentAdminUi {
 
     public AgentAdminUi(AdminUiInput input, DefinitionAccess definitionAccess,
                         SessionOwnership ownership, ChatConnectionSource chatConnectionSource) {
-        ManagementRuntime runtime = input.runtime();
+        LocalManagementRuntime runtime = input.runtime();
         ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
         JsonMapperFactory json = runtime.get(JsonMapperFactory.class);
         ToolRegistry toolRegistry = runtime.get(ToolRegistry.class);
         AgentEditingService agentEditingService = runtime.get(AgentEditingService.class);
         ToolTestService toolTestService = new ToolTestService(toolRegistry, json);
-        this.userMemoryAdminUiService = new UserMemoryAdminUiService(runtime, input.currentCaller());
+        this.userMemoryAdminUiService = new UserMemoryAdminUiService(runtime);
         AgentDetailLoader detail = new AgentDetailLoader(runtime, input.pluginTools(), userMemoryAdminUiService, json,
                 toolRegistry, ownership);
 
