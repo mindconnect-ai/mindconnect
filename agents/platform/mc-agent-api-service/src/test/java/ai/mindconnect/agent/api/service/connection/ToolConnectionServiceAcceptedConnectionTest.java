@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.api.service.connection;
 
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -18,7 +21,6 @@ import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 
-import java.util.function.Supplier;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -173,11 +175,9 @@ class ToolConnectionServiceAcceptedConnectionTest {
                 return "microsoft".equals(provider) ? Optional.ofNullable(tester) : Optional.empty();
             }
         };
-        return new ToolConnectionService(provider(registry), provider(service), null);
-    }
-
-    /** What a host hands out: {@code value}, empty for null. */
-    private static <T> Supplier<Optional<T>> provider(T value) {
-        return () -> Optional.ofNullable(value);
+        PluginRegistry plugins = new DefaultPluginRegistry();
+        plugins.provide(ToolRegistry.class, () -> registry);
+        plugins.provide(ConnectionService.class, () -> service);
+        return new ToolConnectionService(RegistryRuntime.over(plugins));
     }
 }

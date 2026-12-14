@@ -1,48 +1,55 @@
 package ai.mindconnect.agent.api.service.session;
 
-import ai.mindconnect.agent.api.service.SessionFixture;
-
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Optional;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/** One way to change a chat's directories, for the REST API and the chat UI: only where users may choose them. */
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.SessionFixture;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.port.in.TurnService;
+
+/** A chat's directories are changed through the runtime's session management; a session it does not show is not found. */
 class SessionDirectoryApiServiceTest {
 
     private final SessionFixture sessions = new SessionFixture();
+    private final SessionDirectoryApiService service = new SessionDirectoryApiService(sessions.runtime());
 
     @TempDir
     Path dir;
 
-    @Test
-    void where_users_may_choose_the_change_is_saved() {
-        ManagedSession session = sessions.open("alice", null);
-
-        ManagedSession changed = new SessionDirectoryApiService(WorkingDirPolicy.unrestricted(), sessions.registry())
-                .changeDirectories(session.id(), new SessionDirectories(Optional.of(dir), List.of()));
-
-        assertThat(changed.directories().workingDirectory()).contains(dir);
+    SessionDirectoryApiServiceTest() {
+        when(sessions.runtime().turnService()).thenReturn(mock(TurnService.class));
     }
 
     @Test
-    void where_choosing_is_switched_off_nothing_reaches_the_session() {
+    void the_change_is_saved_and_absent_additional_directories_stay() {
         ManagedSession session = sessions.open("alice", null);
 
-        assertThatThrownBy(() -> new SessionDirectoryApiService(WorkingDirPolicy.unrestricted().withChoice(false),
-                sessions.registry()).changeDirectories(session.id(), SessionDirectories.NONE))
-                .isInstanceOf(IllegalArgumentException.class);
+        SessionSummary changed = service.changeDirectories(session.id(),
+                new ChangeDirectoriesRequest(dir.toString(), null));
+
+        assertThat(changed.workingDirectory()).isEqualTo(dir.toString());
+        assertThat(changed.additionalDirectories()).isEqualTo(List.of());
+    }
+
+    @Test
+    void a_session_that_is_not_there_is_not_found_and_nothing_changes() {
+        assertThatThrownBy(() -> service.changeDirectories(SessionId.random(),
+                new ChangeDirectoriesRequest(dir.toString(), List.of())))
+                .isInstanceOfSatisfying(RequestRefusedException.class,
+                        e -> assertThat(e.reason()).isEqualTo(RequestRefusedException.Reason.NOT_FOUND));
         verify(sessions.management(), never()).changeDirectories(any(), any());
     }
 }

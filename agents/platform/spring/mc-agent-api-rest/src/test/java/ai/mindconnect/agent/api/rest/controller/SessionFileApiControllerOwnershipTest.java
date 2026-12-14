@@ -1,28 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
-import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.agent.jackson.IdJsonModule;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,34 +9,48 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.filestore.domain.StoredFile;
+
 /**
- * Session files open only for the session's owner, and a file attached by id
- * must be one the caller may read. The checks come before the attach service,
- * which is why none is wired here.
+ * Session files open only where the runtime shows the session, and a file attached by id must be one the caller
+ * may read: someone else's session is not found and nothing is stored, someone else's file is a bad request.
  */
 class SessionFileApiControllerOwnershipTest {
 
     @TempDir
     Path dir;
 
-    private final TestCallers callers = new TestCallers();
-    private final SessionFixture sessions = new SessionFixture();
-    private FileStore store;
+    private ApiRuntime api;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
-        var controller = new SessionFileApiController(store, null, new SessionAccess(sessions.runtime(), new CallerAccess(sessions.runtime())));
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+        api = new ApiRuntime(dir);
+        mvc = api.mvc(api.sessionFileController());
+    }
+
+    @AfterEach
+    void tearDown() {
+        api.close();
     }
 
     @Test
     void someoneElsesSessionIsNotFoundAndNothingIsStored() throws Exception {
-        String bobs = session("bob");
-        StoredFile alicesFile = FileApiControllerOwnershipTest.saved(store, "a.txt", "alice");
-        callers.actAs("alice");
+        String bobs = api.sessionOf(BOB).id().value();
+        StoredFile alicesFile = saved("a.txt", ALICE);
+        api.actAs(ALICE);
 
         mvc.perform(get("/api/sessions/{id}/files", bobs)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/{id}/files", bobs).param("name", "a.txt"))
@@ -69,14 +62,14 @@ class SessionFileApiControllerOwnershipTest {
                         "file", "planted.txt", "text/plain", "x".getBytes(StandardCharsets.UTF_8))))
                 .andExpect(status().isNotFound());
 
-        assertThat(store.list()).containsExactly(alicesFile);
+        assertThat(api.as(ALICE, () -> api.fileStore().list())).containsExactly(alicesFile);
     }
 
     @Test
     void onlyAFileTheCallerMayReadIsAttachedById() throws Exception {
-        String alices = session("alice");
-        StoredFile bobsFile = FileApiControllerOwnershipTest.saved(store, "b.txt", "bob");
-        callers.actAs("alice");
+        String alices = api.sessionOf(ALICE).id().value();
+        StoredFile bobsFile = saved("b.txt", BOB);
+        api.actAs(ALICE);
 
         mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + bobsFile.id().value() + "\"}"))
@@ -84,9 +77,10 @@ class SessionFileApiControllerOwnershipTest {
         mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"file-0123456789abcdef0123\"}"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/sessions/{id}/files", alices)).andExpect(status().isOk());
     }
 
-    private String session(String owner) {
-        return sessions.open(owner, null).id().value();
+    private StoredFile saved(String name, UserId owner) throws Exception {
+        return api.as(owner, () -> FileApiControllerOwnershipTest.saved(api.fileStore(), name, owner.value()));
     }
 }

@@ -57,9 +57,11 @@ class LlmConfigTestServiceSpeechApi {
         assertThat(test.result().errorMessage()).contains("No speech gateway");
     }
 
-    private static LlmConfigApiService service(LlmSpeechGateway speech) {
-        return new LlmConfigApiService(null, Optional::<LlmEmbeddingGateway>empty,
-                Optional::<LlmTranscriptionGateway>empty, () -> Optional.ofNullable(speech),
-                Optional::<ai.mindconnect.plugin.PluginRegistry>empty);
+    private static LlmConfigTestService service(LlmSpeechGateway speech) {
+        ai.mindconnect.plugin.PluginRegistry registry = new ai.mindconnect.plugin.DefaultPluginRegistry();
+        if (speech != null) {
+            registry.provide(LlmSpeechGateway.class, () -> speech);
+        }
+        return new LlmConfigTestService(null, ai.mindconnect.agent.api.service.RegistryRuntime.over(registry));
     }
 }

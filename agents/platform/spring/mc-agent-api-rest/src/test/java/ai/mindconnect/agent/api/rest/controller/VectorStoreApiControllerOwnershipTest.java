@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -14,7 +20,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -42,10 +47,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,7 +82,7 @@ class VectorStoreApiControllerOwnershipTest {
     @BeforeEach
     void setUp() {
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
-                .modelGateway(mock(ModelGateway.class)).build();
+                .modelGateway(mock(ModelGateway.class)).plugin(new FileStorePlugin()).build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
         for (UserId user : List.of(ALICE, BOB)) {
@@ -108,11 +110,12 @@ class VectorStoreApiControllerOwnershipTest {
         runtime.close();
     }
 
-    /** The service over the registry's vector stores, without a file store or an ingestion workflow. */
+    /** The service over the runtime's vector stores and file store, without an ingestion workflow. */
     private VectorStoreApiService service() {
-        VectorStoreService stores = registry.get(VectorStoreService.class);
-        return new VectorStoreApiService(() -> java.util.Optional.of(stores), java.util.Optional::<FileStore>empty,
-                dir.toString(), java.util.Optional::<DocumentTextReader>empty, mock(IngestionWorkflowService.class));
+        return new VectorStoreApiService(runtime, new VectorStoreEditingService(runtime),
+                new VectorStoreContentService(runtime), new VectorStoreIngestionService(runtime,
+                registry.get(FileStore.class), new VectorStoreUploadSpool(dir.toString()), Optional.empty(),
+                new IngestionWorkflowService(runtime, Optional.empty())), runtime.scopeSupplier());
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {
@@ -211,15 +214,14 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void ingestion_reads_the_file_as_the_caller() throws Exception {
-        VectorStoreApiService service = mock(VectorStoreApiService.class);
-        when(service.ingestStoredFile(any(), any(), any())).thenReturn("ingested");
-        MockMvc mocked = mvc(new VectorStoreApiController(service));
+        StoredFile alices = registry.get(ScopeSupplier.class).callIn(Scope.of(ACME, ALICE), () ->
+                registry.get(FileStore.class).save("notes.txt", "text/plain",
+                        new java.io.ByteArrayInputStream("secret".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                        ALICE.value()));
 
         actAs(BOB);
-        mocked.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"), "{\"fileId\":\"file-1\"}"))
-                .andExpect(status().isOk());
-
-        verify(service).ingestStoredFile("handbook", "file-1", BOB);
+        mvc.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"),
+                "{\"fileId\":\"" + alices.id().value() + "\"}")).andExpect(status().isNotFound());
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

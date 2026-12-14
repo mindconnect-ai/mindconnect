@@ -1,25 +1,24 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
-import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.jackson.IdJsonModule;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.CAROL;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,177 +27,114 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.nio.file.Path;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
+import ai.mindconnect.agent.api.rest.config.HostJson;
+import ai.mindconnect.agent.api.service.SessionFixture;
+import ai.mindconnect.agent.api.service.file.ReadableFileService;
+import ai.mindconnect.agent.api.service.session.SessionApiService;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
- * Sessions are the caller's: opened for the caller, listed for the caller, and
- * every session-addressed endpoint answers someone else's session exactly like
- * a missing one — before anything reaches the chat service.
+ * Sessions over REST on a runtime with the access plugin, two users and an administrator: a session starts and
+ * lists for the caller, every session endpoint answers another user's session exactly like a missing one, and
+ * the administrator reads and deletes a user's session but writes nothing of it. The history and a refused
+ * message are looked at over a session fixture.
  */
 class SessionApiControllerOwnershipTest {
 
     @TempDir
     Path dir;
 
-    private final TestCallers callers = new TestCallers();
-    private static final String AGENT = "a1";
-
-    private final SessionFixture sessions = new SessionFixture();
-    /** No turn runs in these tests: what reaches the services behind the controller is all that is looked at. */
-    private final ManagedSessionHandle session = org.mockito.Mockito.mock(ManagedSessionHandle.class);
-    /** Where the controller and session access open a session as a handle. */
-    private final ManagementRuntime scopedManagement = sessions.scoped();
-    private final TurnFrameStream frameStream =
-            org.mockito.Mockito.mock(TurnFrameStream.class);
-    private final ai.mindconnect.agent.management.port.in.SessionManagement management = sessions.management();
-    private final MemoryCompaction compaction =
-            org.mockito.Mockito.mock(MemoryCompaction.class);
+    private ApiRuntime api;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        mvc = mvcWith(new CallerAccess(sessions.runtime()));
+        api = new ApiRuntime(dir);
+        mvc = api.mvc(api.sessionController(), api.runningTurnController(), api.directoryController());
     }
 
-    private MockMvc mvcWith(CallerAccess callerAccess) {
-        SessionStarter opener =
-                org.mockito.Mockito.mock(SessionStarter.class);
-        org.mockito.Mockito.when(opener.startSession(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(call -> sessions.openOn(call.<ai.mindconnect.agent.AgentId>getArgument(0).value(),
-                        call.<UserId>getArgument(1).value()));
-        sessions.registry().provide(MemoryCompaction.class, () -> compaction);
-        org.mockito.Mockito.when(scopedManagement.openExistingSession(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(java.util.Optional.of(session));
-        SessionApiController controller = new SessionApiController(scopedManagement, frameStream, sessions.registry(),
-                opener, files(sessions.registry()), new SessionAccess(sessions.runtime(), callerAccess), HostJson.MAPPER);
-        return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+    @AfterEach
+    void tearDown() {
+        api.close();
     }
 
-    /** Carol administers the namespace; nobody else does. */
-    private MockMvc mvcWhereCarolOversees() {
-        return mvcWith(new CallerAccess(sessions.runtime()) {
-            @Override
-            public boolean maySeeOtherUsersData(UserId caller) {
-                return UserId.of("carol").equals(caller);
-            }
-
-            /** carol as the default rules have an overseer: she reads and deletes, and writes nothing of others. */
-            @Override
-            public boolean mayDo(UserId caller, ai.mindconnect.agent.access.domain.AccessAction action,
-                                 ai.mindconnect.agent.access.domain.AccessResource what) {
-                return UserId.of("carol").equals(caller) && (action == ai.mindconnect.agent.access.domain.AccessAction.DELETE
-                        || action == ai.mindconnect.agent.access.domain.AccessAction.READ)
-                        || super.mayDo(caller, action, what);
-            }
-        });
-    }
-
-    private List<ai.mindconnect.agent.management.domain.ManagedSession> sessionsOf(String user) {
-        return management.getSessions(UserId.of(user));
+    private List<ManagedSession> sessionsOf(UserId user) {
+        return api.runtime.in(Scope.system(ApiRuntime.ACME)).sessionManagement().getSessions(user);
     }
 
     @Test
     void aSessionStartsForTheCallerWhateverTheBodySays() throws Exception {
-        callers.actAs("alice");
+        api.actAs(ALICE);
 
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"agentId\":\"" + AGENT + "\",\"userId\":\"mallory\"}"))
+                        .content("{\"agentId\":\"" + api.helper.id().value() + "\",\"userId\":\"" + BOB.value() + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.userId").value("alice"));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
 
-        assertThat(sessionsOf("alice")).hasSize(1);
-        assertThat(sessionsOf("mallory")).isEmpty();
+        assertThat(sessionsOf(ALICE)).hasSize(1);
+        assertThat(sessionsOf(BOB)).isEmpty();
     }
 
     @Test
-    void theSessionListHoldsOnlyTheCallersSessions() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
-        sessions.openOn(AGENT, "bob");
-        callers.actAs("alice");
+    void nobodySignedInIsRefusedBeforeAnythingHappens() throws Exception {
+        api.actAs(null);
 
-        // A userId parameter from an older client changes nothing.
-        mvc.perform(get("/api/sessions").param("agentId", AGENT).param("userId", "bob"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(alices));
+        mvc.perform(get("/api/sessions").param("agentId", api.helper.id().value()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":\"" + api.helper.id().value() + "\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void allSessionsAreTheNamespacesForAnAdminAndTheCallersOwnForAnyoneElse() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
-        String bobs = sessions.openOn(AGENT, "bob").id().value();
-        MockMvc overseen = mvcWhereCarolOversees();
+    void theSessionListHoldsTheCallersSessions_allOfThemForTheAdministrator() throws Exception {
+        String alices = api.sessionOf(ALICE).id().value();
+        String bobs = api.sessionOf(BOB).id().value();
+        String agent = api.helper.id().value();
 
-        callers.actAs("carol");
-        overseen.perform(get("/api/sessions").param("agentId", AGENT).param("all", "true"))
+        api.actAs(ALICE);
+        mvc.perform(get("/api/sessions").param("agentId", agent).param("userId", BOB.value()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.containsInAnyOrder(alices, bobs)));
-        overseen.perform(get("/api/sessions").param("agentId", AGENT))
-                .andExpect(jsonPath("$.length()").value(0)); // without all, an admin lists their own
+                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
+        mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
+                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
 
-        callers.actAs("alice");
-        overseen.perform(get("/api/sessions").param("agentId", AGENT).param("all", "true"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(alices));
+        api.actAs(CAROL);
+        mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
+                .andExpect(jsonPath("$[*].id", Matchers.containsInAnyOrder(alices, bobs)));
+        mvc.perform(get("/api/sessions").param("agentId", agent))
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
-    void anOverseerReadsAndDeletesSomebodyElsesSessionButDoesNotWriteIt_anyoneElseFindsNone() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
-        MockMvc overseen = mvcWhereCarolOversees();
+    void anotherUsersSessionIsNotFoundOnEveryEndpointAndStaysAsItWas() throws Exception {
+        String alices = api.sessionOf(ALICE).id().value();
+        api.actAs(BOB);
 
-        callers.actAs("bob");
-        overseen.perform(get("/api/sessions/{id}", alices)).andExpect(status().isNotFound());
-
-        callers.actAs("carol");
-        overseen.perform(get("/api/sessions/{id}", alices))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.userId").value("alice"));
-        overseen.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
-        overseen.perform(delete("/api/sessions/{id}/chat", alices)).andExpect(status().isForbidden());
-        overseen.perform(post("/api/sessions/{id}/compress", alices)).andExpect(status().isForbidden());
-        overseen.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
-        assertThat(sessionsOf("alice")).isEmpty();
-    }
-
-    @Test
-    void someoneElsesSessionIsNotFoundOnEveryEndpoint() throws Exception {
-        String bobs = sessions.openOn(AGENT, "bob").id().value();
-        callers.actAs("alice");
-
-        for (MockHttpServletRequestBuilder request : sessionEndpoints(bobs)) {
+        for (MockHttpServletRequestBuilder request : sessionEndpoints(alices)) {
             mvc.perform(request).andExpect(status().isNotFound());
         }
+        mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isNotFound());
 
-        org.mockito.Mockito.verify(scopedManagement, org.mockito.Mockito.never())
-                .openExistingSession(org.mockito.ArgumentMatchers.any());
-        org.mockito.Mockito.verifyNoInteractions(session, frameStream, compaction);
-        // Asked whose session it is, and nothing else.
-        org.mockito.Mockito.verify(management, org.mockito.Mockito.atLeastOnce())
-                .findSession(org.mockito.ArgumentMatchers.any());
-        org.mockito.Mockito.verifyNoMoreInteractions(management);
-        assertThat(sessionsOf("bob")).as("the session was not deleted").hasSize(1);
+        assertThat(sessionsOf(ALICE)).hasSize(1);
+        assertThat(sessionsOf(BOB)).isEmpty();
     }
 
     @Test
     void aMissingSessionAnswersTheSame() throws Exception {
-        callers.actAs("alice");
+        api.actAs(ALICE);
 
         for (MockHttpServletRequestBuilder request : sessionEndpoints(SessionId.random().value())) {
             mvc.perform(request).andExpect(status().isNotFound());
@@ -206,37 +142,63 @@ class SessionApiControllerOwnershipTest {
     }
 
     @Test
-    void theOwnerReachesTheirSession() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
-        callers.actAs("alice");
+    void theAdministratorReadsAndDeletesAUsersSessionButWritesNothingOfIt() throws Exception {
+        String alices = api.sessionOf(ALICE).id().value();
+        api.actAs(CAROL);
+
+        mvc.perform(get("/api/sessions/{id}", alices))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
+        mvc.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
+        mvc.perform(post("/api/sessions/{id}/compress", alices)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("Hello"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.TEXT_PLAIN).content("Stop."))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
+
+        assertThat(sessionsOf(ALICE)).isEmpty();
+    }
+
+    @Test
+    void theOwnerReachesTheirSessionAndForksIt() throws Exception {
+        String alices = api.sessionOf(ALICE).id().value();
+        api.actAs(ALICE);
 
         mvc.perform(get("/api/sessions/{id}/history", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
         mvc.perform(get("/api/sessions/{id}/interruptions", alices)).andExpect(status().isOk());
-        mvc.perform(post("/api/sessions/{id}/compress", alices))
+        mvc.perform(get("/api/sessions/{id}/waiting-messages", alices)).andExpect(status().isOk());
+        mvc.perform(post("/api/sessions/{id}/fork-as-child", alices))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.compressedMessages").value(0));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
         mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
 
-        org.mockito.Mockito.verify(scopedManagement, org.mockito.Mockito.atLeastOnce()).openExistingSession(SessionId.of(alices));
-        org.mockito.Mockito.verify(session).getOpenInterruptions();
-        org.mockito.Mockito.verify(compaction).compact(SessionId.of(alices));
-        assertThat(sessionsOf("alice")).isEmpty();
+        assertThat(sessionsOf(ALICE)).extracting(ManagedSession::id).doesNotContain(SessionId.of(alices));
+    }
+
+    @Test
+    void theUserStreamIsTheCallersOnly() throws Exception {
+        api.actAs(ALICE);
+
+        mvc.perform(get("/api/users/{user}/stream", BOB.value())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/users/me/stream")).andExpect(request().asyncStarted());
+        mvc.perform(get("/api/users/{user}/stream", ALICE.value())).andExpect(request().asyncStarted());
     }
 
     @Test
     void theHistoryGivesEachMessageItsPlaceAndTheMessageAsTheTurnWroteIt() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
+        SessionFixture sessions = new SessionFixture();
+        String alices = sessions.openOn("a1", "alice").id().value();
         sessions.store().append(SessionId.of(alices), List.of(
-                ai.mindconnect.agent.loop.domain.TurnMessage.user(List.of(
-                        new ai.mindconnect.agent.loop.domain.ContentPart.Text("What time is it?"))).inTurn(TurnId.of("t1")),
-                ai.mindconnect.agent.loop.domain.TurnMessage.toolCalls(List.of(
-                        ai.mindconnect.agent.loop.domain.ToolCall.of("call_1", "clock", java.util.Map.of())))
+                TurnMessage.user(List.of(new ContentPart.Text("What time is it?"))).inTurn(TurnId.of("t1")),
+                TurnMessage.toolCalls(List.of(ToolCall.of("call_1", "clock", java.util.Map.of())))
                         .inTurn(TurnId.of("t1"))));
-        callers.actAs("alice");
+        MockMvc fixture = overTheFixture(sessions);
 
-        mvc.perform(get("/api/sessions/{id}/history", alices))
+        fixture.perform(get("/api/sessions/{id}/history", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sequence").value(1))
                 .andExpect(jsonPath("$[0].message.type").value("USER"))
@@ -246,42 +208,52 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$[1].message.type").value("TOOL_CALL"))
                 .andExpect(jsonPath("$[1].message.toolCalls[0].callId").value("call_1"))
                 .andExpect(jsonPath("$[1].message.toolCalls[0].toolName").value("clock"));
-        mvc.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
+        fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));
-        assertThat(management.getMessages(SessionId.of(alices))).hasSize(1);
+        assertThat(sessions.management().getMessages(SessionId.of(alices))).hasSize(1);
     }
 
     @Test
     void a_message_a_guard_refuses_is_a_bad_request_with_the_reason() throws Exception {
-        String alices = sessions.openOn(AGENT, "alice").id().value();
-        callers.actAs("alice");
+        SessionFixture sessions = new SessionFixture();
+        String alices = sessions.openOn("a1", "alice").id().value();
+        ManagedSessionHandle session = org.mockito.Mockito.mock(ManagedSessionHandle.class);
+        org.mockito.Mockito.when(sessions.runtime().openExistingSession(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Optional.of(session));
         org.mockito.Mockito.when(session.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenThrow(new ai.mindconnect.agent.session.domain.TurnRefusedException("no account numbers"));
-        // The stream sets the turn going with its listener, as the real one does.
+                .thenThrow(new TurnRefusedException("no account numbers"));
+        TurnFrameStream frameStream = org.mockito.Mockito.mock(TurnFrameStream.class);
         org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
                     call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
                     return null;
                 });
+        MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(
+                        new SessionApiService(sessions.runtime(), sessions.runtime().scopeSupplier(), null),
+                        new RunningTurnApiService(sessions.runtime()),
+                        new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
+                .setMessageConverters(HostJson.converters())
+                .setControllerAdvice(new RequestRefusedAdvice()).build();
 
-        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
+        fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("The turn was refused: no account numbers"));
     }
 
-    @Test
-    void theUserStreamIsTheCallersOnly() throws Exception {
-        callers.actAs("alice");
-
-        mvc.perform(get("/api/users/bob/stream")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/users/me/stream")).andExpect(request().asyncStarted());
-        mvc.perform(get("/api/users/alice/stream")).andExpect(request().asyncStarted());
+    private MockMvc overTheFixture(SessionFixture sessions) {
+        org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
+        return MockMvcBuilders.standaloneSetup(new SessionApiController(new SessionApiService(sessions.runtime(),
+                        sessions.runtime().scopeSupplier(), (ReadableFileService) null), new RunningTurnApiService(sessions.runtime()),
+                        new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
+                .setMessageConverters(HostJson.converters())
+                .setControllerAdvice(new RequestRefusedAdvice()).build();
     }
 
-    /** One request for every endpoint under {@code /api/sessions/{sessionId}}. */
+    /** One request for every endpoint under {@code /api/sessions/{sessionId}} that names the session. */
     private static List<MockHttpServletRequestBuilder> sessionEndpoints(String sessionId) {
         return List.of(
+                get("/api/sessions/{id}", sessionId),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.TEXT_PLAIN).content("Hello"),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Hello\"}"),
@@ -294,30 +266,11 @@ class SessionApiControllerOwnershipTest {
                 get("/api/sessions/{id}/interruptions", sessionId),
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"),
+                post("/api/sessions/{id}/steer", sessionId).contentType(MediaType.TEXT_PLAIN).content("Stop."),
+                get("/api/sessions/{id}/waiting-messages", sessionId),
+                delete("/api/sessions/{id}/waiting-messages/{message}", sessionId, "m1"),
+                put("/api/sessions/{id}/directories", sessionId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workingDirectory\":null}"),
                 delete("/api/sessions/{id}", sessionId));
-    }
-
-    private SessionAttachmentService files(ai.mindconnect.plugin.PluginRegistry registry) {
-        return new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
-                new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
-                java.util.Optional::empty, registry, new IngestionWorkflowService(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
-                java.util.Optional::empty, java.util.Optional::empty);
-    }
-
-    @Test
-    void a_session_forks_as_its_child_for_its_owner_alone() throws Exception {
-        SessionId alices = sessions.openOn(AGENT, "alice").id();
-        callers.actAs("alice");
-        String child = com.jayway.jsonpath.JsonPath.read(
-                mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.userId").value("alice"))
-                        .andReturn().getResponse().getContentAsString(), "$.id");
-        assertThat(management.getChildSessions(alices)).extracting(session -> session.id().value())
-                .containsExactly(child);
-
-        callers.actAs("mallory");
-        mvc.perform(post("/api/sessions/" + alices.value() + "/fork-as-child")).andExpect(status().isNotFound());
-        assertThat(sessionsOf("mallory")).isEmpty();
     }
 }

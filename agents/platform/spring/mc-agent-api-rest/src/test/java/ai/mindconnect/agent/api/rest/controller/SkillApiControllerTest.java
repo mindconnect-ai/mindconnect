@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.api.service.skill.SkillApiService;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.api.service.skill.SkillEditingService;
@@ -49,10 +55,15 @@ class SkillApiControllerTest {
     Path dir;
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(new SkillEditingService(
-            repository,
-            () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))),
-            AgentApiControllerAgentTest.JSON);
+    private final SkillApiController controller = new SkillApiController(new SkillApiService(
+            new SkillEditingService(repository, RegistryRuntime.over(skillDirectory())),
+            ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV)), AgentApiControllerAgentTest.JSON));
+
+    private PluginRegistry skillDirectory() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(dir.resolve("{user}").toString()));
+        return registry;
+    }
 
     private static JsonNode request(String name) {
         Map<String, Object> skill = new java.util.HashMap<>(Map.of("description", "Use when releasing",
@@ -74,7 +85,7 @@ class SkillApiControllerTest {
                 .setMessageConverters(new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
-                        new CurrentCaller(Optional::empty, false, DEV.value())))
+                        new CurrentCaller(Optional.empty(), false, DEV.value())))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }
 
@@ -91,7 +102,7 @@ class SkillApiControllerTest {
         assertRefused(() -> controller.create(request("Release")), "NAME_TAKEN");
 
         Skill other = controller.create(request("hotfix"));
-        assertRefused(() -> controller.update(other.id().value(), json("{\"name\":\"release\"}"), DEV), "NAME_TAKEN");
+        assertRefused(() -> controller.update(other.id().value(), json("{\"name\":\"release\"}")), "NAME_TAKEN");
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
     }
 
@@ -105,7 +116,7 @@ class SkillApiControllerTest {
         Skill saved = controller.create(request("release"));
 
         var updated = controller.update(saved.id().value(),
-                json("{\"description\":\"Use when cutting a release\"}"), DEV);
+                json("{\"description\":\"Use when cutting a release\"}"));
 
         assertThat(updated.description()).isEqualTo("Use when cutting a release");
     }
@@ -178,7 +189,7 @@ class SkillApiControllerTest {
     @Test
     void aStaleVersionIsAConflict() throws Exception {
         Skill release = controller.create(request("release"));
-        controller.update(release.id().value(), json("{\"description\":\"Changed.\"}"), DEV);
+        controller.update(release.id().value(), json("{\"description\":\"Changed.\"}"));
 
         mvc().perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + release.version() + ",\"description\":\"Stale.\"}"))

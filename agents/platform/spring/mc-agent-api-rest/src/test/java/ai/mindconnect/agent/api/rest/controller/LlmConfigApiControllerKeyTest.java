@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
@@ -32,7 +33,7 @@ class LlmConfigApiControllerKeyTest {
             new InMemoryLlmPriceRepository(TenantScope.local()));
     private final ObjectMapper json = new ObjectMapper().registerModule(new LlmJsonModule());
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
-                    mock(LlmConfigApiService.class), service))
+                    new LlmConfigApiService(service, mock(LlmConfigTestService.class))))
             .setControllerAdvice(new ApiErrorAdvice())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 

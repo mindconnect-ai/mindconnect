@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.api.service.skill;
 
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ConflictException;
 
@@ -45,7 +48,10 @@ class SkillEditingServiceTest {
     void setUp() throws Exception {
         Path alices = Files.createDirectories(dir.resolve("alice"));
         Files.writeString(alices.resolve("notes.md"), "---\ndescription: Use when taking notes\n---\nWrite them down.");
-        service = new SkillEditingService(new InMemorySkillRepository(ScopeSupplier.local()), () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString())));
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(dir.resolve("{user}").toString()));
+        service = new SkillEditingService(new InMemorySkillRepository(ScopeSupplier.local()),
+                RegistryRuntime.over(registry));
     }
 
     private static Skill skill(String name, String instructions) {
@@ -101,8 +107,8 @@ class SkillEditingServiceTest {
     void a_change_that_changes_nothing_keeps_what_is_stored_and_what_the_store_owns_is_kept_whatever_it_says() {
         Skill stored = release();
 
-        Skill unchanged = service.update(stored.id(), null, UnaryOperator.identity(), ALICE);
-        Skill forging = service.update(stored.id(), null, skill -> new Skill(SkillId.of("other"), skill.name(),
+        Skill unchanged = service.update(stored.id(), Optional.empty(), UnaryOperator.identity(), ALICE);
+        Skill forging = service.update(stored.id(), Optional.empty(), skill -> new Skill(SkillId.of("other"), skill.name(),
                 skill.description(), skill.group(), skill.instructions(), skill.tools(), skill.enabled(),
                 SkillSource.USER, "/etc", Instant.EPOCH, Instant.EPOCH, 99L), ALICE);
 
@@ -115,7 +121,7 @@ class SkillEditingServiceTest {
     void every_field_given_is_changed() {
         Skill stored = release();
 
-        Skill updated = service.update(stored.id(), null, skill -> skill.withGroup("urgent").withFields("hotfix",
+        Skill updated = service.update(stored.id(), Optional.empty(), skill -> skill.withGroup("urgent").withFields("hotfix",
                 "Use when it burns", "Patch, then push.", List.of("git"), false), ALICE);
 
         assertThat(updated.name()).isEqualTo("hotfix");
@@ -130,7 +136,7 @@ class SkillEditingServiceTest {
     void no_description_tools_or_group_clear_them() {
         Skill stored = release();
 
-        Skill updated = service.update(stored.id(), null, skill -> skill.withGroup(null).withFields(skill.name(), null,
+        Skill updated = service.update(stored.id(), Optional.empty(), skill -> skill.withGroup(null).withFields(skill.name(), null,
                 skill.instructions(), List.of(), skill.enabled()), ALICE);
 
         assertThat(updated.description()).isEmpty();
@@ -145,8 +151,8 @@ class SkillEditingServiceTest {
         assertCode(() -> service.create(skill("empty", null)), "INVALID");
         assertCode(() -> service.create(skill("empty", " ")), "INVALID");
         assertCode(() -> service.create(skill(null, "Do it.")), "INVALID");
-        assertCode(() -> service.update(stored.id(), null, instructed(""), ALICE), "INVALID");
-        assertCode(() -> service.update(stored.id(), null, named(""), ALICE), "INVALID");
+        assertCode(() -> service.update(stored.id(), Optional.empty(), instructed(""), ALICE), "INVALID");
+        assertCode(() -> service.update(stored.id(), Optional.empty(), named(""), ALICE), "INVALID");
         assertThat(service.getSkill(stored.id(), ALICE)).isEqualTo(stored);
     }
 
@@ -156,17 +162,17 @@ class SkillEditingServiceTest {
         service.create(skill("hotfix", "Patch."));
 
         assertCode(() -> service.create(skill("Release", "Again.")), "NAME_TAKEN");
-        assertCode(() -> service.update(stored.id(), null, named("hotfix"), ALICE), "NAME_TAKEN");
+        assertCode(() -> service.update(stored.id(), Optional.empty(), named("hotfix"), ALICE), "NAME_TAKEN");
     }
 
     @Test
     void a_version_given_must_be_the_stored_one_and_one_left_out_changes_the_skill_as_stored() {
         Skill stored = release();
-        service.update(stored.id(), stored.version(), described("Changed once"), ALICE);
+        service.update(stored.id(), Optional.of(stored.version()), described("Changed once"), ALICE);
 
-        assertThatThrownBy(() -> service.update(stored.id(), stored.version(), described("Stale"), ALICE))
+        assertThatThrownBy(() -> service.update(stored.id(), Optional.of(stored.version()), described("Stale"), ALICE))
                 .isInstanceOf(StaleVersionException.class);
-        Skill updated = service.update(stored.id(), null, described("Changed twice"), ALICE);
+        Skill updated = service.update(stored.id(), Optional.empty(), described("Changed twice"), ALICE);
 
         assertThat(updated.description()).isEqualTo("Changed twice");
         assertThat(updated.version()).isEqualTo(stored.version() + 2);
@@ -186,7 +192,7 @@ class SkillEditingServiceTest {
 
     @Test
     void a_file_is_changed_where_it_lies_not_here() {
-        assertThatThrownBy(() -> service.update(SkillId.of("notes"), null, instructed("Other."), ALICE))
+        assertThatThrownBy(() -> service.update(SkillId.of("notes"), Optional.empty(), instructed("Other."), ALICE))
                 .isInstanceOfSatisfying(ConflictException.class,
                         e -> assertThat(e.code()).isEqualTo(ApiError.Code.READ_ONLY));
         assertThatThrownBy(() -> service.delete(SkillId.of("notes"), ALICE))
@@ -200,7 +206,7 @@ class SkillEditingServiceTest {
         SkillId nobody = SkillId.of("nobody");
 
         assertCode(() -> service.getSkill(nobody, ALICE), "NOT_FOUND");
-        assertCode(() -> service.update(nobody, null, instructed("Do it."), ALICE), "NOT_FOUND");
+        assertCode(() -> service.update(nobody, Optional.empty(), instructed("Do it."), ALICE), "NOT_FOUND");
         assertCode(() -> service.delete(nobody, ALICE), "NOT_FOUND");
     }
 
@@ -215,7 +221,8 @@ class SkillEditingServiceTest {
 
     @Test
     void without_a_directory_of_the_users_own_only_the_stored_skills_are_listed() {
-        SkillEditingService storedOnly = new SkillEditingService(new InMemorySkillRepository(ScopeSupplier.local()), Optional::empty);
+        SkillEditingService storedOnly = new SkillEditingService(new InMemorySkillRepository(ScopeSupplier.local()),
+                RegistryRuntime.over(new DefaultPluginRegistry()));
 
         assertThat(storedOnly.getSkills(ALICE)).isEmpty();
     }

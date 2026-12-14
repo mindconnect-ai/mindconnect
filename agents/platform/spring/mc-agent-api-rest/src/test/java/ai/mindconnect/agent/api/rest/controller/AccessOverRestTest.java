@@ -1,14 +1,17 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
+import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
+import ai.mindconnect.filestore.port.out.FileStore;
+import ai.mindconnect.agent.api.service.session.SessionApiService;
+import ai.mindconnect.agent.api.service.file.ReadableFileService;
+import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessRule;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -20,12 +23,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.agent.AgentEditingService;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -69,10 +67,10 @@ class AccessOverRestTest {
     private static final UserId BOB = UserId.of("bob@acme.example");
     private static final UserId CEO = UserId.of("ceo@acme.example");
 
-    /** The ceo's sessions are the ceo's to read alone, overseers included. */
+    /** The ceo's sessions are the ceo's to read alone, overseers included; the runtime's own work reads them. */
     private static final Plugin CEO_ONLY = Plugin.of("ceo-only", into -> into.contribute(AccessRule.class,
             (who, action, what) -> what instanceof AccessResource.Session session
-                    && session.ownerIfAny().filter(CEO::equals).isPresent() && !who.is(CEO)
+                    && session.ownerIfAny().filter(CEO::equals).isPresent() && !who.is(CEO) && !who.isSystem()
                     ? AccessVote.DENY : AccessVote.ABSTAIN));
 
     @TempDir
@@ -89,7 +87,7 @@ class AccessOverRestTest {
     @BeforeEach
     void setUp() {
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
-                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class)).plugin(CEO_ONLY).build();
+                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class)).plugin(CEO_ONLY, new FileStorePlugin()).build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
         for (UserId user : List.of(ALICE, BOB, CEO)) {
@@ -101,18 +99,14 @@ class AccessOverRestTest {
         carol.accessManagement().setGrants(AccessResource.Agent.of("bank_bot"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
+        ReadableFileService readableFileService = new ReadableFileService(registry.get(FileStore.class),
+                runtime.scopeSupplier());
         SessionApiController controller = new SessionApiController(
-                runtime,
-                org.mockito.Mockito.mock(TurnFrameStream.class),
-                registry, new SessionStarter(registry),
-                new SessionAttachmentService(new FilesystemFileStore(dir.resolve("files"),
-                        ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                        java.util.Optional::empty, java.util.Optional::empty, registry,
-                        new IngestionWorkflowService(java.util.Optional::empty,
-                                java.util.Optional::empty, registry), dir.toString(), java.util.Optional::empty, java.util.Optional::empty),
-                new SessionAccess(registry, new CallerAccess(registry)), new ObjectMapper());
-        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentEditingService(registry),
-                AgentApiControllerAgentTest.JSON))
+                new SessionApiService(runtime, runtime.scopeSupplier(), readableFileService),
+                new RunningTurnApiService(runtime),
+                new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentApiService(
+                        new AgentEditingService(runtime, Set::of), AgentApiControllerAgentTest.JSON)))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();

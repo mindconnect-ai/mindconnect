@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.api.service.vectorstore;
 
+import ai.mindconnect.agent.api.service.RegistryRuntime;
+
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 
 import ai.mindconnect.agent.UserId;
@@ -9,7 +11,6 @@ import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
@@ -71,21 +72,20 @@ class IngestionWorkflowServiceTest {
         registry.provide(AccessGuard.class, () -> guard);
         // The host hands out the checked store, as the session starter exports it.
         WorkflowDataRepository checked = ReadCheckedWorkflowRepository.of(registry);
-        IngestionWorkflowService execution = new IngestionWorkflowService(() -> Optional.of(checked),
-                Optional::<EnvVarResolver>empty, registry);
+        IngestionWorkflowService execution = new IngestionWorkflowService(RegistryRuntime.over(registry),
+                Optional.empty());
 
         assertThat(checked.findById("ingest")).as("not there for the caller").isEmpty();
-        assertThat(execution.workflow("ingest").getName()).isEqualTo("ingest");
         assertThat(execution.run("ingest", Map.of())).isEqualTo("ingested");
-        assertThatThrownBy(() -> execution.workflow("none")).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> execution.run("none", Map.of())).isInstanceOf(IllegalStateException.class)
                 .hasMessage("Ingestion workflow 'none' not found");
     }
 
     @Test
     void without_a_workflow_engine_nothing_is_configured() {
         IngestionWorkflowService execution = new IngestionWorkflowService(
-                Optional::<WorkflowDataRepository>empty, Optional::<EnvVarResolver>empty, new DefaultPluginRegistry());
+                RegistryRuntime.over(new DefaultPluginRegistry()), Optional.empty());
 
-        assertThatThrownBy(() -> execution.workflow("ingest")).isInstanceOf(NotConfiguredException.class);
+        assertThatThrownBy(() -> execution.run("ingest", Map.of())).isInstanceOf(NotConfiguredException.class);
     }
 }

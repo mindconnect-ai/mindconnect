@@ -205,7 +205,7 @@ class ApiFilterChainTest {
         /** The caller as the security layer resolves it, as the REST API makes it. */
         @Bean
         CurrentCaller currentCaller(CurrentUserResolver resolver) {
-            return new CurrentCaller(() -> java.util.Optional.of(resolver), false, "mc_user");
+            return new CurrentCaller(java.util.Optional.of(resolver), false, "mc_user");
         }
 
         @Bean

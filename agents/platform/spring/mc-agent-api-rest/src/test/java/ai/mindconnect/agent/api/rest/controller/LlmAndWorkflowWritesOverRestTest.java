@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -87,8 +88,8 @@ class LlmAndWorkflowWritesOverRestTest {
         // The system writes the workflow, as seeding does; the controllers get the registry's services.
         storedWorkflows.save("payroll", new WorkflowData());
 
-        LlmConfigApiController configs = new LlmConfigApiController(mock(LlmConfigApiService.class),
-                registry.get(LlmConfigService.class));
+        LlmConfigApiController configs = new LlmConfigApiController(new LlmConfigApiService(
+                registry.get(LlmConfigService.class), mock(LlmConfigTestService.class)));
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
                 registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
                 new JsonMapperFactory(List.of()));

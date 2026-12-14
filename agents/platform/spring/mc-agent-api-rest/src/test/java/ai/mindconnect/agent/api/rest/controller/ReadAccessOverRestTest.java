@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
+import ai.mindconnect.agent.api.service.skill.SkillApiService;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -10,7 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import org.hamcrest.Matchers;
@@ -30,13 +34,8 @@ import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.skill.SkillEditingService;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -81,11 +80,10 @@ class ReadAccessOverRestTest {
         LlmConfig open = stored.save(config("open"));
         LlmConfig secret = stored.save(config("secret"));
         LlmConfig premium = stored.save(config("premium"));
-        LlmConfigApiService tests = new LlmConfigApiService(mock(DefaultLlmChatGateway.class),
-                Optional::<LlmEmbeddingGateway>empty, Optional::<LlmTranscriptionGateway>empty,
-                Optional::<LlmSpeechGateway>empty, () -> Optional.of(registry));
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(tests,
-                        new ReadCheckedLlmConfigService(stored, () -> registry.find(AccessGuard.class))))
+        LlmConfigApiService tests = new LlmConfigApiService(
+                new ReadCheckedLlmConfigService(stored, () -> registry.find(AccessGuard.class)),
+                new LlmConfigTestService(mock(DefaultLlmChatGateway.class), RegistryRuntime.over(registry)));
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(tests))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 
@@ -110,11 +108,11 @@ class ReadAccessOverRestTest {
         SkillRepository stored = new InMemorySkillRepository(ScopeSupplier.local());
         Skill secret = stored.save(Skill.create("secret", "Hides.", "Hide.", List.of()));
         stored.save(Skill.create("open", "Shows.", "Show.", List.of()));
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillEditingService(
-                        new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED), Optional::empty),
-                        AgentApiControllerAgentTest.JSON))
-                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
-                        new CurrentCaller(Optional::empty, false, UserId.of("dev").value())))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillApiService(
+                        new SkillEditingService(new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED),
+                                RegistryRuntime.over(new DefaultPluginRegistry())),
+                        ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of("dev"))),
+                        AgentApiControllerAgentTest.JSON)))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/skills")).andExpect(status().isOk())

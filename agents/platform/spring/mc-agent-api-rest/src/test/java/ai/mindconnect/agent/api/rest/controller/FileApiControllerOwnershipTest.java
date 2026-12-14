@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.file.FileApiService;
+import ai.mindconnect.agent.api.service.file.ReadableFileService;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -49,8 +52,11 @@ class FileApiControllerOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
-        mvc = MockMvcBuilders.standaloneSetup(new FileApiController(store))
+        ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
+        store = new FilesystemFileStore(dir, scope, new JsonMapperFactory(List.of(new IdJsonModule())));
+        mvc = MockMvcBuilders.standaloneSetup(new FileApiController(new FileApiService(store,
+                        new ReadableFileService(store, scope))))
+                .addFilters(callers.binding(scope, new Namespace("test")))
                 // Spring's own JSON converter knows no module of the installation; the app's mapper does.
                 .setMessageConverters(new ResourceHttpMessageConverter(), new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(new JsonMapperFactory(List.of(new IdJsonModule(), new JavaTimeModule())).create()))

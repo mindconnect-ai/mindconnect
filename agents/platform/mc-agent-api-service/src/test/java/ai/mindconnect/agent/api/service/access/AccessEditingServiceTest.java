@@ -25,6 +25,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
@@ -44,14 +45,21 @@ class AccessEditingServiceTest {
     /** The access management of each namespace asked for, kept in memory; only "acme" exists. */
     private final Map<Namespace, Kept> kept = new LinkedHashMap<>();
     private final List<Scope> asked = new ArrayList<>();
-    private final AccessEditingService service = new AccessEditingService(runtime(), () -> Scope.of(Namespace.DEFAULT, CAROL));
+    private final AccessEditingService service = new AccessEditingService(runtime());
 
     private LocalManagementRuntime runtime() {
+        ScopeSupplier home = ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, CAROL));
         return (LocalManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) -> {
-                    Scope scope = (Scope) args[0];
+                    if (method.getName().equals("scopeSupplier")) {
+                        return home;
+                    }
+                    Scope scope = args == null ? home.get() : (Scope) args[0];
                     asked.add(scope);
                     Kept access = kept.computeIfAbsent(scope.namespace(), Kept::new);
+                    if (args == null) {
+                        return access;
+                    }
                     return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ManagementRuntime.class},
                             (scoped, call, none) -> access);
                 });

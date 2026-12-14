@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.api.service.connection;
 
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import ai.mindconnect.agent.UserId;
@@ -16,7 +20,6 @@ import ai.mindconnect.user.domain.NotificationLevel;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
 
-import java.util.function.Supplier;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,9 +82,7 @@ class ConnectionSetupCheckTest {
     @Test
     void a_host_that_keeps_no_connections_asks_for_none() {
         // Nowhere to attach one: a notice would be a request nobody can fulfil.
-        ToolConnectionService without = new ToolConnectionService(provider(registry(EMAIL)), provider((ConnectionService) null), null);
-        UserSetupService setup = new UserSetupService(List.of(new ConnectionSetupCheck(without)),
-                provider(notifications));
+        UserSetupService setup = setup((ConnectionService) null, EMAIL);
 
         assertThat(setup.refreshSetupNotices(ALICE)).isZero();
         assertThat(notifications.open(ALICE)).isEmpty();
@@ -96,8 +97,18 @@ class ConnectionSetupCheckTest {
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private UserSetupService setup(ConnectionSpec... specs) {
-        ToolConnectionService connections = new ToolConnectionService(provider(registry(specs)), provider(service), null);
-        return new UserSetupService(List.of(new ConnectionSetupCheck(connections)), provider(notifications));
+        return setup(service, specs);
+    }
+
+    private UserSetupService setup(ConnectionService kept, ConnectionSpec... specs) {
+        PluginRegistry plugins = new DefaultPluginRegistry();
+        plugins.provide(ToolRegistry.class, () -> registry(specs));
+        if (kept != null) {
+            plugins.provide(ConnectionService.class, () -> kept);
+        }
+        plugins.provide(NotificationService.class, () -> notifications);
+        ManagementRuntime runtime = RegistryRuntime.over(plugins);
+        return new UserSetupService(runtime, new ToolConnectionService(runtime), "/admin/profile");
     }
 
     private static ToolRegistry registry(ConnectionSpec... specs) {
@@ -108,11 +119,6 @@ class ConnectionSetupCheckTest {
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return declared; }
         };
-    }
-
-    /** What a host hands out: {@code value}, empty for null. */
-    private static <T> Supplier<Optional<T>> provider(T value) {
-        return () -> Optional.ofNullable(value);
     }
 
 }

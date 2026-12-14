@@ -1,5 +1,13 @@
 package ai.mindconnect.agent.api.service.vectorstore;
 
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+
+import ai.mindconnect.agent.scope.Scope;
+
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+
+import ai.mindconnect.agent.api.service.RegistryRuntime;
+
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 
 import ai.mindconnect.agent.scope.Namespace;
@@ -43,16 +51,18 @@ class VectorStoreApiServiceIngestTest {
                 new ByteArrayInputStream("secret".getBytes(StandardCharsets.UTF_8)), "alice");
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
-        VectorStoreApiService service = new VectorStoreApiService(Optional::<VectorStoreService>empty,
-                () -> Optional.of(files), dir.resolve("tools").toString(), Optional::<DocumentTextReader>empty,
-                new IngestionWorkflowService(Optional::<WorkflowDataRepository>empty,
-                        Optional::<ai.mindconnect.common.env.EnvVarResolver>empty, registry));
+        ManagementRuntime runtime = RegistryRuntime.over(registry);
+        ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(Scope.of(new Namespace("test"), UserId.of("bob")));
+        VectorStoreApiService service = new VectorStoreApiService(runtime, new VectorStoreEditingService(runtime),
+                new VectorStoreContentService(runtime), new VectorStoreIngestionService(runtime, files,
+                new VectorStoreUploadSpool(dir.resolve("tools").toString()), Optional.empty(),
+                new IngestionWorkflowService(runtime, Optional.empty())), scope);
 
-        assertThatThrownBy(() -> service.ingestStoredFile("handbook", alices.id().value(), UserId.of("bob")))
+        assertThatThrownBy(() -> service.ingest("handbook", alices.id().value()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No such file");
-        // Alice's own file passes the check and goes on to the stores — which this host has none of.
-        assertThatThrownBy(() -> service.ingestStoredFile("handbook", alices.id().value(), UserId.of("alice")))
+        assertThatThrownBy(() -> scope.callIn(Scope.of(new Namespace("test"), UserId.of("alice")),
+                () -> service.ingest("handbook", alices.id().value())))
                 .isInstanceOf(NotConfiguredException.class);
     }
 }
