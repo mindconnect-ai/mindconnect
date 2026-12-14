@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.agent.api.service.file.FileApiService;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
@@ -51,13 +50,8 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    ReadableFileService readableFileService(FileStore fileStore, LocalManagementRuntime runtime) {
-        return new ReadableFileService(fileStore, runtime.scopeSupplier());
-    }
-
-    @Bean
-    FileApiService fileApiService(FileStore fileStore, ReadableFileService readableFileService) {
-        return new FileApiService(fileStore, readableFileService);
+    FileApiService fileApiService(FileStore fileStore, LocalManagementRuntime runtime) {
+        return new FileApiService(fileStore, runtime.scopeSupplier());
     }
 
     @Bean
@@ -103,6 +97,6 @@ public class ApiServiceConfig {
     @Bean
     VectorStoreApiService vectorStoreApiService(LocalManagementRuntime runtime, VectorStoreEditingService editing,
                                                 VectorStoreContentService content, VectorStoreIngestionService ingestion) {
-        return new VectorStoreApiService(runtime, editing, content, ingestion, runtime.scopeSupplier());
+        return new VectorStoreApiService(runtime, editing, content, ingestion);
     }
 }

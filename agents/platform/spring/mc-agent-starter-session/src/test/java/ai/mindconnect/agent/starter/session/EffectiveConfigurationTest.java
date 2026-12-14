@@ -115,6 +115,6 @@ class EffectiveConfigurationTest {
                 });
     }
 
-    /** The file store a file installation keeps its uploads in when no backend is named. */
-    private static final String FILE_STORE = "FilesystemFileStore";
+    /** The file store as the access plugin hands it out; its backend is the setting {@code fileStoreBackend}. */
+    private static final String FILE_STORE = "AccessCheckedFileStore";
 }

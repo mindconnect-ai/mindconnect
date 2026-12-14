@@ -4,7 +4,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
@@ -29,8 +28,8 @@ import ai.mindconnect.taskqueue.TaskQueue;
 public class SessionServiceConfig {
 
     @Bean
-    SessionApiService sessionApiService(LocalManagementRuntime runtime, ReadableFileService readableFileService) {
-        return new SessionApiService(runtime, runtime.scopeSupplier(), readableFileService);
+    SessionApiService sessionApiService(LocalManagementRuntime runtime, FileStore fileStore) {
+        return new SessionApiService(runtime, runtime.scopeSupplier(), fileStore);
     }
 
     @Bean
@@ -65,9 +64,9 @@ public class SessionServiceConfig {
     SessionFileApiService sessionFileApiService(LocalManagementRuntime runtime,
                                                 SessionAttachmentService sessionAttachmentService,
                                                 SessionChatStoreService chatStore,
-                                                ReadableFileService readableFileService) {
+                                                FileStore fileStore) {
         return new SessionFileApiService(runtime, runtime.scopeSupplier(), sessionAttachmentService, chatStore,
-                readableFileService);
+                fileStore);
     }
 
     @Bean

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.filestore.port.out.FileStore;
+
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
@@ -32,7 +34,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -244,7 +245,7 @@ class SessionApiControllerOwnershipTest {
     private MockMvc overTheFixture(SessionFixture sessions) {
         org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
         return MockMvcBuilders.standaloneSetup(new SessionApiController(new SessionApiService(sessions.runtime(),
-                        sessions.runtime().scopeSupplier(), (ReadableFileService) null), new RunningTurnApiService(sessions.runtime()),
+                        sessions.runtime().scopeSupplier(), (FileStore) null), new RunningTurnApiService(sessions.runtime()),
                         new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();

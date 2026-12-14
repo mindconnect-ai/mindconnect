@@ -115,7 +115,7 @@ class VectorStoreApiControllerOwnershipTest {
         return new VectorStoreApiService(runtime, new VectorStoreEditingService(runtime),
                 new VectorStoreContentService(runtime), new VectorStoreIngestionService(runtime,
                 registry.get(FileStore.class), new VectorStoreUploadSpool(dir.toString()), Optional.empty(),
-                new IngestionWorkflowService(runtime, Optional.empty())), runtime.scopeSupplier());
+                new IngestionWorkflowService(runtime, Optional.empty())));
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {

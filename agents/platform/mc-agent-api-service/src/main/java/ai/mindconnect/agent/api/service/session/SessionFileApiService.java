@@ -10,7 +10,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
+import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService.AttachResult;
 import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
@@ -18,6 +18,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.filestore.port.out.FileStore;
 
 /**
  * The files of a chat session in the REST API, one method per endpoint, on a handle the runtime opens for the
@@ -30,16 +31,16 @@ public class SessionFileApiService {
     private final ScopeSupplier scope;
     private final SessionAttachmentService attachmentService;
     private final SessionChatStoreService chatStore;
-    private final ReadableFileService readableFileService;
+    private final FileStore fileStore;
 
     public SessionFileApiService(ManagementRuntime runtime, ScopeSupplier scope,
                                  SessionAttachmentService attachmentService, SessionChatStoreService chatStore,
-                                 ReadableFileService readableFileService) {
+                                 FileStore fileStore) {
         this.runtime = runtime;
         this.scope = scope;
         this.attachmentService = attachmentService;
         this.chatStore = chatStore;
-        this.readableFileService = readableFileService;
+        this.fileStore = fileStore;
     }
 
     public AttachResult uploadAndAttach(SessionId sessionId, String name, String contentType, InputStream content)
@@ -49,7 +50,7 @@ public class SessionFileApiService {
 
     public Optional<AttachResult> attachExisting(SessionId sessionId, String fileId) {
         ManagedSessionHandle session = openForWriting(sessionId);
-        return readableFileService.find(fileId).map(stored -> attachmentService.attach(session, stored));
+        return FileApiService.fileIdOf(fileId).flatMap(fileStore::find).map(stored -> attachmentService.attach(session, stored));
     }
 
     public List<AttachedFile> listAttachments(SessionId sessionId) {

@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
@@ -61,13 +63,7 @@ final class TranscriptionWorkService {
 
         LlmTranscriptionGateway speech = transcriptionGateway()
                 .orElseThrow(() -> new IllegalStateException("This server has no speech-to-text gateway"));
-        if (fileStore.find(fileId).isEmpty()) {
-            throw new IllegalStateException("The recording is gone from the file store: " + fileId);
-        }
-        byte[] audio;
-        try (InputStream content = fileStore.content(fileId)) {
-            audio = content.readAllBytes();
-        }
+        byte[] audio = scope().callIn(Scope.system(scope().namespace()), () -> recording(fileId));
         String configName = payload.get("configName") == null
                 ? TranscriptionJob.DEFAULT_CONFIG_NAME : string(payload, "configName");
         LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(configName, audio,
@@ -81,6 +77,20 @@ final class TranscriptionWorkService {
         log.info("Transcription job {} done ({} characters)", taskId,
                 result.text() == null ? 0 : result.text().length());
         return TaskOutcome.done(objectMapper.writeValueAsString(result));
+    }
+
+    /** Read as the system: the queue runs the job for nobody, and who asked was checked when it was queued. */
+    private byte[] recording(FileId fileId) throws Exception {
+        if (fileStore.find(fileId).isEmpty()) {
+            throw new IllegalStateException("The recording is gone from the file store: " + fileId);
+        }
+        try (InputStream content = fileStore.content(fileId)) {
+            return content.readAllBytes();
+        }
+    }
+
+    private ScopeSupplier scope() {
+        return runtime.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
     }
 
     private Optional<LlmTranscriptionGateway> transcriptionGateway() {

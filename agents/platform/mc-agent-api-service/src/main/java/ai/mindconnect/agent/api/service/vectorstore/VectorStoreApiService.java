@@ -8,7 +8,6 @@ import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Entry;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -40,13 +39,10 @@ public class VectorStoreApiService {
     private final VectorStoreEditingService editing;
     private final VectorStoreContentService content;
     private final VectorStoreIngestionService ingestion;
-    private final ScopeSupplier scope;
 
     public VectorStoreApiService(ManagementRuntime runtime, VectorStoreEditingService editing,
-                                 VectorStoreContentService content, VectorStoreIngestionService ingestion,
-                                 ScopeSupplier scope) {
+                                 VectorStoreContentService content, VectorStoreIngestionService ingestion) {
         this.runtime = runtime;
-        this.scope = scope;
         this.editing = editing;
         this.content = content;
         this.ingestion = ingestion;
@@ -108,7 +104,7 @@ public class VectorStoreApiService {
      * @throws IllegalArgumentException for no such file, or one the caller may not read
      */
     public String ingest(String storeName, String fileId) throws IOException {
-        return ingestion.ingestStoredFile(storeName, fileId, scope.get().user());
+        return ingestion.ingestStoredFile(storeName, fileId);
     }
 
     /**

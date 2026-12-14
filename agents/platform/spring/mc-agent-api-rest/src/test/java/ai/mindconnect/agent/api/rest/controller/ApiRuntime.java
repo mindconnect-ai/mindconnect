@@ -5,7 +5,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.service.file.FileApiService;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
@@ -99,12 +98,8 @@ final class ApiRuntime implements AutoCloseable {
         return runtime.get(FileStore.class);
     }
 
-    ReadableFileService readableFileService() {
-        return new ReadableFileService(fileStore(), runtime.scopeSupplier());
-    }
-
     SessionApiController sessionController() {
-        return new SessionApiController(new SessionApiService(runtime, runtime.scopeSupplier(), readableFileService()),
+        return new SessionApiController(new SessionApiService(runtime, runtime.scopeSupplier(), fileStore()),
                 new RunningTurnApiService(runtime), new SessionSse(runtime, new TurnFrameStream(registry), HostJson.MAPPER));
     }
 
@@ -117,7 +112,7 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     FileApiController fileController() {
-        return new FileApiController(new FileApiService(fileStore(), readableFileService()));
+        return new FileApiController(new FileApiService(fileStore(), runtime.scopeSupplier()));
     }
 
     SessionFileApiController sessionFileController() {
@@ -127,7 +122,7 @@ final class ApiRuntime implements AutoCloseable {
                 new SessionFileIngestionService(fileStore(), new IngestionWorkflowService(runtime, Optional.empty()),
                         spool), chatStore);
         return new SessionFileApiController(new SessionFileApiService(runtime, runtime.scopeSupplier(), attachmentService,
-                chatStore, readableFileService()));
+                chatStore, fileStore()));
     }
 
     MemoryApiController memoryController() {

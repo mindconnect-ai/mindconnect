@@ -62,19 +62,19 @@ public class VectorStoreIngestionService {
     public String ingestUpload(String storeName, String fileName, String contentType, InputStream content,
                                UserId uploader) throws IOException {
         StoredFile stored = fileStore.save(fileName, contentType, content, uploader.value());
-        return ingestStoredFile(storeName, stored.id().value(), uploader);
+        return ingestStoredFile(storeName, stored.id().value());
     }
 
     /**
-     * A file {@code reader} may read ({@link StoredFile#readableBy}), indexed once under its id and only listed where
-     * it is indexed already. Anyone else's file is reported like a missing one: ingesting it would put its content
-     * into a store the reader can search.
+     * A file the runtime's file store shows the caller, indexed once under its id and only listed where it is indexed
+     * already. Anyone else's file is unknown to the store: ingesting it would put its content into a store the caller
+     * can search.
      *
-     * @throws IllegalArgumentException for no such file, or one the reader may not read
+     * @throws IllegalArgumentException for no such file, or one the caller may not read
      * @throws NotConfiguredException   without vector stores
      */
-    public String ingestStoredFile(String storeName, String fileId, UserId reader) throws IOException {
-        StoredFile stored = fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(reader.value()))
+    public String ingestStoredFile(String storeName, String fileId) throws IOException {
+        StoredFile stored = fileStore.find(FileId.of(fileId))
                 .orElseThrow(() -> new IllegalArgumentException("No such file: " + fileId));
         Path target = spoolPath(storeName, Optional.ofNullable(stored.name()).orElse("upload.bin"));
         try (InputStream content = fileStore.content(stored.id())) {

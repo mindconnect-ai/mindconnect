@@ -8,7 +8,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -16,6 +15,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
+import ai.mindconnect.filestore.port.out.FileStore;
 
 /**
  * The sessions of the REST API, one runtime call per endpoint for whoever is bound on the thread; the runtime checks
@@ -31,10 +31,10 @@ public class SessionApiService {
     private final MessagePartService messagePartService;
     private final SessionListingService listing;
 
-    public SessionApiService(ManagementRuntime runtime, ScopeSupplier scope, ReadableFileService readableFileService) {
+    public SessionApiService(ManagementRuntime runtime, ScopeSupplier scope, FileStore fileStore) {
         this.runtime = runtime;
         this.scope = scope;
-        this.messagePartService = new MessagePartService(readableFileService);
+        this.messagePartService = new MessagePartService(fileStore);
         this.listing = new SessionListingService(runtime);
     }
 
