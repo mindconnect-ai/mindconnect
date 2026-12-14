@@ -1,0 +1,103 @@
+package ai.mindconnect.agent.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.ClassUtils;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.namespace.port.out.UserEmailResolver;
+import ai.mindconnect.plugin.PluginRegistry;
+
+/**
+ * The real app, started: of the runtime, the context holds the runtime, its registry and its scope
+ * supplier, and nothing else of what the runtime provides — every service is asked of the runtime. A bean
+ * of a type the registry provides is one of the runtime's services lifted into the context, unless it is
+ * listed here: Spring's mapper, which Spring itself wants, or a bean the application hands the runtime.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
+        "mindconnect.auth.enabled=false",
+        // On all interfaces, a process listening on 127.0.0.1 with the same port would get the requests.
+        "server.address=127.0.0.1"
+})
+class TheRuntimeIsThreeBeansTest {
+
+    /** The domain side of the context. */
+    private static final Set<Class<?>> RUNTIME = Set.of(LocalManagementRuntime.class, ThreadBoundScopeSupplier.class,
+            PluginRegistry.class);
+
+    /** Of a type the registry provides, but no service of the runtime lifted into the context. */
+    private static final Set<Class<?>> NOT_THE_RUNTIMES = Set.of(
+            // Spring's mapper is the runtime's: Spring MVC and Jackson want it as a bean.
+            ObjectMapper.class, JsonMapperFactory.class,
+            // The namespaces' address book, which the application hands the runtime and may replace.
+            UserEmailResolver.class,
+            // The key stored secrets are encrypted with: the application's, which the runtime takes up.
+            SecretCipher.class);
+
+    @DynamicPropertySource
+    static void tempDataDir(DynamicPropertyRegistry registry) {
+        try {
+            var dir = Files.createTempDirectory("mc-three-beans-test");
+            registry.add("mindconnect.data.base-dir", dir::toString);
+            registry.add("mindconnect.tools.base-dir", dir::toString);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Autowired
+    ConfigurableApplicationContext context;
+
+    @Test
+    void the_runtime_is_three_beans_and_no_service_of_it_is_one() {
+        PluginRegistry registry = context.getBean(PluginRegistry.class);
+        List<String> runtime = new ArrayList<>();
+        List<String> services = new ArrayList<>();
+        for (String name : context.getBeanDefinitionNames()) {
+            if (!context.getBeanFactory().isSingleton(name)) {
+                continue;
+            }
+            Class<?> type = context.getBean(name).getClass();
+            if (RUNTIME.stream().anyMatch(own -> own.isAssignableFrom(type))) {
+                runtime.add(name);
+            } else if (NOT_THE_RUNTIMES.stream().noneMatch(listed -> listed.isAssignableFrom(type))
+                    && providedBy(registry, type)) {
+                services.add(name + " (" + type.getName() + ")");
+            }
+        }
+        assertThat(runtime).containsExactlyInAnyOrder("managementRuntime", "scopeSupplier", "pluginRegistry");
+        assertThat(services).as("services of the runtime that are beans").isEmpty();
+        assertThat(NOT_THE_RUNTIMES).as("each listed one is a bean the registry provides, so the check sees it")
+                .allSatisfy(listed -> assertThat(context.getBeansOfType(listed).values())
+                        .singleElement().matches(bean -> providedBy(registry, bean.getClass())));
+    }
+
+    /** Whether the registry provides the type, a superclass or an interface of it. */
+    private static boolean providedBy(PluginRegistry registry, Class<?> type) {
+        for (Class<?> superclass = type; superclass != null; superclass = superclass.getSuperclass()) {
+            if (registry.provides(superclass)) {
+                return true;
+            }
+        }
+        return ClassUtils.getAllInterfacesForClassAsSet(type).stream().anyMatch(registry::provides);
+    }
+}
