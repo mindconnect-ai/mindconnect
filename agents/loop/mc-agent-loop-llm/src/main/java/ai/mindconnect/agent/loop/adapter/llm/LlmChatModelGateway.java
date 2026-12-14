@@ -114,7 +114,7 @@ public final class LlmChatModelGateway implements ModelGateway {
             if (cancelRequested.getAsBoolean()) {
                 return answer.interrupted();
             }
-            chat.chatStreaming(gatewayRequest(turnId, prompt), answer::accept, cancellation, reported::add);
+            chat.chatStreaming(gatewayRequest(turnId, sessionId, prompt), answer::accept, cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that
             // was told to stop it is the expected end, and what arrived
@@ -182,8 +182,8 @@ public final class LlmChatModelGateway implements ModelGateway {
         return model == null ? Optional.empty() : configurations.apply(model);
     }
 
-    private LlmChatGatewayRequest gatewayRequest(TurnId turnId, LlmPrompt prompt) {
-        MediaParts mediaParts = new MediaParts(media, configuration(prompt.modelSettings()).orElse(null), turnId,
+    private LlmChatGatewayRequest gatewayRequest(TurnId turnId, SessionId sessionId, LlmPrompt prompt) {
+        MediaParts mediaParts = new MediaParts(media, sessionId, configuration(prompt.modelSettings()).orElse(null), turnId,
                 prompt.tools());
         return LlmChatGatewayRequestMapper.request(prompt, defaultConfig, mediaParts);
     }

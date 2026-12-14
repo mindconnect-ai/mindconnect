@@ -3,7 +3,6 @@ package ai.mindconnect.agent.chat.ui.file;
 import java.util.Map;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
@@ -14,6 +13,7 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -50,15 +50,13 @@ public class ChatFileUiService {
     private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
     private final ChatComposer composer;
-    private final ChatFileAccess fileAccess;
 
     public ChatFileUiService(SessionAttachmentService attachmentService, SessionManagement sessionManagement,
-                             SessionOwnership ownership, ChatComposer composer, ChatFileAccess fileAccess) {
+                             SessionOwnership ownership, ChatComposer composer) {
         this.attachmentService = attachmentService;
         this.sessionManagement = sessionManagement;
         this.ownership = ownership;
         this.composer = composer;
-        this.fileAccess = fileAccess;
     }
 
     @UiGet("/attach-dialog")
@@ -108,10 +106,11 @@ public class ChatFileUiService {
 
     @UiGet(value = "/chat-files/{fileId}/content", download = true)
     public UiResponse content(String sessionId, String fileId, @UiValue UserId user) {
-        return fileAccess.find(SessionId.of(sessionId), user, fileId)
+        return OwnedChat.answer(ownership, sessionId, user, session -> attachmentService
+                .findFile(session.id(), FileId.of(fileId))
                 .<UiResponse>map(file -> UiResponse.file(file.name(), file.contentType(), file.size(),
-                        () -> fileAccess.content(file)).inline().cacheFor(Duration.ofHours(1)))
-                .orElseGet(UiResponse::notFound);
+                        () -> attachmentService.getContent(session.id(), file.id())).inline().cacheFor(Duration.ofHours(1)))
+                .orElseGet(UiResponse::notFound));
     }
 
     @UiGet(value = "/tool-results/{messageId}", download = true)

@@ -2,6 +2,8 @@ package ai.mindconnect.agent.management.attachment;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
@@ -11,6 +13,8 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -27,7 +31,8 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
  * {@link SessionAttachmentService} on the registry's file store and sessions, for whoever the current work runs for.
  * Attaching a stored file is a copy into the session's own directory ({@link SessionUploadCopyService}), ingestion
  * into the session's vector store ({@link SessionFileIngestionService}), and the tools to reach both switched on
- * ({@link AttachmentToolActivationService}); what the store holds is read with {@link SessionChatStoreService}.
+ * ({@link AttachmentToolActivationService}); what the store holds is read with {@link SessionChatStoreService}. A
+ * file the session refers to is read as the system, once the reference is found.
  */
 final class DefaultSessionAttachmentService implements SessionAttachmentService {
 
@@ -78,6 +83,42 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     @Override
     public Map<String, Long> getIndexedChunks(SessionId sessionId) {
         return chatStore.indexedChunks(sessionManagement().getSession(sessionId));
+    }
+
+    @Override
+    public Optional<StoredFile> findFile(SessionId sessionId, FileId fileId) {
+        return refersTo(sessionId, fileId) ? scope().callAsSystem(() -> fileStore.find(fileId)) : Optional.empty();
+    }
+
+    @Override
+    public InputStream getContent(SessionId sessionId, FileId fileId) throws IOException {
+        if (!refersTo(sessionId, fileId)) {
+            throw new NoSuchFileException(fileId.value());
+        }
+        try {
+            return scope().callAsSystem(() -> {
+                try {
+                    return fileStore.content(fileId);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
+    private boolean refersTo(SessionId sessionId, FileId fileId) {
+        ManagedSession session = sessionManagement().getSession(sessionId);
+        String id = fileId.value();
+        if (session.attachments().stream().anyMatch(attached -> attached.id().filter(id::equals).isPresent())) {
+            return true;
+        }
+        return sessionManagement().getMessages(sessionId).stream()
+                .flatMap(message -> message.message().content().stream())
+                .map(part -> part instanceof ContentPart.Image image ? image.source()
+                        : part instanceof ContentPart.Document document ? document.source() : null)
+                .anyMatch(source -> source instanceof MediaSource.FileId file && id.equals(file.fileId()));
     }
 
     /** A failure is logged as well: the chat shows it as a toast, which is gone once it fades. */

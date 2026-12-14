@@ -16,8 +16,10 @@ import ai.mindconnect.filestore.domain.StoredFile;
  * {@link SessionAttachmentPlugin} offers it where the runtime has a file store; vector stores are optional, without
  * them attaching a document reports a failed {@link AttachResult}.
  *
- * <p>Who may attach to which session is decided by the access plugin, where one is installed: attaching and
- * detaching need {@code WRITE} on the session, reading what it holds {@code READ}.
+ * <p>A file the session refers to, as an attachment or in a message, may be read by whoever may read the session,
+ * whoever owns the file; a file it does not refer to is not reached this way. Who may attach to which session is
+ * decided by the access plugin, where one is installed: attaching and detaching need {@code WRITE} on the session,
+ * reading what it holds {@code READ}.
  */
 public interface SessionAttachmentService {
 
@@ -55,4 +57,20 @@ public interface SessionAttachmentService {
      * @throws IllegalArgumentException if there is no such session
      */
     Map<String, Long> getIndexedChunks(SessionId sessionId);
+
+    /**
+     * A stored file the session refers to, as an attachment or in a message.
+     *
+     * @return empty for a file the session does not refer to or that is gone
+     * @throws IllegalArgumentException if there is no such session
+     */
+    Optional<StoredFile> findFile(SessionId sessionId, FileId fileId);
+
+    /**
+     * The content of a stored file the session refers to ({@link #findFile}); the caller closes it.
+     *
+     * @throws java.nio.file.NoSuchFileException for a file the session does not refer to or that is gone
+     * @throws IllegalArgumentException          if there is no such session
+     */
+    InputStream getContent(SessionId sessionId, FileId fileId) throws IOException;
 }

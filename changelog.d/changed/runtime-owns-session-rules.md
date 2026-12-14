@@ -15,3 +15,8 @@
   `SessionAttachmentPlugin` on the file store) attaches, detaches and lists a session's files and cleans up after a
   deleted session; the access plugin asks write rights to attach or detach,
   read rights to list. REST, chat and the Responses API call it.
+- **agents:** **a session's files are readable by its readers:** a file a
+  session refers to (attachment or message part) is read through
+  `SessionAttachmentService.findFile`/`getContent` by whoever may read the
+  session; the chat UI and the model's media reader use it. `MediaReader.read`
+  now names the session. The file store itself still hands out own files only.
