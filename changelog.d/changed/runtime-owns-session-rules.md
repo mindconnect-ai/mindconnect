@@ -36,3 +36,7 @@
   (`mc-llm-gateway`, provided by `LlmGatewayPlugin`) runs the chat, embedding,
   transcription and speech tests; the access plugin asks `USE` on the config.
   REST and the admin UI get it from the runtime.
+- **vector stores:** **index passwords and ingestion belong to the runtime:**
+  `VectorStoreEditingService` (`mc-agent-management`, `VectorStoreEditingPlugin`)
+  masks index passwords, ingests stored files and uploads (workflow or direct)
+  and removes members over the checked store service and file store.

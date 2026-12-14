@@ -88,6 +88,8 @@ class AccessPluginCoverageTest {
                     "made on the decorated AgentManagement"),
             Map.entry("ai.mindconnect.agent.management.skill.SkillEditingService",
                     "made on the decorated SkillRepository; a user's own files are read for that user alone"),
+            Map.entry("ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService",
+                    "made on the decorated VectorStoreService and FileStore"),
             Map.entry("ai.mindconnect.agent.management.port.out.AgentRepository",
                     "the store below AgentManagement: lists filtered in the query, writes through the management"),
             Map.entry("ai.mindconnect.agent.session.port.out.SessionRepository",

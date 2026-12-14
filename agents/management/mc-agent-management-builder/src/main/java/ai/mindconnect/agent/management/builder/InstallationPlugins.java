@@ -9,6 +9,7 @@ import ai.mindconnect.agent.management.agent.AgentEditingPlugin;
 import ai.mindconnect.agent.management.plugin.ManagementPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.management.skill.SkillEditingPlugin;
+import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingPlugin;
 import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
@@ -50,7 +51,8 @@ final class InstallationPlugins {
         // Sessions in memory, kept a day unless set otherwise.
         Duration sessionRetention = settingService.get(PersistenceSetting.class, "sessions").kind() == Persistence.MEMORY
                 ? SessionRetentionPlugin.IN_MEMORY_RETENTION : Duration.ZERO;
-        plugins.addAll(List.of(new ManagementPlugin(), new AgentEditingPlugin(), new SkillEditingPlugin(), new AccessPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
+        plugins.addAll(List.of(new ManagementPlugin(), new AgentEditingPlugin(), new SkillEditingPlugin(),
+                new VectorStoreEditingPlugin(), new AccessPlugin(), new SessionRetentionPlugin(sessionRetention), new AttachmentPlugin(), new ToolResultPlugin(),
                 new TodoPlugin(), new UserMemoryPlugin()));
         if (files) {
             // A turn waiting for an answer outlives the process.

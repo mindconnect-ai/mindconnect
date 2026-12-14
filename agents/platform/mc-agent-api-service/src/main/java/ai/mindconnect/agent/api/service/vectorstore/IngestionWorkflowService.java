@@ -17,20 +17,15 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
 
 /**
- * Runs a store's ingestion workflow for one upload into the store, or for one file attached to a chat: the
- * runtime's {@link IngestionWorkflow}, which the REST configuration hands the registry.
- * The workflow engine is optional in a host application: without it a run throws
- * {@link NotConfiguredException}.
- *
- * <p>The store's template, which only the namespace's managers write, is the authority for the workflow it
- * names: whoever may write into the store ingests through it and needs no right on the workflow. So the
- * workflow is read from the runtime's own store, which asks no guard, not from the checked one the host
- * hands its beans; the host's store is asked only where the runtime has none.
+ * The runtime's {@link IngestionWorkflow} on the workflow engine, which the REST configuration hands the registry:
+ * runs a store's ingestion workflow for one file taken into the store or attached to a chat, and throws
+ * {@link NotConfiguredException} without the engine. The store's template, which only the namespace's managers
+ * write, is the authority for the workflow it names, so the workflow is read from the runtime's own store, which
+ * asks no guard, and from the host's only where the runtime has none.
  */
 public class IngestionWorkflowService implements IngestionWorkflow {
 
     private final ManagementRuntime runtime;
-    /** The host's own workflow store, for a runtime that holds none. */
     private final Optional<WorkflowDataRepository> hostWorkflowStore;
 
     public IngestionWorkflowService(ManagementRuntime runtime, Optional<WorkflowDataRepository> hostWorkflowStore) {
@@ -38,7 +33,7 @@ public class IngestionWorkflowService implements IngestionWorkflow {
         this.hostWorkflowStore = hostWorkflowStore;
     }
 
-    /** Runs {@code workflowName} with {@code params}; the outcome as a human-readable line. */
+    @Override
     public String run(String workflowName, Map<String, Object> params) {
         return summarize(execute(workflowName, params, Map.of(WorkflowContext.STORED_WORKFLOW_ID, workflowName)));
     }
@@ -64,12 +59,6 @@ public class IngestionWorkflowService implements IngestionWorkflow {
                 .executeWorkflow(workflow, params, context);
     }
 
-    /**
-     * The ingestion workflow stored under {@code workflowName}, whoever asks.
-     *
-     * @throws NotConfiguredException without a workflow engine
-     * @throws IllegalStateException  where no such workflow is stored
-     */
     private WorkflowData workflow(String workflowName) {
         WorkflowDataRepository repository = runtimeWorkflowStore()
                 .or(() -> hostWorkflowStore)
@@ -82,7 +71,6 @@ public class IngestionWorkflowService implements IngestionWorkflow {
         return runtime.find(WorkflowDataRepository.class);
     }
 
-    /** The installation's environment variables; the process's where it has none of its own. */
     private EnvVarResolver environment() {
         return runtime.find(EnvVarResolver.class).orElseGet(EnvVarResolver::system);
     }
@@ -91,12 +79,10 @@ public class IngestionWorkflowService implements IngestionWorkflow {
         return runtime.get(JsonMapperFactory.class);
     }
 
-    /** Human-readable outcome of an ingestion-workflow run. */
     static String summarize(WorkflowResult result) {
         if (!result.isSuccess()) {
             return "failed — " + result.failureMessage();
         }
-        // The seed workflow assigns vector_upsert's confirmation to 'result'.
         Object confirmation = result.getInstance().getVariableScope().getVariableValue("result");
         return confirmation == null ? "ingested" : String.valueOf(confirmation);
     }

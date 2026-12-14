@@ -13,17 +13,12 @@ import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.agent.management.attachment.IngestionWorkflow;
-import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /**
@@ -61,32 +56,12 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    VectorStoreIngestionService vectorStoreIngestionService(ManagementRuntime runtime, FileStore fileStore,
-                                                            VectorStoreUploadSpool spool,
-                                                            ObjectProvider<DocumentTextReader> documentReader,
-                                                            IngestionWorkflowService ingestionWorkflow) {
-        return new VectorStoreIngestionService(runtime, fileStore, spool,
-                Optional.ofNullable(documentReader.getIfAvailable()), ingestionWorkflow);
-    }
-
-    @Bean
-    VectorStoreUploadSpool vectorStoreUploadSpool(PluginRegistry registry) {
-        return VectorStoreUploadSpool.of(registry);
-    }
-
-    @Bean
-    VectorStoreEditingService vectorStoreEditingService(ManagementRuntime runtime) {
-        return new VectorStoreEditingService(runtime);
-    }
-
-    @Bean
     VectorStoreContentService vectorStoreContentService(ManagementRuntime runtime) {
         return new VectorStoreContentService(runtime);
     }
 
     @Bean
-    VectorStoreApiService vectorStoreApiService(LocalManagementRuntime runtime, VectorStoreEditingService editing,
-                                                VectorStoreContentService content, VectorStoreIngestionService ingestion) {
-        return new VectorStoreApiService(runtime, editing, content, ingestion);
+    VectorStoreApiService vectorStoreApiService(LocalManagementRuntime runtime, VectorStoreContentService content) {
+        return new VectorStoreApiService(runtime, content);
     }
 }

@@ -48,6 +48,7 @@ project-agents ai.mindconnect.agent.session.directory.ProjectAgentPlugin
 management ai.mindconnect.agent.management.plugin.ManagementPlugin
 agent-editing ai.mindconnect.agent.management.agent.AgentEditingPlugin
 skill-editing ai.mindconnect.agent.management.skill.SkillEditingPlugin
+vector-store-editing ai.mindconnect.agent.management.vectorstore.VectorStoreEditingPlugin
 access ai.mindconnect.namespace.access.plugin.AccessPlugin
 session-retention ai.mindconnect.agent.management.retention.SessionRetentionPlugin
 attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
@@ -81,6 +82,7 @@ ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-reten
 ai.mindconnect.agent.management.service.SessionLifecycle <- management
 ai.mindconnect.agent.management.skill.SkillEditingService <- skill-editing
 ai.mindconnect.agent.management.skill.port.out.SkillRepository <- skill-repository-file
+ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService <- vector-store-editing
 ai.mindconnect.agent.migration.MigrationLog <- migrations-file
 ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-file

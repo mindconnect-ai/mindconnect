@@ -3,7 +3,6 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -26,15 +25,12 @@ import java.util.Map;
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreTemplateUiService {
 
-    private final VectorStoreEditingService editing;
     private final ManagementRuntime runtime;
     private final LlmConfigService llmConfigService;
     private final VectorStoreUiService overview;
 
-    public VectorStoreTemplateUiService(VectorStoreEditingService editing, ManagementRuntime runtime,
-                                        LlmConfigService llmConfigService,
+    public VectorStoreTemplateUiService(ManagementRuntime runtime, LlmConfigService llmConfigService,
                                         VectorStoreUiService overview) {
-        this.editing = editing;
         this.runtime = runtime;
         this.llmConfigService = llmConfigService;
         this.overview = overview;
@@ -112,10 +108,9 @@ public class VectorStoreTemplateUiService {
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
                 llmConfigService.getConfigs().stream().map(config -> config.name()).toList(),
-                editing.indexes().stream().map(i -> i.definition().name()).toList()).render();
+                vectorStoreService().findIndexes().stream().map(i -> i.definition().name()).toList()).render();
     }
 
-    /** @throws NotConfiguredException where the application has no vector stores */
     private VectorStoreService vectorStoreService() {
         return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
     }

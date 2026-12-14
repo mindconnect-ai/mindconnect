@@ -2,9 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
-import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -20,7 +17,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -112,10 +108,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     /** The service over the runtime's vector stores and file store, without an ingestion workflow. */
     private VectorStoreApiService service() {
-        return new VectorStoreApiService(runtime, new VectorStoreEditingService(runtime),
-                new VectorStoreContentService(runtime), new VectorStoreIngestionService(runtime,
-                registry.get(FileStore.class), new VectorStoreUploadSpool(dir.toString()), Optional.empty(),
-                new IngestionWorkflowService(runtime, Optional.empty())));
+        return new VectorStoreApiService(runtime, new VectorStoreContentService(runtime));
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {

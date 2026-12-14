@@ -2,8 +2,8 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -46,7 +46,7 @@ public class VectorIndexUiService {
 
     @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
-        return new VectorIndexFormPage(editing.index(name).orElse(null),
+        return new VectorIndexFormPage(editing.findIndex(name).orElse(null),
                 vectorStoreService().systemDatabase()).render();
     }
 
@@ -54,7 +54,7 @@ public class VectorIndexUiService {
     public UiPatch kindFields(Map<String, Object> raw) {
         var body = new FormBody(raw);
         String name = body.str("name") == null ? null : body.str("name").trim();
-        boolean passwordSet = name != null && editing.index(name)
+        boolean passwordSet = name != null && editing.findIndex(name)
                 .flatMap(i -> i.definition().password()).isPresent();
         return VectorIndexFormPage.kindFields(body, passwordSet, vectorStoreService().systemDatabase());
     }
@@ -97,7 +97,6 @@ public class VectorIndexUiService {
         return overview.overview("indexes");
     }
 
-    /** @throws NotConfiguredException where the application has no vector stores */
     private VectorStoreService vectorStoreService() {
         return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
     }

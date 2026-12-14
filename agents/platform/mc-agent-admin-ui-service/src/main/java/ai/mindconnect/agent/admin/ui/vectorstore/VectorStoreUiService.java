@@ -2,8 +2,8 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
@@ -18,13 +18,13 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
 import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 
@@ -46,18 +46,16 @@ public class VectorStoreUiService {
 
     private final VectorStoreEditingService editing;
     private final VectorStoreContentService content;
-    private final VectorStoreIngestionService ingestion;
     private final VectorStoreContents contents;
     private final FileUsageService fileUsage;
     private final ManagementRuntime runtime;
     private final CurrentCaller currentCaller;
 
     public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContentService content,
-                                VectorStoreIngestionService ingestion, VectorStoreContents contents,
-                                FileUsageService fileUsage, ManagementRuntime runtime, CurrentCaller currentCaller) {
+                                VectorStoreContents contents, FileUsageService fileUsage, ManagementRuntime runtime,
+                                CurrentCaller currentCaller) {
         this.editing = editing;
         this.content = content;
-        this.ingestion = ingestion;
         this.contents = contents;
         this.fileUsage = fileUsage;
         this.runtime = runtime;
@@ -75,7 +73,7 @@ public class VectorStoreUiService {
         List<IndexView> indexes = List.of();
         String indexesUnavailable = null;
         try {
-            indexes = editing.indexes();
+            indexes = editing.findIndexes();
         } catch (RuntimeException e) {
             indexesUnavailable = e.getMessage();
         }
@@ -103,7 +101,7 @@ public class VectorStoreUiService {
             return overview("stores");
         }
         return onStore(name, () -> {
-            editing.createStore(name, body.str("template"));
+            vectorStoreService().getOrCreate(name.trim(), VectorStoreSpec.of().withTemplate(body.str("template")));
             return overview("stores");
         });
     }
@@ -144,8 +142,7 @@ public class VectorStoreUiService {
             for (UiUploadedFile file : files) {
                 String fileName = file.name() == null ? "upload.bin" : file.name();
                 try (var content = file.content().open()) {
-                    message.append(ingestion.ingestUpload(name, fileName, file.contentType(), content,
-                            currentCaller.require())).append('\n');
+                    message.append(editing.ingest(name, fileName, file.contentType(), content)).append('\n');
                 } catch (Exception e) {
                     message.append(fileName).append(": failed — ").append(e.getMessage()).append('\n');
                 }
@@ -162,7 +159,7 @@ public class VectorStoreUiService {
     @UiDelete("/stores/{name}/files")
     public UiPage deleteFile(String name, @UiQuery(value = "file", required = true) String fileId) {
         return onStore(name, () -> {
-            content.removeEntry(name, fileId);
+            editing.removeMember(name, fileId);
             return detailPage(name, null).opening("search").render();
         });
     }
@@ -195,7 +192,7 @@ public class VectorStoreUiService {
     private VectorStoreDetailPage detailPage(String name, String entry) {
         VectorStore store = vectorStoreService().get(name);
         String indexName = store.indexName();
-        String location = editing.index(indexName).map(IndexView::location)
+        String location = editing.findIndex(indexName).map(IndexView::location)
                 .orElse("unknown (there is no index '" + indexName + "')");
         return new VectorStoreDetailPage(name, store.definition(), indexName, location,
                 entriesTable(name, null, 0), chunksTable(name, null, entry, 0));
@@ -236,7 +233,6 @@ public class VectorStoreUiService {
         }
     }
 
-    /** @throws NotConfiguredException where the application has no vector stores */
     private VectorStoreService vectorStoreService() {
         return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
     }

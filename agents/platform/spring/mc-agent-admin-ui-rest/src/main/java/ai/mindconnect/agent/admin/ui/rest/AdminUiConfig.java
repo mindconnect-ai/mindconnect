@@ -22,7 +22,6 @@ import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -56,7 +55,7 @@ public class AdminUiConfig {
     @Bean(destroyMethod = "close")
     AdminUi adminUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
                     WorkflowDataRepository workflowDataRepository,
-                    VectorStoreIngestionService vectorStoreIngestionService, CurrentCaller currentCaller,
+                    CurrentCaller currentCaller,
                     PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry, ObjectProvider<ExtensionAudit> extensionAudit,
@@ -72,7 +71,7 @@ public class AdminUiConfig {
                 extensionAudit.getIfAvailable(ExtensionAudit::clean),
                 Optional.ofNullable(contributionChecker.getIfAvailable()), menuContributions.orderedStream().toList());
         return new AdminUi(new AdminUiInput(runtime, llmConfigService, workflowDataRepository,
-                vectorStoreIngestionService, currentCaller, new ServletAdminRequest(),
+                currentCaller, new ServletAdminRequest(),
                 () -> registry.all(PluginTool.class), host, extensionInput));
     }
 
