@@ -37,12 +37,12 @@ public final class RuntimeToolInvoker implements ToolInvoker {
         // else the workflow user, who owns no chat.
         ToolCallScope caller = workflowCaller.of(scope)
                 .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
-        ToolRegistry tools = toolRegistry.get();
-        Tool tool = tools
+        ToolRegistry registry = toolRegistry.get();
+        Tool tool = registry
                 .resolve(binding, Optional.of(caller))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No tool named '" + toolName + "' is resolvable"
-                        + " (known: " + tools.knownToolNames() + ")"));
+                        + " (known: " + registry.knownToolNames() + ")"));
         return text(toolName, tool.execute(ToolCall.of("workflow", toolName, arguments)));
     }
 
