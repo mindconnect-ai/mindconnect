@@ -12,6 +12,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tools.vector.FileTextReader;
 import ai.mindconnect.filestore.domain.FileId;

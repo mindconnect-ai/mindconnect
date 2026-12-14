@@ -5,8 +5,6 @@ import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.chat.ui.component.ChatAttachmentsComponent;
@@ -14,6 +12,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
@@ -47,18 +46,15 @@ public class ChatFileUiService {
 
     private static final String TEXT = "text/plain;charset=UTF-8";
 
-    private final SessionAttachmentService sessionAttachmentService;
-    private final SessionChatStoreService sessionChatStoreService;
+    private final SessionAttachmentService attachmentService;
     private final SessionManagement sessionManagement;
     private final SessionOwnership ownership;
     private final ChatComposer composer;
     private final ChatFileAccess fileAccess;
 
-    public ChatFileUiService(SessionAttachmentService sessionAttachmentService,
-                             SessionChatStoreService sessionChatStoreService, SessionManagement sessionManagement,
+    public ChatFileUiService(SessionAttachmentService attachmentService, SessionManagement sessionManagement,
                              SessionOwnership ownership, ChatComposer composer, ChatFileAccess fileAccess) {
-        this.sessionAttachmentService = sessionAttachmentService;
-        this.sessionChatStoreService = sessionChatStoreService;
+        this.attachmentService = attachmentService;
         this.sessionManagement = sessionManagement;
         this.ownership = ownership;
         this.composer = composer;
@@ -78,7 +74,7 @@ public class ChatFileUiService {
         return OwnedChat.opened(ownership, sessionId, user, session -> {
             UiPatch patch = UiPatch.of();
             for (UiUploadedFile file : files) {
-                SessionAttachmentService.AttachResult result = upload(session, file, user);
+                SessionAttachmentService.AttachResult result = upload(session, file);
                 patch.toast(result.success()
                         ? UiToast.success(result.message()).title("File attached")
                         : UiToast.error(result.message()).title("Attach failed"));
@@ -89,9 +85,9 @@ public class ChatFileUiService {
         });
     }
 
-    private SessionAttachmentService.AttachResult upload(ManagedSessionHandle chat, UiUploadedFile file, UserId user) {
+    private SessionAttachmentService.AttachResult upload(ManagedSessionHandle chat, UiUploadedFile file) {
         try (InputStream content = file.content().open()) {
-            return sessionAttachmentService.upload(chat, file.name(), file.contentType(), content, user);
+            return attachmentService.upload(chat.sessionId(), file.name(), file.contentType(), content);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -101,7 +97,7 @@ public class ChatFileUiService {
     public UiResponse detach(String sessionId, @UiQuery(value = "name", required = true) String fileName,
                              @UiValue UserId user) {
         return OwnedChat.opened(ownership, sessionId, user, session -> {
-            sessionAttachmentService.detach(session, fileName);
+            attachmentService.detach(session.sessionId(), fileName);
             UiPatch patch = UiPatch.of();
             attachmentsPanels(session).forEach(patch::patch);
             return UiResponse.patch(patch
@@ -135,7 +131,7 @@ public class ChatFileUiService {
     private List<UiPatch.Operation> attachmentsPanels(ManagedSessionHandle session) {
         ManagedSession attachedTo = session.getManagedSession();
         List<SessionAttachment> files = attachedTo.attachments();
-        Map<String, Long> chunks = sessionChatStoreService.indexedChunks(attachedTo);
+        Map<String, Long> chunks = attachmentService.getIndexedChunks(session.sessionId());
         return Arrays.stream(ChatAttachmentsComponent.Kind.values())
                 .map(kind -> UiPatch.Operation.replace(kind.panelId(),
                         ChatAttachmentsComponent.node(session.sessionId(), kind, files, chunks)))

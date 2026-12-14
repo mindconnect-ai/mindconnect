@@ -10,3 +10,8 @@
   queues and finds them; the access plugin checks the config's use and that
   only the requester and the system read a job. `AgentVoiceSetting` moved
   there too.
+- **agents:** **session attachments belong to the runtime:**
+  `SessionAttachmentService` (`mc-agent-management`, offered by
+  `SessionAttachmentPlugin` on the file store) attaches, detaches and lists a session's files and cleans up after a
+  deleted session; the access plugin asks write rights to attach or detach,
+  read rights to list. REST, chat and the Responses API call it.

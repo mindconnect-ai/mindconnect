@@ -1,6 +1,5 @@
-package ai.mindconnect.agent.api.service.session.attachment;
+package ai.mindconnect.agent.management.attachment;
 
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -10,8 +9,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Optional;
 
-import ai.mindconnect.agent.api.service.NotConfiguredException;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -19,25 +16,24 @@ import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
-import ai.mindconnect.workflow.execution.WorkflowResult;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Takes a file attached to a chat into the chat's vector store, for {@link SessionAttachmentService}. A stored file is
+ * Takes a file attached to a chat into the chat's vector store, for {@link DefaultSessionAttachmentService}. A stored file is
  * one entity whichever chats it is attached to: indexed once, then only listed in the next chat's store. It is cut
  * and embedded directly, as {@code vector_ingest_file} does, or run through the ingestion workflow the store's
- * template names ({@link IngestionWorkflowService}).
+ * template names ({@link IngestionWorkflow}, where the host has a workflow engine).
  */
-public class SessionFileIngestionService {
+final class SessionFileIngestionService {
 
     private final FileStore fileStore;
-    private final IngestionWorkflowService ingestionWorkflowService;
+    private final PluginRegistry registry;
     /** Where a file is spooled for the workflow when the session has no directory of its own. */
     private final VectorStoreUploadSpool spool;
 
-    public SessionFileIngestionService(FileStore fileStore, IngestionWorkflowService ingestionWorkflowService,
-                                       VectorStoreUploadSpool spool) {
+    SessionFileIngestionService(FileStore fileStore, PluginRegistry registry, VectorStoreUploadSpool spool) {
         this.fileStore = fileStore;
-        this.ingestionWorkflowService = ingestionWorkflowService;
+        this.registry = registry;
         this.spool = spool;
     }
 
@@ -49,7 +45,7 @@ public class SessionFileIngestionService {
      * @throws IllegalStateException where the workflow engine is missing, the workflow is not stored or its run
      *                               failed; the message says which
      */
-    public void ingest(VectorStore store, ManagedSession session, StoredFile stored, Optional<Path> copy,
+    void ingest(VectorStore store, ManagedSession session, StoredFile stored, Optional<Path> copy,
                        Optional<Path> ownDirectory) throws IOException {
         EntityRef ref = EntityRef.file(stored.id().value());
         Optional<String> ingestionWorkflow = store.definition().ingestionWorkflow();
@@ -83,39 +79,30 @@ public class SessionFileIngestionService {
     private void runIngestionWorkflow(String workflowName, String storeName, ManagedSession session,
                                       StoredFile stored, Optional<Path> copy, Optional<Path> ownDirectory)
             throws IOException {
-        WorkflowResult result;
-        try {
-            result = copy.isPresent() && ownDirectory.isPresent()
-                    ? runOnSessionCopy(workflowName, storeName, session, stored, copy.get(), ownDirectory.get())
-                    : runOnSpooledCopy(workflowName, storeName, session, stored);
-        } catch (NotConfiguredException e) {
-            throw new IllegalStateException("the workflow engine is not configured in this application.");
+        IngestionWorkflow workflow = registry.find(IngestionWorkflow.class).orElseThrow(() ->
+                new IllegalStateException("the workflow engine is not configured in this application."));
+        if (copy.isPresent() && ownDirectory.isPresent()) {
+            String file = ownDirectory.get().relativize(copy.get()).toString().replace('\\', '/');
+            workflow.runInSession(workflowName, params(file, storeName, stored),
+                    ToolCallScope.ofSession(session.userId(), session.id(), SessionDirectories.of(ownDirectory.get())));
+        } else {
+            workflow.runInSession(workflowName, params(spool.relativePath(spooled(storeName, stored)), storeName, stored),
+                    ToolCallScope.ofSession(session.userId(), session.id()));
         }
-        if (!result.isSuccess()) {
-            throw new IllegalStateException("ingestion failed — " + result.failureMessage());
-        }
-    }
-
-    private WorkflowResult runOnSessionCopy(String workflowName, String storeName, ManagedSession session,
-                                            StoredFile stored, Path copy, Path sessionDir) {
-        String file = sessionDir.relativize(copy).toString().replace('\\', '/');
-        return ingestionWorkflowService.runInSession(workflowName,
-                Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
-                ToolCallScope.ofSession(session.userId(), session.id(), SessionDirectories.of(sessionDir)));
     }
 
     /** A session without a directory of its own: the file is spooled under the tools base dir. */
-    private WorkflowResult runOnSpooledCopy(String workflowName, String storeName, ManagedSession session,
-                                            StoredFile stored) throws IOException {
+    private Path spooled(String storeName, StoredFile stored) throws IOException {
         Path dir = spool.directoryOf(storeName);
         Files.createDirectories(dir);
         Path target = dir.resolve(stored.name());
         try (InputStream content = fileStore.content(stored.id())) {
             Files.copy(content, target, StandardCopyOption.REPLACE_EXISTING);
         }
-        return ingestionWorkflowService.runInSession(workflowName,
-                Map.of("file", spool.relativePath(target), "store", storeName,
-                        "file_id", stored.id().value()),
-                ToolCallScope.ofSession(session.userId(), session.id()));
+        return target;
+    }
+
+    private static Map<String, Object> params(String file, String storeName, StoredFile stored) {
+        return Map.of("file", file, "store", storeName, "file_id", stored.id().value());
     }
 }

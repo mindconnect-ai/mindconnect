@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.attachment.IngestionWorkflow;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -16,7 +17,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
 
 /**
- * Runs a store's ingestion workflow for one upload into the store, or for one file attached to a chat.
+ * Runs a store's ingestion workflow for one upload into the store, or for one file attached to a chat: the
+ * runtime's {@link IngestionWorkflow}, which the REST configuration hands the registry.
  * The workflow engine is optional in a host application: without it a run throws
  * {@link NotConfiguredException}.
  *
@@ -25,7 +27,7 @@ import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
  * workflow is read from the runtime's own store, which asks no guard, not from the checked one the host
  * hands its beans; the host's store is asked only where the runtime has none.
  */
-public class IngestionWorkflowService {
+public class IngestionWorkflowService implements IngestionWorkflow {
 
     private final ManagementRuntime runtime;
     /** The host's own workflow store, for a runtime that holds none. */
@@ -41,16 +43,18 @@ public class IngestionWorkflowService {
         return summarize(execute(workflowName, params, Map.of(WorkflowContext.STORED_WORKFLOW_ID, workflowName)));
     }
 
-    /**
-     * Runs {@code workflowName} for a file attached to a chat, its tool steps on behalf of the chat's user and
-     * session, as {@code scope} says.
-     *
-     * @throws NotConfiguredException without a workflow engine
-     * @throws IllegalStateException  where no such workflow is stored
-     */
-    public WorkflowResult runInSession(String workflowName, Map<String, Object> params, ToolCallScope scope) {
-        return execute(workflowName, params,
-                Map.of(ToolCallScope.class.getName(), scope, WorkflowContext.STORED_WORKFLOW_ID, workflowName));
+    @Override
+    public void runInSession(String workflowName, Map<String, Object> params, ToolCallScope scope) {
+        WorkflowResult result;
+        try {
+            result = execute(workflowName, params,
+                    Map.of(ToolCallScope.class.getName(), scope, WorkflowContext.STORED_WORKFLOW_ID, workflowName));
+        } catch (NotConfiguredException e) {
+            throw new IllegalStateException("the workflow engine is not configured in this application.");
+        }
+        if (!result.isSuccess()) {
+            throw new IllegalStateException("ingestion failed — " + result.failureMessage());
+        }
     }
 
     private WorkflowResult execute(String workflowName, Map<String, Object> params, Map<String, Object> context) {

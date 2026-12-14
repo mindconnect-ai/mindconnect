@@ -2,7 +2,7 @@ package ai.mindconnect.agent.responses.config;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -15,6 +15,7 @@ import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,18 +54,16 @@ public class ResponsesApiConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, ManagementRuntime runtime,
-                                                       CurrentCaller currentCaller,
-                                                       org.springframework.beans.factory.ObjectProvider<SessionAttachmentService> sessionFiles) {
+                                                       CurrentCaller currentCaller) {
         AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentCaller));
-        var store = registry.find(ai.mindconnect.filestore.port.out.FileStore.class);
-        var attach = sessionFiles.getIfAvailable();
-        if (store.isEmpty() || attach == null) {
+        Optional<FileStore> store = registry.find(FileStore.class);
+        Optional<SessionAttachmentService> attachmentService = runtime.find(SessionAttachmentService.class);
+        if (store.isEmpty() || attachmentService.isEmpty()) {
             return backend;
         }
         return backend.withFiles(store.get(), (sessionId, stored) -> {
-            var result = runtime.openExistingSession(sessionId)
-                    .map(session -> attach.attach(session, stored))
-                    .orElseThrow(() -> new IllegalArgumentException(stored.name() + ": unknown session " + sessionId));
+            SessionAttachmentService.AttachResult result = attachmentService.get().attach(sessionId, stored.id())
+                    .orElseThrow(() -> new IllegalArgumentException(stored.name() + ": unknown file " + stored.id()));
             if (!result.success()) {
                 throw new IllegalArgumentException(result.message());
             }

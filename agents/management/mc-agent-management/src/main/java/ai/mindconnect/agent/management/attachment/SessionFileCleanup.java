@@ -1,22 +1,21 @@
-package ai.mindconnect.agent.api.service.session.attachment;
+package ai.mindconnect.agent.management.attachment;
 
-import java.util.Optional;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
 import java.io.IOException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.common.file.FileTrees;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
 /**
@@ -25,17 +24,14 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
  * and its directory once that is empty. The originals in the file store stay: other chats and the Files API may
  * refer to them.
  */
-public class SessionFileCleanup implements SessionCleanup {
+final class SessionFileCleanup implements SessionCleanup {
 
     private static final Logger log = LoggerFactory.getLogger(SessionFileCleanup.class);
 
-    private final ManagementRuntime runtime;
-    /** Where an upload was spooled for a session without a directory of its own. */
-    private final VectorStoreUploadSpool spool;
+    private final PluginRegistry registry;
 
-    public SessionFileCleanup(ManagementRuntime runtime, VectorStoreUploadSpool spool) {
-        this.runtime = runtime;
-        this.spool = spool;
+    SessionFileCleanup(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     @Override
@@ -57,7 +53,8 @@ public class SessionFileCleanup implements SessionCleanup {
 
     /**
      * The chat's store goes with it whoever deletes the session — its user, an overseer, the retention sweep — so as
-     * the system: the store is its user's alone. The copies spooled for it go too.
+     * the system: the store is its user's alone. The copies spooled for it go too, for a session without a directory
+     * of its own.
      */
     private void deleteChatStore(VectorStoreService vectorStoreService, Session session) {
         String storeName = vectorStoreService.chatStoreName(session.id());
@@ -67,7 +64,7 @@ public class SessionFileCleanup implements SessionCleanup {
             }
         };
         scopeSupplier().ifPresentOrElse(scope -> scope.runAsSystem(deleteStore), deleteStore);
-        deleteTree(spool.directoryOf(storeName));
+        deleteTree(VectorStoreUploadSpool.of(registry).directoryOf(storeName));
     }
 
     private static void deleteTree(Path root) {
@@ -80,15 +77,15 @@ public class SessionFileCleanup implements SessionCleanup {
     }
 
     private Optional<VectorStoreService> vectorStoreService() {
-        return runtime.find(VectorStoreService.class);
+        return registry.find(VectorStoreService.class);
     }
 
     /** Unconfigured means no session has a directory of its own. */
     private UserHome userHome() {
-        return runtime.find(UserHome.class).orElseGet(UserHome::none);
+        return registry.find(UserHome.class).orElseGet(UserHome::none);
     }
 
     private Optional<ScopeSupplier> scopeSupplier() {
-        return runtime.find(ScopeSupplier.class);
+        return registry.find(ScopeSupplier.class);
     }
 }

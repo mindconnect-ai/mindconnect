@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service.session.attachment;
+package ai.mindconnect.agent.management.attachment;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,7 +14,7 @@ import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The copy of an attached file in the session's uploads directory, where the file tools open it by path. A session
@@ -25,11 +25,11 @@ final class SessionUploadCopyService {
     private static final Logger log = LoggerFactory.getLogger(SessionUploadCopyService.class);
 
     private final FileStore fileStore;
-    private final ManagementRuntime runtime;
+    private final PluginRegistry registry;
 
-    SessionUploadCopyService(FileStore fileStore, ManagementRuntime runtime) {
+    SessionUploadCopyService(FileStore fileStore, PluginRegistry registry) {
         this.fileStore = fileStore;
-        this.runtime = runtime;
+        this.registry = registry;
     }
 
     /** Puts the stored file next to the session's other uploads; empty when the session has no directory. */
@@ -75,6 +75,6 @@ final class SessionUploadCopyService {
 
     /** Unconfigured means no directory of the session's own. */
     private UserHome userHome() {
-        return runtime.find(UserHome.class).orElseGet(UserHome::none);
+        return registry.find(UserHome.class).orElseGet(UserHome::none);
     }
 }

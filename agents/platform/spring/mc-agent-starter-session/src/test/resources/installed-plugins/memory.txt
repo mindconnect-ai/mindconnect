@@ -2,6 +2,7 @@
 application (anonymous)
 namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 files ai.mindconnect.agent.plugin.filestore.FileStorePlugin
+session-attachments ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin
 llm-configs ai.mindconnect.llm.management.plugin.LlmConfigPlugin
 workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
 llm-gateway ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin
@@ -62,6 +63,7 @@ ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
 ai.mindconnect.agent.loop.port.out.MediaReader <- files
 ai.mindconnect.agent.loop.port.out.ModelGateway <- model-gateway
 ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-pebble
+ai.mindconnect.agent.management.attachment.SessionAttachmentService <- session-attachments
 ai.mindconnect.agent.management.directory.UserHome <- directories
 ai.mindconnect.agent.management.directory.WorkingDirBrowser <- directories
 ai.mindconnect.agent.management.directory.WorkingDirPolicy <- directories
@@ -169,7 +171,7 @@ ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.sessio
 ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
 ai.mindconnect.agent.session.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
 ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.plugin.ManagementPlugin]
-ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
+ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.management.attachment.SessionFileCleanup, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin, ai.mindconnect.agent.starter.session.SessionAutoConfiguration]
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
 ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundPluginToolResolver @-1000, ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]

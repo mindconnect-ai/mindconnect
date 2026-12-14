@@ -21,7 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
 

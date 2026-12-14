@@ -4,7 +4,7 @@ import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreIngestionService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
+import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;

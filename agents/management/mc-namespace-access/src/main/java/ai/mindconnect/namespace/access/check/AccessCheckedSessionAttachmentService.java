@@ -1,0 +1,53 @@
+package ai.mindconnect.namespace.access.check;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
+import ai.mindconnect.filestore.domain.FileId;
+
+/**
+ * A session's attached files as whoever the current work runs for may reach them: attaching and detaching need
+ * {@link AccessAction#WRITE} on the session, asked before anything is stored, copied, ingested or deleted; reading
+ * what it holds needs {@link AccessAction#READ}. A session the current work may not read does not exist to it. The
+ * access plugin decorates the registry's one with it ({@link AccessCheck}).
+ */
+final class AccessCheckedSessionAttachmentService implements SessionAttachmentService {
+
+    private final SessionAttachmentService attachmentService;
+    private final SessionGuard sessionGuard;
+
+    AccessCheckedSessionAttachmentService(SessionAttachmentService attachmentService, SessionGuard sessionGuard) {
+        this.attachmentService = attachmentService;
+        this.sessionGuard = sessionGuard;
+    }
+
+    @Override
+    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content)
+            throws IOException {
+        sessionGuard.require(sessionId, AccessAction.WRITE);
+        return attachmentService.upload(sessionId, name, contentType, content);
+    }
+
+    @Override
+    public Optional<AttachResult> attach(SessionId sessionId, FileId fileId) {
+        sessionGuard.require(sessionId, AccessAction.WRITE);
+        return attachmentService.attach(sessionId, fileId);
+    }
+
+    @Override
+    public void detach(SessionId sessionId, String name) {
+        sessionGuard.require(sessionId, AccessAction.WRITE);
+        attachmentService.detach(sessionId, name);
+    }
+
+    @Override
+    public Map<String, Long> getIndexedChunks(SessionId sessionId) {
+        sessionGuard.require(sessionId, AccessAction.READ);
+        return attachmentService.getIndexedChunks(sessionId);
+    }
+}

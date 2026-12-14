@@ -1,14 +1,15 @@
-package ai.mindconnect.agent.api.service.session.attachment;
+package ai.mindconnect.agent.management.attachment;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 
 /**
  * Records an attached file on its session and, when its copy landed in the session's own directory, that directory as
@@ -20,15 +21,16 @@ final class AttachmentRecordingService {
      * @param ownDirectory the session's own directory, where the file's copy lies; empty without a copy
      * @return false when the session is gone
      */
-    boolean record(ManagedSessionHandle handle, SessionAttachment attached, Optional<Path> ownDirectory) {
+    boolean record(SessionManagement sessionManagement, SessionId sessionId, SessionAttachment attached,
+                   Optional<Path> ownDirectory) {
         try {
-            ManagedSession session = handle.attachFile(attached);
+            ManagedSession session = sessionManagement.attachFile(sessionId, attached);
             SessionDirectories directories = session.directories();
             ownDirectory.filter(dir -> !reaches(directories, dir))
                     .ifPresent(dir -> {
                         List<Path> additional = new ArrayList<>(directories.additionalDirectories());
                         additional.add(dir);
-                        handle.changeDirectories(directories.withAdditionalDirectories(additional));
+                        sessionManagement.changeDirectories(sessionId, directories.withAdditionalDirectories(additional));
                     });
             return true;
         } catch (IllegalArgumentException unknownSession) {

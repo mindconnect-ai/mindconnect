@@ -27,6 +27,7 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
 import ai.mindconnect.agent.management.directory.UserHome;
@@ -185,7 +186,7 @@ public class SessionAutoConfiguration {
                             List.of(StandardLlmModelBundle.create(), AssemblyAiModelBundle.create()),
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmConfigPlugin(),
+                }), new NamespaceScopePlugin(), new FileStorePlugin(), new SessionAttachmentPlugin(), new LlmConfigPlugin(),
                 new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin(),
                 new TranscriptionPlugin())
                 .forEach(registry::install);

@@ -1,15 +1,15 @@
-package ai.mindconnect.agent.api.service.session.attachment;
+package ai.mindconnect.agent.management.attachment;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The tools an attached file switches on for its session, kept on the session so they survive restarts: an image
@@ -20,14 +20,14 @@ import ai.mindconnect.agent.session.port.out.ToolActivation;
  */
 final class AttachmentToolActivationService {
 
-    private final ManagementRuntime runtime;
+    private final PluginRegistry registry;
 
-    AttachmentToolActivationService(ManagementRuntime runtime) {
-        this.runtime = runtime;
+    AttachmentToolActivationService(PluginRegistry registry) {
+        this.registry = registry;
     }
 
     /** @param copy the file's copy on disk, where it has one: the file tools reach it there */
-    void switchOn(ManagedSessionHandle session, SessionAttachment attached, Optional<Path> copy) {
+    void switchOn(SessionId sessionId, SessionAttachment attached, Optional<Path> copy) {
         List<String> tools = new ArrayList<>();
         if (attached.isImage()) {
             tools.add(AttachmentPlugin.VIEW_TOOL);
@@ -36,10 +36,6 @@ final class AttachmentToolActivationService {
             if (attached.isPdf()) tools.add(AttachmentPlugin.VIEW_TOOL);
         }
         if (copy.isPresent()) tools.addAll(List.of("file_read", "file_list"));
-        toolActivation().ifPresent(activation -> activation.activate(session.sessionId(), tools));
-    }
-
-    private Optional<ToolActivation> toolActivation() {
-        return runtime.find(ToolActivation.class);
+        registry.find(ToolActivation.class).ifPresent(activation -> activation.activate(sessionId, tools));
     }
 }

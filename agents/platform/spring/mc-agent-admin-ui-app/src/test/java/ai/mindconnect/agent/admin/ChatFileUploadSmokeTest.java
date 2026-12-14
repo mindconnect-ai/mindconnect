@@ -6,7 +6,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;

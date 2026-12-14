@@ -1,12 +1,16 @@
-package ai.mindconnect.agent.api.service.vectorstore;
+package ai.mindconnect.agent.management.attachment;
 
 import java.nio.file.Path;
 import java.util.Optional;
 
+import ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource;
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.plugin.PluginRegistry;
+
 /**
  * Where uploads into a vector store are spooled before they are ingested — those of a chat without a directory of
- * its own among them: {@code vector-store-uploads/<store>} under {@code mindconnect.tools.base-dir}. A path a tool
- * is given is relative to that base.
+ * its own among them: {@code vector-store-uploads/<store>} under the tools' base directory, the setting
+ * {@code tools.base-dir}. A path a tool is given is relative to that base.
  */
 public final class VectorStoreUploadSpool {
 
@@ -14,9 +18,17 @@ public final class VectorStoreUploadSpool {
 
     private final Path base;
 
-    /** @param toolsBaseDir {@code mindconnect.tools.base-dir} */
+    /** @param toolsBaseDir the setting {@code tools.base-dir} */
     public VectorStoreUploadSpool(String toolsBaseDir) {
         this.base = Path.of(toolsBaseDir).toAbsolutePath().normalize();
+    }
+
+    /** The spool under the base directory the registry's tool settings name; the user's home where none is set. */
+    public static VectorStoreUploadSpool of(PluginRegistry registry) {
+        return new VectorStoreUploadSpool(registry.find(ToolSettingSource.class)
+                .flatMap(settings -> settings.get(ToolEnvironment.DEFAULT_BASE_DIR))
+                .filter(dir -> !dir.isBlank())
+                .orElseGet(() -> System.getProperty("user.home")));
     }
 
     /** The store's directory; a character a directory name should not hold becomes {@code -}. */

@@ -4,7 +4,6 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
@@ -36,6 +35,7 @@ import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
@@ -76,7 +76,7 @@ public final class ChatUi implements AutoCloseable {
         FileStore fileStore = runtime.get(FileStore.class);
         Optional<LlmTranscriptionGateway> transcription = runtime.find(LlmTranscriptionGateway.class);
         LlmConfigService llmConfigService = input.llmConfigService();
-        SessionAttachmentService sessionAttachmentService = input.sessionAttachmentService();
+        SessionAttachmentService attachmentService = runtime.get(SessionAttachmentService.class);
         SessionOwnership ownership = new SessionOwnership(runtime);
         ChatConnectionSource connectionSource = input.chatConnectionSource();
 
@@ -98,7 +98,7 @@ public final class ChatUi implements AutoCloseable {
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
         ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader, streamBusRegistry, setup);
-        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, input.sessionChatStoreService(),
+        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, attachmentService,
                 runningTurnStreamRegistry, setup);
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
         ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement, subAgentTest);
@@ -115,8 +115,8 @@ public final class ChatUi implements AutoCloseable {
         this.subAgentUiService = new SubAgentUiService(ownership, toolDialog);
         this.toolConnectionUiService = new ToolConnectionUiService(toolRegistry, Optional.of(connectionSource));
         this.chatDirectoryUiService = new ChatDirectoryUiService(ownership, directoryDialog);
-        this.chatFileUiService = new ChatFileUiService(sessionAttachmentService, input.sessionChatStoreService(),
-                sessionManagement, ownership, composer, fileAccess);
+        this.chatFileUiService = new ChatFileUiService(attachmentService, sessionManagement, ownership, composer,
+                fileAccess);
         this.dictationUiService = new DictationUiService(transcription, ownership, runningTurnStreamRegistry,
                 llmConfigService);
 

@@ -7,20 +7,14 @@ import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionFileCleanup;
-import ai.mindconnect.agent.api.service.session.attachment.SessionFileIngestionService;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.port.out.FileStore;
 
 /**
  * Makes the services behind the session, session file and transcription endpoints of the REST API, each acting for
- * whoever the request filter bound on the thread; the chat shares the attachment services.
+ * whoever the request filter bound on the thread.
  */
 @Configuration
 public class SessionServiceConfig {
@@ -41,35 +35,8 @@ public class SessionServiceConfig {
     }
 
     @Bean
-    SessionFileIngestionService sessionFileIngestionService(FileStore fileStore, IngestionWorkflowService ingestionWorkflow,
-                                                            VectorStoreUploadSpool spool) {
-        return new SessionFileIngestionService(fileStore, ingestionWorkflow, spool);
-    }
-
-    @Bean
-    SessionChatStoreService sessionChatStoreService(ManagementRuntime runtime, VectorStoreUploadSpool spool) {
-        return new SessionChatStoreService(runtime, spool);
-    }
-
-    @Bean
-    SessionAttachmentService sessionAttachmentService(FileStore fileStore, ManagementRuntime runtime,
-                                                      SessionFileIngestionService ingestion,
-                                                      SessionChatStoreService chatStore) {
-        return new SessionAttachmentService(fileStore, runtime, ingestion, chatStore);
-    }
-
-    @Bean
-    SessionFileApiService sessionFileApiService(LocalManagementRuntime runtime,
-                                                SessionAttachmentService sessionAttachmentService,
-                                                SessionChatStoreService chatStore,
-                                                FileStore fileStore) {
-        return new SessionFileApiService(runtime, runtime.scopeSupplier(), sessionAttachmentService, chatStore,
-                fileStore);
-    }
-
-    @Bean
-    SessionFileCleanup sessionFileCleanup(ManagementRuntime runtime, VectorStoreUploadSpool spool) {
-        return new SessionFileCleanup(runtime, spool);
+    SessionFileApiService sessionFileApiService(ManagementRuntime runtime) {
+        return new SessionFileApiService(runtime);
     }
 
     @Bean

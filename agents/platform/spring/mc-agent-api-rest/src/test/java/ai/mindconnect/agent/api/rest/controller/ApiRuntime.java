@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
@@ -9,11 +10,6 @@ import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
-import ai.mindconnect.agent.api.service.session.attachment.SessionFileIngestionService;
-import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -33,7 +29,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * A management runtime as an installation runs it, the access plugin included, with the REST controllers on it
@@ -51,12 +46,11 @@ final class ApiRuntime implements AutoCloseable {
     final PluginRegistry registry = new DefaultPluginRegistry();
     final LocalManagementRuntime runtime;
     final ManagedAgent helper;
-    private final Path dir;
 
     ApiRuntime(Path dir, Plugin... plugins) {
-        this.dir = dir;
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
-                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class)).plugin(new FileStorePlugin())
+                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class))
+                .plugin(new FileStorePlugin(), new SessionAttachmentPlugin())
                 .plugin(plugins).build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
@@ -116,13 +110,7 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     SessionFileApiController sessionFileController() {
-        VectorStoreUploadSpool spool = new VectorStoreUploadSpool(dir.resolve("tools").toString());
-        SessionChatStoreService chatStore = new SessionChatStoreService(runtime, spool);
-        SessionAttachmentService attachmentService = new SessionAttachmentService(fileStore(), runtime,
-                new SessionFileIngestionService(fileStore(), new IngestionWorkflowService(runtime, Optional.empty()),
-                        spool), chatStore);
-        return new SessionFileApiController(new SessionFileApiService(runtime, runtime.scopeSupplier(), attachmentService,
-                chatStore, fileStore()));
+        return new SessionFileApiController(new SessionFileApiService(runtime));
     }
 
     MemoryApiController memoryController() {

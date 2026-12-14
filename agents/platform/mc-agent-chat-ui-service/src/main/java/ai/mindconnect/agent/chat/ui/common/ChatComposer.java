@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.chat.ui.common;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatAttachmentsComponent;
@@ -11,6 +10,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.ui.model.UiPatch;
@@ -24,15 +24,15 @@ public final class ChatComposer {
 
     private final SessionManagement sessionManagement;
     private final AgentManagement agentManagement;
-    private final SessionChatStoreService chatStore;
+    private final SessionAttachmentService attachmentService;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final ChatSetup setup;
 
     public ChatComposer(SessionManagement sessionManagement, AgentManagement agentManagement,
-                        SessionChatStoreService chatStore, RunningTurnStreamRegistry runningTurnStreamRegistry, ChatSetup setup) {
+                        SessionAttachmentService attachmentService, RunningTurnStreamRegistry runningTurnStreamRegistry, ChatSetup setup) {
         this.sessionManagement = sessionManagement;
         this.agentManagement = agentManagement;
-        this.chatStore = chatStore;
+        this.attachmentService = attachmentService;
         this.runningTurnStreamRegistry = runningTurnStreamRegistry;
         this.setup = setup;
     }
@@ -62,7 +62,7 @@ public final class ChatComposer {
         body.gap(12);
         ManagedSession attachedTo = session.getManagedSession();
         body.child(ChatAttachmentsComponent.node(sessionId, listed, attachedTo.attachments(),
-                chatStore.indexedChunks(attachedTo)));
+                attachmentService.getIndexedChunks(sessionId)));
         body.child(ChatAttachmentsComponent.attachZone(sessionId, imagesOnly));
         return DialogPatch.open(ChatShellComponent.DIALOG_ID, imagesOnly ? "Add images" : "Attached files", body);
     }
