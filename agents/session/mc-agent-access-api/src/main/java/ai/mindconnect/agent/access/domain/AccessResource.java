@@ -17,6 +17,26 @@ public sealed interface AccessResource {
     }
 
     /**
+     * A definition by the kind clients name it with — {@code agents}, {@code tools}, {@code mcp-servers},
+     * {@code vector-stores}, {@code skills}, {@code llm-configs} or {@code workflows} — and its name.
+     *
+     * @throws IllegalArgumentException for any other kind
+     */
+    static AccessResource ofKind(String kind, String name) {
+        return switch (kind) {
+            case "agents" -> Agent.of(name);
+            case "tools" -> Tool.of(name);
+            case "mcp-servers" -> McpServer.of(name);
+            case "vector-stores" -> VectorStore.of(name);
+            case "skills" -> Skill.of(name);
+            case "llm-configs" -> LlmConfig.of(name);
+            case "workflows" -> Workflow.of(name);
+            default -> throw new IllegalArgumentException("No kind of definition '" + kind
+                    + "': agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows");
+        };
+    }
+
+    /**
      * Sessions: one ({@link #of}), the sessions of one user ({@link #ofOwner}) — one to be opened for
      * them, or theirs to be heard — or the sessions of every user of the namespace ({@link #any}).
      *

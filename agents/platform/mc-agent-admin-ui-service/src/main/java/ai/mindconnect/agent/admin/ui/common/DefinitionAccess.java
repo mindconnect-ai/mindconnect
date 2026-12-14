@@ -4,7 +4,6 @@ import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.access.AccessApiService;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -47,11 +46,11 @@ public class DefinitionAccess {
     }
 
     public boolean addTo(UiPage page, String kind, String name) {
-        return addTo(page, name == null ? null : AccessApiService.resource(kind, name));
+        return addTo(page, name == null ? null : AccessResource.ofKind(kind, name));
     }
 
     public void save(String kind, String name, FormBody body) {
-        save(AccessApiService.resource(kind, name), body);
+        save(AccessResource.ofKind(kind, name), body);
     }
 
     public boolean addTo(UiPage page, AccessResource what) {

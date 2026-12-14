@@ -68,17 +68,11 @@ public final class AccessApiService {
     }
 
     public static AccessResource resource(String kind, String name) {
-        return switch (kind) {
-            case "agents" -> AccessResource.Agent.of(name);
-            case "tools" -> AccessResource.Tool.of(name);
-            case "mcp-servers" -> AccessResource.McpServer.of(name);
-            case "vector-stores" -> AccessResource.VectorStore.of(name);
-            case "skills" -> AccessResource.Skill.of(name);
-            case "llm-configs" -> AccessResource.LlmConfig.of(name);
-            case "workflows" -> AccessResource.Workflow.of(name);
-            default -> throw DomainException.invalid("No kind of definition '" + kind
-                    + "': agents, tools, mcp-servers, vector-stores, skills, llm-configs or workflows");
-        };
+        try {
+            return AccessResource.ofKind(kind, name);
+        } catch (IllegalArgumentException e) {
+            throw DomainException.invalid(e.getMessage());
+        }
     }
 
     private AccessManagement access() {
