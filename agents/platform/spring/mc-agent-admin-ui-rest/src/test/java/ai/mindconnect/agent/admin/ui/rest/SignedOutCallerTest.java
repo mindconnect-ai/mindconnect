@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
@@ -79,8 +77,7 @@ class SignedOutCallerTest {
                 new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var usage = new SessionUsageUiService(registry, costs,
-                new CallerSessionAccess(new SessionAccess(registry,
-                        new CallerAccess(registry)), nobody));
+                new CallerSessionAccess(registry, nobody));
         NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         var groups = new NamespaceGroupUiService(
                 TestAccess.accessService(namespaces, () -> Scope.of(Namespace.DEFAULT)), namespaces);

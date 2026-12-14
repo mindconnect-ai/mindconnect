@@ -34,8 +34,6 @@ import ai.mindconnect.agent.plugin.llmtrace.domain.TraceContext;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -141,8 +139,7 @@ class SessionDialogAccessTest {
         var costs = new SessionCostService(sessionService,
                 new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var access = new CallerSessionAccess(new SessionAccess(registry, new CallerAccess(registry)),
-                currentCaller());
+        var access = new CallerSessionAccess(registry, currentCaller());
         InMemoryLlmCallTraceRepository traces = traceRepository;
         sessionUiService = new SessionUiService(registry,
                 new TodoListService(new InMemoryTodoListRepository(scope)), access);

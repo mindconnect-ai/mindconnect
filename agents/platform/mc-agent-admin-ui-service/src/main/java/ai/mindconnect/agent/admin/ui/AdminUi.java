@@ -6,8 +6,6 @@ import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
@@ -39,9 +37,7 @@ public final class AdminUi implements AutoCloseable {
         ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         NamespaceService namespaceService = runtime.namespaceService();
 
-        CallerAccess callerAccess = new CallerAccess(runtime);
-        CallerSessionAccess callerSessionAccess = new CallerSessionAccess(new SessionAccess(runtime, callerAccess),
-                input.currentCaller());
+        CallerSessionAccess callerSessionAccess = new CallerSessionAccess(runtime, input.currentCaller());
         SessionOwnership ownership = new SessionOwnership(runtime);
         DefinitionAccess definitionAccess = new DefinitionAccess(runtime.accessManagement(), namespaceService, scope);
         HostNamespaceResolver hostNamespaceResolver = new BrandHostNamespaceResolver(input.host().branding());
@@ -51,9 +47,9 @@ public final class AdminUi implements AutoCloseable {
         this.namespaceOnboarding = new NamespaceOnboarding(namespaceService, runtime.userService(), input.host().branding(),
                 hostNamespaceResolver);
 
-        this.shellAdminUi = new ShellAdminUi(input, callerAccess, namespaceOffer, brandedDocuments);
+        this.shellAdminUi = new ShellAdminUi(input, namespaceOffer, brandedDocuments);
         this.profileAdminUi = new ProfileAdminUi(input, namespaceOffer);
-        this.agentAdminUi = new AgentAdminUi(input, definitionAccess, callerAccess, ownership,
+        this.agentAdminUi = new AgentAdminUi(input, definitionAccess, ownership,
                 profileAdminUi.adminChatConnectionSource());
         this.llmAdminUi = new LlmAdminUi(input, definitionAccess);
         this.vectorStoreAdminUi = new VectorStoreAdminUi(input);

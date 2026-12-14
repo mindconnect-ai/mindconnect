@@ -57,7 +57,7 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-api</artifactId>
         </dependency>
-        <!-- Whether a caller administers the namespace a session lives in (SessionAccess). -->
+        <!-- Whether a caller administers the namespace a session lives in. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-api</artifactId>

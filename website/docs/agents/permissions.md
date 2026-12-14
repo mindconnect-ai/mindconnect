@@ -431,8 +431,8 @@ try (LocalManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
 ## Spring
 
 The REST API, the Admin UI and the chat page ask the runtime's policy for the caller of the request:
-`SessionAccess` (and with it `CallerSessionAccess`), `CallerAccess` and `SessionOwnership`; the vector
-stores they reach through the checked `VectorStoreService` alone. Inspecting a session (`openForInspecting`) is `READ`,
+through the checked services and `runtime.accessGuard()` (in the Admin UI `CallerSessionAccess`, in the
+chat page `SessionOwnership`); the vector stores they reach through the checked `VectorStoreService` alone. Inspecting a session (`openForInspecting`) is `READ`,
 chatting in it (`openForWriting`) is `WRITE`, seeing other users' data — usage, traces, working memory, memories — is `READ` on every
 user's sessions. A request without a caller reaches nothing.
 

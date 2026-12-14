@@ -11,7 +11,6 @@ import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
 import ai.mindconnect.agent.management.agent.AgentEditingService;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -20,7 +19,6 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 
 /** Admin UI, agents part: the agent screens with their tools and memory, the skills and the tool catalog. */
 @Facade
@@ -34,7 +32,7 @@ public final class AgentAdminUi {
     private final SkillUiService skillUiService;
     private final ToolCatalogUiService toolCatalogUiService;
 
-    public AgentAdminUi(AdminUiInput input, DefinitionAccess definitionAccess, CallerAccess callerAccess,
+    public AgentAdminUi(AdminUiInput input, DefinitionAccess definitionAccess,
                         SessionOwnership ownership, ChatConnectionSource chatConnectionSource) {
         ManagementRuntime runtime = input.runtime();
         ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
@@ -42,7 +40,7 @@ public final class AgentAdminUi {
         ToolRegistry toolRegistry = runtime.get(ToolRegistry.class);
         AgentEditingService agentEditingService = runtime.get(AgentEditingService.class);
         ToolTestService toolTestService = new ToolTestService(toolRegistry, json);
-        this.userMemoryAdminUiService = new UserMemoryAdminUiService(runtime, callerAccess, input.currentCaller());
+        this.userMemoryAdminUiService = new UserMemoryAdminUiService(runtime, input.currentCaller());
         AgentDetailLoader detail = new AgentDetailLoader(runtime, input.pluginTools(), userMemoryAdminUiService, json,
                 toolRegistry, ownership);
 

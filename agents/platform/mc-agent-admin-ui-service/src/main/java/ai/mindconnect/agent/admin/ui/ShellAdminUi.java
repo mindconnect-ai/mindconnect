@@ -12,8 +12,7 @@ import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.agent.admin.ui.shell.TaskMonitorUiService;
 import ai.mindconnect.agent.admin.ui.shell.UserStream;
 import ai.mindconnect.agent.admin.ui.shell.UserStreamUiService;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.Facade;
@@ -44,14 +43,14 @@ public final class ShellAdminUi implements AutoCloseable {
     private final TaskMonitorUiService taskMonitorUiService;
     private final UserStreamUiService userStreamUiService;
 
-    public ShellAdminUi(AdminUiInput input, CallerAccess callerAccess, NamespaceOffer namespaceOffer,
+    public ShellAdminUi(AdminUiInput input, NamespaceOffer namespaceOffer,
                         BrandedDocuments brandedDocuments) {
-        ManagementRuntime runtime = input.runtime();
+        LocalManagementRuntime runtime = input.runtime();
         ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         UserService userService = runtime.userService();
         NamespaceService namespaceService = runtime.namespaceService();
 
-        this.taskMonitor = new TaskMonitor((LocalTaskQueue) runtime.get(TaskQueue.class), runtime, callerAccess,
+        this.taskMonitor = new TaskMonitor((LocalTaskQueue) runtime.get(TaskQueue.class), runtime,
                 input.currentCaller());
         this.userStream = new UserStream(taskMonitor, runtime.sessionManagement(),
                 runtime.get(ObjectMapper.class), user -> lastChosenNamespace(userService, namespaceService, user));

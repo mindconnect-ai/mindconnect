@@ -2,11 +2,11 @@ package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 import java.util.Optional;
 
@@ -18,14 +18,20 @@ public class SessionOwnership {
 
     public static final String CHANNEL_PREFIX = "msg-list-";
 
-    private final SessionAccess sessionAccess;
+    private final ManagementRuntime runtime;
 
-    public SessionOwnership(LocalManagementRuntime runtime) {
-        this.sessionAccess = new SessionAccess(runtime, new CallerAccess(runtime));
+    public SessionOwnership(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     public Optional<ManagedSessionHandle> openForWriting(SessionId sessionId, UserId user) {
-        return sessionAccess.openForWriting(sessionId, user);
+        if (user == null) {
+            return Optional.empty();
+        }
+        return runtime.sessionManagement().findSession(sessionId)
+                .filter(session -> runtime.accessGuard().allows(user, AccessAction.WRITE,
+                        AccessResource.Session.of(session.id(), session.userId())))
+                .flatMap(session -> runtime.openExistingSession(session.id()));
     }
 
     public Optional<ManagedSession> findForWriting(SessionId sessionId, UserId user) {

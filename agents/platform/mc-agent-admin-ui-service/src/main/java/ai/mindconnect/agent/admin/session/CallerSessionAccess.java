@@ -3,35 +3,35 @@ package ai.mindconnect.agent.admin.session;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 /**
- * {@link SessionAccess} asked for the caller of the current request, as the session dialogs ask it:
- * usage, working memory, traces and todos open for the session's owner and for an admin of its
- * namespace — not for every user of the open default namespace ({@link
- * CallerAccess}). A request without a caller sees no session.
+ * The session dialogs' sessions as the runtime opens them for the caller of the current request; a request
+ * without a caller sees no session.
  */
 public class CallerSessionAccess {
 
-    private final SessionAccess sessionAccess;
+    private final ManagementRuntime runtime;
     private final CurrentCaller currentCaller;
 
-    public CallerSessionAccess(SessionAccess sessionAccess, CurrentCaller currentCaller) {
-        this.sessionAccess = sessionAccess;
+    public CallerSessionAccess(ManagementRuntime runtime, CurrentCaller currentCaller) {
+        this.runtime = runtime;
         this.currentCaller = currentCaller;
     }
 
-    /** As {@link SessionAccess#openForInspecting}, for the caller of the current request; empty without one. */
     public Optional<ManagedSession> findForInspecting(SessionId sessionId) {
         return openForInspecting(sessionId).map(ManagedSessionHandle::getManagedSession);
     }
 
-    /** The handle {@link SessionAccess#openForInspecting} opens for the caller of the current request; empty without one. */
     public Optional<ManagedSessionHandle> openForInspecting(SessionId sessionId) {
-        return currentCaller.current().flatMap(caller -> sessionAccess.openForInspecting(sessionId, caller));
+        return currentCaller.current().flatMap(caller -> runtime.sessionManagement().findSession(sessionId)
+                .filter(session -> runtime.accessGuard().allows(caller, AccessAction.READ,
+                        AccessResource.Session.of(session.id(), session.userId())))
+                .flatMap(session -> runtime.openExistingSession(session.id())));
     }
 }

@@ -44,3 +44,7 @@
   gains the installed tools' specs and testers, `test` (renew, test, record)
   and `updateSetupNotices`; `UserToolCatalogue` (`mc-agent-tool`, from the user
   plugin) offers what users may add. The api-service keeps only the OAuth arrival.
+- **access:** **the UIs ask the runtime:** `CallerAccess` and `SessionAccess`
+  are gone; the admin UI's session dialogs, task board and memories, the chat
+  page and voice ask `runtime.accessGuard()` and open sessions through the
+  checked session management.

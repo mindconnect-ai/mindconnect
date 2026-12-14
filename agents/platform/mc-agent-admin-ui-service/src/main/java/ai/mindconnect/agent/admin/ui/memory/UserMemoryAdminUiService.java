@@ -12,7 +12,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.admin.ui.route.UserMemoryAdminRoutes;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -52,13 +53,10 @@ public class UserMemoryAdminUiService {
     static final String SHARED_MEMORY_FILTER = "shared";
 
     private final ManagementRuntime runtime;
-    private final CallerAccess callerAccess;
     private final CurrentCaller currentCaller;
 
-    public UserMemoryAdminUiService(ManagementRuntime runtime,
-                                    CallerAccess callerAccess, CurrentCaller currentCaller) {
+    public UserMemoryAdminUiService(ManagementRuntime runtime, CurrentCaller currentCaller) {
         this.runtime = runtime;
-        this.callerAccess = callerAccess;
         this.currentCaller = currentCaller;
     }
 
@@ -71,7 +69,7 @@ public class UserMemoryAdminUiService {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
-        if (!currentCaller.current().map(callerAccess::maySeeOtherUsersData).orElse(false)) {
+        if (!currentCaller.current().map(this::maySeeOtherUsersData).orElse(false)) {
             body.child(UiText.of("admin-memory-own",
                     "You see only your own entries: until this namespace names its admins, nobody sees "
                     + "what agents remember about other users."));
@@ -165,12 +163,18 @@ public class UserMemoryAdminUiService {
     private List<MemoryEntry> visibleEntries() {
         Optional<UserId> asking = currentCaller.current();
         List<MemoryEntry> all = userMemoryService().orElseThrow().listAll();
-        if (asking.isPresent() && callerAccess.maySeeOtherUsersData(asking.get())) return all;
+        if (asking.isPresent() && maySeeOtherUsersData(asking.get())) return all;
         return all.stream().filter(e -> asking.map(e.userId()::equals).orElse(false)).toList();
     }
 
     private boolean visible(UserId owner) {
-        return currentCaller.current().map(asking -> callerAccess.maySeeDataOf(asking, owner)).orElse(false);
+        return currentCaller.current().map(asking -> maySeeOtherUsersData(asking)
+                || runtime.accessGuard().allows(asking, AccessAction.READ, new AccessResource.Session(null, owner)))
+                .orElse(false);
+    }
+
+    private boolean maySeeOtherUsersData(UserId asking) {
+        return runtime.accessGuard().allows(asking, AccessAction.READ, AccessResource.Session.any());
     }
 
     private static Optional<MemoryReach> memoryReachOfWriteTool(List<ToolBinding> tools) {

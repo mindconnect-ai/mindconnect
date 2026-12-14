@@ -20,10 +20,11 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -62,19 +63,14 @@ public class TaskMonitor implements TaskListener {
 
     private static final Logger log = LoggerFactory.getLogger(TaskMonitor.class);
 
-    /** The board's channel in the registry — and the DOM id of the header badge. */
     public static final String CHANNEL_ID = "task-monitor";
 
-    /** Events within this window collapse into one snapshot. */
     static final long DEBOUNCE_MS = 250;
-    /** Finished tasks shown under the live ones — a glance at what just happened. */
     static final int RECENT_LIMIT = 15;
     private static final int QUERY_LIMIT = 1000;
 
-    /** One task, resolved into words for a person: what it does and for whom. */
     public record TaskEntry(TaskRecord task, String label, String detail, String owner, SessionId sessionId) {
         public String id() { return task.id(); }
-        /** The namespace the task was submitted in; empty for a task nobody stamped. */
         public Optional<ai.mindconnect.agent.scope.Namespace> namespace() {
             return namespaceOf(task);
         }
@@ -82,9 +78,7 @@ public class TaskMonitor implements TaskListener {
         public boolean active() { return !task.status().terminal(); }
     }
 
-    /** The whole board at one instant. */
     public record Snapshot(List<TaskEntry> active, List<TaskEntry> recent, Instant at) {
-        /** The board as one namespace sees it: its own tasks, plus any nobody stamped. */
         public Snapshot in(ai.mindconnect.agent.scope.Namespace namespace) {
             if (namespace == null) return this;
             return new Snapshot(
@@ -92,7 +86,6 @@ public class TaskMonitor implements TaskListener {
                     recent.stream().filter(v -> v.namespace().map(namespace::equals).orElse(true)).toList(),
                     at);
         }
-        /** The board with the tasks of {@code owner}'s sessions only; a task whose owner is unknown is nobody's. */
         Snapshot ownedBy(UserId owner) {
             return new Snapshot(
                     active.stream().filter(v -> owner != null && owner.value().equals(v.owner())).toList(),
@@ -100,7 +93,6 @@ public class TaskMonitor implements TaskListener {
                     at);
         }
         public int runningCount() { return count(TaskStatus.RUNNING); }
-        /** Queued and due: a task set for later, such as an approval's time limit, is no work waiting. */
         public int queuedCount() {
             Instant now = Instant.now();
             return (int) active.stream().filter(v -> v.status() == TaskStatus.QUEUED && v.task().isDue(now)).count();
@@ -112,22 +104,14 @@ public class TaskMonitor implements TaskListener {
         }
     }
 
-    /**
-     * Just the numbers on the badge — what every page render asks for.
-     * Cheap on purpose: no session lookups, only the queue's own counters.
-     *
-     * @param waiting queued plus suspended: submitted and not yet done, but
-     *                not on a thread right now either
-     */
     public record TaskCount(int running, int waiting) {
         public boolean busy() { return running + waiting > 0; }
     }
 
-    /** Why a cancel did or did not happen. */
     public enum CancelResult { CANCELLED, ALREADY_FINISHED, UNKNOWN }
 
     private final LocalTaskQueue queue;
-    private final ManagementRuntime runtime;
+    private final LocalManagementRuntime runtime;
 
     private final Channel<Snapshot> channel = new ChannelRegistry().channel(CHANNEL_ID);
     private final AtomicBoolean pending = new AtomicBoolean();
@@ -137,20 +121,13 @@ public class TaskMonitor implements TaskListener {
         return t;
     });
 
-    /** Who sees whose tasks: their own, and others' only where they oversee others, as in the session dialogs. */
-    private final CallerAccess callerAccess;
-
-    /** Who asks for the badge's numbers. */
     private final CurrentCaller currentCaller;
 
-    /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
-                       ManagementRuntime runtime,
-                       CallerAccess callerAccess,
+                       LocalManagementRuntime runtime,
                        CurrentCaller currentCaller) {
         this.queue = queue;
         this.runtime = runtime;
-        this.callerAccess = callerAccess;
         this.currentCaller = currentCaller;
         queue.addListener(this);
     }
@@ -166,18 +143,13 @@ public class TaskMonitor implements TaskListener {
     @Override public void onWoken(TaskRecord task) { touch(); }
     @Override public void onTerminal(TaskRecord task) { touch(); }
 
-    /**
-     * Marks the board dirty and schedules one publish. Runs on the queue's
-     * transition thread, so it does nothing but flip a flag — the snapshot
-     * (repository lookups included) is taken on the monitor's own thread.
-     */
     private void touch() {
-        if (scheduler.isShutdown()) return;          // the queue outlives us on shutdown
+        if (scheduler.isShutdown()) return;
         if (pending.compareAndSet(false, true)) {
             try {
                 scheduler.schedule(this::publish, DEBOUNCE_MS, TimeUnit.MILLISECONDS);
             } catch (RejectedExecutionException e) {
-                pending.set(false);                  // shut down between the check and the call
+                pending.set(false);
             }
         }
     }
@@ -191,33 +163,28 @@ public class TaskMonitor implements TaskListener {
         }
     }
 
-    /** The badge's numbers right now, for the page render. */
     @TestOnly
     public TaskCount taskCount() {
         return taskCountOf(null, null);
     }
 
-    /**
-     * The badge's numbers as the caller of the request sees them in {@code namespace}: their own tasks, by
-     * who submitted them, and everyone's where they oversee others; null counts every namespace.
-     */
     public TaskCount taskCount(ai.mindconnect.agent.scope.Namespace namespace) {
         Optional<UserId> caller = currentCaller.current();
         if (caller.isEmpty()) return new TaskCount(0, 0);
         return taskCountOf(namespace, maySeeOtherUsersData(caller.get(), namespace) ? null : caller.get());
     }
 
-    /** {@code board} as {@code viewer} sees it in {@code namespace}: their own tasks, everyone's where they oversee others. */
     public Snapshot seenBy(Snapshot board, UserId viewer, ai.mindconnect.agent.scope.Namespace namespace) {
         Snapshot in = board.in(namespace);
         return viewer != null && maySeeOtherUsersData(viewer, namespace) ? in : in.ownedBy(viewer);
     }
 
     private boolean maySeeOtherUsersData(UserId viewer, ai.mindconnect.agent.scope.Namespace namespace) {
-        return callerAccess.maySeeOtherUsersData(viewer, namespace);
+        if (viewer == null || namespace == null) return false;
+        ai.mindconnect.agent.scope.Scope asked = runtime.scopeSupplier().get().withNamespace(namespace);
+        return runtime.in(asked).accessGuard().allows(viewer, AccessAction.READ, AccessResource.Session.any());
     }
 
-    /** @param submitter null counts every user's tasks */
     private TaskCount taskCountOf(ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
         int running = countIn(TaskStatus.RUNNING, namespace, submitter);
         int waiting = countIn(TaskStatus.QUEUED, namespace, submitter) + countIn(TaskStatus.SUSPENDED, namespace, submitter);
@@ -234,17 +201,14 @@ public class TaskMonitor implements TaskListener {
                 .count();
     }
 
-    /** Whether {@code task} belongs to {@code namespace} — or to nobody, which every namespace sees. */
     static boolean inNamespace(TaskRecord task, ai.mindconnect.agent.scope.Namespace namespace) {
         return namespaceOf(task).map(namespace::equals).orElse(true);
     }
 
-    /** The namespace the task was submitted in; empty for a task that carries none. */
     private static Optional<ai.mindconnect.agent.scope.Namespace> namespaceOf(TaskRecord task) {
         return SessionTask.of(task).map(SessionTask::namespace).map(ai.mindconnect.agent.scope.Namespace::new);
     }
 
-    /** The board right now — for the dialog; the stream sends the same. */
     public Snapshot snapshot() {
         Map<SessionId, Optional<ManagedSession>> sessionCache = new HashMap<>();
         Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing = new HashMap<>();
@@ -273,10 +237,6 @@ public class TaskMonitor implements TaskListener {
                           Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing) {
         Optional<SessionTask> known = SessionTask.of(task);
         SessionId sessionId = sessionIdOf(known);
-        // The session lives in the task's namespace: look it up there, whatever namespace the
-        // monitor's own thread is in. The cache stays correct because a session id is a UUID —
-        // the same id in two namespaces is not a case worth a compound key.
-        // A task of a namespace deleted since shows without it: no owner, agent or title.
         Optional<ManagedSession> session = sessionId == null
                 ? Optional.empty()
                 : sessionCache.computeIfAbsent(sessionId, id -> inScopeOf(task, existing, () -> findSession(id)));
@@ -306,18 +266,12 @@ public class TaskMonitor implements TaskListener {
         if (session != null) {
             session.title().filter(title -> !title.isBlank()).ifPresent(title -> out.append(" · ").append(title));
         }
-        // Kept once the turn has finished, as the turn task's outcome.
         if (task.state().get("outcome") instanceof Map<?, ?> outcome && outcome.get("rounds") instanceof Number rounds) {
             out.append(" · ").append(rounds).append(rounds.intValue() == 1 ? " round" : " rounds");
         }
         return out.toString();
     }
 
-    /**
-     * Runs {@code body} as the system, bound to the namespace the task was submitted in when there is one to
-     * bind — and finds nothing, without touching that namespace's stores, when it no longer exists. The board
-     * holds every task, whoever's work looks it up; what a viewer is shown of it is {@link #seenBy}'s to say.
-     */
     private <T> Optional<T> inScopeOf(TaskRecord task, Map<ai.mindconnect.agent.scope.Namespace, Boolean> existing,
                                       Supplier<Optional<T>> body) {
         ScopeSupplier scope = scopeSupplier().orElse(null);
@@ -331,18 +285,13 @@ public class TaskMonitor implements TaskListener {
         return scope == null ? body.get() : scope.callAsSystem(body);
     }
 
-    /**
-     * Whether {@code namespace} is still there; without a namespace service every one is. A finished task
-     * outlives the namespace it ran in, and looking its session up there would open that namespace's stores
-     * again — with file persistence, its directory.
-     */
     private boolean exists(ai.mindconnect.agent.scope.Namespace namespace) {
         NamespaceService namespaceService = namespaceService().orElse(null);
         if (namespaceService == null) return true;
         try {
             return namespaceService.findNamespace(namespace).isPresent();
         } catch (RuntimeException e) {
-            return false;                            // unknown is not a reason to open its stores
+            return false;
         }
     }
 
@@ -350,7 +299,7 @@ public class TaskMonitor implements TaskListener {
         try {
             return sessionManagement().findSession(id);
         } catch (RuntimeException e) {
-            return Optional.empty();                 // one session that cannot be read does not cost the board
+            return Optional.empty();
         }
     }
 
@@ -366,7 +315,6 @@ public class TaskMonitor implements TaskListener {
         return runtime.sessionManagement();
     }
 
-    /** The session a task runs for; a task that names none, or a value that is no id, has no session. */
     private static SessionId sessionIdOf(Optional<SessionTask> task) {
         try {
             return task.map(SessionTask::sessionId).map(SessionId::of).orElse(null);
@@ -375,18 +323,11 @@ public class TaskMonitor implements TaskListener {
         }
     }
 
-    /** Whether {@code userId} may cancel this task: their own, and not finished yet. */
     public static boolean mayCancel(TaskEntry view, String userId) {
         return view.active() && !view.task().cancelRequested()
                 && view.owner() != null && view.owner().equals(userId);
     }
 
-    /**
-     * Cancels {@code taskId} on behalf of {@code userId}. The queue cascades
-     * to the task's children, so cancelling a turn takes its tool calls and
-     * sub-agents with it. Another user's task is answered as one that does
-     * not exist, so that a task id tells nobody else whether it is there.
-     */
     public CancelResult cancel(String taskId, String userId) {
         Optional<TaskRecord> record = queue.get(taskId);
         if (record.isEmpty()) return CancelResult.UNKNOWN;
@@ -396,16 +337,10 @@ public class TaskMonitor implements TaskListener {
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;
     }
 
-    /**
-     * Every snapshot from now on, live only: whoever subscribes already
-     * shows the current board, so there is nothing to replay. The event's
-     * {@code seq} is the board's own sequence.
-     */
     public Subscription subscribe(Consumer<Channel.Event<Snapshot>> consumer) {
         return channel.subscribe(channel.lastSeq(), consumer);
     }
 
-    /** Where lookups run: a task's session lives in the task's namespace, and the board shows every namespace. */
     private Optional<ScopeSupplier> scopeSupplier() {
         return runtime.find(ScopeSupplier.class);
     }

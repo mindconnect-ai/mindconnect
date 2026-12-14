@@ -7,8 +7,6 @@ import ai.mindconnect.agent.voice.websocket.VoiceHandshakeHandler;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
@@ -94,7 +92,7 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
                                      TurnFrameStream frameStream,
                                      LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
                                      LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, runtime, new SessionAccess(runtime, new CallerAccess(runtime)), frameStream,
+        return new VoiceContext(registry, runtime, frameStream,
                 transcription, speech, llmConfigRepository, scope, config);
     }
 
@@ -108,21 +106,12 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
         return new VoiceHandshakeInterceptor(currentCaller, scope);
     }
 
-    /** Tells a page that it may offer a voice conversation, and where it opens one. */
     @Bean
     @ConditionalOnExpression(BROWSER_PATH_SET)
     public BrowserVoiceEndpoint browserVoiceEndpoint() {
         return new BrowserVoiceEndpoint(browserPath);
     }
 
-    /**
-     * The browser's path, mapped on its own and ahead of the controllers: a UI's catch-all route (a single
-     * page app's {@code /chat/**}) would otherwise take the handshake. Only a WebSocket upgrade is taken
-     * here; any other request on the path goes on to the rest of the application.
-     *
-     * <p>The origin check has no allowed origins on purpose: only a handshake from the server's own origin
-     * (or one without an {@code Origin} header, which no browser omits) gets through.
-     */
     @Bean
     @ConditionalOnExpression(BROWSER_PATH_SET)
     public WebSocketHandlerMapping browserVoiceHandlerMapping() {

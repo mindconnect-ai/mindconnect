@@ -7,7 +7,11 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -25,12 +29,10 @@ import java.util.Optional;
  * runtime's turn handling are the same for both.
  *
  * @param registry      where the session's agent and voice settings are found, in the scope of the calling thread
- * @param runtime       where a new conversation's session is opened on its agent, in the scope of the calling thread
- * @param sessionAccess where a conversation's session is checked and opened as a handle for the caller
+ * @param runtime       where a conversation's session is opened, checked and driven, in the scope of the calling thread
  */
 public record VoiceContext(PluginRegistry registry,
                            ManagementRuntime runtime,
-                           SessionAccess sessionAccess,
                            TurnFrameStream frameStream,
                            LlmTranscriptionGateway transcription,
                            LlmSpeechGateway speech,
@@ -38,12 +40,20 @@ public record VoiceContext(PluginRegistry registry,
                            ScopeSupplier scope,
                            VoiceConfig config) {
 
-    /**
-     * How the session's agent talks, as the session holds the agent now: the configs it transcribes and
-     * speaks with, each one the agent names and that exists, else the server's default, and its greeting
-     * ({@link AgentVoiceSetting}). Asked again for every turn, since the session may be switched to another
-     * agent while the conversation is open. In the conversation's scope.
-     */
+    ManagedSessionHandle openForTalking(SessionId sessionId, UserId user) {
+        ManagedSession session = runtime.sessionManagement().findSession(sessionId)
+                .filter(found -> user != null && runtime.accessGuard().allows(user, AccessAction.READ, resource(found)))
+                .orElseThrow(RequestRefusedException::noSuchSession);
+        if (!runtime.accessGuard().allows(user, AccessAction.WRITE, resource(session))) {
+            throw new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN, "You may not write this session");
+        }
+        return runtime.openExistingSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
+    }
+
+    private static AccessResource.Session resource(ManagedSession session) {
+        return AccessResource.Session.of(session.id(), session.userId());
+    }
+
     AgentVoiceSetting voiceSetting(SessionId sessionId) {
         Optional<AgentDefinition> agent = registry.find(SessionManagement.class)
                 .flatMap(sessions -> sessions.findSession(sessionId))
