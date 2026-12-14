@@ -5,12 +5,14 @@ import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -34,11 +36,11 @@ public class InitialDataLoader implements ApplicationRunner {
 
     public InitialDataLoader(NamespaceSeeding seeding, InitialDataUpdateService initialDataUpdateService,
                              ObjectProvider<ScopeSupplier> scope,
-                             @Value("${mindconnect.namespace:local}") String startupNamespace) {
+                             Environment environment) {
         this.seeding = seeding;
         this.initialDataUpdateService = initialDataUpdateService;
         this.scope = scope.getIfAvailable();
-        this.startupNamespace = new Namespace(startupNamespace);
+        this.startupNamespace = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */

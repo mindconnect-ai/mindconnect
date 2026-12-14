@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
+import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -18,7 +20,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -96,14 +97,14 @@ public class NamespaceAutoConfiguration {
 
     /** The namespaces on files, under {@code <mindconnect.data.base-dir>/system/namespaces}. */
     @Bean
-    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
+    @ConditionalOnPersistence(Persistence.FILE)
     FileNamespacePlugin fileNamespacePlugin() {
         return new FileNamespacePlugin();
     }
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin")
-    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
+    @ConditionalOnPersistence(Persistence.POSTGRES)
     static class Postgres {
         /** One row per namespace in {@code mc_namespace}, on the runtime's {@code Sql}. */
         @Bean

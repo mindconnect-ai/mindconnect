@@ -96,6 +96,8 @@ import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
+import ai.mindconnect.plugin.setting.SharedSetting;
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
@@ -148,7 +150,7 @@ public class SessionAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ScopeSupplier.class)
     ThreadBoundScopeSupplier scopeSupplier(Environment environment) {
-        return ScopeSupplier.withHome(new Namespace(environment.getProperty("mindconnect.namespace", "local")));
+        return ScopeSupplier.withHome(new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)));
     }
 
     @Bean(destroyMethod = "close")
@@ -159,7 +161,7 @@ public class SessionAutoConfiguration {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
-        registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
+        registry.provide(SettingSource.class, () -> PropertySetting.source(environment));
         // The LLM configs of the properties, read beside the stored ones; read at once, so a wrong one stops the start.
         List<LlmConfig> configured = LlmConfigPropertyReader.read(environment,
                 context.getBeanProvider(LlmModelProvider.class).orderedStream().toArray(LlmModelProvider[]::new));
@@ -253,21 +255,21 @@ public class SessionAutoConfiguration {
         LocalManagementRuntime runtime = builder.build();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope.home().isEmpty() ? "per call"
-                        : environment.getProperty("mindconnect.namespace", "local"));
+                        : PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return new ApplicationRuntime(runtime, registry);
     }
 
     /** The tools bind their providers once the context is up — not while it is still refreshing. */
     @Bean
     ApplicationListener<ContextRefreshedEvent> toolWarmUp(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
+        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return event -> StartupScope.run(scope, startup, () -> registry.get(ToolRegistryPlugin.class).warmUp());
     }
 
     /** Turns run once the context is up: their tools are made with the application's own beans. */
     @Bean
     ApplicationListener<ContextRefreshedEvent> runtimeWork(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
+        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return event -> StartupScope.run(scope, startup, registry::startWork);
     }
 
@@ -280,7 +282,7 @@ public class SessionAutoConfiguration {
             ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
             ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStoreService> vectorStores,
             ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
+        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
         // The stores are asked only where there is a key: without one there is nothing to rewrite.
         return event -> encryption.ifAvailable(key -> {
             NamespaceService service = namespaces.getIfAvailable();

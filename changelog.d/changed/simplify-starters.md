@@ -9,3 +9,6 @@
   `InstalledSeedRepository`, `BrandActivationRepository`, `RegistrySourceRepository`, `RegistryClient`,
   `UserToolService`, `UserToolSource`, `ConnectionService`. The workflow starter's own workflow store beans are
   gone: the runtime's exported stores always took their place.
+- **spring:** **every starter reads `mindconnect.persistence.kind` as the runtime does** (formerly
+  `mindconnect.persistence`, default `file`): a value in other case or with blanks around it, which the runtime
+  accepted but the starters' conditions did not, now picks the same stores everywhere.

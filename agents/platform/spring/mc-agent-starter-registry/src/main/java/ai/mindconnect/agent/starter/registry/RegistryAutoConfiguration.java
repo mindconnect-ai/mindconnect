@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.starter.registry;
 
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
+import ai.mindconnect.plugin.setting.Persistence;
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -51,8 +53,7 @@ public class RegistryAutoConfiguration {
      */
     @Bean
     Plugin registryPlugins(Environment environment, ObjectProvider<RegistryInstaller> installers) {
-        boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence.kind",
-                environment.getProperty("mindconnect.persistence", "file")));
+        boolean postgres = PropertySetting.persistence(environment) == Persistence.POSTGRES;
         return new Plugin() {
             @Override
             public String name() {

@@ -1,14 +1,13 @@
 package ai.mindconnect.agent.starter.postgres;
 
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
+import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin;
 import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.plugin.setting.SettingSource;
-import java.util.Optional;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
@@ -29,7 +28,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -58,7 +56,7 @@ import javax.sql.DataSource;
  * </pre>
  */
 @AutoConfiguration
-@ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
+@ConditionalOnPersistence(Persistence.POSTGRES)
 @Import({RuntimeExports.Users.class, PostgresExports.class})
 public class PostgresPersistenceConfig {
 
@@ -91,10 +89,8 @@ public class PostgresPersistenceConfig {
 
         @Override
         public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-            PluginRegistry registry = new DefaultPluginRegistry();
-            registry.provide(SettingSource.class,
-                    () -> key -> Optional.ofNullable(context.getEnvironment().getProperty("mindconnect." + key)));
-            return InstallationSetting.POSTGRES.equals(registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE));
+            return InstallationSetting.POSTGRES.equals(
+                    PropertySetting.read(context.getEnvironment(), InstallationSetting.TASK_QUEUE_PERSISTENCE));
         }
     }
 

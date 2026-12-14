@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.starter.file;
 
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
+import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.credentials.adapter.file.FileCredentialsPlugin;
 import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
@@ -11,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -25,7 +26,7 @@ import org.springframework.context.annotation.Bean;
  * {@code mindconnect.namespace}, which its start-up threads can work with too.
  */
 @AutoConfiguration
-@ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
+@ConditionalOnPersistence(Persistence.FILE)
 @Import(RuntimeExports.Users.class)
 public class FilePersistenceAutoConfiguration {
 
