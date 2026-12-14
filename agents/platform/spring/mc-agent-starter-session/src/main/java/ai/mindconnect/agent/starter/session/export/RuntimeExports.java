@@ -17,8 +17,6 @@ import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
@@ -88,8 +86,6 @@ public final class RuntimeExports {
                     // Reads answer only what the caller may read; writes are checked where the access plugin
                     // decorates the registry's store, the service made on it.
                     RegistryExport.of("llmConfigService", LlmConfigService.class, ReadCheckedLlmConfigService::of),
-                    RegistryExport.of("llmTranscription", LlmTranscriptionGateway.class),
-                    RegistryExport.of("llmSpeech", LlmSpeechGateway.class),
                     // The local queue by its class, closed with the context: the plugin that makes the queue in
                     // memory or in the database does not close it.
                     RegistryExport.of("taskQueue", LocalTaskQueue.class,
