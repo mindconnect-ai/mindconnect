@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 import ai.mindconnect.llm.model.catalog.ModelListingProbe;
 
@@ -50,7 +51,7 @@ class LlmPriceUiServiceTest {
             new LmStudioModelCatalog(new OkHttpClient(), new ObjectMapper()),
             new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), new ObjectMapper()),
                     new LlmConfigResolver(EnvVarResolver.none(), SecretCipher.noEncryption())),
-            TestAccess.none(), Optional::empty);
+            TestAccess.none(), RegistryRuntime.empty());
 
     private LlmConfig claude;
     private LlmConfig alias;

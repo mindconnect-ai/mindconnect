@@ -42,6 +42,26 @@ public final class RegistryRuntime {
     private RegistryRuntime() {
     }
 
+    /** As the access plugin answers for a session: its owner reads and writes it, nobody else, and nothing else. */
+    public static AccessGuard ownerWrites() {
+        return new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return false;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return what instanceof AccessResource.Session session && user != null && user.equals(session.owner());
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
     /** A runtime over an empty registry: it finds no service. */
     public static LocalManagementRuntime empty() {
         PluginRegistry registry = new DefaultPluginRegistry();

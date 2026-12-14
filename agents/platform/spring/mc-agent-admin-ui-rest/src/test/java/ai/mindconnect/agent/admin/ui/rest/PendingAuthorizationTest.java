@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.admin.ui.rest;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

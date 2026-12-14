@@ -1,11 +1,8 @@
-package ai.mindconnect.agent.admin.ui;
+package ai.mindconnect.agent.admin.ui.rest.web;
 
-import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.admin.namespace.ExtensionRouteConfig;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -24,7 +21,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -49,8 +45,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * switched-off extension takes it down with a 404, and — being JSON for
  * scripts — it is never wrapped in the admin layout. The pieces are the ones
  * the app chains for every request: the namespace guard (fed by
- * {@link ExtensionService#opensToUsers}, as {@code NamespaceAccessConfig}
- * does), the route guard of {@link ExtensionRouteConfig}, and
+ * {@link ExtensionService#opensToUsers}, as {@code AdminWebConfig}
+ * does), the route guard {@link ExtensionRouteInterceptor}, and
  * {@link ExtensionPageLayoutAdvice}.
  */
 class ExtensionApiRouteTest {
@@ -75,7 +71,7 @@ class ExtensionApiRouteTest {
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor access = new NamespaceAccessInterceptor(namespaces,
             ScopeSupplier.withHome(Scope.of(ACME, DAVID)), extensions::opensToUsers);
-    private final ExtensionRouteConfig.Guard routes = new ExtensionRouteConfig.Guard(extensions);
+    private final ExtensionRouteInterceptor routes = new ExtensionRouteInterceptor(extensions);
 
     ExtensionApiRouteTest() {
         namespaces.create("acme", "ACME", DAVID);
@@ -124,9 +120,7 @@ class ExtensionApiRouteTest {
 
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
-        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(null, null, null, null), Optional.empty(), none(), none(), none(), none(),
-                new BrandingProperties(), none(), none(), none(), none()), extensions);
+        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(new PlainAdminLayoutFactory(), extensions);
 
         UiPage onApi = UiPage.of("/api/scheduler/jobs", UiStack.of("body"));
         assertThat(advice.beforeBodyWrite(onApi, null, null, null, request("/api/scheduler/jobs"), null))
@@ -135,7 +129,7 @@ class ExtensionApiRouteTest {
         UiPage onScreen = UiPage.of("/admin/scheduler", UiStack.of("body"));
         Object wrapped = advice.beforeBodyWrite(onScreen, null, null, null, request("/admin/scheduler"), null);
         assertThat(((UiPage) wrapped).getNode().getId()).as("the screen of the same extension is")
-                .isEqualTo(WorkflowAdminLayoutAdvice.LAYOUT_ID);
+                .isEqualTo(AdminLayoutFactory.LAYOUT_ID);
     }
 
     /** The status the two guards leave, in the order the app runs them: roles first, then on/off. */
@@ -159,14 +153,5 @@ class ExtensionApiRouteTest {
         DefaultOidcUser principal = new DefaultOidcUser(AuthorityUtils.createAuthorityList("ROLE_USER"), token);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, "n/a", principal.getAuthorities()));
-    }
-
-    /** An ObjectProvider with nothing in it. */
-    private static <T> ObjectProvider<T> none() {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return null; }
-            @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.empty(); }
-            @Override public java.util.stream.Stream<T> orderedStream() { return java.util.stream.Stream.empty(); }
-        };
     }
 }

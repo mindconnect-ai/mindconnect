@@ -1,15 +1,11 @@
-package ai.mindconnect.agent.admin.ui;
+package ai.mindconnect.agent.admin.ui.rest.web;
 
-import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,18 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkflowAdminLayoutAdviceTest {
 
     private static WorkflowAdminLayoutAdvice advice() {
-        return new WorkflowAdminLayoutAdvice(new AdminLayoutFactory(false,
-                new BuildInfo(null, null, null, null), Optional.empty(), none(), none(), none(), none(),
-                new BrandingProperties(), none(), none(), none(), none()));
-    }
-
-    /** An ObjectProvider with nothing in it. */
-    private static <T> ObjectProvider<T> none() {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return null; }
-            @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.empty(); }
-            @Override public java.util.stream.Stream<T> orderedStream() { return java.util.stream.Stream.empty(); }
-        };
+        return new WorkflowAdminLayoutAdvice(new PlainAdminLayoutFactory());
     }
 
     @Test
@@ -59,7 +44,7 @@ class WorkflowAdminLayoutAdviceTest {
         Object out = advice().beforeBodyWrite(page, null, null, null, null, null);
 
         assertThat(out).isInstanceOf(UiPage.class);
-        assertThat(((UiPage) out).getNode().getId()).isEqualTo(WorkflowAdminLayoutAdvice.LAYOUT_ID);
+        assertThat(((UiPage) out).getNode().getId()).isEqualTo(AdminLayoutFactory.LAYOUT_ID);
     }
 
     @Test
@@ -69,7 +54,7 @@ class WorkflowAdminLayoutAdviceTest {
 
         UiPage out = (UiPage) advice().beforeBodyWrite(page, null, null, null, null, null);
 
-        assertThat(out.getNode().getId()).isEqualTo(WorkflowAdminLayoutAdvice.LAYOUT_ID);
+        assertThat(out.getNode().getId()).isEqualTo(AdminLayoutFactory.LAYOUT_ID);
         assertThat(out.getDialogs()).hasSize(1);
     }
 

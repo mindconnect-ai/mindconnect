@@ -69,8 +69,7 @@ class NamespaceSwitchTest {
 
     private NamespaceUiService service(Namespace current, HostNamespaceResolver hosts, String host,
                                        PersonalNamespace personal) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaces, users);
         return new NamespaceUiService(namespaces, userStore, users, members, personal,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }

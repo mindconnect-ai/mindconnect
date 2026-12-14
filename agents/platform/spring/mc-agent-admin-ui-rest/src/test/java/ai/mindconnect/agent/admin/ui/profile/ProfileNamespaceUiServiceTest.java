@@ -50,8 +50,7 @@ class ProfileNamespaceUiServiceTest {
     private final ProfileNamespaceUiService service = service(namespaces, Namespace.DEFAULT);
 
     private ProfileNamespaceUiService service(NamespaceService namespaceService, Namespace current) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaceService, users, TestAccess.runtime(namespaceService),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaceService, users);
         NamespaceOffer offer = new NamespaceOffer(namespaceService, HostNamespaceResolver.none(),
                 ScopeSupplier.withHome(current), () -> null);
         return new ProfileNamespaceUiService(namespaceService, offer, new NamespaceUiService(namespaceService, userStore,

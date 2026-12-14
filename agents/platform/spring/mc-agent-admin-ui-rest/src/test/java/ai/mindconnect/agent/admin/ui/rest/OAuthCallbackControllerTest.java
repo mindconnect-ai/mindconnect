@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.setup.PendingAuthorization;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.credentials.service.ConnectionTools;
+import ai.mindconnect.agent.admin.ui.rest.PendingAuthorization;
 import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -28,6 +31,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -44,10 +48,13 @@ class OAuthCallbackControllerTest {
     private static final ConnectionSpec GOOGLE = ConnectionSpec.form("google", "Google account", Schema.object())
             .acquire(Acquisition.OAuth.of("google", "openid"));
 
-    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository(),
+            Clock.systemUTC(), new ConnectionTools(() -> Optional.of(registry()), connection -> connection,
+            Optional::empty));
     private final OAuthProviderRepository providers = new InMemoryOAuthProviderRepository();
+    private final LocalManagementRuntime runtime = RegistryRuntime.offering(ConnectionService.class, service);
     private final OAuthCallbackController controller = new OAuthCallbackController(
-            new ToolConnectionService(() -> Optional.of(registry()), () -> Optional.of(service), null),
+            new ToolConnectionService(runtime), runtime,
             provider(new OAuthConnections(service, providers, new OAuthFlow(new ObjectMapper()))));
 
     {

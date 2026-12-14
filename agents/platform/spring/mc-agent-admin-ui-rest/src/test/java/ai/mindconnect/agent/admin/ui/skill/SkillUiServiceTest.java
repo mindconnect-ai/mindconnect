@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.admin.ui.skill;
 
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.api.service.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
+import ai.mindconnect.agent.session.directory.UserSkillDirectory;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
@@ -11,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,9 +36,15 @@ class SkillUiServiceTest {
         return new SkillUiService(skillService(repository), TestAccess.none());
     }
 
-    private static SkillEditingService skillApiService(SkillRepository repository) {
-        return new SkillEditingService(repository,
-                () -> Optional.of(ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off")));
+    /** The runtime's skill editing over {@code repository}, as Alice in the default namespace asks. */
+    private static SkillEditingService skillService(SkillRepository repository) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(SkillRepository.class, () -> repository);
+        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of("off"));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(
+                ai.mindconnect.agent.scope.Scope.of(ai.mindconnect.agent.scope.Namespace.DEFAULT, ALICE)));
+        registry.start();
+        return new DefaultSkillEditingService(registry);
     }
 
     private static Skill stored(String name, boolean enabled) {
@@ -48,7 +57,7 @@ class SkillUiServiceTest {
         repository.save(stored("release", true));
         repository.save(stored("hotfix", false));
 
-        String list = json(service.list(ALICE));
+        String list = json(service.list());
 
         assertThat(list).contains("release").contains("hotfix (off)");
     }
@@ -59,11 +68,11 @@ class SkillUiServiceTest {
         Skill hotfix = repository.save(stored("hotfix", true));
 
         String created = json(service.create(Map.of("name", "Release", "description", "d",
-                "instructions", "i"), ALICE));
+                "instructions", "i")));
         assertThat(created).contains("already a skill named 'release'");
 
         String renamed = json(service.update(hotfix.id().value(), Map.of("name", "release",
-                "description", "d", "instructions", "i"), ALICE));
+                "description", "d", "instructions", "i")));
         assertThat(renamed).contains("already a skill named 'release'");
 
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
@@ -72,7 +81,7 @@ class SkillUiServiceTest {
     @Test
     void aNameNoModelCouldTypeIsRefused() throws Exception {
         String created = json(service.create(Map.of("name", "weekly report", "description", "d",
-                "instructions", "i"), ALICE));
+                "instructions", "i")));
 
         assertThat(created).contains("'weekly report' cannot be used as a name here");
         assertThat(repository.findAll()).isEmpty();
@@ -91,7 +100,7 @@ class SkillUiServiceTest {
 
         assertThat(json(managed.newForm())).contains("Everyone in the namespace").contains("group:support");
         managed.create(Map.of("name", "release", "description", "d", "instructions", "i",
-                "access", "SELECTED", "accessWho", List.of("group:support")), ALICE);
+                "access", "SELECTED", "accessWho", List.of("group:support")));
 
         assertThat(namespaces.findNamespace(acme).orElseThrow().grants()).singleElement().satisfies(grant -> {
             assertThat(grant.kind()).isEqualTo(ai.mindconnect.namespace.domain.AccessGrant.Kind.SKILL);
@@ -99,14 +108,14 @@ class SkillUiServiceTest {
             assertThat(grant.grantees()).containsExactly("group:support");
         });
         Skill release = repository.findAll().getFirst();
-        assertThat(json(managed.editForm(release.id().value(), ALICE))).contains("\"value\":\"SELECTED\"");
+        assertThat(json(managed.editForm(release.id().value()))).contains("\"value\":\"SELECTED\"");
     }
 
     @Test
     void aSkillThatIsNotThereIsNotFound() {
-        assertThatThrownBy(() -> service.detail("nobody", ALICE)).isInstanceOf(ai.mindconnect.common.DomainException.class)
+        assertThatThrownBy(() -> service.detail("nobody")).isInstanceOf(ai.mindconnect.common.DomainException.class)
                 .extracting("code").isEqualTo("NOT_FOUND");
-        assertThatThrownBy(() -> service.delete("nobody", ALICE)).isInstanceOf(ai.mindconnect.common.DomainException.class);
+        assertThatThrownBy(() -> service.delete("nobody")).isInstanceOf(ai.mindconnect.common.DomainException.class);
     }
 
     private static String json(Object node) throws Exception {

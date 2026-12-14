@@ -1,6 +1,10 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
@@ -81,15 +85,20 @@ class AgentUiServiceTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
+        registry.provide(ScopeSupplier.class,
+                () -> () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller));
+        registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, RegistryRuntime::ownerWrites);
         registry.start();
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
         service = new AgentUiService(new DefaultAgentEditingService(registry),
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(
                         TenantScope.local()),
                                 new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(
                                         TenantScope.local())), json,
-                Optional::empty,
-                new AgentDetailLoader(registry, Optional::empty,
-                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
+                runtime,
+                new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime),
+                        new JsonMapperFactory(List.of()), (binding, owner) -> Optional.empty(),
+                        new SessionOwnership(runtime)),
                 TestAccess.definitionAccess(namespaces,
                         () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));
         namespaces.create("test", null, UserId.of("alice"));

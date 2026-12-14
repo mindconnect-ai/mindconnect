@@ -1,5 +1,6 @@
-package ai.mindconnect.agent.admin.namespace;
+package ai.mindconnect.agent.admin.ui.rest.web;
 
+import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.admin.branding.BrandingNamespace;

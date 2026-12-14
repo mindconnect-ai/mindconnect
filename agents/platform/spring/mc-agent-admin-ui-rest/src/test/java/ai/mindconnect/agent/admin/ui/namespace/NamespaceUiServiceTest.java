@@ -57,8 +57,7 @@ class NamespaceUiServiceTest {
     private final NamespaceUiService service = service(Namespace.DEFAULT, HostNamespaceResolver.none(), null, personal);
 
     private NamespaceUiService service(Namespace current, HostNamespaceResolver hosts, String host, PersonalNamespace own) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaces, users);
         return new NamespaceUiService(namespaces, userStore, users, members, own,
                 new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }

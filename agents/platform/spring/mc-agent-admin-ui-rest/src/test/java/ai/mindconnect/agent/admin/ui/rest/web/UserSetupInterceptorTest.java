@@ -1,11 +1,8 @@
-package ai.mindconnect.agent.admin.setup;
+package ai.mindconnect.agent.admin.ui.rest.web;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.connection.SetupCheck;
-import ai.mindconnect.agent.api.service.connection.UserSetupService;
-import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
-import ai.mindconnect.user.domain.Notification;
-import ai.mindconnect.user.service.DefaultNotificationService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -18,10 +15,10 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,18 +26,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UserSetupInterceptorTest {
 
     private final List<UserId> checked = new ArrayList<>();
-    private final UserSetupInterceptor interceptor = new UserSetupInterceptor(new UserSetupService(List.of(new SetupCheck() {
-        @Override
-        public String keyPrefix() {
-            return "test.";
-        }
+    private final UserSetupInterceptor interceptor = new UserSetupInterceptor(
+            RegistryRuntime.offering(ConnectionService.class, recordingWhoseNoticesAreUpdated()));
 
-        @Override
-        public List<Notification.Draft> run(UserId user) {
-            checked.add(user);
-            return List.of();
-        }
-    }), () -> Optional.of(new DefaultNotificationService(new InMemoryNotificationRepository()))));
+    /** The runtime's connections, keeping whose setup notices they were asked to bring up to date. */
+    private ConnectionService recordingWhoseNoticesAreUpdated() {
+        return (ConnectionService) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {ConnectionService.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("updateSetupNotices")) {
+                        checked.add((UserId) args[0]);
+                        return 0;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
 
     @AfterEach
     void clearContext() {

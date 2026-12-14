@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.service;
 
 import ai.mindconnect.agent.admin.task.TaskMonitor;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,14 +13,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.task.TaskMonitor.CancelResult;
 import ai.mindconnect.agent.admin.task.TaskMonitor.Snapshot;
 import ai.mindconnect.agent.admin.task.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -86,8 +86,8 @@ class TaskMonitorTest {
             return TaskOutcome.done("ok");
         });
 
-        monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.withHome(new Namespace("test"))),
-                provider(null), provider(null), OVERSEES_ALL, caller("root"));
+        monitor = new TaskMonitor(queue, runtime(alicesSession(ALICE_SESSION, ScopeSupplier.withHome(new Namespace("test"))),
+                AS_ROOT));
     }
 
     @AfterEach
@@ -97,8 +97,8 @@ class TaskMonitorTest {
         queue.close();
     }
 
-    /** A runtime that knows sessions, with Alice's chat "Alice asks" in the namespace current when it is made. */
-    static PluginRegistry runtimeWithAlicesSession(SessionId alices, ScopeSupplier namespaces) {
+    /** Sessions with Alice's chat "Alice asks" in the namespace current when they are made. */
+    static SessionManagement alicesSession(SessionId alices, ScopeSupplier namespaces) {
         var sessions = new InMemorySessionRepository(namespaces);
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")),
                 java.time.Clock.systemUTC());
@@ -113,10 +113,16 @@ class TaskMonitorTest {
                         .withInstructions("prompt")
                         .withMaxRounds(5),
                 Map.of(ManagedSession.TITLE, "Alice asks"), Instant.now()));
+        return management;
+    }
+
+    /** A runtime over {@code sessions} and what {@code more} puts in its registry. */
+    static LocalManagementRuntime runtime(SessionManagement sessions, Consumer<PluginRegistry> more) {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SessionManagement.class, () -> management);
+        registry.provide(SessionManagement.class, () -> sessions);
+        more.accept(registry);
         registry.start();
-        return registry;
+        return RegistryRuntime.over(registry);
     }
 
     private String submitTurn() {
@@ -216,7 +222,7 @@ class TaskMonitorTest {
         };
         var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         Namespace acme = namespaces.create("acme", null, UserId.of("alice")).id();
-        PluginRegistry runtime = scope.runIn(Scope.system(acme), () -> runtimeWithAlicesSession(ALICE_SESSION, following));
+        SessionManagement sessions = scope.runIn(Scope.system(acme), () -> alicesSession(ALICE_SESSION, following));
         asked.clear();
         release.countDown();                                     // the stand-in worker finishes at once
         String live = queue.submit(TaskSubmission.of(TURN, Map.of(
@@ -226,8 +232,10 @@ class TaskMonitorTest {
         queue.await(live, Duration.ofSeconds(5));
         queue.await(orphan, Duration.ofSeconds(5));
 
-        TaskMonitor board = new TaskMonitor(queue, runtime, provider(scope), provider(namespaces), OVERSEES_ALL,
-                caller("root"));
+        TaskMonitor board = new TaskMonitor(queue, runtime(sessions, registry -> {
+            registry.provide(ScopeSupplier.class, () -> scope);
+            registry.provide(NamespaceService.class, () -> namespaces);
+        }));
         try {
             Snapshot snapshot = board.snapshot();
 
@@ -274,16 +282,13 @@ class TaskMonitorTest {
     void aMemberSeesTheirOwnTasksAndOnlyWhoOverseesTheNamespaceSeesEveryones() throws Exception {
         var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         Namespace acme = namespaces.create("acme", null, UserId.of("root")).id();
-        PluginRegistry withNamespaces = new DefaultPluginRegistry();
-        withNamespaces.provide(NamespaceService.class, () -> namespaces);
-        withNamespaces.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
-        withNamespaces.start();
-        var oversight = new CallerAccess(withNamespaces);
         var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
-        CurrentUserResolver resolver = () -> Optional.of(asking.get());
-        var callers = new CurrentCaller(() -> Optional.of(resolver), true, "nobody");
-        TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.withHome(acme)),
-                provider(null), provider(null), oversight, callers);
+        TaskMonitor board = new TaskMonitor(queue, runtime(alicesSession(ALICE_SESSION, ScopeSupplier.withHome(acme)),
+                registry -> {
+                    registry.provide(NamespaceService.class, () -> namespaces);
+                    registry.provide(ScopeSupplier.class, () -> asking(acme, asking::get));
+                    registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+                }));
         try {
             String alices = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),
                     "agent", SCOUT, "namespace", acme.value(), "user", "alice")));
@@ -303,22 +308,32 @@ class TaskMonitorTest {
         }
     }
 
-    /** Sees every task, as an admin of a namespace with sign-in on does. */
-    static final CallerAccess OVERSEES_ALL =
-            new CallerAccess(new DefaultPluginRegistry()) {
-                @Override
-                public boolean maySeeOtherUsersData(UserId caller, Namespace namespace) {
-                    return true;
+    /** The scope of {@code user} in {@code namespace}, or the scope work is run in, as a server binds it. */
+    static ScopeSupplier asking(Namespace namespace, Supplier<UserId> user) {
+        ThreadLocal<Scope> runIn = new ThreadLocal<>();
+        return new ScopeSupplier() {
+            @Override
+            public Scope get() {
+                return runIn.get() != null ? runIn.get() : Scope.of(namespace, user.get());
+            }
+
+            @Override
+            public <T> T callIn(Scope in, java.util.concurrent.Callable<T> body) throws Exception {
+                Scope before = runIn.get();
+                runIn.set(in);
+                try {
+                    return body.call();
+                } finally {
+                    runIn.set(before);
                 }
-            };
-
-    /** The caller of every request: {@code user}. */
-    static CurrentCaller caller(String user) {
-        return new CurrentCaller(Optional::empty, false, user);
+            }
+        };
     }
 
-    /** What a host hands out: {@code value}, empty for null. */
-    static <T> Supplier<Optional<T>> provider(T value) {
-        return () -> Optional.ofNullable(value);
-    }
+    /**
+     * Root asks, and sees every task as an admin of a namespace with sign-in on does: the registry's guard is the
+     * runtime's, which allows everything.
+     */
+    static final Consumer<PluginRegistry> AS_ROOT = registry -> registry.provide(ScopeSupplier.class,
+            () -> () -> Scope.of(new Namespace("test"), UserId.of("root")));
 }

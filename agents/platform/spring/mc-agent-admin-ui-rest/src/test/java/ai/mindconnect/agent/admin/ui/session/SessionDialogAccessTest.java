@@ -32,8 +32,10 @@ import ai.mindconnect.agent.plugin.llmtrace.adapter.memory.InMemoryLlmCallTraceR
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceContext;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -118,8 +120,11 @@ class SessionDialogAccessTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         registry.provide(NamespaceService.class, () -> namespaceService);
-        registry.provide(ScopeSupplier.class, () -> scope);
+        registry.provide(ScopeSupplier.class, () -> () -> Scope.of(namespace, caller.get()));
         registry.provide(ObjectMapper.class, ObjectMapper::new);
+        InMemoryLlmCallTraceRepository traces = traceRepository;
+        registry.provide(LlmCallTraceRepository.class, () -> traces);
+        registry.provide(TodoListService.class, () -> new TodoListService(new InMemoryTodoListRepository(scope)));
         // The usage of one session never asks for agents.
         registry.provide(AgentManagement.class, () -> (AgentManagement) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AgentManagement.class}, (proxy, method, args) -> {
@@ -128,10 +133,12 @@ class SessionDialogAccessTest {
         registry.provide(MemoryInspection.class, () -> sessionId ->
                 new WorkingMemory("You help.", 3, Optional.empty(), List.of(), 3, OptionalInt.empty()));
         registry.provide(MemoryCompaction.class, () -> sessionId -> 0);
+        ai.mindconnect.agent.management.service.DefaultSessionWorkspaceManagement.install(registry);
         // The installation's rules, as the runtime has them; without sign-in the open default namespace's users oversee.
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
         registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
 
         var sessionService = new SessionServiceStub()
                 .session(ALICES, SessionUsage.NONE)
@@ -139,14 +146,11 @@ class SessionDialogAccessTest {
         var costs = new SessionCostService(sessionService,
                 new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var access = new CallerSessionAccess(registry, currentCaller());
-        InMemoryLlmCallTraceRepository traces = traceRepository;
-        sessionUiService = new SessionUiService(registry,
-                new TodoListService(new InMemoryTodoListRepository(scope)), access);
-        sessionTraceUiService = new SessionTraceUiService(registry, () -> Optional.of(traces), costs, access);
-        sessionUsageUiService = new SessionUsageUiService(registry, costs, access);
-        sessionFileUiService = new SessionFileUiService(new SessionOwnership(registry), currentCaller(),
-                UserHome.none(), Optional::empty);
+        var access = new CallerSessionAccess(runtime);
+        sessionUiService = new SessionUiService(runtime, access);
+        sessionTraceUiService = new SessionTraceUiService(runtime, costs, access);
+        sessionUsageUiService = new SessionUsageUiService(runtime, costs, access);
+        sessionFileUiService = new SessionFileUiService(new SessionOwnership(runtime), UserHome.none(), runtime);
     }
 
     @Test
@@ -259,10 +263,5 @@ class SessionDialogAccessTest {
                 Instant.parse("2026-11-01T00:00:00Z"), 10, "default", "model", 1, 1, 0, 0, "stop",
                 "{}", List.of(), null, null, null));
         return id;
-    }
-
-    private CurrentCaller currentCaller() {
-        CurrentUserResolver resolver = () -> Optional.ofNullable(caller.get());
-        return new CurrentCaller(() -> Optional.of(resolver), true, "dev");
     }
 }

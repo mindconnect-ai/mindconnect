@@ -3,8 +3,6 @@ package ai.mindconnect.agent.admin.ui.session;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -71,30 +69,10 @@ public final class SessionFileFixture {
                 Instant.parse("2026-11-01T00:00:00Z")));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
-        registry.provide(AccessGuard.class, SessionFileFixture::ownerWrites);
+        registry.provide(AccessGuard.class, RegistryRuntime::ownerWrites);
         registry.provide(ScopeSupplier.class, () -> () -> Scope.of(new Namespace("test"), caller.get().orElse(null)));
         registry.start();
         LocalManagementRuntime runtime = RegistryRuntime.over(registry);
         return new SessionFileUiService(new SessionOwnership(runtime), UserHome.none(), runtime);
-    }
-
-    /** As the access plugin answers for a session: its owner writes it, nobody else. */
-    private static AccessGuard ownerWrites() {
-        return new AccessGuard() {
-            @Override
-            public boolean allows(AccessAction action, AccessResource what) {
-                return false;
-            }
-
-            @Override
-            public boolean allows(UserId user, AccessAction action, AccessResource what) {
-                return what instanceof AccessResource.Session session && user != null && user.equals(session.owner());
-            }
-
-            @Override
-            public void require(AccessAction action, AccessResource what) {
-                throw new UnsupportedOperationException();
-            }
-        };
     }
 }

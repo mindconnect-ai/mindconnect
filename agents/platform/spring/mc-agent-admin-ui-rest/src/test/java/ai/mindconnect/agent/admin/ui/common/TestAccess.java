@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.admin.ui.common;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
+import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
@@ -14,6 +16,7 @@ import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.user.port.in.UserService;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
@@ -43,14 +46,28 @@ public final class TestAccess {
 
     /** A runtime whose {@code in(scope)} is the access management of that scope. */
     public static LocalManagementRuntime runtime(NamespaceService namespaces) {
+        return runtime(namespaces, null);
+    }
+
+    /**
+     * A runtime with these namespaces and users, working in the system scope of the default namespace, whose
+     * {@code in(scope)} is the access management of that scope.
+     */
+    public static LocalManagementRuntime runtime(NamespaceService namespaces, UserService users) {
         return (LocalManagementRuntime) Proxy.newProxyInstance(TestAccess.class.getClassLoader(),
-                new Class<?>[]{LocalManagementRuntime.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("in")) {
-                        Scope scope = (Scope) args[0];
-                        return scoped(namespaces, () -> scope);
-                    }
-                    throw new UnsupportedOperationException(method.getName());
+                new Class<?>[]{LocalManagementRuntime.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "in" -> scoped(namespaces, () -> (Scope) args[0]);
+                    case "namespaceService" -> namespaces;
+                    case "userService" -> users;
+                    case "scopeSupplier" -> ScopeSupplier.local();
+                    default -> throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    /** Namespace members over {@link #runtime(NamespaceService, UserService)}, with a seeding that seeds nothing. */
+    public static NamespaceMemberService members(NamespaceService namespaces, UserService users) {
+        LocalManagementRuntime runtime = runtime(namespaces, users);
+        return new NamespaceMemberService(runtime, new NamespaceSeeding(null, runtime));
     }
 
     /** The definition access the forms use, in the namespace and for the user of {@code scope}. */
