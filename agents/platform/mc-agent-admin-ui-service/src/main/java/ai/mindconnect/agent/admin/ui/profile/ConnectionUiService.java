@@ -101,9 +101,10 @@ public class ConnectionUiService {
         }
         try {
             Connection created = connectionService().orElseThrow().add(me, provider, label, values, secretFields(spec));
-            return refreshed(me, spec).toast(tested(created,
+            UiToast verdict = tested(created,
                     "\"" + created.label() + "\" is connected. Tools refer to it as " + created.key() + ".",
-                    spec.title() + " connected"));
+                    spec.title() + " connected");
+            return refreshed(me, spec).toast(verdict);
         } catch (IllegalArgumentException e) {
             return DialogPatch.open(DIALOG_ID, "Connect " + spec.title(), ConnectionListComponent.form(spec, null,
                     e.getMessage()));
@@ -135,7 +136,8 @@ public class ConnectionUiService {
         try {
             connectionService().orElseThrow().update(me, stored.id(), body.str("label"), values, secretFields(spec));
             Connection saved = found(me, id).orElse(stored);
-            return refreshed(me, spec).toast(tested(saved, "Saved.", saved.label()));
+            UiToast verdict = tested(saved, "Saved.", saved.label());
+            return refreshed(me, spec).toast(verdict);
         } catch (IllegalArgumentException e) {
             return DialogPatch.open(DIALOG_ID, "Edit " + stored.label(), ConnectionListComponent.form(spec, stored,
                     e.getMessage()));

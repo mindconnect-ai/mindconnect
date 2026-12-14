@@ -7,6 +7,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -92,6 +94,23 @@ class ConnectionUiServiceTest {
     }
 
     @Test
+    void the_list_that_answers_an_add_or_an_edit_shows_the_verdict_of_the_test_run_for_it() throws Exception {
+        ConnectionService refusing = new DefaultConnectionService(new InMemoryConnectionRepository(), Clock.systemUTC(),
+                new ConnectionTools(provider(registry(connection -> ConnectionTest.failed("Wrong password"), EMAIL)),
+                        connection -> connection, Optional::empty));
+        ConnectionUiService screen = new ConnectionUiService(RegistryRuntime.offering(ConnectionService.class, refusing));
+        Map<String, Object> form = Map.of("label", "Privat", "host", "imap.example.com", "password", "s3cret");
+
+        String added = json(screen.add(ME, "email", form));
+        Connection stored = refusing.getConnections(ME, "email").getFirst();
+        refusing.markUsable(stored.id());
+        String edited = json(screen.update(ME, stored.id().value(), form));
+
+        assertThat(added).contains("error — Wrong password").doesNotContain("\"connected\"");
+        assertThat(edited).contains("error — Wrong password").doesNotContain("\"connected\"");
+    }
+
+    @Test
     void reconnect_opens_a_dialog_whose_sign_in_names_this_connection() throws Exception {
         Connection signedIn = signedIn();
 
@@ -165,12 +184,20 @@ class ConnectionUiServiceTest {
     }
 
     private static ToolRegistry registry(ConnectionSpec... specs) {
+        return registry(null, specs);
+    }
+
+    /** The tools of {@code specs}, each provider tested by {@code tester} where it is given. */
+    private static ToolRegistry registry(ConnectionTester tester, ConnectionSpec... specs) {
         List<ConnectionSpec> declared = List.of(specs);
         return new ToolRegistry() {
             @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return declared; }
+            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+                return Optional.ofNullable(tester);
+            }
         };
     }
 
