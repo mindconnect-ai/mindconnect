@@ -16,6 +16,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -85,8 +86,8 @@ public final class KnowledgeDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static String run(LocalManagementRuntime managementRuntime) {
-        ManagementRuntime ada = managementRuntime.in(Scope.local().withUser(ADA));
+    static String run(LocalManagementRuntime runtime) {
+        ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
         ada.agentManagement().create(ManagedAgent.of(HELPDESK));
         try (ManagedSessionHandle session = ada.openSession(HELPDESK.name())) {
             System.out.println("> " + QUESTION);

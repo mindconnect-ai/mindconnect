@@ -16,6 +16,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -60,19 +61,19 @@ public final class SessionEditingDemo {
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static SessionId run(LocalManagementRuntime runtime) {
-        ManagementRuntime local = runtime.in(Scope.local());
-        SessionManagement sessionManagement = local.sessionManagement();
-        sessionManagement.rename(sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id(), "Shopping list");
-        SessionId kitchen = sessionManagement.createSession(SessionSpec.of(ADA, ENGLISH)).id();
+        ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
+        SessionManagement sessionManagement = ada.sessionManagement();
+        sessionManagement.rename(sessionManagement.createSession(SessionSpec.of(ENGLISH)).id(), "Shopping list");
+        SessionId kitchen = sessionManagement.createSession(SessionSpec.of(ENGLISH)).id();
         sessionManagement.rename(kitchen, "Kitchen");
         print(sessionManagement);
 
         sessionManagement.rename(kitchen, "Household questions");
         print(sessionManagement);
 
-        ask(local, kitchen, FIRST_QUESTION);
+        ask(ada, kitchen, FIRST_QUESTION);
         sessionManagement.changeAgent(kitchen, GERMAN);
-        ask(local, kitchen, SECOND_QUESTION);
+        ask(ada, kitchen, SECOND_QUESTION);
         printMessages(sessionManagement, kitchen);
 
         // The API deletes by sequence; which sequence the second question has is looked up in the messages.
@@ -83,15 +84,15 @@ public final class SessionEditingDemo {
                 .findFirst().orElseThrow();
         sessionManagement.deleteMessagesFrom(kitchen, secondQuestion);
         System.out.println("deleted from sequence " + secondQuestion + ", asked again:");
-        ask(local, kitchen, SECOND_QUESTION);
+        ask(ada, kitchen, SECOND_QUESTION);
         printMessages(sessionManagement, kitchen);
         return kitchen;
     }
 
     /** Asks in the session and prints the answer under the name of the agent the session runs on now. */
-    private static void ask(ManagementRuntime management, SessionId session, String question) {
-        String agent = management.sessionManagement().findAgent(session).orElseThrow().name();
-        try (ManagedSessionHandle handle = management.openExistingSession(session).orElseThrow()) {
+    private static void ask(ManagementRuntime runtime, SessionId session, String question) {
+        String agent = runtime.sessionManagement().findAgent(session).orElseThrow().name();
+        try (ManagedSessionHandle handle = runtime.openExistingSession(session).orElseThrow()) {
             System.out.println(agent + " answers \"" + question + "\": " + handle.ask(question));
         }
     }

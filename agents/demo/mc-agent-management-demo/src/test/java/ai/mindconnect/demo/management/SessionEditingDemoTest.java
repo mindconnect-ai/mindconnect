@@ -14,7 +14,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.scope.Scope;
 
 /**
  * What {@link SessionEditingDemo} claims, with a model the test speaks for: the rename shows in the
@@ -41,7 +40,7 @@ class SessionEditingDemoTest {
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
             SessionId kitchen = SessionEditingDemo.run(runtime);
 
-            assertThat(runtime.in(Scope.local()).sessionManagement().getSessions(SessionEditingDemo.ADA)).extracting(ManagedSession::title)
+            assertThat(runtime.sessionManagement().getSessions(SessionEditingDemo.ADA)).extracting(ManagedSession::title)
                     .containsExactlyInAnyOrder(Optional.of("Shopping list"), Optional.of("Household questions"));
             assertThat(english.requests()).hasSize(1);
             assertThat(german.requests()).hasSize(2);
@@ -49,7 +48,7 @@ class SessionEditingDemoTest {
             assertThat(german.requests().get(1).messages()).extracting(TurnMessage::text)
                     .contains(THERMOS).doesNotContain(FIRST_KETTLE)
                     .filteredOn(SessionEditingDemo.SECOND_QUESTION::equals).hasSize(1);
-            assertThat(runtime.in(Scope.local()).sessionManagement().getMessages(kitchen)).extracting(message -> message.message().text())
+            assertThat(runtime.sessionManagement().getMessages(kitchen)).extracting(message -> message.message().text())
                     .containsSubsequence(SessionEditingDemo.FIRST_QUESTION, THERMOS, SessionEditingDemo.SECOND_QUESTION,
                             SECOND_KETTLE)
                     .doesNotContain(FIRST_KETTLE);

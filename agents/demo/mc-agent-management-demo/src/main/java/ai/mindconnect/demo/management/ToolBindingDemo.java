@@ -21,6 +21,7 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -82,9 +83,9 @@ public final class ToolBindingDemo {
         }
     }
 
-    /** The demo on a managementRuntime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static String run(LocalManagementRuntime managementRuntime) {
-        ManagementRuntime ada = managementRuntime.in(Scope.local().withUser(ADA));
+    /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
+    static String run(LocalManagementRuntime runtime) {
+        ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
         ada.agentManagement().create(ManagedAgent.of(CLERK));
         try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
             System.out.println("> " + QUESTION);

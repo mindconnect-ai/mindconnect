@@ -20,6 +20,7 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -113,11 +114,11 @@ public final class ToolAccessDemo {
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static void run(LocalManagementRuntime runtime) {
-        runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(TELLER));
-        try (ManagedSessionHandle session = runtime.in(Scope.local().withUser(ADA)).openSession(TELLER.name())) {
+        runtime.agentManagement().create(ManagedAgent.of(TELLER));
+        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, ADA)).openSession(TELLER.name())) {
             System.out.println("ada asks: " + session.ask("What is the balance of account 4711?"));
         }
-        try (ManagedSessionHandle session = runtime.in(Scope.local().withUser(BOB)).openSession(TELLER.name())) {
+        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, BOB)).openSession(TELLER.name())) {
             System.out.println("bob asks: " + session.ask("Pay EUR 500 to account 0815, please."));
         }
     }

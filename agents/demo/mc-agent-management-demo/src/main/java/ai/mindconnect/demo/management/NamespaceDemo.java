@@ -54,7 +54,7 @@ public final class NamespaceDemo {
                             + session.ask("Who do you work for, and what do you make?"));
                 }
             }
-            for (Scope scope : List.of(acme, globex, Scope.local().withUser(anna))) {
+            for (Scope scope : List.of(acme, globex, Scope.of(Namespace.DEFAULT, anna))) {
                 int numberOfSessions = runtime.in(scope).sessionManagement().getSessions(anna).size();
                 System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
             }

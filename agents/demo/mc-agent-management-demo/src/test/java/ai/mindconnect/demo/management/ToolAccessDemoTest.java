@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessFilter;
@@ -19,9 +18,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -75,12 +73,11 @@ class ToolAccessDemoTest {
 
     @Test
     void the_trading_rule_concerns_tools_alone_and_the_lists_of_sessions_stay_filtered_precisely() {
-        AtomicReference<PluginRegistry> registry = new AtomicReference<>();
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel())
-                .dataDirectory(data).plugin(ToolAccessDemo.tradingDesk(), Plugin.of("registry", registry::set)).build()) {
-            AccessPolicy policy = registry.get().get(AccessPolicy.class);
-            AccessPrincipal bob = AccessPrincipal.of(Scope.local().withUser(ToolAccessDemo.BOB));
-            AccessPrincipal ada = AccessPrincipal.of(Scope.local().withUser(ToolAccessDemo.ADA), Set.of("trading"));
+                .dataDirectory(data).plugin(ToolAccessDemo.tradingDesk()).build()) {
+            AccessPolicy policy = runtime.get(AccessPolicy.class);
+            AccessPrincipal bob = AccessPrincipal.of(Scope.of(Namespace.DEFAULT, ToolAccessDemo.BOB));
+            AccessPrincipal ada = AccessPrincipal.of(Scope.of(Namespace.DEFAULT, ToolAccessDemo.ADA), Set.of("trading"));
 
             assertThat(policy.filterFor(bob, AccessAction.READ, AccessResource.Session.class))
                     .isEqualTo(AccessFilter.ownedBy(ToolAccessDemo.BOB));

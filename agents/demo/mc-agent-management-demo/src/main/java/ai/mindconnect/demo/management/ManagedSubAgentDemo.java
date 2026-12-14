@@ -29,6 +29,7 @@ import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -75,7 +76,7 @@ public final class ManagedSubAgentDemo {
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
                 .tool(MethodTool.of(ManagedSubAgentDemo::archiveSearch))
                 .build()) {
-            ManagementRuntime ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada")));
             ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "gpt-6-luna")
                     .withDescription("Looks things up in the archive of the company Nordlicht.")
                     .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")

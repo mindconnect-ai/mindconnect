@@ -12,6 +12,7 @@ import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -33,28 +34,27 @@ public final class StoredAgentDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        UserId ada = UserId.of("ada");
         String question = "What is a thermos bottle for?";
 
-        try (LocalManagementRuntime mgmtRuntime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("stored-agent-demo"))
                 .build()) {
-            ManagementRuntime inLocal = mgmtRuntime.in(Scope.local().withUser(ada));
-            ManagedAgent agent = inLocal.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada")));
+            ManagedAgent agent = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
                     .withDescription("Explains household things.")
                     .withInstructions("Answer in one short sentence, in English.")));
-            ManagedSessionHandle session = inLocal.openSession("explainer");
+            ManagedSessionHandle session = ada.openSession("explainer");
 
             System.out.println("1. " + session.ask(question));
 
-            inLocal.agentManagement().update(agent.id(), agent.version(), stored ->
+            ada.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(stored.definition()
                             .withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. same session: " + session.ask(question));
-            System.out.println("   its agent: " + inLocal.sessionManagement().getSession(session.sessionId())
+            System.out.println("   its agent: " + ada.sessionManagement().getSession(session.sessionId())
                     .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
             ManagedSessionHandle fork = session.fork();
             fork.useAgent("explainer");

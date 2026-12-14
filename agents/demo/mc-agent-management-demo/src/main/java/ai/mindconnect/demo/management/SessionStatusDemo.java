@@ -22,9 +22,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -50,37 +49,33 @@ public final class SessionStatusDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        UserId ada = UserId.of("ada");
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
                 .withDescription("Helps with operations.")
                 .withInstructions("Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
                 .withTools("restart_service", "ask_user");
 
-        // What waits in a session, answered by session, is a host's matter: the TurnService of this registry does it.
-        PluginRegistry registry = new DefaultPluginRegistry();
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .registry(registry)
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
                 .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {
-            ManagementRuntime local = runtime.in(Scope.local());
-            TurnService turnService = registry.get(TurnService.class);
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada")));
+            TurnService turnService = ada.turnService();
             record Work(String title, String task) {
             }
             for (Work work : List.of(
                     new Work("Greeting", "Say hello."),
                     new Work("Billing restart", "Restart the billing service."),
                     new Work("Birthday note", "Write a birthday note for my colleague; ask me for the name first."))) {
-                ManagedSession managed = local.sessionManagement().createSession(SessionSpec.of(ada, assistant));
-                local.sessionManagement().rename(managed.id(), work.title());
+                ManagedSession managed = ada.sessionManagement().createSession(SessionSpec.of(assistant));
+                ada.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
                 turnService.run(TurnRequest.text(managed.id(), work.task()));
             }
-            print(local, ada);
+            print(ada);
 
-            for (ManagedSession managedSession : local.sessionManagement().getSessions(ada)) {
+            for (ManagedSession managedSession : ada.sessionManagement().getSessions()) {
                 for (Interruption open : turnService.getOpenInterruptions(managedSession.id())) {
                     Optional<ToolCall> approval = open.toolApproval();
                     if (approval.isPresent()) {
@@ -93,13 +88,13 @@ public final class SessionStatusDemo {
                 }
                 turnService.awaitIdle(managedSession.id(), Duration.ofMinutes(1));
             }
-            print(local, ada);
+            print(ada);
         }
     }
 
-    private static void print(ManagementRuntime management, UserId user) {
+    private static void print(ManagementRuntime ada) {
         System.out.println("ada's sessions:");
-        management.sessionManagement().getSessions(user).forEach(managed ->
+        ada.sessionManagement().getSessions().forEach(managed ->
                 System.out.printf("  %-16s %s%n", managed.title().orElse(""), managed.status()));
     }
 }
