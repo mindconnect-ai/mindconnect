@@ -7,8 +7,6 @@ import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedAgentResolver;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
@@ -20,10 +18,11 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /**
- * The one list of what the registry hands out checked: each service or store that keeps definitions or
- * sessions, decorated whoever provides it, so that every door — the management API, REST, the UIs, an
- * installer, the runtime — asks the same questions, of the registry's {@link AccessGuard}. The core registers
- * them as they are; without the access plugin nothing here runs and nothing is checked.
+ * The one list of what the registry hands out checked, with {@link SessionAccessCheck} for the sessions: each
+ * service or store that keeps definitions or sessions, decorated whoever provides it, so that every door — the
+ * management API, REST, the UIs, an installer, the runtime — asks the same questions, of the registry's
+ * {@link AccessGuard}. The core registers them as they are; without the access plugin nothing here runs and
+ * nothing is checked.
  */
 public final class AccessCheck {
 
@@ -46,9 +45,8 @@ public final class AccessCheck {
         Supplier<AccessGrantFollower> follower = () -> registry.find(AccessGrantFollower.class).orElse(UNFOLLOWED);
         registry.decorate(AgentManagement.class, agents -> new AccessCheckedAgentManagement(agents, guard.get(),
                 follower.get()));
-        registry.decorate(SessionManagement.class, sessions -> new AccessCheckedSessionManagement(sessions,
-                registry.supplier(AgentRepository.class), guard.get(),
-                registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
+        // The sessions, their turns and what they work with, and the users' own tools.
+        SessionAccessCheck.install(registry, guard);
         // Whoever the turn runs for, the session's user is asked.
         registry.decorate(ManagedAgentResolver.class, agents -> session -> new AccessCheckedAgentResolver(
                 agents.forSession(session), session.userId(), guard.get()));

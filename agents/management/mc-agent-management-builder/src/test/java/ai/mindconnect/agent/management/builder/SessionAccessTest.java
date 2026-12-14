@@ -266,7 +266,7 @@ class SessionAccessTest {
     }
 
     @Test
-    void opening_a_session_that_exists_asks_the_policy_once_and_reading_through_the_handle_asks_nothing_more() {
+    void opening_a_session_that_exists_asks_the_policy_once_and_each_read_through_the_handle_asks_the_turn_service_again() {
         List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
         try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
                 registry.contribute(AccessAuditListener.class, decisions::add)))) {
@@ -275,14 +275,16 @@ class SessionAccessTest {
 
             ManagedSessionHandle session = runtime.in(Scope.of(ACME, CAROL)).openExistingSession(annas).orElseThrow();
 
-            assertThat(decisions).singleElement().satisfies(decision -> {
-                assertThat(decision.who().is(CAROL)).isTrue();
-                assertThat(decision.what()).isEqualTo(AccessResource.Session.of(annas, ANNA));
-            });
+            assertThat(carols(decisions)).singleElement().satisfies(decision ->
+                    assertThat(decision.what()).isEqualTo(AccessResource.Session.of(annas, ANNA)));
             session.getWaitingMessages();
             session.findUnfinishedTurn();
-            assertThat(decisions).hasSize(1);
+            assertThat(carols(decisions)).hasSize(3).allSatisfy(decision -> assertThat(decision.allowed()).isTrue());
         }
+    }
+
+    private static List<AccessDecision> carols(List<AccessDecision> decisions) {
+        return decisions.stream().filter(decision -> decision.who().is(CAROL)).toList();
     }
 
     @Test

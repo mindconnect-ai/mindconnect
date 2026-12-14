@@ -7,6 +7,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.service.ActiveAgentResolver;
+import ai.mindconnect.agent.management.service.DefaultSessionWorkspaceManagement;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.management.service.SessionLifecycle;
@@ -43,11 +44,14 @@ public final class ManagementPlugin implements Plugin {
         registry.provideDefault(AgentRepository.class, () -> new InMemoryAgentRepository(registry.get(ScopeSupplier.class)));
         registry.provide(SessionStore.class, () -> new DefaultSessionStore(registry.get(SessionRepository.class),
                 registry.get(SessionMessageRepository.class)));
-        // Made on first use: the turn service is built once every plugin is installed.
+        // Made on first use: the turn service is built once every plugin is installed. Its turns are read as the
+        // system: the runtime's own work, behind the checks of whoever asked the session management.
         registry.provide(SessionLifecycle.class, () -> new SessionLifecycle(
                 registry.get(SessionRepository.class),
-                session -> registry.get(TurnService.class).findUnfinishedTurn(session),
-                session -> registry.get(TurnService.class).getSessionStatus(session),
+                session -> registry.get(ScopeSupplier.class).callAsSystem(() ->
+                        registry.get(TurnService.class).findUnfinishedTurn(session)),
+                session -> registry.get(ScopeSupplier.class).callAsSystem(() ->
+                        registry.get(TurnService.class).getSessionStatus(session)),
                 registry.get(SessionEventPublisher.class), registry.all(SessionCleanup.class)));
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
         registry.contribute(SessionLifecycleListener.class,
@@ -58,6 +62,7 @@ public final class ManagementPlugin implements Plugin {
                 registry.get(AgentRepository.class),
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted),
                 registry.get(SessionLifecycle.class), registry.get(ScopeSupplier.class)));
+        DefaultSessionWorkspaceManagement.install(registry);
         // A session's sub-agents: the stored agents themselves, whoever the turn runs for.
         registry.provide(ManagedAgentResolver.class, () -> session -> new ActiveAgentResolver(
                 new RepositoryAgentManagement(registry.get(AgentRepository.class))));

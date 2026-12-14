@@ -78,6 +78,7 @@ ai.mindconnect.agent.management.directory.WorkingDirPolicy <- directories
 ai.mindconnect.agent.management.port.in.AgentManagement <- management
 ai.mindconnect.agent.management.port.in.ManagedAgentResolver <- management
 ai.mindconnect.agent.management.port.in.SessionManagement <- management
+ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement <- management
 ai.mindconnect.agent.management.port.out.AgentRepository <- agent-repository-pg
 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy <- directories
 ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-retention

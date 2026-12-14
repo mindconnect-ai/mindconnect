@@ -28,6 +28,11 @@ public final class RootedSessionDirectoryPolicy implements SessionDirectoryPolic
     }
 
     @Override
+    public void requireChoice() {
+        policy.requireChoice();
+    }
+
+    @Override
     public Optional<String> assign(UserId user, ai.mindconnect.agent.SessionId session) {
         return userHome.sessionDirOf(user.value(),
                         session.value())

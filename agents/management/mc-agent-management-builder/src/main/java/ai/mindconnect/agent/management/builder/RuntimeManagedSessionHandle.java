@@ -8,16 +8,13 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.plugin.memory.MemoryInspection;
+import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.builder.RuntimeSessionHandle;
@@ -43,6 +40,7 @@ final class RuntimeManagedSessionHandle extends RuntimeSessionHandle implements 
     private final PluginManagementRuntime runtime;
     private final Scope scope;
     private final SessionManagement sessionManagement;
+    private final SessionWorkspaceManagement workspaceManagement;
     private final AgentManagement agentManagement;
     /** The session as the access policy is asked about it: its owner never changes. */
     private final AccessResource.Session resource;
@@ -60,6 +58,8 @@ final class RuntimeManagedSessionHandle extends RuntimeSessionHandle implements 
         this.resource = AccessResource.Session.of(session.id(), session.userId());
         this.sessionManagement = InScope.of(SessionManagement.class, runtime.sessionManagement(), scopeSupplier, scope);
         this.agentManagement = InScope.of(AgentManagement.class, runtime.agentManagement(), scopeSupplier, scope);
+        this.workspaceManagement = InScope.of(SessionWorkspaceManagement.class,
+                runtime.get(SessionWorkspaceManagement.class), scopeSupplier, scope);
     }
 
     @Override
@@ -100,27 +100,25 @@ final class RuntimeManagedSessionHandle extends RuntimeSessionHandle implements 
     @Override
     public WorkingMemory getWorkingMemory() {
         requireOpen();
-        return runtime.callIn(scope, () -> runtime.get(MemoryInspection.class).inspect(sessionId()));
+        return workspaceManagement.getWorkingMemory(sessionId());
     }
 
     @Override
     public int compress() {
         requireWrite();
-        return runtime.callIn(scope, () -> runtime.get(MemoryCompaction.class).compact(sessionId()));
+        return workspaceManagement.compress(sessionId());
     }
 
     @Override
     public ManagedSession changeDirectories(SessionDirectories directories) {
         requireOpen();
-        runtime.find(WorkingDirPolicy.class).ifPresent(WorkingDirPolicy::requireChoice);
         return sessionManagement.changeDirectories(sessionId(), directories);
     }
 
     @Override
     public Optional<String> getOwnDirectory() {
-        ManagedSession session = getManagedSession();
-        return runtime.callIn(scope, () -> runtime.find(SessionDirectoryPolicy.class)
-                .orElseGet(SessionDirectoryPolicy::unrestricted).ownDirectory(session));
+        requireOpen();
+        return workspaceManagement.getOwnDirectory(sessionId());
     }
 
     @Override

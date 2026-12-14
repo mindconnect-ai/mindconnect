@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -189,6 +190,14 @@ public final class RepositorySessionManagement implements SessionManagement {
             }
         }
         own.filter(directory -> !directory.equals(working)).ifPresent(additional::add);
+        // Without the user's choice nothing changes but the directory the runtime gives the session itself.
+        Set<String> after = new HashSet<>(additional);
+        Optional.ofNullable(working).ifPresent(after::add);
+        own.ifPresent(after::add);
+        if (!after.equals(held) || !Objects.equals(working,
+                current.directories().workingDirectory().map(Path::toString).orElse(null))) {
+            directoryPolicy.requireChoice();
+        }
 
         return changed(sessionId, session -> {
             Session moved = session.withMetadata(Session.ADDITIONAL_DIRECTORIES, List.copyOf(additional));

@@ -35,8 +35,10 @@ final class UserServices {
         registry.provide(UserToolService.class, () -> new DefaultUserToolService(registry.get(UserToolRepository.class)));
         // Which tools users may add: the namespace's tool settings, else the readers; a program may provide its own.
         registry.provideDefault(UserToolPolicy.class, () -> UserToolPolicy.of(() -> registry.find(ToolRepository.class)));
-        // What each user keeps in their own tool account, laid over an agent's list for them.
-        registry.provide(UserToolSource.class, () -> new StoredUserToolSource(registry.get(UserToolService.class),
+        // What each user keeps in their own tool account, laid over an agent's list for them: read for the session's
+        // user, whoever the turn runs for, so past the access checks the service handed out may carry.
+        registry.provide(UserToolSource.class, () -> new StoredUserToolSource(
+                new DefaultUserToolService(registry.get(UserToolRepository.class)),
                 () -> registry.find(ToolRegistry.class).orElse(null), registry.get(UserToolPolicy.class)));
     }
 }
