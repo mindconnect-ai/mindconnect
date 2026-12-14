@@ -38,7 +38,7 @@ final class SessionAccessCheck {
                 workspace, sessionGuard.get()));
         registry.decorate(TurnService.class, turns -> new AccessCheckedTurnService(turns, sessionGuard.get()));
         registry.decorate(SessionService.class, sessions -> new AccessCheckedSessionService(sessions,
-                sessionGuard.get(), guard.get(), scope.get()));
+                sessionGuard.get(), registry.supplier(AgentRepository.class), guard.get(), scope.get()));
         registry.decorate(UserToolService.class, tools -> new AccessCheckedUserToolService(tools, guard.get(),
                 scope.get()));
         registry.decorate(ConnectionService.class, connections -> new AccessCheckedConnectionService(connections,

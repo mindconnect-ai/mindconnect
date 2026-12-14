@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
@@ -17,7 +18,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -38,6 +42,8 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.namespace.domain.NamespaceRole;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -200,6 +206,33 @@ class StatelessServiceAccessTest {
             runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ASSISTANT)))
                     .isInstanceOf(AccessDeniedException.class));
             assertThat(runtime.scopeSupplier().runIn(AS_SYSTEM, () -> sessions.changeAgent(annas, ASSISTANT)).id()).isEqualTo(annas);
+        }
+    }
+
+    @Test
+    void the_runtime_opens_a_session_and_changes_its_agent_only_on_an_agent_the_caller_may_use() {
+        try (LocalManagementRuntime runtime = runtime()) {
+            AgentDefinition vault = AgentDefinition.of("vault", "any").withMaxRounds(5);
+            NamespaceService namespaces = runtime.namespaceService();
+            namespaces.invite(ACME, CAROL, namespaces.actor(BEN).address().orElseThrow(), NamespaceRole.USER);
+            AccessManagement carols = runtime.in(AS_CAROL).accessManagement();
+            carols.setGroupMembers("vault-users", Set.of(namespaces.actor(BEN).email()));
+            carols.setGrants(AccessResource.Agent.of("vault"), Set.of("group:vault-users"), AccessAction.USE);
+            SessionService sessions = runtime.get(SessionService.class);
+            SessionId annas = annasSession(runtime);
+
+            runtime.scopeSupplier().runIn(AS_ANNA, () -> {
+                assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ANNA, vault)))
+                        .isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(() -> sessions.changeAgent(annas, vault)).isInstanceOf(AccessDeniedException.class);
+                assertThat(sessions.changeAgent(annas, ASSISTANT).id()).isEqualTo(annas);
+            });
+            assertThat(runtime.scopeSupplier().runIn(AS_BEN, () -> sessions.createSession(SessionSpec.of(BEN, vault)))
+                    .userId()).isEqualTo(BEN);
+            assertThat(runtime.scopeSupplier().runIn(AS_SYSTEM, () -> sessions.changeAgent(annas, vault)).id())
+                    .isEqualTo(annas);
+            runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(
+                    () -> sessions.createSession(SessionSpec.of(ANNA, vault))).isInstanceOf(AccessDeniedException.class));
         }
     }
 
