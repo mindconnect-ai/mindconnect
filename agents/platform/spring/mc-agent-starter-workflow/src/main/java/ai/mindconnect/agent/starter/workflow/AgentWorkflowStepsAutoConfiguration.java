@@ -17,7 +17,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Publishes the {@link AgentInvoker} and {@link ToolInvoker} the workflow steps call,
- * and the {@link ProjectWorkflowPlugin}. Steps are made by ServiceLoader without
+ * the {@link ProjectWorkflowPlugin} and the {@link IngestionWorkflowPlugin}. Steps are made by ServiceLoader without
  * Spring access, so the invokers go through the static {@link AgentInvokers} and
  * {@link ToolInvokers} holders.
  */
@@ -47,6 +47,12 @@ public class AgentWorkflowStepsAutoConfiguration {
     @Bean
     static Plugin projectWorkflowPlugin() {
         return new ProjectWorkflowPlugin();
+    }
+
+    /** A store's ingestion workflow, run on the engine for each file taken in. */
+    @Bean
+    static Plugin ingestionWorkflowPlugin() {
+        return new IngestionWorkflowPlugin();
     }
 
     @Bean
