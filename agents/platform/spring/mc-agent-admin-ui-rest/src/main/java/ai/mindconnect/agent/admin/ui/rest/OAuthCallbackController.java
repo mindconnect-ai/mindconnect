@@ -53,10 +53,9 @@ public class OAuthCallbackController {
     private final ObjectProvider<OAuthConnections> oauth;
     private final Clock clock = Clock.systemUTC();
 
-    public OAuthCallbackController(ToolConnectionService toolConnectionService, ManagementRuntime runtime,
-                                   ObjectProvider<OAuthConnections> oauth) {
-        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
+    public OAuthCallbackController(ManagementRuntime runtime, ObjectProvider<OAuthConnections> oauth) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
+        this.toolConnectionService = new ToolConnectionService(runtime);
         this.oauth = Objects.requireNonNull(oauth, "oauth");
     }
 
