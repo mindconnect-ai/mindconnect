@@ -13,6 +13,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -96,7 +97,8 @@ class NamespaceSeedingTest {
 
     @BeforeEach
     void start() {
-        namespaces = null;
+        namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), LOCAL);
+        namespaces.create("erni", "ERNI", UserId.of("plain-user"));
         restart();
     }
 
@@ -142,8 +144,7 @@ class NamespaceSeedingTest {
                 return super.installMissing(namespace);
             }
         };
-        seeding = new NamespaceSeeding(seeder, provider(ScopeSupplier.class, scope),
-                provider(NamespaceService.class, namespaces));
+        seeding = new NamespaceSeeding(seeder, runtime(scope, namespaces));
         seeding.seedOnFirstUse();
         runs.set(0);
     }
@@ -190,8 +191,14 @@ class NamespaceSeedingTest {
                         List.of("crm-notes"), List.of("crm-flow")))), "test");
     }
 
-    private static <T> Supplier<Optional<T>> provider(Class<T> type, T bean) {
-        return () -> Optional.ofNullable(bean);
+    /** A runtime that offers the seeding what it asks for: the scope supplier and the namespaces. */
+    private static ManagementRuntime runtime(ScopeSupplier scope, NamespaceService namespaces) {
+        return (ManagementRuntime) Proxy.newProxyInstance(ManagementRuntime.class.getClassLoader(),
+                new Class<?>[]{ManagementRuntime.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "find" -> args[0] == ScopeSupplier.class ? Optional.of(scope) : Optional.empty();
+                    case "namespaceService" -> namespaces;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     /**
