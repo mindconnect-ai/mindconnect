@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.BrandedDocuments;
-import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
 import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
@@ -40,7 +39,7 @@ public final class AdminUi implements AutoCloseable {
         CallerSessionAccess callerSessionAccess = new CallerSessionAccess(runtime);
         SessionOwnership ownership = new SessionOwnership(runtime);
         DefinitionAccess definitionAccess = new DefinitionAccess(runtime.accessManagement(), namespaceService, scope);
-        HostNamespaceResolver hostNamespaceResolver = new BrandHostNamespaceResolver(input.host().branding());
+        HostNamespaceResolver hostNamespaceResolver = input.host().hostNamespaceResolver();
         NamespaceOffer namespaceOffer = new NamespaceOffer(namespaceService, hostNamespaceResolver, scope,
                 input.request()::addressBarHostOrNull);
         this.brandedDocuments = new BrandedDocuments(input.host().branding(), input.extensionInput().assetRegistry().orElse(null));

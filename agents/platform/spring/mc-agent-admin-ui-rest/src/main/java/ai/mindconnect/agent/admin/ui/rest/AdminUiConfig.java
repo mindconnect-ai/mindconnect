@@ -54,12 +54,13 @@ public class AdminUiConfig {
     @Bean(destroyMethod = "close")
     AdminUi adminUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
                     WorkflowDataRepository workflowDataRepository,
-                    PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,
+                    PluginRegistry registry, BrandingProperties branding,
+                    BrandHostNamespaceResolver hostNamespaceResolver, Optional<BuildProperties> build,
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry, ObjectProvider<ExtensionAudit> extensionAudit,
                     ObjectProvider<ContributionChecker> contributionChecker,
                     ObjectProvider<AdminMenuContribution> menuContributions) {
-        AdminHost host = new AdminHost(branding, buildInfo(build, git),
+        AdminHost host = new AdminHost(branding, hostNamespaceResolver, buildInfo(build, git),
                 environment.getProperty("mindconnect.auth.enabled", Boolean.class, false)
                         ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
                 runtime.find(RegistryService.class).isPresent()
