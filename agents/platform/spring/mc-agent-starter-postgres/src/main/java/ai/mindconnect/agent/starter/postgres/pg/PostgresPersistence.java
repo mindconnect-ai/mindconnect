@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.starter.postgres.pg;
 
-import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
@@ -57,9 +56,9 @@ public final class PostgresPersistence {
         return new ApplicationDataSources();
     }
 
-    /** The turns' task queue in the database, which the session starter installs where it is asked for. */
-    public static PostgresTaskQueue taskQueue(Environment environment) {
-        return new PostgresTaskQueue(new JdbcTaskQueue(environment));
+    /** The turns' task queue in the database. */
+    public static Plugin taskQueue(Environment environment) {
+        return new JdbcTaskQueue(environment);
     }
 
     /**

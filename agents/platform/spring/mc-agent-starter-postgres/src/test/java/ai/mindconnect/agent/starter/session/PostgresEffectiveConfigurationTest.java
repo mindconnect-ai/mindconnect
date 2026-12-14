@@ -13,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.env.StandardEnvironment;
 
 import ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
@@ -23,7 +22,6 @@ import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
 
 /**
  * What the session starter makes of a Postgres installation with the stores this starter brings, read
@@ -61,7 +59,6 @@ class PostgresEffectiveConfigurationTest {
     private ApplicationContextRunner postgres() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresTaskQueue.class, () -> PostgresPersistence.taskQueue(new StandardEnvironment()))
                 .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
                 .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(

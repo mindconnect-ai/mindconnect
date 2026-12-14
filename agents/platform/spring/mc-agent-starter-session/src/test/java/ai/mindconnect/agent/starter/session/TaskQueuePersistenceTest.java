@@ -3,6 +3,8 @@ package ai.mindconnect.agent.starter.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +18,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Where the turns' task queue keeps its tasks: in memory whatever the persistence says, on files where
  * {@code mindconnect.task-queue.persistence} — or {@code mindconnect.task-queue.store}, its key of an
- * earlier release — says so; the new key wins where both are set.
+ * earlier release — says so; the new key wins where both are set. A queue in Postgres needs Postgres
+ * persistence and mc-agent-starter-postgres, which is not on this class path; where both are there the
+ * starter contributes it, see its {@code PostgresTaskQueueTest}.
  */
 class TaskQueuePersistenceTest {
 
@@ -44,16 +48,39 @@ class TaskQueuePersistenceTest {
                 .doesNotContain("task-queue-file");
     }
 
+    @Test
+    void a_queue_in_postgres_without_postgres_persistence_is_refused() {
+        assertThat(startFailure("mindconnect.task-queue.persistence=postgres"))
+                .hasRootCauseMessage("mindconnect.task-queue.persistence=postgres needs "
+                        + "mindconnect.persistence.kind=postgres");
+    }
+
+    @Test
+    void a_queue_in_postgres_without_the_postgres_starter_is_refused() {
+        assertThat(startFailure("mindconnect.persistence=postgres", "mindconnect.task-queue.persistence=postgres"))
+                .rootCause().hasMessageStartingWith("mindconnect.persistence.kind=postgres needs "
+                        + "mc-agent-starter-postgres on the class path");
+    }
+
+    private Throwable startFailure(String... properties) {
+        List<Throwable> failure = new ArrayList<>();
+        runner(properties).run(context -> failure.add(context.getStartupFailure()));
+        return failure.getFirst();
+    }
+
     private String plugins(String... properties) {
         StringBuilder installed = new StringBuilder();
-        new ApplicationContextRunner()
+        runner(properties).run(context -> installed.append(InstalledPlugins.of(context.getBean(PluginRegistry.class))));
+        return installed.toString();
+    }
+
+    private ApplicationContextRunner runner(String... properties) {
+        return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=file",
                         "mindconnect.migrations.enabled=false")
                 .withPropertyValues(properties)
                 .withBean(Plugin.class, () -> Plugin.of("test-model", registry ->
-                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { })))
-                .run(context -> installed.append(InstalledPlugins.of(context.getBean(PluginRegistry.class))));
-        return installed.toString();
+                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { })));
     }
 }

@@ -14,7 +14,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.env.StandardEnvironment;
 
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
@@ -36,7 +35,6 @@ class PostgresInstalledPluginsTest {
     void the_runtime_holds_what_it_held_before() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresTaskQueue.class, () -> PostgresPersistence.taskQueue(new StandardEnvironment()))
                 .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
                 .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(

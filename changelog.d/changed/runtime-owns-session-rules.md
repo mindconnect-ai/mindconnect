@@ -60,3 +60,4 @@
 - **agents:** `ManagementRuntime.scope()` says who the runtime acts for; clients that only read it use it.
 - **access:** a namespace's tool settings go through `ToolSettingsService`: users read, managers and the system change.
 - **workflow:** new module `mc-agent-management-workflow` holds the workflow plugins and step invokers without Spring.
+- **spring:** `PostgresTaskQueue` is gone: `mc-agent-starter-postgres` contributes the task queue in the database as a `Plugin` bean where `mindconnect.task-queue.persistence=postgres`.

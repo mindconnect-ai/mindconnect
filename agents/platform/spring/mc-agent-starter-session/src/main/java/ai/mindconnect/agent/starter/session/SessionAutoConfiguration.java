@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.env.Environment;
+import org.springframework.util.ClassUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -137,6 +138,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 public class SessionAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
+    /** Named, not referenced: an application on files carries neither the Postgres adapters nor the driver. */
+    private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig";
 
     /**
      * The runtime's scope supplier, for an application without the namespace starter: one namespace,
@@ -152,7 +155,7 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(ApplicationRuntime.class)
     ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
                               ObjectProvider<DataSource> dataSource, ObjectProvider<Plugin> more,
-                              ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<PostgresTaskQueue> postgresTaskQueue) {
+                              ObjectProvider<JsonMapperCustomizer> json) {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
@@ -219,20 +222,21 @@ public class SessionAutoConfiguration {
                     environment.getProperty("mindconnect.auth.dev-user", "mc_user"));
         }
         OptionalAdapters.addTo(builder);
-        if (persistence == Persistence.POSTGRES && postgresTaskQueue.getIfAvailable() == null) {
+        if (persistence == Persistence.POSTGRES
+                && !ClassUtils.isPresent(POSTGRES_STARTER, context.getClassLoader())) {
             throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "
-                    + "on the class path: it brings the Postgres stores and the driver");
+                    + "on the class path: it brings the Postgres stores, the task queue there and the driver");
         }
         // On files, so the mc command can work on the same data directory and a waiting turn outlives the process.
         if (InstallationSetting.FILE.equals(taskQueue)) {
             builder.plugin(new FileTaskQueuePlugin());
         }
         if (InstallationSetting.POSTGRES.equals(taskQueue)) {
+            // The queue itself is a Plugin bean of mc-agent-starter-postgres, installed with the others below.
             if (persistence != Persistence.POSTGRES) {
                 throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
                         + "mindconnect.persistence.kind=postgres");
             }
-            builder.plugin(postgresTaskQueue.getObject().plugin());
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {

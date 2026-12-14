@@ -11,7 +11,15 @@ import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SettingSource;
+import java.util.Optional;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
@@ -86,10 +94,23 @@ public class PostgresPersistenceConfig {
         return new HikariDataSource(config);
     }
 
-    /** The turns' task queue in the database, installed where {@code mindconnect.task-queue.persistence=postgres}. */
+    /** The turns' task queue in the database, where {@code mindconnect.task-queue.persistence=postgres}. */
     @Bean
-    PostgresTaskQueue postgresTaskQueue(Environment environment) {
+    @Conditional(TaskQueueInPostgres.class)
+    Plugin postgresTaskQueue(Environment environment) {
         return PostgresPersistence.taskQueue(environment);
+    }
+
+    /** Whether the task queue is in the database, read as the runtime reads {@link InstallationSetting#TASK_QUEUE_PERSISTENCE}. */
+    static final class TaskQueueInPostgres implements Condition {
+
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            PluginRegistry registry = new DefaultPluginRegistry();
+            registry.provide(SettingSource.class,
+                    () -> key -> Optional.ofNullable(context.getEnvironment().getProperty("mindconnect." + key)));
+            return InstallationSetting.POSTGRES.equals(registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE));
+        }
     }
 
     /** The {@code Sql} and the data sources the stores in Postgres work on; the stores choose themselves. */
