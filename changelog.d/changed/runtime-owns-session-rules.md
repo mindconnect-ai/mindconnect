@@ -48,3 +48,6 @@
   are gone; the admin UI's session dialogs, task board and memories, the chat
   page and voice ask `runtime.accessGuard()` and open sessions through the
   checked session management.
+- **admin UI:** **the UIs no longer use the api-service:** they read who acts
+  from the thread's scope and the vector stores from the runtime;
+  `AccessResource.ofKind` names a definition by its REST kind for both.
