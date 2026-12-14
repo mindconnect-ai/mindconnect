@@ -3,6 +3,7 @@ package ai.mindconnect.agent.admin.ui.rest.web;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.credentials.port.in.ConnectionService;
+import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -22,7 +23,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Admin UI setup: the checks run once per signed-in browser session, and never make a session. */
+/**
+ * Admin UI setup: the checks run once per signed-in browser session, never make a session, and leave the error
+ * page of a refused request alone.
+ */
 class UserSetupInterceptorTest {
 
     private final List<UserId> checked = new ArrayList<>();
@@ -73,6 +77,20 @@ class UserSetupInterceptorTest {
         MockHttpSession session = new MockHttpSession();
 
         call(session);
+
+        assertThat(checked).isEmpty();
+        assertThat(session.getAttribute(UserSetupInterceptor.CHECKED_SESSION_ATTRIBUTE)).isNull();
+    }
+
+    @Test
+    void the_error_page_of_a_refused_request_is_not_checked() {
+        signedIn("alice");
+        MockHttpSession session = new MockHttpSession();
+        MockHttpServletRequest errorPage = new MockHttpServletRequest("GET", "/error");
+        errorPage.setDispatcherType(DispatcherType.ERROR);
+        errorPage.setSession(session);
+
+        assertThat(interceptor.preHandle(errorPage, new MockHttpServletResponse(), new Object())).isTrue();
 
         assertThat(checked).isEmpty();
         assertThat(session.getAttribute(UserSetupInterceptor.CHECKED_SESSION_ATTRIBUTE)).isNull();
