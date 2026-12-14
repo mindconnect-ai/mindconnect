@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,7 +23,8 @@ public class SkillServiceConfig {
     }
 
     @Bean
-    SkillApiService skillApiService(SkillEditingService skillEditingService, ObjectMapper json) {
-        return new SkillApiService(skillEditingService, json);
+    SkillApiService skillApiService(SkillEditingService skillEditingService, LocalManagementRuntime runtime,
+                                    ObjectMapper json) {
+        return new SkillApiService(skillEditingService, runtime.scopeSupplier(), json);
     }
 }

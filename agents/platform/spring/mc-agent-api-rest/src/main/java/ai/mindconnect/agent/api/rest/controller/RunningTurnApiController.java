@@ -3,9 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,9 +46,8 @@ public class RunningTurnApiController {
                     + "code TURN_NOT_RUNNING when no turn runs — nothing happened, and the caller decides "
                     + "whether to send it with POST …/chat instead.")
     @PostMapping("/steer")
-    public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message,
-                                          @CurrentUser UserId caller) {
-        boolean steered = runningTurnApiService.steer(SessionId.of(sessionId), message, caller);
+    public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message) {
+        boolean steered = runningTurnApiService.steer(SessionId.of(sessionId), message);
         log.info("POST /api/sessions/{}/steer → steered={}", sessionId, steered);
         return steered ? ResponseEntity.noContent().build()
                 : ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -62,17 +59,16 @@ public class RunningTurnApiController {
                     + "yet (STEERING), then the messages sent while a turn ran that wait for their own "
                     + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
-    public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return runningTurnApiService.getWaitingMessages(SessionId.of(sessionId), caller);
+    public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId) {
+        return runningTurnApiService.getWaitingMessages(SessionId.of(sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",
             description = "204 when it was taken back; 404 when it was taken up or started already, or "
                     + "is not known.")
     @DeleteMapping("/waiting-messages/{messageId}")
-    public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId,
-                                                @CurrentUser UserId caller) {
-        boolean withdrawn = runningTurnApiService.withdrawMessage(SessionId.of(sessionId), messageId, caller);
+    public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId) {
+        boolean withdrawn = runningTurnApiService.withdrawMessage(SessionId.of(sessionId), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }

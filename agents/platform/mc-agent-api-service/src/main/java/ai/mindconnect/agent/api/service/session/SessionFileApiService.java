@@ -7,63 +7,69 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService.AttachResult;
 import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
-import ai.mindconnect.agent.api.service.file.ReadableFileService;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 
 /**
- * The files of a chat session in the REST API, one method per endpoint: each opens the session for the caller first
- * ({@link SessionAccess#openOrRefuse}), refusing as that does, and then attaches ({@link SessionAttachmentService}), lists
- * or detaches.
+ * The files of a chat session in the REST API, one method per endpoint, on a handle the runtime opens for the
+ * caller. Attaching and detaching copy, index and delete before the session records it, so the runtime's access
+ * guard is asked for {@code WRITE} first; a session the runtime does not show is refused as not found.
  */
 public class SessionFileApiService {
 
-    private final SessionAccess sessionAccess;
-    private final SessionAttachmentService attachments;
+    private final ManagementRuntime runtime;
+    private final ScopeSupplier scope;
+    private final SessionAttachmentService attachmentService;
     private final SessionChatStoreService chatStore;
-    private final ReadableFileService readableFiles;
+    private final ReadableFileService readableFileService;
 
-    public SessionFileApiService(SessionAccess sessionAccess, SessionAttachmentService attachments,
-                                 SessionChatStoreService chatStore, ReadableFileService readableFiles) {
-        this.sessionAccess = sessionAccess;
-        this.attachments = attachments;
+    public SessionFileApiService(ManagementRuntime runtime, ScopeSupplier scope,
+                                 SessionAttachmentService attachmentService, SessionChatStoreService chatStore,
+                                 ReadableFileService readableFileService) {
+        this.runtime = runtime;
+        this.scope = scope;
+        this.attachmentService = attachmentService;
         this.chatStore = chatStore;
-        this.readableFiles = readableFiles;
+        this.readableFileService = readableFileService;
     }
 
-    /** Stored as the caller's file first. */
-    public AttachResult uploadAndAttach(SessionId sessionId, String name, String contentType, InputStream content,
-                                        UserId caller) throws IOException {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE);
-        return attachments.upload(session, name, contentType, content, caller);
+    public AttachResult uploadAndAttach(SessionId sessionId, String name, String contentType, InputStream content)
+            throws IOException {
+        return attachmentService.upload(openForWriting(sessionId), name, contentType, content, scope.get().user());
     }
 
-    /**
-     * The file must be one the caller may read: attaching puts its content in front of the caller's model.
-     *
-     * @return empty for an id unknown or unreadable to the caller, or one no file can have
-     */
-    public Optional<AttachResult> attachExisting(SessionId sessionId, String fileId, UserId caller) {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE);
-        return readableFiles.find(fileId, caller).map(stored -> attachments.attach(session, stored));
+    public Optional<AttachResult> attachExisting(SessionId sessionId, String fileId) {
+        ManagedSessionHandle session = openForWriting(sessionId);
+        return readableFileService.find(fileId).map(stored -> attachmentService.attach(session, stored));
     }
 
-    /** In attach order, images included, each with its searchable chunks. */
-    public List<AttachedFile> listAttachments(SessionId sessionId, UserId caller) {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ);
-        ManagedSession attachedTo = session.getManagedSession();
+    public List<AttachedFile> listAttachments(SessionId sessionId) {
+        ManagedSession attachedTo = open(sessionId).getManagedSession();
         Map<String, Long> chunksByFile = chatStore.indexedChunks(attachedTo);
-        return attachedTo.attachments().stream()
-                .map(file -> AttachedFile.of(file, chunksByFile)).toList();
+        return attachedTo.attachments().stream().map(file -> AttachedFile.of(file, chunksByFile)).toList();
     }
 
-    public void detach(SessionId sessionId, String name, UserId caller) {
-        attachments.detach(sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE), name);
+    public void detach(SessionId sessionId, String name) {
+        attachmentService.detach(openForWriting(sessionId), name);
+    }
+
+    private ManagedSessionHandle openForWriting(SessionId sessionId) {
+        ManagedSessionHandle session = open(sessionId);
+        ManagedSession found = session.getManagedSession();
+        runtime.accessGuard().require(AccessAction.WRITE, AccessResource.Session.of(found.id(), found.userId()));
+        return session;
+    }
+
+    private ManagedSessionHandle open(SessionId sessionId) {
+        return runtime.openExistingSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
     }
 }

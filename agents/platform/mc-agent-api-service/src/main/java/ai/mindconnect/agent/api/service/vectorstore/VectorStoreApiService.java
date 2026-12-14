@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Entry;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -40,10 +40,13 @@ public class VectorStoreApiService {
     private final VectorStoreEditingService editing;
     private final VectorStoreContentService content;
     private final VectorStoreIngestionService ingestion;
+    private final ScopeSupplier scope;
 
     public VectorStoreApiService(ManagementRuntime runtime, VectorStoreEditingService editing,
-                                 VectorStoreContentService content, VectorStoreIngestionService ingestion) {
+                                 VectorStoreContentService content, VectorStoreIngestionService ingestion,
+                                 ScopeSupplier scope) {
         this.runtime = runtime;
+        this.scope = scope;
         this.editing = editing;
         this.content = content;
         this.ingestion = ingestion;
@@ -104,8 +107,8 @@ public class VectorStoreApiService {
      * @return a human-readable summary
      * @throws IllegalArgumentException for no such file, or one the caller may not read
      */
-    public String ingest(String storeName, String fileId, UserId caller) throws IOException {
-        return ingestion.ingestStoredFile(storeName, fileId, caller);
+    public String ingest(String storeName, String fileId) throws IOException {
+        return ingestion.ingestStoredFile(storeName, fileId, scope.get().user());
     }
 
     /**

@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.CreateStoreRequest;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.DocumentRequest;
@@ -181,13 +179,12 @@ public class VectorStoreApiController {
                     + "read; any other id answers 404.")
     @PostMapping("/stores/{name}/ingest")
     public ResponseEntity<IngestResult> ingest(@PathVariable String name,
-                                               @RequestBody IngestRequest request,
-                                               @CurrentUser UserId caller) throws IOException {
+                                               @RequestBody IngestRequest request) throws IOException {
         if (request.fileId() == null || request.fileId().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
         try {
-            String summary = service.ingest(name, request.fileId(), caller);
+            String summary = service.ingest(name, request.fileId());
             return ResponseEntity.ok(new IngestResult(request.fileId(), summary));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();

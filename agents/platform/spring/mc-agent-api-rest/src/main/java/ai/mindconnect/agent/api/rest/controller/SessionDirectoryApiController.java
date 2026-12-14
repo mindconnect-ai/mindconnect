@@ -3,8 +3,6 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.session.ChangeDirectoriesRequest;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
@@ -52,8 +50,8 @@ public class SessionDirectoryApiController {
                     + "outside the root or is no directory.")
     @GetMapping("/directories")
     public WorkingDirectoryListing listDirectories(
-            @RequestParam(required = false) String path, @CurrentUser UserId caller) {
-        return sessionDirectoryApiService.listDirectories(path == null ? "" : path, caller);
+            @RequestParam(required = false) String path) {
+        return sessionDirectoryApiService.listDirectories(path == null ? "" : path);
     }
 
     @Operation(tags = "Sessions", summary = "Change a session's working directory",
@@ -65,10 +63,9 @@ public class SessionDirectoryApiController {
                     + "404 when the session is not the caller's.")
     @PutMapping("/sessions/{sessionId}/directories")
     public SessionSummary changeDirectories(@PathVariable String sessionId,
-                                            @RequestBody ChangeDirectoriesRequest request,
-                                            @CurrentUser UserId caller) {
+                                            @RequestBody ChangeDirectoriesRequest request) {
         log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", sessionId,
                 request.workingDirectory(), request.additionalDirectories());
-        return sessionDirectoryApiService.changeDirectories(SessionId.of(sessionId), request, caller);
+        return sessionDirectoryApiService.changeDirectories(SessionId.of(sessionId), request);
     }
 }

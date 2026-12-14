@@ -11,14 +11,20 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.List;
 
 /**
- * Resolves {@link CurrentUser} parameters from {@link CurrentCaller}, and keeps
- * them out of the OpenAPI description — a client does not send the caller, it
- * authenticates as the caller.
+ * The REST API's one signed-in requirement: an endpoint of this module answers a request without a caller
+ * ({@link CurrentCaller}) with 401 before it runs, since without the access plugin the runtime checks nothing.
+ * Also resolves {@link CurrentUser} parameters and keeps them out of the OpenAPI description.
  */
 @Configuration
 public class CurrentUserWebConfig implements WebMvcConfigurer {
@@ -31,6 +37,11 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
 
     public CurrentUserWebConfig(CurrentCaller currentCaller) {
         this.currentCaller = currentCaller;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new SignedIn(currentCaller));
     }
 
     @Override
@@ -69,6 +80,26 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
         public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                       NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
             return requireCaller(currentCaller);
+        }
+    }
+
+    public static class SignedIn implements HandlerInterceptor {
+
+        private static final String API_PACKAGE = "ai.mindconnect.agent.api.rest";
+
+        private final CurrentCaller currentCaller;
+
+        public SignedIn(CurrentCaller currentCaller) {
+            this.currentCaller = currentCaller;
+        }
+
+        @Override
+        public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+            if (handler instanceof HandlerMethod method
+                    && method.getBeanType().getPackageName().startsWith(API_PACKAGE)) {
+                requireCaller(currentCaller);
+            }
+            return true;
         }
     }
 }

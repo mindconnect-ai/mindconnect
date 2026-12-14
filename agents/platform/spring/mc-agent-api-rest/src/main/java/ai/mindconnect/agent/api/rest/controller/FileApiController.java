@@ -18,8 +18,6 @@ import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.filestore.domain.StoredFile;
 
@@ -60,30 +58,30 @@ public class FileApiController {
                     + "the handle for chat attach (POST /api/sessions/{id}/files) and vector-store "
                     + "ingestion (POST /api/vector-stores/stores/{name}/ingest).")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public StoredFile upload(@RequestParam("file") MultipartFile file, @CurrentUser UserId caller)
+    public StoredFile upload(@RequestParam("file") MultipartFile file)
             throws IOException {
         try (var content = file.getInputStream()) {
-            return fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content, caller);
+            return fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content);
         }
     }
 
     @Operation(summary = "List the caller's files")
     @GetMapping
-    public List<StoredFile> getFiles(@CurrentUser UserId caller) {
-        return fileApiService.getFiles(caller);
+    public List<StoredFile> getFiles() {
+        return fileApiService.getFiles();
     }
 
     @Operation(summary = "Get file metadata")
     @GetMapping("/{id}")
-    public ResponseEntity<StoredFile> findFile(@PathVariable String id, @CurrentUser UserId caller) {
-        return ResponseEntity.of(fileApiService.findFile(id, caller));
+    public ResponseEntity<StoredFile> findFile(@PathVariable String id) {
+        return ResponseEntity.of(fileApiService.findFile(id));
     }
 
     @Operation(summary = "Download the file content")
     @GetMapping("/{id}/content")
-    public ResponseEntity<InputStreamResource> content(@PathVariable String id, @CurrentUser UserId caller)
+    public ResponseEntity<InputStreamResource> content(@PathVariable String id)
             throws IOException {
-        return fileApiService.content(id, caller)
+        return fileApiService.content(id)
                 .map(found -> StoredFileResponse.ok(found.file().name(), found.file().contentType(), false)
                         .body(new InputStreamResource(found.content())))
                 .orElseGet(() -> ResponseEntity.notFound().build());
@@ -93,8 +91,8 @@ public class FileApiController {
             description = "Removes the caller's stored file; 404 for a file the caller did not "
                     + "upload. Chunks already ingested into vector stores stay.")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id, @CurrentUser UserId caller) throws IOException {
-        return fileApiService.delete(id, caller)
+    public ResponseEntity<Void> delete(@PathVariable String id) throws IOException {
+        return fileApiService.delete(id)
                 ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 }

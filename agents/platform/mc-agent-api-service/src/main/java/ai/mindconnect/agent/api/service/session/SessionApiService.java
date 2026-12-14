@@ -1,170 +1,125 @@
 package ai.mindconnect.agent.api.service.session;
 
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.api.service.file.ReadableFileService;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 
 /**
- * The sessions of the REST API, one method per endpoint: each opens the session for the caller first
- * ({@link SessionAccess#openOrRefuse}), refusing as that does, and then does what the endpoint does on the session's
- * handle. A turn and a session's events are streamed by the caller: {@link #submit} and {@link #sessionStream} hand
- * out what the stream needs once the caller may have it.
+ * The sessions of the REST API, one runtime call per endpoint for whoever is bound on the thread; the runtime checks
+ * access, and a session it does not show is refused as not found. Turns and events are streamed on the handles
+ * {@link #submit} and {@link #sessionStream} hand out.
  */
 public class SessionApiService {
 
-    /** A turn the caller may run, ready for the stream that runs it. */
     public record TurnToRun(ManagedSessionHandle session, SessionTurnRequest request) {}
 
-    private final SessionAccess sessionAccess;
-    private final CallerAccess callerAccess;
-    private final MessagePartService messageParts;
+    private final ManagementRuntime runtime;
+    private final ScopeSupplier scope;
+    private final MessagePartService messagePartService;
     private final SessionListingService listing;
 
-    /** @param readableFiles where the files a message carries are found */
-    public SessionApiService(SessionAccess sessionAccess, CallerAccess callerAccess,
-                             ReadableFileService readableFiles) {
-        this.sessionAccess = sessionAccess;
-        this.callerAccess = callerAccess;
-        this.messageParts = new MessagePartService(readableFiles);
-        this.listing = new SessionListingService(callerAccess);
+    public SessionApiService(ManagementRuntime runtime, ScopeSupplier scope, ReadableFileService readableFileService) {
+        this.runtime = runtime;
+        this.scope = scope;
+        this.messagePartService = new MessagePartService(readableFileService);
+        this.listing = new SessionListingService(runtime);
     }
 
-    /**
-     * A chat of {@code caller} on the stored agent the request names, in the directories it asks for, opened as the
-     * caller works ({@link CallerAccess#managementOf}).
-     *
-     * @throws IllegalArgumentException for an agent that does not exist or a directory the caller may not have
-     */
-    public SessionSummary startSession(StartSessionRequest request, UserId caller) {
-        ManagementRuntime management = callerAccess.managementOf(caller);
+    public SessionSummary startSession(StartSessionRequest request) {
         AgentId agentId = AgentId.of(request.agentId());
-        ManagedAgent agent = management.agentManagement().findAgentById(agentId)
+        ManagedAgent agent = runtime.agentManagement().findAgentById(agentId)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));
-        return SessionSummary.of(management.openSession(request.sessionSpec(agent, caller)));
+        return SessionSummary.of(runtime.openSession(request.sessionSpec(agent, scope.get().user())));
     }
 
-    public SessionSummary getSession(SessionId sessionId, UserId caller) {
-        return SessionSummary.of(sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ));
+    public SessionSummary getSession(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().findSession(sessionId)
+                        .orElseThrow(RequestRefusedException::noSuchSession),
+                runtime.turnService().findUnfinishedTurn(sessionId));
     }
 
-    /** The sessions on the agent that are the caller's own, newest first. */
-    public List<SessionSummary> getOwnSessions(AgentId agentId, UserId caller) {
-        return listing.ownSessions(agentId, caller);
+    public List<SessionSummary> getOwnSessions(AgentId agentId) {
+        return listing.ownSessions(agentId, scope.get().user());
     }
 
-    /** Newest first, as far as the caller may see other users' sessions; their own otherwise. */
-    public List<SessionSummary> getEveryUsersSessions(AgentId agentId, UserId caller) {
-        return listing.everyUsersSessions(agentId, caller);
+    public List<SessionSummary> getEveryUsersSessions(AgentId agentId) {
+        return listing.everyUsersSessions(agentId);
     }
 
-    public TurnToRun submit(SessionId sessionId, String message, UserId caller) {
-        return new TurnToRun(sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE),
-                SessionTurnRequest.text(message));
+    public UserId userOfPath(String pathUserId) {
+        UserId caller = scope.get().user();
+        if (caller != null && ("me".equals(pathUserId) || caller.value().equals(pathUserId))) {
+            return caller;
+        }
+        throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such user");
     }
 
-    /**
-     * A message with the files {@code caller} uploaded: each part the file it names, as the kind it names.
-     *
-     * @throws IllegalArgumentException for a part without a file, of an unknown kind, or a message without
-     *                                  text and parts
-     */
-    public TurnToRun submitWithParts(SessionId sessionId, SubmitTurnRequest request, UserId caller) {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE);
-        return new TurnToRun(session,
-                request.toTurnRequest(messageParts.partsOf(caller)));
+    public TurnToRun submit(SessionId sessionId, String message) {
+        return new TurnToRun(open(sessionId), SessionTurnRequest.text(message));
     }
 
-    /** The session to follow, once the caller may read it. */
-    public ManagedSessionHandle sessionStream(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ);
+    public TurnToRun submitWithParts(SessionId sessionId, SubmitTurnRequest request) {
+        ManagedSessionHandle session = open(sessionId);
+        return new TurnToRun(session, request.toTurnRequest(messagePartService::partOf));
     }
 
-    /** @return false where no turn runs */
-    public boolean cancel(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE).cancel().isPresent();
+    public ManagedSessionHandle sessionStream(SessionId sessionId) {
+        return open(sessionId);
     }
 
-    public List<ManagedMessage> getMessages(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ).getManagedMessages();
+    public boolean cancel(SessionId sessionId) {
+        return runtime.turnService().cancel(existing(sessionId)).isPresent();
     }
 
-    public void deleteSession(SessionId sessionId, UserId caller) {
-        sessionAccess.openOrRefuse(sessionId, caller, AccessAction.DELETE).delete();
+    public List<ManagedMessage> getMessages(SessionId sessionId) {
+        return runtime.sessionManagement().getMessages(existing(sessionId));
     }
 
-    public SessionSummary forkAsChild(SessionId sessionId, UserId caller) {
-        return SessionSummary.of(sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE).forkAsChild());
+    public void deleteSession(SessionId sessionId) {
+        runtime.sessionManagement().delete(existing(sessionId));
     }
 
-    /**
-     * @return how many messages were deleted
-     * @throws IllegalArgumentException where {@code fromSeq} lies after {@code toSeq}
-     * @throws ConflictException        while a turn is under way
-     */
-    public int deleteMessages(SessionId sessionId, int fromSeq, int toSeq, UserId caller) {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE);
+    public SessionSummary forkAsChild(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().forkAsChild(existing(sessionId)), Optional.empty());
+    }
+
+    public int deleteMessages(SessionId sessionId, int fromSeq, int toSeq) {
+        existing(sessionId);
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
         try {
-            return session.deleteMessagesInRange(fromSeq, toSeq);
+            return runtime.sessionManagement().deleteMessagesInRange(sessionId, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
             throw ConflictException.unfinishedTurn(turnUnderWay);
         }
     }
 
-    public WorkingMemory getWorkingMemory(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ).getWorkingMemory();
+    public WorkingMemory getWorkingMemory(SessionId sessionId) {
+        return runtime.sessionWorkspaceManagement().getWorkingMemory(existing(sessionId));
     }
 
-    /** @return how many messages were compressed */
-    public int compressMemory(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE).compress();
+    public int compressMemory(SessionId sessionId) {
+        return runtime.sessionWorkspaceManagement().compress(existing(sessionId));
     }
 
-    public List<Interruption> openInterruptions(SessionId sessionId, UserId caller) {
-        return sessionAccess.openOrRefuse(sessionId, caller, AccessAction.READ).getOpenInterruptions();
+    private ManagedSessionHandle open(SessionId sessionId) {
+        return runtime.openExistingSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
     }
 
-    /** @throws ConflictException for an answer of the wrong kind */
-    public AnswerDelivery answerInterruption(SessionId sessionId, String interruptionId, Map<String, Object> answer,
-                                             UserId caller) {
-        ManagedSessionHandle session = sessionAccess.openOrRefuse(sessionId, caller, AccessAction.WRITE);
-        InterruptionAnswer given = InterruptionAnswer.of(interruptionId, answer);
-        return refuseAnswerOfWrongKind(session.submitResume(List.of(given)), given);
-    }
-
-    /**
-     * What became of {@code answer}, unless it was refused for being of another kind than its question:
-     * a reply in words to an approval, or a decision on a question in words. That question stays open.
-     *
-     * @return {@code delivery}: the turns that took the answer, or the answer under
-     *         {@link AnswerDelivery#notDelivered()} because nothing waits under its id
-     * @throws ConflictException {@link ApiError.Code#WRONG_KIND} where the question is of the other kind
-     */
-    private static AnswerDelivery refuseAnswerOfWrongKind(AnswerDelivery delivery, InterruptionAnswer answer) {
-        if (!delivery.notDelivered().isEmpty()
-                && delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
-            throw new ConflictException(ApiError.Code.WRONG_KIND, answer.decidesApproval()
-                    ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
-                    : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");
-        }
-        return delivery;
+    private SessionId existing(SessionId sessionId) {
+        runtime.sessionManagement().findSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
+        return sessionId;
     }
 }

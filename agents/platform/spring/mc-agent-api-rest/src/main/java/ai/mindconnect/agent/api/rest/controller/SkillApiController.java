@@ -2,8 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.List;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
@@ -49,15 +47,15 @@ public class SkillApiController {
             description = "The stored skills the caller may read, switched-off ones included, then the caller's own "
                     + "SKILL.md files (source USER), whose id is their name.")
     @GetMapping
-    public List<Skill> getSkills(@CurrentUser UserId caller) {
-        return skillApiService.getSkills(caller);
+    public List<Skill> getSkills() {
+        return skillApiService.getSkills();
     }
 
     @Operation(summary = "Get a skill", description = "A stored skill by its id, or one of the caller's own files "
             + "by its name.")
     @GetMapping("/{id}")
-    public Skill getSkill(@PathVariable String id, @CurrentUser UserId caller) {
-        return skillApiService.getSkill(SkillId.of(id), caller);
+    public Skill getSkill(@PathVariable String id) {
+        return skillApiService.getSkill(SkillId.of(id));
     }
 
     @Operation(summary = "Get a skill as SKILL.md",
@@ -66,8 +64,8 @@ public class SkillApiController {
                     + ".mindconnect/skills/ to carry it with the code. A missing skill is a 404 with the body "
                     + "{error, code}.")
     @GetMapping(value = "/{id}/markdown", produces = MediaType.TEXT_MARKDOWN_VALUE)
-    public String markdown(@PathVariable String id, @CurrentUser UserId caller) {
-        return skillApiService.markdown(SkillId.of(id), caller);
+    public String markdown(@PathVariable String id) {
+        return skillApiService.markdown(SkillId.of(id));
     }
 
     @Operation(summary = "Create a skill",
@@ -87,15 +85,15 @@ public class SkillApiController {
                     + "made to the skill as stored. `id`, `source`, `directory`, `createdAt` and `updatedAt` are the "
                     + "store's and ignored." + REFUSALS)
     @PatchMapping("/{id}")
-    public Skill update(@PathVariable String id, @RequestBody JsonNode patch, @CurrentUser UserId caller) {
-        return skillApiService.update(SkillId.of(id), patch, caller);
+    public Skill update(@PathVariable String id, @RequestBody JsonNode patch) {
+        return skillApiService.update(SkillId.of(id), patch);
     }
 
     @Operation(summary = "Delete a skill", description = "A stored skill; one of the caller's files is deleted where "
             + "it lies." + REFUSALS)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id, @CurrentUser UserId caller) {
-        skillApiService.delete(SkillId.of(id), caller);
+    public ResponseEntity<Void> delete(@PathVariable String id) {
+        skillApiService.delete(SkillId.of(id));
         return ResponseEntity.noContent().build();
     }
 }

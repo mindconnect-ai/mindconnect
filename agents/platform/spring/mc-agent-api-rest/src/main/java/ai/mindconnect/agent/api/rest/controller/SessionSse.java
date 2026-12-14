@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import java.util.Optional;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -83,11 +83,11 @@ final class SessionSse implements AutoCloseable {
     /**
      * The session's events after {@code lastSeq}, replayed, then live, after an {@code attached} frame with the
      * buffer bounds, the live turn and what waits for an answer; the stream ends when the session is deleted, as
-     * its owner hears of their sessions in the calling thread's scope — a session under another is not heard of, so
-     * its stream ends only when the client goes.
+     * its owner hears of their sessions in the calling thread's scope — a session under another, or of no user, is not
+     * heard of, so its stream ends only when the client goes.
      */
-    SseEmitter sessionEvents(ManagedSessionHandle session, long lastSeq, boolean deltas, UserId caller) {
-        UserId owner = Optional.ofNullable(session.getManagedSession().userId()).orElse(caller);
+    SseEmitter sessionEvents(ManagedSessionHandle session, long lastSeq, boolean deltas) {
+        UserId owner = session.getManagedSession().userId();
         SessionId id = session.sessionId();
         SseEmitter emitter = new SseEmitter(0L);
         // The replay runs on the channel's drain thread and could outrun the
@@ -112,7 +112,7 @@ final class SessionSse implements AutoCloseable {
         } finally {
             attachedSent.countDown();
         }
-        var deleted = runtime.sessionManagement().listen(owner, event -> {
+        Subscription deleted = owner == null ? () -> { } : runtime.sessionManagement().listen(owner, event -> {
             if (event instanceof SessionLifecycleEvent.Deleted gone && gone.sessionId().equals(id)) {
                 heartbeat.end(emitter);
             }

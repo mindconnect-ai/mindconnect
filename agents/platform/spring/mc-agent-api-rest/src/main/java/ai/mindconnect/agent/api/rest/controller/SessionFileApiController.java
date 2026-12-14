@@ -21,8 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
@@ -54,12 +52,11 @@ public class SessionFileApiController {
                     + "Responses-API-style.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadAndAttach(@PathVariable String sessionId,
-                                                               @RequestParam("file") MultipartFile file,
-                                                               @CurrentUser UserId caller)
+                                                               @RequestParam("file") MultipartFile file)
             throws IOException {
         try (InputStream content = file.getInputStream()) {
             return ResponseEntity.ok(toResponse(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
-                    file.getOriginalFilename(), file.getContentType(), content, caller)));
+                    file.getOriginalFilename(), file.getContentType(), content)));
         }
     }
 
@@ -68,13 +65,12 @@ public class SessionFileApiController {
                     + "store: body {\"fileId\": \"file-…\"}.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
-                                                              @RequestBody Map<String, String> body,
-                                                              @CurrentUser UserId caller) {
+                                                              @RequestBody Map<String, String> body) {
         String fileId = body.get("fileId");
         if (fileId == null) {
             return unknownFile(null);
         }
-        return sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId, caller)
+        return sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId)
                 .map(result -> ResponseEntity.ok(toResponse(result)))
                 .orElseGet(() -> unknownFile(fileId));
     }
@@ -84,9 +80,8 @@ public class SessionFileApiController {
                     + "sizeBytes and chunks (searchable chunks; 0 for an image, which goes to "
                     + "the model with the next message instead of into the vector store).")
     @GetMapping
-    public ResponseEntity<List<AttachedFile>> listAttachments(@PathVariable String sessionId,
-                                                              @CurrentUser UserId caller) {
-        return ResponseEntity.ok(sessionFileApiService.listAttachments(SessionId.of(sessionId), caller));
+    public ResponseEntity<List<AttachedFile>> listAttachments(@PathVariable String sessionId) {
+        return ResponseEntity.ok(sessionFileApiService.listAttachments(SessionId.of(sessionId)));
     }
 
     @Operation(tags = "Sessions", summary = "Detach a file from the chat",
@@ -94,9 +89,8 @@ public class SessionFileApiController {
                     + "session's vector store and the spooled copy. The file itself stays in the file store.")
     @DeleteMapping
     public ResponseEntity<Void> detach(@PathVariable String sessionId,
-                                       @RequestParam("name") String name,
-                                       @CurrentUser UserId caller) {
-        sessionFileApiService.detach(SessionId.of(sessionId), name, caller);
+                                       @RequestParam("name") String name) {
+        sessionFileApiService.detach(SessionId.of(sessionId), name);
         return ResponseEntity.noContent().build();
     }
 

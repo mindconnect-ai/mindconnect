@@ -20,8 +20,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionEvent;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
@@ -60,13 +58,12 @@ public class TranscriptionApiController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "model", required = false) String model,
             @RequestParam(value = "language", required = false) String language,
-            @RequestParam(value = "prompt", required = false) String prompt,
-            @CurrentUser UserId caller) throws IOException {
+            @RequestParam(value = "prompt", required = false) String prompt) throws IOException {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
         TranscriptionApiService.Job job = transcriptionApiService.submit(
-                TranscriptionApiService.Submission.of(file.getBytes(), file.getOriginalFilename(), caller)
+                TranscriptionApiService.Submission.of(file.getBytes(), file.getOriginalFilename())
                         .withContentType(file.getContentType())
                         .withConfigName(model)
                         .withLanguage(language)
@@ -83,10 +80,9 @@ public class TranscriptionApiController {
     @GetMapping("/{taskId}")
     public ResponseEntity<TranscriptionJob> result(
             @PathVariable String taskId,
-            @RequestParam(value = "wait", required = false) Integer wait,
-            @CurrentUser UserId caller) {
+            @RequestParam(value = "wait", required = false) Integer wait) {
         return ResponseEntity.of(transcriptionApiService.result(taskId,
-                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0)), caller));
+                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))));
     }
 
     @Operation(tags = "Transcriptions", summary = "Stream a transcription job's events (SSE)",
@@ -97,10 +93,9 @@ public class TranscriptionApiController {
     @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(
             @PathVariable String taskId,
-            @RequestParam(value = "lastSeq", required = false) Long lastSeq,
-            @CurrentUser UserId caller) {
+            @RequestParam(value = "lastSeq", required = false) Long lastSeq) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq, caller,
+        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq,
                 event -> {
                     send(emitter, event);
                     if (event.ended()) emitter.complete();

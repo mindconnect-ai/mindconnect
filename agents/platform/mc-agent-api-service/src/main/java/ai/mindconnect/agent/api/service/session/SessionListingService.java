@@ -4,43 +4,31 @@ import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.session.port.in.TurnHandle;
 
-/**
- * The sessions on an agent as a caller lists them, newest first, each with the turn underway in it — what a list
- * shows as busy or waiting. One opening per session, as the runtime lists sessions without their turns.
- */
+/** The sessions on an agent as the runtime lets the caller read them, newest first, each with its turn underway. */
 final class SessionListingService {
 
-    private final CallerAccess callerAccess;
+    private final ManagementRuntime runtime;
 
-    SessionListingService(CallerAccess callerAccess) {
-        this.callerAccess = callerAccess;
+    SessionListingService(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
-    /** The caller's own. */
-    List<SessionSummary> ownSessions(AgentId agentId, UserId caller) {
-        ManagementRuntime management = callerAccess.managementOf(caller);
-        return summariesOf(management.sessionManagement().getSessions(caller, agentId), management);
+    List<SessionSummary> ownSessions(AgentId agentId, UserId user) {
+        return summariesOf(runtime.sessionManagement().getSessions(user, agentId));
     }
 
-    /** Every user's, as far as the caller may see other users' sessions; their own otherwise. */
-    List<SessionSummary> everyUsersSessions(AgentId agentId, UserId caller) {
-        if (!callerAccess.maySeeOtherUsersData(caller)) return ownSessions(agentId, caller);
-        ManagementRuntime management = callerAccess.managementOf(caller);
-        return summariesOf(management.sessionManagement().getSessions().stream()
+    List<SessionSummary> everyUsersSessions(AgentId agentId) {
+        return summariesOf(runtime.sessionManagement().getSessions().stream()
                 .filter(session -> session.agentId().filter(agentId::equals).isPresent())
-                .toList(), management);
+                .toList());
     }
 
-    private static List<SessionSummary> summariesOf(List<ManagedSession> sessions, ManagementRuntime management) {
+    private List<SessionSummary> summariesOf(List<ManagedSession> sessions) {
         return sessions.stream()
-                .map(session -> SessionSummary.of(session, management.openExistingSession(session.id())
-                        .flatMap(ManagedSessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn)))
+                .map(session -> SessionSummary.of(session, runtime.turnService().findUnfinishedTurn(session.id())))
                 .toList();
     }
 }

@@ -28,4 +28,8 @@ public class RequestRefusedException extends RuntimeException {
     public Reason reason() {
         return reason;
     }
+
+    public static RequestRefusedException noSuchSession() {
+        return new RequestRefusedException(Reason.NOT_FOUND, "No such session");
+    }
 }

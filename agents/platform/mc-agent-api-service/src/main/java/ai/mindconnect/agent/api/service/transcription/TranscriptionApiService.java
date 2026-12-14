@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.service.transcription;
 
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessAction;
-import java.util.Objects;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +17,9 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -61,16 +62,18 @@ public class TranscriptionApiService {
     private final TaskQueue queue;
     private final FileStore fileStore;
     private final ManagementRuntime runtime;
-    private final TranscriptionChannelService channels = new TranscriptionChannelService();
+    private final TranscriptionChannelService channelService = new TranscriptionChannelService();
     private final TranscriptionWorkService worker;
     private final TranscriptionRecordService reader;
+    private final ScopeSupplier scope;
 
     public TranscriptionApiService(TaskQueue queue, FileStore fileStore, ManagementRuntime runtime,
-                                   ObjectMapper objectMapper) {
+                                   ObjectMapper objectMapper, ScopeSupplier scope) {
         this.queue = queue;
+        this.scope = scope;
         this.fileStore = fileStore;
         this.runtime = runtime;
-        this.worker = new TranscriptionWorkService(fileStore, runtime, channels, objectMapper);
+        this.worker = new TranscriptionWorkService(fileStore, runtime, channelService, objectMapper);
         this.reader = new TranscriptionRecordService(objectMapper);
     }
 
@@ -90,23 +93,24 @@ public class TranscriptionApiService {
     public Job submit(Submission submission) throws IOException {
         String configName = Optional.ofNullable(submission.configName()).orElse(TranscriptionJob.DEFAULT_CONFIG_NAME);
         runtime.accessGuard().require(AccessAction.USE, AccessResource.LlmConfig.of(configName));
+        UserId requester = Optional.ofNullable(scope.get().user()).orElseThrow(() ->
+                new RequestRefusedException(RequestRefusedException.Reason.UNAUTHENTICATED, null));
         StoredFile stored;
         try (InputStream content = new ByteArrayInputStream(submission.audio())) {
-            stored = fileStore.save(submission.filename(), submission.contentType(), content,
-                    submission.requester().value());
+            stored = fileStore.save(submission.filename(), submission.contentType(), content, requester.value());
         }
         // The id is ours before the queue has it, so "queued" is on the
         // channel before a worker can publish "running".
         String taskId = "task_" + UUID.randomUUID();
-        channels.publish(taskId, TranscriptionEvent.status("queued"));
-        queue.submit(TaskSubmission.of(TYPE, payloadOf(submission, stored)).withId(taskId)
+        channelService.publish(taskId, TranscriptionEvent.status("queued"));
+        queue.submit(TaskSubmission.of(TYPE, payloadOf(submission, stored, requester)).withId(taskId)
                 .withMaxAttempts(MAX_ATTEMPTS));
         log.info("Transcription job {} queued ({} bytes, file {})", taskId, submission.audio().length, stored.id());
         return new Job(taskId, stored.id().value());
     }
 
     /** What the worker reads: a config only where one was named, so the worker's default applies otherwise. */
-    private static Map<String, Object> payloadOf(Submission submission, StoredFile stored) {
+    private static Map<String, Object> payloadOf(Submission submission, StoredFile stored, UserId requester) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fileId", stored.id().value());
         payload.put("filename", submission.filename());
@@ -114,7 +118,7 @@ public class TranscriptionApiService {
         if (submission.configName() != null) payload.put("configName", submission.configName());
         if (submission.language() != null) payload.put("language", submission.language());
         if (submission.prompt() != null) payload.put("prompt", submission.prompt());
-        payload.put("userId", submission.requester().value());
+        payload.put("userId", requester.value());
         return payload;
     }
 
@@ -122,10 +126,10 @@ public class TranscriptionApiService {
     public record Job(String taskId, String fileId) { }
 
     /**
-     * A recording to transcribe, and how; only the audio, its file name and who asks are required.
+     * A recording to transcribe, and how; only the audio and its file name are required.
      *
      * <pre>{@code
-     * jobs.submit(Submission.of(audio, "speech.webm", caller)
+     * jobs.submit(Submission.of(audio, "speech.webm")
      *         .withContentType("audio/webm").withLanguage("en"));
      * }</pre>
      *
@@ -136,55 +140,48 @@ public class TranscriptionApiService {
      *                    the default name — an alias is followed
      * @param language    the spoken language, or {@code null} to let the model tell
      * @param prompt      words the model should expect, or {@code null}
-     * @param requester   who asked: recorded on the job for the owner check and
-     *                    as the creator of the stored recording
      */
     public record Submission(byte[] audio, String filename, String contentType, String configName,
-                             String language, String prompt, UserId requester) {
+                             String language, String prompt) {
 
         /** What a recording without a name of its own is stored as. */
         public static final String DEFAULT_FILENAME = "recording.webm";
 
-        public Submission {
-            Objects.requireNonNull(requester, "requester");
-        }
-
         /**
-         * A submission of {@code audio} for {@code requester}, stored as {@code filename} or, without one, as
+         * A submission of {@code audio}, stored as {@code filename} or, without one, as
          * {@link #DEFAULT_FILENAME}, with nothing else said.
          */
-        public static Submission of(byte[] audio, String filename, UserId requester) {
-            return new Submission(audio, filename == null ? DEFAULT_FILENAME : filename, null, null, null, null,
-                    requester);
+        public static Submission of(byte[] audio, String filename) {
+            return new Submission(audio, filename == null ? DEFAULT_FILENAME : filename, null, null, null, null);
         }
 
         public Submission withContentType(String contentType) {
-            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+            return new Submission(audio, filename, contentType, configName, language, prompt);
         }
 
         public Submission withConfigName(String configName) {
-            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+            return new Submission(audio, filename, contentType, configName, language, prompt);
         }
 
         public Submission withLanguage(String language) {
-            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+            return new Submission(audio, filename, contentType, configName, language, prompt);
         }
 
         public Submission withPrompt(String prompt) {
-            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+            return new Submission(audio, filename, contentType, configName, language, prompt);
         }
     }
 
     /**
-     * The job as {@code caller} may read it, with its transcript once it is done, after the job has ended or
+     * The job as the caller may read it, with its transcript once it is done, after the job has ended or
      * {@code wait} — at most 60 seconds — has passed; still running is an answer too. Zero answers at once.
      *
      * @return empty for an id nobody knows and for a job of somebody else
      */
-    public Optional<TranscriptionJob> result(String taskId, Duration wait, UserId caller) {
+    public Optional<TranscriptionJob> result(String taskId, Duration wait) {
         Optional<TaskRecord> found = wait.isZero() ? queue.get(taskId)
                 : await(taskId, wait.compareTo(MAX_WAIT) > 0 ? MAX_WAIT : wait);
-        return found.filter(task -> mayRead(task, caller)).map(reader::asJob);
+        return found.filter(this::mayRead).map(reader::asJob);
     }
 
     /**
@@ -194,15 +191,14 @@ public class TranscriptionApiService {
      *
      * @return empty for an id nobody knows and for a job of somebody else
      */
-    public Optional<Subscription> events(String taskId, long afterSeq, UserId caller,
-                                        Consumer<TranscriptionEvent> consumer) {
-        Optional<TaskRecord> found = queue.get(taskId).filter(task -> mayRead(task, caller));
+    public Optional<Subscription> events(String taskId, long afterSeq, Consumer<TranscriptionEvent> consumer) {
+        Optional<TaskRecord> found = queue.get(taskId).filter(this::mayRead);
         if (found.isEmpty()) return Optional.empty();
         if (TranscriptionRecordService.hasEnded(found.get())) {
             consumer.accept(reader.asEvent(found.get()));
             return Optional.of(() -> { });
         }
-        return Optional.of(channels.subscribe(taskId, afterSeq, consumer));
+        return Optional.of(channelService.subscribe(taskId, afterSeq, consumer));
     }
 
     /** The queue's timeout is caught: only an id nobody knows comes back empty. */
@@ -215,7 +211,8 @@ public class TranscriptionApiService {
         }
     }
 
-    private static boolean mayRead(TaskRecord task, UserId caller) {
-        return TranscriptionRecordService.requesterOf(task).map(caller::equals).orElse(true);
+    private boolean mayRead(TaskRecord task) {
+        UserId caller = scope.get().user();
+        return TranscriptionRecordService.requesterOf(task).map(requester -> requester.equals(caller)).orElse(true);
     }
 }

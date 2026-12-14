@@ -24,7 +24,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
 import ai.mindconnect.agent.api.service.session.StartSessionRequest;
@@ -41,12 +41,10 @@ import ai.mindconnect.agent.session.domain.TurnRefusedException;
  * streaming, history and working memory; the agents themselves are {@link AgentApiController}'s, the
  * directories {@link SessionDirectoryApiController}'s.
  *
- * <p>Sessions belong to the authenticated caller ({@link CurrentUser}): one is
- * opened for the caller and listed for the caller — for an admin of the
- * namespace with {@code all=true}, the namespace's — and every
- * {@code /sessions/{sessionId}/…} endpoint asks {@link SessionApiService} before
- * it does anything: someone else's session answers 404, exactly like one
- * that does not exist, unless the caller administers the namespace.
+ * <p>Sessions belong to the caller the request filter bound: one is opened for
+ * the caller and listed for the caller — with {@code all=true}, every session of
+ * the agent the runtime lets the caller read — and a session the runtime does not
+ * show the caller answers 404, exactly like one that does not exist.
  */
 @RestController
 @RequestMapping("/api")
@@ -55,10 +53,13 @@ public class SessionApiController {
     private static final Logger log = LoggerFactory.getLogger(SessionApiController.class);
 
     private final SessionApiService sessionApiService;
+    private final RunningTurnApiService runningTurnApiService;
     private final SessionSse sse;
 
-    SessionApiController(SessionApiService sessionApiService, SessionSse sse) {
+    SessionApiController(SessionApiService sessionApiService, RunningTurnApiService runningTurnApiService,
+                         SessionSse sse) {
         this.sessionApiService = sessionApiService;
+        this.runningTurnApiService = runningTurnApiService;
         this.sse = sse;
     }
 
@@ -79,10 +80,9 @@ public class SessionApiController {
                     + "the returned id addresses chat, history, memory and file endpoints. Body "
                     + "{agentId, workingDirectory?, additionalDirectories?}; the session's user is the caller.")
     @PostMapping("/sessions")
-    public SessionSummary startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
-        log.info("POST /api/sessions agentId={} user={} workingDirectory={}",
-                req.agentId(), caller, req.workingDirectory());
-        SessionSummary started = sessionApiService.startSession(req, caller);
+    public SessionSummary startSession(@RequestBody StartSessionRequest req) {
+        log.info("POST /api/sessions agentId={} workingDirectory={}", req.agentId(), req.workingDirectory());
+        SessionSummary started = sessionApiService.startSession(req);
         log.info("Session started: {}", started.id());
         return started;
     }
@@ -94,8 +94,8 @@ public class SessionApiController {
                     + "session keeps the agent's definition as it was when it began. 404 when the session is "
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
-    public SessionSummary getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionApiService.getSession(SessionId.of(sessionId), caller);
+    public SessionSummary getSession(@PathVariable String sessionId) {
+        return sessionApiService.getSession(SessionId.of(sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent",
@@ -103,11 +103,10 @@ public class SessionApiController {
                     + "agent; anyone else gets their own, all or not.")
     @GetMapping("/sessions")
     public List<SessionSummary> getSessions(@RequestParam String agentId,
-                                              @RequestParam(defaultValue = "false") boolean all,
-                                              @CurrentUser UserId caller) {
-        log.info("GET /api/sessions agentId={} all={} user={}", agentId, all, caller);
-        List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId), caller)
-                : sessionApiService.getOwnSessions(AgentId.of(agentId), caller);
+                                              @RequestParam(defaultValue = "false") boolean all) {
+        log.info("GET /api/sessions agentId={} all={} user={}", agentId, all);
+        List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId))
+                : sessionApiService.getOwnSessions(AgentId.of(agentId));
         log.info("Found {} session(s)", sessions.size());
         return sessions;
     }
@@ -120,9 +119,8 @@ public class SessionApiController {
                     + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
                     + "session's stream carries the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message,
-                                @CurrentUser UserId caller) {
-        SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), message, caller);
+    public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message) {
+        SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), message);
         log.info("POST /api/sessions/{}/chat ({} characters)", sessionId, message.length());
         return sse.turn(turn.session(), turn.request());
     }
@@ -136,9 +134,8 @@ public class SessionApiController {
     @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter submitWithParts(@PathVariable String sessionId,
-                                      @RequestBody SubmitTurnRequest request,
-                                      @CurrentUser UserId caller) {
-        SessionApiService.TurnToRun turn = sessionApiService.submitWithParts(SessionId.of(sessionId), request, caller);
+                                      @RequestBody SubmitTurnRequest request) {
+        SessionApiService.TurnToRun turn = sessionApiService.submitWithParts(SessionId.of(sessionId), request);
         log.info("POST /api/sessions/{}/chat (json, {} characters, {} parts)", sessionId,
                 request.message() == null ? 0 : request.message().length(),
                 request.parts() == null ? 0 : request.parts().size());
@@ -154,8 +151,8 @@ public class SessionApiController {
                     + "and a client that was away reads the list of sessions anew. What a turn says "
                     + "is not here — attach to the session's own stream for that.")
     @GetMapping(value = "/users/{userId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter userStream(@PathVariable String userId, @CurrentUser UserId caller) {
-        UserId user = UserPaths.requireSelf(userId, caller);
+    public SseEmitter userStream(@PathVariable String userId) {
+        UserId user = sessionApiService.userOfPath(userId);
         log.info("GET /api/users/{}/stream", user);
         return sse.userEvents(user);
     }
@@ -165,8 +162,8 @@ public class SessionApiController {
                     + "running. The SSE stream still ends with its normal Done event once the "
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
-    public ResponseEntity<Void> cancel(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId), caller);
+    public ResponseEntity<Void> cancel(@PathVariable String sessionId) {
+        boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId));
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -188,11 +185,10 @@ public class SessionApiController {
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
                                     @RequestParam(defaultValue = "0") long lastSeq,
-                                    @RequestParam(defaultValue = "true") boolean deltas,
-                                    @CurrentUser UserId caller) {
-        ManagedSessionHandle session = sessionApiService.sessionStream(SessionId.of(sessionId), caller);
+                                    @RequestParam(defaultValue = "true") boolean deltas) {
+        ManagedSessionHandle session = sessionApiService.sessionStream(SessionId.of(sessionId));
         log.info("GET /api/sessions/{}/stream lastSeq={} deltas={}", sessionId, lastSeq, deltas);
-        return sse.sessionEvents(session, lastSeq, deltas, caller);
+        return sse.sessionEvents(session, lastSeq, deltas);
     }
 
     @Operation(tags = "Sessions", summary = "Load the session's message history",
@@ -200,16 +196,16 @@ public class SessionApiController {
                     + "producing it took (durationMillis) and its tokens; the message itself as a session "
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/history")
-    public List<ManagedMessage> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<ManagedMessage> history = sessionApiService.getMessages(SessionId.of(sessionId), caller);
+    public List<ManagedMessage> getMessages(@PathVariable String sessionId) {
+        List<ManagedMessage> history = sessionApiService.getMessages(SessionId.of(sessionId));
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
         return history;
     }
 
     @Operation(tags = "Sessions", summary = "Delete a session")
     @DeleteMapping("/sessions/{sessionId}")
-    public ResponseEntity<Void> deleteSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        sessionApiService.deleteSession(SessionId.of(sessionId), caller);
+    public ResponseEntity<Void> deleteSession(@PathVariable String sessionId) {
+        sessionApiService.deleteSession(SessionId.of(sessionId));
         log.info("DELETE /api/sessions/{}", sessionId);
         return ResponseEntity.noContent().build();
     }
@@ -219,8 +215,8 @@ public class SessionApiController {
                     + "a running turn goes along with its message and the steps it has finished, and runs "
                     + "on only in this session.")
     @PostMapping("/sessions/{sessionId}/fork-as-child")
-    public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionSummary forked = sessionApiService.forkAsChild(SessionId.of(sessionId), caller);
+    public SessionSummary forkAsChild(@PathVariable String sessionId) {
+        SessionSummary forked = sessionApiService.forkAsChild(SessionId.of(sessionId));
         log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id());
         return forked;
     }
@@ -232,10 +228,9 @@ public class SessionApiController {
     @DeleteMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<Map<String, Object>> deleteMessages(@PathVariable String sessionId,
                                                                @RequestParam int fromSeq,
-                                                               @RequestParam int toSeq,
-                                                               @CurrentUser UserId caller) {
+                                                               @RequestParam int toSeq) {
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
-        int deleted = sessionApiService.deleteMessages(SessionId.of(sessionId), fromSeq, toSeq, caller);
+        int deleted = sessionApiService.deleteMessages(SessionId.of(sessionId), fromSeq, toSeq);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "deletedMessages", deleted));
@@ -246,19 +241,18 @@ public class SessionApiController {
                     + "stands for older messages, every message with whether it is sent (sent), the note "
                     + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
     @GetMapping("/sessions/{sessionId}/memory")
-    public WorkingMemory getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
+    public WorkingMemory getWorkingMemory(@PathVariable String sessionId) {
         log.info("GET /api/sessions/{}/memory", sessionId);
-        return sessionApiService.getWorkingMemory(SessionId.of(sessionId), caller);
+        return sessionApiService.getWorkingMemory(SessionId.of(sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "Compress the session's working memory",
             description = "Summarises older turns to reclaim context window; returns how many "
                     + "messages were compressed.")
     @PostMapping("/sessions/{sessionId}/compress")
-    public ResponseEntity<Map<String, Object>> compressMemory(@PathVariable String sessionId,
-                                                              @CurrentUser UserId caller) {
+    public ResponseEntity<Map<String, Object>> compressMemory(@PathVariable String sessionId) {
         log.info("POST /api/sessions/{}/compress", sessionId);
-        int compressed = sessionApiService.compressMemory(SessionId.of(sessionId), caller);
+        int compressed = sessionApiService.compressMemory(SessionId.of(sessionId));
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "compressedMessages", compressed));
@@ -271,8 +265,8 @@ public class SessionApiController {
                     + "is asked, so a client that connects later (or reattaches after a restart) "
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
-    public List<Interruption> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<Interruption> open = sessionApiService.openInterruptions(SessionId.of(sessionId), caller);
+    public List<Interruption> openInterruptions(@PathVariable String sessionId) {
+        List<Interruption> open = runningTurnApiService.openInterruptions(SessionId.of(sessionId));
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
@@ -291,10 +285,8 @@ public class SessionApiController {
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,
                                                              @PathVariable String interruptionId,
-                                                             @RequestBody Map<String, Object> answer,
-                                                             @CurrentUser UserId caller) {
-        AnswerDelivery delivery = sessionApiService.answerInterruption(SessionId.of(sessionId), interruptionId, answer,
-                caller);
+                                                             @RequestBody Map<String, Object> answer) {
+        AnswerDelivery delivery = runningTurnApiService.answerInterruption(SessionId.of(sessionId), interruptionId, answer);
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);
         return ResponseEntity.status(delivered ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);

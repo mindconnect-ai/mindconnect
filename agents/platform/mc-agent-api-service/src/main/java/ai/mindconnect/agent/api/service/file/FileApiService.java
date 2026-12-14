@@ -1,67 +1,52 @@
 package ai.mindconnect.agent.api.service.file;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.filestore.domain.FileId;
-import ai.mindconnect.filestore.domain.StoredFile;
-import ai.mindconnect.filestore.port.out.FileStore;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 
+import ai.mindconnect.filestore.domain.StoredFile;
+import ai.mindconnect.filestore.port.out.FileStore;
+
 /**
- * Stored files as the REST API serves them: upload once, reference the id from chats and vector stores.
- *
- * <p>A file belongs to the caller who uploaded it, its {@link StoredFile#creator() creator}: the list holds the
- * caller's own files and nothing else; a file by id answers the creator, and for a file without a creator whoever
- * holds its id ({@link StoredFile#readableBy}), because chats and transcripts reference those by id; only the
- * creator deletes. Anything else — someone else's file, an id that does not exist — comes back empty, the two
- * indistinguishable on purpose.
+ * Stored files as the REST API serves them, for the user bound on the thread: a file belongs to whoever uploaded it,
+ * the list holds their own, a file by id is one they may read ({@link ReadableFileService}), only its creator
+ * deletes it. The file store checks no access, so this does; anything else comes back empty.
  */
 public class FileApiService {
 
     private final FileStore fileStore;
-    private final ReadableFileService readableFiles;
+    private final ReadableFileService readableFileService;
 
-    public FileApiService(FileStore fileStore, ReadableFileService readableFiles) {
+    public FileApiService(FileStore fileStore, ReadableFileService readableFileService) {
         this.fileStore = fileStore;
-        this.readableFiles = readableFiles;
+        this.readableFileService = readableFileService;
     }
 
-    /** Stores the content as the caller's file. */
-    public StoredFile upload(String filename, String contentType, InputStream content, UserId caller)
-            throws IOException {
-        return fileStore.save(filename, contentType, content, caller.value());
+    public StoredFile upload(String filename, String contentType, InputStream content) throws IOException {
+        return fileStore.save(filename, contentType, content, readableFileService.userValue());
     }
 
-    /** The caller's own files. */
-    public List<StoredFile> getFiles(UserId caller) {
-        return fileStore.list().stream().filter(file -> file.createdBy(caller.value())).toList();
+    public List<StoredFile> getFiles() {
+        String user = readableFileService.userValue();
+        return fileStore.list().stream().filter(file -> file.createdBy(user)).toList();
     }
 
-    /** The file the caller may read; empty for someone else's, a missing one, or a value no file id can have. */
-    public Optional<StoredFile> findFile(String id, UserId caller) {
-        return readableFiles.find(id, caller);
+    public Optional<StoredFile> findFile(String id) {
+        return readableFileService.find(id);
     }
 
-    /** A file the caller may read, with its content to stream; the caller closes the stream. */
     public record FileContent(StoredFile file, InputStream content) {}
 
-    /** @return empty for an id unknown or unreadable to the caller */
-    public Optional<FileContent> content(String id, UserId caller) throws IOException {
-        Optional<StoredFile> found = readableFiles.find(id, caller);
+    public Optional<FileContent> content(String id) throws IOException {
+        Optional<StoredFile> found = readableFileService.find(id);
         if (found.isEmpty()) return Optional.empty();
         return Optional.of(new FileContent(found.get(), fileStore.content(found.get().id())));
     }
 
-    /**
-     * Deletes the caller's file.
-     *
-     * @return whether the caller had uploaded one of that id; false for a value no file id can have
-     */
-    public boolean delete(String id, UserId caller) throws IOException {
-        Optional<StoredFile> own = readableFiles.find(id, caller).filter(file -> file.createdBy(caller.value()));
+    public boolean delete(String id) throws IOException {
+        String user = readableFileService.userValue();
+        Optional<StoredFile> own = readableFileService.find(id).filter(file -> file.createdBy(user));
         if (own.isEmpty()) {
             return false;
         }
