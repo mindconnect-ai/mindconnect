@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.management.workflow.WorkflowCaller;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;

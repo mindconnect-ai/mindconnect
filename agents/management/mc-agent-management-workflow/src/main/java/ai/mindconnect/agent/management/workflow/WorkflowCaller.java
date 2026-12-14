@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import java.util.Optional;
 
@@ -14,16 +14,17 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
  * step resolves is made for that caller, so a {@code mail_list} step started
  * from the admin screens finds the signed-in user's mailboxes.
  */
-final class WorkflowCaller {
+public final class WorkflowCaller {
 
     private final ScopeSupplier scope;
 
-    WorkflowCaller(ScopeSupplier scope) {
+    /** @param scope who acts on the run's thread; {@code null} where the host has none */
+    public WorkflowCaller(ScopeSupplier scope) {
         this.scope = scope;
     }
 
     /** {@code fromRun} when the run carries one, the request's user otherwise; empty for nobody. */
-    Optional<ToolCallScope> of(ToolCallScope fromRun) {
+    public Optional<ToolCallScope> of(ToolCallScope fromRun) {
         if (fromRun != null) return Optional.of(fromRun);
         return requestUser().map(ToolCallScope::detached);
     }

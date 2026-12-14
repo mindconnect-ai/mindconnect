@@ -154,6 +154,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-management-skill` | Stored [skills](./skills.md), their repository port and the store in memory. | — |
 | `mc-agent-management-skill-file` | The skills on files. | Jackson |
 | `mc-agent-management-skill-pg` | The skills on Postgres. | — |
+| `mc-agent-management-workflow` | The agents on the [workflow engine](/workflow/overview), as plain plugins: a store's ingestion workflow (`IngestionWorkflowPlugin`), `run_workflow` for a project's workflows (`ProjectWorkflowPlugin`), and the invokers of the agent-call and tool-call steps. Apart so `mc-agent-management` does not bring the engine. | — |
 | `mc-agent-migration` | Migrations of stored data as Java classes, run once per namespace and logged. | Jackson |
 | `mc-agent-migration-pg` | The migration log and the earlier runtime's tables on Postgres. | — |
 | `mc-user-api` | Users and their API tokens: `UserService`, `ApiTokenService`, `NotificationService`, `UserToolService`. | — |
@@ -207,7 +208,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |
 | `mc-agent-starter-registry` | The registry for a server. | Spring Boot |
 | `mc-agent-starter-extension` | The extensions of an installation. | Spring Boot, Jackson |
-| `mc-agent-starter-workflow` | Workflows for a server, wired to the runtime. | Spring Boot |
+| `mc-agent-starter-workflow` | Workflows for a server: the stores per namespace, the admin's runs, and the plugins of `mc-agent-management-workflow` wired in. | Spring Boot |
 | `mc-agent-starter-mcp` | The MCP gateway for a server: file or Postgres stores, bundled registrations, catalog. | Spring Boot |
 | `mc-agent-starter-virtual-env` | The virtual environment server's tools for a server, with the endpoint for the on-behalf tokens' key. | Spring Boot |
 | `mc-agent-starter-scripted-model` | The LLM provider `scripted` for a server under test: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |

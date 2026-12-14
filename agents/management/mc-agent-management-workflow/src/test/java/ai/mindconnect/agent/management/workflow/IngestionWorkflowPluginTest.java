@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;

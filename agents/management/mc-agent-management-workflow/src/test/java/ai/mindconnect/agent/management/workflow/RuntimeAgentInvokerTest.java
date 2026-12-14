@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;

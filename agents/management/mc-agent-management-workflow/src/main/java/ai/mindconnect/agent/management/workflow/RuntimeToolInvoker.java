@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import java.util.Map;
 import java.util.Optional;
@@ -18,12 +18,12 @@ import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
  * Lets the tool-call and code steps of a workflow run a tool of the runtime's
  * registry in this process, on behalf of the caller the run was started for.
  */
-final class RuntimeToolInvoker implements ToolInvoker {
+public final class RuntimeToolInvoker implements ToolInvoker {
 
     private final ToolRegistry toolRegistry;
     private final WorkflowCaller workflowCaller;
 
-    RuntimeToolInvoker(ToolRegistry toolRegistry, WorkflowCaller workflowCaller) {
+    public RuntimeToolInvoker(ToolRegistry toolRegistry, WorkflowCaller workflowCaller) {
         this.toolRegistry = toolRegistry;
         this.workflowCaller = workflowCaller;
     }

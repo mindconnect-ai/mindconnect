@@ -178,8 +178,9 @@ their dependencies.
     `mc-agent-starter-registry` and `mc-agent-starter-extension` wire the registry and the
     extensions (the libraries under `management/` carry no Spring), and the namespace starter
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
-    the workflow stores per namespace and the agent and tool steps (`mc-agent-tools-workflow`
-    carries none either)
+    the workflow stores per namespace and the plugins and step invokers of
+    `management/mc-agent-management-workflow` (that module and `mc-agent-tools-workflow` carry
+    none either)
   - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — the Spring-free
     builder and runnable examples. The builder installs the session level as plugins in
     one plugin registry: the turn service on the task queue, the default plugins (`SessionPluginList`)

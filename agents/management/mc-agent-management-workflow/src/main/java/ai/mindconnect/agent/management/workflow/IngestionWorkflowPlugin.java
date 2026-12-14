@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import java.util.Map;
 

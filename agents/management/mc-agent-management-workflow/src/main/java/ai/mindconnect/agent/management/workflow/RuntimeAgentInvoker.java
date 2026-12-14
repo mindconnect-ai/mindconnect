@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -27,14 +27,14 @@ import ai.mindconnect.plugin.PluginRegistry;
  * of the run's own, as the user the workflow runs for, and its answer is the
  * step's result.
  */
-final class RuntimeAgentInvoker implements AgentInvoker {
+public final class RuntimeAgentInvoker implements AgentInvoker {
 
     private final PluginRegistry registry;
     private final WorkflowCaller workflowCaller;
     private final WorkflowAgentCalls calls;
 
     /** @param timeout how long a step waits for the agent's answer */
-    RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller workflowCaller, Duration timeout) {
+    public RuntimeAgentInvoker(PluginRegistry registry, WorkflowCaller workflowCaller, Duration timeout) {
         this.registry = registry;
         this.workflowCaller = workflowCaller;
         this.calls = new WorkflowAgentCalls((session, message) -> new RuntimeChatTurn(registry, session, message),

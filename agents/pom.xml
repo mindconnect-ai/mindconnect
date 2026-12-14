@@ -108,6 +108,7 @@
         <module>management/mc-agent-management-skill</module>
         <module>management/mc-agent-management-skill-file</module>
         <module>management/mc-agent-management-skill-pg</module>
+        <module>management/mc-agent-management-workflow</module>
         <module>tools/core/mc-agent-tools-todo</module>
         <module>tools/core/mc-agent-tools-todo-pg</module>
         <module>tools/core/mc-agent-tools-usermemory</module>

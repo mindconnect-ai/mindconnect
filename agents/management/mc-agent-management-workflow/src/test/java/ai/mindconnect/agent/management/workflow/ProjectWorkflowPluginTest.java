@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.workflow;
+package ai.mindconnect.agent.management.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -86,10 +85,9 @@ class ProjectWorkflowPluginTest {
                 }, new ManagementPlugin(), new ToolRegistryPlugin(), new ProjectWorkflowPlugin())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        AgentWorkflowStepsAutoConfiguration steps = new AgentWorkflowStepsAutoConfiguration();
-        steps.workflowToolInvoker(pluginRegistry.get(ToolRegistry.class), beans.getBeanProvider(ScopeSupplier.class));
-        steps.workflowAgentInvoker(pluginRegistry, beans.getBeanProvider(ScopeSupplier.class), Duration.ofSeconds(20));
+        // The steps call the runtime as a host without a scope supplier wires them.
+        ToolInvokers.set(new RuntimeToolInvoker(pluginRegistry.get(ToolRegistry.class), new WorkflowCaller(null)));
+        AgentInvokers.set(new RuntimeAgentInvoker(pluginRegistry, new WorkflowCaller(null), Duration.ofSeconds(20)));
     }
 
     @AfterEach
