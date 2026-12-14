@@ -46,6 +46,7 @@ directories ai.mindconnect.agent.management.directory.DirectoryPlugin
 skill-sources ai.mindconnect.agent.management.directory.SkillSourcePlugin
 project-agents ai.mindconnect.agent.session.directory.ProjectAgentPlugin
 management ai.mindconnect.agent.management.plugin.ManagementPlugin
+agent-editing ai.mindconnect.agent.management.agent.AgentEditingPlugin
 access ai.mindconnect.namespace.access.plugin.AccessPlugin
 session-retention ai.mindconnect.agent.management.retention.SessionRetentionPlugin
 attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
@@ -64,6 +65,7 @@ ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
 ai.mindconnect.agent.loop.port.out.MediaReader <- files
 ai.mindconnect.agent.loop.port.out.ModelGateway <- model-gateway
 ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-pebble
+ai.mindconnect.agent.management.agent.AgentEditingService <- agent-editing
 ai.mindconnect.agent.management.attachment.SessionAttachmentService <- session-attachments
 ai.mindconnect.agent.management.directory.UserHome <- directories
 ai.mindconnect.agent.management.directory.WorkingDirBrowser <- directories

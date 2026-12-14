@@ -22,7 +22,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -103,7 +102,7 @@ class AccessOverRestTest {
                 new RunningTurnApiService(runtime),
                 new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
         mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentApiService(
-                        new AgentEditingService(runtime, Set::of), AgentApiControllerAgentTest.JSON)))
+                        runtime, AgentApiControllerAgentTest.JSON)))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();

@@ -1,6 +1,4 @@
-package ai.mindconnect.agent.api.service.agent;
-
-import ai.mindconnect.agent.api.service.RegistryRuntime;
+package ai.mindconnect.agent.management.agent;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -36,7 +34,7 @@ class AgentEditingServiceTest {
 
     private final AgentManagement agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.local()));
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private final AgentEditingService service = new AgentEditingService(RegistryRuntime.over(registry), () -> PluginTool.offeredNames(registry));
+    private final AgentEditingService service = new DefaultAgentEditingService(registry);
 
     AgentEditingServiceTest() {
         registry.provide(AgentManagement.class, () -> agents);
@@ -52,7 +50,7 @@ class AgentEditingServiceTest {
     }
 
     private ManagedAgent update(ManagedAgent agent, java.util.function.UnaryOperator<AgentDefinition> change) {
-        return service.update(agent.id(), Optional.empty(), stored -> stored.withDefinition(change.apply(stored.definition())));
+        return service.update(agent.id(), stored -> stored.withDefinition(change.apply(stored.definition())));
     }
 
     private ManagedAgent withTools(ManagedAgent agent, ToolBinding... tools) {
@@ -101,7 +99,7 @@ class AgentEditingServiceTest {
         assertCode(() -> update(stored, definition -> definition.withModel("")), "INVALID");
         assertCode(() -> update(stored, definition -> definition.withMaxRounds(0)), "INVALID");
         assertCode(() -> update(stored, definition -> definition.withMetadata("maxResultChars", -1)), "INVALID");
-        assertCode(() -> service.update(stored.id(), Optional.empty(), agent -> agent.withStatus(null)), "INVALID");
+        assertCode(() -> service.update(stored.id(), agent -> agent.withStatus(null)), "INVALID");
         assertCode(() -> service.create(ManagedAgent.of(AgentDefinition.of("poet", "small").withMaxRounds(0))),
                 "INVALID");
         assertThat(agents.findAgentById(stored.id())).contains(stored);
@@ -131,7 +129,7 @@ class AgentEditingServiceTest {
 
         ManagedAgent old = agents.update(stored.id(), agent -> agent.withDefinition(agent.definition()
                 .withToolBindings(ToolBindingId.entry(outside))));
-        ManagedAgent added = service.changeTools(old.id(), tools -> append(tools, ToolBinding.of("bash")));
+        ManagedAgent added = service.updateTools(old.id(), tools -> append(tools, ToolBinding.of("bash")));
         assertThat(added.definition().tools()).extracting(ToolBinding::name).containsExactly("read", "bash");
         assertThat(update(added, definition -> definition.withDescription("Still reads /.")).definition().tools())
                 .hasSize(2);
@@ -148,12 +146,12 @@ class AgentEditingServiceTest {
         ManagedAgent stored = scout();
 
         assertCode(() -> withTools(stored, ToolBinding.of("bash"), ToolBinding.of("bash")), "INVALID");
-        assertCode(() -> service.changeTools(stored.id(), tools -> List.of(ToolBinding.of("bash"),
+        assertCode(() -> service.updateTools(stored.id(), tools -> List.of(ToolBinding.of("bash"),
                 ToolBinding.of("bash"))), "INVALID");
 
         ManagedAgent twice = agents.update(stored.id(), agent -> agent.withDefinition(agent.definition()
                 .withToolBindings(ToolBindingId.entry("bash"), ToolBindingId.entry("bash"), ToolBindingId.entry("grep"))));
-        ManagedAgent changed = service.changeTools(twice.id(), tools -> tools.subList(0, 2));
+        ManagedAgent changed = service.updateTools(twice.id(), tools -> tools.subList(0, 2));
         assertThat(changed.definition().tools()).extracting(ToolBinding::name).containsExactly("bash", "bash");
     }
 
@@ -175,7 +173,7 @@ class AgentEditingServiceTest {
 
         assertThat(tools).allSatisfy(tool -> assertThat(tool.metadata()).containsKey(ToolBindingId.METADATA_KEY));
         assertThat(ToolBindingId.ofOrRandom(tools.get(1))).isEqualTo(ToolBindingId.of("t-1"));
-        ManagedAgent changed = service.changeTools(stored.id(), all -> append(all, ToolBinding.of("glob")));
+        ManagedAgent changed = service.updateTools(stored.id(), all -> append(all, ToolBinding.of("glob")));
         assertThat(changed.definition().tools().get(2).metadata()).containsKey(ToolBindingId.METADATA_KEY);
     }
 
@@ -184,25 +182,25 @@ class AgentEditingServiceTest {
         ManagedAgent stored = scout();
         update(stored, definition -> definition.withDescription("Finds more."));
 
-        assertThatThrownBy(() -> service.update(stored.id(), Optional.of(stored.version()),
+        assertThatThrownBy(() -> service.update(stored.id(), stored.version(),
                 agent -> agent.shownAs(agent.group(), Optional.of("map"), agent.welcomeMessage())))
                 .isInstanceOf(StaleVersionException.class);
-        ManagedAgent changed = service.update(stored.id(), Optional.empty(),
+        ManagedAgent changed = service.update(stored.id(),
                 agent -> agent.shownAs(agent.group(), Optional.of("map"), agent.welcomeMessage()));
         assertThat(changed.version()).isEqualTo(3);
         assertThat(changed.definition().description()).isEqualTo("Finds more.");
-        assertThat(service.update(stored.id(), Optional.of(3L),
+        assertThat(service.update(stored.id(), 3L,
                 agent -> agent.shownAs(agent.group(), Optional.of("globe"), agent.welcomeMessage())).icon())
                 .contains("globe");
     }
 
     @Test
     void theDefaultModelIsTheRuntimes_andNoneWhereItHasNone() {
-        assertThat(service.defaultModel()).isEmpty();
+        assertThat(service.findDefaultModel()).isEmpty();
 
         registry.provide(DefaultModel.class, () -> new DefaultModel("house"));
 
-        assertThat(service.defaultModel()).contains("house");
+        assertThat(service.findDefaultModel()).contains("house");
     }
 
     @Test
@@ -210,7 +208,7 @@ class AgentEditingServiceTest {
         AgentId missing = AgentId.of("missing");
 
         assertCode(() -> service.getAgent(missing), "NOT_FOUND");
-        assertCode(() -> service.update(missing, Optional.empty(), agent -> agent), "NOT_FOUND");
+        assertCode(() -> service.update(missing, agent -> agent), "NOT_FOUND");
         assertCode(() -> service.copy(missing), "NOT_FOUND");
         assertCode(() -> service.delete(missing), "NOT_FOUND");
     }

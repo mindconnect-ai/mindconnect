@@ -11,7 +11,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -149,7 +149,9 @@ public class AgentUiService {
         }
         UnaryOperator<ManagedAgent> change = edit(formComponent(existing).render(), body);
         try {
-            ManagedAgent saved = agentEditingService.update(existing.id(), Optional.ofNullable(VersionedForm.version(body)), change);
+            Long version = VersionedForm.version(body);
+            ManagedAgent saved = version == null ? agentEditingService.update(existing.id(), change)
+                    : agentEditingService.update(existing.id(), version, change);
             access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
@@ -210,7 +212,7 @@ public class AgentUiService {
     }
 
     private String defaultModel() {
-        return agentEditingService.defaultModel().orElse(null);
+        return agentEditingService.findDefaultModel().orElse(null);
     }
 
     private SkillRepository skills() {

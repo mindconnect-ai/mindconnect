@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
@@ -21,7 +20,6 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.agent.management.attachment.IngestionWorkflow;
-import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
@@ -39,13 +37,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 public class ApiServiceConfig {
 
     @Bean
-    AgentEditingService agentEditingService(ManagementRuntime runtime, PluginRegistry registry) {
-        return new AgentEditingService(runtime, () -> PluginTool.offeredNames(registry));
-    }
-
-    @Bean
-    AgentApiService agentApiService(AgentEditingService agentEditingService, ObjectMapper json) {
-        return new AgentApiService(agentEditingService, json);
+    AgentApiService agentApiService(ManagementRuntime runtime, ObjectMapper json) {
+        return new AgentApiService(runtime, json);
     }
 
     @Bean

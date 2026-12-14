@@ -8,7 +8,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -69,7 +69,7 @@ public class AgentToolUiService {
         List<String> names = bundles().expand(body.strList("bundles"));
         boolean needsApproval = Boolean.TRUE.equals(body.bool("needsApproval"));
         boolean deferred = Boolean.TRUE.equals(body.bool("deferred"));
-        agentEditingService.changeTools(agent(id).id(), tools -> {
+        agentEditingService.updateTools(agent(id).id(), tools -> {
             Set<String> present = new HashSet<>();
             tools.forEach(t -> present.add(t.name()));
             List<ToolBinding> next = new ArrayList<>(tools);
@@ -138,14 +138,14 @@ public class AgentToolUiService {
     @UiDelete("/{toolId}")
     public UiPatch deleteTool(String id, String toolId, @UiValue UserId user) {
         ToolBindingId binding = ToolBindingId.of(toolId);
-        ManagedAgent updated = agentEditingService.changeTools(agent(id).id(), tools -> tools.stream()
+        ManagedAgent updated = agentEditingService.updateTools(agent(id).id(), tools -> tools.stream()
                 .filter(t -> !ToolBindingId.ofOrRandom(t).equals(binding)).toList());
         return detail.of(updated, user).refreshTools();
     }
 
     private UiResponse saved(AgentId agentId, UnaryOperator<List<ToolBinding>> change, Supplier<UiPage> page) {
         try {
-            agentEditingService.changeTools(agentId, change);
+            agentEditingService.updateTools(agentId, change);
         } catch (DomainException e) {
             if (!"INVALID".equals(e.code())) throw e;
             return UiResponse.patch(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Tool not saved")));

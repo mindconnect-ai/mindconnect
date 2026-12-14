@@ -20,3 +20,7 @@
   `SessionAttachmentService.findFile`/`getContent` by whoever may read the
   session; the chat UI and the model's media reader use it. `MediaReader.read`
   now names the session. The file store itself still hands out own files only.
+- **agents:** **agent editing belongs to the runtime:** `AgentEditingService`
+  (`mc-agent-management`, `AgentEditingPlugin`) keeps the rules of an edited
+  agent (validation, tool bindings, path confinement) over the checked agent
+  management; REST and the admin UI use it.

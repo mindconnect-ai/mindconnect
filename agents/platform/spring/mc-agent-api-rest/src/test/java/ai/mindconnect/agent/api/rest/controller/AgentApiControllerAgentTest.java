@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import java.util.Set;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import java.util.List;
@@ -13,11 +12,12 @@ import ai.mindconnect.agent.EntityId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.service.RepositoryAgentManagement;
@@ -66,8 +66,9 @@ class AgentApiControllerAgentTest {
     void setUp() {
         // The access policy as far as these tests need it: nobody may manage the agent named "locked".
         registry.provide(AgentManagement.class, () -> new GuardedByName(stored));
-        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(new AgentApiService(new AgentEditingService(
-                RegistryRuntime.over(registry), Set::of), JSON)))
+        registry.provide(AgentEditingService.class, () -> new DefaultAgentEditingService(registry));
+        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(new AgentApiService(
+                RegistryRuntime.over(registry), JSON)))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(JSON))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         scout = stored.create(ManagedAgent.of(AgentDefinition.of("scout", "small")

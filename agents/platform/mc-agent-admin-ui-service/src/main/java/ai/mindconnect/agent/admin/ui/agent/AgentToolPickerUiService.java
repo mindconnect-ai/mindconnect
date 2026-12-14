@@ -11,7 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.route.AgentToolPickerRoutes;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
@@ -73,7 +73,7 @@ public class AgentToolPickerUiService {
     }
 
     private UiPatch set(String idValue, Collection<String> names, ToolState state, UserId user) {
-        ManagedAgent updated = agentEditingService.changeTools(agent(idValue).id(), tools -> {
+        ManagedAgent updated = agentEditingService.updateTools(agent(idValue).id(), tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             names.forEach(name -> set(next, name, state));
             return next;

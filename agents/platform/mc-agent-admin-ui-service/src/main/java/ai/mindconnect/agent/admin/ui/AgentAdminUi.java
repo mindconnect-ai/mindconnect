@@ -10,12 +10,11 @@ import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -23,9 +22,6 @@ import ai.mindconnect.common.Facade;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.util.Set;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /** Admin UI, agents part: the agent screens with their tools and memory, the skills and the tool catalog. */
 @Facade
@@ -45,10 +41,7 @@ public final class AgentAdminUi {
         ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
         JsonMapperFactory json = runtime.get(JsonMapperFactory.class);
         ToolRegistry toolRegistry = runtime.get(ToolRegistry.class);
-        Supplier<Set<String>> offeredPluginTools = () -> input.pluginTools().get().stream()
-                .filter(tool -> !tool.bindable()).map(PluginTool::name).collect(Collectors.toUnmodifiableSet());
-
-        AgentEditingService agentEditingService = new AgentEditingService(runtime, offeredPluginTools);
+        AgentEditingService agentEditingService = runtime.get(AgentEditingService.class);
         ToolTestService toolTestService = new ToolTestService(toolRegistry, json);
         this.userMemoryAdminUiService = new UserMemoryAdminUiService(runtime, callerAccess, input.currentCaller());
         AgentDetailLoader detail = new AgentDetailLoader(runtime, input.pluginTools(), userMemoryAdminUiService, json,

@@ -84,6 +84,8 @@ class AccessPluginCoverageTest {
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
+            Map.entry("ai.mindconnect.agent.management.agent.AgentEditingService",
+                    "made on the decorated AgentManagement"),
             Map.entry("ai.mindconnect.agent.management.port.out.AgentRepository",
                     "the store below AgentManagement: lists filtered in the query, writes through the management"),
             Map.entry("ai.mindconnect.agent.session.port.out.SessionRepository",

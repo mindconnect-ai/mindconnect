@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.api.service.agent.AgentEditingService;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -82,7 +82,7 @@ class AgentUiServiceTest {
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
-        service = new AgentUiService(new AgentEditingService(registry),
+        service = new AgentUiService(new DefaultAgentEditingService(registry),
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(
                         TenantScope.local()),
                                 new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(
