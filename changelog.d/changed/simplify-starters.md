@@ -7,7 +7,8 @@
   `UserToolRepository`, `NotificationRepository`, `PreferenceRepository`, `ConnectionRepository`,
   `OAuthProviderRepository`, `OAuthProviderContributions`, `OAuthFlow`, `ExtensionActivationRepository`,
   `InstalledSeedRepository`, `BrandActivationRepository`, `RegistrySourceRepository`, `RegistryClient`,
-  `UserToolService`, `UserToolSource`, `ConnectionService`, `LlmTranscriptionGateway`, `LlmSpeechGateway`. Nor are
+  `UserToolService`, `UserToolSource`, `ConnectionService`, `LlmTranscriptionGateway`, `LlmSpeechGateway`,
+  `ExtensionAudit`, `ContributionChecker`. Nor are
   the REST API's services (`AgentApiService`, `SessionApiService`, `RunningTurnApiService`, ... of
   `mc-agent-api-service`) and the voice endpoint's `VoiceConfig` and `VoiceContext`: build one from the runtime,
   `new RunningTurnApiService(runtime)`. The workflow starter's own workflow store beans are

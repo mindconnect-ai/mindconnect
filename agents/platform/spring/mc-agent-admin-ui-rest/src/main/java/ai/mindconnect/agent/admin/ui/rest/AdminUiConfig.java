@@ -53,8 +53,7 @@ public class AdminUiConfig {
                     WorkflowDataRepository workflowDataRepository,
                     PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
-                    ObjectProvider<SuiAssetRegistry> assetRegistry, ObjectProvider<ExtensionAudit> extensionAudit,
-                    ObjectProvider<ContributionChecker> contributionChecker,
+                    ObjectProvider<SuiAssetRegistry> assetRegistry,
                     ObjectProvider<AdminMenuContribution> menuContributions,
                     ObjectProvider<AdminEndpointContribution> endpointContributions) {
         AdminHost host = new AdminHost(branding, new BrandHostNamespaceResolver(branding), buildInfo(build, git),
@@ -64,8 +63,8 @@ public class AdminUiConfig {
                         ? AdminHost.AgentRegistry.INSTALLED : AdminHost.AgentRegistry.ABSENT,
                 httpClient, InitialDataPatternResolver::resolve);
         AdminExtensionInput extensionInput = new AdminExtensionInput(Optional.ofNullable(assetRegistry.getIfAvailable()),
-                extensionAudit.getIfAvailable(ExtensionAudit::clean),
-                Optional.ofNullable(contributionChecker.getIfAvailable()), menuContributions.orderedStream().toList(),
+                registry.find(ExtensionAudit.class).orElseGet(ExtensionAudit::clean),
+                registry.find(ContributionChecker.class), menuContributions.orderedStream().toList(),
                 endpointContributions.orderedStream().toList());
         return new AdminUi(new AdminUiInput(runtime, llmConfigService, workflowDataRepository,
                 new ServletAdminRequest(),
