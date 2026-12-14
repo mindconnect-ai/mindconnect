@@ -31,14 +31,14 @@ final class TranscriptionWorker {
 
     private final FileStore fileStore;
     private final PluginRegistry registry;
-    private final TranscriptionChannel channels;
+    private final TranscriptionChannel channel;
     private final ObjectMapper objectMapper;
 
-    TranscriptionWorker(FileStore fileStore, PluginRegistry registry, TranscriptionChannel channels,
+    TranscriptionWorker(FileStore fileStore, PluginRegistry registry, TranscriptionChannel channel,
                              ObjectMapper objectMapper) {
         this.fileStore = fileStore;
         this.registry = registry;
-        this.channels = channels;
+        this.channel = channel;
         this.objectMapper = objectMapper;
     }
 
@@ -48,7 +48,7 @@ final class TranscriptionWorker {
             return transcribe(ctx);
         } catch (Exception e) {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            channels.publish(taskId, TranscriptionEvent.failed(reason));
+            channel.publish(taskId, TranscriptionEvent.failed(reason));
             log.warn("Transcription job {} failed on attempt {} of {}: {}",
                     taskId, ctx.task().attempt(), ctx.task().maxAttempts(), reason);
             throw e;
@@ -59,7 +59,7 @@ final class TranscriptionWorker {
         String taskId = ctx.task().id();
         Map<String, Object> payload = ctx.task().payload();
         FileId fileId = FileId.of(string(payload, "fileId"));
-        channels.publish(taskId, TranscriptionEvent.status("running"));
+        channel.publish(taskId, TranscriptionEvent.status("running"));
 
         LlmTranscriptionGateway speech = transcriptionGateway()
                 .orElseThrow(() -> new IllegalStateException("This server has no speech-to-text gateway"));
@@ -71,9 +71,9 @@ final class TranscriptionWorker {
                 string(payload, "language"), string(payload, "prompt"));
         // The transcript goes onto the channel as it forms, so a watcher reads along.
         LlmTranscriptionResult result = speech.transcribe(request,
-                fragment -> channels.publish(taskId, TranscriptionEvent.delta(fragment)));
+                fragment -> channel.publish(taskId, TranscriptionEvent.delta(fragment)));
 
-        channels.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));
+        channel.publish(taskId, TranscriptionEvent.completed(result.text(), result.language()));
         log.info("Transcription job {} done ({} characters)", taskId,
                 result.text() == null ? 0 : result.text().length());
         return TaskOutcome.done(objectMapper.writeValueAsString(result));

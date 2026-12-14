@@ -64,7 +64,7 @@ public final class AccessCheck {
                 follower.get()));
         registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
                 follower.get()));
-        registry.decorate(TranscriptionService.class, transcriptions -> new AccessCheckedTranscriptionService(
-                transcriptions, guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
+        registry.decorate(TranscriptionService.class, transcriptionService -> new AccessCheckedTranscriptionService(
+                transcriptionService, guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }
 }

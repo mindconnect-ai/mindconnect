@@ -26,12 +26,13 @@ import ai.mindconnect.channel.Subscription;
  */
 final class AccessCheckedTranscriptionService implements TranscriptionService {
 
-    private final TranscriptionService transcriptions;
+    private final TranscriptionService transcriptionService;
     private final AccessGuard guard;
     private final ScopeSupplier scope;
 
-    AccessCheckedTranscriptionService(TranscriptionService transcriptions, AccessGuard guard, ScopeSupplier scope) {
-        this.transcriptions = transcriptions;
+    AccessCheckedTranscriptionService(TranscriptionService transcriptionService, AccessGuard guard,
+                                      ScopeSupplier scope) {
+        this.transcriptionService = transcriptionService;
         this.guard = guard;
         this.scope = scope;
     }
@@ -39,20 +40,20 @@ final class AccessCheckedTranscriptionService implements TranscriptionService {
     @Override
     public Transcription submit(TranscriptionSubmission submission) throws IOException {
         guard.require(AccessAction.USE, AccessResource.LlmConfig.of(submission.configNameOrDefault()));
-        return transcriptions.submit(submission);
+        return transcriptionService.submit(submission);
     }
 
     @Override
     public Optional<Transcription> findTranscription(String id, Duration wait) {
-        return transcriptions.findTranscription(id, wait).filter(this::reads);
+        return transcriptionService.findTranscription(id, wait).filter(this::reads);
     }
 
     @Override
     public Optional<Subscription> listen(String id, long afterSeq, Consumer<TranscriptionEvent> listener) {
-        if (transcriptions.findTranscription(id, Duration.ZERO).filter(this::reads).isEmpty()) {
+        if (transcriptionService.findTranscription(id, Duration.ZERO).filter(this::reads).isEmpty()) {
             return Optional.empty();
         }
-        return transcriptions.listen(id, afterSeq, listener);
+        return transcriptionService.listen(id, afterSeq, listener);
     }
 
     private boolean reads(Transcription transcription) {
