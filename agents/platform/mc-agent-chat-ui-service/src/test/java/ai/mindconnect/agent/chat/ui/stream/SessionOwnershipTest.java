@@ -19,8 +19,6 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.chat.ChatFixture;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +35,7 @@ class SessionOwnershipTest {
     private final SessionManagement management = new RepositorySessionManagement(stored, new DefaultSessionStore(stored, messages),
             new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
             ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
-    private final SessionOwnership ownership = new SessionOwnership(runtimeOver(management));
+    private final SessionOwnership ownership = new SessionOwnership(ChatFixture.ownerOnlyRuntime(management));
 
     private final ManagedSession alices = opened("alice");
 
@@ -53,28 +51,21 @@ class SessionOwnershipTest {
         return management.getSession(id);
     }
 
-    private static PluginRegistry runtimeOver(SessionManagement management) {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SessionManagement.class, () -> management);
-        registry.start();
-        return registry;
-    }
-
     private static SessionId id(ManagedSession session) {
         return session.id();
     }
 
     @Test
     void theOwnerReachesTheSessionAndNobodyElseDoes() {
-        assertThat(ownership.openForWriting(id(alices), user("alice"))).contains(alices);
-        assertThat(ownership.openForWriting(id(alices), user("bob"))).isEmpty();
-        assertThat(ownership.openForWriting(SessionId.random(), user("alice"))).isEmpty();
+        assertThat(ownership.findForWriting(id(alices), user("alice"))).contains(alices);
+        assertThat(ownership.findForWriting(id(alices), user("bob"))).isEmpty();
+        assertThat(ownership.findForWriting(SessionId.random(), user("alice"))).isEmpty();
     }
 
     @Test
     void withoutACallerNoSessionIsOwned() {
         opened("mc_user");
-        assertThat(ownership.openForWriting(id(alices), null)).isEmpty();
+        assertThat(ownership.findForWriting(id(alices), null)).isEmpty();
     }
 
     @Test

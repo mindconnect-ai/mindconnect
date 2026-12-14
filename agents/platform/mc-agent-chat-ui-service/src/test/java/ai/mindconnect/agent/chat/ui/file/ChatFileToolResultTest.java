@@ -23,8 +23,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.chat.ChatFixture;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
@@ -65,10 +63,8 @@ class ChatFileToolResultTest {
         question = kept.get(0).id();
         result = kept.get(1).id();
 
-        PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SessionManagement.class, () -> management);
-        registry.start();
-        service = new ChatFileUiService(null, management, new SessionOwnership(registry), null, null);
+        service = new ChatFileUiService(null, management, new SessionOwnership(ChatFixture.ownerOnlyRuntime(management)),
+                null);
     }
 
     @Test

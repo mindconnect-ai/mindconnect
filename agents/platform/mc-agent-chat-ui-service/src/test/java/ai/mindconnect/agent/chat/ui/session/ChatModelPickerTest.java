@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.session;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,11 +101,12 @@ class ChatModelPickerTest {
         registry.provide(FileStore.class, () -> mock(FileStore.class));
         registry.provide(AccessGuard.class, () -> guard);
         runtime = new ManagementRuntimeBuilder().modelGateway(model).registry(registry)
+                .plugin(new SessionAttachmentPlugin())
                 .dataDirectory(dir).without(SessionTitleGeneratorPlugin.class).build();
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
-        fixture = new ChatUiFixture(runtime, registry, mock(SessionStarter.class), configs);
+        fixture = new ChatUiFixture(runtime, registry, configs);
     }
 
     @AfterEach

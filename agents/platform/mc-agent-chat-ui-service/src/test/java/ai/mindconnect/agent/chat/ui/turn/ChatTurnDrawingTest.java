@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.chat.ChatUiFixture;
@@ -18,7 +19,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -136,7 +136,7 @@ class ChatTurnDrawingTest {
         registry = new DefaultPluginRegistry();
         registry.provide(ai.mindconnect.filestore.port.out.FileStore.class,
                 () -> mock(ai.mindconnect.filestore.port.out.FileStore.class));
-        runtime = builder.registry(registry).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
+        runtime = builder.registry(registry).plugin(new SessionAttachmentPlugin()).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
                 .tool(Tool.of(new ToolDefinition("slow", "Takes its time.", Map.of("type", "object")), arguments -> {
                     slowRuns.countDown();
                     try {
@@ -164,8 +164,7 @@ class ChatTurnDrawingTest {
                 .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        fixture = new ChatUiFixture(runtime, registry, mock(SessionStarter.class),
-                mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
+        fixture = new ChatUiFixture(runtime, registry, mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
         streamBusRegistry = fixture.streamBusRegistry;
         turn = fixture.turn;
         turnActions = fixture.runningTurn;

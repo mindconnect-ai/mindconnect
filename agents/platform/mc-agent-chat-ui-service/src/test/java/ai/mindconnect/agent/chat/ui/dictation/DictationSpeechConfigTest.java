@@ -66,7 +66,7 @@ class DictationSpeechConfigTest {
                 Optional.of(new SessionAgent(agent, false, Optional.empty())), Optional.empty(), ManagedSession.CHAT,
                 SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
         SessionOwnership ownership = mock(SessionOwnership.class);
-        when(ownership.openForWriting(CHAT, ANN)).thenReturn(Optional.of(chat));
+        when(ownership.findForWriting(CHAT, ANN)).thenReturn(Optional.of(chat));
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.findResolvedConfig(anyString())).thenReturn(Optional.empty());
         when(configs.findResolvedConfig("agent-stt")).thenReturn(Optional.of(LlmConfig.alias("agent-stt", "whisper")));
@@ -74,7 +74,7 @@ class DictationSpeechConfigTest {
             transcribedWith.add(request.configName());
             return LlmTranscriptionResult.of("Hallo");
         };
-        var dictation = new DictationUiService(() -> Optional.of(transcription), ownership,
+        var dictation = new DictationUiService(Optional.of(transcription), ownership,
                 new RunningTurnStreamRegistry(), configs);
 
         dictation.transcribe(CHAT.value(), new UiUploadedFile("audio", "speech.webm", "audio/webm", 3,
