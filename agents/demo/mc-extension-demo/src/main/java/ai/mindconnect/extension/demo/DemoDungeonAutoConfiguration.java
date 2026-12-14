@@ -1,10 +1,9 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Joins the host through an auto-configuration, not component scanning —
@@ -24,7 +23,7 @@ public class DemoDungeonAutoConfiguration {
 
     @Bean
     @ConditionalOnWebApplication
-    DungeonController dungeonController(PluginRegistry registry, ScopeSupplier scope) {
-        return new DungeonController(registry, scope);
+    DungeonController dungeonController(LocalManagementRuntime runtime) {
+        return new DungeonController(runtime);
     }
 }

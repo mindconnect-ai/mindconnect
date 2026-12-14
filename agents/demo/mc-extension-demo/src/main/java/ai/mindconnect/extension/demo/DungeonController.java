@@ -2,9 +2,8 @@ package ai.mindconnect.extension.demo;
 
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -28,7 +27,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Consumer;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
@@ -55,13 +53,12 @@ public class DungeonController {
     /** How long a page waits for the game master's reply. */
     private static final Duration ANSWER_WAIT = Duration.ofMinutes(5);
 
-    private final PluginRegistry registry;
-    private final ScopeSupplier scope;
+    /** Acts for whoever the request is from: the host's filter binds the signed-in user to the thread. */
+    private final LocalManagementRuntime runtime;
     private final Random random = new Random();
 
-    public DungeonController(PluginRegistry registry, ScopeSupplier scope) {
-        this.registry = registry;
-        this.scope = scope;
+    public DungeonController(LocalManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     @GetMapping
@@ -87,7 +84,7 @@ public class DungeonController {
     @GetMapping("/stats")
     public UiPage stats() {
         int days = 30;
-        List<DiceRoll> rolls = registry.find(DiceRollRepository.class)
+        List<DiceRoll> rolls = runtime.find(DiceRollRepository.class)
                 .map(store -> store.since(Instant.now().minus(Duration.ofDays(days))))
                 .orElse(List.of());
         return DiceStatsPage.render(DiceStats.of(rolls, ZoneId.systemDefault()), days);
@@ -101,9 +98,9 @@ public class DungeonController {
         Optional<Scenario> scenario = scenarios().flatMap(s -> s.store().find(scenarioId));
         if (scenario.isEmpty()) return lobby("No such scenario: " + scenarioId);
         try {
-            SessionManagement management = registry.get(SessionManagement.class);
-            String session = management.createSession(
-                    registry.get(AgentManagement.class).findAgentByName(AGENT).orElseThrow().sessionSpec(me())).id().value();
+            SessionManagement sessionManagement = runtime.sessionManagement();
+            String session = sessionManagement.createSession(
+                    runtime.agentManagement().findAgentByName(AGENT).orElseThrow().sessionSpec(me())).id().value();
             Adventure adventure = Adventure.start(scenario.get(), session, me().value());
             adventures().orElseThrow().store().save(adventure);
             return turn(adventure, "We play the scenario \"" + scenario.get().title() + "\". Premise: "
@@ -144,7 +141,7 @@ public class DungeonController {
     public UiPage roll(@PathVariable("sides") int sides, @RequestBody Map<String, Object> form) {
         Optional<Adventure> adventure = adventure(text(form, "adventureId"));
         if (adventure.isEmpty()) return lobby("No such adventure.");
-        DiceTool dice = new DiceTool(random, registry.find(DiceRollRepository.class)
+        DiceTool dice = new DiceTool(random, runtime.find(DiceRollRepository.class)
                 .<Consumer<DiceRoll>>map(store -> store::append).orElse(roll -> { }));
         String result = dice.execute(Map.of("sides", sides, "count", 1));
         String value = result.substring(result.indexOf(':') + 2, result.indexOf(" ("));
@@ -174,17 +171,18 @@ public class DungeonController {
      * nobody to answer it on this page, so it is given up.
      */
     private String ask(String sessionId, String message) {
-        TurnId turnId = registry.get(TurnService.class).submit(TurnRequest.text(
+        TurnService turnService = runtime.turnService();
+        TurnId turnId = turnService.submit(TurnRequest.text(
                 ai.mindconnect.agent.SessionId.of(sessionId), message), TurnListener.NOBODY);
         java.util.concurrent.CompletableFuture<Turn> ended = new java.util.concurrent.CompletableFuture<>();
         try {
             long deadline = System.nanoTime() + ANSWER_WAIT.toNanos();
             while (!ended.isDone()) {
-                Turn now = registry.get(TurnService.class).findTurn(turnId).orElseThrow();
+                Turn now = turnService.findTurn(turnId).orElseThrow();
                 if (now.status().isFinal()) {
                     ended.complete(now);
                 } else if (!now.interruptions().isEmpty() || System.nanoTime() > deadline) {
-                    registry.get(TurnService.class).cancel(turnId);
+                    turnService.cancel(turnId);
                     throw new IllegalStateException(now.interruptions().isEmpty()
                             ? "no answer within " + ANSWER_WAIT.toMinutes() + " min"
                             : "the game master asked for an approval nobody can give here");
@@ -200,7 +198,7 @@ public class DungeonController {
             return turn.text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            registry.get(TurnService.class).cancel(turnId);
+            turnService.cancel(turnId);
             throw new IllegalStateException("interrupted", e);
         }
     }
@@ -211,25 +209,25 @@ public class DungeonController {
     }
 
     private Optional<ScenarioStore> scenarios() {
-        return registry.find(ScenarioStore.class);
+        return runtime.find(ScenarioStore.class);
     }
 
     private Optional<AdventureStore> adventures() {
-        return registry.find(AdventureStore.class);
+        return runtime.find(AdventureStore.class);
     }
 
     private UserId me() {
-        return scope.get().userIfAny().orElse(UserId.of("demo"));
+        return runtime.scopeSupplier().get().userIfAny().orElse(UserId.of("demo"));
     }
 
     /** What the decorator counted — the service the demo plugin provides in the runtime, if the plugin is installed. */
     private long llmCalls() {
-        return registry.find(LlmCallCounter.class).map(LlmCallCounter::calls).orElse(-1L);
+        return runtime.find(LlmCallCounter.class).map(LlmCallCounter::calls).orElse(-1L);
     }
 
     /** The agent is seeded from the jar's {@code initial-data} — into the start-up namespace; elsewhere it may be missing. */
     private String agentMissingNote() {
-        if (registry.get(AgentManagement.class).findAgentByName(AGENT).isPresent()) return null;
+        if (runtime.agentManagement().findAgentByName(AGENT).isPresent()) return null;
         return "The agent '" + AGENT + "' is not installed in this namespace yet — Install → Initial data updates imports it.";
     }
 
