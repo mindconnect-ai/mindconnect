@@ -22,7 +22,6 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
-import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
@@ -40,8 +39,9 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
  * it from the runtime, {@code runtime.get(X.class)}.
  *
  * <p>The session starter imports {@link Services} and {@link Stores}. {@link Users} is imported by the
- * persistence starter that installs the users ({@code mc-agent-starter-file} or {@code -postgres}), so
- * they are there before the security configuration asks whether there are users. Beside these a
+ * persistence starter that keeps the users ({@code mc-agent-starter-file} or {@code -postgres}), so
+ * they are there before the security configuration asks whether there are users; {@link Namespaces}
+ * by {@code mc-agent-starter-namespace}, where a request names its namespace. Beside these a
  * starter exports only what the session starter cannot name: {@code mc-agent-starter-postgres} the
  * database ({@code Sql}), {@code mc-agent-security} the API tokens, notices, connections and OAuth
  * connections, {@code mc-agent-starter-extension} the extensions, {@code mc-agent-starter-registry} the
@@ -52,7 +52,7 @@ public final class RuntimeExports {
     private RuntimeExports() {
     }
 
-    /** The mapper, the sessions and turns, the agents, skills and tools, the namespaces. */
+    /** The mapper, the sessions and turns, the agents, skills and tools. */
     public static final class Services extends RegistryExportRegistrar {
 
         @Override
@@ -68,9 +68,16 @@ public final class RuntimeExports {
                     RegistryExport.of("agentManagement", AgentManagement.class),
                     RegistryExport.of("sessionManagement", SessionManagement.class),
                     RegistryExport.of("skillRepository", SkillRepository.class),
-                    RegistryExport.of("toolRegistry", ToolRegistry.class),
-                    // The namespaces, where mc-agent-starter-namespace installs them.
-                    RegistryExport.of("namespaceService", NamespaceService.class).whenDefined(NamespacePlugin.class));
+                    RegistryExport.of("toolRegistry", ToolRegistry.class));
+        }
+    }
+
+    /** The namespaces. */
+    public static final class Namespaces extends RegistryExportRegistrar {
+
+        @Override
+        protected List<RegistryExport> exports(Environment environment) {
+            return List.of(RegistryExport.of("namespaceService", NamespaceService.class));
         }
     }
 

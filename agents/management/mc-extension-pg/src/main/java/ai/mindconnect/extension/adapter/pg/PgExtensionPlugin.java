@@ -1,5 +1,11 @@
 package ai.mindconnect.extension.adapter.pg;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.jdbc.plugin.DataSourceService;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.port.out.BrandActivationRepository;
 import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
@@ -10,11 +16,14 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The extensions' decisions in Postgres, on the runtime's {@link Sql}: a row per
+ * The extensions' decisions in Postgres, on the data source their {@link PersistenceSetting} names: a row per
  * decision in {@code mc_extension_activation}, per bundled record a namespace got
  * in {@code mc_installed_seed}, per brand decision in {@code mc_extension_brand_activation}.
  */
 public final class PgExtensionPlugin implements Plugin {
+
+    /** The store this plugin keeps in Postgres, where its {@link PersistenceSetting} says {@code postgres}. */
+    private static final String STORE = "extensions";
 
     @Override
     public String name() {
@@ -23,11 +32,14 @@ public final class PgExtensionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(ExtensionRepositoryFactory.class, () -> stores(registry));
+        PersistenceSetting persistence = registry.get(SettingService.class).get(PersistenceSetting.class, STORE);
+        if (persistence.kind() != Persistence.POSTGRES) {
+            return;
+        }
+        registry.provide(ExtensionRepositoryFactory.class, () -> stores(registry, registry.get(DataSourceService.class).sql(persistence.datasource(), registry.get(ObjectMapper.class))));
     }
 
-    private static ExtensionRepositoryFactory stores(PluginRegistry registry) {
-        Sql sql = registry.get(Sql.class);
+    private static ExtensionRepositoryFactory stores(PluginRegistry registry, Sql sql) {
         ScopeSupplier scope = registry.get(ScopeSupplier.class);
         return new ExtensionRepositoryFactory() {
             @Override public ExtensionActivationRepository activations() {

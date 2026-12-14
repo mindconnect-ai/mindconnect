@@ -33,6 +33,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc</artifactId>
         </dependency>
+        <!-- The data source the store's PersistenceSetting names. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jdbc-plugin</artifactId>
+        </dependency>
         <!-- PgExtensionPlugin: the extensions' plugin, their stores in the database -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

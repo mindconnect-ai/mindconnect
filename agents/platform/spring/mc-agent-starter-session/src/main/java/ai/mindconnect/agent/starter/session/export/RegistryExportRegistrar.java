@@ -49,8 +49,7 @@ public abstract class RegistryExportRegistrar implements ImportBeanDefinitionReg
     @Override
     public void registerBeanDefinitions(AnnotationMetadata importingClass, BeanDefinitionRegistry registry) {
         for (RegistryExport export : exports(environment)) {
-            if (export.yields() && present(registry, export.type())
-                    || export.requires() != null && !present(registry, export.requires())) {
+            if (export.yields() && present(registry, export.type())) {
                 continue;
             }
             RootBeanDefinition definition = new RootBeanDefinition(export.type());

@@ -1,14 +1,11 @@
 package ai.mindconnect.agent.starter.namespace;
 
-import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
-import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.security.TokenGroupClaim;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
-import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
@@ -18,13 +15,12 @@ import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 
 import ai.mindconnect.plugin.Plugin;
@@ -37,12 +33,14 @@ import ai.mindconnect.plugin.PluginRegistry;
  * <p>Auto-configured ahead of the persistence starters so that the scope
  * supplier defined here is the one they route by. The namespace store is
  * installation-wide and lives in the runtime, as a {@link NamespacePlugin},
- * because the runtime resolves a namespace's variables.
+ * because the runtime resolves a namespace's variables; the runtime installs it
+ * with every other, and this starter hands its service to the application.
  */
 @AutoConfiguration(
         beforeName = {
                 "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
                 "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
+@Import(RuntimeExports.Namespaces.class)
 public class NamespaceAutoConfiguration {
 
     /**
@@ -56,16 +54,6 @@ public class NamespaceAutoConfiguration {
     @ConditionalOnMissingBean(ScopeSupplier.class)
     ThreadBoundScopeSupplier scopeSupplier() {
         return ScopeSupplier.strict();
-    }
-
-    /**
-     * Settings: {@code mindconnect.namespace}, {@code mindconnect.email-domain},
-     * {@code mindconnect.namespace-admins}.
-     */
-    @Bean
-    @ConditionalOnMissingBean(NamespacePlugin.class)
-    NamespacePlugin namespacePlugin() {
-        return new NamespacePlugin();
     }
 
     /**
@@ -94,25 +82,6 @@ public class NamespaceAutoConfiguration {
     Plugin namespaceToolPaths() {
         return new NamespaceToolPaths();
     }
-
-    /** The namespaces on files, under {@code <mindconnect.data.base-dir>/system/namespaces}. */
-    @Bean
-    @ConditionalOnPersistence(Persistence.FILE)
-    FileNamespacePlugin fileNamespacePlugin() {
-        return new FileNamespacePlugin();
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin")
-    @ConditionalOnPersistence(Persistence.POSTGRES)
-    static class Postgres {
-        /** One row per namespace in {@code mc_namespace}, on the runtime's {@code Sql}. */
-        @Bean
-        PgNamespacePlugin pgNamespacePlugin() {
-            return new PgNamespacePlugin();
-        }
-    }
-
 
     /**
      * Namespaces list people by e-mail; a request carries a user id. The user

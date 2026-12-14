@@ -65,7 +65,9 @@ class PostgresEffectiveConfigurationTest {
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",
                         "mindconnect.persistence=postgres",
-                        "mindconnect.migrations.enabled=false")
+                        "mindconnect.migrations.enabled=false",
+                        // The credentials read their store when they start, which would open a connection.
+                        "mindconnect.persistence.credentials.kind=memory")
                 // The exports are made when asked: each store in Postgres opens its table when made.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)

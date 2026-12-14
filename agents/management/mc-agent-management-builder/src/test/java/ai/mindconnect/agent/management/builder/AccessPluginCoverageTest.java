@@ -42,6 +42,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -82,7 +83,7 @@ class AccessPluginCoverageTest {
     private static final Set<Class<?>> PROTECTED = Set.of(AgentManagement.class, SessionManagement.class,
             SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
-            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class);
+            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
@@ -108,6 +109,10 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryRepository", "kept per user, by the user"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryService", "kept per user, by the user"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.OwnMemoryService", "the scope's user's own memory alone"),
+            Map.entry("ai.mindconnect.credentials.port.out.ConnectionRepository",
+                    "the store below ConnectionService; OAuth and the tools act for the connection's user"),
+            Map.entry("ai.mindconnect.credentials.port.out.OAuthProviderRepository",
+                    "the OAuth apps of the installation, which users connect through"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmConfigService",
                     "made on the decorated LlmConfigRepository and LlmPriceRepository"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmPriceService",
@@ -197,6 +202,7 @@ class AccessPluginCoverageTest {
             denied(() -> registry.get(WorkflowDataRepository.class).save("payroll", new WorkflowData()));
             denied(() -> registry.get(ToolSettingsService.class).updateToolSettings("bash",
                     ToolSettings.none().withUsersMayAdd(true)));
+            denied(() -> registry.get(ConnectionService.class).add(CAROL, "mail", "Carol's", Map.of(), Set.of()));
             return null;
         });
     }

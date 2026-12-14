@@ -15,11 +15,15 @@ llm-json ai.mindconnect.llm.jackson.LlmJsonPlugin
 session ai.mindconnect.agent.session.plugin.SessionPlugin
 agent-repository-file ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin
 agent-repository-pg ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin
+credentials-file ai.mindconnect.credentials.adapter.file.FileCredentialsPlugin
+credentials-pg ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin
 datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
 llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
 llm-configs-pg ai.mindconnect.llm.management.adapter.pg.plugin.PgLlmConfigPlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
+namespaces-file ai.mindconnect.namespace.adapter.file.FileNamespacePlugin
+namespaces-pg ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin
 session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
 session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
 skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
@@ -30,6 +34,8 @@ trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmC
 trace-repository-pg ai.mindconnect.agent.plugin.llmtrace.adapter.pg.PgLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
 user-memory-repository-pg ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin
+users-file ai.mindconnect.user.adapter.file.FileUserPlugin
+users-pg ai.mindconnect.user.adapter.pg.PgUserPlugin
 vector-stores ai.mindconnect.vectorstore.plugin.VectorStorePlugin
 vector-stores-file ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin
 vector-stores-pg ai.mindconnect.vectorstore.adapter.pg.PgVectorStorePlugin
@@ -64,6 +70,10 @@ attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
 tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
 todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
 user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
+namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
+users ai.mindconnect.user.plugin.UserPlugin
+credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
+credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
 prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
@@ -120,14 +130,24 @@ ai.mindconnect.agent.session.service.SessionEventHub <- runtime
 ai.mindconnect.agent.session.taskqueue.service.QueuedBackgroundWork <- runtime
 ai.mindconnect.agent.session.taskqueue.service.TurnWork <- runtime
 ai.mindconnect.agent.tool.port.in.ToolSettingsService <- tool-registry
+ai.mindconnect.agent.tool.port.out.ConnectionResolver <- credentials
 ai.mindconnect.agent.tool.port.out.ToolEnvironment <- tool-registry
 ai.mindconnect.agent.tool.port.out.ToolRegistry <- tool-registry
+ai.mindconnect.agent.tool.port.out.UserTimeZone <- users
+ai.mindconnect.agent.tool.port.out.UserToolSource <- users
 ai.mindconnect.agent.tool.service.ToolRegistryRef <- tool-registry
+ai.mindconnect.agent.tool.service.UserToolCatalogue <- users
 ai.mindconnect.agent.tools.todo.TodoListRepository <- todo-repository-pg
 ai.mindconnect.agent.tools.todo.TodoListService <- todo
 ai.mindconnect.agent.tools.usermemory.OwnMemoryService <- user-memory
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository <- user-memory-repository-pg
 ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
+ai.mindconnect.credentials.oauth.OAuthConnections <- credentials
+ai.mindconnect.credentials.oauth.OAuthFlow <- credentials
+ai.mindconnect.credentials.oauth.OAuthProviderContributions <- credentials
+ai.mindconnect.credentials.port.in.ConnectionService <- credentials
+ai.mindconnect.credentials.port.out.ConnectionRepository <- credentials
+ai.mindconnect.credentials.port.out.OAuthProviderRepository <- credentials
 ai.mindconnect.filestore.port.out.FileStore <- postgres
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.jdbc.Sql <- postgres
@@ -147,9 +167,23 @@ ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-configs-pg
 ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- application
 ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
+ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory <- namespaces-pg
+ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
+ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
 ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.scope.TenantScope <- namespace-scope
 ai.mindconnect.taskqueue.TaskQueue <- application
+ai.mindconnect.user.plugin.UserRepositoryFactory <- users-pg
+ai.mindconnect.user.port.in.ApiTokenService <- users
+ai.mindconnect.user.port.in.NotificationService <- users
+ai.mindconnect.user.port.in.UserService <- users
+ai.mindconnect.user.port.in.UserToolService <- users
+ai.mindconnect.user.port.out.ApiTokenRepository <- users
+ai.mindconnect.user.port.out.NotificationRepository <- users
+ai.mindconnect.user.port.out.PreferenceRepository <- users
+ai.mindconnect.user.port.out.UserRepository <- users
+ai.mindconnect.user.port.out.UserToolRepository <- users
+ai.mindconnect.user.service.PreferenceService <- users
 ai.mindconnect.vectorstore.plugin.VectorStorePersistence <- vector-stores-pg
 ai.mindconnect.vectorstore.port.in.VectorStoreService <- vector-stores
 ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repository
@@ -180,16 +214,21 @@ ai.mindconnect.agent.session.port.out.SubAgentInheritance
 ai.mindconnect.agent.session.port.out.TokenCounter
 ai.mindconnect.agent.session.port.out.ToolActivation
 ai.mindconnect.agent.tool.port.out.UserTimeZone
+ai.mindconnect.agent.tool.service.UserToolPolicy
 ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.common.env.EnvVarResolver
+ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.SecretResolver
+ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory
+ai.mindconnect.namespace.port.out.UserEmailResolver
 ai.mindconnect.plugin.setting.SettingService
 ai.mindconnect.scope.TenantScope
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue
+ai.mindconnect.user.plugin.UserRepositoryFactory
 ai.mindconnect.vectorstore.plugin.VectorStorePersistence
 ai.mindconnect.workflow.persistence.port.WorkflowPartition
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
@@ -210,10 +249,11 @@ ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.manag
 ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
 ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
 ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundPluginToolResolver @-1000, ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]
+ai.mindconnect.common.env.EnvVarSource [ai.mindconnect.common.env.EnvVarSource, ai.mindconnect.common.env.EnvVarSource]
 ai.mindconnect.vectorstore.plugin.EmbeddingIndexProvider [ai.mindconnect.vectorstore.adapter.file.FileEmbeddingIndexProvider, ai.mindconnect.vectorstore.adapter.pg.PgEmbeddingIndexProvider]
 ai.mindconnect.vectorstore.plugin.VectorStoreImportSource [ai.mindconnect.vectorstore.plugin.VectorStoreImportSource]
 ai.mindconnect.vectorstore.service.LegacyStoreSource [ai.mindconnect.vectorstore.adapter.file.JsonlLegacyStoreSource, ai.mindconnect.vectorstore.adapter.pg.VsTableLegacyStoreSource]
-com.fasterxml.jackson.databind.Module [ai.mindconnect.agent.jackson.IdJsonModule, ai.mindconnect.llm.jackson.LlmJsonModule]
+com.fasterxml.jackson.databind.Module [ai.mindconnect.agent.jackson.IdJsonModule, ai.mindconnect.llm.jackson.LlmJsonModule, ai.mindconnect.credentials.jackson.CredentialsJsonModule]
 == hooks
 answer [before=[], after=[ai.mindconnect.agent.plugin.guard.OutputGuardPlugin], around=[], listeners=[]]
 instructions [before=[], after=[ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.session.directory.DirectoryPromptPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin], around=[], listeners=[]]
@@ -251,13 +291,17 @@ datasource.password
 datasource.pool-size
 datasource.url
 datasource.username
+email-domain
 encryption.secret-key
 environment.allowed-variables
 file-store.persistence
 migrations.enabled
 namespace
+namespace-admins
 persistence.agents.datasource
 persistence.agents.kind
+persistence.credentials.datasource
+persistence.credentials.kind
 persistence.datasource
 persistence.kind
 persistence.llm-configs.datasource
@@ -266,6 +310,8 @@ persistence.llm-traces.datasource
 persistence.llm-traces.kind
 persistence.migrations.datasource
 persistence.migrations.kind
+persistence.namespaces.datasource
+persistence.namespaces.kind
 persistence.sessions.datasource
 persistence.sessions.kind
 persistence.skills.datasource
@@ -274,6 +320,8 @@ persistence.todo-lists.datasource
 persistence.todo-lists.kind
 persistence.user-memories.datasource
 persistence.user-memories.kind
+persistence.users.datasource
+persistence.users.kind
 persistence.vector-store.datasource
 persistence.vector-store.kind
 persistence.workflows.datasource
@@ -284,6 +332,7 @@ task-queue.maintenance-interval
 task-queue.persistence
 task-queue.retention
 task-queue.run-workers
+time-zone
 tools.base-dir
 tools.bash.inherited-variables
 tools.disabled

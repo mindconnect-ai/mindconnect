@@ -3,9 +3,6 @@ package ai.mindconnect.agent.starter.postgres;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.plugin.setting.Persistence;
-import ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin;
-import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
-import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import org.springframework.context.annotation.Condition;
@@ -19,8 +16,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.user.plugin.UserPlugin;
-import ai.mindconnect.user.adapter.pg.PgUserPlugin;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
@@ -104,46 +99,6 @@ public class PostgresPersistenceConfig {
     @Bean
     Plugin postgresDataSources() {
         return PostgresPersistence.dataSources();
-    }
-
-    /**
-     * The users, their API tokens, tools, notices and preferences, installed into the
-     * runtime: the runtime asks a user's zone and own variables, so it holds the stores.
-     * Installation-wide, not per namespace: a user is the same person in every namespace.
-     */
-    @Bean
-    @ConditionalOnMissingBean(UserPlugin.class)
-    UserPlugin userPlugin() {
-        return new UserPlugin();
-    }
-
-    /** The users as tables on the runtime's {@code Sql}. */
-    @Bean
-    PgUserPlugin pgUserPlugin() {
-        return new PgUserPlugin();
-    }
-
-    /**
-     * The accounts users attached and the OAuth apps they connect through, installed into the runtime.
-     * Installation-wide like the users, and encrypted like their variables.
-     */
-    @Bean
-    @ConditionalOnMissingBean(CredentialsPlugin.class)
-    CredentialsPlugin credentialsPlugin() {
-        return new CredentialsPlugin();
-    }
-
-    /** The credentials as tables on the runtime's {@code Sql}. */
-    @Bean
-    PgCredentialsPlugin pgCredentialsPlugin() {
-        return new PgCredentialsPlugin();
-    }
-
-    /** How stored credentials stand in JSON, for every mapper of the runtime: the stores read connections with it. */
-    @Bean
-    @ConditionalOnMissingBean(CredentialsJsonPlugin.class)
-    CredentialsJsonPlugin credentialsJsonPlugin() {
-        return new CredentialsJsonPlugin();
     }
 
     /**

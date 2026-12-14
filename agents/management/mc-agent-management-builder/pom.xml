@@ -71,6 +71,20 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-file</artifactId>
         </dependency>
+        <!-- The credentials users attach, installation-wide like the users, on files unless their
+             PersistenceSetting says otherwise; and how they stand in JSON. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-jackson</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-toolregistry</artifactId>
@@ -157,12 +171,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-filestore</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- The users' connections, to show a user reaches their own on a built runtime. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-credentials</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

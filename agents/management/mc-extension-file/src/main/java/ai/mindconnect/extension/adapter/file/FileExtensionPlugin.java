@@ -14,7 +14,10 @@ import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
 import ai.mindconnect.extension.port.out.InstalledSeedRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
 
 /**
  * The extensions' decisions on files, written by the runtime's mapper: a
@@ -22,6 +25,9 @@ import ai.mindconnect.plugin.setting.Setting;
  * {@code <dataDir>/system/extension-brands}.
  */
 public final class FileExtensionPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "extensions";
 
     @Override
     public String name() {
@@ -35,6 +41,9 @@ public final class FileExtensionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(ExtensionRepositoryFactory.class, () -> stores(registry));
     }
 

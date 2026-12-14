@@ -42,7 +42,9 @@ class PostgresInstalledPluginsTest {
                         "mindconnect.namespace=acme",
                         "mindconnect.persistence=postgres",
                         "mindconnect.migrations.enabled=false",
-                        "mindconnect.sessions.delete-directory=true")
+                        "mindconnect.sessions.delete-directory=true",
+                        // The credentials read their store when they start, which would open a connection.
+                        "mindconnect.persistence.credentials.kind=memory")
                 // Each store in Postgres opens its table when made: nothing here may open a connection.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)

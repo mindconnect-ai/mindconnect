@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.starter.extension;
 
-import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
-import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import org.springframework.core.env.Environment;
@@ -16,8 +14,6 @@ import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
 import ai.mindconnect.extension.plugin.ExtensionPlugin;
-import ai.mindconnect.extension.adapter.file.FileExtensionPlugin;
-import ai.mindconnect.extension.adapter.pg.PgExtensionPlugin;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,20 +52,6 @@ public class ExtensionAutoConfiguration {
     @ConditionalOnMissingBean(ExtensionPlugin.class)
     ExtensionPlugin extensionPlugin() {
         return new ExtensionPlugin();
-    }
-
-    /** Their decisions on files, under {@code mindconnect.data.base-dir}. */
-    @Bean
-    @ConditionalOnPersistence(Persistence.FILE)
-    FileExtensionPlugin fileExtensionPlugin() {
-        return new FileExtensionPlugin();
-    }
-
-    /** Their decisions in Postgres, on the runtime's {@code Sql}. */
-    @Bean
-    @ConditionalOnPersistence(Persistence.POSTGRES)
-    PgExtensionPlugin pgExtensionPlugin() {
-        return new PgExtensionPlugin();
     }
 
 

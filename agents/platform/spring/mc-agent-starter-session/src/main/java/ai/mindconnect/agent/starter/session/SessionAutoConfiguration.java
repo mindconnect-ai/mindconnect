@@ -85,9 +85,7 @@ import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -102,8 +100,6 @@ import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
-import ai.mindconnect.user.adapter.file.FileUserPlugin;
-import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -207,9 +203,6 @@ public class SessionAutoConfiguration {
                 // Nor do turns an earlier process left run before: see runtimeWork.
                 .workLater()
                 .userHomes()
-                // The users and the namespaces are the beans of their starters, installed with the others below.
-                .without(UserPlugin.class).without(FileUserPlugin.class)
-                .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
                 // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
                 .without(FileTaskQueuePlugin.class);
         // While sign-in is off every request is the one dev user: the users of the open default namespace

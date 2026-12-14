@@ -12,17 +12,18 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
-import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
-import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.TaskQueue;
 
@@ -73,8 +74,7 @@ class RegistryExportRegistrarTest {
     @Test
     void an_export_of_a_starters_service_is_there_only_with_the_starter() {
         runner().run(context -> assertThat(context).doesNotHaveBean("namespaceService"));
-        runner().withBean(NamespacePlugin.class, NamespacePlugin::new)
-                .withBean(FileNamespacePlugin.class, FileNamespacePlugin::new)
+        runner().withUserConfiguration(NamespaceStarter.class)
                 .run(context -> assertThat(context.getBean("namespaceService"))
                         .isSameAs(context.getBean(PluginRegistry.class).get(NamespaceService.class)));
     }
@@ -89,6 +89,12 @@ class RegistryExportRegistrarTest {
         EnvVarResolver own = EnvVarResolver.of(Map.of("A", "own"));
         runner().withBean(EnvVarResolver.class, () -> own).run(context ->
                 assertThat(context.getBean(EnvVarResolver.class)).isSameAs(own));
+    }
+
+    /** What mc-agent-starter-namespace imports to hand the namespaces to the application. */
+    @Configuration(proxyBeanMethods = false)
+    @Import(RuntimeExports.Namespaces.class)
+    static class NamespaceStarter {
     }
 
     /** An auto-configuration after the runtime's, as the registry and workflow starters are. */
