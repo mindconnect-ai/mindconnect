@@ -35,7 +35,8 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 /**
  * The agent registries of an installation: where their sources are kept, in
  * memory where no store plugin says, and the {@link RegistryService} that
- * browses them and installs what they offer.
+ * browses them and installs what they offer. Found on the class path, beside
+ * the stores and the client, unless {@link #ENABLED} is off.
  *
  * <p>Each namespace's sources are seeded the first time the namespace is used,
  * by every {@link RegistrySourceSeed} contributed, in order, and then with the
@@ -44,6 +45,15 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 public final class RegistryPlugin implements Plugin {
 
     private static final Logger log = LoggerFactory.getLogger(RegistryPlugin.class);
+
+    /**
+     * Whether the installation has agent registries; on unless the value is anything but {@code true} in any
+     * case, as a property condition reads it. Off for an installation that wants no outbound calls even as a
+     * possibility.
+     */
+    public static final Setting<Boolean> ENABLED = Setting.of("registry.enabled",
+            "whether the installation has agent registries; anything but true switches them off",
+            text -> "true".equalsIgnoreCase(text)).defaultsTo(true);
 
     /** A registry added to a namespace without any, such as {@code owner/repo}; blank for none. */
     public static final Setting<String> DEFAULT_SOURCE = Setting.text("registry.default-source",
@@ -58,11 +68,14 @@ public final class RegistryPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DEFAULT_SOURCE);
+        return List.of(ENABLED, DEFAULT_SOURCE);
     }
 
     @Override
     public void install(PluginRegistry registry) {
+        if (!registry.setting(ENABLED)) {
+            return;
+        }
         installedIn = registry;
         registry.provideDefault(RegistrySourceRepository.class,
                 () -> new InMemoryRegistrySourceRepository(registry.get(ScopeSupplier.class)));
@@ -77,6 +90,9 @@ public final class RegistryPlugin implements Plugin {
     /** Seeds the home namespace now, where there is one, every other one the first time it is used. */
     @Override
     public void start() {
+        if (installedIn == null) {
+            return;
+        }
         ScopeSupplier scope = installedIn.get(ScopeSupplier.class);
         Consumer<Namespace> prepare = namespace -> {
             RegistrySourceRepository registrySourceRepository = installedIn.get(RegistrySourceRepository.class);

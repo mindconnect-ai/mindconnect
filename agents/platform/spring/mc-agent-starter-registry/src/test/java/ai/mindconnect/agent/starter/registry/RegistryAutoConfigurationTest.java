@@ -15,6 +15,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 import javax.sql.DataSource;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -63,6 +65,26 @@ class RegistryAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class))
                     .isInstanceOf(FileRegistrySourceRepository.class);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "FALSE", "no", "off", ""})
+    void anything_but_true_switches_the_registries_off_in_the_runtime_and_in_the_context(String enabled) {
+        runner().withPropertyValues("mindconnect.registry.enabled=" + enabled).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isEmpty();
+            assertThat(context).doesNotHaveBean(RegistryService.class);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "TRUE"})
+    void true_in_any_case_keeps_the_registries(String enabled) {
+        runner().withPropertyValues("mindconnect.registry.enabled=" + enabled).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isPresent();
+            assertThat(context).hasSingleBean(RegistryService.class);
         });
     }
 
