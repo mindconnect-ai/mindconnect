@@ -7,6 +7,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -30,16 +31,13 @@ import ai.mindconnect.plugin.PluginRegistry;
  * Namespaces for a server: where the namespace of a request comes from, who
  * may work in which, and the {@link ThreadBoundScopeSupplier} every store reads.
  *
- * <p>Auto-configured ahead of the persistence starters so that the scope
- * supplier defined here is the one they route by. The namespace store is
- * installation-wide and lives in the runtime, as a {@link NamespacePlugin},
- * because the runtime resolves a namespace's variables; the runtime installs it
- * with every other, and this starter hands its service to the application.
+ * <p>The namespace store is installation-wide and lives in the runtime, as a
+ * {@link NamespacePlugin}, because the runtime resolves a namespace's variables;
+ * the runtime installs it with every other, and this starter hands its service to
+ * the application. The runtime finds {@link NamespaceToolPaths} on the class path
+ * through this starter.
  */
-@AutoConfiguration(
-        beforeName = {
-                "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
-                "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
+@AutoConfiguration
 @Import(RuntimeExports.Namespaces.class)
 public class NamespaceAutoConfiguration {
 
@@ -57,8 +55,12 @@ public class NamespaceAutoConfiguration {
     }
 
     /**
-     * What the host adds to the namespaces: the address behind a user id, and the purges of a
-     * deleted namespace's data. Most purges are made after the runtime, so they are asked at deletion.
+     * What the host adds to the namespaces: the address behind a user id, a bean an application may
+     * replace; the purges of the application's beans, such as the MCP gateway's, made after the runtime
+     * and so asked at deletion; then the vector stores' purge. The stores know no namespaces and the
+     * namespaces no stores, so it is contributed here, where both are known. It runs as the system: who
+     * may delete the namespace the namespaces have checked already, and the stores ask for a manager of
+     * the namespace they purge; the deleted namespace is not entered, which would seed it once more.
      */
     @Bean
     Plugin namespaceHost(UserEmailResolver userEmailResolver, ObjectProvider<NamespacePurge> purges) {
@@ -73,14 +75,13 @@ public class NamespaceAutoConfiguration {
                 registry.provide(UserEmailResolver.class, () -> userEmailResolver);
                 registry.contribute(NamespacePurge.class,
                         namespace -> purges.orderedStream().forEach(purge -> purge.purge(namespace)));
+                registry.contribute(NamespacePurge.class, namespace -> registry.find(VectorStoreService.class)
+                        .ifPresent(stores -> {
+                            Runnable purge = () -> stores.purge(namespace);
+                            registry.find(ScopeSupplier.class).ifPresentOrElse(scope -> scope.runAsSystem(purge), purge);
+                        }));
             }
         };
-    }
-
-    /** A tool's files stay in the namespace it works for: see {@link NamespaceToolPaths}. */
-    @Bean
-    Plugin namespaceToolPaths() {
-        return new NamespaceToolPaths();
     }
 
     /**
