@@ -21,13 +21,12 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.jdbc.plugin.DataSourceSetting;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 
@@ -86,21 +85,20 @@ class AgentAndSkillSourcesDemoTest {
         write(project.resolve(".mindconnect/skills/style/SKILL.md"), skill("style", "The style of the project"));
         write(project.resolve(".mindconnect/agents/reviewer.md"), agent("Reviews", "You review as the project likes it."));
         write(project.resolve(".mindconnect/agents/verifier.md"), agent("Checks the build", "You verify."));
-        PluginRegistry registry = new DefaultPluginRegistry();
 
-        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model).home(home).registry(registry);
+        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model).home(home);
         for (Object setting : settings) {
             builder.setting(setting);
         }
         try (LocalManagementRuntime runtime = builder.build()) {
             // The stored ones: an agent and two skills, one with the name of a project's skill.
-            ManagementRuntime ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
             ManagedAgent lead = ada.agentManagement().create(ManagedAgent.of(LEAD));
-            SkillRepository skills = registry.get(SkillRepository.class);
+            SkillRepository skills = runtime.get(SkillRepository.class);
             skills.save(Skill.create("glossary", "The words of the company", "Use the glossary.", List.of()));
             skills.save(Skill.create("style", "The style of the company", "Write formally.", List.of()));
 
-            try (ManagedSessionHandle session = ada.openSession(SessionSpec.of(ADA, lead.definition()).inDirectory(project))) {
+            try (ManagedSessionHandle session = ada.openSession(SessionSpec.of(lead.definition()).inDirectory(project))) {
                 session.ask("Hello?");
             }
         }
