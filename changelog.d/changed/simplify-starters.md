@@ -18,6 +18,13 @@
   each store chooses itself by `mindconnect.persistence.*`. The `namespaceService` bean comes with
   mc-agent-starter-namespace only. Under Postgres the `mindconnectDataSource` bean is the runtime's pool;
   a `DataSource` bean of the application's own takes its place and then needs no `mindconnect.datasource.url`.
+- **spring:** **the extensions, the agent registry, the workflow plugins and the namespace tool paths are found on
+  the class path** through their starters, no longer `Plugin` beans (`extensionPlugin`, `projectWorkflowPlugin`,
+  `ingestionWorkflowPlugin`, `namespaceToolPaths`; `registryPlugins` is now `registryHost`); the beans
+  `workflowAgentInvoker`, `workflowToolInvoker` and `vectorStorePurge` are gone. The registry's sources follow
+  `mindconnect.persistence.registries.kind` like every store (under `memory` they are kept in memory). The
+  start-up work (tools bound, turns resumed, stored secrets rewritten) is one bean, `runtimeStart`, in place of
+  `toolWarmUp`, `runtimeWork` and `storedSecretRewrite`.
 - **spring:** **every starter reads `mindconnect.persistence.kind` as the runtime does** (formerly
   `mindconnect.persistence`, default `file`): a value in other case or with blanks around it, which the runtime
   accepted but the starters' conditions did not, now picks the same stores everywhere.
