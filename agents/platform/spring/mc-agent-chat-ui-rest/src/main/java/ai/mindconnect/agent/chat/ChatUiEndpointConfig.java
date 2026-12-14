@@ -36,8 +36,9 @@ public class ChatUiEndpointConfig {
     static final Set<Class<?>> REFUSALS_AS_TOAST = Set.of(ChatSessionUiService.class, ChatSettingsUiService.class,
             ChatDirectoryUiService.class, ChatToolUiService.class, SubAgentUiService.class, TurnUiService.class);
 
+    /** The caller of a request, for the chat's screens and for every other screen on the same router: the admin UI's. */
     @Bean
-    UiRequestCustomizer chatCallerOfTheRequest(ScopeSupplier scope) {
+    public UiRequestCustomizer callerOfTheRequest(ScopeSupplier scope) {
         return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(scope));
     }
 

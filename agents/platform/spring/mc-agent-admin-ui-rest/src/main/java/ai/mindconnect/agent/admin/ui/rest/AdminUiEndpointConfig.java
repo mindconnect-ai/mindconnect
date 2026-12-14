@@ -14,9 +14,6 @@ import ai.mindconnect.agent.admin.ui.shell.AboutUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -29,8 +26,9 @@ import org.springframework.security.web.csrf.CsrfToken;
 import java.util.List;
 
 /**
- * Admin UI: the Spring side of the @UiEndpoint services, the caller, the form token, the admin shell
- * around a screen and the answer to a refusal.
+ * Admin UI: the Spring side of the @UiEndpoint services, the form token, the admin shell
+ * around a screen and the answer to a refusal. The caller of a request is the chat's
+ * ({@code ChatUiEndpointConfig#callerOfTheRequest}), one customizer for every screen of the router.
  */
 @Configuration
 public class AdminUiEndpointConfig {
@@ -42,11 +40,6 @@ public class AdminUiEndpointConfig {
             AccessUiService.class.getPackageName(), ProfileUiService.class.getPackageName(),
             ExtensionUiService.class.getPackageName(), InitialDataUpdateUiService.class.getPackageName(),
             "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
-
-    @Bean
-    UiRequestCustomizer callerOfTheRequest(ScopeSupplier scope) {
-        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(scope));
-    }
 
     @Bean
     UiRequestCustomizer formTokenOfTheRequest() {

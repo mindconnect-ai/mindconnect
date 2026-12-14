@@ -67,7 +67,7 @@ class ChatCallerTest {
         ScopeSupplier nobody = () -> Scope.of(Namespace.DEFAULT);
         var router = new UiRouter().add(ChatStreamBinding.bind(new ChatStreamUiService(null, null, null)));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
-                List.of(new ChatUiEndpointConfig().chatCallerOfTheRequest(nobody)))).build();
+                List.of(new ChatUiEndpointConfig().callerOfTheRequest(nobody)))).build();
 
         mvc.perform(get("/chat/streams")).andExpect(status().isUnauthorized());
     }
