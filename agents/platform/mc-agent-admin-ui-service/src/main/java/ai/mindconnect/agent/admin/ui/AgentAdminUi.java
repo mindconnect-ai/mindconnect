@@ -12,9 +12,8 @@ import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
 import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
-import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -54,7 +53,7 @@ public final class AgentAdminUi {
                 detail, chatConnectionSource);
         this.agentToolTestUiService = new AgentToolTestUiService(runtime, toolRegistry, toolTestService, json);
         this.skillUiService = new SkillUiService(
-                new SkillEditingService(runtime.get(SkillRepository.class), runtime), definitionAccess);
+                runtime.get(SkillEditingService.class), definitionAccess);
         this.toolCatalogUiService = new ToolCatalogUiService(toolRegistry, toolTestService, runtime, json);
     }
 

@@ -8,7 +8,9 @@ import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
@@ -56,12 +58,14 @@ class SkillApiControllerTest {
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
     private final SkillApiController controller = new SkillApiController(new SkillApiService(
-            new SkillEditingService(repository, RegistryRuntime.over(skillDirectory())),
-            ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV)), AgentApiControllerAgentTest.JSON));
+            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON));
 
-    private PluginRegistry skillDirectory() {
+    private PluginRegistry skillEditing() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(dir.resolve("{user}").toString()));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV)));
+        registry.provide(SkillRepository.class, () -> repository);
+        registry.provide(SkillEditingService.class, () -> new DefaultSkillEditingService(registry));
         return registry;
     }
 

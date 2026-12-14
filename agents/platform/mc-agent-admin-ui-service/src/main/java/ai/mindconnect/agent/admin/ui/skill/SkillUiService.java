@@ -3,16 +3,13 @@ package ai.mindconnect.agent.admin.ui.skill;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
 import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPut;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.domain.SkillSource;
@@ -24,7 +21,6 @@ import ai.mindconnect.ui.model.UiPatch;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -50,14 +46,14 @@ public class SkillUiService {
     }
 
     @UiGet
-    public UiPage list(@UiValue UserId user) {
-        return new SkillListPage(skillEditingService.getSkills(user), null).render();
+    public UiPage list() {
+        return new SkillListPage(skillEditingService.getSkills(), null).render();
     }
 
     @UiPost("/search")
-    public UiPage search(Map<String, Object> raw, @UiValue UserId user) {
+    public UiPage search(Map<String, Object> raw) {
         String q = new FormBody(raw).str("q");
-        return new SkillListPage(filter(skillEditingService.getSkills(user), q), q).render();
+        return new SkillListPage(filter(skillEditingService.getSkills(), q), q).render();
     }
 
     @UiGet("/new")
@@ -71,19 +67,19 @@ public class SkillUiService {
     }
 
     @UiGet("/{id}")
-    public UiPage detail(String id, @UiValue UserId user) {
-        return new SkillDetailPage(skillEditingService.getSkill(SkillId.of(id), user)).render();
+    public UiPage detail(String id) {
+        return new SkillDetailPage(skillEditingService.getSkill(SkillId.of(id))).render();
     }
 
     @UiGet("/{id}/edit")
-    public UiPage editForm(String id, @UiValue UserId user) {
-        Skill skill = skillEditingService.getSkill(SkillId.of(id), user);
+    public UiPage editForm(String id) {
+        Skill skill = skillEditingService.getSkill(SkillId.of(id));
         if (skill.source() != SkillSource.MANAGED) throw DomainException.notFound("Skill", id);
         return withAccess(new SkillFormPage(skill).render(), skill);
     }
 
     @UiPost
-    public UiResponse create(Map<String, Object> raw, @UiValue UserId user) {
+    public UiResponse create(Map<String, Object> raw) {
         var body = new FormBody(raw);
         Skill saved;
         try {
@@ -92,42 +88,45 @@ public class SkillUiService {
             return UiResponse.patch(refusalAsFormMessage(e, body.str("name")));
         }
         skillAccessField.save(AccessResource.Skill.of(saved.name()), body);
-        return UiResponse.page(detail(saved.id().value(), user));
+        return UiResponse.page(detail(saved.id().value()));
     }
 
     @UiPut("/{id}")
-    public UiResponse update(String id, Map<String, Object> raw, @UiValue UserId user) {
+    public UiResponse update(String id, Map<String, Object> raw) {
         var body = new FormBody(raw);
-        Skill existing = skillEditingService.getSkill(SkillId.of(id), user);
+        Skill existing = skillEditingService.getSkill(SkillId.of(id));
         Skill updated;
         try {
-            updated = skillEditingService.update(existing.id(), Optional.ofNullable(VersionedForm.version(body)), changesFrom(body), user);
+            Long version = VersionedForm.version(body);
+            updated = version == null ? skillEditingService.update(existing.id(), changesFrom(body))
+                    : skillEditingService.update(existing.id(), version, changesFrom(body));
         } catch (StaleVersionException e) {
             return UiResponse.patch(VersionedForm.changedMeanwhile("Skill '" + existing.name() + "'"));
         } catch (DomainException e) {
             return UiResponse.patch(refusalAsFormMessage(e, body.str("name")));
-        } catch (ConflictException e) {
-            return UiResponse.patch(VersionedForm.refused("Skill", e.getMessage()));
         }
         skillAccessField.save(AccessResource.Skill.of(updated.name()), body);
-        return UiResponse.page(detail(id, user));
+        return UiResponse.page(detail(id));
     }
 
     @UiDelete("/{id}")
-    public UiResponse delete(String id, @UiValue UserId user) {
+    public UiResponse delete(String id) {
         try {
-            skillEditingService.delete(SkillId.of(id), user);
-        } catch (ConflictException e) {
+            skillEditingService.delete(SkillId.of(id));
+        } catch (DomainException e) {
+            if (!SkillEditingService.READ_ONLY.equals(e.code())) throw e;
             return UiResponse.failed(e.getMessage());
         }
-        return UiResponse.page(list(user));
+        return UiResponse.page(list());
     }
 
     private static UiPatch refusalAsFormMessage(DomainException refused, String name) {
         if (NAME_TAKEN.equals(refused.code())) {
             return VersionedForm.nameTaken("Skill", name == null ? null : name.strip().toLowerCase(Locale.ROOT));
         }
-        if (INVALID.equals(refused.code())) return VersionedForm.refused("Skill", refused.getMessage());
+        if (INVALID.equals(refused.code()) || SkillEditingService.READ_ONLY.equals(refused.code())) {
+            return VersionedForm.refused("Skill", refused.getMessage());
+        }
         throw refused;
     }
 

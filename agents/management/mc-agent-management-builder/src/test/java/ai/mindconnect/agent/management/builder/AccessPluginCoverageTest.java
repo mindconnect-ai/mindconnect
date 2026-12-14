@@ -86,6 +86,8 @@ class AccessPluginCoverageTest {
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
             Map.entry("ai.mindconnect.agent.management.agent.AgentEditingService",
                     "made on the decorated AgentManagement"),
+            Map.entry("ai.mindconnect.agent.management.skill.SkillEditingService",
+                    "made on the decorated SkillRepository; a user's own files are read for that user alone"),
             Map.entry("ai.mindconnect.agent.management.port.out.AgentRepository",
                     "the store below AgentManagement: lists filtered in the query, writes through the management"),
             Map.entry("ai.mindconnect.agent.session.port.out.SessionRepository",

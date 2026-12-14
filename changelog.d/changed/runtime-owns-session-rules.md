@@ -24,3 +24,7 @@
   (`mc-agent-management`, `AgentEditingPlugin`) keeps the rules of an edited
   agent (validation, tool bindings, path confinement) over the checked agent
   management; REST and the admin UI use it.
+- **agents:** **skill editing belongs to the runtime:** `SkillEditingService`
+  (`mc-agent-management`, `SkillEditingPlugin`) lists stored skills and the
+  caller's own `SKILL.md` files over the checked skill store; changing a file
+  is refused as `READ_ONLY`. REST and the admin UI use it.

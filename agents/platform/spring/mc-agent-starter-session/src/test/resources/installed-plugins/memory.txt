@@ -47,6 +47,7 @@ skill-sources ai.mindconnect.agent.management.directory.SkillSourcePlugin
 project-agents ai.mindconnect.agent.session.directory.ProjectAgentPlugin
 management ai.mindconnect.agent.management.plugin.ManagementPlugin
 agent-editing ai.mindconnect.agent.management.agent.AgentEditingPlugin
+skill-editing ai.mindconnect.agent.management.skill.SkillEditingPlugin
 access ai.mindconnect.namespace.access.plugin.AccessPlugin
 session-retention ai.mindconnect.agent.management.retention.SessionRetentionPlugin
 attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
@@ -76,6 +77,7 @@ ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement <- management
 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy <- directories
 ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-retention
 ai.mindconnect.agent.management.service.SessionLifecycle <- management
+ai.mindconnect.agent.management.skill.SkillEditingService <- skill-editing
 ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService <- transcription
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory

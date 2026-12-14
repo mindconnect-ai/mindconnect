@@ -35,7 +35,8 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
-import ai.mindconnect.agent.api.service.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -108,11 +109,12 @@ class ReadAccessOverRestTest {
         SkillRepository stored = new InMemorySkillRepository(ScopeSupplier.local());
         Skill secret = stored.save(Skill.create("secret", "Hides.", "Hide.", List.of()));
         stored.save(Skill.create("open", "Shows.", "Show.", List.of()));
+        PluginRegistry skills = new DefaultPluginRegistry();
+        skills.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of("dev"))));
+        skills.provide(SkillRepository.class, () -> new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED));
+        skills.provide(SkillEditingService.class, () -> new DefaultSkillEditingService(skills));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillApiService(
-                        new SkillEditingService(new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED),
-                                RegistryRuntime.over(new DefaultPluginRegistry())),
-                        ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, UserId.of("dev"))),
-                        AgentApiControllerAgentTest.JSON)))
+                        RegistryRuntime.over(skills), AgentApiControllerAgentTest.JSON)))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/skills")).andExpect(status().isOk())
