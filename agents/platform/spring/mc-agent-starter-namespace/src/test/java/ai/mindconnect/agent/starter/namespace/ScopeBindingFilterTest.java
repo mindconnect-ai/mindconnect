@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -88,6 +89,35 @@ class ScopeBindingFilterTest {
 
         assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT, UserId.of("david")));
         assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isEqualTo("local");
+    }
+
+    @Test
+    void aSignInWithoutAUserNameIsRefused_notTakenForTheSystem() throws Exception {
+        OidcIdToken token = OidcIdToken.withTokenValue("t").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
+                .subject("9f3c-subject-only").build();
+        DefaultOidcUser principal = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+
+        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/admin/agents"));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getErrorMessage()).contains("no user name");
+        assertThat(chain.getRequest()).as("the chain is not called").isNull();
+        assertThat(seen.get()).isNull();
+        assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isNull();
+        assertThat(bound.isBound()).isFalse();
+    }
+
+    @Test
+    void anAnonymousTokenStillWorksInTheDefaultNamespace() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+
+        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/css/app.css"));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT));
     }
 
     @Test
