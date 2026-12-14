@@ -5,15 +5,12 @@ import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -56,7 +53,7 @@ public class ResponsesApiConfiguration {
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, ManagementRuntime runtime,
                                                        ScopeSupplier scope) {
         AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(scope));
-        Optional<FileStore> store = registry.find(FileStore.class);
+        Optional<FileStore> store = runtime.find(FileStore.class);
         Optional<SessionAttachmentService> attachmentService = runtime.find(SessionAttachmentService.class);
         if (store.isEmpty() || attachmentService.isEmpty()) {
             return backend;
@@ -73,27 +70,26 @@ public class ResponsesApiConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ModelResolver responsesModelResolver(PluginRegistry registry) {
-        return new ModelResolver(registry.get(AgentManagement.class),
-                registry.get(LlmConfigRepository.class), defaultAgent, caller -> adminOrNoNamespaces(registry, caller));
+    public ModelResolver responsesModelResolver(ManagementRuntime runtime) {
+        return new ModelResolver(runtime.agentManagement(),
+                runtime.get(LlmConfigRepository.class), defaultAgent, caller -> adminOrNoNamespaces(runtime, caller));
     }
 
     /**
      * Who may name an llm-config: an admin of the namespace the request works in, as the Admin UI
      * asks it; everybody where there are no namespaces.
      */
-    private static boolean adminOrNoNamespaces(PluginRegistry registry, UserId caller) {
-        Optional<NamespaceService> namespaces = registry.find(NamespaceService.class);
-        Optional<ScopeSupplier> scope = registry.find(ScopeSupplier.class);
+    private static boolean adminOrNoNamespaces(ManagementRuntime runtime, UserId caller) {
+        Optional<NamespaceService> namespaces = runtime.find(NamespaceService.class);
+        Optional<ScopeSupplier> scope = runtime.find(ScopeSupplier.class);
         if (namespaces.isEmpty() || scope.isEmpty()) return true;
         return caller != null && namespaces.get().isAdmin(caller, scope.get().namespace());
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public SessionBinder responsesSessionBinder(AgentRuntimeBackend backend, PluginRegistry registry) {
-        return new SessionBinder(backend, registry.get(SessionManagement.class),
-                registry.get(AgentManagement.class));
+    public SessionBinder responsesSessionBinder(AgentRuntimeBackend backend, ManagementRuntime runtime) {
+        return new SessionBinder(backend, runtime.sessionManagement(), runtime.agentManagement());
     }
 
     /**
