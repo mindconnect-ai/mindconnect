@@ -347,7 +347,9 @@ class SessionTreeApprovalTest {
         // The lead's own request is told though the sub-agent beside it has not ended: it asks too.
         await(() -> requested().containsAll(List.of("c1", "b1")));
         askOnceParked.set(false);
-        await(() -> openAt(leadTurn).equals(List.of("c1", "b1")));
+        // The turn reads as interrupted once nothing of it works any more, a moment after it lists the questions.
+        await(() -> openAt(leadTurn).equals(List.of("c1", "b1"))
+                && turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         assertThat(turns.getOpenInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1", "b1");
         assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
@@ -357,8 +359,11 @@ class SessionTreeApprovalTest {
         // Answered while the sub-agent still waits for its own answer, the call runs.
         turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
-        await(() -> openAt(leadTurn).equals(List.of("b1")));
+        // c1 is answered and off the list while its call still runs: the turn waits until the call has ended.
+        await(() -> openAt(leadTurn).equals(List.of("b1"))
+                && turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(openAt(leadTurn)).containsExactly("b1");
 
         turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
