@@ -8,7 +8,6 @@ import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -29,6 +28,10 @@ public class FileUsageService {
      * @param stores the stores the caller may read that list the file
      */
     public record FileUsage(Map<String, List<ManagedSession>> chats, Map<String, List<VectorStoreDefinition>> stores) {
+
+        public static FileUsage none() {
+            return new FileUsage(Map.of(), Map.of());
+        }
 
         public List<ManagedSession> chatsOf(String fileId) {
             return chats.getOrDefault(fileId, List.of());
@@ -89,6 +92,6 @@ public class FileUsageService {
     }
 
     private VectorStoreService vectorStoreService() {
-        return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
+        return runtime.get(VectorStoreService.class);
     }
 }

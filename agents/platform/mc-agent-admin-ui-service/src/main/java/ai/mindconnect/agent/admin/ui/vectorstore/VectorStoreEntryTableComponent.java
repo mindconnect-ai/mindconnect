@@ -67,10 +67,10 @@ final class VectorStoreEntryTableComponent implements UiComponent {
                         .onClick(VectorStoreRoutes.deleteFile(store, UiRoute.ROW_ID)));
         for (NamedEntry named : found.items()) {
             table.row(Map.of(
-                    "id", URLEncoder.encode(named.entry().entityId(), StandardCharsets.UTF_8),
+                    "id", URLEncoder.encode(named.entity().ref().id(), StandardCharsets.UTF_8),
                     "file", named.name(),
-                    "type", named.entry().entityType(),
-                    "chunks", String.valueOf(named.entry().chunks())));
+                    "type", named.entity().ref().type().wireName(),
+                    "chunks", String.valueOf(named.entity().chunks())));
         }
         table.paginate(found.page() + 1, found.size(), (int) found.total(), UiTrigger.api("GET",
                 BASE + "/stores/" + enc + "/entries/table?page={page}" + param("q", query)));

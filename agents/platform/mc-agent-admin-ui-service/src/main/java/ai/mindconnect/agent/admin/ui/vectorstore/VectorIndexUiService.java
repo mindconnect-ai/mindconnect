@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
-import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
@@ -98,6 +97,6 @@ public class VectorIndexUiService {
     }
 
     private VectorStoreService vectorStoreService() {
-        return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
+        return runtime.get(VectorStoreService.class);
     }
 }

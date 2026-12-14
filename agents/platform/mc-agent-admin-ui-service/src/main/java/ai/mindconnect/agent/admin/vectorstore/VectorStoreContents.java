@@ -8,14 +8,13 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 
-import ai.mindconnect.agent.api.service.NotConfiguredException;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.common.Page;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.vectorstore.domain.ChunkPage;
+import ai.mindconnect.vectorstore.domain.EmbeddingHit;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
 import ai.mindconnect.vectorstore.domain.EntityType;
@@ -27,7 +26,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 /**
  * What the vector stores hold, for someone who looks through them: how much
  * each store has, its entries by name and its chunks, searched and a page at
- * a time. Read-only; changing a store is the vector store screen's.
+ * a time, and what a search finds. Read-only; changing a store is the vector store screen's.
  */
 public class VectorStoreContents {
 
@@ -57,7 +56,7 @@ public class VectorStoreContents {
     }
 
     /** An entry under the name a person knows it by: a stored file's name, anything else its id. */
-    public record NamedEntry(VectorStoreContentService.Entry entry, String name) {}
+    public record NamedEntry(IndexedEntity entity, String name) {}
 
     /**
      * One page of what the store lists, counted from 0: the entries whose name, id or type
@@ -66,9 +65,10 @@ public class VectorStoreContents {
     public Page<NamedEntry> entries(String storeName, String query, int page, int size) {
         String needle = query == null || query.isBlank() ? null : query.toLowerCase(Locale.ROOT);
         List<NamedEntry> matching = stores().get(storeName).findIndexedMembers().stream()
-                .map(entity -> new NamedEntry(VectorStoreContentService.entry(entity), nameOf(entity.ref())))
+                .map(entity -> new NamedEntry(entity, nameOf(entity.ref())))
                 .filter(named -> needle == null
-                        || (named.name() + " " + named.entry().entityId() + " " + named.entry().entityType())
+                        || (named.name() + " " + named.entity().ref().id() + " "
+                                + named.entity().ref().type().wireName())
                                 .toLowerCase(Locale.ROOT).contains(needle))
                 .toList();
         int last = Math.max(0, (matching.size() - 1) / size);
@@ -111,9 +111,13 @@ public class VectorStoreContents {
                 .toList(), current, size, found.total());
     }
 
-    /** Throws {@link NotConfiguredException} where the application has no vector stores. */
+    public List<EmbeddingHit> search(String storeName, String query, int topK, double minScore) {
+        return stores().get(storeName).search(query, topK, Optional.empty(), List.of()).stream()
+                .filter(hit -> hit.score() >= minScore).toList();
+    }
+
     private VectorStoreService stores() {
-        return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
+        return runtime.get(VectorStoreService.class);
     }
 
     private Optional<FileStore> fileStore() {

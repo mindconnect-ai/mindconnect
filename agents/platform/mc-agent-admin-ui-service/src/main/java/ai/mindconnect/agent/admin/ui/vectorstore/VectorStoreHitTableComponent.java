@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
+import ai.mindconnect.vectorstore.domain.EmbeddingHit;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,9 +21,9 @@ final class VectorStoreHitTableComponent implements UiComponent {
 
     public static final String ID = "vs-search-result";
 
-    private final List<Hit> hits;
+    private final List<EmbeddingHit> hits;
 
-    public VectorStoreHitTableComponent(List<Hit> hits) {
+    public VectorStoreHitTableComponent(List<EmbeddingHit> hits) {
         this.hits = hits;
     }
 
@@ -42,7 +42,7 @@ final class VectorStoreHitTableComponent implements UiComponent {
             return UiText.of(ID, "No results (store empty, or all hits below Min Score).");
         }
         Set<String> metadataKeysOfAllHits = new TreeSet<>();
-        hits.forEach(h -> metadataKeysOfAllHits.addAll(h.metadata().keySet()));
+        hits.forEach(hit -> metadataKeysOfAllHits.addAll(hit.chunk().metadata().keySet()));
 
         UiTable table = UiTable.of(ID, "Results (" + hits.size() + ")").stackOnMobile(true)
                 .column(UiTable.Column.text("rank", "#"))
@@ -54,16 +54,17 @@ final class VectorStoreHitTableComponent implements UiComponent {
         table.column(UiTable.Column.text("text", "Text"));
 
         int rank = 1;
-        for (Hit hit : hits) {
+        for (EmbeddingHit hit : hits) {
+            Map<String, String> metadata = hit.chunk().metadata();
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("id", hit.entityId() + "#" + hit.chunkId());
+            row.put("id", hit.ref().id() + "#" + hit.chunk().id());
             row.put("rank", String.valueOf(rank++));
             row.put("score", String.format("%.3f", hit.score()));
-            row.put("chunk", hit.metadata().getOrDefault("file", hit.entityId()) + " #" + hit.ordinal());
+            row.put("chunk", metadata.getOrDefault("file", hit.ref().id()) + " #" + hit.chunk().ordinal());
             for (String key : metadataKeysOfAllHits) {
-                row.put("m-" + key, hit.metadata().getOrDefault(key, ""));
+                row.put("m-" + key, metadata.getOrDefault(key, ""));
             }
-            row.put("text", firstChars(hit.text()));
+            row.put("text", firstChars(hit.chunk().text()));
             table.row(row);
         }
         return table;

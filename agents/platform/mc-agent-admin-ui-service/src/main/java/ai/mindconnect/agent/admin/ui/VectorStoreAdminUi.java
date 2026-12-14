@@ -6,8 +6,7 @@ import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreTemplateUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
 import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -22,12 +21,12 @@ public final class VectorStoreAdminUi {
     private final StoredFileUiService storedFileUiService;
 
     public VectorStoreAdminUi(AdminUiInput input) {
-        ManagementRuntime runtime = input.runtime();
+        LocalManagementRuntime runtime = input.runtime();
         VectorStoreEditingService editing = runtime.get(VectorStoreEditingService.class);
         FileUsageService fileUsage = new FileUsageService(runtime);
 
-        this.vectorStoreUiService = new VectorStoreUiService(editing, new VectorStoreContentService(runtime),
-                new VectorStoreContents(runtime), fileUsage, runtime, input.currentCaller());
+        this.vectorStoreUiService = new VectorStoreUiService(editing, new VectorStoreContents(runtime), fileUsage,
+                runtime);
         this.vectorIndexUiService = new VectorIndexUiService(editing, runtime, vectorStoreUiService);
         this.vectorStoreTemplateUiService = new VectorStoreTemplateUiService(runtime,
                 input.llmConfigService(), vectorStoreUiService);

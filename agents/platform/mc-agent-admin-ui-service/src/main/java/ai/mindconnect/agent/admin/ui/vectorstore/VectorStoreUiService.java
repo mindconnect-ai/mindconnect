@@ -1,10 +1,8 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
-import ai.mindconnect.agent.api.service.NotConfiguredException;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
 import ai.mindconnect.ui.endpoint.UiQuery;
@@ -13,10 +11,10 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
 import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
@@ -45,21 +43,16 @@ public class VectorStoreUiService {
     private static final int PAGE_SIZE = 20;
 
     private final VectorStoreEditingService editing;
-    private final VectorStoreContentService content;
     private final VectorStoreContents contents;
     private final FileUsageService fileUsage;
-    private final ManagementRuntime runtime;
-    private final CurrentCaller currentCaller;
+    private final LocalManagementRuntime runtime;
 
-    public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContentService content,
-                                VectorStoreContents contents, FileUsageService fileUsage, ManagementRuntime runtime,
-                                CurrentCaller currentCaller) {
+    public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContents contents,
+                                FileUsageService fileUsage, LocalManagementRuntime runtime) {
         this.editing = editing;
-        this.content = content;
         this.contents = contents;
         this.fileUsage = fileUsage;
         this.runtime = runtime;
-        this.currentCaller = currentCaller;
     }
 
     @UiGet
@@ -68,8 +61,9 @@ public class VectorStoreUiService {
     }
 
     public UiPage overview(String openTab) {
-        UserId asking = currentCaller.require();
-        var readableFiles = runtime.get(FileStore.class).list().stream().filter(file -> file.readableBy(asking.value())).toList();
+        Optional<UserId> asking = runtime.scopeSupplier().get().userIfAny();
+        var readableFiles = asking.isEmpty() ? List.<StoredFile>of() : runtime.get(FileStore.class).list().stream()
+                .filter(file -> file.readableBy(asking.get().value())).toList();
         List<IndexView> indexes = List.of();
         String indexesUnavailable = null;
         try {
@@ -78,7 +72,8 @@ public class VectorStoreUiService {
             indexesUnavailable = e.getMessage();
         }
         return new VectorStoreOverviewPage(vectorStoreService().findTemplates(), indexes, indexesUnavailable,
-                contents.summaries(), readableFiles, fileUsage.of(asking), openTab).render();
+                contents.summaries(), readableFiles,
+                asking.map(fileUsage::of).orElseGet(FileUsageService.FileUsage::none), openTab).render();
     }
 
     @UiGet("/header")
@@ -181,8 +176,7 @@ public class VectorStoreUiService {
         double minScore = Math.max(0, Math.min(body.num("minScore", 0), 100)) / 100.0;
         UiNode result;
         try {
-            result = new VectorStoreHitTableComponent(content.search(name, query, topK, minScore,
-                    Optional.empty(), List.of())).render();
+            result = new VectorStoreHitTableComponent(contents.search(name, query, topK, minScore)).render();
         } catch (RuntimeException e) {
             result = VectorStoreHitTableComponent.failed(e.getMessage());
         }
@@ -234,6 +228,6 @@ public class VectorStoreUiService {
     }
 
     private VectorStoreService vectorStoreService() {
-        return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
+        return runtime.get(VectorStoreService.class);
     }
 }

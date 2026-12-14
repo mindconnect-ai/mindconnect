@@ -16,7 +16,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
 /**
- * What a vector store holds in the shape the REST API ({@link VectorStoreApiService}) and the admin screens show it:
+ * What a vector store holds in the shape the REST API ({@link VectorStoreApiService}) shows it:
  * search hits without their embedding and entries as the index has them; without vector stores every method throws
  * {@link NotConfiguredException}.
  */
