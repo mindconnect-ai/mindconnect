@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.management.initialdata.InitialDataUpdateService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
@@ -34,11 +35,9 @@ public class InitialDataLoader implements ApplicationRunner {
     private final ScopeSupplier scope;
     private final Namespace startupNamespace;
 
-    public InitialDataLoader(NamespaceSeeding seeding, InitialDataUpdateService initialDataUpdateService,
-                             ObjectProvider<ScopeSupplier> scope,
-                             Environment environment) {
-        this.seeding = seeding;
-        this.initialDataUpdateService = initialDataUpdateService;
+    public InitialDataLoader(AdminUi adminUi, ObjectProvider<ScopeSupplier> scope, Environment environment) {
+        this.seeding = adminUi.installationAdminUi().namespaceSeeding();
+        this.initialDataUpdateService = adminUi.installationAdminUi().initialDataUpdateService();
         this.scope = scope.getIfAvailable();
         this.startupNamespace = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
     }

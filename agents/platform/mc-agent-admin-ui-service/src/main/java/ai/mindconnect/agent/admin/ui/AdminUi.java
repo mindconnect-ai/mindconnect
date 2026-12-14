@@ -12,10 +12,14 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Admin UI of one host: builds the shared parts once from what the host hands in and the runtime provides, then
- * the admin screens by topic (shell, agents, LLMs, vector stores, sessions, namespaces, profile, installation),
- * and stops the task board and the live stream when closed.
+ * the admin screens by topic (shell, agents, LLMs, vector stores, sessions, namespaces, profile, installation) and
+ * those modules contribute, hands them to the host's router as its endpoints, and stops the task board and the live
+ * stream when closed.
  */
 @Facade
 public final class AdminUi implements AutoCloseable {
@@ -30,6 +34,7 @@ public final class AdminUi implements AutoCloseable {
     private final SessionAdminUi sessionAdminUi;
     private final InstallationAdminUi installationAdminUi;
     private final NamespaceAdminUi namespaceAdminUi;
+    private final List<Object> endpoints;
 
     public AdminUi(AdminUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
@@ -56,6 +61,22 @@ public final class AdminUi implements AutoCloseable {
         this.installationAdminUi = new InstallationAdminUi(input);
         this.namespaceAdminUi = new NamespaceAdminUi(input, definitionAccess, namespaceOffer,
                 installationAdminUi.namespaceSeeding(), brandedDocuments);
+        this.endpoints = endpoints(runtime, input.extensionInput().endpointContributions());
+    }
+
+    private List<Object> endpoints(LocalManagementRuntime runtime, List<AdminEndpointContribution> contributions) {
+        List<Object> all = new ArrayList<>();
+        for (var adminUi : List.of(shellAdminUi.endpoints(), profileAdminUi.endpoints(), agentAdminUi.endpoints(),
+                llmAdminUi.endpoints(), vectorStoreAdminUi.endpoints(), sessionAdminUi.endpoints(),
+                installationAdminUi.endpoints(), namespaceAdminUi.endpoints())) {
+            all.addAll(adminUi);
+        }
+        contributions.forEach(contribution -> all.addAll(contribution.endpoints(runtime)));
+        return List.copyOf(all);
+    }
+
+    public List<Object> endpoints() {
+        return endpoints;
     }
 
     public BrandedDocuments brandedDocuments() {

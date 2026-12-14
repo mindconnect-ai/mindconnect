@@ -21,6 +21,7 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.user.port.in.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -65,6 +66,11 @@ public final class ShellAdminUi implements AutoCloseable {
     private static Optional<Namespace> lastChosenNamespace(UserService userService, NamespaceService namespaceService,
                                                            UserId user) {
         return userService.activeNamespace(user).filter(namespace -> namespaceService.canAccess(user, namespace));
+    }
+
+    public List<Object> endpoints() {
+        return List.of(aboutUiService, apiExplorerUiService, entryUiService, iconCatalogUiService,
+                notificationUiService, taskMonitorUiService, userStreamUiService);
     }
 
     public AdminLayoutFactory adminLayoutFactory() {

@@ -12,6 +12,8 @@ import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.filestore.port.out.FileStore;
 
+import java.util.List;
+
 /** Admin UI, vector stores part: the stores, their indexes and templates, and the stored files. */
 @Facade
 public final class VectorStoreAdminUi {
@@ -34,6 +36,10 @@ public final class VectorStoreAdminUi {
                 input.llmConfigService(), vectorStoreUiService);
         this.storedFileUiService = new StoredFileUiService(runtime.get(FileStore.class), fileUsage,
                 vectorStoreUiService);
+    }
+
+    public List<Object> endpoints() {
+        return List.of(vectorStoreUiService, vectorIndexUiService, vectorStoreTemplateUiService, storedFileUiService);
     }
 
     public VectorStoreUiService vectorStoreUiService() {

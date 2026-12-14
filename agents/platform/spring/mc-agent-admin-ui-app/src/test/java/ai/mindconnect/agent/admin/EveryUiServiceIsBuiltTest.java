@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigFormUiService;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigTestUiService;
@@ -106,9 +107,10 @@ class EveryUiServiceIsBuiltTest {
         assertThat(holding).as("UI services holding the registry's unfiltered service").isEmpty();
     }
 
-    /** The @UiEndpoint objects of one class the admin and the chat UI built, or that are beans of the context. */
+    /** The @UiEndpoint objects of one class the admin and the chat UI built. */
     private List<Object> endpointsOf(Class<?> type) {
-        List<Object> found = new ArrayList<>(context.getBeansOfType(type).values());
+        List<Object> found = new ArrayList<>();
+        context.getBean(AdminUi.class).endpoints().stream().filter(type::isInstance).forEach(found::add);
         context.getBean(ChatUi.class).endpoints().stream().filter(type::isInstance).forEach(found::add);
         return found;
     }

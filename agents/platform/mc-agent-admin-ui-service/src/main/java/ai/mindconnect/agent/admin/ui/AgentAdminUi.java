@@ -20,6 +20,8 @@ import ai.mindconnect.common.Facade;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.List;
+
 /** Admin UI, agents part: the agent screens with their tools and memory, the skills and the tool catalog. */
 @Facade
 public final class AgentAdminUi {
@@ -53,6 +55,11 @@ public final class AgentAdminUi {
         this.skillUiService = new SkillUiService(
                 runtime.get(SkillEditingService.class), definitionAccess);
         this.toolCatalogUiService = new ToolCatalogUiService(toolRegistry, toolTestService, runtime, json);
+    }
+
+    public List<Object> endpoints() {
+        return List.of(agentUiService, agentToolUiService, agentToolPickerUiService, agentToolTestUiService,
+                userMemoryAdminUiService, skillUiService, toolCatalogUiService);
     }
 
     public AgentUiService agentUiService() {

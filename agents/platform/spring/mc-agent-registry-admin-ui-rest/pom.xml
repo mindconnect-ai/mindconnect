@@ -33,6 +33,14 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-core</artifactId>
         </dependency>
         <!-- The screen's endpoints: the service carries @UiEndpoint, the host's adapter mounts it. -->

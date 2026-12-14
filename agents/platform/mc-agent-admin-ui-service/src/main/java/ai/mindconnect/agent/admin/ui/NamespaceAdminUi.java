@@ -18,6 +18,8 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.out.UserRepository;
 
+import java.util.List;
+
 /** Admin UI, namespaces part: the grants, the groups, the namespaces with their members, and the way in for a user in none. */
 @Facade
 public final class NamespaceAdminUi {
@@ -44,6 +46,11 @@ public final class NamespaceAdminUi {
         this.noAccessUiService = new NoAccessUiService(brandedDocuments, personalNamespace, userService);
         this.profileNamespaceUiService = new ProfileNamespaceUiService(namespaceService, namespaceOffer,
                 namespaceUiService);
+    }
+
+    public List<Object> endpoints() {
+        return List.of(accessUiService, namespaceGroupUiService, namespaceUiService, noAccessUiService,
+                profileNamespaceUiService);
     }
 
     public AccessUiService accessUiService() {

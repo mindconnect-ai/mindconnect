@@ -15,3 +15,9 @@
 - **spring:** **every starter reads `mindconnect.persistence.kind` as the runtime does** (formerly
   `mindconnect.persistence`, default `file`): a value in other case or with blanks around it, which the runtime
   accepted but the starters' conditions did not, now picks the same stores everywhere.
+- **admin and chat UI:** **`AdminUi` and `ChatUi` are the UI's only service beans.** Their screens are no beans
+  any more and reach the router through `endpoints()`; a host gets a screen, the `AdminLayoutFactory`, the
+  `NamespaceOnboarding`, the `NamespaceSeeding` or the `InitialDataUpdateService` from the `AdminUi` bean
+  (`adminUi.shellAdminUi().adminLayoutFactory()`) and a chat screen from the `ChatUi` bean, and asks for
+  `AdminUi`/`ChatUi` where it asked for one of them to see whether the UI is there. A module adds its own screens
+  to the admin UI with an `AdminEndpointContribution` bean, as the registry and MCP gateway screens do.

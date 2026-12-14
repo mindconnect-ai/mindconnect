@@ -17,6 +17,7 @@ import ai.mindconnect.mcp.gateway.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
@@ -133,7 +134,8 @@ class ScannedGuardsWiringTest {
 
     @Test
     void the_bell_opens_its_panel() {
-        assertThat(context.getBeansOfType(NotificationUiService.class)).hasSize(1);
+        assertThat(context.getBean(AdminUi.class).endpoints()).filteredOn(NotificationUiService.class::isInstance)
+                .hasSize(1);
         var response = http.getForEntity("/admin/notifications", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("Notifications");

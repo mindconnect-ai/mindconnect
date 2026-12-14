@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
-import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -21,9 +20,7 @@ import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.Plugin;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.nio.file.Path;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import java.nio.charset.StandardCharsets;
@@ -113,6 +110,7 @@ class AdminUiEndpointsOverHttpTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final String REFUSING = "/admin/test/refusing";
+    private static final String UNAVAILABLE = "/admin/test/unavailable";
     private static final String CSRF = "test-csrf-token";
     private static final String CONTROLLER_SCREEN = "/admin/test/controller-screen";
     private static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
@@ -193,7 +191,10 @@ class AdminUiEndpointsOverHttpTest {
         }
     }
 
-    /** What the test adds to the router: a look at the scope a handler runs in, and a route the policy refuses. */
+    /**
+     * What the test adds to the router: a look at the scope a handler runs in, a route the policy refuses and one
+     * that refuses as a screen without trace persistence does.
+     */
     @TestConfiguration
     static class Probe {
 
@@ -232,6 +233,13 @@ class AdminUiEndpointsOverHttpTest {
         }
 
         @Bean
+        UiEndpoints unavailable() {
+            return router -> router.handle(UiRoute.get(UNAVAILABLE), request -> {
+                throw new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled");
+            });
+        }
+
+        @Bean
         UiEndpoints refusing() {
             return router -> router.handle(UiRoute.get(REFUSING), request -> {
                 throw new AccessDeniedException(AccessPrincipal.of(Scope.of(ACME, UserId.of("ann"))), AccessAction.USE,
@@ -249,8 +257,6 @@ class AdminUiEndpointsOverHttpTest {
     @Autowired LlmConfigService llmConfigs;
     @Autowired McpRegistryAdmin mcpServers;
     @Autowired LocalManagementRuntime runtime;
-    /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
-    @MockitoBean SessionTraceUiService traces;
 
     @BeforeEach
     void namespace() {
@@ -522,10 +528,7 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void whatCannotBeShownNowIs503WithTheReason() throws Exception {
-        when(traces.list("s1", false)).thenThrow(
-                new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
-
-        mvc.perform(inAcme(get("/admin/sessions/s1/traces")).session(signedIn("ann"))
+        mvc.perform(inAcme(get(UNAVAILABLE)).session(signedIn("ann"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8"))

@@ -120,7 +120,7 @@ class ExtensionApiRouteTest {
 
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
-        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(new PlainAdminLayoutFactory(), extensions);
+        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(PlainAdminUi.withPlainLayout(), extensions);
 
         UiPage onApi = UiPage.of("/api/scheduler/jobs", UiStack.of("body"));
         assertThat(advice.beforeBodyWrite(onApi, null, null, null, request("/api/scheduler/jobs"), null))

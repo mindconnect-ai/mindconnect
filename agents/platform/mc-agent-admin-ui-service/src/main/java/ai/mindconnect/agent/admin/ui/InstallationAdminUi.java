@@ -61,6 +61,10 @@ public final class InstallationAdminUi {
                 () -> namespaceSeeding.extensionsChanged().map(NamespaceSeeder.Report::installed).orElse(List.of()));
     }
 
+    public List<Object> endpoints() {
+        return List.of(initialDataUpdateUiService, extensionUiService);
+    }
+
     public NamespaceSeeding namespaceSeeding() {
         return namespaceSeeding;
     }

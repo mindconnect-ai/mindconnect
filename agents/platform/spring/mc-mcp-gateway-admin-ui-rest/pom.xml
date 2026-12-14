@@ -16,9 +16,8 @@
     <packaging>jar</packaging>
     <description>
         The gateway's own screen for registering MCP servers, under
-        /mcp-gateway. Embeds itself into a host application through Spring
-        Boot autoconfiguration, the way the workflow admin and the chat UI
-        do. Talks to the ports only, so it works with the in-process gateway
+        /mcp-gateway. Adds itself to the admin UI of a host application
+        through Spring Boot autoconfiguration. Talks to the ports only, so it works with the in-process gateway
         and with a remote one alike.
     </description>
 
@@ -34,6 +33,14 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

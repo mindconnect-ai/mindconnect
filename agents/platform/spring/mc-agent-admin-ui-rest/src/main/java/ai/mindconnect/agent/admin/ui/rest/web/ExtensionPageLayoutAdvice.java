@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;
@@ -21,8 +22,8 @@ public class ExtensionPageLayoutAdvice implements ResponseBodyAdvice<Object> {
     private final AdminLayoutFactory layoutFactory;
     private final ExtensionService extensionService;
 
-    public ExtensionPageLayoutAdvice(AdminLayoutFactory layoutFactory, ExtensionService extensionService) {
-        this.layoutFactory = layoutFactory;
+    public ExtensionPageLayoutAdvice(AdminUi adminUi, ExtensionService extensionService) {
+        this.layoutFactory = adminUi.shellAdminUi().adminLayoutFactory();
         this.extensionService = extensionService;
     }
 
