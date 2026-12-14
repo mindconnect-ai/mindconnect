@@ -46,6 +46,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc-plugin</artifactId>
         </dependency>
+        <!-- The uploads in the database. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-file-store-pg</artifactId>
+        </dependency>
         <!-- The turns' task queue in the database. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

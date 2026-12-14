@@ -11,7 +11,12 @@
   the REST API's services (`AgentApiService`, `SessionApiService`, `RunningTurnApiService`, ... of
   `mc-agent-api-service`) and the voice endpoint's `VoiceConfig` and `VoiceContext`: build one from the runtime,
   `new RunningTurnApiService(runtime)`. The workflow starter's own workflow store beans are
-  gone: the runtime's exported stores always took their place.
+  gone: the runtime's exported stores always took their place. Nor is the turns' queue (`LocalTaskQueue`,
+  bean `taskQueue`): `runtime.get(TaskQueue.class)`. The starters declare no `Plugin` beans for the users,
+  namespaces, credentials, extensions, the task queue or the database any more: the runtime installs them and
+  each store chooses itself by `mindconnect.persistence.*`. The `namespaceService` bean comes with
+  mc-agent-starter-namespace only. Under Postgres the `mindconnectDataSource` bean is the runtime's pool;
+  a `DataSource` bean of the application's own takes its place and then needs no `mindconnect.datasource.url`.
 - **spring:** **every starter reads `mindconnect.persistence.kind` as the runtime does** (formerly
   `mindconnect.persistence`, default `file`): a value in other case or with blanks around it, which the runtime
   accepted but the starters' conditions did not, now picks the same stores everywhere.

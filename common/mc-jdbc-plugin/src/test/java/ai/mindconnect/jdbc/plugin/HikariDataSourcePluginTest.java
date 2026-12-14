@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -66,6 +67,22 @@ class HikariDataSourcePluginTest {
         registry.install(new HikariDataSourcePlugin());
 
         assertThat(registry.provides(DataSource.class)).isFalse();
+        registry.close();
+    }
+
+    @Test
+    void in_postgres_a_data_source_of_the_host_is_the_default_without_a_url() {
+        DataSource own = new com.zaxxer.hikari.HikariDataSource();
+        PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
+        registry.provide(DataSource.class, () -> own);
+        registry.install(new HikariDataSourcePlugin());
+
+        assertThat(registry.get(DataSource.class)).isSameAs(own);
+        assertThat(registry.get(DataSourceService.class).get()).isSameAs(own);
+        assertThat(registry.get(DataSourceService.class).get(DataSourceService.DEFAULT)).isSameAs(own);
+        assertThat(registry.provides(Sql.class)).isTrue();
+        assertThatThrownBy(() -> registry.get(DataSourceService.class).get("traces"))
+                .hasMessageContaining("datasource.traces.url");
         registry.close();
     }
 

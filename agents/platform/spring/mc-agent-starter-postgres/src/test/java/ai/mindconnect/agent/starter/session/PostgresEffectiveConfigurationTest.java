@@ -15,7 +15,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource;
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
@@ -59,8 +58,6 @@ class PostgresEffectiveConfigurationTest {
     private ApplicationContextRunner postgres() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
-                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",

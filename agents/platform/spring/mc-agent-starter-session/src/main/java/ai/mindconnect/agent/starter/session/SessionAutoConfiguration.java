@@ -147,7 +147,7 @@ public class SessionAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(ApplicationRuntime.class)
     ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
-                              ObjectProvider<DataSource> dataSource, ObjectProvider<Plugin> more,
+                              ObjectProvider<Plugin> more,
                               ObjectProvider<JsonMapperCustomizer> json) {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
@@ -165,7 +165,9 @@ public class SessionAutoConfiguration {
 
         // Before the runtime's own: the application's services, and the areas beside the agents.
         List.of(Plugin.of("application", into -> {
-                    into.provide(DataSource.class, dataSource::getObject);
+                    // A data source of the application's own is the runtime's; else the runtime makes its pool.
+                    hostBean(context, DataSource.class)
+                            .ifPresent(own -> into.provide(DataSource.class, () -> (DataSource) own));
                     // Spring's ObjectMapper is the runtime's, so the application's customizers go into it.
                     json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
                     Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))

@@ -15,7 +15,6 @@ import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -35,8 +34,6 @@ class PostgresInstalledPluginsTest {
     void the_runtime_holds_what_it_held_before() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
-                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",

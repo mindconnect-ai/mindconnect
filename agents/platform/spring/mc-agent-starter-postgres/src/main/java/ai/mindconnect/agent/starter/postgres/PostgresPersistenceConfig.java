@@ -3,16 +3,10 @@ package ai.mindconnect.agent.starter.postgres;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.agent.starter.session.export.RuntimeExports;
-import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import org.springframework.context.annotation.Import;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -24,14 +18,14 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import javax.sql.DataSource;
 
 /**
- * Every repository port on Postgres, switched on by
- * {@code mindconnect.persistence.kind=postgres} (formerly {@code mindconnect.persistence}). The file
- * stores carry the matching {@code file} condition, so exactly one set of beans exists.
+ * The application side of Postgres persistence, switched on by
+ * {@code mindconnect.persistence.kind=postgres} (formerly {@code mindconnect.persistence}). The stores
+ * in Postgres are on the class path through this starter and choose themselves in the runtime.
  *
- * <p>One pooled {@link DataSource}; the runtime builds the one {@link Sql}
- * around its mapper from it, so a document in the database is the same JSON
- * the file store would have written. Every store creates its own tables on
- * start (no migration tool).
+ * <p>One pooled {@link DataSource}, the runtime's — a {@code DataSource} bean of the application's own
+ * takes its place — handed to the application as the bean {@code mindconnectDataSource}; the runtime
+ * builds the one {@link Sql} around its mapper from it, so a document in the database is the same JSON
+ * the file store would have written. Every store creates its own tables on start (no migration tool).
  *
  * <pre>
  * mindconnect:
@@ -47,35 +41,6 @@ import javax.sql.DataSource;
 @ConditionalOnPersistence(Persistence.POSTGRES)
 @Import({RuntimeExports.Users.class, PostgresExports.class})
 public class PostgresPersistenceConfig {
-
-    private static final Logger log = LoggerFactory.getLogger(PostgresPersistenceConfig.class);
-
-    @Bean(destroyMethod = "close")
-    DataSource mindconnectDataSource(@Value("${mindconnect.datasource.url:${mindconnect.postgres.url}}") String url,
-                                     @Value("${mindconnect.datasource.username:${mindconnect.postgres.username:}}") String username,
-                                     @Value("${mindconnect.datasource.password:${mindconnect.postgres.password:}}") String password,
-                                     @Value("${mindconnect.datasource.pool-size:${mindconnect.postgres.pool-size:10}}") int poolSize) {
-        HikariConfig config = new HikariConfig();
-        config.setJdbcUrl(url);
-        if (!username.isBlank()) config.setUsername(username);
-        if (!password.isBlank()) config.setPassword(password);
-        config.setMaximumPoolSize(poolSize);
-        config.setPoolName("mindconnect");
-        log.info("Persistence: postgres at {}", url.replaceAll("password=[^&]*", "password=***"));
-        return new HikariDataSource(config);
-    }
-
-    /** The {@code Sql} and the data sources the stores in Postgres work on; the stores choose themselves. */
-    @Bean
-    Plugin postgresDatabase() {
-        return PostgresPersistence.database();
-    }
-
-    /** The default data source is {@link #mindconnectDataSource}; a named one is a pool of its own. */
-    @Bean
-    Plugin postgresDataSources() {
-        return PostgresPersistence.dataSources();
-    }
 
     /**
      * The in-process MCP gateway's registrations and discovery cache, per namespace.

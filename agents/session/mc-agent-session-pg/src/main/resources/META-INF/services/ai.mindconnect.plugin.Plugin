@@ -1,2 +1,3 @@
 ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
 ai.mindconnect.agent.session.adapter.pg.JdbcTaskQueuePlugin
+ai.mindconnect.agent.session.pg.PgFileStorePlugin

@@ -18,6 +18,7 @@ agent-repository-pg ai.mindconnect.agent.management.adapter.pg.PgAgentRepository
 credentials-file ai.mindconnect.credentials.adapter.file.FileCredentialsPlugin
 credentials-pg ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin
 datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
+files-pg ai.mindconnect.agent.session.pg.PgFileStorePlugin
 llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
 llm-configs-pg ai.mindconnect.llm.management.adapter.pg.plugin.PgLlmConfigPlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
@@ -79,8 +80,6 @@ credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
 prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
-postgres ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$Database
-datasource-application ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$ApplicationDataSources
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
 session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetentionSchedule
@@ -150,10 +149,8 @@ ai.mindconnect.credentials.oauth.OAuthProviderContributions <- credentials
 ai.mindconnect.credentials.port.in.ConnectionService <- credentials
 ai.mindconnect.credentials.port.out.ConnectionRepository <- credentials
 ai.mindconnect.credentials.port.out.OAuthProviderRepository <- credentials
-ai.mindconnect.filestore.port.out.FileStore <- postgres
+ai.mindconnect.filestore.port.out.FileStore <- files-pg
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
-ai.mindconnect.jdbc.Sql <- postgres
-ai.mindconnect.jdbc.plugin.DataSourceService <- datasource-application
 ai.mindconnect.llm.gateway.configtest.LlmConfigTestService <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
@@ -220,6 +217,7 @@ ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
+ai.mindconnect.jdbc.Sql
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.SecretResolver
