@@ -31,6 +31,13 @@ import java.util.stream.Collectors;
 final class VectorStoreOverviewPage {
 
     public static final String HEADER_ID = "vs-header";
+    static final String NOT_INSTALLED = "Vector stores are not set up in this installation.";
+
+    static UiPage notInstalled() {
+        UiStack page = UiStack.of("vs-shell").child(UiList.of(HEADER_ID, "Vector Stores").icon("database"))
+                .child(UiText.of("vs-not-installed", NOT_INSTALLED).withCssClass("task-card-body"));
+        return UiPage.of(VectorStoreRoutes.LIST.url(), page);
+    }
 
     private final List<VectorStoreTemplate> templates;
     private final List<IndexView> indexes;

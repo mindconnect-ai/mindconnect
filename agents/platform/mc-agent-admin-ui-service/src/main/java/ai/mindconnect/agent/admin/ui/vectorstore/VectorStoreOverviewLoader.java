@@ -31,6 +31,9 @@ public class VectorStoreOverviewLoader {
     }
 
     public UiPage page(String openTab) {
+        if (runtime.find(VectorStoreService.class).isEmpty()) {
+            return VectorStoreOverviewPage.notInstalled();
+        }
         Optional<UserId> asking = runtime.scopeSupplier().get().userIfAny();
         var readableFiles = asking.isEmpty() ? List.<StoredFile>of() : runtime.get(FileStore.class).list().stream()
                 .filter(file -> file.readableBy(asking.get().value())).toList();
