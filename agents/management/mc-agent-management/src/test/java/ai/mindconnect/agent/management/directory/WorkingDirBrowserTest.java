@@ -7,6 +7,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -77,11 +79,11 @@ class WorkingDirBrowserTest {
         assertThat(unrestricted.list("u", null).root()).isNull();
 
         Path big = Files.createDirectories(tmp.resolve("big"));
-        for (int i = 0; i < WorkingDirBrowser.MAX_ENTRIES + 5; i++) {
+        for (int i = 0; i < WorkingDirectoryListing.MAX_ENTRIES + 5; i++) {
             Files.createDirectories(big.resolve(String.format("d%04d", i)));
         }
         var listing = unrestricted.list("u", big.toString());
-        assertThat(listing.subdirs()).hasSize(WorkingDirBrowser.MAX_ENTRIES);
+        assertThat(listing.subdirs()).hasSize(WorkingDirectoryListing.MAX_ENTRIES);
         assertThat(listing.truncated()).isTrue();
     }
 
