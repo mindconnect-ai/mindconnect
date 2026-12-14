@@ -1,16 +1,9 @@
 package ai.mindconnect.agent.starter.postgres;
 
-import ai.mindconnect.credentials.oauth.OAuthProviderContributions;
-import ai.mindconnect.credentials.oauth.OAuthFlow;
-import ai.mindconnect.credentials.oauth.OAuthConnections;
-import ai.mindconnect.user.service.PreferenceService;
-import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
-import ai.mindconnect.credentials.port.out.ConnectionRepository;
 import ai.mindconnect.credentials.adapter.pg.PgCredentialsPlugin;
 import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
+import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -23,20 +16,12 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
-import java.util.List;
 import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
-import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.user.port.out.ApiTokenRepository;
-import ai.mindconnect.user.port.out.NotificationRepository;
-import ai.mindconnect.user.port.out.PreferenceRepository;
-import ai.mindconnect.user.port.out.UserRepository;
-import ai.mindconnect.user.port.out.UserToolRepository;
 import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.user.adapter.pg.PgUserPlugin;
-import ai.mindconnect.user.port.in.UserService;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
@@ -74,7 +59,7 @@ import javax.sql.DataSource;
  */
 @AutoConfiguration
 @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
-@Import({PostgresPersistenceConfig.Exports.class, PostgresExports.class})
+@Import({RuntimeExports.Users.class, PostgresExports.class})
 public class PostgresPersistenceConfig {
 
     private static final Logger log = LoggerFactory.getLogger(PostgresPersistenceConfig.class);
@@ -181,29 +166,6 @@ public class PostgresPersistenceConfig {
             java.nio.file.Path dataDir = java.nio.file.Path.of(baseDir);
             return new ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory(mindconnectSql, dataDir,
                     new ai.mindconnect.mcp.gateway.adapter.file.FileMcpStoreFactory(dataDir, json), json);
-        }
-    }
-
-    /** The runtime's users, for the application's own beans. */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    RegistryExport.of("userRepository", UserRepository.class),
-                    RegistryExport.of("apiTokenRepository", ApiTokenRepository.class),
-                    RegistryExport.of("userToolRepository", UserToolRepository.class),
-                    RegistryExport.of("notificationRepository", NotificationRepository.class),
-                    RegistryExport.of("preferenceRepository", PreferenceRepository.class),
-                    RegistryExport.of("userService", UserService.class),
-                    RegistryExport.of("timeZones", UserTimeZone.class),
-                    RegistryExport.of("connectionRepository", ConnectionRepository.class),
-                    RegistryExport.of("oAuthProviderRepository", OAuthProviderRepository.class),
-                    // What each user's screens remember; a service without a port.
-                    RegistryExport.of("preferenceService", PreferenceService.class).unlessPresent(),
-                    RegistryExport.of("oAuthProviderContributions", OAuthProviderContributions.class).unlessPresent(),
-                    RegistryExport.of("oAuthFlow", OAuthFlow.class).unlessPresent(),
-                    RegistryExport.of("oAuthConnections", OAuthConnections.class).unlessPresent());
         }
     }
 }

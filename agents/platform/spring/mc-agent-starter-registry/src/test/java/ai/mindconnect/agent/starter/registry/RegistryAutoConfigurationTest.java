@@ -62,7 +62,7 @@ class RegistryAutoConfigurationTest {
     void by_default_the_registries_are_files() {
         runner().run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(RegistrySourceRepository.class))
+            assertThat(context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class))
                     .isInstanceOf(FileRegistrySourceRepository.class);
         });
     }
@@ -87,7 +87,7 @@ class RegistryAutoConfigurationTest {
                     // The service counted its sources at start: in the start-up namespace, not unbound.
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(RegistryService.class);
-                    RegistrySourceRepository sources = context.getBean(RegistrySourceRepository.class);
+                    RegistrySourceRepository sources = context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class);
                     assertThat(sources).isNotInstanceOf(FileRegistrySourceRepository.class);
 
                     assertThat(owners(scope, sources, "local")).containsExactly("acme");

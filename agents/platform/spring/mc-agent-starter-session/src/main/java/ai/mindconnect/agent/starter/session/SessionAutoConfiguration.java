@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
+import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import java.util.Arrays;
 import java.util.List;
@@ -110,7 +110,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 /**
  * Builds the one {@link ApplicationRuntime} of the application from its
  * settings — the session runtime and the registry it was installed in — and
- * hands out what the application's own beans inject: each export below asks
+ * hands out what the application's own beans inject: each of {@link RuntimeExports} asks
  * the registry for a service and adds nothing, but that the LLM configs and the
  * workflows take their access grants along when they are renamed or deleted.
  *
@@ -134,7 +134,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
                 "ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.AgentWorkflowStepsAutoConfiguration",
                 "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"})
-@Import({SessionAutoConfiguration.Exports.class, SessionAutoConfiguration.ModelAndStoreExports.class})
+@Import({RuntimeExports.Services.class, RuntimeExports.Stores.class})
 public class SessionAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
@@ -301,7 +301,7 @@ public class SessionAutoConfiguration {
 
     /**
      * A bean of the host for a type the runtime has no service of — never one
-     * of the exports below. Those hand the runtime's own services to the
+     * of {@link RuntimeExports}. Those hand the runtime's own services to the
      * application, so resolving one while the runtime is still being built
      * asks Spring for the runtime again: a cycle that stops the application
      * from starting.
@@ -349,70 +349,5 @@ public class SessionAutoConfiguration {
     @Bean(destroyMethod = "")
     PluginRegistry pluginRegistry(ApplicationRuntime runtime) {
         return runtime.registry();
-    }
-
-    /** The runtime's services the application's own beans inject, each the registry's. */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    // Built from the modules the plugins contribute, as the application's customizers say.
-                    RegistryExport.of("objectMapper", ObjectMapper.class),
-                    RegistryExport.of("jsonMapperFactory", JsonMapperFactory.class),
-                    // The users' own values, the namespace's, the process environment.
-                    RegistryExport.of("envVarResolver", EnvVarResolver.class).unlessPresent(),
-                    RegistryExport.of("runtimeSessionService", SessionService.class),
-                    RegistryExport.of("runtimeTurnService", TurnService.class),
-                    RegistryExport.of("memoryCompaction", MemoryCompaction.class),
-                    RegistryExport.of("agentManagement", AgentManagement.class),
-                    RegistryExport.of("sessionManagement", SessionManagement.class),
-                    RegistryExport.of("toolActivation", ToolActivation.class),
-                    RegistryExport.of("workingDirBrowser", WorkingDirBrowser.class),
-                    RegistryExport.of("workingDirPolicy", WorkingDirPolicy.class),
-                    RegistryExport.of("userHome", UserHome.class),
-                    RegistryExport.of("todoListService", TodoListService.class),
-                    RegistryExport.of("userMemoryService", UserMemoryService.class),
-                    RegistryExport.of("skillRepository", SkillRepository.class),
-                    RegistryExport.of("userSkillDirectory", UserSkillDirectory.class),
-                    RegistryExport.of("toolRegistry", ToolRegistry.class),
-                    // The operator's tool settings, on files only; a Postgres installation has none.
-                    RegistryExport.of("toolRepository", ToolRepository.class,
-                            registry -> registry.find(ToolRepository.class).orElse(null)).unlessPresent());
-        }
-    }
-
-    /**
-     * The models, the traces, the queue, the files and the workflows: the routing chat and the local
-     * queue by their classes too (the config test service and the task monitor ask for those), the
-     * queue closed with the context.
-     */
-    static final class ModelAndStoreExports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    RegistryExport.of("llmCallTraceRepository", LlmCallTraceRepository.class),
-                    RegistryExport.of("llmConfigRepository", LlmConfigRepository.class),
-                    RegistryExport.of("llmPriceRepository", LlmPriceRepository.class),
-                    // Reads answer only what the caller may read; writes are checked where the access plugin
-                    // decorates the registry's store, the service made on it.
-                    RegistryExport.of("llmConfigService", LlmConfigService.class, ReadCheckedLlmConfigService::of),
-                    RegistryExport.of("llmPriceService", LlmPriceService.class),
-                    RegistryExport.of("llmCostService", LlmCostService.class),
-                    RegistryExport.of("llmEmbedding", LlmEmbeddingGateway.class),
-                    RegistryExport.of("llmEmbeddingModel", LlmEmbeddingModel.class),
-                    RegistryExport.of("llmTranscription", LlmTranscriptionGateway.class),
-                    RegistryExport.of("llmSpeech", LlmSpeechGateway.class),
-                    RegistryExport.of("llmChat", DefaultLlmChatGateway.class),
-                    RegistryExport.of("taskQueue", LocalTaskQueue.class,
-                            registry -> (LocalTaskQueue) registry.get(TaskQueue.class)).closedBy("close"),
-                    RegistryExport.of("fileStore", FileStore.class),
-                    RegistryExport.of("vectorStoreService", VectorStoreService.class),
-                    // Reads answer only what the caller may read; writes are checked on the registry's store.
-                    RegistryExport.of("workflowDataRepository", WorkflowDataRepository.class,
-                            ReadCheckedWorkflowRepository::of),
-                    RegistryExport.of("workflowInstanceRepository", WorkflowInstanceRepository.class));
-        }
     }
 }

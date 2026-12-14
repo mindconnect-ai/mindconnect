@@ -1,10 +1,5 @@
 package ai.mindconnect.agent.starter.namespace;
 
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import java.util.List;
-import org.springframework.core.env.Environment;
-import org.springframework.context.annotation.Import;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -15,7 +10,6 @@ import ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
-import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.UserEmailResolver;
 import ai.mindconnect.user.domain.User;
@@ -48,7 +42,6 @@ import ai.mindconnect.plugin.PluginRegistry;
         beforeName = {
                 "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
                 "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
-@Import(NamespaceAutoConfiguration.Exports.class)
 public class NamespaceAutoConfiguration {
 
     /**
@@ -160,16 +153,5 @@ public class NamespaceAutoConfiguration {
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
         registration.setName("scopeBindingFilter");
         return registration;
-    }
-
-    /** The runtime's namespaces, for the application's own beans. */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    RegistryExport.of("namespaceRepository", NamespaceRepository.class),
-                    RegistryExport.of("namespaceService", NamespaceService.class));
-        }
     }
 }

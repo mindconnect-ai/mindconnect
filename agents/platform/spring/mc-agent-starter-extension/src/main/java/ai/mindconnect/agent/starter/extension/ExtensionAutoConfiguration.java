@@ -13,9 +13,6 @@ import ai.mindconnect.extension.adapter.classpath.ClasspathManifests;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.extension.domain.ExtensionRegistry;
-import ai.mindconnect.extension.port.out.BrandActivationRepository;
-import ai.mindconnect.extension.port.out.ExtensionActivationRepository;
-import ai.mindconnect.extension.port.out.InstalledSeedRepository;
 import ai.mindconnect.extension.plugin.ExtensionPlugin;
 import ai.mindconnect.extension.adapter.file.FileExtensionPlugin;
 import ai.mindconnect.extension.adapter.pg.PgExtensionPlugin;
@@ -106,17 +103,14 @@ public class ExtensionAutoConfiguration {
         });
     }
 
-    /** The runtime's extensions, for the application's own beans. */
+    /** The runtime's extensions, for the application's own beans; the rest is in {@code RuntimeExports} of the session starter. */
     static final class Exports extends RegistryExportRegistrar {
 
         @Override
         protected List<RegistryExport> exports(Environment environment) {
             return List.of(
                     RegistryExport.of("extensionRegistry", ExtensionRegistry.class),
-                    RegistryExport.of("extensionService", ExtensionService.class),
-                    RegistryExport.of("extensionActivationRepository", ExtensionActivationRepository.class),
-                    RegistryExport.of("installedSeedRepository", InstalledSeedRepository.class),
-                    RegistryExport.of("brandActivationRepository", BrandActivationRepository.class));
+                    RegistryExport.of("extensionService", ExtensionService.class));
         }
     }
 }

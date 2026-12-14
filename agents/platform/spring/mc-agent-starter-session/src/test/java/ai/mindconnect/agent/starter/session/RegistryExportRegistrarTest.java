@@ -18,6 +18,9 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
+import ai.mindconnect.namespace.plugin.NamespacePlugin;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
@@ -52,12 +55,28 @@ class RegistryExportRegistrarTest {
             PluginRegistry registry = context.getBean(PluginRegistry.class);
             assertThat(context.getBean("runtimeSessionService")).isSameAs(registry.get(SessionService.class));
             assertThat(context.getBean(SessionService.class)).isSameAs(registry.get(SessionService.class));
-            assertThat(context.getBean("llmChat")).isInstanceOf(DefaultLlmChatGateway.class);
-            assertThat(context.getBean(DefaultLlmChatGateway.class)).isSameAs(registry.get(DefaultLlmChatGateway.class));
             assertThat(context.getBean(LocalTaskQueue.class)).isSameAs(registry.get(TaskQueue.class));
             assertThat(context.getBean("taskQueue")).isSameAs(registry.get(TaskQueue.class));
             assertThat(context.getBean(EnvVarResolver.class)).isSameAs(registry.get(EnvVarResolver.class));
         });
+    }
+
+    @Test
+    void what_nobody_injects_is_asked_of_the_runtime_not_of_the_context() {
+        runner().run(context -> {
+            assertThat(context).doesNotHaveBean("llmChat");
+            assertThat(context).doesNotHaveBean(DefaultLlmChatGateway.class);
+            assertThat(context.getBean(PluginRegistry.class).get(DefaultLlmChatGateway.class)).isNotNull();
+        });
+    }
+
+    @Test
+    void an_export_of_a_starters_service_is_there_only_with_the_starter() {
+        runner().run(context -> assertThat(context).doesNotHaveBean("namespaceService"));
+        runner().withBean(NamespacePlugin.class, NamespacePlugin::new)
+                .withBean(FileNamespacePlugin.class, FileNamespacePlugin::new)
+                .run(context -> assertThat(context.getBean("namespaceService"))
+                        .isSameAs(context.getBean(PluginRegistry.class).get(NamespaceService.class)));
     }
 
     @Test

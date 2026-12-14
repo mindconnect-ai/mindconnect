@@ -18,8 +18,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Lifts the services of the runtime's plugin registry into the application context, a bean per
  * {@link RegistryExport}: what the application's own beans inject is the runtime's. A registry knows
- * its services only once it is built, so each starter declares the list it exports — beside the
- * plugins it assembles — in a subclass it imports.
+ * its services only once it is built, so the list is declared up front: {@link RuntimeExports} for
+ * everything the session starter can name, a subclass in the starter of a type it cannot.
  *
  * <p>Registered while the configuration classes are read, as {@code @Bean} methods are: a later
  * auto-configuration's {@code @ConditionalOnBean} sees them.
@@ -49,7 +49,8 @@ public abstract class RegistryExportRegistrar implements ImportBeanDefinitionReg
     @Override
     public void registerBeanDefinitions(AnnotationMetadata importingClass, BeanDefinitionRegistry registry) {
         for (RegistryExport export : exports(environment)) {
-            if (export.yields() && present(registry, export.type())) {
+            if (export.yields() && present(registry, export.type())
+                    || export.requires() != null && !present(registry, export.requires())) {
                 continue;
             }
             RootBeanDefinition definition = new RootBeanDefinition(export.type());

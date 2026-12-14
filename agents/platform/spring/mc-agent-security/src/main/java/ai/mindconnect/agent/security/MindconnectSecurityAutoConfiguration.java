@@ -5,10 +5,8 @@ import org.springframework.core.env.Environment;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
-import ai.mindconnect.agent.tool.port.out.UserToolSource;
+import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.user.port.in.UserToolService;
-import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
 import ai.mindconnect.user.port.out.UserRepository;
 import ai.mindconnect.user.port.in.ApiTokenService;
@@ -111,7 +109,8 @@ public class MindconnectSecurityAutoConfiguration {
 
     /**
      * The users' and credentials' services as beans for a host that injects them, each the runtime's and checked
-     * where the access plugin is installed; the screens and the API ask the runtime itself.
+     * where the access plugin is installed; the screens and the API ask the runtime itself. The rest of what the
+     * runtime exports is listed in {@code RuntimeExports} of the session starter.
      */
     static final class Exports extends RegistryExportRegistrar {
 
@@ -120,10 +119,9 @@ public class MindconnectSecurityAutoConfiguration {
             return List.of(
                     RegistryExport.of("apiTokenService", ApiTokenService.class).unlessPresent(),
                     RegistryExport.of("notificationService", NotificationService.class).unlessPresent(),
-                    RegistryExport.of("userToolService", UserToolService.class).unlessPresent(),
-                    RegistryExport.of("userToolSource", UserToolSource.class).unlessPresent(),
-                    RegistryExport.of("connectionService", ConnectionService.class).unlessPresent(),
-                    RegistryExport.of("connectionLookup", ConnectionResolver.class).unlessPresent());
+                    RegistryExport.of("connectionLookup", ConnectionResolver.class).unlessPresent(),
+                    // The OAuth flows of the users' connections, for the callback the admin UI serves.
+                    RegistryExport.of("oAuthConnections", OAuthConnections.class).unlessPresent());
         }
     }
 }

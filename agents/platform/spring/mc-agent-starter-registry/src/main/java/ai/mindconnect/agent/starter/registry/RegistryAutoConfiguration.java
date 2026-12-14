@@ -16,9 +16,7 @@ import ai.mindconnect.agent.registry.adapter.pg.PgRegistrySourcePlugin;
 import ai.mindconnect.agent.registry.plugin.RegistryInstallerSource;
 import ai.mindconnect.agent.registry.plugin.RegistryPlugin;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
-import ai.mindconnect.agent.registry.port.out.RegistryClient;
 import ai.mindconnect.agent.registry.port.out.RegistryInstaller;
-import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
@@ -74,18 +72,12 @@ public class RegistryAutoConfiguration {
         };
     }
 
-    /** The registry's service, its sources and its client, for the application's own beans. */
+    /** The registry's service, for the application's own beans; the rest is in {@code RuntimeExports} of the session starter. */
     static final class Exports extends RegistryExportRegistrar {
 
         @Override
         protected List<RegistryExport> exports(Environment environment) {
-            boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence.kind",
-                environment.getProperty("mindconnect.persistence", "file")));
-            return List.of(
-                    RegistryExport.of(postgres ? "pgRegistrySourceRepository" : "registrySourceRepository",
-                            RegistrySourceRepository.class).unlessPresent(),
-                    RegistryExport.of("registryClient", RegistryClient.class).unlessPresent(),
-                    RegistryExport.of("registryService", RegistryService.class).unlessPresent());
+            return List.of(RegistryExport.of("registryService", RegistryService.class).unlessPresent());
         }
     }
 }
