@@ -6,7 +6,6 @@ import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
-import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
@@ -44,8 +43,7 @@ public final class AdminUi implements AutoCloseable {
         CallerSessionAccess callerSessionAccess = new CallerSessionAccess(new SessionAccess(runtime, callerAccess),
                 input.currentCaller());
         SessionOwnership ownership = new SessionOwnership(runtime);
-        DefinitionAccess definitionAccess = new DefinitionAccess(new AccessEditingService(runtime), namespaceService,
-                scope);
+        DefinitionAccess definitionAccess = new DefinitionAccess(runtime.accessManagement(), namespaceService, scope);
         HostNamespaceResolver hostNamespaceResolver = new BrandHostNamespaceResolver(input.host().branding());
         NamespaceOffer namespaceOffer = new NamespaceOffer(namespaceService, hostNamespaceResolver, scope,
                 input.request()::addressBarHostOrNull);

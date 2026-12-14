@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.api.service.access;
 
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Proxy;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +19,6 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -33,82 +30,58 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 
 /**
- * Groups and grants as the REST API and the admin screens keep them: a missing group is NOT_FOUND, a request
- * the management refuses INVALID, an unknown kind INVALID; deleting the grants of an open definition changes
- * nothing; the namespace a path names is the one worked in.
+ * Groups and grants as the REST API keeps them: a missing group is NOT_FOUND, a request the management refuses
+ * INVALID, an unknown kind INVALID; deleting the grants of an open definition changes nothing; a refusal of access
+ * stays one.
  */
-class AccessEditingServiceTest {
+class AccessApiServiceTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId CAROL = UserId.of("carol");
 
-    /** The access management of each namespace asked for, kept in memory; only "acme" exists. */
+    private final ScopeSupplier scopeSupplier = ScopeSupplier.withHome(Scope.of(ACME, CAROL));
+    /** The access management of each namespace asked for, kept in memory; only "acme" is managed. */
     private final Map<Namespace, Kept> kept = new LinkedHashMap<>();
-    private final List<Scope> asked = new ArrayList<>();
-    private final AccessEditingService service = new AccessEditingService(runtime());
-
-    private LocalManagementRuntime runtime() {
-        ScopeSupplier home = ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, CAROL));
-        return (LocalManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("scopeSupplier")) {
-                        return home;
-                    }
-                    Scope scope = args == null ? home.get() : (Scope) args[0];
-                    asked.add(scope);
-                    Kept access = kept.computeIfAbsent(scope.namespace(), Kept::new);
-                    if (args == null) {
-                        return access;
-                    }
-                    return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ManagementRuntime.class},
-                            (scoped, call, none) -> access);
-                });
-    }
+    private final AccessApiService service = new AccessApiService((ManagementRuntime) Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] {ManagementRuntime.class},
+            (proxy, method, args) -> kept.computeIfAbsent(scopeSupplier.get().namespace(), Kept::new)));
 
     @Test
     void a_group_is_put_read_listed_and_deleted_and_a_missing_one_is_not_found() {
-        AccessEditingService acme = service.in(ACME, CAROL);
-
-        Group support = acme.putGroup("support", new GroupEdit(Set.of("Ben@Acme.example", "anna@acme.example")));
+        Group support = service.putGroup("support", new GroupEdit(Set.of("Ben@Acme.example", "anna@acme.example")));
 
         assertThat(support).isEqualTo(new Group("support", List.of("anna@acme.example", "ben@acme.example")));
-        assertThat(acme.getGroups()).containsExactly(support);
-        assertThat(acme.getGroup("support")).isEqualTo(support);
-        acme.deleteGroup("support");
-        assertCode(() -> acme.getGroup("support"), "NOT_FOUND");
-        assertCode(() -> acme.deleteGroup("support"), "NOT_FOUND");
-        assertThat(asked).allSatisfy(scope -> {
-            assertThat(scope.namespace()).isEqualTo(ACME);
-            assertThat(scope.user()).isEqualTo(CAROL);
-        });
+        assertThat(service.getGroups()).containsExactly(support);
+        assertThat(service.getGroup("support")).isEqualTo(support);
+        service.deleteGroup("support");
+        assertCode(() -> service.getGroup("support"), "NOT_FOUND");
+        assertCode(() -> service.deleteGroup("support"), "NOT_FOUND");
     }
 
     @Test
     void a_grant_is_put_read_and_deleted_and_deleting_none_is_no_change() {
-        AccessEditingService acme = service.in(ACME, CAROL);
-
-        List<AccessGrant> grants = acme.putGrant(AccessEditingService.resource("agents", "helpdesk"),
-                new GrantEdit(Set.of("group:support"), null));
+        List<AccessGrant> grants = service.putGrant("agents", "helpdesk", new GrantEdit(Set.of("group:support"), null));
 
         assertThat(grants).singleElement().satisfies(grant -> {
             assertThat(grant.grantees()).containsExactly("group:support");
             assertThat(grant.action()).isEqualTo(AccessAction.USE);
         });
-        acme.deleteGrants(AccessResource.Agent.of("helpdesk"));
-        acme.deleteGrants(AccessResource.Agent.of("helpdesk"));
-        assertThat(acme.getGrants(AccessResource.Agent.of("helpdesk"))).isEmpty();
+        service.deleteGrants("agents", "helpdesk");
+        service.deleteGrants("agents", "helpdesk");
+        assertThat(service.getGrants("agents", "helpdesk")).isEmpty();
     }
 
     @Test
-    void what_the_management_refuses_is_invalid_an_unknown_kind_too_and_a_refusal_of_access_stays_one() {
-        AccessEditingService acme = service.in(ACME, CAROL);
-
-        assertCode(() -> acme.putGrant(AccessResource.Tool.of("bank_*"), new GrantEdit(Set.of(""), null)), "INVALID");
-        assertCode(() -> AccessEditingService.resource("sessions", "x"), "INVALID");
-        assertThat(AccessEditingService.resource("llm-configs", "opus")).isEqualTo(AccessResource.LlmConfig.of("opus"));
-        assertThat(AccessEditingService.resource("workflows", "payroll")).isEqualTo(AccessResource.Workflow.of("payroll"));
-        assertThatThrownBy(service::getGroups).as("the caller's own namespace, which they do not manage")
-                .isInstanceOf(AccessDeniedException.class);
+    void what_the_management_refuses_is_invalid_an_unknown_kind_too_and_a_refusal_of_access_stays_one() throws Exception {
+        assertCode(() -> service.putGrant("tools", "bank_*", new GrantEdit(Set.of(""), null)), "INVALID");
+        assertCode(() -> AccessApiService.resource("sessions", "x"), "INVALID");
+        assertThat(AccessApiService.resource("llm-configs", "opus")).isEqualTo(AccessResource.LlmConfig.of("opus"));
+        assertThat(AccessApiService.resource("workflows", "payroll")).isEqualTo(AccessResource.Workflow.of("payroll"));
+        scopeSupplier.callIn(Scope.of(Namespace.DEFAULT, CAROL), () -> {
+            assertThatThrownBy(service::getGroups).as("the caller's own namespace, which they do not manage")
+                    .isInstanceOf(AccessDeniedException.class);
+            return null;
+        });
     }
 
     private static void assertCode(ThrowingCallable call, String code) {

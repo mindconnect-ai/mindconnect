@@ -172,6 +172,28 @@ class AccessManagementTest {
     }
 
     @Test
+    void the_system_keeps_the_groups_and_grants_and_nobody_keeps_none() {
+        try (LocalManagementRuntime runtime = runtime()) {
+            AccessManagement systems = runtime.in(Scope.system(ACME)).accessManagement();
+            AccessManagement nobodys = runtime.in(Scope.of(ACME)).accessManagement();
+
+            systems.setGroupMembers("support", Set.of(Email.of("anna@acme.example")));
+            systems.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"), AccessAction.USE);
+            assertThat(systems.getGroups()).containsKey("support");
+            assertThat(systems.getGrants(AccessResource.Agent.of("helpdesk"))).hasSize(1);
+
+            assertThatThrownBy(nobodys::getGroups).isInstanceOfAny(AccessDeniedException.class,
+                    IllegalStateException.class);
+            assertThatThrownBy(() -> nobodys.deleteGroup("support")).isInstanceOfAny(AccessDeniedException.class,
+                    IllegalStateException.class);
+            assertThatThrownBy(() -> nobodys.clearGrants(AccessResource.Agent.of("helpdesk")))
+                    .isInstanceOfAny(AccessDeniedException.class, IllegalStateException.class);
+            assertThat(systems.getGroups()).containsKey("support");
+            assertThat(systems.getGrants(AccessResource.Agent.of("helpdesk"))).hasSize(1);
+        }
+    }
+
+    @Test
     void a_restricted_agent_is_listed_and_run_only_for_those_it_is_granted_to() {
         try (LocalManagementRuntime runtime = runtime()) {
             var carol = runtime.in(Scope.of(ACME, CAROL));

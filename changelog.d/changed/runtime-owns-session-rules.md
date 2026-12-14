@@ -28,3 +28,7 @@
   (`mc-agent-management`, `SkillEditingPlugin`) lists stored skills and the
   caller's own `SKILL.md` files over the checked skill store; changing a file
   is refused as `READ_ONLY`. REST and the admin UI use it.
+- **agents:** **access editing is the runtime's `AccessManagement`:** the
+  api-service's `AccessEditingService` repeated it and is gone; REST maps
+  groups and grants in `AccessApiService`, the admin UI keeps groups and
+  grants through `accessManagement()` directly.

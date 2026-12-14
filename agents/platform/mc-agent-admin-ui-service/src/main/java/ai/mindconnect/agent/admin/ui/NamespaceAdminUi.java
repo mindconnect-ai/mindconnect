@@ -11,7 +11,6 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.namespace.NoAccessUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileNamespaceUiService;
-import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.common.Facade;
@@ -39,7 +38,7 @@ public final class NamespaceAdminUi {
         NamespaceMemberService namespaceMemberService = new NamespaceMemberService(runtime, namespaceSeeding);
 
         this.accessUiService = new AccessUiService(definitionAccess);
-        this.namespaceGroupUiService = new NamespaceGroupUiService(new AccessEditingService(runtime), namespaceService);
+        this.namespaceGroupUiService = new NamespaceGroupUiService(runtime, namespaceService);
         this.namespaceUiService = new NamespaceUiService(namespaceService, runtime.get(UserRepository.class),
                 userService, namespaceMemberService, personalNamespace, namespaceOffer);
         this.noAccessUiService = new NoAccessUiService(brandedDocuments, personalNamespace, userService);
